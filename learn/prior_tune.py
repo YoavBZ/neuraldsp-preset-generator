@@ -603,16 +603,16 @@ def tune_event_class(path, mode, flags, home, read_roots, write_root, models, da
 
 
 def tune_files_refusal(files):
-    """(Pure.) The tune folder's files (relative paths): JSON anywhere; .npy under cache/ and screen-ld/; .pt under
-    ck/; the scope page's HTML and audio under scope/; the launcher's logs and PID files under logs/. -> the offending
-    files."""
+    """(Pure.) The tune folder's files (relative paths): JSON anywhere; .npy under cache/, screen-ld/ and dev-row/rt/
+    (T6's placed guitars); .pt under ck/; the scope page's HTML and audio under scope/; the launcher's logs and PID
+    files under logs/. -> the offending files."""
     def ok(f):
         if f.startswith("logs/"):
             return f.endswith((".log", ".txt", ".pid"))
         if f.endswith(".json"):
             return True
         if f.endswith(".npy"):
-            return f.startswith(("cache/", "screen-ld/"))
+            return f.startswith(("cache/", "screen-ld/", "dev-row/rt/"))
         if f.endswith(".pt"):
             return f.startswith("ck/")
         return f.startswith(SCOPE_DIR + "/")
@@ -2018,31 +2018,50 @@ def dev_row_reading(data_dir):
     return _r(paired_reading(iv)), iv
 
 
-def cmd_read(a):
-    """The PT read (zero renders), once: the stop rule's reads and curves, the kept checkpoints' floors against the
-    released prior's, the chosen checkpoint, D_dev when the dev row has run, the projected D_rel, the code ->
-    PF/fs/tune/read.json (tags only)."""
-    m = require_route()
+def floor_state(data_dir, m):
+    """The kept checkpoints' floors against the released prior's, and the anomalies, from the stored records (zero
+    renders). Refused unless phase_scratch_tune_kept on the route branch is train/stop.json's. -> (stop record, kept
+    steps, released floor rows, {steps: floor_difference}, anomaly reasons)."""
     from learn import scratch_search as S
 
-    d = tune_dir(a.data_dir)
-    if (d / "read.json").exists():
-        raise SystemExit("read.json exists: the read is once")
-    stop = json.loads((train_dir(a.data_dir) / "stop.json").read_text())
+    d = tune_dir(data_dir)
+    stop = json.loads((train_dir(data_dir) / "stop.json").read_text())
     k = sorted(int(s) for s in stop["kept"])
     if kept_shas(m) != {int(s): v["sha256"] for s, v in stop["kept"].items()}:
         raise SystemExit(f"{KEY_KEPT} on {ROUTE_REF} is not train/stop.json's")
     draw = S.require_draw()
     parts = {p["pkey"]: p["cluster"] for p in draw["parts"] if p["set"] in DEV_SETS}
-    rel = floor_rows(floor_values(a.data_dir, "released", parts), parts)
-    diffs = {s: floor_difference(floor_rows(floor_values(a.data_dir, f"ck-{s}", parts), parts), rel, parts) for s in k}
+    rel = floor_rows(floor_values(data_dir, "released", parts), parts)
+    diffs = {s: floor_difference(floor_rows(floor_values(data_dir, f"ck-{s}", parts), parts), rel, parts) for s in k}
     anomaly = []
-    for r in records_of(a.data_dir)[1:]:
+    for r in records_of(data_dir)[1:]:
         if not (r.get("cpu_check") or {}).get("pass"):
             anomaly.append(f"the CPU cross-check failed at {r['steps']}")
     eq = json.loads((d / "equiv.json").read_text())
     if not eq.get("pass") or eq.get("anomaly"):
         anomaly.append("equiv did not pass")
+    return stop, k, rel, diffs, anomaly
+
+
+def dev_row_refusal(code):
+    """(Pure.) The dev row (T6) runs only while `pt_code` waits for it: no anomaly and the chosen checkpoint's floor
+    reads better (call 5). code: pt_code's result with d_dev None. -> why, or None."""
+    if code.get("code") is not None:
+        return f"the floors read {code['code']}: the dev row does not run"
+    if code.get("chosen") is None:
+        return "no chosen checkpoint"
+    return None
+
+
+def cmd_read(a):
+    """The PT read (zero renders), once: the stop rule's reads and curves, the kept checkpoints' floors against the
+    released prior's, the chosen checkpoint, D_dev when the dev row has run, the projected D_rel, the code ->
+    PF/fs/tune/read.json (tags only)."""
+    m = require_route()
+    d = tune_dir(a.data_dir)
+    if (d / "read.json").exists():
+        raise SystemExit("read.json exists: the read is once")
+    stop, k, rel, diffs, anomaly = floor_state(a.data_dir, m)
     d_dev, d_iv = dev_row_reading(a.data_dir)
     code = pt_code(anomaly, diffs, d_dev)
     ch = code["chosen"]

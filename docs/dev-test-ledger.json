@@ -11033,6 +11033,36 @@
     },
     "spend": "about 42k renders: three rows near 40k, the page 128, units and proofs under 500; about 92 min of CPU for LOUDAR on the fresh parts (the user's D6)",
     "orchestrator_calls": "see docs/scratch-fresh-plan.md, 'Technical calls made in the declaration'"
+   },
+   "phase_scratch_tune_devrow": {
+    "declared": "2026-11-28, before anything in it runs (unit T6; it supersedes phase_scratch_tune's 'module not yet built' for T6, which stands as written)",
+    "plan": "docs/prior-tune-plan.md, 'The dev row (T6)'",
+    "orchestrator_call": "2026-11-28: build T6 now on the route branch, mirroring the stored ld-stem row's code path exactly, with a fake-world mirror test; guarded on the _kept seal; it runs only after a better floor (implementer call 5)",
+    "name": "ld-tuned",
+    "comparator": "ld-stem",
+    "row": "fs-tune-dev",
+    "size": "ld-rec's: the 23 dev parts (BKS and the panel), 51 searches each (scratch_codec.short_search at its budget), 2 start and 4 score renders a part: about 1,311 renders",
+    "input": "ld-stem's: the stored stem clips (in/ld-stem, in.json's sha256), the gate's setting (released), seed slot 0 (loudar_run.seeds(0, j)); the dry guitar is the chosen kept checkpoint's slot-0 screen clips (prior_tune screen), measured (song_bank.measure) and placed (scratch_loudar.place) as ld-stem was built",
+    "seed_slot": 0,
+    "mirror": "scratch_loudar's cmd_start, cmd_search, cmd_answers and cmd_score for ld-stem, and read_body's intent-to-treat G50: the same shared steps (scratch_codec.start_value, short_search, short_answers, codec_g50; scratch_search.score_row_part, with_reruns, rerun_refusal, itt_values; scratch_loudar.deciding_stop, bp_rows), the same guards (require_loudar, require_slots, require_control, render_guards, disk_guard, shard_of), references, lists, renderer and checkpoint; only the dry guitar, its sha256, the name, the ledger line and the paths differ (tests/test_prior_tune.py, a fake world)",
+    "reading": "D_dev = G50(ld-tuned) - G50(ld-stem) per part, both intent-to-treat (a refused part at Cen), pooled on BKS+panel by scratch_loudar.bp_rows (equal set weights, C3r's clusters); its label by paired_reading; the passing-only read beside; prior_tune read takes D_dev into PT_TABLE (PT-worse when it reads worse)",
+    "guards": "the route branch's code and keys (this module, prior_tune's files, the render modules, scratch_codec, scratch_notes); main's ld-stem row (scratch_loudar.require_loudar with phase_scratch_loudar_dry and phase_scratch_loudar_answers_stem); phase_scratch_tune_kept sealed and pt_code waiting for this row (no anomaly, the chosen checkpoint's floor reads better); start and search need phase_scratch_tune_dev_build, score needs phase_scratch_tune_dev_answers, each a commit on the route branch",
+    "commands": [
+     "$MAIN -m learn.tune_devrow build",
+     "$MAIN -m learn.tune_devrow start --shard k/3",
+     "$MAIN -m learn.tune_devrow search --shard k/3 [--first 2] [--rerun]",
+     "$MAIN -m learn.tune_devrow answers",
+     "$MAIN -m learn.tune_devrow score --shard k/3 [--rerun]",
+     "$MAIN -m learn.tune_devrow read"
+    ],
+    "output": "PF/fs/tune/dev-row/read.json (D_dev)",
+    "later_keys": [
+     "phase_scratch_tune_dev_build",
+     "phase_scratch_tune_dev_answers"
+    ],
+    "names": "ld-tuned, fs-tune-dev and phase_scratch_tune_dev* grepped free on main at 621ebe6d",
+    "code": "learn/tune_devrow.py; tests/test_prior_tune.py",
+    "public_repo": "tags only in logs and records' lists; part keys and paths stay under PF/fs/tune/dev-row/"
    }
   },
   {

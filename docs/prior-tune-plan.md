@@ -5,10 +5,11 @@ planner's plan had an independent review (Opus, high): PASS WITH AMENDMENTS. Ame
 2 wins over revision 1, and the re-review's five binding fixes win over both. The user's decisions are D1 "Allow", D2
 and D3 "Sample pages" and D6 "Go". D4 (shipping the weights) and D5 (the default) come later.
 
-- Code: `learn/prior_tune.py` (units T0 to T4), `learn/tuned_run.py` (T5) and the launcher `learn/prior_tune_run.zsh`.
+- Code: `learn/prior_tune.py` (units T0 to T4), `learn/tuned_run.py` (T5), `learn/tune_devrow.py` (T6) and the
+  launcher `learn/prior_tune_run.zsh`.
 - Tests: `tests/test_prior_tune.py`.
-- Ledger: `preset-ladder` `phase_scratch_tune`. Later come the seals `phase_scratch_tune_set`, `_kept` and `_model`,
-  and the read `_outcome`.
+- Ledger: `preset-ladder` `phase_scratch_tune` and `phase_scratch_tune_devrow` (T6). Later come the seals
+  `phase_scratch_tune_set`, `_kept`, `_dev_build`, `_dev_answers` and `_model`, and the read `_outcome`.
 - Not run.
 
 The fresh evaluation side is declared beside this one, on the same route branch: `learn/fresh_world.py` and
@@ -148,13 +149,25 @@ branch as `phase_scratch_tune_kept`.
 - **The chosen checkpoint.** Among the kept checkpoints whose floor reads better, the lower mean. Within 0.05 (not
   readable by the score) the one with fewer steps wins.
 
-### The dev row (T6, declared; module not yet built)
+### The dev row (T6, `learn/tune_devrow.py`; ledger `phase_scratch_tune_devrow`)
 
-- **When.** Only once a kept floor reads better.
-- **What.** The chosen checkpoint runs `ld-rec`'s size of row (23 parts, 51 searches, 1,311 renders) on `ld-stem`'s
-  input: the stored stem clips, the same setting, seed slot 0. Its inputs' sha256 must equal `in/ld-stem`'s.
-- **The read.** D_dev is paired per part against stored `ld-stem`, stem against stem. It is written to
-  `PF/fs/tune/dev-row/read.json` as an interval, `D_dev`.
+- **When.** Only while the read waits for it: `phase_scratch_tune_kept` is sealed, there is no anomaly, and the
+  chosen checkpoint's floor reads better (`dev_row_refusal`).
+- **What.** `ld-tuned`'s short row at `ld-rec`'s size: the 23 dev parts, 51 searches each, 2 start and 4 score renders
+  a part, about 1,311 renders. It runs on `ld-stem`'s input: the stored stem clips, the gate's setting, seed slot 0.
+- **The dry guitar** (`build`). The chosen checkpoint's slot-0 screen clips, measured and placed exactly as `ld-stem`
+  was built. The inputs' sha256 must equal `in/ld-stem`'s (in.json). The screen run's prior must be the sealed kept
+  checkpoint, its setting the gate's, and its seeds `loudar_run.seeds(0, j)`. The build's sha256 goes to the branch
+  as `phase_scratch_tune_dev_build` before `start`.
+- **It mirrors the stored `ld-stem` row exactly.** `start`, `search`, `answers` and `score` are `scratch_loudar`'s
+  commands for `ld-stem`, with the same shared steps, guards, draw, references, mic lists, renderer and checkpoint.
+  Only the dry guitar, its sha256, the name, the ledger line and the paths differ. A fake-world test holds this.
+- **The seal before scoring.** The answers' sha256 goes to the branch as `phase_scratch_tune_dev_answers` before
+  `score`.
+- **The read.** D_dev = G50(`ld-tuned`) − G50(`ld-stem`) per part, stem against stem. Both are read intent-to-treat (a
+  refused part at Cen), as `read_body` reads them, and pooled on BKS+panel by `scratch_loudar.bp_rows`. The label is
+  `paired_reading`; the passing-only read goes beside. It is written to `PF/fs/tune/dev-row/read.json` as `D_dev`,
+  and `prior_tune read` takes it.
 
 ### The codes
 
@@ -212,7 +225,7 @@ branch as `phase_scratch_tune_kept`.
 | 3 | `tuned check` (T5), `cache`, `equiv` | `$LV` | T5 byte-equal; equiv passes |
 | 4 | `train` to the stop rule; seal `_kept` | `$LV`, MPS | A stop by the rule; a cross-check at every checkpoint |
 | 5 | `floors --released`; `screen` and `floors` on each kept; `read` | `$LV` CPU, renders | A PT code (or waiting for the dev row) |
-| 6 | On a better floor: the dev row (T6), `read` again; on PT-go seal `_model` | renders | The code |
+| 6 | On a better floor: the dev row (T6: `tune_devrow build`, seal `_dev_build`, `start`, `search`, `answers`, seal `_dev_answers`, `score`, `read`), then `prior_tune read` again; on PT-go seal `_model` | renders | The code |
 
 ## Commands
 
@@ -228,6 +241,7 @@ branch as `phase_scratch_tune_kept`.
     $MAIN -m learn.prior_tune floors --released --shard k/3
     $MAIN -m learn.prior_tune floors --ck N --shard k/3
     $MAIN -m learn.prior_tune read
+    $MAIN -m learn.tune_devrow build | start --shard k/3 | search --shard k/3 | answers | score --shard k/3 | read
 
 - **Dry run.** `inventory --dry` runs no screen and writes nothing.
 - **Render limits.** The floors take at most 3 shards (render slots).
@@ -241,7 +255,6 @@ branch as `phase_scratch_tune_kept`.
   the same half for both priors.
 - **Floors overstate search gains** (amendment 3). That is why PT-go carries D_dev and the projected D_rel.
 - **The cached rate** is still arithmetic. `equiv` measures it.
-- **The dev row's module** (T6) is not built in this declaration.
 - **Terms (D4).**
   - The fine-tuned weights derive from GOAT-trained weights (CC BY-NC) and add Cambridge-MT, Telefunken and EGDB DIs,
     whose terms were not verified for distribution.

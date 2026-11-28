@@ -75,7 +75,7 @@ def test_top_level_imports_are_stdlib_and_the_two_modules(name, allowed):
     assert names - set(sys.stdlib_module_names) <= allowed | {"learn"}, names
 
 
-@pytest.mark.parametrize("name", ["prior_tune.py", "tuned_run.py"])
+@pytest.mark.parametrize("name", ["prior_tune.py", "tuned_run.py", "tune_devrow.py"])
 def test_no_multi_line_f_strings(name):
     """Older Pythons reject an f-string that spans lines: every f-string literal opens and closes on one line
     (adjacent literals on several lines are fine)."""
@@ -441,8 +441,8 @@ def test_file_rule_allows_weights_only_under_ck(tmp_path):
 def test_tune_files_refusal():
     ok = ["inventory.json", "cache/latents-000.npy", "cache/cache.json", "ck/ema-1000.pt", "ck/resume.pt",
           "screen-ld/ck-1000/s0/fake.npy", "scope/page.html", "scope/aac-cache/x.m4a", "logs/train-1.log",
-          "logs/pids.txt", "floors/released/abc.json"]
-    bad = ["ema-1000.pt", "cache/x.pt", "x.npy", "floors/x.npy", "logs/x.npy"]
+          "logs/pids.txt", "floors/released/abc.json", "dev-row/rt/fake.npy"]
+    bad = ["ema-1000.pt", "cache/x.pt", "x.npy", "floors/x.npy", "logs/x.npy", "dev-row/x.npy"]
     assert P.tune_files_refusal(ok + bad) == sorted(bad)
 
 
@@ -513,3 +513,212 @@ def test_plan_doc_names_the_codes_and_the_branch():
     for c in P.PT_CODES:
         assert c in text
     assert P.ROUTE_BRANCH in text and "phase_scratch_tune" in text
+
+
+# --- T6: the dev row mirrors the stored ld-stem row exactly ---------------------------------------------------------------
+
+DK1 = "bks__fake-set__Fake_Song__01_FakeDI.wav@10.0#02_FakeAmp.wav|ac20"
+DK2 = "bks__fake-set__Fake_Song__01_FakeDI.wav@20.0#02_FakeAmp.wav|pr12"
+DKG = "goat__fake-item|sw50r"
+
+
+def _dev_world(monkeypatch, tmp_path):
+    """A fake world for scratch_loudar's ld-stem commands and tune_devrow's: the same draw, C3r state, references,
+    lists and renderer; the shared steps record their arguments; every guard is a recorder."""
+    np = pytest.importorskip("numpy")
+    from learn import cc_build as CB
+    from learn import full_controls_c1b as C
+    from learn import note_replay as NR
+    from learn import pipeline_fix as PF
+    from learn import scratch_codec as SC
+    from learn import scratch_loudar as SL
+    from learn import scratch_search as S
+    from learn import tune_devrow as TD
+
+    parts = [{"pkey": k, "set": s, "unit": k[:12], "amp": "ac20", "cluster": s + "|" + k[:20], "lag": 7,
+              "search": "A", "held": "B", "cen": {"settings": {}, "select": {}}, "start_ref": {"true": {"xlnoG": 0.5}}}
+             for k, s in ((DK1, "bks"), (DK2, "bks"), (DKG, "goat"))]
+    draw = {"parts": parts, "c3r_sha256": "c3r"}
+    stem = {k: np.full(16, 0.1 + i, np.float32) for i, k in enumerate((DK1, DK2))}
+    tuned = {k: np.full(16, 0.7 + i, np.float32) for i, k in enumerate((DK1, DK2))}
+    sb = {"names": {"ld-stem": {k: {"sha256": S.npy_sha(v)} for k, v in stem.items()}}}
+    tb = {"names": {TD.NAME: {k: {"sha256": S.npy_sha(v)} for k, v in tuned.items()}}}
+    loud = tmp_path / "loudar"
+    monkeypatch.setattr(SL, "loudar_dir", lambda: loud)
+    PF.save(SL.build_path(), sb)
+    PF.save(TD.build_path(str(tmp_path / "data")), tb)
+    dp = tmp_path / "draw.json"
+    PF.save(dp, draw)
+    monkeypatch.setattr(S, "draw_path", lambda: dp)
+    calls = {k: [] for k in ("start", "search", "answers", "score", "guards", "disk", "slots", "control", "blank")}
+    sd = object()
+    lists = {"mic": ["fake"]}
+    m = {"main": True}
+    monkeypatch.setattr(SL, "require_loudar", lambda *a: m)
+    monkeypatch.setattr(SL, "build_for", lambda m_, name: sb)
+    monkeypatch.setattr(SL, "require_slots", lambda: calls["slots"].append(1))
+    monkeypatch.setattr(SL, "require_control", lambda: calls["control"].append(1))
+    monkeypatch.setattr(SL, "load_dry", lambda name, pk, build: (stem[pk], S.npy_sha(stem[pk])))
+    monkeypatch.setattr(SL, "require_answers", lambda m_, name: json.loads(SL.answers_path(name).read_text()))
+    monkeypatch.setattr(TD, "require_dev", lambda data_dir, *seals: ({"route": True}, m, 2000))
+    monkeypatch.setattr(TD, "require_build", lambda m_, data_dir: tb)
+    monkeypatch.setattr(TD, "load_dry", lambda pk, build, data_dir: (tuned[pk], S.npy_sha(tuned[pk])))
+    monkeypatch.setattr(TD, "require_answers", lambda m_, data_dir: json.loads(TD.answers_path(data_dir).read_text()))
+    monkeypatch.setattr(S, "require_draw", lambda: draw)
+    monkeypatch.setattr(NR, "Stored", lambda: sd)
+    monkeypatch.setattr(SC, "render_guards", lambda d, s: calls["guards"].append((d is draw, s is sd)))
+    monkeypatch.setattr(SC, "disk_guard", lambda: calls["disk"].append(1))
+    monkeypatch.setattr(C, "mic_lists", lambda: lists)
+
+    def blank(sd_, p, ref):
+        calls["blank"].append((sd_ is sd, p["pkey"], ref))
+        return np.full(16, 0.5)
+    monkeypatch.setattr(S, "load_ref_blank", blank)
+
+    def start_value(p, name, x32, ref_blank, new_renderer, path, dry_sha):
+        calls["start"].append({"p": p, "name": name, "x": S.npy_sha(x32), "blank": float(np.sum(ref_blank)),
+                               "renderer": new_renderer is CB.new_renderer, "path": path, "dry_sha": dry_sha})
+        PF.save(path, {"dry_sha256": dry_sha, "value": 0.25})
+        return 0.25, 2
+
+    def short_search(p, name, x32, sha, ref_blank, new_renderer, lists_, start_ref, budget=SC.BUDGET):
+        calls["search"].append({"p": p, "name": name, "x": S.npy_sha(x32), "sha": sha,
+                                "blank": float(np.sum(ref_blank)), "renderer": new_renderer is CB.new_renderer,
+                                "lists": lists_ is lists, "start_ref": start_ref, "budget": budget})
+        return {"part": p["pkey"], "dry": name, "dry_sha256": sha, "renders": 51}
+
+    def short_answers(parts_, recs, shas, search_sha):
+        calls["answers"].append({"parts": parts_, "recs": {k: dict(v) for k, v in recs.items()},
+                                 "shas": dict(shas), "search_sha": {k: search_sha(k) for k in recs}})
+        return {k: {"answer": {"a": 1.0}, "select": {}, "borrowed": []} for k in recs}, {}, False
+
+    def score(p, a, ans_parts, row, answers_sha, sd_, new_renderer):
+        calls["score"].append({"p": p, "a": a, "ans_parts": ans_parts, "row": row, "answers_sha": answers_sha,
+                               "sd": sd_ is sd, "renderer": new_renderer is CB.new_renderer})
+        return {"scoring_control_ok": True, "held": {"cen": 1.0}, "answers_sha256": answers_sha}, 4
+    monkeypatch.setattr(SC, "start_value", start_value)
+    monkeypatch.setattr(SC, "short_search", short_search)
+    monkeypatch.setattr(SC, "short_answers", short_answers)
+    monkeypatch.setattr(S, "score_row_part", score)
+    return {"calls": calls, "draw": draw, "stem": stem, "tuned": tuned, "SL": SL, "TD": TD, "S": S}
+
+
+def _dargs(tmp_path, **kw):
+    import argparse
+
+    base = {"name": "ld-stem", "shard": (0, 1), "first": None, "rerun": False, "data_dir": str(tmp_path / "data")}
+    return argparse.Namespace(**dict(base, **kw))
+
+
+def _taken(w):
+    out = {k: list(v) for k, v in w["calls"].items()}
+    for v in w["calls"].values():
+        v.clear()
+    return out
+
+
+def _drop(d, *keys):
+    return {k: v for k, v in d.items() if k not in keys}
+
+
+def test_the_dev_row_mirrors_the_ld_stem_row_exactly(monkeypatch, tmp_path):
+    """T6: start, search, answers and score hand the shared steps the same arguments as scratch_loudar's commands do
+    for ld-stem, with the same guards in the same numbers; only the dry guitar, its sha256, the name, the ledger line
+    and the paths differ."""
+    w = _dev_world(monkeypatch, tmp_path)
+    SL, TD, S = w["SL"], w["TD"], w["S"]
+    a = _dargs(tmp_path)
+    SL.cmd_start(a)
+    theirs = _taken(w)
+    TD.cmd_start(a)
+    mine = _taken(w)
+    assert len(mine["start"]) == len(theirs["start"]) == 2                 # the two BKS parts; GOAT is not built
+    for x, y in zip(mine["start"], theirs["start"]):
+        assert _drop(x, "name", "x", "dry_sha", "path") == _drop(y, "name", "x", "dry_sha", "path")
+        assert x["name"] == TD.NAME and y["name"] == "ld-stem"
+        assert x["x"] == x["dry_sha"] == S.npy_sha(w["tuned"][x["p"]["pkey"]])
+        assert x["path"] == TD.start_path(x["p"]["pkey"], a.data_dir)
+    for k in ("guards", "disk", "slots", "control", "blank"):
+        assert mine[k] == theirs[k], k
+
+    SL.cmd_search(a)
+    theirs = _taken(w)
+    TD.cmd_search(a)
+    mine = _taken(w)
+    assert len(mine["search"]) == len(theirs["search"]) == 2
+    for x, y in zip(mine["search"], theirs["search"]):
+        assert _drop(x, "name", "x", "sha") == _drop(y, "name", "x", "sha")
+        assert x["x"] == x["sha"] == S.npy_sha(w["tuned"][x["p"]["pkey"]]) and x["name"] == TD.NAME
+    for k in ("guards", "disk", "slots", "control", "blank"):
+        assert mine[k] == theirs[k], k
+    assert mine["control"] == [1]                                           # the stored control holds the path
+    rec = json.loads(TD.search_path(DK1, a.data_dir).read_text())
+    assert rec["ledger"] == "preset-ladder " + TD.KEY_DEV
+
+    SL.cmd_answers(a)
+    theirs = _taken(w)
+    TD.cmd_answers(a)
+    mine = _taken(w)
+    x, y = mine["answers"][0], theirs["answers"][0]
+    assert x["parts"] == y["parts"] and sorted(x["recs"]) == sorted(y["recs"])
+    for k in x["recs"]:
+        assert _drop(x["recs"][k], "dry", "dry_sha256", "ledger") == _drop(y["recs"][k], "dry", "dry_sha256",
+                                                                           "ledger")
+        assert x["shas"][k] == S.npy_sha(w["tuned"][k]) and y["shas"][k] == S.npy_sha(w["stem"][k])
+    ans = json.loads(TD.answers_path(a.data_dir).read_text())
+    ref = json.loads(SL.answers_path("ld-stem").read_text())
+    skip = ("row", "dry", "build_sha256", "time", "plan")
+    assert _drop(ans, *skip) == _drop(ref, *skip)
+    assert ans["dry"] == TD.NAME and ans["ref"] == "xlnoG@-3"
+
+    SL.cmd_score(a)
+    theirs = _taken(w)
+    TD.cmd_score(a)
+    mine = _taken(w)
+    assert len(mine["score"]) == len(theirs["score"]) == 2
+    for x, y in zip(mine["score"], theirs["score"]):
+        assert _drop(x, "row", "answers_sha") == _drop(y, "row", "answers_sha")
+        assert x["row"] == TD.ROW and x["answers_sha"] == S.file_sha(TD.answers_path(a.data_dir))
+    for k in ("guards", "disk", "slots"):
+        assert mine[k] == theirs[k], k
+
+
+def test_dev_row_pure_rules():
+    from learn import tune_devrow as TD
+
+    draw = {"parts": [{"pkey": "panel__z", "set": "panel"}, {"pkey": "goat__x", "set": "goat"},
+                      {"pkey": "bks__y", "set": "bks"}]}
+    assert [p["pkey"] for p in TD.dev_parts(draw)] == ["bks__y", "panel__z"]
+    assert TD.d_dev_values({"a": 0.1, "b": None, "c": -0.2}, {"a": 0.3, "b": 0.1}) == {"a": pytest.approx(-0.2)}
+    in_parts = {"bks__fake-1": {}, "bks__fake-2": {}, "goat__fake-0": {}}
+    keys = ["bks__fake-1", "bks__fake-2"]
+    run = {"checkpoint": {"sha256": "k" * 64}, "setting": "released", "seed_slot": 0,
+           "parts": {k: {"seeds": P.LR.seeds(0, sorted(in_parts).index(k))} for k in keys}}
+    assert TD.input_refusal(in_parts, run["parts"], keys, "k" * 64, run) is None
+    assert "chosen kept" in TD.input_refusal(in_parts, run["parts"], keys, "j" * 64, run)
+    assert "seed slot 0" in TD.input_refusal(in_parts, run["parts"], keys, "k" * 64, dict(run, seed_slot=1))
+    bad = dict(run["parts"], **{"bks__fake-2": {"seeds": P.LR.seeds(1, 1)}})
+    assert "seeds" in TD.input_refusal(in_parts, bad, keys, "k" * 64, run)
+    assert "not in the screen run" in TD.input_refusal(in_parts, {}, keys, "k" * 64, run)
+
+
+def test_dev_row_runs_only_after_a_better_floor():
+    """Call 5: the dev row runs only while pt_code waits for it (no anomaly, the chosen floor better)."""
+    good = {1000: _fd(-0.2, "better")}
+    assert P.dev_row_refusal(P.pt_code([], good, None)) is None
+    assert "PT-flat" in P.dev_row_refusal(P.pt_code([], {1000: _fd(0.0, "undecided")}, None))
+    assert "PT-anomaly" in P.dev_row_refusal(P.pt_code(["x"], good, None))
+
+
+def test_dev_row_declared_in_the_ledger():
+    from learn import tune_devrow as TD
+
+    e = _entry()
+    d = e[TD.KEY_DEV]
+    assert d["name"] == TD.NAME and d["comparator"] == TD.COMPARATOR and d["seed_slot"] == TD.SLOT
+    assert d["later_keys"] == [TD.KEY_DEV_BUILD, TD.KEY_DEV_ANSWERS]
+    assert d["output"] == "PF/fs/tune/dev-row/read.json (D_dev)"
+    for k in d["later_keys"]:
+        assert k not in e
+    keys = list(e)
+    assert keys.index(TD.KEY_DEV) > keys.index(P.KEY)                       # appended after the declaration
