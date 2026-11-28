@@ -30,8 +30,9 @@ is a commit pushed to that branch before the step it guards.
   are reused; a file never heard gets a card; the small bands are carded by the fresh side).
 - Strobe and MekaPhil: T0's 13 admitted DI files, after the library's section screen (`clean_di.screen_session`, the
   library's manifest rule) and the scope question.
-- EGDB: the library's screens on all 240 files; the scope by a 24-card seeded sample that includes the 6
-  lowest-pitched clips (D2). A marked file is dropped; 3 or more marks go to the user.
+- EGDB: the library's screens on all 240 files (`inventory` runs them and reports them). Out of run 1
+  (`phase_scratch_tune_egdb_out`, the orchestrator's call): one clean section in 240 files, so the trusted-data rule
+  excludes it, as EGFxSet is excluded; `set` adds no EGDB row and asks no EGDB card.
 - GOAT: replay against forgetting, standard and drop D by tuning metadata only (D3), less item_5, the fs draw's 24
   items, items with no 5C window and items near full scale; sections by 5C's screen rule.
 - The fresh draw is read from `PF/fs/fresh/draw.json` (`FRESH_DRAW_SUB`, written and sealed by `learn/fresh_world.py`);
@@ -42,8 +43,8 @@ is a commit pushed to that branch before the step it guards.
 source hashes) run unbound on a stub; `transform_fwd` is the identity on the instance, fed cached latents (218,624
 samples, 48 kHz, LOUDAR's own -18 dB gated RMS, encoded once on MPS). Start from the released EMA weights (safe
 loader); fresh AdamW at the released settings but lr 3e-5 after a 500-step linear warm-up; batch 2; clip 1; EMA on the
-rate branch at 0.999. Batches are drawn by source (`MIX`, a third each, a dev lever), then DI file, then crop, seeded by
-step. Checkpoints at 1k, 2k, 4k and doubling. Each: EMA weights saved, validation loss at fixed draws (dev bands' true
+rate branch at 0.999. Batches are drawn by source (`MIX`: GOAT's replay share `GOAT_SHARE`, the library with Strobe and
+MekaPhil the rest; the ratio a dev lever), then DI file, then crop, seeded by step. Checkpoints at 1k, 2k, 4k and doubling. Each: EMA weights saved, validation loss at fixed draws (dev bands' true
 DIs, the fs draw's 24 GOAT items, a training sample), one fixed batch on MPS against the CPU at the probe's tolerances,
 the disk rule. **The stop rule** (amendment 2, revision 2 section 3): training goes on while the dev-band loss still
 falls (paired per segment against the checkpoint before, the 90% interval below zero) and stops at the first doubling
@@ -124,8 +125,11 @@ MAX_NORM = PP.MAX_NORM
 FIRST_CK = 1000                        # checkpoints at 1k, 2k, 4k and doubling
 RMS_DB = PP.RMS_DB                     # LOUDAR's own gated RMS rule, -18 dB
 SEED = 20265001                        # above the prior probe's range (20264001 to 20264301) and every seed on main
-MIX = {"library": 1 / 3, "egdb": 1 / 3, "goat": 1 / 3}   # sampling by source (a dev lever; Strobe and MekaPhil count
-#                                                          as library intake)
+GOAT_SHARE = 0.5                       # GOAT's replay share of the batches (phase_scratch_tune_egdb_out): equal by source,
+#                                        as the plan's thirds were; about 2.3 h of GOAT against about 0.67 h of new data, so
+#                                        the ratio is a dev lever
+MIX = {"library": 1 - GOAT_SHARE, "goat": GOAT_SHARE}   # sampling by source; Strobe and MekaPhil count as library intake;
+#                                                        EGDB is out of run 1 (one clean section in 240 files)
 SOURCES = tuple(sorted(MIX))
 SETTING = "released"                   # the LOUDAR gate's chosen operator and sampler setting, ld-stem's
 SLOTS = (0, 1)                         # ld-stem's and ld-stem-b's seed slots (loudar_run.seeds)
@@ -167,6 +171,8 @@ POOL_SPENT = ("Fytakyte",)
 STATIC_FORBIDDEN = tuple(sorted(set(METAL_BANDS + LEFT_OUT_BANDS + HELD_BANDS + POOL_BANDS + POOL_SPENT)))
 KEEP_VERDICT = "keep"                  # di_scope's VERDICTS: only Keep stays in
 SCOPE_DIR = "scope"
+EGDB_STATUS = ("out of run 1 (phase_scratch_tune_egdb_out): one clean section in 240 files under the library's screens; "
+               "excluded, as EGFxSet is")
 SCOPE_LEAK_WORDS = ("egdb", "EGDB", "Strobe", "MekaPhil", "Mekaphil", "GOAT")
 
 # --- the codes ------------------------------------------------------------------------------------------------------
@@ -181,15 +187,15 @@ PT_TABLE = (    # (code, when, then): the first that holds
      "seal the model (phase_scratch_tune_model); open the fresh parts"),
 )
 PT_CODES = tuple(c for c, _, _ in PT_TABLE)
-LEVERS = ("learning rate 1e-4", "the sampling mix (MIX)", "EGFxSet", "mild augmentation",
+LEVERS = ("learning rate 1e-4", "the GOAT replay share (GOAT_SHARE, the sampling mix)", "EGFxSet", "mild augmentation",
           "the operator's paper setting (loudar_run.PAPER_FIT)")
 T_95 = {1: 6.3138, 2: 2.92, 3: 2.3534, 4: 2.1318, 5: 2.015, 6: 1.9432, 7: 1.8946, 8: 1.8595, 9: 1.8331, 10: 1.8125,
         11: 1.7959, 12: 1.7823, 13: 1.7709, 14: 1.7613, 15: 1.7531, 16: 1.7459, 17: 1.7396, 18: 1.7341,
         19: 1.7291, 20: 1.7247, 21: 1.7207, 22: 1.7171, 23: 1.7139, 24: 1.7109, 25: 1.7081, 26: 1.7056,
         27: 1.7033, 28: 1.7011, 29: 1.6991, 30: 1.6973}   # pipeline_fix.T_95 (a test holds them equal)
 TERMS = dict(PP.TERMS, use="research use only; the fine-tuned weights stay local (D4: shipping is the user's call)",
-             derived=("the fine-tuned checkpoint derives from weights trained on GOAT (CC BY-NC) and adds Cambridge-MT, "
-                      "Telefunken and EGDB DIs, whose terms are not verified for distribution"))
+             derived=("the fine-tuned checkpoint derives from weights trained on GOAT (CC BY-NC) and adds Cambridge-MT "
+                      "and Telefunken DIs, whose terms are not verified for distribution (EGDB is out of run 1)"))
 
 
 # --- the pure rules ---------------------------------------------------------------------------------------------------
@@ -1185,7 +1191,8 @@ def cmd_set(a):
     """The training manifest (T1): every training section by the coded rules, with the val sets, each row's 48-kHz
     float32 sha256 -> PF/fs/tune/manifest.json; its sha256 and the fresh draw's go to the route branch as
     phase_scratch_tune_set before any training step. Refuses without the fresh draw, a complete scope page, or with
-    3 or more EGDB marks (to the user)."""
+    3 or more EGDB marks (to the user). EGDB is out of run 1 (phase_scratch_tune_egdb_out): no EGDB row, no EGDB
+    card asked."""
     m = require_route()
     import numpy as np
 
@@ -1213,12 +1220,8 @@ def cmd_set(a):
     heard = dict(stored_scope())
     heard.update(fresh_scope(fdraw))
     heard.update(sc["verdicts"])
-    eg = egdb_rule(inv["egdb"]["sample"], sc["verdicts"])
-    if eg["unanswered"]:
-        raise SystemExit(f"{len(eg['unanswered'])} EGDB sample cards unanswered")
-    if eg["to_user"]:
-        raise SystemExit(f"EGDB: {eg['marks']} of {EGDB_CARDS} sampled files marked: 3 or more go to the user "
-                         "(EGDB stays out until the user's call)")
+    eg = {"status": EGDB_STATUS, "files": inv["egdb"]["files"],
+          "clean_sections": sum(len(v) for v in (inv["egdb"]["sections"] or {}).values())}
     secs, rules, ins = library_rules(a.data_dir)
     rows, left = [], {}
 
@@ -1242,13 +1245,6 @@ def cmd_set(a):
             continue
         for st in starts:
             add({"source": "library", "origin": "strobe-meka", "band": r["band"], "di": di, "path": r["path"],
-                 "start_s": float(st), "load": "wav"})
-    egp = {r["id"]: r for r in egdb_rows(a.data_dir)}
-    for di, starts in sorted((inv["egdb"]["sections"] or {}).items()):
-        if di in eg["dropped"]:
-            continue
-        for st in starts:
-            add({"source": "egdb", "origin": "egdb", "band": EGDB_BAND, "di": di, "path": egp[di]["path"],
                  "start_s": float(st), "load": "wav"})
     zp = str(pathlib.Path(a.data_dir).expanduser() / "references/datasets-goat/_zips/GOAT.zip")
     for it, starts in sorted((inv["goat"]["sections"] or {}).items()):
@@ -1286,7 +1282,7 @@ def cmd_set(a):
            "fresh_export_sha256": file_sha(ep),
            "fresh_bands": [tag(b) for b in fb], "forbidden_keys": sorted(forbidden), "scope_sha256":
            file_sha(d / SCOPE_DIR / "scope.json"), "inventory_sha256": file_sha(d / "inventory.json"),
-           "egdb_rule": eg, "left_out": left, "mix": MIX, "crop": CROP, "crops_per_section": CROPS_PER_SECTION,
+           "egdb": eg, "left_out": left, "mix": MIX, "crop": CROP, "crops_per_section": CROPS_PER_SECTION,
            "val_crops_per_part": VAL_CROPS_PER_PART, "rows": rows, "val": val, "val_train": sample,
            "counts": {s: {"sections": sum(r["source"] == s for r in rows),
                           "files": len({r["di"] for r in rows if r["source"] == s}),

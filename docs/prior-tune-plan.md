@@ -58,7 +58,7 @@ Training never uses a fresh, dev or sealed band.
 |---|---|
 | Clean-DI library | The prior probe's trusted sections (`section_reasons`). Less the catalogue-metal bands (Cnoc An Tursa, Death Of A Romantic, Hollow Ground, Renesans, Storm Of Particles). Less every band of the fresh draw. Less every DI file without a scope "keep" |
 | Strobe and MekaPhil | T0's 13 admitted DI files, after the library's own section screen (`clean_di.screen_session`, then the manifest rule: clean and disjoint) and the scope question |
-| EGDB | One rig, so wholly training. The library's screens on all 240 files. The scope comes from a 24-card seeded sample that includes the 6 lowest-pitched clips (D2) |
+| EGDB | Out of run 1 (`phase_scratch_tune_egdb_out`). The library's screens on all 240 files left one clean section, so the trusted-data rule excludes it, as EGFxSet is excluded. No EGDB card is asked |
 | GOAT | Replay against forgetting. Standard and drop D by tuning metadata only (D3). Less item_5, the fs draw's 24 items, and the items with no 5C window or near full scale. Sections by 5C's screen rule |
 | EGFxSet | Out of run 1 (a lever) |
 
@@ -82,14 +82,18 @@ Training never uses a fresh, dev or sealed band.
 - **The scope page (training side).** The scope question only: Keep, "too low or too metal", processed, not sure. Only
   Keep stays in. There is one card per DI file:
   - every unheard file of the four never-moved bands;
-  - every Strobe and MekaPhil file with a clean section;
-  - D2's 24 EGDB files.
+  - every Strobe and MekaPhil file with a clean section.
+
+  EGDB asks no card (it is out of run 1). The page built 2026-11-28 has 24 cards: 14 library and 10 Strobe/MekaPhil.
 
   Stored ear verdicts are reused and nothing is re-heard. The small bands are carded by the fresh side. The page is
   `di_scope`'s regular layout.
-- **EGDB's sample.** "Lowest-pitched" uses a declared measure: the 10th percentile of the playing frames' HPS f0
-  (4,096-sample frames, 60 to 1,000 Hz). The 6 lowest are carded, plus 18 seeded. A marked file is dropped. Three or
-  more marks go to the user, and EGDB waits.
+- **EGDB out of run 1** (`phase_scratch_tune_egdb_out`, the orchestrator's technical call after `inventory`, 2026-11-28).
+  The library's screens on all 240 files left one clean disjoint section (798 sections passed activity; 571 flagged
+  hum and hiss, 130 hiss, 77 hum, 18 clipping). The trusted-data rule excludes what fails screening, so EGDB is out,
+  as EGFxSet is. With one section it would have taken a third of every batch. D2's sample and its low-pitch measure
+  stay coded and reported by `inventory` (the measure was not refined), but `set` adds no EGDB row and asks no EGDB
+  card.
 - **The manifest.** `set` writes every training section and the validation parts, each with the sha256 of its 48-kHz
   float32 samples. The validation sets are:
   - the 23 dev parts' true DI sections, never trained;
@@ -124,8 +128,9 @@ Training never uses a fresh, dev or sealed band.
 - **Start and schedule.** The released EMA weights, loaded by the safe loader, and a fresh AdamW at the released
   settings except the learning rate. The rate is 3e-5 after a 500-step linear warm-up. Batch 2, clip 1. EMA by
   `update_ema` on its rate branch at 0.999.
-- **Batches.** A source by the mix (a third each: library with Strobe and MekaPhil, EGDB, GOAT; the mix is a dev
-  lever), then a DI file uniformly, then a crop uniformly. Batches are seeded by step, so a resume draws the same ones.
+- **Batches.** A source by the mix, then a DI file uniformly, then a crop uniformly. The mix is GOAT's replay share
+  `GOAT_SHARE` = 0.5 and the library (with Strobe and MekaPhil) the rest, equal by source as the plan's thirds were.
+  GOAT replay is about 2.3 h against about 0.67 h of new data, so the ratio is a dev lever. Batches are seeded by step, so a resume draws the same ones.
 - **Checkpoints.** At 1,000, 2,000, 4,000 and doubling. Each checkpoint gets:
   - the EMA weights, saved under `ck/`;
   - the validation loss on the three sets, at fixed draws (4 fixed (t, noise) pairs a crop, drawn on the CPU from
@@ -206,7 +211,7 @@ branch as `phase_scratch_tune_kept`.
   (amendment 3).
 - **Levers after PT-flat**, each a recorded dev iteration:
   - learning rate 1e-4;
-  - the sampling mix;
+  - the GOAT replay share (the sampling mix);
   - EGFxSet;
   - mild augmentation;
   - the operator's paper setting.
@@ -276,7 +281,7 @@ branch as `phase_scratch_tune_kept`.
 - **Floors overstate search gains** (amendment 3). That is why PT-go carries D_dev and the projected D_rel.
 - **The cached rate** is still arithmetic. `equiv` measures it.
 - **Terms (D4).**
-  - The fine-tuned weights derive from GOAT-trained weights (CC BY-NC) and add Cambridge-MT, Telefunken and EGDB DIs,
+  - The fine-tuned weights derive from GOAT-trained weights (CC BY-NC) and add Cambridge-MT and Telefunken DIs (EGDB is out of run 1),
     whose terms were not verified for distribution.
   - Local research use only; nothing ships.
 

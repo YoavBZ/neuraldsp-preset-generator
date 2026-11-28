@@ -11127,6 +11127,18 @@
     "rule": "route_guard.check: the commit an ancestor of origin/route3-loudar, every guarded blob this one, every phase_scratch_* value its baseline",
     "declared": "2026-11-28: route 3's reviewed declaration pinned (both sides), before any guarded step runs",
     "review": "the branch review of route3-loudar at 390d6532 (FIX) and its re-review at d6f5ec9e (all 8 items passed; three small binding fixes, landed in this pinned commit)"
+   },
+   "phase_scratch_tune_egdb_out": {
+    "declared": "2026-11-28, after `prior_tune inventory` ran (inventory.json sha256 8a31eb363988ba4412d46ce86b1968e2071ea9e25f9518f5b6e6a778e8c06a64) and before `set`",
+    "decision": "the orchestrator's technical call (option A): EGDB out of run 1, as EGFxSet is",
+    "why": "the library's screens on all 240 EGDB files left one clean disjoint section (egdb/9.wav, 0.003 h): of 798 sections passing activity, 571 flagged hum and hiss, 130 hiss, 77 hum, 18 clipping; the trusted-data rule excludes what fails screening. As coded, that one section would have taken a third of every batch (batch_picks drops only sources with no crops)",
+    "mix": "GOAT's replay share GOAT_SHARE and the library (with Strobe and MekaPhil) the rest; equal by source, as the plan's thirds were",
+    "goat_share": 0.5,
+    "ratio": "GOAT replay about 2.325 h (837 sections) against about 0.664 h of new data (the never-moved library bands' 0.589 h before the scope answers, Strobe and MekaPhil 0.075 h); the ratio is a dev lever (LEVERS)",
+    "set": "adds no EGDB row and asks no EGDB card; D2's sample, its marks rule and the low-pitch measure stay coded and reported by inventory, unrefined",
+    "page": "the training side's scope page (build 36311e93afac) holds 24 cards: 14 never-moved library files and 10 Strobe/MekaPhil files; no EGDB card",
+    "code": "learn/prior_tune.py (GOAT_SHARE, MIX, EGDB_STATUS, cmd_set); tests/test_prior_tune.py",
+    "pin": "prior_tune.py's blob changes: phase_scratch_route_pin_2 names it after the orchestrator's check"
    }
   },
   {

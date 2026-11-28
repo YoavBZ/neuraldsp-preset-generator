@@ -294,7 +294,7 @@ def test_manifest_refusal():
     f = P.forbidden_bands(["Made Up Fresh"])
     rows = [{"id": "a", "band": "Eggy", "source": "library"}, {"id": "b", "band": "Made Up Fresh", "source": "library"},
             {"id": "c", "band": "EGDB", "source": "egdb"}, {"id": "d", "band": "Eggy", "source": "egfxset"}]
-    assert P.manifest_refusal(rows, f) == ["b", "d"]
+    assert P.manifest_refusal(rows, f) == ["b", "c", "d"]          # EGDB is out of run 1
 
 
 def test_goat_by_tuning_and_the_probe_exclusions():
@@ -352,11 +352,11 @@ def test_batches_are_seeded_and_follow_the_mix():
     assert a == [P.batch_picks(s, groups) for s in range(300)]  # a resume draws the same batches
     assert all(len(b) == P.BATCH for b in a)
     flat = [i for b in a for i in b]
-    assert set(flat) == set(range(8))
+    assert set(flat) == {0, 1, 2, 5, 6, 7}                      # EGDB is out of run 1: never drawn
     only = [i for s in range(100) for i in P.batch_picks(s, groups, mix={"library": 0, "egdb": 1, "goat": 0})]
     assert set(only) <= {3, 4}
     lib = sum(i in (0, 1, 2) for i in flat) / len(flat)
-    assert 0.25 < lib < 0.42                                    # a third, by source first
+    assert 0.42 < lib < 0.58                                    # GOAT_SHARE 0.5, by source first
     with pytest.raises(SystemExit):
         P.batch_picks(0, {}, mix=P.MIX)
 
@@ -369,6 +369,17 @@ def test_groups_and_val_sets():
              {"i": 4, "source": "val", "val": "goat", "di_tag": "c2", "section": "v2", "k": 0}]
     assert P.groups_of(crops) == {"library": {"t1": [0, 1]}, "goat": {"t2": [2]}}
     assert P.val_sets(crops, {"val_train": [["s1", 1]]}) == {"dev": [3], "goat": [4], "train": [1]}
+
+
+def test_egdb_out_of_run_1():
+    assert set(P.MIX) == {"library", "goat"} and P.SOURCES == ("goat", "library")
+    assert P.MIX["goat"] == P.GOAT_SHARE == 0.5 and abs(sum(P.MIX.values()) - 1) < 1e-12
+    f = P.forbidden_bands([])
+    assert P.manifest_refusal([{"id": "e", "band": "EGDB", "source": "egdb"}], f) == ["e"]
+    assert "GOAT replay share" in " ".join(P.LEVERS) and "egdb_out" in P.EGDB_STATUS
+    e = _entry()
+    assert "phase_scratch_tune_egdb_out" in e and e["phase_scratch_tune_egdb_out"]["goat_share"] == P.GOAT_SHARE
+    assert list(e).index("phase_scratch_tune_egdb_out") > list(e).index("phase_scratch_route_pin")
 
 
 def test_learning_rate_schedule():
