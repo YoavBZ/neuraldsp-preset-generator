@@ -57,7 +57,7 @@ def test_imports_with_numpy_and_torch_blocked(how):
     assert r.stdout.strip() == "ok"
 
 
-@pytest.mark.parametrize("name,allowed", [("prior_tune.py", {"loudar_run", "prior_probe"}),
+@pytest.mark.parametrize("name,allowed", [("prior_tune.py", {"loudar_run", "prior_probe", "route_guard"}),
                                           ("tuned_run.py", {"loudar_run", "prior_tune"})])
 def test_top_level_imports_are_stdlib_and_the_two_modules(name, allowed):
     if not hasattr(sys, "stdlib_module_names"):                 # Python 3.10+
@@ -75,7 +75,7 @@ def test_top_level_imports_are_stdlib_and_the_two_modules(name, allowed):
     assert names - set(sys.stdlib_module_names) <= allowed | {"learn"}, names
 
 
-@pytest.mark.parametrize("name", ["prior_tune.py", "tuned_run.py", "tune_devrow.py"])
+@pytest.mark.parametrize("name", ["prior_tune.py", "tuned_run.py", "tune_devrow.py", "route_guard.py"])
 def test_no_multi_line_f_strings(name):
     """Older Pythons reject an f-string that spans lines: every f-string literal opens and closes on one line
     (adjacent literals on several lines are fine)."""
@@ -722,3 +722,82 @@ def test_dev_row_declared_in_the_ledger():
         assert k not in e
     keys = list(e)
     assert keys.index(TD.KEY_DEV) > keys.index(P.KEY)                       # appended after the declaration
+
+
+# --- the branch review's fixes (items 3, 7, 8) -----------------------------------------------------------------------
+
+def test_fresh_seal_and_export_checks():
+    e = {P.FRESH_SEAL: {"sha256": "d" * 64, "export_sha256": "x" * 64}}
+    assert P.fresh_seal_refusal(e, "d" * 64, "x" * 64) is None
+    assert "draw.json's sha256" in P.fresh_seal_refusal(e, "z" * 64, "x" * 64)
+    assert "refused-for-training" in P.fresh_seal_refusal(e, "d" * 64, None)
+    assert "holds no" in P.fresh_seal_refusal({}, "d" * 64, "x" * 64)
+    draw = {"bands": ["Made Up A", "Made Up B"], "di_files": ["pool/fake-1"]}
+    ex = {"draw_sha256": "d" * 64, "bands": ["Made Up B", "Made Up A"], "di_files": ["pool/fake-1"],
+          "paths": ["/fake/path.wav"]}
+    assert P.export_refusal(ex, draw, "d" * 64) is None
+    assert "another draw" in P.export_refusal(ex, draw, "e" * 64)
+    assert "bands are not" in P.export_refusal(dict(ex, bands=["Made Up A"]), draw, "d" * 64)
+    assert "no 'di_files'" in P.export_refusal(dict(ex, di_files=None), draw, "d" * 64)
+    assert "no refused" in P.export_refusal(None, draw, "d" * 64)
+    rows = [{"id": "r1", "band": "Eggy", "di": "lib/fake-1", "path": "/fake/ok.wav"},
+            {"id": "r2", "band": "made up a", "di": "lib/fake-2"},
+            {"id": "r3", "band": "Eggy", "di": "pool/fake-1"},
+            {"id": "r4", "band": "Eggy", "di": "lib/fake-4", "path": "/fake/path.wav"}]
+    assert P.export_hits(rows, ex) == ["r2", "r3", "r4"]
+    assert P.FRESH_SEAL == "phase_scratch_fresh_draw" and P.FRESH_EXPORT_SUB == "fs/fresh/refused-for-training.json"
+
+
+def test_fresh_seal_names_match_the_fresh_side():
+    FW = pytest.importorskip("learn.fresh_world")
+    assert P.FRESH_SEAL == FW.PHASE_DRAW
+    assert P.fresh_export_path("/x").parts[-3:] == FW.export_path().parts[-3:]
+
+
+def test_val_twice_verdict():
+    assert P.val_repeat_verdict([0.5, 0.25], [0.5, 0.25], True, 2)["pass"]
+    assert not P.val_repeat_verdict([0.5, 0.25], [0.5, 0.2500001], True, 2)["pass"]
+    assert not P.val_repeat_verdict([0.5, float("nan")], [0.5, float("nan")], True, 2)["pass"]
+    assert not P.val_repeat_verdict([0.5], [0.5], False, 1)["pass"]          # the recorder not restored
+    assert not P.val_repeat_verdict([], [], True, 0)["pass"]
+
+
+def _read_go(chosen=2000):
+    return {"code": {"code": "PT-go", "why": [], "chosen": chosen}}
+
+
+def test_seal_values_round_trip_through_their_readers():
+    """Each printed seal value, as JSON, read by its consumer: _kept by prior_tune.kept_shas and tuned_run, _model by
+    tuned_run.prior_refusal and scratch_fresh.tune_gate, _outcome's plain-string code by tune_gate."""
+    stop = {"kept": {"4000": {"sha256": "e" * 64}, "2000": {"sha256": "d" * 64}}}
+    kv = json.loads(json.dumps(P.kept_seal_value(stop, "s" * 64)))
+    assert list(kv["checkpoints"]) == ["2000", "4000"]
+    entry = {P.KEY_KEPT: kv}
+    assert P.kept_shas(entry) == {2000: "d" * 64, 4000: "e" * 64}
+    assert T.prior_refusal("/fake/ema-2000.pt", "d" * 64, entry, ["bks", "panel"]) is None
+    ov = json.loads(json.dumps(P.outcome_seal_value(_read_go(), "r" * 64)))
+    assert ov["code"] == "PT-go" and isinstance(ov["code"], str)
+    mv = json.loads(json.dumps(P.model_seal_value(_read_go(), "r" * 64, entry)))
+    assert mv == {"sha256": "d" * 64, "steps": 2000, "read_sha256": "r" * 64}
+    entry.update({P.KEY_OUTCOME: ov, P.KEY_MODEL: mv})
+    assert T.prior_refusal("/fake/ema-2000.pt", "d" * 64, entry, ["made-up-fresh"]) is None
+    SF = pytest.importorskip("learn.scratch_fresh")
+    assert SF.tune_gate(entry) == ("d" * 64, None)
+    flat = {"code": {"code": "PT-flat", "why": ["x"], "chosen": 2000}}
+    assert P.model_seal_value(flat, "r" * 64, entry) is None
+    fo = P.outcome_seal_value(flat, "r" * 64)
+    assert SF.tune_gate({P.KEY_OUTCOME: fo})[0] is None
+    with pytest.raises(SystemExit):
+        P.outcome_seal_value({"code": {"code": None}}, "r" * 64)
+    with pytest.raises(SystemExit):
+        P.model_seal_value(_read_go(8000), "r" * 64, entry)            # not among the kept
+    sv = json.loads(json.dumps(P.set_seal_value("m" * 64, "d" * 64, "x" * 64)))
+    assert P.seal_refusal({P.KEY_SET: sv}, P.KEY_SET, P.set_seal_value("m" * 64, "d" * 64, "x" * 64)) is None
+
+
+def test_on_route_runs_the_shared_guard():
+    src = (REPO / "learn" / "prior_tune.py").read_text()
+    fn = src[src.index("def on_route("):src.index("def require_route(")]
+    assert "RG.check(files" in fn
+    dev = (REPO / "learn" / "tune_devrow.py").read_text()
+    assert "PT.require_route(DEV_FILES)" in dev

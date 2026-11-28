@@ -122,8 +122,9 @@ def d_dev_values(g_tuned, g_stem):
 # --- guards ---------------------------------------------------------------------------------------------------------------
 
 def require_dev(data_dir, *seals):
-    """The route branch, main's ld-stem row, and the floors' state (call 5); `seals` the dev row's seals that must be
-    on the route branch. -> (route entry, main entry, chosen steps)."""
+    """The route branch (`prior_tune.require_route`, which runs `route_guard.check` on DEV_FILES: the pinned
+    declaration, the pinned blobs, the sealed values unchanged), main's ld-stem row, and the floors' state (call 5);
+    `seals` the dev row's seals that must be on the route branch. -> (route entry, main entry, chosen steps)."""
     m = PT.require_route(DEV_FILES)
     for k in seals:
         if not isinstance(m.get(k), dict):

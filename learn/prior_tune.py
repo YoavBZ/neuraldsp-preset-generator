@@ -75,9 +75,11 @@ import time
 try:
     from learn import loudar_run as LR
     from learn import prior_probe as PP
+    from learn import route_guard as RG
 except ImportError:                    # run as a script ($LV learn/prior_tune.py): learn/ is sys.path[0]
     import loudar_run as LR
     import prior_probe as PP
+    import route_guard as RG
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 LEDGER = REPO / "docs" / "dev-test-ledger.json"
@@ -87,18 +89,20 @@ KEY_SET = KEY + "_set"                 # seal: the training manifest's and the f
 KEY_KEPT = KEY + "_kept"               # seal: the kept checkpoints' sha256 (after the stop rule)
 KEY_MODEL = KEY + "_model"             # seal: the chosen checkpoint's sha256 (on PT-go only)
 KEY_OUTCOME = KEY + "_outcome"
-ROUTE_BRANCH = "route3-loudar"         # the guards read this pushed branch (the user's process, 2026-11-28)
-ROUTE_REF = "origin/" + ROUTE_BRANCH
+ROUTE_BRANCH = RG.ROUTE_BRANCH         # "route3-loudar": the guards read this pushed branch (the user's process)
+ROUTE_REF = RG.ROUTE_REF
 PLAN = "docs/prior-tune-plan.md"
 DATA = pathlib.Path("~/ndsp-presets").expanduser()
 PF_SUB = PP.PF_SUB                     # learn/trusted-data/pipeline-fix
 OUT_SUB = "fs/tune"                    # PF/fs/tune/
 FRESH_DRAW_SUB = "fs/fresh/draw.json"  # learn/fresh_world.py's sealed draw; `set` reads its band list
 FRESH_DRAW_FIELDS = ("bands",)         # required: every band of the fresh side (pool sessions, moved library bands)
+FRESH_EXPORT_SUB = "fs/fresh/refused-for-training.json"   # fresh_world's export beside the draw (a second check)
+FRESH_SEAL = "phase_scratch_fresh_draw"   # fresh_world.PHASE_DRAW: {"sha256": draw.json's, "export_sha256"}
 CODE_DEFAULT = PP.CODE_DEFAULT
 MODELS_DEFAULT = PP.MODELS_DEFAULT
 GUARDED_FILES = ("learn/prior_tune.py", "learn/tuned_run.py", "learn/prior_tune_run.zsh", "learn/prior_probe.py",
-                 "learn/loudar_run.py")
+                 "learn/loudar_run.py", "learn/route_guard.py")
 RENDER_FILES = ("learn/scratch_loudar.py", "learn/scratch_search.py", "learn/note_replay.py",
                 "learn/audibility_measure.py", "learn/scratch_exact.py", "learn/song_bank.py", "learn/cc_build.py")
 
@@ -111,6 +115,7 @@ CROPS_PER_SECTION = 4                  # training: evenly spaced over a section'
 VAL_CROPS_PER_PART = 3                 # validation: evenly spaced over a part's 492,000 samples
 VAL_DRAWS = 4                          # fixed (t, noise) draws a validation crop
 VAL_TRAIN_N = 48                       # the training sample read beside (crops, seeded)
+VAL_REPEAT = 6                         # T3: dev crops read twice by val_loss (identical and finite)
 BATCH = PP.BATCH                       # 2, as the released training
 LR_PEAK = 3e-5
 WARMUP = 500
@@ -419,6 +424,43 @@ def fresh_bands(draw):
     return sorted(out)
 
 
+def fresh_seal_refusal(entry, draw_sha, export_sha):
+    """(Pure.) The fresh draw and its export must be the route branch's phase_scratch_fresh_draw (fresh_world's seal:
+    {"sha256": draw.json's, "export_sha256": refused-for-training.json's}). -> why, or None."""
+    got = (entry or {}).get(FRESH_SEAL)
+    if not isinstance(got, dict):
+        return f"{ROUTE_REF} holds no {FRESH_SEAL}: the fresh draw is sealed before the training manifest"
+    if not draw_sha or got.get("sha256") != draw_sha:
+        return f"draw.json's sha256 is not {FRESH_SEAL}'s on {ROUTE_REF}"
+    if not export_sha or got.get("export_sha256") != export_sha:
+        return f"refused-for-training.json's sha256 is not {FRESH_SEAL}'s on {ROUTE_REF}"
+    return None
+
+
+def export_refusal(export, draw, draw_sha):
+    """(Pure.) The second check: the export names this draw.json (its sha256) and the same bands and DI files the draw
+    carries. -> why, or None."""
+    if not isinstance(export, dict):
+        return "no refused-for-training.json beside the fresh draw"
+    if export.get("draw_sha256") != draw_sha:
+        return "refused-for-training.json names another draw.json"
+    for f in ("bands", "di_files"):
+        if not isinstance(export.get(f), list):
+            return f"refused-for-training.json carries no {f!r} list"
+        if f in (draw or {}) and set(export[f]) != set(draw[f]):
+            return f"refused-for-training.json's {f} are not the draw's"
+    return None
+
+
+def export_hits(rows, export):
+    """(Pure.) The manifest rows the export refuses by band, DI file or path (fresh_world's session rule is applied in
+    `set` beside). -> sorted row ids."""
+    bands = {band_key(b) for b in export.get("bands") or ()}
+    dis, paths = set(export.get("di_files") or ()), set(export.get("paths") or ())
+    return sorted(str(r.get("id")) for r in rows if band_key(r.get("band")) in bands or r.get("di") in dis
+                  or str(r.get("path")) in paths)
+
+
 def fresh_scope(draw):
     """(Pure.) The fresh side's scope answers it carries for library files left in training ({di id: verdict}),
     optional."""
@@ -541,6 +583,16 @@ def batch_picks(step, groups, mix=None, seed=SEED, batch=BATCH):
     return out
 
 
+def val_repeat_verdict(first, second, restored, n):
+    """(Pure.) T3's check of the fixed-draw validation (the review's item 7): the same dev crops read twice give
+    identical, finite losses, and the Recorder's `sample_time_training` is restored after each read. -> the row."""
+    finite = all(isinstance(v, float) and math.isfinite(v) for v in list(first) + list(second))
+    same = list(first) == list(second)
+    ok = bool(n > 0 and len(first) == len(second) == n and finite and same and restored)
+    return {"crops": n, "identical": same, "finite": finite, "restored": bool(restored), "pass": ok,
+            "first": list(first)}
+
+
 def lr_at(step, peak=LR_PEAK, warmup=WARMUP):
     """(Pure.) The learning rate at a 0-based training step: linear from peak/warmup to peak over the warm-up, then
     constant."""
@@ -589,6 +641,42 @@ def kept_shas(entry):
     """(Pure.) The kept checkpoints' sha256 sealed on the route branch ({steps: sha256})."""
     k = (entry or {}).get(KEY_KEPT) or {}
     return {int(s): v["sha256"] for s, v in (k.get("checkpoints") or {}).items()}
+
+
+def set_seal_value(manifest_sha, draw_sha, export_sha):
+    """(Pure.) phase_scratch_tune_set's value: the manifest's, the fresh draw's and its export's sha256."""
+    return {"manifest_sha256": manifest_sha, "fresh_draw_sha256": draw_sha, "fresh_export_sha256": export_sha}
+
+
+def kept_seal_value(stop, stop_sha):
+    """(Pure.) phase_scratch_tune_kept's value from train/stop.json: {"checkpoints": {steps: {"sha256"}},
+    "stop_sha256"} (`kept_shas` and tuned_run read it)."""
+    return {"checkpoints": {str(int(s)): {"sha256": v["sha256"]} for s, v in sorted(stop["kept"].items(),
+                                                                                   key=lambda x: int(x[0]))},
+            "stop_sha256": stop_sha}
+
+
+def outcome_seal_value(read, read_sha):
+    """(Pure.) phase_scratch_tune_outcome's value from read.json: `code` a plain string ("PT-go", ...), as
+    scratch_fresh.tune_gate reads it; the chosen checkpoint and the read's sha256 beside."""
+    code = (read.get("code") or {}).get("code")
+    if not isinstance(code, str) or code not in PT_CODES:
+        raise SystemExit(f"the read holds no PT code ({code!r})")
+    return {"code": code, "chosen": (read.get("code") or {}).get("chosen"), "read_sha256": read_sha}
+
+
+def model_seal_value(read, read_sha, kept_entry):
+    """(Pure.) phase_scratch_tune_model's value, on PT-go only: the chosen checkpoint's sha256 (sealed among the
+    kept), its steps and the read's sha256 (tuned_run and scratch_fresh read `sha256`). -> dict, or None on any other
+    code."""
+    code = read.get("code") or {}
+    if code.get("code") != "PT-go":
+        return None
+    ch = code["chosen"]
+    sha = kept_shas(kept_entry).get(int(ch))
+    if not sha:
+        raise SystemExit(f"the chosen checkpoint {ch} is not sealed among the kept")
+    return {"sha256": sha, "steps": int(ch), "read_sha256": read_sha}
 
 
 def tune_event_class(path, mode, flags, home, read_roots, write_root, models, data_root, ck_dir):
@@ -663,6 +751,10 @@ def fresh_draw_path(data_dir=None):
     return pf_dir(data_dir) / FRESH_DRAW_SUB
 
 
+def fresh_export_path(data_dir=None):
+    return pf_dir(data_dir) / FRESH_EXPORT_SUB
+
+
 def write_json(path, obj):
     """A new JSON record, never overwritten."""
     return PP.write_json(path, obj)
@@ -685,9 +777,11 @@ def git(*a):
 
 
 def on_route(files=GUARDED_FILES):
-    """The route branch's `preset-ladder` entry (origin/route3-loudar after a fetch), refused unless this checkout's
-    guarded files are the branch's and its phase_scratch_tune* keys equal the branch's. Stdlib only (git)."""
+    """The route branch's `preset-ladder` entry (origin/route3-loudar after a fetch), refused unless `route_guard.check`
+    holds on `files` (the pinned declaration, the pinned blobs, the sealed values unchanged), this checkout's guarded
+    files are the branch's and its phase_scratch_tune* keys equal the branch's. Stdlib only (git)."""
     git("fetch", "-q", "origin", ROUTE_BRANCH)
+    RG.check(files, fetch=False)
     led = git("show", f"{ROUTE_REF}:docs/dev-test-ledger.json")
     if led.returncode:
         raise SystemExit(f"{ROUTE_REF}'s ledger is not readable: {led.stderr.strip()}")
@@ -1092,18 +1186,24 @@ def cmd_set(a):
     float32 sha256 -> PF/fs/tune/manifest.json; its sha256 and the fresh draw's go to the route branch as
     phase_scratch_tune_set before any training step. Refuses without the fresh draw, a complete scope page, or with
     3 or more EGDB marks (to the user)."""
-    require_route()
+    m = require_route()
     import numpy as np
 
+    from learn import fresh_world as FW
     from learn import note_replay as NR
 
     d = tune_dir(a.data_dir)
     if (d / "manifest.json").exists():
         raise SystemExit(f"{d / 'manifest.json'} exists: never overwritten")
-    fp = fresh_draw_path(a.data_dir)
+    fp, ep = fresh_draw_path(a.data_dir), fresh_export_path(a.data_dir)
     fdraw = json.loads(fp.read_text()) if fp.exists() else None
+    export = json.loads(ep.read_text()) if ep.exists() else None
     fb = fresh_bands(fdraw)
-    forbidden = forbidden_bands(fb)
+    why = fresh_seal_refusal(m, file_sha(fp), file_sha(ep) if ep.exists() else None) or \
+        export_refusal(export, fdraw, file_sha(fp))
+    if why:
+        raise SystemExit(why)
+    forbidden = forbidden_bands(fb + list(export["bands"]))
     inv = json.loads((d / "inventory.json").read_text())
     if inv.get("dry"):
         raise SystemExit("inventory.json is a dry record")
@@ -1159,6 +1259,10 @@ def cmd_set(a):
     bad = manifest_refusal(rows, forbidden)
     if bad:
         raise SystemExit(f"{len(bad)} manifest rows in a forbidden band or source: {bad[:5]}")
+    hits = export_hits(rows, export) + sorted(str(r["id"]) for r in rows if FW.training_refusal(
+        band=r["band"], di=r["di"], path=r.get("path"), export=export))
+    if hits:
+        raise SystemExit(f"{len(hits)} manifest rows the fresh export refuses: {hits[:5]}")
     draw = json.loads(ins["draw"].read_text())
     sd = NR.Stored()
     val = []
@@ -1179,6 +1283,7 @@ def cmd_set(a):
     tr_crops = [(r["id"], k) for r in rows for k in range(CROPS_PER_SECTION)]
     sample = sorted(random.Random(f"{SEED}|val-train").sample(tr_crops, min(VAL_TRAIN_N, len(tr_crops))))
     out = {"plan": PLAN, "ledger": f"{LEDGER_ID} {KEY}", "seed": SEED, "fresh_draw_sha256": file_sha(fp),
+           "fresh_export_sha256": file_sha(ep),
            "fresh_bands": [tag(b) for b in fb], "forbidden_keys": sorted(forbidden), "scope_sha256":
            file_sha(d / SCOPE_DIR / "scope.json"), "inventory_sha256": file_sha(d / "inventory.json"),
            "egdb_rule": eg, "left_out": left, "mix": MIX, "crop": CROP, "crops_per_section": CROPS_PER_SECTION,
@@ -1190,26 +1295,31 @@ def cmd_set(a):
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     p = write_json(d / "manifest.json", out)
     print(json.dumps(out["counts"], indent=1))
-    print(f"SET DONE: manifest sha256 {file_sha(p)}, fresh draw sha256 {out['fresh_draw_sha256']} -> push "
-          f"{KEY_SET} on {ROUTE_BRANCH}")
+    print(f"SET DONE: manifest sha256 {file_sha(p)}, fresh draw sha256 {out['fresh_draw_sha256']}, export sha256 "
+          f"{out['fresh_export_sha256']} -> push {KEY_SET} on {ROUTE_BRANCH}:")
+    print(json.dumps(set_seal_value(file_sha(p), out["fresh_draw_sha256"], out["fresh_export_sha256"])))
 
 
 def set_seal(data_dir):
     """The route branch's KEY_SET against the manifest and the fresh draw on disk. -> (branch entry, manifest)."""
     m = require_route()
     d = tune_dir(data_dir)
-    mp = d / "manifest.json"
+    mp, fp, ep = d / "manifest.json", fresh_draw_path(data_dir), fresh_export_path(data_dir)
     man = json.loads(mp.read_text())
-    why = seal_refusal(m, KEY_SET, {"manifest_sha256": file_sha(mp),
-                                    "fresh_draw_sha256": file_sha(fresh_draw_path(data_dir))})
+    dsha, esha = file_sha(fp), (file_sha(ep) if ep.exists() else None)
+    why = seal_refusal(m, KEY_SET, set_seal_value(file_sha(mp), dsha, esha)) or fresh_seal_refusal(m, dsha, esha)
     if why:
         raise SystemExit(why)
-    if man["fresh_draw_sha256"] != file_sha(fresh_draw_path(data_dir)):
-        raise SystemExit("the fresh draw changed since the manifest")
-    fb = fresh_bands(json.loads(fresh_draw_path(data_dir).read_text()))
-    bad = manifest_refusal(man["rows"], forbidden_bands(fb))
+    if man["fresh_draw_sha256"] != dsha or man.get("fresh_export_sha256") != esha:
+        raise SystemExit("the fresh draw or its export changed since the manifest")
+    fdraw, export = json.loads(fp.read_text()), json.loads(ep.read_text())
+    why = export_refusal(export, fdraw, dsha)
+    if why:
+        raise SystemExit(why)
+    bad = manifest_refusal(man["rows"], forbidden_bands(fresh_bands(fdraw) + list(export["bands"])))
+    bad += export_hits(man["rows"], export)
     if bad:
-        raise SystemExit(f"{len(bad)} manifest rows in a forbidden band: {bad[:5]}")
+        raise SystemExit(f"{len(bad)} manifest rows in a forbidden band or refused by the fresh export: {bad[:5]}")
     return m, man
 
 
@@ -1617,7 +1727,8 @@ def cmd_equiv(a):
     """T3: LOUDAR's own step (the encoder on MPS, from audio) against the cached step (the stored latents of the same
     two crops, transform_fwd the identity), same weights and seed: the latents within 1e-3, the loss within 1e-4, every
     gradient within 1e-3; then 200 cached steps from the released weights with the tune's schedule, all finite, and
-    the cached rate. -> PF/fs/tune/equiv.json."""
+    the cached rate. First, `val_loss` reads VAL_REPEAT dev crops twice: identical and finite, the Recorder's
+    `sample_time_training` restored (the review's item 7). -> PF/fs/tune/equiv.json."""
     _, man, before = guard_lv(a)
     d = tune_dir(a.data_dir)
     if (d / "equiv.json").exists():
@@ -1628,6 +1739,15 @@ def cmd_equiv(a):
     import time as _t
 
     crec, z = load_cache(a, m)
+    cached_mode(m, True)
+    vnet = copy.deepcopy(m["base"]).to("mps")
+    vidx = val_sets(crec["crops"], man)["dev"][:VAL_REPEAT]
+    held = m["dp"].__dict__.get("sample_time_training")
+    v1 = val_loss(m, vnet, z, vidx, "dev")
+    v2 = val_loss(m, vnet, z, vidx, "dev")
+    restored = m["dp"].__dict__.get("sample_time_training") is held
+    val_twice = val_repeat_verdict(v1, v2, restored, len(vidx))
+    del vnet
     tr = [c for c in crec["crops"] if not c.get("val")]
     pick = [tr[0], tr[1]]
     audio = {}
@@ -1670,17 +1790,18 @@ def cmd_equiv(a):
             bad.append(step + 1)
     rate = PP.block_rate(secs, 20)
     anomaly = m["audit"].anomalies()
-    passed = bool(lat_err <= PP.TOL["encoder"] and loss["pass"] and grads["pass"] and same and not bad)
+    passed = bool(lat_err <= PP.TOL["encoder"] and loss["pass"] and grads["pass"] and same and not bad
+                  and val_twice["pass"])
     write_json(d / "equiv.json", {"plan": PLAN, "ledger": f"{LEDGER_ID} {KEY}", "crops": [c["i"] for c in pick],
                                   "latents_err": lat_err, "loss": loss,
                                   "grads": {k: grads.get(k) for k in ("global_err", "worst_tensor", "worst_err",
                                                                       "failing", "pass")},
-                                  "same_draws": same, "steps": 200, "nonfinite_steps": bad, "losses": losses,
+                                  "same_draws": same, "val_twice": val_twice, "steps": 200, "nonfinite_steps": bad, "losses": losses,
                                   "clip_norms": norms, "seconds": secs, "rate": rate, "pass": passed,
                                   "anomaly": anomaly, "machine_before": before, "machine_after": PP.machine_state(),
                                   "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     print(f"EQUIV {'PASS' if passed else 'FAIL (PT-anomaly)'}: latents {lat_err:.2e}, loss {loss['err']}, grads "
-          f"{grads.get('global_err')}, non-finite {bad}, rate {rate['rate']} steps/s")
+          f"{grads.get('global_err')}, non-finite {bad}, val twice {val_twice['pass']}, rate {rate['rate']} steps/s")
 
 
 def train_dir(data_dir):
@@ -1823,7 +1944,9 @@ def cmd_train(a):
                                                 for r in recs},
                                      "machine_before": before, "file_events": m["audit"].events,
                                      "time": time.strftime("%Y-%m-%d %H:%M:%S")})
-        print(f"TRAIN STOPPED: kept {k} -> push {KEY_KEPT} on {ROUTE_BRANCH}")
+        stop = json.loads((d / "stop.json").read_text())
+        print(f"TRAIN STOPPED: kept {k} -> push {KEY_KEPT} on {ROUTE_BRANCH} with exactly this value:")
+        print(json.dumps(kept_seal_value(stop, file_sha(d / "stop.json"))))
     else:
         print(f"TRAIN PAUSED at {step} (--to {a.to}); the next checkpoint is {target}")
 
@@ -2078,6 +2201,13 @@ def cmd_read(a):
     write_json(d / "read.json", out)
     print(json.dumps({k_: out[k_] for k_ in ("code", "kept", "D_dev_reading", "projected_D_rel")}, indent=1,
                      default=str))
+    rsha = file_sha(d / "read.json")
+    print(f"push {KEY_OUTCOME} on {ROUTE_BRANCH} with exactly this value:")
+    print(json.dumps(outcome_seal_value(out, rsha)))
+    mv = model_seal_value(out, rsha, m)
+    if mv is not None:
+        print(f"push {KEY_MODEL} on {ROUTE_BRANCH} with exactly this value:")
+        print(json.dumps(mv))
 
 
 def parse_shard(s):

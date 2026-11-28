@@ -33,7 +33,17 @@ The user's process change (2026-11-28) means fewer PRs and one branch, `route3-l
   they import to the branch's.
 - **The keys check.** This checkout's `phase_scratch_tune*` keys must equal the branch's.
 - **Seals.** Each seal is a commit pushed to the branch before the step it guards, with no separate PR: the training
-  manifest, the kept checkpoints and the model.
+  manifest, the kept checkpoints and the model. `set`, `train` and `read` print the exact JSON value of each seal
+  (`_set`, `_kept`, `_outcome`, `_model`). `_outcome`'s `code` is a plain string such as `"PT-go"`, as
+  `scratch_fresh.tune_gate` reads it; a test round-trips each value through its reader.
+- **The shared guard** (`learn/route_guard.py`; the branch review's items 4 and 5). The reviewed declaration commit and
+  the content sha256 of every guarded file of both sides are pinned in `phase_scratch_route_pin` (append-only). A
+  later `phase_scratch_route_pin_<n>` may name new blobs only for a re-reviewed change, with the reviewer's verdict in
+  it. `route_guard.check` refuses when a pin's commit is not an ancestor of `origin/route3-loudar`, a guarded file's
+  blob on the branch is not the latest pin's, or a `phase_scratch_*` value on the branch differs from its baseline:
+  its value at the pin commit, or, for a key added later (the seals), its value at the commit that first added it.
+  `prior_tune.on_route` (and so `tuned_run` and `tune_devrow`) runs it. Until the pin is pushed, every guarded step
+  refuses.
 
 ## Design
 
@@ -54,7 +64,11 @@ Training never uses a fresh, dev or sealed band.
   Kimock, Starnes And Shah, Swatkins, The Long Wait, The Travelling Band, Timo And The Timezone). A band outside them
   refuses, because it means the library changed.
 - **The fresh draw.** `set` reads `PF/fs/fresh/draw.json`, which `learn/fresh_world.py` writes and seals. It refuses
-  if the draw is missing or carries no `bands` list. That list must hold every band of the fresh side: the pool
+  if the draw is missing or carries no `bands` list, or unless draw.json's sha256 and its export's
+  (`refused-for-training.json`) equal `phase_scratch_fresh_draw`'s on the route branch (the review's item 3). The
+  export is read as a second check: it must name this draw.json and the same bands and DI files, its bands are
+  refused too, and no manifest row may be a band, DI file, path or session it names (`fresh_world.training_refusal`).
+  `set_seal` repeats the seal and export checks before every training step. That list must hold every band of the fresh side: the pool
   sessions and the small library bands moved whole. Every band in it, and every band of any of its parts, leaves
   training whole.
 - **Scope answers for small bands.** The draw may carry a `scope` map ({library DI id: verdict}). It gives the scope
@@ -92,7 +106,9 @@ Training never uses a fresh, dev or sealed band.
 - **Where the audio comes from.** `$LV` has no scipy, so the main `.venv` streams the sealed sections to it through a
   pipe (`stream`). Each section's sha256 is checked on both sides. No audio is written to disk.
 - **`equiv`.** LOUDAR's own step (the encoder on MPS, from audio) and the cached step (the stored latents of the same
-  two crops, `transform_fwd` the identity) run with the same weights and seed. The latents must agree within 1e-3, the
+  two crops, `transform_fwd` the identity) run with the same weights and seed. Before that, `val_loss` reads 6 dev
+  crops twice: the losses must be identical and finite, and the Recorder's `sample_time_training` restored after each
+  read (the review's item 7). The latents must agree within 1e-3, the
   loss within 1e-4 and every gradient within 1e-3. Then 200 cached steps run from the released weights with the
   tune's schedule; all must be finite, and the cached rate is measured.
 
@@ -146,8 +162,9 @@ branch as `phase_scratch_tune_kept`.
   step: 46 floors, 92 renders (a priming render and the kept one each). A build proof runs first: two dev parts' stored
   clips, measured and placed here, must equal `rt/ld-stem`'s sha256.
 - **Cost per kept checkpoint.** 46 LOUDAR clips (about 45 minutes of CPU) and 92 renders.
-- **The chosen checkpoint.** Among the kept checkpoints whose floor reads better, the lower mean. Within 0.05 (not
-  readable by the score) the one with fewer steps wins.
+- **The chosen checkpoint.** Among the kept checkpoints whose floor reads better, the lower mean. Ties go to fewer
+  steps: `chosen()` treats two kept checkpoints whose mean floor differences lie within 0.05 of each other (not
+  readable by the score) as tied, and takes the one with fewer steps (the review's item E).
 
 ### The dev row (T6, `learn/tune_devrow.py`; ledger `phase_scratch_tune_devrow`)
 
