@@ -1,0 +1,515 @@
+"""Route 3's fine-tune, the training side (`learn/prior_tune.py`, `learn/tuned_run.py`, docs/prior-tune-plan.md; ledger
+`preset-ladder` `phase_scratch_tune`): the PT codes in their declared order and the table guard, the stop rule and the
+keep rule, the chosen checkpoint, the floors' pairing, the set rules (the forbidden bands, the fresh draw's band list,
+the library's classes, GOAT by tuning, D2's EGDB sample and its marks rule), the crops and the seeded batches, the
+schedule, the disk rule, the route-branch guards and seals, the file rule, the prior's refusals in tuned_run, the
+copies held equal to their sources, and the declaration in the ledger. Pure: no numpy or torch at import (the light CI
+runner); every key, band and file below is made up."""
+import ast
+import json
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+from learn import prior_tune as P
+from learn import tuned_run as T
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+LOUDAR_SRC = pathlib.Path("~/ndsp-presets/tools/loudar/src").expanduser()
+
+
+def _entry():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    return next(t for t in doc["tests"] if t["test_id"] == P.LEDGER_ID)
+
+
+def _fd(diff_mean, reading):
+    return {"interval": {"mean": diff_mean, "lo90": diff_mean - 0.05, "hi90": diff_mean + 0.05}, "reading": reading}
+
+
+# --- imports ------------------------------------------------------------------------------------------------------------
+
+BLOCK = ("import sys\n"
+         "class B:\n"
+         "    def find_spec(self, name, path=None, target=None):\n"
+         "        if name.split('.')[0] in ('numpy', 'torch', 'scipy', 'soundfile', 'omegaconf', 'hydra'):\n"
+         "            raise ImportError('blocked: ' + name)\n"
+         "sys.meta_path.insert(0, B())\n")
+
+
+@pytest.mark.parametrize("how", ["module", "script"])
+def test_imports_with_numpy_and_torch_blocked(how):
+    """As `-m learn.prior_tune` and as `$LV learn/prior_tune.py` (learn/ on sys.path): both modules and their pure
+    parts need neither numpy nor torch."""
+    imp = ("from learn import prior_tune as P\nfrom learn import tuned_run as T\n" if how == "module" else
+           "import prior_tune as P\nimport tuned_run as T\n")
+    code = BLOCK + imp + ("P.table_guard()\n"
+                          "assert P.CROP == 218624\n"
+                          "assert P.stop_state([{'steps': 0, 'dev': [1.0, 1.0]}])['next'] == 1000\n"
+                          "assert T.prior_refusal('released', None, {}, ['bks']) is None\n"
+                          "assert 'numpy' not in sys.modules and 'torch' not in sys.modules\n"
+                          "print('ok')\n")
+    cwd = REPO if how == "module" else REPO / "learn"
+    r = subprocess.run([sys.executable, "-c", code], cwd=str(cwd), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "ok"
+
+
+@pytest.mark.parametrize("name,allowed", [("prior_tune.py", {"loudar_run", "prior_probe"}),
+                                          ("tuned_run.py", {"loudar_run", "prior_tune"})])
+def test_top_level_imports_are_stdlib_and_the_two_modules(name, allowed):
+    if not hasattr(sys, "stdlib_module_names"):                 # Python 3.10+
+        pytest.skip("sys.stdlib_module_names needs Python 3.10")
+    tree = ast.parse((REPO / "learn" / name).read_text())
+    names = set()
+    for node in tree.body:
+        nodes = [node] + (list(ast.walk(node)) if isinstance(node, ast.Try) else [])
+        for n in nodes:
+            if isinstance(n, ast.Import):
+                names |= {a.name.split(".")[0] for a in n.names}
+            elif isinstance(n, ast.ImportFrom) and n.module:
+                names |= {a.name for a in n.names} if n.module == "learn" else {n.module.split(".")[0]}
+    names.discard("__future__")
+    assert names - set(sys.stdlib_module_names) <= allowed | {"learn"}, names
+
+
+@pytest.mark.parametrize("name", ["prior_tune.py", "tuned_run.py"])
+def test_no_multi_line_f_strings(name):
+    """Older Pythons reject an f-string that spans lines: every f-string literal opens and closes on one line
+    (adjacent literals on several lines are fine)."""
+    import io
+    import tokenize
+
+    toks = list(tokenize.generate_tokens(io.StringIO((REPO / "learn" / name).read_text()).readline))
+    bad, opened = [], []
+    for t in toks:
+        if t.type == tokenize.STRING:
+            prefix = t.string[:t.string.index(t.string.lstrip("rRbBuUfF")[0])].lower()
+            if "f" in prefix and t.start[0] != t.end[0]:
+                bad.append(t.start[0])
+        elif tokenize.tok_name.get(t.type) == "FSTRING_START":          # Python 3.12+
+            opened.append(t.start[0])
+        elif tokenize.tok_name.get(t.type) == "FSTRING_END":
+            start = opened.pop()
+            if start != t.end[0]:
+                bad.append(start)
+    assert not bad, bad
+
+
+# --- the PT table ---------------------------------------------------------------------------------------------------------
+
+def test_table_guard_and_order():
+    P.table_guard()
+    assert P.PT_CODES == ("PT-anomaly", "PT-worse", "PT-flat", "PT-go")
+
+
+def test_pt_code_first_that_holds():
+    good = {1000: _fd(-0.2, "better"), 4000: _fd(-0.1, "undecided")}
+    flat = {1000: _fd(-0.03, "matches"), 4000: _fd(0.02, "undecided")}
+    assert P.pt_code(["a pin"], good, "worse")["code"] == "PT-anomaly"
+    assert P.pt_code([], good, "worse")["code"] == "PT-worse"
+    assert P.pt_code([], flat, None)["code"] == "PT-flat"
+    assert P.pt_code([], flat, "matches")["code"] == "PT-flat"
+    r = P.pt_code([], good, None)
+    assert r["code"] is None and r["chosen"] == 1000          # the dev row runs first
+    for dd in ("better", "matches", "undecided"):
+        assert P.pt_code([], good, dd)["code"] == "PT-go"
+    assert P.pt_code([], {}, None)["code"] == "PT-flat"
+
+
+def test_every_code_reachable_exactly_once_over_the_inputs():
+    seen = set()
+    for anomaly in ([], ["x"]):
+        for diffs in ({1000: _fd(-0.2, "better")}, {1000: _fd(0.0, "undecided")}, {}):
+            for dd in (None, "better", "matches", "undecided", "worse"):
+                c = P.pt_code(anomaly, diffs, dd)["code"]
+                assert c in P.PT_CODES + (None,)
+                seen.add(c)
+    assert seen == set(P.PT_CODES) | {None}
+
+
+# --- the stop rule and the keep rule ---------------------------------------------------------------------------------------
+
+def _rec(steps, base, n=12):
+    return {"steps": steps, "dev": [base + 0.001 * ((i * 7) % 5) for i in range(n)]}
+
+
+def test_stop_rule_trains_while_the_loss_falls():
+    recs = [_rec(0, 1.0), _rec(1000, 0.9), _rec(2000, 0.8)]
+    st = P.stop_state(recs)
+    assert not st["stop"] and st["next"] == 4000
+    assert [r["steps"] for r in st["reads"]] == [1000, 2000] and all(r["falls"] for r in st["reads"])
+
+
+def test_stop_rule_stops_at_the_first_doubling_that_does_not_fall():
+    recs = [_rec(0, 1.0), _rec(1000, 0.9), _rec(2000, 0.9), _rec(4000, 0.5)]
+    st = P.stop_state(recs)
+    assert st["stop"] and st["next"] is None
+    assert st["reads"][-1]["steps"] == 2000                    # stopped there; 4000 never read
+    rising = [_rec(0, 1.0), _rec(1000, 1.1)]
+    assert P.stop_state(rising)["stop"]
+
+
+def test_stop_rule_pairs_per_segment_noise_does_not_fall():
+    a = {"steps": 0, "dev": [1.0, 2.0, 3.0, 4.0]}
+    b = {"steps": 1000, "dev": [1.1, 1.8, 3.1, 3.9]}           # mean change -0.025, interval spans zero
+    assert P.stop_state([a, b])["stop"]
+
+
+def test_stop_rule_refuses_bad_records():
+    with pytest.raises(SystemExit):
+        P.stop_state([_rec(1000, 1.0)])                       # no released prior first
+    with pytest.raises(SystemExit):
+        P.stop_state([_rec(0, 1.0), _rec(3000, 0.9)])         # off the schedule
+    with pytest.raises(SystemExit):
+        P.stop_state([_rec(0, 1.0, n=4), _rec(1000, 0.9, n=5)])   # the segments do not pair
+
+
+def test_schedule():
+    assert P.checkpoints_to(17000) == [1000, 2000, 4000, 8000, 16000]
+    assert P.checkpoint_after(0) == 1000 and P.checkpoint_after(4000) == 8000
+
+
+def test_keep_rule_lowest_and_last():
+    recs = [_rec(0, 0.5), _rec(1000, 0.9), _rec(2000, 0.7), _rec(4000, 0.8)]
+    assert P.kept(recs) == [2000, 4000]                       # step 0 is never kept
+    assert P.kept([_rec(0, 1.0), _rec(1000, 0.9), _rec(2000, 0.8)]) == [2000]
+    tie = [_rec(0, 1.0), _rec(1000, 0.7), _rec(2000, 0.7), _rec(4000, 0.9)]
+    assert P.kept(tie) == [1000, 4000]                        # ties to fewer steps
+    assert P.kept([_rec(0, 1.0)]) == []
+    assert len(P.retained(recs)) <= 2 < P.MAX_EMA_CKPTS
+
+
+def test_chosen_checkpoint():
+    assert P.chosen({1000: _fd(-0.2, "better"), 4000: _fd(-0.24, "better")}) == 1000   # within 0.05: fewer steps
+    assert P.chosen({1000: _fd(-0.12, "better"), 4000: _fd(-0.3, "better")}) == 4000
+    assert P.chosen({1000: _fd(-0.15, "better"), 4000: _fd(-0.4, "undecided")}) == 1000  # better ones first
+    assert P.chosen({1000: _fd(0.1, "undecided"), 4000: _fd(0.0, "undecided")}) == 4000
+    assert P.chosen({}) is None
+
+
+# --- the floors ---------------------------------------------------------------------------------------------------------
+
+def test_floor_rows_and_the_paired_difference():
+    import math
+
+    parts = {"fake-a__1": "c1", "fake-a__2": "c1", "fake-b__1": "c2", "fake-c__1": "c3", "fake-d__1": "c4"}
+    rel = {k: {"0": 0.5, "1": 0.7} for k in parts}
+    ck = {k: {"0": 0.4, "1": 0.55} for k in parts}
+    ck["fake-d__1"] = {"0": 0.4}                              # a missing slot: refused, left out
+    r, c = P.floor_rows(rel, parts), P.floor_rows(ck, parts)
+    assert set(c) == set(parts) - {"fake-d__1"}
+    assert r["fake-a__1"] == pytest.approx((math.log(0.5) + math.log(0.7)) / 2)
+    d = P.floor_difference(c, r, parts)
+    assert d["parts"] == 4 and d["interval"]["clusters"] == 3 and d["refused"] == [P.tag("fake-d__1")]
+    assert d["interval"]["mean"] < 0
+    assert P.floor_rows({"fake-a__1": {"0": 0.0, "1": 0.5}}, {"fake-a__1": "c"}) == {}
+
+
+def test_projection_is_the_declared_range():
+    pr = P.projected({"mean": -0.2, "lo90": -0.3, "hi90": -0.1})
+    assert pr["at_0.23"]["mean"] == pytest.approx(-0.046) and pr["at_0.44"]["lo90"] == pytest.approx(-0.132)
+    assert P.projected(None) is None
+
+
+def test_paired_reading_labels():
+    assert P.paired_reading({"mean": -0.15, "lo90": -0.25, "hi90": -0.05})["reading"] == "better"
+    assert P.paired_reading({"mean": -0.05, "lo90": -0.15, "hi90": -0.01})["reading"] == "matches"
+    assert P.paired_reading({"mean": 0.15, "lo90": 0.05, "hi90": 0.25})["reading"] == "worse"
+    assert P.paired_reading({"mean": 0.07, "lo90": -0.1, "hi90": 0.2})["reading"] == "undecided"
+    assert P.paired_reading({"mean": None, "lo90": 0, "hi90": 0}) is None
+
+
+def test_copies_equal_their_sources():
+    from learn import pipeline_fix as PF
+    from learn import scratch_notes as SN
+
+    assert P.T_95 == PF.T_95
+    for m in (-0.3, -0.12, -0.08, -0.02, 0.03, 0.08, 0.12, 0.3):
+        for h in (0.01, 0.05, 0.11, 0.3):
+            iv = {"mean": m, "lo90": m - h, "hi90": m + h}
+            assert P.paired_reading(iv) == SN.paired_reading(iv)
+    rows = [("c1", "p1", 0.1), ("c1", "p2", -0.3), ("c2", "p3", 0.2), ("c3", "p4", -0.05), ("c3", "p4", 0.01)]
+    a, b = P.clustered(rows), PF.clustered(rows)
+    for k in ("mean", "lo90", "hi90", "clusters", "parts"):
+        assert a[k] == pytest.approx(b[k])
+
+
+def test_band_lists_equal_their_sources():
+    from learn import capture_labels as CL
+    from learn import cc_pool as CC
+
+    assert set(P.HELD_BANDS) == set(CL.HELD_BANDS)
+    assert set(P.POOL_BANDS) == set(CC.released_bands())
+    assert set(P.POOL_SPENT) == set(CC.TEST_SPENT)
+    assert P.LEFT_OUT_BANDS == ("Silent Waves", "Drowning")
+
+
+# --- the sets --------------------------------------------------------------------------------------------------------------
+
+def test_revision_2_band_classes():
+    assert (len(P.METAL_BANDS), len(P.NEVER_MOVED), len(P.SMALL_BANDS)) == (5, 4, 7)
+    assert not (set(P.METAL_BANDS) & set(P.NEVER_MOVED) or set(P.METAL_BANDS) & set(P.SMALL_BANDS)
+                or set(P.NEVER_MOVED) & set(P.SMALL_BANDS))
+    assert P.band_class("Eggy") == "never-moved" and P.band_class("Renesans") == "metal"
+    assert P.band_class("Dark Ride") == "small" and P.band_class("Made Up Band") is None
+
+
+def test_fresh_draw_band_list_is_required():
+    for bad in (None, {}, {"bands": []}, {"bands": "x"}, {"bands": [""]}, {"bands": [3]}):
+        with pytest.raises(SystemExit):
+            P.fresh_bands(bad)
+    got = P.fresh_bands({"bands": ["Made Up A"], "parts": [{"band": "Made Up B"}, {"x": 1}]})
+    assert got == ["Made Up A", "Made Up B"]
+
+
+def test_forbidden_bands_cover_fresh_dev_sealed_pool_metal():
+    f = P.forbidden_bands(["Made Up Fresh"])
+    for b in ("made up fresh", "BKS", "The Laminar Flow", "The Maybe Next Years", "Atlantis Bound", "Forkupines",
+              "Fytakyte", "Silent Waves", "Hollow Ground", "Blue Manic"):
+        assert P.band_key(b) in f, b
+    assert P.band_key("  made   UP fresh ") in f                 # case and spacing do not hide a band
+    assert P.band_key("Eggy") not in f and P.band_key("EGDB") not in f and P.band_key("GOAT") not in f
+
+
+def test_library_reasons():
+    f = P.forbidden_bands(["Made Up Fresh"])
+    keep = {"lib/fake-1": "keep", "lib/fake-2": "heavy"}
+    assert P.library_reasons({"band": "Eggy", "di": "lib/fake-1"}, [], f, keep) == []
+    assert P.library_reasons({"band": "Eggy", "di": "lib/fake-2"}, [], f, keep) == ["no scope keep"]
+    assert P.library_reasons({"band": "Eggy", "di": "lib/fake-3"}, [], f, keep) == ["no scope keep"]
+    r = P.library_reasons({"band": "Renesans", "di": "lib/fake-1"}, ["held band"], f, keep)
+    assert r[:3] == ["held band", "catalogue-metal", "forbidden band"]
+    assert "forbidden band" in P.library_reasons({"band": "Made Up Fresh", "di": "lib/fake-1"}, [], f, keep)
+
+
+def test_fresh_scope_answers_are_optional():
+    assert P.fresh_scope({"bands": ["x"]}) == {}
+    assert P.fresh_scope({"scope": {"lib/fake-1": "keep", 3: "keep", "lib/fake-2": None}}) == {"lib/fake-1": "keep"}
+
+
+def test_manifest_refusal():
+    f = P.forbidden_bands(["Made Up Fresh"])
+    rows = [{"id": "a", "band": "Eggy", "source": "library"}, {"id": "b", "band": "Made Up Fresh", "source": "library"},
+            {"id": "c", "band": "EGDB", "source": "egdb"}, {"id": "d", "band": "Eggy", "source": "egfxset"}]
+    assert P.manifest_refusal(rows, f) == ["b", "d"]
+
+
+def test_goat_by_tuning_and_the_probe_exclusions():
+    items = {"item_5": {"tuning": "standard"}, "item_a": {"tuning": "standard"}, "item_b": {"tuning": "dropd"},
+             "item_c": {"tuning": "downtuned"}, "item_d": {"tuning": "othertunings"},
+             "item_e": {"tuning": "standard", "out": "no window"},
+             "item_f": {"tuning": "standard", "out": "DI near full scale"},
+             "item_g": {"tuning": "standard", "out": "no clean/crunch render"}, "item_h": {"tuning": "standard"}}
+    keep, why = P.goat_keep(items, {"item_h"})
+    assert keep == ["item_a", "item_b", "item_g"]
+    assert why == {"item_5": "ruled out", "item_c": "tuning downtuned", "item_d": "tuning othertunings",
+                   "item_e": "5C: no screened window", "item_f": "5C: DI near full scale", "item_h": "draw item"}
+
+
+def test_goat_sections_rule():
+    rows = [{"start_s": 0.0, "passes_activity": True}, {"start_s": 5.0, "passes_activity": True},
+            {"start_s": 10.0, "passes_activity": True, "flags": ["hum"]},
+            {"start_s": 15.0, "passes_activity": True, "clip_runs": 1}, {"start_s": 20.0, "passes_activity": True},
+            {"start_s": 25.0, "passes_activity": True}, {"start_s": 30.0, "passes_activity": False}]
+    assert P.goat_sections(rows) == [5.0, 20.0]
+    assert P.disjoint_starts([0, 5, 10, 12, 20]) == [0.0, 10.0, 20.0]
+
+
+def test_egdb_sample_holds_the_lowest():
+    pitch = {f"fake{i:03d}.wav": 80.0 + i for i in range(60)}
+    pitch["fake-none.wav"] = None
+    s = P.egdb_sample(pitch)
+    assert len(s) == P.EGDB_CARDS and s == sorted(s)
+    assert {f"fake{i:03d}.wav" for i in range(P.EGDB_LOWEST)} <= set(s)
+    assert P.egdb_sample(pitch) == s                            # seeded
+    assert len(P.egdb_sample({"a": 1.0, "b": None})) == 2
+
+
+def test_egdb_marks_rule():
+    sample = ["f1", "f2", "f3", "f4"]
+    r = P.egdb_rule(sample, {"f1": "keep", "f2": "heavy", "f3": "keep", "f4": "unsure"})
+    assert r["dropped"] == ["f2", "f4"] and r["marks"] == 2 and not r["to_user"] and not r["unanswered"]
+    r = P.egdb_rule(sample, {"f1": "processed", "f2": "heavy", "f3": "unsure"})
+    assert r["to_user"] and r["unanswered"] == ["f4"]
+
+
+# --- crops, batches, schedule, disk --------------------------------------------------------------------------------------
+
+def test_crop_offsets():
+    assert P.crop_offsets(P.SEC_N, 4) == [0, 87125, 174251, 261376]
+    assert P.crop_offsets(P.PART_N, 3)[-1] == P.PART_N - P.CROP
+    assert P.crop_offsets(P.CROP, 1) == [0]
+    with pytest.raises(SystemExit):
+        P.crop_offsets(P.CROP - 1, 2)
+
+
+def test_batches_are_seeded_and_follow_the_mix():
+    groups = {"library": {"d1": [0, 1], "d2": [2]}, "egdb": {"d3": [3, 4]}, "goat": {"d4": [5, 6, 7]}}
+    a = [P.batch_picks(s, groups) for s in range(300)]
+    assert a == [P.batch_picks(s, groups) for s in range(300)]  # a resume draws the same batches
+    assert all(len(b) == P.BATCH for b in a)
+    flat = [i for b in a for i in b]
+    assert set(flat) == set(range(8))
+    only = [i for s in range(100) for i in P.batch_picks(s, groups, mix={"library": 0, "egdb": 1, "goat": 0})]
+    assert set(only) <= {3, 4}
+    lib = sum(i in (0, 1, 2) for i in flat) / len(flat)
+    assert 0.25 < lib < 0.42                                    # a third, by source first
+    with pytest.raises(SystemExit):
+        P.batch_picks(0, {}, mix=P.MIX)
+
+
+def test_groups_and_val_sets():
+    crops = [{"i": 0, "source": "library", "di_tag": "t1", "section": "s1", "k": 0},
+             {"i": 1, "source": "library", "di_tag": "t1", "section": "s1", "k": 1},
+             {"i": 2, "source": "goat", "di_tag": "t2", "section": "s2", "k": 0},
+             {"i": 3, "source": "val", "val": "dev", "di_tag": "c1", "section": "v1", "k": 0},
+             {"i": 4, "source": "val", "val": "goat", "di_tag": "c2", "section": "v2", "k": 0}]
+    assert P.groups_of(crops) == {"library": {"t1": [0, 1]}, "goat": {"t2": [2]}}
+    assert P.val_sets(crops, {"val_train": [["s1", 1]]}) == {"dev": [3], "goat": [4], "train": [1]}
+
+
+def test_learning_rate_schedule():
+    assert P.lr_at(0) == pytest.approx(P.LR_PEAK / P.WARMUP)
+    assert P.lr_at(P.WARMUP - 1) == pytest.approx(P.LR_PEAK)
+    assert P.lr_at(10 ** 6) == pytest.approx(3e-5)
+
+
+def test_disk_rule():
+    assert P.disk_refusal(40.0, 1.4) is None
+    assert "DISK GUARD" in P.disk_refusal(32.0, 1.4)
+    assert P.MAX_EMA_CKPTS * P.CK_GB + P.RESUME_GB < 2.2      # the plan's under 2.2 GB, less the cache
+
+
+def test_seeds_stay_apart():
+    assert P.SEED > PP_SEED_TOP()
+    s = {P.derive_seed("train", i) for i in range(2000)} | {P.derive_seed("val", "dev", i, j) for i in range(50)
+                                                             for j in range(4)}
+    assert len(s) == 2200 and max(s) < 2 ** 63
+
+
+def PP_SEED_TOP():
+    return P.PP.SEED + 300
+
+
+def test_hps_f0_finds_the_fundamental():
+    freqs = [i * 10.0 for i in range(400)]
+    power = [0.0] * 400
+    for h in (1, 2, 3, 4):
+        power[11 * h] = 1.0 / h                                 # 110 Hz and its harmonics
+    assert P.hps_f0(power, freqs) == 110.0
+    assert P.percentile([5, 1, 3, 2, 4], 50) == 3 and P.percentile([], 10) is None
+
+
+# --- the guards ---------------------------------------------------------------------------------------------------------
+
+def test_route_branch_constant():
+    assert P.ROUTE_BRANCH == "route3-loudar" and P.ROUTE_REF == "origin/route3-loudar"
+
+
+def test_keys_refusal_against_the_route_branch():
+    decl = {P.KEY: {"declared": "x"}}
+    assert "push the declaration" in P.keys_refusal(decl, {})
+    assert P.keys_refusal(decl, dict(decl)) is None
+    assert "differ" in P.keys_refusal(decl, dict(decl, phase_scratch_tune_set={"manifest_sha256": "a"}))
+    assert P.keys_refusal(dict(decl, phase_other=1), dict(decl)) is None
+
+
+def test_seals():
+    e = {P.KEY_SET: {"manifest_sha256": "a" * 64, "fresh_draw_sha256": "b" * 64}}
+    assert P.seal_refusal(e, P.KEY_SET, {"manifest_sha256": "a" * 64, "fresh_draw_sha256": "b" * 64}) is None
+    assert "differs" in P.seal_refusal(e, P.KEY_SET, {"manifest_sha256": "c" * 64})
+    assert "push the seal" in P.seal_refusal({}, P.KEY_KEPT, {})
+    e = {P.KEY_KEPT: {"checkpoints": {"2000": {"sha256": "d" * 64}, "4000": {"sha256": "e" * 64}}}}
+    assert P.kept_shas(e) == {2000: "d" * 64, 4000: "e" * 64}
+
+
+def test_file_rule_allows_weights_only_under_ck(tmp_path):
+    home = str(tmp_path)
+    tune = str(tmp_path / "pf" / "fs" / "tune")
+    ck = tune + "/ck"
+    args = (home, (tune,), tune, str(tmp_path / "models"), str(tmp_path / "pf"), ck)
+    assert P.tune_event_class(ck + "/ema-1000.pt", "wb", None, *args) is None
+    assert P.tune_event_class(tune + "/cache/latents-000.npy", "wb", None, *args) is None
+    assert P.tune_event_class(tune + "/ema.pt", "wb", None, *args) == "weights-write"
+    assert P.tune_event_class(home + "/elsewhere/x.json", "w", None, *args) == "write-outside"
+    assert P.tune_event_class(home + "/pf/other/x.wav", "r", None, *args) == "read-outside"
+
+
+def test_tune_files_refusal():
+    ok = ["inventory.json", "cache/latents-000.npy", "cache/cache.json", "ck/ema-1000.pt", "ck/resume.pt",
+          "screen-ld/ck-1000/s0/fake.npy", "scope/page.html", "scope/aac-cache/x.m4a", "logs/train-1.log",
+          "logs/pids.txt", "floors/released/abc.json"]
+    bad = ["ema-1000.pt", "cache/x.pt", "x.npy", "floors/x.npy", "logs/x.npy"]
+    assert P.tune_files_refusal(ok + bad) == sorted(bad)
+
+
+def test_guarded_files_exist():
+    for f in P.GUARDED_FILES + P.RENDER_FILES:
+        assert (REPO / f).is_file(), f
+
+
+# --- tuned_run (T5) ----------------------------------------------------------------------------------------------------
+
+def test_prior_refusal():
+    e = {P.KEY_KEPT: {"checkpoints": {"2000": {"sha256": "d" * 64}}}, P.KEY_MODEL: {"sha256": "m" * 64}}
+    assert T.prior_refusal("released", None, {}, ["bks", "made-up-fresh"]) is None
+    assert T.prior_refusal("/x/ema-2000.pt", "d" * 64, e, ["bks", "panel"]) is None
+    assert "dev sets only" in T.prior_refusal("/x/ema-2000.pt", "d" * 64, e, ["bks", "made-up-fresh"])
+    assert T.prior_refusal("/x/ema-4000.pt", "m" * 64, e, ["made-up-fresh"]) is None
+    assert "sealed neither" in T.prior_refusal("/x/ema-8000.pt", "z" * 64, e, ["bks"])
+    assert "--prior-sha" in T.prior_refusal("/x/ema-2000.pt", None, e, ["bks"])
+
+
+def test_tuned_globals_and_sampler_pins():
+    assert T.tuned_globals_refusal(["torch._utils._rebuild_tensor_v2", "collections.OrderedDict"]) is None
+    assert "not torch's own" in T.tuned_globals_refusal(["torch.FloatStorage", "builtins.eval"])
+    assert T.sampler_refusals(dict(T.SAMPLER_FILES)) == []
+    assert len(T.sampler_refusals({})) == len(T.SAMPLER_FILES)
+
+
+def test_sampler_pins_are_the_stored_run_records():
+    """The pins equal the LOUDAR files on disk where they exist (skipped on CI)."""
+    if not LOUDAR_SRC.is_dir():
+        pytest.skip("no LOUDAR checkout here")
+    from learn import loudar_run as LR
+
+    got = {f: LR.file_sha(LOUDAR_SRC / f) for f in T.SAMPLER_FILES}
+    assert T.sampler_refusals(got) == []
+    for f in ("diff_params/diffusion_latent.py", "networks/dit.py", "networks/transformer.py"):
+        assert T.SAMPLER_FILES[f] == P.PP.LOUDAR_FILES[f]
+
+
+def test_check_clips_and_verdict():
+    parts = {"bks__fake-2": {}, "bks__fake-1": {}, "panel__fake-0": {}, "bks__fake-3": {}}
+    assert T.check_keys(parts) == ["bks__fake-1", "bks__fake-2"]
+    assert T.check_verdict([{"equal": True}, {"equal": True}])
+    assert not T.check_verdict([{"equal": True}, {"equal": False}]) and not T.check_verdict([])
+
+
+# --- the declaration ----------------------------------------------------------------------------------------------------
+
+def test_declared_in_the_ledger():
+    e = _entry()
+    d = e[P.KEY]
+    assert d["plan"].startswith(P.PLAN)
+    assert [c for c, _ in d["codes"]["PT_TABLE"]] == list(P.PT_CODES)
+    assert d["route_branch"] == P.ROUTE_BRANCH
+    assert d["seed"] == P.SEED
+    assert d["later_keys"] == [P.KEY_SET, P.KEY_KEPT, P.KEY_MODEL, P.KEY_OUTCOME]
+    assert d["training"]["lr"] == P.LR_PEAK and d["training"]["warmup"] == P.WARMUP
+    assert d["training"]["ema_rate"] == P.EMA_RATE and d["training"]["crop"] == P.CROP
+    assert d["sets"]["fresh_draw"] == "PF/" + P.FRESH_DRAW_SUB
+    for k in (P.KEY_SET, P.KEY_KEPT, P.KEY_MODEL, P.KEY_OUTCOME):
+        assert k not in e                                       # nothing sealed or read at declaration
+    keys = list(e)
+    assert keys.index(P.KEY) > keys.index("phase_scratch_prior_probe_outcome")   # appended
+
+
+def test_plan_doc_names_the_codes_and_the_branch():
+    text = (REPO / P.PLAN).read_text()
+    for c in P.PT_CODES:
+        assert c in text
+    assert P.ROUTE_BRANCH in text and "phase_scratch_tune" in text

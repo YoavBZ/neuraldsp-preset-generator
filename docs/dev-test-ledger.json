@@ -10603,6 +10603,208 @@
     "terms": "LOUDAR code MIT; checkpoint GuitarFx-175000.pt (sha256 d86e08bbb94b..., pinned) tagged MIT, trained on GOAT (CC BY-NC, granted on request); m2l autoencoder linear-cae 0.1.4, Apache-2.0; research use only; nothing ships",
     "no_model": "no model, optimizer state or weights file was kept or written; PF/fs/prior-probe/ holds JSON and the 16 segments only",
     "next": "prices route 3's fine-tune; the user picks the route"
+   },
+   "phase_scratch_tune": {
+    "declared": "2026-11-28, before anything in it runs (the training side of route 3; the fresh side is declared beside it on the same route branch)",
+    "plan": "docs/prior-tune-plan.md; the planner's route-3 plan (handover 2026-11-28 plans/route3-loudar-finetune-plan.md, sha256 e7c209d389fed833c0b2173e5d1dc3b75a22882ccadb07ece5954d4b9783111b) with its independent review (PASS WITH AMENDMENTS, amendments 1 to 7 binding), revision 2 (wins over revision 1) and the re-review's five binding fixes (win over both)",
+    "user_call": "2026-11-28 (AskUserQuestion): D1 'Allow (Recommended)', D2/D3 'Sample pages (Recommended)', D6 'Go (Recommended)'; D4 (shipping the weights) and D5 (the default) later; the process change of 2026-11-28: fewer PRs, one route branch, seals as commits on it",
+    "route_branch": "route3-loudar",
+    "guards": "every command reads the ledger and the code identity from origin/route3-loudar (not main): this checkout's learn/prior_tune.py, learn/tuned_run.py, learn/prior_tune_run.zsh, learn/prior_probe.py, learn/loudar_run.py must equal the branch's, and its phase_scratch_tune* keys must equal the branch's; the floors also hold learn/scratch_loudar.py, learn/scratch_search.py, learn/note_replay.py, learn/audibility_measure.py, learn/scratch_exact.py, learn/song_bank.py, learn/cc_build.py to the branch's. Each seal is a commit pushed to the branch before the step it guards",
+    "question": "does fine-tuning LOUDAR's DI prior on our trusted DIs lower the J0 floor of LOUDAR's dry guitar from the song's stem on the dev parts, read against the released prior, before any fresh part is opened",
+    "units": {
+     "T0": "the pure rules: PT_TABLE, the stop rule, the keep rule, the chosen checkpoint, the set rules, the guards, the sampling (tests/test_prior_tune.py, the light runner)",
+     "T1": "inventory, page, answers, set: the training manifest under the coded rules",
+     "T2": "cache: latents on MPS, every crop's source tag and sha256 recorded",
+     "T3": "equiv: the cached step against LOUDAR's own step (loss within 1e-4, gradients within 1e-3, the latents within 1e-3), then 200 finite cached steps and the cached rate",
+     "T4": "train, val, screen, floors, read: checkpoints, validation, the CPU cross-check at each, the disk rule; floors on the kept checkpoints with two seeds against the released prior's",
+     "T5": "learn/tuned_run.py: LOUDAR with a ledger-pinned prior; with the released weights byte-equal to stored ld-stem on two clips (check)",
+     "T6": "the dev row (ld-tuned's short row on ld-stem's stem input, paired per part against stored ld-stem): declared here, its module not yet built; it runs only when a kept checkpoint's floor reads better"
+    },
+    "sets": {
+     "fresh_draw": "PF/fs/fresh/draw.json",
+     "fresh_draw_rule": "written and sealed by learn/fresh_world.py; set refuses without it or without its 'bands' list (every band of the fresh side, moved whole); every band it names, and every band of any of its parts, leaves training; its optional 'scope' map ({library DI id: verdict}) gives the scope answers of small-band files left in training",
+     "library": "the prior probe's trusted sections (section_reasons), less the catalogue-metal bands Cnoc An Tursa, Death Of A Romantic, Hollow Ground, Renesans, Storm Of Particles, less every fresh band, less every DI file without a scope keep (stored di-scope verdicts reused; the never-moved bands' unheard files carded here; small bands carded by the fresh side)",
+     "library_classes": {
+      "metal": [
+       "Cnoc An Tursa",
+       "Death Of A Romantic",
+       "Hollow Ground",
+       "Renesans",
+       "Storm Of Particles"
+      ],
+      "never_moved": [
+       "Ale Lak",
+       "Dom McLennon",
+       "Doom Flamingo",
+       "Eggy"
+      ],
+      "small": [
+       "Dark Ride",
+       "John Morgan Kimock",
+       "Starnes And Shah",
+       "Swatkins",
+       "The Long Wait",
+       "The Travelling Band",
+       "Timo And The Timezone"
+      ],
+      "rule": "a library band outside these lists refuses (the library changed)"
+     },
+     "strobe_meka": "T0's 13 admitted DI files (verified.json intake_admitted, bands Strobe and MekaPhil), the library's section screen (clean_di.screen_session, manifest_rows: clean and disjoint), the scope question; trained unless the fresh draw takes a file (then its band leaves training)",
+     "egdb": "one rig, wholly training: the library's screens on all 240 files; D2's scope page: 24 cards, the 6 lowest by low pitch (the 10th percentile of the playing frames' HPS f0, 60-1000 Hz) and 18 seeded; a marked file is dropped; 3 or more marks go to the user",
+     "goat": "replay against forgetting (D3): tuning standard or dropd, less item_5, the fs draw's 24 items, 5C's no-window and near-full-scale items; sections by 5C's screen rule (activity, from 1 s, no clip run, drop-out, hard cut or flag), disjoint",
+     "forbidden_static": [
+      "Adam Buckley",
+      "Aimee Norwich",
+      "Atlantis Bound",
+      "BKS",
+      "Big Troubles",
+      "Blue Manic",
+      "Boogie Snakes",
+      "Chris Durban",
+      "Cnoc An Tursa",
+      "Dahka Band",
+      "Death Of A Romantic",
+      "Diesel13",
+      "Drowning",
+      "Dunning Kruger",
+      "Eat The Feeder",
+      "Forkupines",
+      "Fytakyte",
+      "Guitar-TECHS P3",
+      "Hannes Keseberg",
+      "Hazael",
+      "Hollow Ground",
+      "Jen Hartswick & Nick Cassarino",
+      "Lights Off Clarity",
+      "Little Tybee",
+      "Magician's Nephew",
+      "Peter White",
+      "Port St Willow",
+      "Renesans",
+      "Ronnie Jones",
+      "Saturn Syndicate",
+      "Silent Waves",
+      "Silona",
+      "Sonnet & Alcohol",
+      "Storm Of Particles",
+      "Szymon Skiba",
+      "The Laminar Flow",
+      "The Maybe Next Years",
+      "Tim Taler",
+      "Wall Of Death",
+      "Zeno"
+     ],
+     "never": "no fresh, dev (BKS, the panel) or sealed (V-real, NS, the reserve, R1) band; no cc_pool released or spent band; Silent Waves and Drowning; EGFxSet out of run 1",
+     "val": {
+      "dev": "the 23 dev parts' true DI sections (unique), 3 crops each, never trained",
+      "goat": "the fs draw's 24 GOAT parts' DI sections (forgetting), 3 crops each",
+      "train": "48 training crops, seeded"
+     }
+    },
+    "training": {
+     "objective": "LOUDAR's own FM.loss_fn via Trainer.train_step and update_ema (prior_probe's pins), transform_fwd the identity on the instance, fed cached latents",
+     "crop": 218624,
+     "crops_per_section": 4,
+     "val_crops_per_part": 3,
+     "val_draws": 4,
+     "level": "LOUDAR's apply_RMS_normalization(-18 dB, use_gate=True) per crop",
+     "start": "the released EMA weights (loudar_run.load_checkpoint), fresh AdamW at the released settings",
+     "lr": 3e-05,
+     "warmup": 500,
+     "batch": 2,
+     "clip": 1.0,
+     "ema_rate": 0.999,
+     "ema_branch": "the rate branch (it from 175,000)",
+     "mix": {
+      "library": 0.3333333333333333,
+      "egdb": 0.3333333333333333,
+      "goat": 0.3333333333333333
+     },
+     "sampling": "a source by the mix, then a DI file uniformly, then a crop uniformly, seeded by step",
+     "checkpoints": "1,000, 2,000, 4,000 and doubling",
+     "mps": "torch 2.10.0, PYTORCH_ENABLE_MPS_FALLBACK unset, one MPS job, the launcher learn/prior_tune_run.zsh (nohup, caffeinate -i -w), a non-finite stop on the loss, the clip norm and the parameters every step, one fixed batch on MPS against the CPU at every checkpoint at the probe's tolerances",
+     "disk": "guard 31.0 GB before each checkpoint; one resume state and at most 3 EMA checkpoints (the best and the latest kept)"
+    },
+    "stop_rule": "amendment 2 (revision 2 section 3): at each checkpoint the dev-band validation loss at fixed draws, paired per segment against the checkpoint before (1,000 against the released prior); training goes on while the 90% t interval lies below zero and stops at the first doubling that does not fall; the GOAT items and the training sample read beside; DI-file clustering beside (the re-review's non-binding note: per segment biases toward training longer, the safe side)",
+    "keep_rule": "the lowest mean dev-band loss (ties to fewer steps) and the last trained",
+    "floors": {
+     "what": "LOUDAR (tuned_run) on the 23 dev stems (in/ld-stem) at seed slots 0 and 1, measured (song_bank.measure) and placed (scratch_loudar.place) as ld-stem was built; row (b)'s stored answer rendered through each guitar in a fresh primed process (2 renders); J0 (note_replay.half_distance) on the search half, the clip's own, against the clean record, the true DI as the judge's DI",
+     "value": "ln d per part, the mean of the two slots; against the released prior per part (the true DI's d cancels), clustered by DI file; 'decidedly lower' = paired_reading 'better'",
+     "released": "fix 4: ld-stem's and ld-stem-b's stored guitars priced once (46 floors, 92 renders: a priming render and the kept one each), after a build proof (two dev parts' stored clips measured and placed here equal rt/ld-stem's sha256)",
+     "kept": "46 floors (92 renders) and 46 LOUDAR clips (about 45 min of CPU) a kept checkpoint",
+     "chosen": "among the kept whose floor reads better, the lower mean; within 0.05 (not readable by the score) the fewer steps"
+    },
+    "codes": {
+     "PT_TABLE": [
+      [
+       "PT-anomaly",
+       "a pin, hash, file rule, gradient check (MPS against the CPU) or the non-finite stop fails"
+      ],
+      [
+       "PT-worse",
+       "the dev row's D_dev (paired per part against stored ld-stem, stem against stem) reads worse"
+      ],
+      [
+       "PT-flat",
+       "no kept checkpoint's floor reads better than the released prior's (paired_reading)"
+      ],
+      [
+       "PT-go",
+       "otherwise: the chosen checkpoint's floor reads better and D_dev does not read worse"
+      ]
+     ],
+     "then": {
+      "PT-anomaly": "stop, audit",
+      "PT-worse": "stop, to the user",
+      "PT-flat": "hand back with the curves and the levers; the fresh parts stay untouched",
+      "PT-go": "seal the model (phase_scratch_tune_model); open the fresh parts"
+     },
+     "rule": "the first that holds; the dev row runs only once a kept floor reads better, so PT-flat needs no dev row; PT-go's record holds the floor difference, D_dev and the projected D_rel at 0.23 to 0.44 of the floor difference",
+     "levers_after_PT_flat": [
+      "learning rate 1e-4",
+      "the sampling mix (MIX)",
+      "EGFxSet",
+      "mild augmentation",
+      "the operator's paper setting (loudar_run.PAPER_FIT)"
+     ]
+    },
+    "seed": 20265001,
+    "seeds": "random draws seeded by strings from SEED; torch seeds from sha256(SEED, use, index) (below 2**63, none meets a seed on main)",
+    "file_rule": "prior_probe's open audit hook in every $LV command: writes only under PF/fs/tune/, weights only under PF/fs/tune/ck/ (torch.save refuses elsewhere); tuned_run writes only under its --out; the tune folder holds only JSON, latents and screen clips (.npy), checkpoints (.pt under ck/), the scope page and the launcher's logs",
+    "terms": {
+     "loudar_code": "MIT (michalsvento/loudar at loudar_run.LOUDAR_COMMIT)",
+     "loudar_checkpoint": "GuitarFx-175000.pt: tagged MIT on Hugging Face (msvento/loudar at loudar_run.LOUDAR_REVISION), trained on GOAT (CC BY-NC, granted on request)",
+     "m2l_autoencoder": "linear-cae 0.1.4's m2l (BernardoTorres/linear_consistency_autoencoders), Apache-2.0 as the codec manifest and the ledger's phase_scratch_codec record it (a retrained Music2Latent; not Music2Latent's CC BY-NC weights)",
+     "goat": "CC BY-NC, granted on request; the prior's own training data",
+     "use": "research use only; the fine-tuned weights stay local (D4: shipping is the user's call)",
+     "derived": "the fine-tuned checkpoint derives from weights trained on GOAT (CC BY-NC) and adds Cambridge-MT, Telefunken and EGDB DIs, whose terms are not verified for distribution"
+    },
+    "spend": "D6: within the route's about 42k renders; this side: 92 renders for the released floors, 92 a kept checkpoint, the dev row 1,311; no render at declaration",
+    "commands": [
+     "$MAIN -m learn.prior_tune inventory [--dry]",
+     "$MAIN -m learn.prior_tune page",
+     "$MAIN -m learn.prior_tune answers --store FILE",
+     "$MAIN -m learn.prior_tune set",
+     "learn/prior_tune_run.zsh cache",
+     "learn/prior_tune_run.zsh equiv",
+     "learn/prior_tune_run.zsh train [--to N]",
+     "learn/prior_tune_run.zsh val --ck N",
+     "learn/prior_tune_run.zsh tuned check",
+     "learn/prior_tune_run.zsh screen --ck N",
+     "$MAIN -m learn.prior_tune floors --released --shard k/3",
+     "$MAIN -m learn.prior_tune floors --ck N --shard k/3",
+     "$MAIN -m learn.prior_tune read"
+    ],
+    "order": "declaration (this key, on the route branch) -> inventory, the scope page and its sitting -> the fresh draw (fresh_world) -> set -> seal phase_scratch_tune_set (manifest and fresh draw sha256) -> tuned check (T5) -> cache -> equiv -> train to the stop rule -> seal phase_scratch_tune_kept -> floors --released, screen and floors on each kept -> read; on a better floor the dev row (T6), read again -> on PT-go seal phase_scratch_tune_model; no fresh part opens before it",
+    "later_keys": [
+     "phase_scratch_tune_set",
+     "phase_scratch_tune_kept",
+     "phase_scratch_tune_model",
+     "phase_scratch_tune_outcome"
+    ],
+    "names": "phase_scratch_tune*, PT-*, ld-tuned and the floors' labels (released, ck-<n>) grepped free on main at 621ebe6d",
+    "code": "learn/prior_tune.py, learn/tuned_run.py, learn/prior_tune_run.zsh; tests/test_prior_tune.py",
+    "public_repo": "git gets 12-hex tags only; DI ids, part keys, paths and audio stay under PF/fs/tune/"
    }
   },
   {
