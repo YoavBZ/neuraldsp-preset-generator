@@ -71,7 +71,8 @@ MODULE = "learn/fresh_world.py"
 PINNED = ("learn/scratch_search.py", "learn/scratch_notes.py", "learn/scratch_exact.py", "learn/note_replay.py",
           "learn/preset_ladder.py", "learn/pipeline_fix.py", "learn/verify_tracks.py", "learn/trusted_data.py",
           "learn/cc_pool.py", "learn/capture_labels.py", "learn/capture_units.py", "learn/prior_probe.py",
-          "learn/di_scope.py", "learn/scope_page.py", "learn/clean_di.py", "learn/pretrain_set.py")
+          "learn/di_scope.py", "learn/scope_page.py", "learn/clean_di.py", "learn/pretrain_set.py",
+          "learn/route_guard.py")
 CODE_FILES = (MODULE,) + PINNED
 
 SEED = 20261901                           # the draw: band order, late order, second parts, sections, amps, halves
@@ -223,6 +224,24 @@ def late_files(admitted, intake_dis, paths=None):
     return out
 
 
+def late_sections(cands, tune_inv):
+    """(Pure.) The late files' sections from the training side's section screen (`prior_tune inventory`:
+    PF/fs/tune/inventory.json `strobe_meka.sections`, {di: [start_s]}). Refuses a missing, dry or unscreened training
+    inventory; a late file the screen gives no clean section keeps [] (it gives no part). -> cands, updated."""
+    if not isinstance(tune_inv, dict):
+        raise SystemExit("no training inventory (PF/fs/tune/inventory.json): `prior_tune inventory` runs first")
+    if tune_inv.get("dry"):
+        raise SystemExit("the training inventory is a dry record: its section screen did not run")
+    secs = (tune_inv.get("strobe_meka") or {}).get("sections")
+    if not isinstance(secs, dict):
+        raise SystemExit("the training inventory carries no Strobe/MekaPhil section screen (strobe_meka.sections)")
+    out = dict(cands)
+    for di, c in cands.items():
+        if c["step"] == "late":
+            out[di] = dict(c, sections=sorted({float(s) for s in (secs.get(di) or [])}))
+    return out
+
+
 def list_refusal(got, expected=EXPECTED):
     """(Pure.) Why the recomputed lists are not revision 2's counts, or None. got: {name: count}."""
     bad = {k: (got.get(k), v) for k, v in expected.items() if got.get(k) != v}
@@ -266,6 +285,8 @@ def draw_files(cands, scope, seed=SEED, target=TARGET_CLUSTERS, small=SMALL_BAND
                 break
             if cands[di].get("sections") is None:
                 unscreened.append(di)
+                continue
+            if not cands[di]["sections"]:                  # screened, no clean section: no part, no cluster
                 continue
             late_used.append(di)
             take(di)
@@ -362,6 +383,17 @@ def lender_pool(lent, part_band, fresh_bands):
         pool.setdefault(u["cls"], {}).setdefault(u["section"], set()).add(u["lend"])
         sess[u["section"]] = u["section"].split("@", 1)[0].rsplit("/", 1)[0]
     return {c: {s: sorted(v) for s, v in sorted(d.items())} for c, d in sorted(pool.items())}, sess
+
+
+LENT_FIELDS = ("cls", "section", "lend", "band")
+
+
+def lent_refusal(lent):
+    """(Pure.) Why the ladder's lent examples cannot feed `lender_pool`, or None: every unit carries LENT_FIELDS."""
+    bad = [i for i, u in enumerate(lent or []) if not isinstance(u, dict) or any(u.get(f) is None for f in LENT_FIELDS)]
+    if not lent or bad:
+        return f"lends.json's units lack {list(LENT_FIELDS)} ({len(bad)} of {len(lent or [])}): the draw stops"
+    return None
 
 
 def draw_lender(unit, cls, pool, seed=LEND_SEED):
@@ -518,12 +550,19 @@ def _git(*a):
 
 
 def on_route(code_files=CODE_FILES, keys=own_keys):
-    """The route branch's `preset-ladder` entry (origin/ROUTE_BRANCH after a fetch), and why this checkout does not
-    run its code and keys, or None. -> (entry or None, refusal or None)."""
+    """The route branch's `preset-ladder` entry (origin/ROUTE_BRANCH after a fetch), and why this step may not run, or
+    None: `route_guard.check` on `code_files` (the reviewed declaration pinned, the branch's blobs the pin's, every
+    sealed `phase_scratch_*` value unchanged), then this checkout's `code_files` the branch's and its
+    `phase_scratch_fresh*` keys the branch's. -> (entry or None, refusal or None)."""
     from learn import note_replay as NR
+    from learn import route_guard as RG
 
     ref = f"origin/{ROUTE_BRANCH}"
     _git("fetch", "-q", "origin", ROUTE_BRANCH)
+    try:
+        RG.check(list(code_files), fetch=False)
+    except SystemExit as e:
+        return None, f"route_guard refuses: {e}"
     led = _git("show", f"{ref}:docs/dev-test-ledger.json")
     if led.returncode:
         return None, f"{ROUTE_BRANCH}'s ledger is not readable: {led.stderr.strip()}"
@@ -579,6 +618,13 @@ def draw_path():
     return fresh_dir() / "draw.json"
 
 
+def tune_inventory_path():
+    """The training side's inventory (`prior_tune inventory`: PF/fs/tune/inventory.json), its section screen."""
+    from learn import scratch_search as S
+
+    return S.fs_dir() / "tune" / "inventory.json"
+
+
 def tune_scope_path():
     """The training side's scope answers (`learn/prior_tune.py` `answers`: PF/fs/tune/scope/scope.json)."""
     from learn import scratch_search as S
@@ -617,7 +663,7 @@ def stem_path(ukey):
 
 
 def check_dir(mode):
-    if mode not in ("stored", "fresh"):
+    if mode not in ("stored", "fresh", "cap"):
         raise ValueError(mode)
     return fresh_dir() / "checks" / mode
 
@@ -743,24 +789,30 @@ def t0_on(di_path, start_s, sd, track, session_dis, bleed):
             "a4_max_corr": mc, "a5": a5}
 
 
-def classify_section(di_path, start_s, sd, track):
-    """`classify` on `gainmeasure` (pipeline_fix's panel rule) of a real record against its DI. -> class or None."""
+CLASS_TOOLS = pathlib.Path("~/ndsp-presets/references/datasets-set3/_tools").expanduser()
+CLASS_SR, CLASS_TRIM = 48000, 12000       # pretrain_set.SR and TRIM_S's samples
+
+
+def measure_class(amp, di, sr=CLASS_SR):
+    """The pool's classifier on a record against its DI: `classify` on `gainmeasure`, each section's TRIM lead cut,
+    the raw record (no pan fold), as 5C's GOAT sections, the panel and the capture walk call it (and so the stored
+    classes of the GOAT and capture proof parts). amp, di: the sections with their lead. -> class or None."""
     import numpy as np
 
-    from learn import pipeline_fix as P
-    from learn import pretrain_set as PS
-
-    tools = str(PS.HOME / "references/datasets-set3/_tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
+    if str(CLASS_TOOLS) not in sys.path:
+        sys.path.insert(0, str(CLASS_TOOLS))
     import classify as C
     import gainmeasure as GM
 
-    trim = int(PS.TRIM_S * PS.SR)
-    amp = np.asarray(P.real_amp_track(sd, track, start_s), np.float64)
-    di = np.asarray(PS.section_audio(di_path, start_s), np.float64)[trim:]
-    gm = GM.measures(amp, di, PS.SR)
+    gm = GM.measures(np.asarray(amp, np.float64)[CLASS_TRIM:], np.asarray(di, np.float64)[CLASS_TRIM:], sr)
     return C.classify(gm)[0] if gm else None
+
+
+def classify_section(di_path, start_s, sd, track):
+    """`measure_class` of a section's own amp track against its DI, both read with their lead. -> class or None."""
+    from learn import pretrain_set as PS
+
+    return measure_class(PS.section_audio(pathlib.Path(sd) / track, start_s), PS.section_audio(di_path, start_s))
 
 
 def batch3_captures():
@@ -839,6 +891,8 @@ def cmd_inventory(_args):
     paths = {r["id"]: r.get("path") for f in sorted(V.OUT.glob("intake-*/inventory-rows.json"))
              for r in json.loads(f.read_text())["rows"]}
     cands.update(late_files(t0v.get("intake_admitted") or [], t0v.get("intake_dis") or {}, paths))
+    tip = tune_inventory_path()
+    cands = late_sections(cands, json.loads(tip.read_text()) if tip.exists() else None)
     caps, cap_overlap = batch3_captures()
     counts = {"pool_files": sum(c["step"] == "pool" for c in cands.values()),
               "pool_bands": len({c["band"] for c in cands.values() if c["step"] == "pool"}),
@@ -885,7 +939,8 @@ def cmd_inventory(_args):
     xl_text = " ".join(f.read_text(errors="ignore") for f in (PS.HOME / "learn" / "xlance-screen").glob("*.json"))
     sds = stored_sds()
     seen = {k: (v[1] is not None and round(v[1], 3) == POWER_SEEN[k]) for k, v in sds.items()}
-    out = {"plan": PLAN, "ledger": f"{LEDGER_ID} {PHASE}", "renders": 0, "counts": counts, "small_bands": got_small,
+    out = {"plan": PLAN, "ledger": f"{LEDGER_ID} {PHASE}", "renders": 0, "tune_inventory_sha256": file_sha(tip),
+           "counts": counts, "small_bands": got_small,
            "band_hours": hours, "candidates": cands, "captures": caps, "capture_overlap_cap1_n12": cap_overlap,
            "kinds": {k: sum(c.get("kind") == k for c in cands.values() if c["step"] != "late") for k in KINDS},
            "n12_cap1_label_overlap": sorted(tag(d) for d in cands if d in n12),
@@ -1053,7 +1108,7 @@ def build_draw(inv, scope, lent):
     draw = {"plan": PLAN, "ledger": f"{LEDGER_ID} {PHASE}", "seeds": {"draw": SEED, "capture": CAPTURE_SEED,
                                                                        "lend": LEND_SEED, "card": CARD_SEED},
             "rule": res, "moved_bands": res["moved_bands"], "short_of_target": res["short"],
-            "clusters": len({p["di"] for p in parts}), "bands": len({p["band"] for p in parts}),
+            "clusters": len({p["di"] for p in parts}), "band_count": len({p["band"] for p in parts}),
             "counts": {k: sum(p["kind"] == k for p in parts) for k in KINDS},
             "classes": {c: sum(p["cls"] == c for p in parts) for c in CLASSES},
             "capture_uses": {c: sum(p.get("capture") == c for p in parts) for c in sorted(inv["captures"])},
@@ -1082,6 +1137,9 @@ def cmd_draw(_args):
     late = {d for d, c in inv["candidates"].items() if c["step"] == "late"}
     tune = {d: v for d, v in json.loads(tp.read_text())["verdicts"].items() if d in late} if tp.exists() else {}
     lent = list(L.lends()["units"].values())
+    why = lent_refusal(lent)
+    if why:
+        raise SystemExit(why)
     draw, why = build_draw(inv, merged_scope(scope, tune, late), lent)
     if why:
         raise SystemExit(why)
@@ -1091,10 +1149,11 @@ def cmd_draw(_args):
     sds = {k: v["sd"] for k, v in inv["power"]["sds"].items()}
     n = draw["clusters"]
     draw["power_at_realised"] = power_table(sds, clusters=(n,)) if n > 1 else None
-    draw["power_band_level"] = power_table(sds, clusters=(draw["bands"],)) if draw["bands"] > 1 else None
+    nb = draw["band_count"]
+    draw["power_band_level"] = power_table(sds, clusters=(nb,)) if nb > 1 else None
     save(draw_path(), draw)
     save(export_path(), dict(refused_for_training(draw), draw_sha256=file_sha(draw_path())))
-    print(f"FRESH DRAW: {len(draw['parts'])} parts on {n} DI files in {draw['bands']} bands; kinds {draw['counts']}; "
+    print(f"FRESH DRAW: {len(draw['parts'])} parts on {n} DI files in {nb} bands; kinds {draw['counts']}; "
           f"classes {draw['classes']}; moved {draw['moved_bands']}; short {draw['short_of_target']}; draw sha256 "
           f"{file_sha(draw_path())}; export sha256 {file_sha(export_path())} (both into {PHASE_DRAW})")
 
@@ -1134,7 +1193,8 @@ def cmd_records(_args):
         sf.write(dp, PS.section_audio(p["path"], p["start_s"]).astype("float32"), PS.SR, subtype="FLOAT")
         c = by_cap[p["capture"]]
         rows.append({"pkey": p["pkey"], "ukey": p["ukey"], "di_wav": str(dp), "di_sha256": file_sha(dp),
-                     "capture": p["capture"], "path": c["path"], "sha256": c["sha256"], "level_dbu": c["level_dbu"]})
+                     "capture": p["capture"], "path": c["path"], "sha256": c["sha256"], "level_dbu": c["level_dbu"],
+                     "cls": p["cls"]})
     save(records_dir() / "plan.json", {"plan": PLAN, "draw_sha256": file_sha(draw_path()), "rows": rows})
     print(f"FRESH RECORDS PLAN: {len(rows)} cap parts -> {records_dir() / 'plan.json'}")
 
@@ -1163,13 +1223,25 @@ def nam_worker(plan_path, out_dir):
         with torch.no_grad():
             y = model(torch.tensor(d * 10 ** (gain / 20), dtype=torch.float32), pad_start=True).numpy().ravel()
         out[r["ukey"]] = y.astype(np.float32)
-        recs[r["ukey"]] = {"gain_db": gain, "held": held, "capture": r["capture"],
+        recs[r["ukey"]] = {"gain_db": gain, "held": held, "capture": r["capture"], "drawn_class": r.get("cls"),
+                           "measured_class": measure_class(out[r["ukey"]], d),
                            "sha256": hashlib.sha256(out[r["ukey"]].tobytes()).hexdigest()}
+    agree = class_agreement(recs)
     o = pathlib.Path(out_dir)
     o.mkdir(parents=True, exist_ok=True)
     np.savez(o / "renders.npz", **out)
-    (o / "renders.json").write_text(json.dumps({"plan_sha256": CU.sha256_file(plan_path), "records": recs}, indent=1))
-    print(f"FRESH NAM RECORDS: {len(out)}")
+    (o / "renders.json").write_text(json.dumps({"plan_sha256": CU.sha256_file(plan_path), "records": recs,
+                                                "class_agreement": agree}, indent=1))
+    print(f"FRESH NAM RECORDS: {len(out)}; class agreement {agree['agree']}/{agree['n']} ({agree['rate']}): "
+          f"{agree['n'] - agree['agree']} cap parts would refuse at `units`")
+
+
+def class_agreement(recs):
+    """(Pure.) How many capture records class as their part was drawn (a disagreeing one refuses at `units`, so the
+    sealed draw shrinks by that many). recs: {ukey: {drawn_class, measured_class}}. -> {agree, n, rate, disagree}."""
+    dis = sorted(tag(k) for k, r in recs.items() if r.get("drawn_class") != r.get("measured_class"))
+    n = len(recs)
+    return {"agree": n - len(dis), "n": n, "rate": round((n - len(dis)) / n, 3) if n else None, "disagree": dis}
 
 
 # --- F2: the units (renders) -------------------------------------------------------------------------------------------
@@ -1200,12 +1272,6 @@ def lag_and_class(prt, cls):
     from learn import pipeline_fix as P
     from learn import pretrain_set as PS
 
-    tools = str(PS.HOME / "references/datasets-set3/_tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    import classify as C
-    import gainmeasure as GM
-
     trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
     di32 = NR.di_section(prt)
     ref = P.real_amp_track(prt["sd"], prt["track"], prt["start_s"])
@@ -1219,9 +1285,8 @@ def lag_and_class(prt, cls):
         lag = int(estimate_lag(ref, ys))
     except ValueError:
         lag = None
-    raw = np.asarray(PS.section_audio(prt["di_path"], prt["start_s"]), np.float64)[trim[0]:]
-    gm = GM.measures(np.asarray(ref, np.float64), raw[:len(ref)], PS.SR)
-    return lag, (C.classify(gm)[0] if gm else None), 2 * len(AMPS)
+    got = classify_section(prt["di_path"], prt["start_s"], prt["sd"], prt["track"])
+    return lag, got, 2 * len(AMPS)
 
 
 def cen_of(centres, amp, cls):
@@ -1277,6 +1342,9 @@ def cmd_units(_args):
         if rj["plan_sha256"] != file_sha(records_dir() / "plan.json"):
             raise SystemExit("the capture renders were made from another plan")
         nam = (np.load(records_dir() / "out" / "renders.npz"), rj["records"])
+        agree = class_agreement(rj["records"])
+        print(f"capture class agreement {agree['agree']}/{agree['n']}: {agree['n'] - agree['agree']} cap parts refuse "
+              "here (reported in units.json)", flush=True)
     units, cen, refused, renders = {}, {}, {}, 0
     for p in draw["parts"]:
         SE.disk_guard()
@@ -1305,6 +1373,7 @@ def cmd_units(_args):
     save(units_path(), {"plan": PLAN, "ledger": f"{LEDGER_ID} {PHASE}", "draw_sha256": file_sha(draw_path()),
                         "centres_sha256": file_sha(L.ladder_dir() / "centres.json"), "renders": renders,
                         "cen_judge_sha256": file_sha(cen_judge_path()), "refused": refused,
+                        "capture_class_agreement": class_agreement(nam[1]) if nam else None,
                         "refused_for_partners": short, "units": {u["pkey"]: u for u in kept},
                         "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     print(f"FRESH UNITS: {len(kept)} kept, {len(refused)} refused, {renders} renders; sha256 {file_sha(units_path())}")
@@ -1401,35 +1470,75 @@ def stored_lookalike(sd, parts):
     return FreshStored(units, cen)
 
 
-def fresh_mode_verdict(stored, got, tol=0.005):
-    """(Pure.) The fresh-mode proof: the recomputed lag and class equal the stored ones, and the fixed setting's
-    search-half distance repeats its stored value within `tol` (|ln ratio|). stored, got: {pkey: {lag, cls, value}}.
-    -> {passed, mismatches}."""
-    bad = []
+def fresh_mode_verdict(stored, got, tol=0.005, class_gated=None):
+    """(Pure.) The fresh-mode (and capture-path) proof: the recomputed lag equals the stored one, the recomputed class
+    the stored one where that class came from the same classify call (`class_gated`: those keys; default all), and
+    the fixed setting's search-half distance repeats its stored value within `tol` (|ln ratio|). stored, got: {pkey:
+    {lag, cls, value}}. -> {passed, mismatches, class_beside}."""
+    gated = set(stored) if class_gated is None else set(class_gated)
+    bad, beside = [], {}
     for k in sorted(stored):
         a, b = got.get(k) or {}, stored[k]
         if a.get("lag") != b["lag"]:
             bad.append((k, "lag"))
-        if a.get("cls") != b["cls"]:
+        if k in gated and a.get("cls") != b["cls"]:
             bad.append((k, "class"))
+        elif k not in gated:
+            beside[tag(k)] = {"stored": b["cls"], "recomputed": a.get("cls")}
         v, w = a.get("value"), b["value"]
         if not (isinstance(v, (int, float)) and isinstance(w, (int, float)) and v > 0 and w > 0
                 and abs(math.log(v / w)) <= tol):
             bad.append((k, "value"))
-    return {"passed": not bad and set(got) == set(stored), "mismatches": [[tag(k), n] for k, n in bad]}
+    return {"passed": not bad and set(got) == set(stored), "mismatches": [[tag(k), n] for k, n in bad],
+            "class_beside": beside}
+
+
+# Where each proof part's stored class came from: 5C's GOAT sections and the capture walk call `measure_class`'s
+# classify (the raw record against its DI, the lead cut); BKS's stored class is the D_CC recipe's (`kept[i]["cls"]`,
+# part A's and T3's gain class on the session's own amp track), not that call: it is read beside, never gating.
+CLASS_SOURCE = {"goat": "classify (5C's GOAT sections)", "cap1": "classify (the capture walk)",
+                "bks": "the D_CC recipe's cls (not this classify call): beside"}
+CLASS_GATED_SETS = ("goat", "cap1")
+PROOF_MODES = ("stored", "fresh", "cap")
+
+
+def partners_fresh_only(parts, others):
+    """(Pure.) Partners drawn among `parts` (`partnered`) never name a part outside them (others: the 47's keys)."""
+    got, _ = partnered([dict(p, set=SET) for p in parts])
+    keys = {p["pkey"] for p in parts}
+    return all(q in keys and q not in (set(others) - keys) for p in got for q in p["partners"])
+
+
+def first_cap1(units):
+    """(Pure.) The capture-path proof's part: the first cap1 read unit by (unit, amp), a capture on a GOAT DI section
+    with C3r's stored lag, class and Cen judges (no cap1 unit sits on the first GOAT check part's own item)."""
+    cap = sorted((u for u in units if u["set"] == "cap1"), key=lambda u: (u["unit"], u["amp"]))
+    if not cap:
+        raise SystemExit("C3r holds no cap1 read unit: the capture-path proof cannot run")
+    return cap[0]
 
 
 def cmd_check(args):
-    """The two adapter proofs on the first BKS and the first GOAT part of the 47 (`scratch_notes.check_parts`).
-    Stored mode: through the look-alike, `run_part` with row (c)'s inputs (avg+mild, `xlnoG@-3` blanked, its stored
-    start reference, CHECK_BUDGET, step 1 only) must equal row (c)'s stored curve, and `score_row_part` on row (c)'s
-    answers its stored score file (`scratch_notes` verdicts). Fresh mode: lag and class recomputed from scratch
-    (`lag_and_class`), Cen from the all-labels centres beside, no start_ref, partners among the fresh parts only;
-    stored Cen through the recomputed unit on the search half within 0.005 of its stored judge. Written once."""
+    """The adapter proofs (renders, once each).
+    - stored: on the first BKS and the first GOAT part of the 47 (`scratch_notes.check_parts`), through the
+      look-alike, `run_part` with row (c)'s inputs (avg+mild, `xlnoG@-3` blanked, its stored start reference,
+      CHECK_BUDGET, step 1 only) must equal row (c)'s stored curve, and `score_row_part` on row (c)'s answers its
+      stored score file (`scratch_notes` verdicts).
+    - fresh: on the same two, lag and class recomputed from scratch (`lag_and_class`), Cen from the all-labels centres
+      beside, no start_ref; the stored Cen through the recomputed unit on the search half within 0.005 of its stored
+      judge; the class gates only where the stored class came from the same classify call (GOAT; BKS beside); the
+      partners drawn among the fresh parts only (part of `passed`).
+    - cap-plan, then the nam worker, then cap: the capture path. The first cap1 unit (`first_cap1`) is rebuilt as a
+      `cap` part through `records`' plan format, `nam-records` and `units`' lag, class and Cen: its lag, class and the
+      stored Cen's search-half distance must repeat C3r's stored values; the render's sha256 against the stored
+      record beside.
+    Written once."""
     mode = args.mode
     require_route()
-    d = check_dir(mode)
-    never_overwrite(d / "result.json")
+    d = check_dir("cap" if mode == "cap-plan" else mode)
+    never_overwrite(d / ("plan.json" if mode == "cap-plan" else "result.json"))
+    if mode in ("cap-plan", "cap"):
+        return check_cap(mode, d)
     import numpy as np
 
     from learn import audibility_measure as AM
@@ -1497,19 +1606,82 @@ def cmd_check(args):
                 p["search"]]}
             got[k] = {"lag": lag, "cls": cls, "value": v,
                       "centres_cen_differs": cen_of(centres, p["amp"], p["cls"])["settings"] != p["cen"]["settings"]}
-        fresh_parts = [dict(by[k], set=SET, partners=[]) for k in keys]
-        res.update(verdict=fresh_mode_verdict(stored, got), passed=fresh_mode_verdict(stored, got)["passed"],
-                   partners_among_fresh_only=all(q not in by or q in keys for p in partnered(fresh_parts)[0]
-                                                 for q in p["partners"]),
+        verdict = fresh_mode_verdict(stored, got, class_gated=[k for k in keys if by[k]["set"] in CLASS_GATED_SETS])
+        fresh_only = partners_fresh_only([by[k] for k in keys], by)
+        res.update(verdict=verdict, partners_among_fresh_only=fresh_only, passed=verdict["passed"] and fresh_only,
+                   class_source={tag(k): CLASS_SOURCE[by[k]["set"]] for k in keys},
                    centres_cen_differs={tag(k): got[k]["centres_cen_differs"] for k in keys})
     res.update(renders=total, time=time.strftime("%Y-%m-%d %H:%M:%S"))
     save(d / "result.json", res)
     print(f"FRESH CHECK {mode.upper()} {'PASS' if res['passed'] else 'FAIL'}: {total} renders")
 
 
+def check_cap(mode, d):
+    """The capture-path proof's two steps (see `cmd_check`). cap-plan: the cap1 unit's DI section and its capture in
+    `records`' plan format (zero renders) -> checks/cap/plan.json; then `nam-records checks/cap/plan.json
+    checks/cap/out`. cap: its render written as the part's record, `lag_and_class` and the stored Cen on the search
+    half against it (renders) -> checks/cap/result.json."""
+    import numpy as np
+    import soundfile as sf
+
+    from learn import audibility_measure as AM
+    from learn import cc_build as CB
+    from learn import full_controls_c3r as R
+    from learn import local_objective as LO
+    from learn import note_replay as NR
+    from learn import pipeline_fix as P
+    from learn import preset_ladder as L
+    from learn import pretrain_set as PS
+
+    ru = first_cap1(R.read_units(R.state()))
+    prt = ru["prt"]
+    k = f"cap1__{ru['unit']}|{ru['amp']}"
+    f = k.replace("/", "__").replace("|", "__").replace("#", "__")
+    if mode == "cap-plan":
+        d.mkdir(parents=True, exist_ok=True)
+        dp = d / f"{f}.di.wav"
+        sf.write(dp, PS.section_audio(prt["di_path"], prt["start_s"]).astype("float32"), PS.SR, subtype="FLOAT")
+        plan = {c["capture"]: c for c in json.loads((P.out_dir() / "captures" / "plan.json").read_text())["plan"]}
+        c = plan[prt["capture"]]
+        save(d / "plan.json", {"plan": PLAN, "proof": "cap", "unit": tag(k), "rows": [
+            {"pkey": k, "ukey": f, "di_wav": str(dp), "di_sha256": file_sha(dp), "capture": prt["capture"],
+             "path": c["path"], "sha256": c["sha256"], "level_dbu": c["level_dbu"], "cls": prt["cls"]}]})
+        print(f"FRESH CHECK CAP-PLAN: {tag(k)} -> {d / 'plan.json'}; next: nam-records {d / 'plan.json'} {d / 'out'}")
+        return None
+    rj = json.loads((d / "out" / "renders.json").read_text())
+    if rj["plan_sha256"] != file_sha(d / "plan.json"):
+        raise SystemExit("the proof's render was made from another plan")
+    y = np.asarray(np.load(d / "out" / "renders.npz")[f], np.float32)
+    sf.write(d / f"{f}.wav", y, PS.SR, subtype="FLOAT")
+    new = {"di_path": str(d / f"{f}.di.wav"), "start_s": PS.TRIM_S, "sd": str(d), "track": f"{f}.wav"}
+    NR.no_separation_beside()
+    LO._wait_cap()
+    lag, cls, total = lag_and_class(new, prt["cls"])
+    cen = json.loads(L.answers_path("cen").read_text())["answers"]["cap1"][f"{ru['unit']}|{ru['amp']}"][P.ANY_HALF]
+    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
+    di32 = NR.di_section(new)
+    x = LO.tdict(cen["settings"])
+    yc = np.asarray(AM.fresh_render(CB.new_renderer, di32, cen["select"], x, x), np.float64)[trim[0]:trim[1]]
+    total += 2
+    sh = prt["search"]
+    v = NR.half_distance(P.real_amp_track(new["sd"], new["track"], new["start_s"]), yc,
+                         np.asarray(di32, np.float64)[trim[0]:trim[1]], lag if lag is not None else ru["lag"], sh)
+    stored = {k: {"lag": ru["lag"], "cls": prt["cls"], "value": L.val_row("cen")(ru, sh, sh)}}
+    verdict = fresh_mode_verdict(stored, {k: {"lag": lag, "cls": cls, "value": v}})
+    res = {"plan": PLAN, "mode": "cap", "parts": [tag(k)], "verdict": verdict, "passed": verdict["passed"],
+           "class_source": CLASS_SOURCE["cap1"],
+           "render_equal_stored": rj["records"][f]["sha256"] == prt.get("render_sha256"),
+           "measured_class_in_worker": rj["records"][f]["measured_class"], "renders": total,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save(d / "result.json", res)
+    print(f"FRESH CHECK CAP {'PASS' if res['passed'] else 'FAIL'}: {total} renders; render equal to the stored "
+          f"record: {res['render_equal_stored']}")
+    return None
+
+
 def checks_passed():
     """(Reads files.) Why the fresh searches refuse on the adapter proofs, or None."""
-    for mode in ("stored", "fresh"):
+    for mode in PROOF_MODES:
         p = check_dir(mode) / "result.json"
         if not p.exists():
             return f"the {mode}-mode adapter proof has not run"
@@ -1535,13 +1707,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=sorted(COMMANDS))
     ap.add_argument("--store", help="scope-answers: the sitting's export")
-    ap.add_argument("--mode", choices=("stored", "fresh"), help="check: the adapter proof")
+    ap.add_argument("--mode", choices=("stored", "fresh", "cap-plan", "cap"), help="check: the adapter proof")
     ap.add_argument("--device", default="mps", help="sep: the separator's device")
     args = ap.parse_args(argv)
     if args.cmd == "scope-answers" and not args.store:
         ap.error("scope-answers takes --store")
     if args.cmd == "check" and not args.mode:
-        ap.error("check takes --mode stored|fresh")
+        ap.error("check takes --mode stored|fresh|cap-plan|cap")
     COMMANDS[args.cmd](args)
 
 

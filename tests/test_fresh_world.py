@@ -68,7 +68,11 @@ def test_the_pinned_files_are_unchanged_against_the_base():
     base = subprocess.run(["git", "-C", str(REPO), "merge-base", "origin/main", "HEAD"], capture_output=True, text=True)
     if base.returncode:
         pytest.skip("no origin/main here")
-    r = subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", base.stdout.strip(), "HEAD", "--", *FW.PINNED])
+    b = base.stdout.strip()
+    on_main = [f for f in FW.PINNED if subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", f"{b}:{f}"],
+                                                      capture_output=True).returncode == 0]
+    assert "learn/scratch_search.py" in on_main                 # route 3's own new files (route_guard) are not main's
+    r = subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", b, "HEAD", "--", *on_main])
     assert r.returncode == 0
 
 
@@ -300,6 +304,7 @@ def test_build_draw_on_a_fake_inventory():
     assert set(draw["moved_bands"]) <= set(FW.SMALL_BANDS) or not draw["moved_bands"]
     # the fields learn/prior_tune.py reads from draw.json itself: `bands` (every fresh and moved band), `scope`
     assert draw["bands"] == FW.refused_for_training(draw)["bands"] and set(draw["moved_bands"]) <= set(draw["bands"])
+    assert isinstance(draw["bands"], list) and draw["band_count"] == len({p["band"] for p in draw["parts"]})
     assert {p["band"] for p in draw["parts"]} <= set(draw["bands"]) and draw["scope"] == scope
     scope.pop("pool/P0/f0.wav")
     assert FW.build_draw(inv, scope, lent)[1]
@@ -348,9 +353,31 @@ class _Git:
         return out
 
 
+def test_the_guards_run_route_guard_first(monkeypatch):
+    from learn import note_replay as NR
+    from learn import route_guard as RG
+
+    route = {FW.PHASE: {"declared": 1}}
+    asked = []
+    monkeypatch.setattr(FW, "_git", _Git(route))
+    monkeypatch.setattr(NR, "ledger_entry", lambda: route)
+    monkeypatch.setattr(RG, "check", lambda files, fetch=True: asked.append((tuple(files), fetch)) or route)
+    FW.require_route()
+    assert asked == [(FW.CODE_FILES, False)]
+    assert "learn/route_guard.py" in FW.CODE_FILES and set(FW.CODE_FILES) <= set(RG.PIN_FILES)
+
+    def refuse(files, fetch=True):
+        raise SystemExit("the route branch's guarded files are not the pinned ones: learn/fresh_world.py")
+    monkeypatch.setattr(RG, "check", refuse)
+    with pytest.raises(SystemExit, match="route_guard refuses: the route branch's guarded files"):
+        FW.require_route()
+
+
 def test_the_guards_read_the_route_branch(monkeypatch):
     from learn import note_replay as NR
+    from learn import route_guard as RG
 
+    monkeypatch.setattr(RG, "check", lambda files, fetch=True: {})
     route = {FW.PHASE: {"declared": 1}}
     g = _Git(route)
     monkeypatch.setattr(FW, "_git", g)
@@ -448,3 +475,115 @@ def test_scope_cards_and_verdicts():
 def test_paths_live_under_pf_fs_fresh():
     assert FW.fresh_dir() == S.fs_dir() / "fresh"
     assert FW.export_path().name == "refused-for-training.json" and FW.export_path().parent == FW.draw_path().parent
+
+
+# --- the branch review's fixes (2026-11-28) ---------------------------------------------------------------------------
+
+def test_cmd_draw_keeps_bands_a_list_and_counts_apart(monkeypatch, tmp_path):
+    """Item 1: `bands` stays the list prior_tune requires; the power print and the log read `band_count`."""
+    from learn import pipeline_fix as P
+    from learn import preset_ladder as L
+
+    monkeypatch.setattr(P, "out_dir", lambda root=None: tmp_path / "PF")
+    cands = _world(n_pool=24, small_files=(4, 4, 4, 4), late=0)
+    for d, c in cands.items():
+        c["path"] = "/x/" + d
+    inv = {"candidates": cands, "captures": {f"c{i}": FW.CLASSES[i % 2] for i in range(40)},
+           "power": {"sds": {"G_tuned": {"sd": 0.27}, "D_rel": {"sd": 0.115}, "G_true": {"sd": 0.186}}}}
+    P.save(FW.inventory_path(), inv)
+    P.save(FW.scope_dir() / "verdicts.json", {"verdicts": {d: "keep" for d in cands}})
+    lent = {str(i): {"cls": c, "section": f"s/L{i}/x.wav@0.0", "lend": i, "band": f"Lender {i}"}
+            for i, c in enumerate(FW.CLASSES * 3)}
+    monkeypatch.setattr(L, "lends", lambda: {"units": lent})
+    monkeypatch.setattr(FW, "require_route", lambda *ph: {})
+    FW.cmd_draw(None)
+    draw = json.loads(FW.draw_path().read_text())
+    assert isinstance(draw["bands"], list) and isinstance(draw["band_count"], int)
+    assert list(draw["power_band_level"]["G_tuned"]) == [str(draw["band_count"])]
+    ex = json.loads(FW.export_path().read_text())
+    assert ex["bands"] == draw["bands"] and ex["draw_sha256"] == FW.file_sha(FW.draw_path())
+    lent["0"].pop("band")
+    FW.draw_path().unlink()
+    FW.export_path().unlink()
+    with pytest.raises(SystemExit, match="lends.json's units lack"):
+        FW.cmd_draw(None)
+
+
+def test_lent_refusal():
+    good = [{"cls": "clean", "section": "s", "lend": 1, "band": "b"}]
+    assert FW.lent_refusal(good) is None
+    assert FW.lent_refusal([]) and FW.lent_refusal([{"cls": "clean", "section": "s", "lend": 1}])
+
+
+def test_the_late_step_reads_the_training_sides_section_screen():
+    """Item 2: Strobe/MekaPhil's sections come from `prior_tune inventory` (strobe_meka.sections); without it, or
+    from a dry record, the inventory refuses; a file the screen gave none keeps [] and never counts."""
+    cands = _world(n_pool=2, small_files=(0, 0, 0, 0), late=3)
+    for d in cands:
+        if cands[d]["step"] == "late":
+            cands[d]["sections"] = None
+    with pytest.raises(SystemExit, match="prior_tune inventory"):
+        FW.late_sections(cands, None)
+    with pytest.raises(SystemExit, match="dry record"):
+        FW.late_sections(cands, {"dry": True, "strobe_meka": {"sections": {}}})
+    with pytest.raises(SystemExit, match="section screen"):
+        FW.late_sections(cands, {"strobe_meka": {"sections": None}})
+    late = sorted(d for d in cands if cands[d]["step"] == "late")
+    got = FW.late_sections(cands, {"strobe_meka": {"sections": {late[0]: [20.0, 5.0], late[1]: []}}})
+    assert got[late[0]]["sections"] == [5.0, 20.0] and got[late[1]]["sections"] == [] == got[late[2]]["sections"]
+    assert all(got[d] == cands[d] for d in cands if cands[d]["step"] != "late")
+    r = FW.draw_files(got, {d: "keep" for d in got}, target=4, small=SMALL)
+    assert r["late_used"] == [late[0]] and r["clusters"] == 3 and r["short"] and not r["unscreened"]
+
+
+def test_the_capture_path_proof_and_the_class_rule():
+    """Item 3: the class gates only where the stored class came from the same classify call (GOAT, cap1; BKS
+    beside); the capture proof's part is the first cap1 unit; partners among the fresh parts are part of `passed`."""
+    stored = {"g": {"lag": 3, "cls": "crunch", "value": 0.5}, "b": {"lag": 7, "cls": "clean", "value": 0.4}}
+    got = {"g": {"lag": 3, "cls": "crunch", "value": 0.5}, "b": {"lag": 7, "cls": "crunch", "value": 0.4}}
+    assert not FW.fresh_mode_verdict(stored, got)["passed"]
+    v = FW.fresh_mode_verdict(stored, got, class_gated=["g"])
+    assert v["passed"] and v["class_beside"] == {FW.tag("b"): {"stored": "clean", "recomputed": "crunch"}}
+    assert FW.CLASS_GATED_SETS == ("goat", "cap1") and "beside" in FW.CLASS_SOURCE["bks"]
+    assert FW.PROOF_MODES == ("stored", "fresh", "cap")
+    units = [{"set": "goat", "unit": "a", "amp": "pr12"}, {"set": "cap1", "unit": "cap/z#ac20", "amp": "ac20"},
+             {"set": "cap1", "unit": "cap/b#pr12", "amp": "pr12"}]
+    assert FW.first_cap1(units)["unit"] == "cap/b#pr12"
+    with pytest.raises(SystemExit, match="no cap1"):
+        FW.first_cap1(units[:1])
+    parts = []
+    for i in range(8):
+        p = {"pkey": f"k{i}", "di": f"s{i % 4}/d{i}.wav", "band": f"b{i % 4}", "amp": "pr12", "cls": "clean",
+             "cluster": f"s{i % 4}/d{i}.wav", "capture": f"c{i}", "kind": "cap"}
+        p["ids"], p["rig"] = FW.ids_and_rig(p)
+        parts.append(p)
+    assert FW.partners_fresh_only(parts[:5], [p["pkey"] for p in parts])
+
+
+def test_every_proof_gates_the_search(monkeypatch, tmp_path):
+    from learn import pipeline_fix as P
+
+    monkeypatch.setattr(P, "out_dir", lambda root=None: tmp_path / "PF")
+    for mode in ("stored", "fresh"):
+        P.save(FW.check_dir(mode) / "result.json", {"passed": True})
+    assert "cap-mode" in FW.checks_passed()
+    P.save(FW.check_dir("cap") / "result.json", {"passed": False})
+    assert "cap-mode adapter proof did not pass" in FW.checks_passed()
+    P.save(FW.check_dir("cap") / "result.json", {"passed": True})
+    assert FW.checks_passed() is None
+
+
+def test_the_capture_class_agreement():
+    """Item 5: after the capture records, how many class as drawn (the rest refuse at `units`)."""
+    recs = {"u1": {"drawn_class": "clean", "measured_class": "clean"},
+            "u2": {"drawn_class": "crunch", "measured_class": "clean"},
+            "u3": {"drawn_class": "clean", "measured_class": None}}
+    a = FW.class_agreement(recs)
+    assert (a["agree"], a["n"], a["rate"]) == (1, 3, 0.333) and a["disagree"] == sorted([FW.tag("u2"), FW.tag("u3")])
+    assert FW.class_agreement({})["rate"] is None
+    assert FW.CLASS_TRIM == 12000 and FW.CLASS_SR == 48000
+
+
+def test_the_cli_takes_the_capture_proofs():
+    with pytest.raises(SystemExit):
+        FW.main(["check", "--mode", "nope"])

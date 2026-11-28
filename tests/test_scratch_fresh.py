@@ -72,12 +72,16 @@ def test_the_declaration_is_in_the_ledger():
     assert [r[0] for r in d["ear"]["table"]] == [r[0] for r in SF.EAR_TABLE]
     assert d["tune_gate"]["key"] == SF.TUNE_OUTCOME
     ks = list(ENTRY)
-    assert {k for k in ks if k.startswith(SF.KEY_PREFIX)} - {SF.PHASE} <= set(SF.KEYS_TO_COME)
+    assert {k for k in ks if k.startswith(SF.KEY_PREFIX)} - {SF.PHASE} <= set(SF.KEYS_TO_COME) | set(SF.AMENDMENTS)
+    for k in SF.AMENDMENTS:
+        assert ks.index(k) > ks.index(SF.PHASE) and set(ENTRY[k]["items"]) == {"1", "2", "3", "4", "5"}
 
 
 def test_the_names_are_new_on_main():
     """The declaration's names have no hit in another module or doc (grep before naming)."""
-    others = [p for p in (REPO / "learn").glob("*.py") if p.name not in ("fresh_world.py", "scratch_fresh.py")]
+    route = ("fresh_world.py", "scratch_fresh.py", "prior_tune.py", "tuned_run.py", "tune_devrow.py",
+             "route_guard.py")              # route 3's own modules name each other's keys
+    others = [p for p in (REPO / "learn").glob("*.py") if p.name not in route]
     text = "".join(p.read_text() for p in others)
     for n in ("XD-", "fr-tuned", "fr-rel", "fr-true", "kind-sensitive", "band-sensitive", "phase_scratch_fresh"):
         assert n not in text, n

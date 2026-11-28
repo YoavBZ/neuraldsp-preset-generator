@@ -11063,6 +11063,17 @@
     "names": "ld-tuned, fs-tune-dev and phase_scratch_tune_dev* grepped free on main at 621ebe6d",
     "code": "learn/tune_devrow.py; tests/test_prior_tune.py",
     "public_repo": "tags only in logs and records' lists; part keys and paths stay under PF/fs/tune/dev-row/"
+   },
+   "phase_scratch_fresh_review_fixes": {
+    "declared": "2026-11-28, before anything in phase_scratch_fresh runs",
+    "why": "the branch review of route3-loudar at 390d6532 (FIX), the evaluation side's items; the orchestrator's brief",
+    "items": {
+     "1": "draw.json keeps `bands` the list prior_tune requires; a separate `band_count` feeds the band-level power print and the log line",
+     "2": "step 3 can run: the late (Strobe, MekaPhil) files take their sections from the training side's section screen (PF/fs/tune/inventory.json strobe_meka.sections, `prior_tune inventory`, which runs first); `inventory` refuses it missing, dry or unscreened; a file the screen gave no clean section gives no part and no cluster",
+     "3": "a third adapter proof, the capture path (check --mode cap-plan, nam-records, check --mode cap): the first cap1 read unit (a capture on a GOAT DI section; no cap1 unit sits on the first GOAT check part's own item, so it is the capture-path part with stored values) rebuilt through records' plan format, the nam worker and units' lag, class and Cen; lag, class and the stored Cen's search-half distance must repeat C3r's stored values (0.005); the render's sha256 against the stored record beside. Every search waits for all three proofs. The fresh mode's `passed` now includes partners_among_fresh_only. Classes: every class is measured by one call (`measure_class`: classify on gainmeasure, the raw record against its DI, the lead cut), the call 5C's GOAT sections and the capture walk made; BKS's stored class is the D_CC recipe's (not that call), so it is read beside, never gating",
+     "4": "fresh_world.on_route (and so every scratch_fresh guard) calls route_guard.check on the module's CODE_FILES first, then holds this checkout's files and phase_scratch_fresh* keys to the branch's",
+     "5": "the capture worker measures each record's class and reports the agreement with the drawn class (renders.json class_agreement; units.json capture_class_agreement), so capture refusals at units are counted, not silent; the draw refuses lends.json units lacking cls, section, lend or band (all 400 carry them, checked read-only)"
+    }
    }
   },
   {

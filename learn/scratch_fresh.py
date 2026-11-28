@@ -64,6 +64,7 @@ PHASE_OUTCOME = f"{KEY_PREFIX}_outcome"   # the audited read
 PHASE_PAGE = f"{KEY_PREFIX}_page"         # the listening page's key sha256: before the sitting
 PHASE_EAR = f"{KEY_PREFIX}_ear"           # the sitting's answers sha256 and the ear table's line
 KEYS_TO_COME = (FW.PHASE_DRAW, FW.PHASE_UNITS, PHASE_DRY, PHASE_ANSWERS, PHASE_OUTCOME, PHASE_PAGE, PHASE_EAR)
+AMENDMENTS = (f"{KEY_PREFIX}_review_fixes",)   # the branch review's fixes (2026-11-28), before anything runs
 MODULE = "learn/scratch_fresh.py"
 PINNED = FW.CODE_FILES + ("learn/scratch_loudar.py", "learn/scratch_codec.py", "learn/loudar_run.py",
                           "learn/rederive_rows.py", "learn/ladder_ear.py", "learn/ear_vreal.py", "learn/song_bank.py")
