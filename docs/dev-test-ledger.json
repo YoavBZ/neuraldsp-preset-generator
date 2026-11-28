@@ -10805,6 +10805,234 @@
     "names": "phase_scratch_tune*, PT-*, ld-tuned and the floors' labels (released, ck-<n>) grepped free on main at 621ebe6d",
     "code": "learn/prior_tune.py, learn/tuned_run.py, learn/prior_tune_run.zsh; tests/test_prior_tune.py",
     "public_repo": "git gets 12-hex tags only; DI ids, part keys, paths and audio stay under PF/fs/tune/"
+   },
+   "phase_scratch_fresh": {
+    "declared": "2026-11-28, before anything in it runs (no draw, no renders)",
+    "plan": "docs/scratch-fresh-plan.md; the planner's route 3 plan (handover plans/route3-loudar-finetune-plan.md, sha256 e7c209d389fed833c0b2173e5d1dc3b75a22882ccadb07ece5954d4b9783111b) with its independent review (PASS WITH AMENDMENTS, amendments 1-7 binding, fr-blur and fr-b2 cut), revision 2 (wins over revision 1) and the re-review's five binding fixes (win over both); this is the evaluation side (units F0-F2, R0-R1); the training side (T0-T6, learn/prior_tune.py, learn/tuned_run.py) declares its own keys",
+    "user_decisions": {
+     "D1": "'Allow (Recommended)' (2026-11-28): the released pool sessions plus the 7 moved small library bands as sealed fresh test parts. cc_pool's 'never a test again' protects tests of the song model; this test uses no trained song model (the search starts at Cen; J0 is not trained)",
+     "D2_D3": "'Sample pages (Recommended)': EGDB on a 24-card seeded scope page; GOAT kept by its tuning records",
+     "D6": "'Go (Recommended)': about 42k renders; anything that stops early goes to the user before fresh parts are spent",
+     "later": "D4 (shipping the weights) and D5 (the default flip)"
+    },
+    "route_branch": "route3-loudar",
+    "seals": "seals are commits pushed to origin/route3-loudar before the guarded step (the user's 2026-11-28 process change: one declaration PR for route 3, no separate hash PRs); every guard reads the ledger and the code identity from origin/route3-loudar",
+    "keys_to_come": [
+     "phase_scratch_fresh_draw",
+     "phase_scratch_fresh_units",
+     "phase_scratch_fresh_dry",
+     "phase_scratch_fresh_answers",
+     "phase_scratch_fresh_outcome",
+     "phase_scratch_fresh_page",
+     "phase_scratch_fresh_ear"
+    ],
+    "seeds": {
+     "draw": 20261901,
+     "capture": 20261902,
+     "lend": 20261903,
+     "card": 20261904,
+     "scope": 20261905,
+     "page": 20262004
+    },
+    "draw": {
+     "rule": "in this order until TARGET_CLUSTERS DI-file clusters after the scope answers: (1) every clean/crunch-pool file whose DI was heard clean (clean, disjoint sections; BKS, The Maybe Next Years, Fytakyte, held, V-real and untrusted bands out); (2) the small library bands, in seeded order, moved whole from training to test; (3) only if still short, Strobe's and MekaPhil's T0-admitted files in seeded order, each after a section screen (without one the draw stops, to the orchestrator)",
+     "target_clusters": 31,
+     "max_parts": 47,
+     "small_bands": [
+      "Dark Ride",
+      "John Morgan Kimock",
+      "Starnes And Shah",
+      "Swatkins",
+      "The Long Wait",
+      "The Travelling Band",
+      "Timo And The Timezone"
+     ],
+     "small_band_hours": 0.05,
+     "never_moved": [
+      "Ale Lak",
+      "Dom McLennon",
+      "Doom Flamingo",
+      "Eggy"
+     ],
+     "catalogue_metal_out_of_both_sides": [
+      "Cnoc An Tursa",
+      "Death Of A Romantic",
+      "Hollow Ground",
+      "Renesans",
+      "Storm Of Particles"
+     ],
+     "late_bands": [
+      "MekaPhil",
+      "Strobe"
+     ],
+     "expected_counts": {
+      "pool_files": 18,
+      "pool_bands": 7,
+      "small_files": 16,
+      "late_files": 13,
+      "captures": 27
+     },
+     "minimum": "none: the declaration prints what the realised count can read",
+     "scope": "cards to the user: the scope question only (too low or metal-style; Keep, 'Drop: too low or too metal', Not sure; only Keep stays in); stored ear verdicts reused, nothing re-heard; DI files already heard Keep on the DI scope page are not asked again"
+    },
+    "units": {
+     "part": "one a DI file; a second part (another clean section) to files with two or more, in seeded order, up to max_parts; amps rotate from a seeded offset (BKS's rule); the search half seeded per part",
+     "kinds": "real: the file's own amp track passes T0's A1-A6 by measurement on the part's section (anything that would go to the ear counts as not passed); cap: any other file takes a seeded capture from batch 3's 27 heard 'amp' (outside cap1 and n12), at most 2 parts a capture (fix 3), never twice on one DI file, the capture classes balancing clean against crunch",
+     "class": "pipeline_fix's classify (classify on gainmeasure) of the record against its DI; recomputed at units",
+     "cen": "the all-labels centre (ladder/centres.json cen[amp][class]); no start_ref (scratch_notes.start_reference)",
+     "partners": "among the fresh parts only (scratch_search.with_partners; ids: the DI file and the capture)",
+     "lender": "a ladder-lent example (lends.json's units) of the part's class from any band but the part's own and no fresh band; lender_mix at -3 with no other guitar; X-LANCE on its mid (xlnoG@-3)",
+     "cards": "16, one a DI file, at most 2 a band, (class, kind) in proportion (largest remainder), seeded, fixed in the sealed draw"
+    },
+    "export": {
+     "path": "PF/fs/fresh/refused-for-training.json",
+     "format": "{plan, ledger, draw_sha256, bands, di_files, paths, sessions}",
+     "in_draw": "draw.json carries the same lists at its top level (bands, di_files, sessions) and the scope answers (scope: {di: verdict}); learn/prior_tune.py reads PF/fs/fresh/draw.json's `bands` (its FRESH_DRAW_FIELDS) and `scope`",
+     "reader": "fresh_world.training_refusal(band=, di=, path=, export=)",
+     "rule": "the training side refuses every band with a fresh file, each moved band whole, every DI file of the draw's sessions and every path; sealed with draw.json in phase_scratch_fresh_draw (sha256, export_sha256) beside the training manifest's, before any training step"
+    },
+    "adapter": "fresh_world.FreshStored, note_replay.Stored's shape (units[(set, unit, amp)]['prt'], cen_judge); two proofs on the first BKS and the first GOAT part of the 47 before any fresh search: stored mode reproduces row (c)'s first 10 evaluations and its score; fresh mode recomputes lag and class, Cen from centres.json beside, no start_ref, partners among the fresh only, and repeats the stored Cen's search-half distance within 0.005",
+    "rows": {
+     "fr-tuned": "the fine-tuned LOUDAR from the stem's search half, measured and placed (the candidate)",
+     "fr-rel": "the released LOUDAR from the same clip, same setting, seed slot 0 (the paired comparator)",
+     "fr-true": "the true DI (the control and ceiling)",
+     "search": "fs-own's mechanics: start_reference, search_row_part with dry_sha256, answer_parts, deciding_stop, score_row_part; xlnoG@-3 blanked outside the search half",
+     "cut": "fr-blur, fr-b2 and the note port (the review's cuts)"
+    },
+    "tune_gate": {
+     "key": "phase_scratch_tune_outcome",
+     "model_key": "phase_scratch_tune_model",
+     "code": "PT-go",
+     "rule": "no LOUDAR run, search or score opens a fresh part until the route branch holds the training side's phase_scratch_tune_outcome reading PT-go and the model sealed in phase_scratch_tune_model (sha256); both rows run through learn/tuned_run.py at seed slot 0 on one setting: fr-tuned's run record's checkpoint.sha256 must equal the sealed model's, fr-rel's (--prior released) the released checkpoint's"
+    },
+    "scope_split": "this side cards the pool and small-band files; the late files (Strobe, MekaPhil) are the training side's cards (PF/fs/tune/scope/scope.json), read by the draw for step 3 only",
+    "numbers": {
+     "G_tuned": "G(fr-tuned), the answer against Cen",
+     "D_rel": "G(fr-tuned) - G(fr-rel), per part",
+     "G_true": "G(fr-true)",
+     "tuned_less_true": "G(fr-tuned) - G(fr-true) (the audit hold)",
+     "clusterings": "DI file and band (pipeline_fix.clustered, 90% cluster t interval)"
+    },
+    "co_deciding": "fix 1, one-sided by direction: a figure reads better (or matches) only when both clusterings read it; it reads worse when either does; a missing interval under either is no reading",
+    "table": {
+     "codes": [
+      "XD-anomaly",
+      "XD-no-room",
+      "XD-worse",
+      "XD-wins",
+      "XD-prior-level",
+      "XD-relative",
+      "XD-level",
+      "XD-undecided"
+     ],
+     "rows": [
+      [
+       "XD-anomaly",
+       "a check fails, a figure has no usable interval under either clustering, or G_true reads worse under either clustering",
+       "stop; audit; nothing said before the audit"
+      ],
+      [
+       "XD-no-room",
+       "G_true does not read better under both clusterings",
+       "to the user; the test has no room and says nothing about the route; any G_tuned or D_rel reading worse is carried and audited as XD-worse is"
+      ],
+      [
+       "XD-worse",
+       "G_tuned or D_rel reads worse under either clustering",
+       "stop; audit; to the user"
+      ],
+      [
+       "XD-wins",
+       "G_tuned and D_rel read better under both clusterings",
+       "the listening table, then the product step"
+      ],
+      [
+       "XD-prior-level",
+       "G_tuned reads better under both clusterings",
+       "the route works; the fine-tune is not shown to matter; the user picks the weights"
+      ],
+      [
+       "XD-relative",
+       "D_rel reads better under both clusterings",
+       "iterate the fine-tune; the product is unchanged"
+      ],
+      [
+       "XD-level",
+       "-G_tuned reads matches under both clusterings",
+       "to the user: a heard-size gain is ruled out, by the score; the route as built does not pay"
+      ],
+      [
+       "XD-undecided",
+       "anything else",
+       "to the user with the intervals; undecided is not failed"
+      ]
+     ],
+     "audit_hold": "G_tuned - G_true reading better under either clustering is audited first; with no fault the code comes from the table",
+     "no_room": "fix 5: XD-no-room carries any G_tuned or D_rel worse reading and audits it as XD-worse"
+    },
+    "labels": {
+     "codes": [
+      "band-sensitive",
+      "kind-sensitive",
+      "shrunk-sensitive",
+      "refusal-sensitive"
+     ],
+     "band-sensitive": "the DI-file read alone gives another code",
+     "kind-sensitive": "a kind left out gives another code (read when 6 DI files remain)",
+     "shrunk-sensitive": "the shrunk arm's code differs",
+     "refusal-sensitive": "the passing-only code differs (S1)"
+    },
+    "beside": "cp50, clean, crunch, each band left out, each capture left out (fix 3), the share of the true DI's gain kept",
+    "power": {
+     "sds_from_stored_rows": {
+      "G_tuned": 0.27,
+      "D_rel": 0.115,
+      "G_true": 0.186
+     },
+     "binding": "fix 2: band level binds the power: with the DI-file SD as a stand-in, 14 bands read a true -0.15 'better' 0.62 of the time and -0.20 0.84; the real band SD is unknown and likely larger, and the stored rows had mostly 2-part clusters while the draw has about half 1-part, so the SD is mildly optimistic; D_rel's 0.93 at 12 clusters is the floor case (the stored pair shares one prior). Plainly: the test decides a true gain of about -0.20 at band level, a stand-in figure"
+    },
+    "page": "16 cards, the held half, guitar only: the record and four blind presets (Cen, fr-tuned, fr-rel, fr-true) through the true DI at matched loudness; ladder_ear's regular layout (synced instant switching, ranks with ties, answers saved in the page); identical presets share a letter; a seeded blind order on each card; built after the answers, the user sits before being told the score",
+    "ear": {
+     "test": "exact one-sided sign test at 0.05, ties dropped",
+     "validity": "fr-true heard above Cen by the same test",
+     "table": [
+      [
+       "invalid",
+       null,
+       "fr-true is not heard above Cen: the page is not valid",
+       "no ear verdict and no product change; to the user"
+      ],
+      [
+       "heard worse",
+       null,
+       "tuned heard worse than Cen",
+       "no product change, and a judge audit on those cards"
+      ],
+      [
+       "heard better",
+       [
+        "XD-wins",
+        "XD-prior-level"
+       ],
+       "confirmed",
+       "the product step (behind the flag)"
+      ],
+      [
+       "heard better",
+       null,
+       "a lead",
+       "to the user; no product change"
+      ],
+      [
+       "not decided",
+       null,
+       "not heard better",
+       "no product change"
+      ]
+     ]
+    },
+    "spend": "about 42k renders: three rows near 40k, the page 128, units and proofs under 500; about 92 min of CPU for LOUDAR on the fresh parts (the user's D6)",
+    "orchestrator_calls": "see docs/scratch-fresh-plan.md, 'Technical calls made in the declaration'"
    }
   },
   {
