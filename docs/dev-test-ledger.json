@@ -11139,6 +11139,49 @@
     "page": "the training side's scope page (build 36311e93afac) holds 24 cards: 14 never-moved library files and 10 Strobe/MekaPhil files; no EGDB card",
     "code": "learn/prior_tune.py (GOAT_SHARE, MIX, EGDB_STATUS, cmd_set); tests/test_prior_tune.py",
     "pin": "prior_tune.py's blob changes: phase_scratch_route_pin_2 names it after the orchestrator's check"
+   },
+   "phase_scratch_route_pin_2": {
+    "commit": "e87dae04067f5444712e7a02ffe65b4d37fa3ed7",
+    "blobs": {
+     "learn/audibility_measure.py": "5eff9fd5189461102992065a9ba86740997afe533f31ca12dd16cac4e3495107",
+     "learn/capture_labels.py": "9c1c82e65419b13eb43bef95dae02d8f270b0f6471b1a0bcafcaffe761ef0672",
+     "learn/capture_units.py": "72b869cbb722bd16551d189074036e8bf1adb04a13f6df47f9818cace14ff5ac",
+     "learn/cc_build.py": "f3d434393b40c25950d6497cfcfd1a851e98ae236f2855249433da90462cc163",
+     "learn/cc_pool.py": "af1f8414638ad27ed1f51908c47281616b3b4bed038767455c42f5f1057fc796",
+     "learn/clean_di.py": "5d92e425de6ba7ac55fa78efcd836881b6239ca9a8a2fb8fa2f2f825d148a436",
+     "learn/di_scope.py": "7321d29a95b9f6cd5dca21736a55ae21bc414a225c18c0fea21852dd9a70d01b",
+     "learn/ear_vreal.py": "6f1c750936a7a60e4efd44393d390fc91fec98a29ae758ade427f23de75cf1ab",
+     "learn/fresh_world.py": "8565141c6eecf87eef1286a168c4e573b7acce0fa1cbd72dc921e8a7b4737376",
+     "learn/ladder_ear.py": "9a91498892e556ba4b34e120f70bd23b222addfefef84c09d062dc0c8c198dc3",
+     "learn/loudar_run.py": "91268b2a402a5b80a231f724c19cb50a792e747fc3e1bd9b66fc3da8e800fa8f",
+     "learn/note_replay.py": "bd490d2f3b71f188581a1c6e8d4fce9439563dd1ccb981b5f8d2f3196ab98870",
+     "learn/pipeline_fix.py": "9f07523d6d96aa15d9ed3bc4277c444ec134ca8b4a0e53278fe422ee935cf4b7",
+     "learn/preset_ladder.py": "f62b5497c7390d0e711d3bd4fdf94b76e3a2bb8b1cbd35d60f2f5aa5c3cf9ea6",
+     "learn/pretrain_set.py": "9268e681b0ba9c16c647061aee95cb96ed70560ce2d06a355070506cd0f7039c",
+     "learn/prior_probe.py": "4669b4a4df8c29b4a9e66147c32ad3ff65af837a1c3b7fb24559eae7816ab72f",
+     "learn/prior_tune.py": "bd3af815e52ebe07f0c58eb2b418481579733729996328e71dd7d52f69ed602a",
+     "learn/prior_tune_run.zsh": "1b8183fed13efb38d5a34d68755c8e0bf32b7930a660264c319d7386d3bb9f8e",
+     "learn/rederive_rows.py": "10395629079c2ef72303bef1538e18309a011ce2e1d1211c01156daf288cb93c",
+     "learn/route_guard.py": "b171723cd260751e996b3e9a1ae84665f28684cd8cd78c51b61b15bcc8b5ec44",
+     "learn/scope_page.py": "175e196e2b1adb555b664c33d13d8cc8da39afa95ca61650ba0ca3bb62e68057",
+     "learn/scratch_codec.py": "9d9d7b2ec29e8fafbac86bf1c75aaa0d9b4b060f403a5f1baae6c8b06ddb1eb3",
+     "learn/scratch_exact.py": "928589f083c5e87039f31349f79acc0b99334c5ef988cd078eb68358cd791941",
+     "learn/scratch_fresh.py": "bf9d8fe50b1ef2c6e1bbba654506f6fec8537dda8c059e1766ceb81ee047e0ef",
+     "learn/scratch_loudar.py": "83f7f8e721dc449d48c10385552830b61267f912b54c1caf4219001280f1fedd",
+     "learn/scratch_notes.py": "78116683a4b4f80ba19cd651fa7106f3c0f8a48893f3418d0d4c906da9d20f65",
+     "learn/scratch_search.py": "1753755cb6e5aa8c170f7e6b68f1d64445d44ceb361af522e12f4db4769a1740",
+     "learn/song_bank.py": "2b9c8ccf721d0075e081e15af63f28070380ef0886eb1117e036c3ea00c2166a",
+     "learn/trusted_data.py": "3604a06bfc685d7c388f37aad5fb1d64daa8e272640196befb7ef5f81e29b2a1",
+     "learn/tune_devrow.py": "b3228f872ea3269fe82166eeac9ce6603c74289610a61c4571693d9fe825242d",
+     "learn/tuned_run.py": "0386d1ea4f3f1cb2ce2e2cf20a799d13c1272be2f709e67124f7633a791fcc0a",
+     "learn/verify_tracks.py": "78c286a6db5f751f93dfb4a61da687ac4965fa2d4bae99fed5ccb8390cdd8f78"
+    },
+    "rule": "route_guard.check: the commit an ancestor of origin/route3-loudar, every guarded blob this one, every phase_scratch_* value its baseline",
+    "review": "orchestrator check 2026-11-28 of 5dc3b870..e87dae04 (diff sha 0b9d0d8a…): EGDB out of run 1 only; PASS",
+    "diff_sha256": "0b9d0d8a12c733735445c1738de605150adc3b13d29d228b0a4f321a82d1941c",
+    "changed": [
+     "learn/prior_tune.py"
+    ]
    }
   },
   {
