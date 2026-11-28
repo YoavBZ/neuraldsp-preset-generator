@@ -2,8 +2,8 @@
 `route3-loudar` at 390d6532, items 4 and 5): the reviewed declaration is pinned in the ledger, and every guarded step
 on either side refuses unless the route branch still holds what was reviewed.
 
-    $MAIN -m learn.route_guard pin --commit <reviewed commit> --blobs-at origin/route3-loudar   # the pin's JSON value
-    $MAIN -m learn.route_guard check [files ...]                                                 # the check, printed
+    $MAIN -m learn.route_guard pin --commit <reviewed commit>    # the pin's JSON value, the blobs at that commit
+    $MAIN -m learn.route_guard check [files ...]                  # the check, printed (logs the head it saw)
 
 **The pin** (`preset-ladder` `phase_scratch_route_pin`, append-only): the reviewed declaration commit and the sha256
 of the content (the git blob's bytes) of every guarded file of both sides (`PIN_FILES`: the two sides' modules, the
@@ -16,7 +16,10 @@ blobs override the earlier pins' and its commit must also be on the branch.
 - a pin's commit is not an ancestor of `origin/route3-loudar` (`git merge-base --is-ancestor`);
 - a guarded file's blob on the branch differs from the latest pin's sha256 (or the pin does not name it);
 - a `phase_scratch_*` value on the branch differs from its baseline: its value at the pin commit for a key the pin
-  commit already held (what the review read), else its value at the first branch commit that added it (the seals).
+  commit already held (what the review read), else its value at the first branch commit that added it (the seals);
+- a branch head an earlier guarded run saw is no longer an ancestor of the current head (an amend or a force-push
+  after the pin). Every passing check appends the head it saw to the local append-only log
+  `PF/fs/route3/seen-heads.log` (`SEEN_LOG`); a merge (of main, say) keeps every logged head an ancestor and passes.
   Main's history amended two older keys before the route (phase_scratch_voice, phase_scratch_envelope); the baseline
   at the pin keeps those as reviewed.
 
@@ -42,6 +45,7 @@ ROUTE_REF = "origin/" + ROUTE_BRANCH
 PIN_KEY = "phase_scratch_route_pin"
 PIN_RE = re.compile(r"^phase_scratch_route_pin(?:_(\d+))?$")
 SEALED_PREFIX = "phase_scratch_"
+SEEN_LOG = pathlib.Path("~/ndsp-presets/learn/trusted-data/pipeline-fix/fs/route3/seen-heads.log").expanduser()
 # Both sides' guarded files: the modules, the launcher and the pinned modules they import (a test holds this to cover
 # prior_tune's, tuned_run's, tune_devrow's, fresh_world's and scratch_fresh's lists)
 PIN_FILES = tuple(sorted({
@@ -118,6 +122,37 @@ def drift(current, base, prefix=SEALED_PREFIX):
     return sorted(out)
 
 
+def rewrite_refusal(logged, head, ancestor):
+    """(Pure but for `ancestor`.) The logged heads that are no longer ancestors of `head` (an amend or a force-push
+    after they were seen). logged: [commit]; ancestor(a, b): a is an ancestor of b (or equal). -> why, or None."""
+    gone = [c for c in dict.fromkeys(logged) if not ancestor(c, head)]
+    if gone:
+        return (f"the route branch was rewritten: {len(gone)} head(s) an earlier guarded run saw are not ancestors "
+                f"of {head[:12]} (first {gone[0][:12]}); stop, to the orchestrator")
+    return None
+
+
+def read_seen(path=None):
+    """The seen-heads log's commits, oldest first (each line: commit, then the time)."""
+    p = pathlib.Path(path or SEEN_LOG)
+    if not p.exists():
+        return []
+    return [ln.split()[0] for ln in p.read_text().splitlines() if ln.strip()]
+
+
+def append_seen(head, path=None, when=None):
+    """Append the head to the log (append-only; a head equal to the last line is not repeated)."""
+    import time
+
+    p = pathlib.Path(path or SEEN_LOG)
+    seen = read_seen(p)
+    if seen and seen[-1] == head:
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a") as f:
+        f.write(f"{head} {when or time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+
+
 def content_sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -177,11 +212,17 @@ def resolve(commit):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def check_refusal(files, ref=ROUTE_REF, fetch=True):
-    """The route branch's entry and why the guarded `files` may not run, or None (the module's rules). -> (entry,
-    why)."""
+def check_refusal(files, ref=ROUTE_REF, fetch=True, seen_log=None):
+    """The route branch's entry and why the guarded `files` may not run, or None (the module's rules); a pass
+    appends the head it saw to the seen-heads log. -> (entry, why)."""
     if fetch:
         git("fetch", "-q", "origin", ROUTE_BRANCH)
+    head = resolve(ref)
+    if head is None:
+        return None, f"{ref} does not resolve"
+    why = rewrite_refusal(read_seen(seen_log), head, is_ancestor)
+    if why:
+        return None, why
     led = git("show", f"{ref}:{LEDGER_PATH}")
     if led.returncode:
         return None, f"{ref}'s ledger is not readable: {led.stderr.strip()}"
@@ -203,27 +244,29 @@ def check_refusal(files, ref=ROUTE_REF, fetch=True):
     moved = drift(entry, base)
     if moved:
         return entry, f"sealed ledger values changed on {ref} since they were added: {moved}"
+    append_seen(head, seen_log)
     return entry, None
 
 
-def check(files, ref=ROUTE_REF, fetch=True):
+def check(files, ref=ROUTE_REF, fetch=True, seen_log=None):
     """`check_refusal`, raising SystemExit on a refusal. -> the route branch's entry."""
-    entry, why = check_refusal(files, ref, fetch)
+    entry, why = check_refusal(files, ref, fetch, seen_log)
     if why:
         raise SystemExit(why)
     return entry
 
 
-def pin_value(commit, blobs_ref, files=PIN_FILES):
-    """The pin key's JSON value: the reviewed commit and each guarded file's content sha256 at `blobs_ref`."""
+def pin_value(commit, files=PIN_FILES):
+    """The pin key's JSON value: the reviewed commit and each guarded file's content sha256 at that commit itself
+    (the re-review's fix 1: never the branch tip's)."""
     full = resolve(commit)
     if full is None:
         raise SystemExit(f"{commit}: not a commit here")
-    got = blobs_at(blobs_ref, files)
+    got = blobs_at(full, files)
     missing = sorted(f for f, s in got.items() if s is None)
     if missing:
-        raise SystemExit(f"not on {blobs_ref}: {missing}")
-    return {"commit": full, "blobs_at": git("rev-parse", blobs_ref).stdout.strip(), "blobs": got,
+        raise SystemExit(f"not in {full[:12]}: {missing}")
+    return {"commit": full, "blobs": got,
             "rule": "route_guard.check: the commit an ancestor of origin/route3-loudar, every guarded blob this one, "
                     "every phase_scratch_* value its baseline"}
 
@@ -233,12 +276,11 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pin")
     p.add_argument("--commit", required=True)
-    p.add_argument("--blobs-at", default=ROUTE_REF)
     c = sub.add_parser("check")
     c.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
     if a.cmd == "pin":
-        print(json.dumps(pin_value(a.commit, a.blobs_at), indent=1))
+        print(json.dumps(pin_value(a.commit), indent=1))
         return
     _, why = check_refusal(a.files or list(PIN_FILES))
     print("ROUTE GUARD " + ("HOLDS" if why is None else "REFUSES: " + why))

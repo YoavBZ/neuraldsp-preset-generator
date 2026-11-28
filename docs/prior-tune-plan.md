@@ -42,8 +42,11 @@ The user's process change (2026-11-28) means fewer PRs and one branch, `route3-l
   it. `route_guard.check` refuses when a pin's commit is not an ancestor of `origin/route3-loudar`, a guarded file's
   blob on the branch is not the latest pin's, or a `phase_scratch_*` value on the branch differs from its baseline:
   its value at the pin commit, or, for a key added later (the seals), its value at the commit that first added it.
-  `prior_tune.on_route` (and so `tuned_run` and `tune_devrow`) runs it. Until the pin is pushed, every guarded step
-  refuses.
+  The pin's blobs are taken at the pinned commit itself. A guarded run also refuses when a branch head an earlier
+  run saw is no longer an ancestor of the current head (an amend or a force-push after the pin); every passing
+  check appends the head it saw to the local append-only log `PF/fs/route3/seen-heads.log`, and a merge (of
+  main, say) passes. `prior_tune.on_route` (and so `tuned_run` and `tune_devrow`) runs it. Until the pin is
+  pushed, every guarded step refuses. The fixes are recorded in `phase_scratch_tune_review_fixes`.
 
 ## Design
 

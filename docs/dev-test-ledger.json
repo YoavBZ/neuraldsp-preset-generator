@@ -11074,6 +11074,19 @@
      "4": "fresh_world.on_route (and so every scratch_fresh guard) calls route_guard.check on the module's CODE_FILES first, then holds this checkout's files and phase_scratch_fresh* keys to the branch's",
      "5": "the capture worker measures each record's class and reports the agreement with the drawn class (renders.json class_agreement; units.json capture_class_agreement), so capture refusals at units are counted, not silent; the draw refuses lends.json units lacking cls, section, lend or band (all 400 carry them, checked read-only)"
     }
+   },
+   "phase_scratch_tune_review_fixes": {
+    "declared": "2026-11-28, before anything in phase_scratch_tune runs",
+    "why": "the branch review of route3-loudar at 390d6532 (FIX), the training side's items, and the re-review at d6f5ec9e (all 8 items passed, three small binding fixes); the orchestrator's briefs",
+    "items": {
+     "3": "set and set_seal refuse unless draw.json's sha256 and refused-for-training.json's equal phase_scratch_fresh_draw's sha256 and export_sha256 on the route branch; the export is read as a second check (it names this draw.json and the same bands and DI files; its bands are refused; no manifest row may be a band, DI file, path or session it names, fresh_world.training_refusal)",
+     "set_seal_value": "phase_scratch_tune_set now carries fresh_export_sha256 beside manifest_sha256 and fresh_draw_sha256",
+     "4_5": "learn/route_guard.py, shared by both sides: the reviewed declaration pinned in phase_scratch_route_pin (the commit and the content sha256 of every guarded file at that commit itself); a later phase_scratch_route_pin_<n> only for a re-reviewed change, with the reviewer's verdict in it; check() refuses when a pin's commit is not an ancestor of origin/route3-loudar, a guarded blob is not the latest pin's, a phase_scratch_* value differs from its baseline (at the pin commit, or at the commit that first added it), or a head an earlier guarded run logged in PF/fs/route3/seen-heads.log is no longer an ancestor of the branch head (an amend or a force-push; a merge passes); prior_tune.on_route (and so tuned_run and tune_devrow) runs it",
+     "7": "equiv's pass now includes the repeat read: val_loss on 6 dev crops twice, identical and finite, the Recorder's sample_time_training restored after each read",
+     "8": "set, train and read print the exact JSON values of phase_scratch_tune_set, _kept, _outcome (code a plain string, as scratch_fresh.tune_gate reads it) and _model (on PT-go only); tests round-trip each through its reader",
+     "E": "chosen(): kept checkpoints whose mean floor differences lie within 0.05 tie, and the one with fewer steps is chosen (recorded in the plan doc)"
+    },
+    "code": "learn/prior_tune.py, learn/tune_devrow.py, learn/route_guard.py; tests/test_prior_tune.py, tests/test_route_guard.py"
    }
   },
   {
