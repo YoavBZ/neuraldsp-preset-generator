@@ -584,6 +584,40 @@ def test_the_capture_class_agreement():
     assert FW.CLASS_TRIM == 12000 and FW.CLASS_SR == 48000
 
 
+def test_t0_on_runs_verify_tracks_measures_on_real_types(monkeypatch, tmp_path):
+    """The inventory's A1-A6 through `verify_tracks`' own functions on real arrays (numpy, scipy): A4 reads every
+    session DI as {name: window}, the file's own DI included, as T0's `_copy_check` does, so a copy of the DI fails A4;
+    an amp-like target reads all six statuses."""
+    np = pytest.importorskip("numpy")
+    ss = pytest.importorskip("scipy.signal")
+    from learn import trusted_data as T
+    from learn import verify_tracks as V
+
+    sr, n = V.SR, int(V.CROP_S * V.SR)
+    rng = np.random.default_rng(7)
+    env = np.repeat(rng.uniform(0.2, 1.0, n // 4800 + 1), 4800)[:n]
+    di = rng.standard_normal(n) * env * 0.1
+    b, a = ss.butter(4, 3000 / (sr / 2))
+    amp = np.tanh(3 * np.concatenate([np.zeros(96), ss.lfilter(b, a, di)])[:n]) * 0.2
+    other = rng.standard_normal(n) * 0.05
+    sess = tmp_path / "sess"
+    sess.mkdir()
+    files = {"01_GtrDI.wav": di, "02_Gtr.wav": amp, "03_Gtr2DI.wav": other, "04_Copy.wav": di}
+    for name, x in files.items():
+        (sess / name).write_bytes(x.astype(np.float32).tobytes())        # distinct bytes for the same-hash check
+    monkeypatch.setattr(V, "mono", lambda path, start_s=None, dur_s=None, sr=V.SR: np.array(
+        files[pathlib.Path(path).name], np.float64))
+    monkeypatch.setattr(T, "amp_status", lambda reading: "pass")
+    dis = [str(sess / "01_GtrDI.wav"), str(sess / "03_Gtr2DI.wav")]
+    r = FW.t0_on(str(sess / "01_GtrDI.wav"), 0.0, str(sess), "02_Gtr.wav", dis, {"silent": False, "sources": {}})
+    assert set(r["status"]) >= {"A1", "A2", "A3", "A4", "A5", "A6"} and isinstance(r["passed"], bool)
+    assert all(v in ("pass", "fail", "ear") for v in r["status"].values())
+    assert isinstance(r["a4_max_corr"], float) and set(r["a5"]) == set(V.HALVES)
+    copy = FW.t0_on(str(sess / "01_GtrDI.wav"), 0.0, str(sess), "04_Copy.wav", dis, {"silent": False, "sources": {}})
+    assert copy["a4_max_corr"] > 0.99 and copy["status"]["A4"] == "fail" and not copy["passed"]
+    assert FW.t0_on(str(sess / "01_GtrDI.wav"), 0.0, str(sess), "02_Gtr.wav", [], {})["a4_max_corr"] is None
+
+
 def test_the_cli_takes_the_capture_proofs():
     with pytest.raises(SystemExit):
         FW.main(["check", "--mode", "nope"])

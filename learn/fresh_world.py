@@ -777,16 +777,19 @@ def t0_on(di_path, start_s, sd, track, session_dis, bleed):
     ref = V.mono(pathlib.Path(sd) / track, start_s, V.CROP_S)
     a5 = V.same_take(di, ref)
     m = V.measure_pair(di, ref, playing={h: (v["di_play_share"] or 0) >= V.MEASURE_PLAY_MIN for h, v in a5.items()})
-    others = [V.mono(x, start_s, V.CROP_S) for x in session_dis if pathlib.Path(x).name != pathlib.Path(di_path).name]
-    mc = V.max_copy_corr(ref, others, V.SR) if others else None
+    wins = {pathlib.Path(x).name: V.mono(x, start_s, V.CROP_S) for x in session_dis}   # every session DI, its own
+    corr = V.max_copy_corr(ref, wins, V.SR) if wins else {}                           # included (T0's _copy_check)
+    vals = [v for v in corr.values() if v is not None]
+    mc = max(vals) if vals else None
     tsha = V.sha256_file(pathlib.Path(sd) / track)
     same = any(V.sha256_file(x) == tsha for x in session_dis)
     st = V.pair_status(m, max_corr=mc, same_hash=same)
     st["A4"] = V.a4_status(mc, same)
     st["A5"] = V.combine_part([V.a5_half_status(v["di_play_share"], v["chroma"], v["onset"]) for v in a5.values()])
-    st["A6"] = "pass" if T.amp_status(bleed) == "pass" else "fail"
+    a6 = T.amp_status(bleed)
+    st["A6"] = "pass" if a6 == "pass" else "fail"
     return {"status": st, "passed": all(st.get(a) == "pass" for a in ("A1", "A2", "A3", "A4", "A5", "A6")),
-            "a4_max_corr": mc, "a5": a5}
+            "a4_max_corr": mc, "a5": a5, "a6_bleed_status": a6}
 
 
 CLASS_TOOLS = pathlib.Path("~/ndsp-presets/references/datasets-set3/_tools").expanduser()
@@ -920,7 +923,8 @@ def cmd_inventory(_args):
             passed = []
             for st in c["sections"]:
                 r = t0_on(c["path"], st, sd, t, session_dis, bleed_cache[(sd, t)])
-                c["t0"][f"{t}@{st:.1f}"] = r["status"]
+                c["t0"][f"{t}@{st:.1f}"] = dict(r["status"], a6_bleed_status=r["a6_bleed_status"],
+                                                a4_max_corr=r["a4_max_corr"])
                 if r["passed"]:
                     passed.append(st)
             if passed:
