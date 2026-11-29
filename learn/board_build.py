@@ -3,7 +3,7 @@ through its true preset, placed in its stored lender's backing, mastered, writte
 
     $MAIN -m learn.board_build ladder-check                 # zero renders: every drawn unit's stored mix rebuilt exactly
     $MAIN -u -m learn.board_build build-built --shard k/3   # k = 0, 1, 2: 2 renders a song (the truth), then the mix
-    $MAIN -m learn.board_build draft                        # board.json in draft: the built songs + board/real.json
+    $MAIN -m learn.board_build draft                        # board.json in draft: the built songs (real ones pending)
 
 A song is built from draw.json (its sha256 must be `phase_board_draw`'s on origin/board):
 - **The mix's parts: the unit's own stored ladder mix (`xlnoG@-3`'s build).** `preset_ladder.lender_mix` reads each
@@ -30,9 +30,11 @@ A song is built from draw.json (its sha256 must be `phase_board_draw`'s on origi
 
 No separation and no LOUDAR carrier here (amendments 3 and 5): a self-built song's carrier is its true DI.
 
-`draft` writes board.json in draft (unsealed) from the built songs (kept -> open, spares -> spare) and the real songs in
-board/real.json (written by the page side's real-song build, U0's schema; missing means no real songs yet). A sealed
-board.json is never rewritten here (`board seal` seals it).
+`draft` writes board.json in draft (unsealed) from the built songs (kept -> open, spares -> spare). The real songs in
+board/real.json (the page side's `board_real write`, U0's schema; missing means no real songs yet) are checked and their
+songs/<tag>/source.json written, but they stay pending, outside board.json and the manifest: day one seals the
+self-built songs only, and the real songs join at T3 as version 2 (`board add-songs`). A sealed board.json is never
+rewritten here (`board seal` seals it).
 
 The pure parts (sharding, the board records, the draft, the replay's refusal) are tested in tests/test_board_build.py
 without numpy; the replay's equality with preset_ladder's own steps on synthetic parts runs behind importorskip.
@@ -49,6 +51,8 @@ import time
 from learn import board as BD
 
 REAL_JSON = "real.json"                # board/real.json: the real songs' records (the page side writes it)
+REAL_PENDING_NOTE = ("day one seals the self-built songs only; the real songs stay in real.json, outside the "
+                     "manifest, and join at T3 as version 2 with re-chosen excerpts (the orchestrator, 2026-11-29)")
 DRAFT_NOTES = {"group_rule": BD.GROUP_RULE_NOTE,
                "carrier": "a self-built song's carrier is its true DI; the real-song carrier is deferred (amendment 5)"}
 
@@ -88,19 +92,24 @@ def real_songs_of(doc):
 
 
 def draft_doc(draw, real, draw_sha, built_tags):
-    """(Pure.) board.json in draft from draw.json's songs and the real songs. Every drawn song must be built
-    (`built_tags`). Refuses (SystemExit) a board `board.board_problems` finds wrong."""
+    """(Pure.) board.json in draft from draw.json's songs. Day one seals the self-built songs only (the orchestrator,
+    2026-11-29): the real songs stay pending in real.json (checked valid here, written to no board.json; brd-now's
+    runner reads them through `board.with_pending`) and join at T3 as version 2 (`board add-songs`). Every drawn song
+    must be built (`built_tags`). Refuses (SystemExit) a board `board.board_problems` finds wrong."""
     missing = sorted(s["tag"] for s in draw["songs"] if s["tag"] not in built_tags)
     if missing:
         raise SystemExit(f"{len(missing)} drawn songs are not built yet ({missing[:3]}): run build-built first")
     songs = [built_record(s) for s in sorted(draw["songs"], key=lambda s: (s["role"] != "kept", s["tag"]))]
-    songs += sorted(real_songs_of(real), key=lambda s: s["tag"])
+    pending = sorted(real_songs_of(real), key=lambda s: s["tag"])
     doc = {"schema": BD.SCHEMAS["board"], "version": 1, "sealed": False,
            "seeds": {"draw": BD.BOARD_SEED, "pages": BD.PAGE_SEED, "sim": BD.SIM_SEED},
            "notes": {**DRAFT_NOTES, "draw_sha256": draw_sha, "group_limits": draw.get("limits"),
+                     "real_pending": {"songs": [s["tag"] for s in pending], "why": REAL_PENDING_NOTE},
                      **({"draw_fallback": draw["notes"]["fallback"]} if "fallback" in (draw.get("notes") or {}) else {})},
            "songs": songs}
     bad = BD.board_problems(doc)
+    if pending:
+        bad += [f"real.json: {w}" for w in BD.board_problems(dict(doc, songs=songs + pending)) if w not in bad]
     if bad:
         raise SystemExit("the draft board is not valid: " + "; ".join(bad[:5]))
     return doc
@@ -489,7 +498,7 @@ def cmd_draft(args):
         (d / BD.SONG_FILES["source"]).write_text(json.dumps(body, indent=1, sort_keys=True) + "\n")
     bj.write_text(json.dumps(doc, indent=1) + "\n")
     c = BD.counts(doc)
-    print(f"BOARD DRAFT: {c}; {'no real songs yet' if real is None else str(len(real_songs_of(real))) + ' real songs'}"
+    print(f"BOARD DRAFT: {c}; {'no real songs yet' if real is None else str(len(real_songs_of(real))) + ' real songs pending (sources written; not on day one board)'}"
           f"; board.json sha256 {BD.file_sha(bj)} (a draft: `learn.board seal` seals it)")
 
 

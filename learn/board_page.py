@@ -27,11 +27,16 @@ in the viewer (the smoke page tells which worked). Written once: key.json (board
 each item's `id`), page/index.html, page/artifact.html, page/artifact-inline.html, page/clips/, page/files.json (the
 Artifact file map: the page and each clip's path). `reads.jsonl` gets the page's row.
 
+**The seal** (the review's binding fix 1): `page` and `alone` play the sealed songs only, so board.json's and its
+manifest's sha256 must be origin/board's `phase_board_seal` (`board.require_board_seal`), then `board.verify`.
+
 **The read** (`read`): the key's sha256 must be the ledger's on origin/board (`board.require_seal`, field `sha256`),
 the read is made once (`board.read_once_refusal`), and a page under 85% of its first hearings answered is refused
-(`board.min_read`; logged as a `void` event: BRD-void, finish the page). Cards (`read_cards`) go to `board.read_rows`
-and, on day one, `board.day1_outcome` and its four-cell `BRD_TABLE`. -> reads/<id>/answers.json (the raw answers),
-read.json; reads.jsonl's `read` row.
+(`board.min_read`; logged as a `void` event: BRD-void, finish the page). A "Can't judge this one" mark is an answer for
+that rule and never enters the share (binding fix 2); unanswered and can't-judge are reported apart. Cards
+(`read_cards`) go to `board.read_rows` and, on day one, `board.day1_outcome` and its four-cell `BRD_TABLE`. Beside,
+never deciding: the self-built songs by lender session (`lender_rows`). -> reads/<id>/answers.json (the raw answers),
+read.json; reads.jsonl's `read` row. Every page's text is checked for leaks before anything of it is written.
 
 **Clips and scores the render side writes** (the interface; `clip_paths`, `j0_of`):
     songs/<tag>/ref.npy                 the Song: the excerpt as a card plays it, mono 48 kHz
@@ -40,8 +45,8 @@ read.json; reads.jsonl's `read` row.
     truth/<tag>/guitar.npy              the true guitar alone (the guitar-alone page's Song; built songs only)
     entries/<name>/score.json           {"songs": {tag: {"j0": J0, "j0_by_half": {"A": J0, "B": J0}}}} (self-built)
 
-**The scope page** (`scope`): one card a live self-built song (day one), the Song and brd-now in the song ("Another
-tone"), and five answers: Keep, "Drop: too heavy or too dense", "Drop: guitar buried", "Drop: processed or broken",
+**The scope page** (`scope`): one card a live self-built song (day one), the Song only (the orchestrator, 2026-11-29:
+no entry is heard before day one's blind page, so it needs the built songs' files only, no render), and five answers: Keep, "Drop: too heavy or too dense", "Drop: guitar buried", "Drop: processed or broken",
 Not sure. Only Keep stays in (Not sure counts as a drop, as on every scope page). -> scope/key.json, scope/page/;
 `scope-answers` -> scope/verdicts.json {build, verdicts: {tag: verdict}, keep, drop, notes}.
 """
@@ -152,12 +157,24 @@ def read_cards(key, answers, j0s):
         j = j0s.get(it["tag"]) or {}
         c = {"tag": it["tag"], "kind": it["kind"], "cls": it["cls"], "repeat": bool(it["repeat_of"]), "item": item,
              "heard": LE.unblind(item, answers.get(it["id"])),
+             "cant_judge": bool((answers.get(it["id"]) or {}).get("scope")),
              "j0": j.get("j0") if it["kind"] == "built" else None}
         if it["kind"] == "real":
             c["artist"] = it.get("artist")
         if j.get("by_half"):
             c["j0_by_half"] = j["by_half"]
         out.append(c)
+    return out
+
+
+def lender_rows(cards, board, first, second):
+    """(Pure apart from the interval helpers.) Beside, never deciding: the self-built songs split by their record's
+    `seen_by.lender_session`, one `board.read_rows` "all" row a session (None where no card of it was heard)."""
+    sess = {s["tag"]: (s.get("seen_by") or {}).get("lender_session") for s in board["songs"] if s["kind"] == "built"}
+    out = {}
+    for name in sorted({v for v in sess.values() if v}):
+        sub = [c for c in cards if c["kind"] == "built" and sess.get(c["tag"]) == name]
+        out[name] = B.read_rows(sub, first, second)["all"]
     return out
 
 
@@ -231,7 +248,7 @@ READ_JS_EDITS = (
 )
 SCOPE_JS_EDITS = (
     ('const STORE = "real-song-exam:" + DATA.build;', 'const STORE = "board-scope:" + DATA.build;'),
-    ("const NAMES = {ref: \"the record's guitar\", A: \"A\",", 'const NAMES = {ref: "the Song", A: "another tone",'),
+    ("const NAMES = {ref: \"the record's guitar\", A: \"A\",", 'const NAMES = {ref: "the Song", A: "A",'),
     ('const full = it.dataset.letters.split("").every(l => r[l]);', "const full = !!a.conf;"),
     ('const lines = ["ear-vreal build "', 'const lines = ["board-scope build "'),
     ('a.download = "ear-vreal-answers-"', 'a.download = "board-scope-answers-"'),
@@ -301,11 +318,10 @@ def intro(kind, count):
 
 def scope_intro(count):
     return ('<h1>Keep or drop</h1>\n<p class="intro">'
-            f"{count} songs of about 10 seconds, looping. <b>Song</b> is the recording; <b>Another tone</b> is the same "
-            "recording with its guitar in another tone. Keep a song if its guitar is clearly heard and it is a clean or "
+            f"{count} songs of about 10 seconds, looping. Keep a song if its guitar is clearly heard and it is a clean or "
             "crunch song whose guitar tone you could judge. Drop it if it is too heavy or too dense, if the guitar is "
-            "buried, or if it sounds processed or broken. Only Keep stays in, so Not sure counts as dropped. Tap a "
-            "button, or press R and A; Space stops. All clips are set to the same loudness. <b>Headphones, please.</b> "
+            "buried, or if it sounds processed or broken. Only Keep stays in, so Not sure counts as dropped. Tap Song, "
+            "or press R; Space stops. All songs are set to the same loudness. <b>Headphones, please.</b> "
             f"{SAVE_LINE}</p>\n{device_html()}\n" + '<p class="intro" id="loader"></p>')
 
 
@@ -322,15 +338,15 @@ def cards_html(items, total):
 
 
 def scope_cards_html(items):
-    """One card a song: the Song and Another tone to play, the five verdicts as its answers, and a note."""
+    """One card a song: the Song to play (no entry's render: the orchestrator, 2026-11-29), the five verdicts as its
+    answers, and a note."""
     out = []
     for it in items:
         vs = "".join(f'<button type="button" data-c="{v}">{t}</button>' for v, t in SCOPE_VERDICTS)
         out.append(
-            f'<article class="item" data-id="{it["id"]}" data-n="{it["n"]}" data-letters="A">'
+            f'<article class="item" data-id="{it["id"]}" data-n="{it["n"]}" data-letters="">'
             f'<div class="num">{it["n"]} / {len(items)}</div><h3>Song {it["n"]}</h3><div class="plays">'
             '<button type="button" class="src" data-k="ref" aria-pressed="false">Song (R)</button>'
-            '<button type="button" class="src" data-k="A" aria-pressed="false">Another tone (A)</button>'
             '<button type="button" class="stop" aria-label="Stop">&#9632;</button></div><p class="now"></p>'
             f'<div class="q">Keep or drop?</div><div class="conf verdicts">{vs}</div>'
             '<input class="note" type="text" placeholder="Note (optional)" aria-label="Note">'
@@ -416,11 +432,14 @@ def write_mp4(y, out, cache):
     return B.file_sha(out)
 
 
-def write_pages(pdir, head, cards, items, clips_audio, js, title, ladder=True):
+def write_pages(pdir, head, cards, items, clips_audio, js, title, words, ladder=True):
     """Every clip as clips/<id>.mp4; the local page, its Artifact page and its inline twin; the file map. clips_audio:
-    {clip id: levelled y}. -> {build, page_sha256, files, bytes}."""
+    {clip id: levelled y}. The page's text is checked for leaks (`board.leaks` on `words` and the path patterns) before
+    anything is written: on a hit nothing is written and it refuses. -> {build, page_sha256, files, bytes}."""
     if pdir.exists() and any(pdir.iterdir()):
         raise SystemExit(f"{pdir} holds a page already: a rebuild hides the listener's stored answers")
+    probe, _, _ = page_html(head, cards, {cid: {"u": f"clips/{cid}.mp4"} for cid in clips_audio}, "0" * 12, items, js)
+    refuse_leaks(text_part(probe), words)
     cache = pdir.parent / "aac-cache"
     files, shas = {}, {}
     for cid, y in clips_audio.items():
@@ -536,8 +555,7 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
     js = read_js()
     cards = cards_html([{**it, "n": it["card"]} for it in items], len(items))
     got = write_pages(B.page_dir(rid, broot), head, cards, [{**it, "n": it["card"]} for it in items], audio, js,
-                      "Song Tone Check")
-    refuse_leaks(got["text"], leak_words(board, broot, (first, second)))
+                      "Song Tone Check", leak_words(board, broot, (first, second)))
     key = key_doc(rid, first, second, items, got["build"], B.PAGE_SEED, sitting)
     key["levels"] = levels
     key["alone"] = alone
@@ -557,12 +575,9 @@ def cmd_page(args):
     first, second = args.first or B.DAY1_PAIR[0], args.second or B.DAY1_PAIR[1]
     if first == second:
         raise SystemExit("a read is two entries")
-    if args.read == B.DAY1:
-        if (first, second) != B.DAY1_PAIR:
-            raise SystemExit(f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}")
-        bad = B.verify(broot)
-        if bad:
-            raise SystemExit(f"the board does not verify: {bad}")
+    if args.read == B.DAY1 and (first, second) != B.DAY1_PAIR:
+        raise SystemExit(f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}")
+    sealed_board(broot)
     songs = read_songs(board, first, second, broot)
     if args.read == B.DAY1:
         songs = [s for s in songs if s["kind"] == "built"]
@@ -571,9 +586,19 @@ def cmd_page(args):
     build_read_page(args, args.read, first, second, songs, board, broot)
 
 
+def sealed_board(broot):
+    """A read page plays the sealed songs only: board.json's and the manifest's sha256 must be origin/board's seal
+    (`board.require_board_seal`: the review's binding fix 1), then the files the manifest's (`board.verify`)."""
+    B.require_board_seal(broot)
+    bad = B.verify(broot)
+    if bad:
+        raise SystemExit(f"the board does not verify: {bad}")
+
+
 def cmd_alone(args):
     """Day one's guitar-alone page: page 1's songs and renders with no backing (zero renders), only on BRD-not-heard."""
     broot, board = ctx(args.data_dir)
+    sealed_board(broot)
     rj = B.read_json(args.read, broot)
     if not rj.exists():
         raise SystemExit(f"{args.read} is not read yet")
@@ -609,7 +634,7 @@ def j0_of(key, broot):
 def cmd_read(args):
     from learn import ear_eat as EE
 
-    broot, _ = ctx(args.data_dir)
+    broot, board = ctx(args.data_dir)
     rid = args.read
     kp = B.key_path(rid, broot)
     if not kp.exists():
@@ -630,18 +655,22 @@ def cmd_read(args):
     cards = read_cards(key, answers, j0s)
     n_first = first_hearings(key["items"])
     got, need = B.answered(cards), B.min_read(n_first)
+    cj, un = B.cant_judge(cards), B.unanswered(cards)
     if got < need:
         B.append_read({"read": rid, "event": "void", "first": key["first"], "second": key["second"],
-                       "key_sha256": B.file_sha(kp), "first_hearings": n_first, "answered": got}, broot)
-        raise SystemExit(f"BRD-void: {got} of {n_first} first hearings answered, under {need}: the page is not read; "
-                         "finish it")
+                       "key_sha256": B.file_sha(kp), "first_hearings": n_first, "answered": got, "cant_judge": cj,
+                       "unanswered": un}, broot)
+        raise SystemExit(f"BRD-void: {got} of {n_first} first hearings answered ({cj} of them can't-judge marks), under "
+                         f"{need}: the page is not read; finish its {un} unanswered songs")
     B.answers_path(rid, broot).write_text(raw)
     if rid == B.DAY1:
         out = B.day1_outcome(cards, n_first)
     else:
         rows = B.read_rows(cards, key["first"], key["second"])
-        out = {"code": None, "answered": got, "min_read": need, "first_hearings": n_first, "rows": rows,
+        out = {"code": None, "answered": got, "min_read": need, "first_hearings": n_first, "cant_judge": cj,
+               "unanswered": un, "rows": rows,
                "report": {k: (rows["all"] or {}).get(k) for k in ("share", "lo90", "hi90", "closeness_gap", "j0_mean")}}
+    out["rows"]["by_lender_session"] = lender_rows(cards, board, key["first"], key["second"])   # beside only
     out.update({"read": rid, "build": key["build"], "first": key["first"], "second": key["second"],
                 "key_sha256": B.file_sha(kp), "answers_sha256": B.file_sha(B.answers_path(rid, broot)),
                 "device": answers.get("device"), "loader": answers.get("_loader"),
@@ -650,8 +679,10 @@ def cmd_read(args):
     B.read_json(rid, broot).write_text(json.dumps(out, indent=1, default=str) + "\n")
     B.append_read({"read": rid, "event": "read", "first": key["first"], "second": key["second"],
                    "key_sha256": out["key_sha256"], "cards": len(key["items"]), "first_hearings": n_first,
-                   "answered": got, "code": out["code"], "rows": out["rows"]["all"]}, broot)
-    print(json.dumps({k: out[k] for k in ("code", "answered", "min_read", "report", "device", "repeats")}, indent=1,
+                   "answered": got, "cant_judge": cj, "unanswered": un, "code": out["code"],
+                   "rows": out["rows"]["all"]}, broot)
+    print(json.dumps({k: out[k] for k in ("code", "answered", "cant_judge", "unanswered", "min_read", "report", "device",
+                                          "repeats")}, indent=1,
                      default=str))
     print(f"BOARD READ DONE: {rid} -> {B.read_json(rid, broot)} (sha256 {B.file_sha(B.read_json(rid, broot))})")
 
@@ -697,13 +728,15 @@ def cmd_smoke(args):
         for k, y in lev.items():
             audio[f"i{n}-{k}"] = y
     got = write_pages(B.page_dir(SMOKE, broot), intro(SMOKE, 2), cards_html(items, 2), items, audio, read_js(),
-                      "Page Check")
-    refuse_leaks(got["text"], set(LEAK_WORDS))
+                      "Page Check", set(LEAK_WORDS))
+    B.append_read({"read": SMOKE, "event": "page", "page_sha256": got["page_sha256"], "cards": len(items)}, broot)
     print(f"BOARD SMOKE DONE: build {got['build']}, {got['files']} clips -> {B.page_dir(SMOKE, broot)} (files.json)")
 
 
 def cmd_scope(args):
-    """One card a live self-built song: the Song and brd-now in the song; Keep or one of three drops, or Not sure."""
+    """One card a live self-built song, the Song only (the orchestrator, 2026-11-29: brd-now is not heard before day
+    one's blind page); Keep or one of three drops, or Not sure. It needs only the built songs' files (ref.npy), no
+    entry's render."""
     import random
 
     import numpy as np
@@ -712,33 +745,31 @@ def cmd_scope(args):
     d = scope_dir(broot)
     if (d / "key.json").exists():
         raise SystemExit(f"{d / 'key.json'} exists: a rebuild hides the listener's stored answers")
-    now = entry_doc(B.NOW, broot)
-    songs = [s for s in board["songs"] if s["kind"] == "built" and s["status"] in B.LIVE and s["tag"] in now["presets"]]
+    songs = [s for s in board["songs"] if s["kind"] == "built" and s["status"] in B.LIVE]
     if not songs:
-        raise SystemExit("no live self-built song with a brd-now preset")
+        raise SystemExit("no live self-built song")
     order = sorted(s["tag"] for s in songs)
     random.Random(f"{B.PAGE_SEED}|scope").shuffle(order)
     by = {s["tag"]: s for s in songs}
     items, audio, levels = [], {}, {}
     for n, t in enumerate(order, 1):
-        ref, cp = clip_paths(t, B.NOW, broot)
-        for p in (ref, cp):
-            if not p.exists():
-                raise SystemExit(f"{t}: {p.name} is not written: render brd-now first")
-        lev, info, lufs, off = level_group({"ref": np.load(ref), "A": np.load(cp)})
-        if off:
-            raise SystemExit(f"{t}: brd-now's clip is off the Song's loudness after levelling: stop and audit")
+        ref = B.song_dir(t, broot) / B.SONG_FILES["ref"]
+        if not ref.exists():
+            raise SystemExit(f"{t}: {ref.name} is not written: build the song first")
+        lev, info, lufs, _ = level_group({"ref": np.load(ref)})
+        if lufs["ref"] is None:
+            raise SystemExit(f"{t}: the Song has no loudness to level: stop and audit")
         it = {"id": f"s{n}", "n": n, "tag": t, "cls": by[t]["class"]}
         items.append(it)
         levels[it["id"]] = {"levels": info, "lufs": lufs}
-        for k, y in lev.items():
-            audio[f"{it['id']}-{k}"] = y
+        audio[f"{it['id']}-ref"] = lev["ref"]
     got = write_pages(d / "page", scope_intro(len(items)), scope_cards_html(items), items, audio, scope_js(),
-                      "Keep Or Drop", ladder=False)
-    refuse_leaks(got["text"], leak_words(board, broot, (B.NOW,)))
-    key = {"schema": SCOPE_SCHEMA, "build": got["build"], "seed": B.PAGE_SEED, "entry": B.NOW, "items": items,
-           "levels": levels, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+                      "Keep Or Drop", leak_words(board, broot), ladder=False)
+    key = {"schema": SCOPE_SCHEMA, "build": got["build"], "seed": B.PAGE_SEED, "items": items, "levels": levels,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     (d / "key.json").write_text(json.dumps(key, indent=1) + "\n")
+    B.append_read({"read": "scope", "event": "page", "key_sha256": B.file_sha(d / "key.json"),
+                   "page_sha256": got["page_sha256"], "cards": len(items)}, broot)
     print(f"BOARD SCOPE PAGE DONE: {len(items)} cards, build {got['build']} -> {d / 'page'}; key sha256 "
           f"{B.file_sha(d / 'key.json')}")
 

@@ -40,7 +40,12 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
 ## worktree pass the data root explicitly: `board_root(data)`)
     board_json(root)        board.json            the songs (schema below)
     draw_json(root)         draw.json             the self-built draw and spares (private)
-    manifest_path(root)     manifest.sha256       `shasum -a 256` lines over SEALED_PARTS
+    manifest_path(root, v)  manifest.sha256       `shasum -a 256` lines over SEALED_PARTS: board.json, draw.json and
+                            (manifest-v<N>.sha256 the board's own songs' folders (songs/<tag>, truth/<tag>); version 1 is
+                             after day one)       day one's seal, a later version's (`add_songs`) its own manifest,
+                                                  sealed under `seal_key_of(N)` (phase_board_seal_v<N>)
+    real_json(root)         real.json             the real songs (records, sources, notes): pending, outside day one's
+                                                  seal (`pending_songs`, `with_pending`); they join at T3 as version 2
     reads_log(root)         reads.jsonl           append-only: every page built and read (`append_read`)
     song_dir(tag, root)     songs/<tag>/          SONG_FILES: song.wav (built), source.json (real: the user's
                                                   file's path and sha256, not copied), ref.npy, backing.npy,
@@ -54,6 +59,10 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
     key_path(rid, root), page_dir(rid, root), answers_path(rid, root), read_json(rid, root)
 
 ## board.json (`board_problems(board)` lists what is wrong; `[]` is valid)
+  Day one (version 1) seals the self-built songs only (the orchestrator, 2026-11-29). The real songs stay pending in
+  real.json, open, outside the manifest; brd-now still runs on them (its real presets depend on the span only, and a tag
+  holds no excerpt), and they join at T3 as version 2 with re-chosen excerpts (`add-songs`). Every step that reads the
+  sealed songs checks board.json's and the manifest's sha256 on origin/board first (`require_board_seal`).
     {"schema": "board-1", "version": 1, "sealed": false,
      "seeds": {"draw": 20262101, "pages": 20262102, "sim": 20262103},
      "songs": [song, ...]}
@@ -122,7 +131,8 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
      "cards", "first_hearings", "answered", "code" (read only), "rows" (read only: `read_rows`' "all")}
 ## The read: `read_rows(cards, first, second)` over U6's cards
     cards: [{"tag", "kind", "cls", "artist" (real), "repeat": bool, "item": key item, "heard": ladder_ear.unblind
-             (item, answer) (None: unanswered or can't judge, dropped), "j0": {name: J0} (built) | None,
+             (item, answer) (None: unanswered or can't judge, out of the share), "cant_judge": bool (the card's
+             can't-judge mark: answered for the 85% rule), "j0": {name: J0} (built) | None,
              "j0_by_half": {"A": {...}, "B": {...}} (optional)}]
   `day1_outcome(cards, n_first)` -> {"code", "answered", "min_read", "rows", "report"}.
 """
@@ -232,8 +242,19 @@ def draw_json(root=None):
     return _r(root) / "draw.json"
 
 
-def manifest_path(root=None):
-    return _r(root) / "manifest.sha256"
+def manifest_path(root=None, version=1):
+    """A version's manifest: manifest.sha256 (version 1, day one's seal), manifest-v<N>.sha256 after."""
+    return _r(root) / ("manifest.sha256" if int(version) == 1 else f"manifest-v{int(version)}.sha256")
+
+
+def real_json(root=None):
+    """real.json: the real songs' records and sources, outside the day-one seal (`pending_songs`)."""
+    return _r(root) / "real.json"
+
+
+def seal_key_of(version):
+    """The ledger key a board version's seal is recorded under: phase_board_seal, then phase_board_seal_v<N>."""
+    return KEY_SEAL if int(version) == 1 else f"{KEY_SEAL}_v{int(version)}"
 
 
 def reads_log(root=None):
@@ -323,17 +344,28 @@ def presets_sha(presets):
 
 # --- the manifest ------------------------------------------------------------------------------------------------------
 
-def manifest(root=None):
-    """{relative path: sha256} for every file under SEALED_PARTS (sorted)."""
+def board_tags(root=None):
+    """The tags of board.json's own songs (none when there is no board.json yet)."""
+    bj = board_json(root)
+    return {x["tag"] for x in json.loads(bj.read_text()).get("songs") or []} if bj.exists() else set()
+
+
+def manifest(root=None, tags=None):
+    """{relative path: sha256} (sorted) over SEALED_PARTS: board.json, draw.json, and the folders of the board's own
+    songs only (songs/<tag>/, truth/<tag>/ for `tags`, default board.json's songs). A song not on the board yet (a real
+    song pending in real.json, its source.json already written) is outside it, so adding songs later never breaks an
+    earlier version's manifest."""
     r = _r(root)
+    tags = board_tags(root) if tags is None else set(tags)
     out = {}
     for part in SEALED_PARTS:
         p = r / part
         if p.is_file():
             out[part] = file_sha(p)
         elif p.is_dir():
-            for f in sorted(x for x in p.rglob("*") if x.is_file()):
-                out[f.relative_to(r).as_posix()] = file_sha(f)
+            for d in sorted(x for x in p.iterdir() if x.is_dir() and x.name in tags):
+                for f in sorted(x for x in d.rglob("*") if x.is_file()):
+                    out[f.relative_to(r).as_posix()] = file_sha(f)
     return dict(sorted(out.items()))
 
 
@@ -351,11 +383,17 @@ def parse_manifest(text):
     return out
 
 
-def write_manifest(root=None):
-    """Write manifest.sha256 once (the seal step); -> its sha256."""
-    p = manifest_path(root)
+def board_version(root=None):
+    bj = board_json(root)
+    return int(json.loads(bj.read_text()).get("version") or 1) if bj.exists() else 1
+
+
+def write_manifest(root=None, version=None):
+    """Write a version's manifest once (the seal step; version: board.json's); -> its sha256."""
+    v = board_version(root) if version is None else int(version)
+    p = manifest_path(root, v)
     if p.exists():
-        raise SystemExit(f"{p} exists: the board is sealed once; a new version adds songs through a new manifest")
+        raise SystemExit(f"{p} exists: a board version is sealed once; a new version adds songs through a new manifest")
     p.write_text(manifest_text(manifest(root)))
     return file_sha(p)
 
@@ -388,23 +426,70 @@ def counts(board):
 
 
 def verify(root=None):
-    """board.json sealed and valid, at least MIN_BUILT open self-built songs, every file's hash the manifest's.
-    -> [why] (empty when it passes)."""
+    """board.json sealed and valid, at least MIN_BUILT open self-built songs, every file's hash its version's manifest's,
+    and every earlier version's song files unchanged (songs are added, never changed: an earlier manifest's board.json
+    line is the only one a later version may change). -> [why] (empty when it passes)."""
     out = []
-    bj, mp = board_json(root), manifest_path(root)
+    bj = board_json(root)
     if not bj.exists():
         return [f"{bj}: missing"]
     board = json.loads(bj.read_text())
+    v = int(board.get("version") or 1)
     if not board.get("sealed"):
         out.append("board.json is not sealed")
     out += board_problems(board)
     n = counts(board)["open_built"]
     if n < MIN_BUILT:
         out.append(f"{n} open self-built songs, under {MIN_BUILT}")
+    now = manifest(root)
+    mp = manifest_path(root, v)
     if not mp.exists():
         out.append(f"{mp}: missing")
     else:
-        out += manifest_problems(parse_manifest(mp.read_text()), manifest(root))
+        out += manifest_problems(parse_manifest(mp.read_text()), now)
+    for k in range(1, v):
+        ep = manifest_path(root, k)
+        if not ep.exists():
+            out.append(f"{ep}: missing (version {k})")
+            continue
+        old = {rel: sha for rel, sha in parse_manifest(ep.read_text()).items() if rel != "board.json"}
+        out += [f"version {k}: {w}" for w in manifest_problems(old, {rel: now[rel] for rel in old if rel in now})]
+    return out
+
+
+def pending_songs(board, root=None):
+    """real.json's songs not on the board yet (day one seals the self-built songs only; real songs join at T3 as a
+    version bump, `add_songs`). brd-now runs on them too: its real presets depend on the part span only."""
+    p = real_json(root)
+    if not p.exists():
+        return []
+    doc = json.loads(p.read_text())
+    songs = doc.get("songs") if isinstance(doc, dict) else doc
+    on = {s["tag"] for s in board.get("songs") or []}
+    return [s for s in songs or [] if s.get("tag") not in on]
+
+
+def with_pending(board, root=None):
+    """(A view, never written.) The board with its pending real songs: the songs brd-now's runner covers."""
+    return {**board, "songs": list(board.get("songs") or []) + pending_songs(board, root)}
+
+
+def add_songs(board, songs):
+    """(Pure.) The next board version: every song already on it unchanged, `songs` added open with `added_in` the new
+    version, sealed again. Refuses an unsealed board, a tag already on it and an invalid result."""
+    if not board.get("sealed"):
+        raise SystemExit("songs are added to a sealed board only")
+    v = int(board.get("version") or 1) + 1
+    on = {s["tag"] for s in board["songs"]}
+    twice = sorted(s["tag"] for s in songs if s["tag"] in on)
+    if twice:
+        raise SystemExit(f"already on the board (a song is never changed): {twice}")
+    out = json.loads(json.dumps(board))
+    out["version"] = v
+    out["songs"] += [{**json.loads(json.dumps(s)), "added_in": v, "status": "open"} for s in songs]
+    bad = board_problems(out)
+    if bad:
+        raise SystemExit("the new version is not valid: " + "; ".join(bad[:5]))
     return out
 
 
@@ -448,6 +533,20 @@ def require_seal(key, path, field="sha256", entry=None):
     why = seal_refusal(e, key, file_sha(path), field)
     if why:
         raise SystemExit(why)
+    return e
+
+
+def require_board_seal(root=None, entry=None):
+    """Refuse (SystemExit) unless board.json's and its version's manifest's sha256 are origin/board's `phase_board_seal`
+    (`seal_key_of(version)` after day one): `board_json_sha256` and `manifest_sha256`. Every step that reads the sealed
+    songs (a read page, a sealed board's renders, the guitar-alone page) calls it. -> the branch entry."""
+    v = board_version(root)
+    mp = manifest_path(root, v)
+    if not board_json(root).exists() or not mp.exists():
+        raise SystemExit(f"the board is not sealed: {board_json(root).name} or {mp.name} is missing")
+    e = branch_entry() if entry is None else entry
+    require_seal(seal_key_of(v), board_json(root), "board_json_sha256", entry=e)
+    require_seal(seal_key_of(v), mp, "manifest_sha256", entry=e)
     return e
 
 
@@ -1001,8 +1100,20 @@ def brd_code(read, reading, table=BRD_TABLE):
 
 
 def answered(cards):
-    """First hearings answered (ranked, not can't-judge)."""
-    return sum(1 for c in cards if not c.get("repeat") and c.get("heard"))
+    """First hearings answered: ranked, or marked "Can't judge this one" (`cant_judge`). A can't-judge mark is a
+    finished answer for the 85% rule (the review's binding fix 2, the orchestrator's call 2026-11-29); it never enters
+    the share (its `heard` is None)."""
+    return sum(1 for c in cards if not c.get("repeat") and (c.get("heard") or c.get("cant_judge")))
+
+
+def cant_judge(cards):
+    """First hearings marked can't-judge (out of the share, counted as answered)."""
+    return sum(1 for c in cards if not c.get("repeat") and not c.get("heard") and c.get("cant_judge"))
+
+
+def unanswered(cards):
+    """First hearings with no answer at all: the only ones BRD-void's "finish it" asks for."""
+    return sum(1 for c in cards if not c.get("repeat") and not c.get("heard") and not c.get("cant_judge"))
 
 
 def day1_outcome(cards, n_first, sim_draws=200000):
@@ -1020,7 +1131,8 @@ def day1_outcome(cards, n_first, sim_draws=200000):
         report.update(not_heard_power(row, draws=sim_draws))
     cell = next(c for c in BRD_TABLE if c["code"] == code)
     return {"code": code, "then": cell["then"], "best": cell["best"], "answered": got, "min_read": need,
-            "first_hearings": n_first, "rows": rows, "report": report}
+            "first_hearings": n_first, "cant_judge": cant_judge(cards), "unanswered": unanswered(cards), "rows": rows,
+            "report": report}
 
 
 # --- the power table (plan section 1; ported from the planner's board-power.py) ------------------------------------------
@@ -1740,10 +1852,12 @@ def cmd_render(args):
     root = board_root(args.data_dir)
     board = load_board(root)
     e, sha, docs = load_entry(args.name, root)
-    why = entry_seal_refusal(branch_entry(), e, sha)
+    ledger = branch_entry()
+    why = entry_seal_refusal(ledger, e, sha)
     if why:
         raise SystemExit(f"{args.name}: {why}")
     if board.get("sealed"):
+        require_board_seal(root, entry=ledger)        # the sealed songs are the ledger's, not only self-consistent
         bad = verify(root)
         if bad:
             raise SystemExit("board verify fails: " + "; ".join(bad[:5]))
@@ -1944,6 +2058,31 @@ def cmd_seal(args):
 
 # --- commands ------------------------------------------------------------------------------------------------------------
 
+def cmd_add_songs(args):
+    """The next board version (zero renders): the sealed board's seal checked on origin/board and verified, the songs
+    added (`add_songs`), each real song's source.json present, board.json rewritten and the new version's manifest
+    written once; both hashes printed for `seal_key_of(version)`. T3 runs it with the real songs' re-chosen excerpts."""
+    root = board_root(args.data_dir)
+    board = load_board(root)
+    require_board_seal(root)
+    bad = verify(root)
+    if bad:
+        raise SystemExit("board verify fails: " + "; ".join(bad[:5]))
+    doc = json.loads(pathlib.Path(args.songs).read_text())
+    songs = doc.get("songs") if isinstance(doc, dict) else doc
+    new = add_songs(board, songs or [])
+    miss = [s["tag"] for s in songs if s["kind"] == "real" and not (song_dir(s["tag"], root) / SONG_FILES["source"]).exists()]
+    if miss:
+        raise SystemExit(f"no source.json for {miss}: write the real songs' sources first")
+    v = new["version"]
+    if manifest_path(root, v).exists():
+        raise SystemExit(f"{manifest_path(root, v).name} exists: version {v} is sealed once")
+    board_json(root).write_text(json.dumps(new, indent=1) + "\n")
+    msha = write_manifest(root, v)
+    print(f"BOARD VERSION {v}: {len(songs)} songs added, {counts(new)}; record in the ledger's {seal_key_of(v)}: "
+          f"board_json_sha256 {file_sha(board_json(root))}, manifest_sha256 {msha}")
+
+
 def cmd_table(_args):
     for c in BRD_TABLE:
         print(f"{c['code']:14s} {c['when']}\n{'':14s} -> {c['then']} (current best: {c['best']})")
@@ -2016,6 +2155,10 @@ def main(argv=None):
     p.add_argument("--answers", required=True)
     p.add_argument("--data-dir", default=None)
     p.set_defaults(fn=cmd_seal)
+    p = sub.add_parser("add-songs")
+    p.add_argument("--songs", required=True, help="a real.json-form file: the songs to add, excerpts final")
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_add_songs)
     a = ap.parse_args(argv)
     a.fn(a)
 

@@ -57,7 +57,8 @@ def test_the_scope_card_offers_the_five_answers():
     for v, t in P.SCOPE_VERDICTS:
         assert f'data-c="{v}">{t}</button>' in html
     assert "Drop: too heavy or too dense" in html and "Drop: guitar buried" in html and "Drop: processed or broken" in html
-    assert "Song (R)" in html and "Another tone (A)" in html and 'class="note"' in html
+    assert "Song (R)" in html and 'class="note"' in html
+    assert 'data-k="A"' not in html and "Another tone" not in html and 'data-letters=""' in html   # the Song only
 
 
 def test_scope_verdicts_refuse_partial_or_unknown_answers():
@@ -82,7 +83,7 @@ def test_the_page_text_leaks_nothing_and_a_leak_is_caught():
 def song(i, cls, kind="built"):
     return {"tag": B.tag(f"made-up-song-{i}"), "kind": kind, "class": cls, "span": [0.0, 10.0], "excerpt": [0.0, 10.0],
             "carrier": "true-di", "added_in": 1, "status": "open",
-            "seen_by": {"models": [], "lender_session": "made-up-session", "label_source": "c2 label made-up",
+            "seen_by": {"models": [], "lender_session": f"made-up-session-{i % 3}", "label_source": "c2 label made-up",
                         "carrier_recipe": "true-di"}}
 
 
@@ -108,7 +109,7 @@ def test_the_key_re_derives_from_the_seed_and_holds_the_repeats_apart():
             assert sorted(n for v in it["letters"].values() for n in v) == sorted([B.CEIL, B.NOW])
 
 
-def made_up_board(tmp_path, monkeypatch):
+def made_up_board(tmp_path, monkeypatch, real_seal=False):
     np = pytest.importorskip("numpy")
     root = tmp_path / "board"
     board = {"schema": "board-1", "version": 1, "sealed": True,
@@ -135,18 +136,26 @@ def made_up_board(tmp_path, monkeypatch):
         return B.file_sha(out)
     monkeypatch.setattr(P, "write_mp4", fake_mp4)
     monkeypatch.setattr(B, "verify", lambda root=None: [])
-    monkeypatch.setattr(B, "require_seal", lambda *a, **k: None)
+    if not real_seal:
+        monkeypatch.setattr(B, "require_seal", lambda *a, **k: None)
+        monkeypatch.setattr(B, "require_board_seal", lambda *a, **k: None)
     return root
 
 
-def answers_file(tmp_path, key, n=None, ceil_first=True):
+def answers_file(tmp_path, key, n=None, ceil_first=True, marks=(), skip=()):
+    """Ranks for the first n items; `marks`: item ids marked can't-judge; `skip`: item ids left unanswered."""
     ans = {"device": "headphones", "_loader": "files"}
     for it in key["items"][:n]:
+        if it["id"] in skip:
+            continue
+        if it["id"] in marks:
+            ans[it["id"]] = {"scope": True}
+            continue
         r = {}
         for L, names in it["letters"].items():
             r[L] = 1 if (B.CEIL in names) == ceil_first or len(it["letters"]) == 1 else 2
         ans[it["id"]] = {"rank": r}
-    p = tmp_path / f"answers-{n}.json"
+    p = tmp_path / f"answers-{n}-{len(marks)}-{len(skip)}.json"
     p.write_text(json.dumps({"build": key["build"], "answers": ans}))
     return p
 
@@ -203,11 +212,17 @@ def test_day_one_is_brd_ceil_over_brd_now_only(tmp_path, monkeypatch):
 def test_scope_page_then_its_verdicts(tmp_path, monkeypatch):
     root = made_up_board(tmp_path, monkeypatch)
     data = str(tmp_path)
+    import shutil
+    for name in (B.NOW, B.CEIL):
+        shutil.rmtree(B.entry_dir(name, root))                  # the Song only: no entry's render is needed
     P.cmd_scope(A(data_dir=data))
     key = json.loads((P.scope_dir(root) / "key.json").read_text())
-    assert len(key["items"]) == 12 and key["entry"] == B.NOW
+    assert len(key["items"]) == 12 and "entry" not in key
     page = (P.scope_dir(root) / "page" / "index.html").read_text()
     assert page.count('<article class="item"') == 12 and "Headphones, please." in page
+    files = json.loads((P.scope_dir(root) / "page" / "files.json").read_text())["files"]
+    assert len(files) == 12 and all(f.endswith("-ref.mp4") for f in files)
+    assert [r["read"] for r in B.read_log(root)] == ["scope"]
     ans = {it["id"]: {"conf": "keep" if i % 3 else "buried"} for i, it in enumerate(key["items"])}
     p = tmp_path / "scope-answers.json"
     p.write_text(json.dumps({"build": key["build"], "answers": {**ans, "device": "headphones"}}))
@@ -216,3 +231,87 @@ def test_scope_page_then_its_verdicts(tmp_path, monkeypatch):
     assert len(v["keep"]) == 8 and len(v["drop"]) == 4 and v["device"] == "headphones"
     with pytest.raises(SystemExit):
         P.cmd_scope_answers(A(data_dir=data, answers=str(p)))
+
+
+def test_a_cant_judge_mark_is_an_answer_but_never_in_the_share(tmp_path, monkeypatch):
+    root = made_up_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_page(A(data_dir=data, read=B.DAY1, first=None, second=None))
+    key = json.loads(B.key_path(B.DAY1, root).read_text())
+    two = [it["id"] for it in key["items"] if not it["repeat_of"] and it["tag"] != SONGS[0]["tag"]][:2]
+    skipped = answers_file(tmp_path, key, skip=two)
+    with pytest.raises(SystemExit, match="BRD-void"):                      # 2 unanswered of 12: void
+        P.cmd_read(A(data_dir=data, read=B.DAY1, answers=str(skipped)))
+    void = B.read_log(root)[-1]
+    assert void["event"] == "void" and void["unanswered"] == 2 and void["cant_judge"] == 0 and void["answered"] == 10
+    marked = answers_file(tmp_path, key, marks=two)
+    P.cmd_read(A(data_dir=data, read=B.DAY1, answers=str(marked)))          # 2 can't-judge of 12: read
+    r = json.loads(B.read_json(B.DAY1, root).read_text())
+    assert r["answered"] == 12 and r["cant_judge"] == 2 and r["unanswered"] == 0 and r["code"] == "BRD-heard"
+    assert r["rows"]["all"]["cards"] == 9                                   # 12 - 2 marks - 1 shared letter
+    rows = r["rows"]["by_lender_session"]
+    assert sorted(rows) == [f"made-up-session-{k}" for k in range(3)]
+    assert sum(x["cards"] + x["same_letter"] for x in rows.values() if x) == 10
+
+
+def test_lender_rows_split_the_built_songs_by_session():
+    pytest.importorskip("numpy")
+    board = {"songs": SONGS}
+    cards = [{"tag": s["tag"], "kind": "built", "cls": s["class"], "repeat": False, "cant_judge": False,
+              "item": {"letters": {"A": (B.CEIL,), "B": (B.NOW,)}},
+              "heard": {B.CEIL: {"rank": 1, "close": None}, B.NOW: {"rank": 2, "close": None}}, "j0": None}
+             for s in SONGS]
+    rows = P.lender_rows(cards, board, B.CEIL, B.NOW)
+    assert {k: v["cards"] for k, v in rows.items()} == {f"made-up-session-{k}": 4 for k in range(3)}
+
+
+def test_the_leak_check_runs_before_anything_is_written(tmp_path):
+    pdir = tmp_path / "page"
+    with pytest.raises(SystemExit, match="names"):
+        P.write_pages(pdir, P.intro("read", 2), P.cards_html(ITEMS, 2), ITEMS, {"i1-ref": None}, P.read_js(), "T",
+                      {"Headphones"})
+    assert not pdir.exists()
+
+
+def sealed_made_up_board(tmp_path, monkeypatch, ledger_of):
+    """A sealed made-up board with its manifest; origin/board's ledger entry is `ledger_of(root)` (no git)."""
+    root = made_up_board(tmp_path, monkeypatch, real_seal=True)
+    B.write_manifest(root)
+    monkeypatch.setattr(B, "branch_entry", lambda *a, **k: ledger_of(root))
+    return root
+
+
+def board_seal(root, bad=False):
+    return {B.KEY_SEAL: {"board_json_sha256": "0" * 64 if bad else B.file_sha(B.board_json(root)),
+                         "manifest_sha256": B.file_sha(B.manifest_path(root))}}
+
+
+@pytest.mark.parametrize("ledger", ["none", "mismatched"])
+def test_page_and_alone_refuse_without_the_ledgers_seal(tmp_path, monkeypatch, ledger):
+    pick = (lambda root: {}) if ledger == "none" else (lambda root: board_seal(root, bad=True))
+    root = sealed_made_up_board(tmp_path, monkeypatch, pick)
+    with pytest.raises(SystemExit, match=B.KEY_SEAL):
+        P.cmd_page(A(data_dir=str(tmp_path), read=B.DAY1, first=None, second=None))
+    assert not B.key_path(B.DAY1, root).exists()
+    with pytest.raises(SystemExit, match=B.KEY_SEAL):
+        P.cmd_alone(A(data_dir=str(tmp_path), read=B.DAY1))
+
+
+def test_page_builds_with_the_ledgers_seal(tmp_path, monkeypatch):
+    root = sealed_made_up_board(tmp_path, monkeypatch, lambda root: board_seal(root))
+    P.cmd_page(A(data_dir=str(tmp_path), read=B.DAY1, first=None, second=None))
+    assert B.key_path(B.DAY1, root).exists()
+
+
+@pytest.mark.parametrize("ledger", ["none", "mismatched"])
+def test_a_sealed_boards_render_refuses_without_the_ledgers_seal(tmp_path, monkeypatch, ledger):
+    root = made_up_board(tmp_path, monkeypatch, real_seal=True)
+    docs = {s["tag"]: B.preset_doc(1, {"made-up/knob": 0.5}) for s in SONGS}
+    e, sha = B.write_entry("brd-made-up", docs, "a made-up entry", "f" * 40, "built", True,
+                           json.loads(B.board_json(root).read_text()), root)
+    B.write_manifest(root)
+    seal = {} if ledger == "none" else board_seal(root, bad=True)
+    monkeypatch.setattr(B, "branch_entry", lambda *a, **k: {
+        **seal, B.entry_key("brd-made-up"): {"presets_sha256": e["presets_sha256"], "sha256": sha}})
+    with pytest.raises(SystemExit, match=B.KEY_SEAL):
+        B.cmd_render(A(name="brd-made-up", data_dir=str(tmp_path), shard=(0, 1)))

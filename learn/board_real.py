@@ -22,8 +22,10 @@ the record names him (`GUITAR`).
 Real songs have no carrier yet (amendment 5): `carrier` is None and `seen_by.carrier_recipe` None. No stored model
 trained on these songs (R1 ran the model on them, inference only), so `seen_by.models` is empty.
 
-real.json (the render side's `draft_board` merges `songs` into board.json; `sources` gives each song's
-songs/<tag>/source.json body; nothing here is public but the titles):
+real.json (day one seals the self-built songs only: these songs stay pending here, open, outside board.json and the
+manifest; `board_build draft` writes each song's songs/<tag>/source.json from `sources`; brd-now runs on them through
+`board.with_pending`; they join at T3 as version 2 with re-chosen excerpts, `board add-songs`; nothing here is public
+but the titles):
     {"schema": "board-real-1", "time", "r1_plan_sha256", "songs": [board.json real-song records],
      "sources": {tag: {"path", "sha256"}}, "checks": {tag: check}, "notes": {tag: a known fault in R1's research}}
     check: {"slug", "file_sha256", "r1_file_sha256", "same_file": bool, "offset_s", "max_abs", "corr", "gain",
@@ -77,7 +79,7 @@ NOTES = {
 
 
 def real_json(root=None):
-    return B._r(root) / "real.json"
+    return B.real_json(root)
 
 
 def r1_dir(data=None):

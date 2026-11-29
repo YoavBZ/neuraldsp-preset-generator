@@ -869,3 +869,74 @@ def test_the_seal_refuses_an_unanswered_song_and_drops_it_cant_fill():
     with pytest.raises(SystemExit, match="THE SEAL CAN'T FILL"):
         B.seal_board(board, draw, dict(keep, **{clean_kept[0]: "not sure"},
                                        **{t: "drop: processed or broken" for t in spares}))
+
+
+# --- the review's fixes (2026-11-29): the seal on origin/board, can't-judge, day one's built-only seal and versions ---
+
+def test_a_cant_judge_mark_counts_as_answered_and_stays_out_of_the_share():
+    marked = [_card(i, 1, 2) for i in range(10)] + [dict(_card(i, None, None), cant_judge=True) for i in range(10, 12)]
+    o = B.day1_outcome(marked, 12)
+    assert o["answered"] == 12 and o["cant_judge"] == 2 and o["unanswered"] == 0 and o["code"] == "BRD-heard"
+    assert o["rows"]["all"]["cards"] == 10
+    blank = [_card(i, 1, 2) for i in range(10)] + [_card(i, None, None) for i in range(10, 12)]
+    o = B.day1_outcome(blank, 12)
+    assert o["code"] == "BRD-void" and o["answered"] == 10 and o["unanswered"] == 2 and o["cant_judge"] == 0
+
+
+def _sealed_root(tmp_path, songs=None):
+    bd = _board(songs or [_built(i, "clean" if i % 2 else "crunch") for i in range(12)], sealed=True)
+    root = _write_board(tmp_path, bd)
+    B.write_manifest(root)
+    return root, bd
+
+
+def test_day_one_seals_the_built_songs_and_a_pending_real_song_never_breaks_it(tmp_path):
+    root, bd = _sealed_root(tmp_path)
+    assert not any(k.startswith("songs/") and k.split("/")[1] not in {s["tag"] for s in bd["songs"]}
+                   for k in B.parse_manifest(B.manifest_path(root).read_text()))
+    r = _real()
+    d = B.song_dir(r["tag"], root)
+    d.mkdir(parents=True)
+    (d / "source.json").write_text(json.dumps({"path": "made-up/path", "sha256": "a" * 64}))
+    B.real_json(root).write_text(json.dumps({"schema": "board-real-1", "songs": [r]}))
+    assert B.verify(root) == []                                        # the pending song's folder is outside it
+    assert [s["tag"] for s in B.pending_songs(bd, root)] == [r["tag"]]
+    view = B.with_pending(bd, root)
+    assert len(view["songs"]) == 13 and B.board_problems(view) == [] and len(bd["songs"]) == 12
+    assert B.entry_refusal(_entry(view), view) is None                 # brd-now covers the pending song too
+
+
+def test_a_later_version_adds_songs_never_changes_them(tmp_path):
+    root, bd = _sealed_root(tmp_path)
+    r = _real()
+    new = B.add_songs(bd, [r])
+    assert new["version"] == 2 and new["songs"][-1]["added_in"] == 2 and new["songs"][:12] == bd["songs"]
+    with pytest.raises(SystemExit):
+        B.add_songs(new, [r])                                           # never twice
+    with pytest.raises(SystemExit):
+        B.add_songs(dict(bd, sealed=False), [r])
+    d = B.song_dir(r["tag"], root)
+    d.mkdir(parents=True)
+    (d / "source.json").write_text("{}")
+    B.board_json(root).write_text(json.dumps(new))
+    assert B.board_version(root) == 2 and any("manifest-v2" in w for w in B.verify(root))
+    B.write_manifest(root)
+    assert B.manifest_path(root, 2).exists() and B.verify(root) == []
+    assert B.seal_key_of(1) == B.KEY_SEAL and B.seal_key_of(2) == "phase_board_seal_v2"
+    t = bd["songs"][0]["tag"]
+    (B.song_dir(t, root) / "song.wav").write_bytes(b"changed")
+    assert any(w.startswith("version 1:") and "song.wav" in w for w in B.verify(root))
+
+
+def test_require_board_seal_wants_both_hashes_on_the_branch(tmp_path):
+    root, _ = _sealed_root(tmp_path)
+    good = {B.KEY_SEAL: {"board_json_sha256": B.file_sha(B.board_json(root)),
+                         "manifest_sha256": B.file_sha(B.manifest_path(root))}}
+    assert B.require_board_seal(root, entry=good) == good
+    for bad in ({}, {B.KEY_SEAL: dict(good[B.KEY_SEAL], manifest_sha256="0" * 64)},
+                {B.KEY_SEAL: dict(good[B.KEY_SEAL], board_json_sha256="0" * 64)}):
+        with pytest.raises(SystemExit, match=B.KEY_SEAL):
+            B.require_board_seal(root, entry=bad)
+    B.manifest_path(root).unlink()
+    with pytest.raises(SystemExit, match="not sealed"):
+        B.require_board_seal(root, entry=good)

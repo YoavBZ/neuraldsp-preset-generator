@@ -48,15 +48,15 @@ def test_built_records_are_valid_and_carry_no_title():
     assert all(r["carrier"] == B.CARRIER_TRUE and "title" not in r for r in recs)
 
 
-def test_the_draft_holds_the_built_songs_and_the_real_ones():
+def test_the_draft_holds_the_built_songs_and_leaves_the_real_ones_pending():
     d = _draw()
     tags = {s["tag"] for s in d["songs"]}
     doc = BB.draft_doc(d, None, "f" * 64, tags)
     assert doc["sealed"] is False and B.board_problems(doc) == [] and B.counts(doc)["open_built"] == 12
     assert doc["notes"]["draw_sha256"] == "f" * 64 and "orchestrator" in doc["notes"]["group_rule"]
     doc = BB.draft_doc(d, {"songs": [_real()]}, "f" * 64, tags)
-    assert B.counts(doc)["real"] == 1
-    assert BB.draft_doc(d, [_real()], "f" * 64, tags)["songs"][-1]["kind"] == "real"
+    assert B.counts(doc)["real"] == 0 and doc["notes"]["real_pending"]["songs"] == [_real()["tag"]]   # day one: built only
+    assert all(s["kind"] == "built" for s in BB.draft_doc(d, [_real()], "f" * 64, tags)["songs"])
     with pytest.raises(SystemExit, match="not built yet"):
         BB.draft_doc(d, None, "f" * 64, set(list(tags)[1:]))
     with pytest.raises(SystemExit, match="not real songs"):

@@ -13,7 +13,9 @@ origin/main by default, a copy of the routing study's venv, one neutral folder a
     $MAIN -m learn.board_e0 collect [--data-dir D]                   # audit, replay, presets -> entries/brd-now/
 
 - **A real song:** the exam's prompt word for word, with the song's title, artist, the file (a FLAC copy, no metadata)
-  and the part's span (board.json's). A song with more than one lead guitar (`board.multi_lead`) gets one added
+  and the part's span (its record's). The songs are board.json's and the real songs pending in real.json
+  (`board.with_pending`: day one seals the self-built songs only; a real preset depends on the span, not the excerpt,
+  so brd-now covers all of them now and its real presets stand when they join at T3). A song with more than one lead guitar (`board.multi_lead`) gets one added
   sentence naming its record's `guitar` (the user, 2026-11-29: the two Hotel California leads are kept distinct).
 - **A self-built song:** a made-up neutral title ("Demo NN", by "an unsigned band"; `made_up_title`) and one added
   answer in the prompt's "To save you asking" line, the class a user would give (`CLASS_LINE`, from
@@ -257,10 +259,10 @@ def board_ctx(data):
     bj = B.board_json(broot)
     if not bj.exists():
         raise SystemExit(f"{bj}: no board.json yet (the render side's draft_board)")
-    board = json.loads(bj.read_text())
+    board = B.with_pending(json.loads(bj.read_text()), broot)   # day one's board and the real songs pending in real.json
     bad = B.board_problems(board)
     if bad:
-        raise SystemExit(f"board.json is not valid: {bad}")
+        raise SystemExit(f"board.json with real.json's pending songs is not valid: {bad}")
     return broot, board
 
 
