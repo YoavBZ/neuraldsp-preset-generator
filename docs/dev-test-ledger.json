@@ -13768,6 +13768,409 @@
     "shared_letter_cards": 0,
     "page_sha256": "88bebf21b4f7cb471d20aa215b6d2cf392113f19275bd460c024ecfa469e115a",
     "made": "2026-11-30: learn.board_page page --read day1 --first brd-ceil --second brd-now, from a detached worktree at 350a8308 (after phase_board_seal); zero renders: the clips brd-ceil's and brd-now's renders wrote; every clip within 0.5 LU of its Song after levelling; recorded before publishing"
+   },
+   "phase_board_model": {
+    "declared": "2026-11-30, before anything in it runs (zero renders, no separation, no model-path run, no judge file read): T3 of the north star, brd-model on the board and its read model-1 against brd-now",
+    "plan": "docs/board-plan.md, section 'T3: brd-model' (the git twin); the planner's plan (handover plans/brd-model-plan.md, sha256 1e18d407fea83fed27845b4a1ee10ec5d58c34e655205dba58856fcb6a5a5cf6, its independent review appended) passed an independent review (Opus, high), PASS WITH AMENDMENTS; amendments 1 to 8 are binding and override the plan's text where they differ",
+    "gate": {
+     "board_entry": "brd-model: the existing settings model as it is, one preset per board song; its read model-1 against brd-now; the real-song card path built here directly unblocks brd-model's real read and every later entry's",
+     "product_change": "if brd-model is heard above brd-now (BRDM-above), the model path becomes generate's default: that flip (D5, with D4, shipping the weights, as its condition) is the user's call",
+     "cheapest": "zero training and zero agent credits: 22 runs of the shipped script and 322 plugin renders in all; this declaration is zero renders",
+     "next": "BRDM_TABLE decides; T4 (brd-search) runs next in every cell, against whichever entry is then the current best",
+     "end_to_end": "song file, the product's research class, the model, one preset, judged by ear against the song, paired per song"
+    },
+    "amendments": {
+     "1": "BRDM_TABLE gains BRDM-split: cells match on (page read?, the all row's reading, the real row's reading or 'no real songs'); BRDM-split when the all and real rows are heard in opposite directions: brd-now stays the current best, the case goes to the user with both rows, D5 neither offered nor closed, T4 against brd-now; BRDM-above and BRDM-below keep every other real reading, including 'no real songs'; the guard (model_table_problems over model_states) proves every state hits exactly one cell",
+     "2": "page 2's trigger is row-based, in every read cell: wherever the built row is heard above and the real row is not known by ear, the outcome records 'real-path check to be re-planned' (page2_trigger)",
+     "3": "the D5 note carries numbers in every cell: the contamination; the built and real rows' shares and intervals, and the real row by recipe; the simulated chance that the all row reads heard above with the real share at 0.5 and the built share at its observed value (two groups, SIM_SEED); the exam's ear prior (M over R 0.679 [0.464, 0.893], no power); descriptive, it changes no cell",
+     "4": "real songs run with --part-from 'the user', not 'research' (brd-now's prompt gave the span; the exam's arm M did the same); each record keeps the script's window line",
+     "5": "the entry records the model's data: model/plan.json, hashed into phase_board_entry_brd-model, holds the sha256 of adopted-model.json, each seed's best net, ls/s-table.json and a1/plan.json; collect refuses if any changed between the first run and the last",
+     "6": "the Moises check made exact: both the lead-guitar stem and the backtrack, WAV, made from the board's own file; the lag the cross-correlation peak of (stem + backtrack) against the excerpt within +-100 ms; the least-squares gain within 1 dB of unity; the correlation after both 0.999 or more; the guitar the stem with that lag and gain, the backing the excerpt less it; any miss, no backtrack or an MP3 stem uses X-LANCE, reported with its numbers; no stem-only pass",
+     "7": "no carrier check stops the night: the excerpt rule filters by the board's activity rule (both halves of the stem at ACTIVE or more) after steadiness, its fallback stated; at stage-real a carrier failing a check drops that candidate, reported; a song with no passing candidate is left off the scope page and reported; only a code error stops the run",
+     "8": "the user's questions: Q1 becomes a request (the user agreed 2026-11-29 to make Moises stems): the lead-guitar stem and the backtrack as WAV from the board's file for the songs without them; any song without them seals with X-LANCE, a one-way door; Q2 (disk) advised, not blocking"
+    },
+    "calls_recorded": {
+     "class": "brd-model's class is brd-now's sealed research class, not a new research run (the exam's arm M did the same)",
+     "window": "on real songs the model reads its own selector's window inside the span, which may differ from the board's excerpt: that is the product",
+     "read": "one page on both kinds, the all row deciding; no built-only first read",
+     "version_2": "board version 2 is sealed only after day one reads BRD-heard (T3_BY_DAY1)",
+     "names": "read id model-1, codes BRDM-*, carriers loudar-xlance and loudar-moises and the keys below: grepped free on origin/board in docs/, the ledger, learn/ and tests/ (2026-11-30)"
+    },
+    "implementer_calls": {
+     "lead_in": "the excerpt rule separates the span with the carrier's 0.25-s lead-in before it (clamped at the file's start), so every candidate's LOUDAR input is separated audio; candidates still lie wholly inside the span",
+     "no_real_page2": "with no real song on the page the page-2 trigger is not set (there is no real row to check); the D5 note says no real song was heard",
+     "spec_effects": "a research spec parameter in the reverb, delay or tremolo modules, the doubler, or an amp's own spring reverb (Reverb or Dwell), set on or off, stops brd-model's runner for the orchestrator",
+     "score_prior": "the exam's score prior is the ledger's figure, M - R -0.019 [-0.126, +0.088] (phase_exam_outcome); the plan quoted +0.087",
+     "confound_10": "the review's note 3 (the carrier keeps the record's reverb and delay) is printed as the tenth real-song confound",
+     "not_adopted": "the review's non-binding notes 1 (a non-overlapping second excerpt) and 4 (LOUDAR's own seed slot) are not adopted: the plan's body holds (a 5-s gap, seed slot 0)"
+    },
+    "keys": {
+     "this": "phase_board_model",
+     "declared_for_later": [
+      "phase_board_entry_brd-model",
+      "phase_board_real_excerpts",
+      "phase_board_seal_v2",
+      "phase_board_read_model-1",
+      "phase_board_read_model-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-model",
+     "read": "model-1",
+     "pair": [
+      "brd-model",
+      "brd-now"
+     ],
+     "letters": 2,
+     "board_version": 2,
+     "no_real": "no real songs",
+     "carriers": [
+      "loudar-xlance",
+      "loudar-moises"
+     ]
+    },
+    "entry": {
+     "script": "scripts/model_preset.py, the shipped script, one run a live song, from a frozen detached worktree at the run commit; its model-path files and every module they import equal origin/main 621ebe6db8697fc07887d86e8dc6db14becdb8f9",
+     "plugin_version": "0.7.129",
+     "files": [
+      "scripts/model_preset.py",
+      "learn/product_path.py"
+     ],
+     "built": {
+      "song": "entry_inputs' song",
+      "cls": "entry_inputs' class_answer (the class line a user gives)",
+      "window": [
+       "--start",
+       "0"
+      ],
+      "window_line": "chosen_by 'given' (the steadiness check is skipped)"
+     },
+     "real": {
+      "song": "entry_inputs' song, the user's file, its sha256 checked",
+      "cls": "brd-now's sealed research run's result.gain_class (brd-now's run/collect.json)",
+      "window": [
+       "--part",
+       "<span start>",
+       "<span end>",
+       "--part-from",
+       "the user"
+      ],
+      "window_line": "the script's own selector picks the window inside the span; the record keeps its chosen_by, start and candidates"
+     },
+     "version": "stem",
+     "delay_reader": false,
+     "effects": "the model path adds research's effects afterwards; research set none on any board song, so the runner stops (for the orchestrator) if a research spec holds an effect (`spec_effects`) or a model preset has a time effect on (`time_effects_on`); nothing is dropped silently",
+     "inputs": "entry_inputs only, plus brd-now's sealed research class; nothing under truth/, no carrier, no stem, no excerpt",
+     "one_run": "one run a song; a stopped run resumes with the same command; a song that fails twice stops, for the orchestrator; nothing is picked among runs",
+     "not_brd_model": "another separator version, the delay reader, a class other than research's, or a rerun under the same name",
+     "entry": {
+      "scope": "all",
+      "product_candidate": true,
+      "rebuilds_di": null
+     }
+    },
+    "model_data": {
+     "files": {
+      "adopted": "adopted-model.json",
+      "s_table": "ls/s-table.json",
+      "stock_dis": "a1/plan.json"
+     },
+     "nets": "net_{seed}",
+     "rule": "plan.json holds each file's sha256 and is hashed into phase_board_entry_brd-model; collect refuses if any changed between the first run and the last"
+    },
+    "songs": {
+     "entry": "every live song of board version 1 and the pending real songs (`with_pending`): 15 built (12 open, 3 spares) and 7 real, frozen in the ledger before any board render",
+     "read": "one page over every open song of board version 2 both entries cover: the 12 open built songs and the real songs the user keeps, each once, and 2 repeats (one clean, one crunch); 2 letters, blind",
+     "deciding_row": "all",
+     "beside": [
+      "built",
+      "real",
+      "clean",
+      "crunch",
+      "real_by_artist",
+      "real_by_recipe",
+      "by_lender_session",
+      "half_A",
+      "half_B",
+      "the repeats",
+      "the listening device",
+      "the score on built songs (half B held; the model reads half A)"
+     ],
+     "no_real": "if no real song survives the real scope page, the page runs on the 12 built songs with the same table and the D5 note says no real song was heard",
+     "downloads": "not in T3's read: they join later as version 3, their first read reported apart"
+    },
+    "table": {
+     "order": [
+      "BRDM-void",
+      "BRDM-above",
+      "BRDM-split",
+      "BRDM-unknown",
+      "BRDM-below"
+     ],
+     "cells": {
+      "BRDM-void": {
+       "match": {
+        "read": false
+       },
+       "when": "the page has under 85% of its first hearings answered",
+       "then": "the page is not read; finish it",
+       "best": "brd-now"
+      },
+      "BRDM-above": {
+       "match": {
+        "read": true,
+        "reading": "heard above",
+        "real": [
+         "heard above",
+         "not known by ear",
+         "no real songs"
+        ]
+       },
+       "when": "brd-model heard above brd-now (the all row), the real row not heard below",
+       "then": "brd-model becomes the current best; D5 goes to the user with the built and real rows apart and the D5 note; T4 (brd-search) runs against brd-model",
+       "best": "brd-model"
+      },
+      "BRDM-split": {
+       "match": [
+        {
+         "read": true,
+         "reading": "heard above",
+         "real": "heard below"
+        },
+        {
+         "read": true,
+         "reading": "heard below",
+         "real": "heard above"
+        }
+       ],
+       "when": "the all row and the real row are heard in opposite directions (one above, one below)",
+       "then": "the current best stays brd-now; the case goes to the user with both rows; D5 is neither offered nor closed; T4 (brd-search) runs against brd-now",
+       "best": "brd-now"
+      },
+      "BRDM-unknown": {
+       "match": {
+        "read": true,
+        "reading": "not known by ear"
+       },
+       "when": "brd-model over brd-now not known by ear (the all row)",
+       "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; the model path stays behind its flag; T4 (brd-search) runs against brd-now. Never 'failed'",
+       "best": "brd-now"
+      },
+      "BRDM-below": {
+       "match": {
+        "read": true,
+        "reading": "heard below",
+        "real": [
+         "heard below",
+         "not known by ear",
+         "no real songs"
+        ]
+       },
+       "when": "brd-model heard below brd-now (the all row), the real row not heard above",
+       "then": "the model path stays off; D5 is closed with the effect size; T4 (brd-search) runs against brd-now",
+       "best": "brd-now"
+      }
+     },
+     "bests": [
+      "brd-model",
+      "brd-now"
+     ],
+     "guard": "model_table_problems: every reachable (page read?, the all row's reading, the real row's reading or 'no real songs') state hits exactly one cell, every cell is reached, codes unique, every current best brd-model or brd-now; tested, and tested to fail on a removed cell or a doubled code"
+    },
+    "page2": {
+     "when": "the page is read, the built row is heard above and the real row (real songs on the page) is not known by ear",
+     "records": "real-path check to be re-planned",
+     "where": "computed on the rows in every read cell (BRDM-above or BRDM-unknown in practice); never a cell",
+     "source": "the board review's amendment 2, made row-based by T3's review amendment 2"
+    },
+    "d5_note": {
+     "contamination": "the built half is brd-model's home ground: C3r-all, the adopted model, saw the DI of every built song with that DI's own labels as the target; every built song's true preset is one of its training labels (on other units); the built songs' backings come from the three lender sessions its pretraining used",
+     "exam_ear_prior": {
+      "pair": "M over R",
+      "share": 0.679,
+      "lo90": 0.464,
+      "hi90": 0.893,
+      "above_tied_below": [
+       6,
+       1,
+       3
+      ],
+      "units": 10,
+      "reading": "not known by ear: the page had no power here (its control was not heard)",
+      "source": "the real-song exam's ear read, 2026-11-17 (ledger pipeline-fix phase_exam_ear)"
+     },
+     "exam_score_prior": {
+      "pair": "M - R",
+      "mean": -0.019,
+      "lo90": -0.126,
+      "hi90": 0.088,
+      "parts": 10,
+      "bands": 7,
+      "reading": "undecided by the score",
+      "source": "the real-song exam, 2026-11-17 (ledger pipeline-fix phase_exam_outcome)"
+     },
+     "says": {
+      "no real songs": "No real song was heard on this page: the case for the flip would rest on songs the model plays at home.",
+      "not known by ear": "The real row alone is not known by ear: the case for the flip would rest on songs the model plays at home.",
+      "heard above": "The real row is heard above brd-now on its own.",
+      "heard below": "The real row is heard below brd-now on its own."
+     },
+     "xlance_only": "The real row's 'heard above' is not carried by Moises cards: songs whose card uses X-LANCE, the stem brd-model read, carry it (confound 6). Flagged.",
+     "home_ground": "the simulated chance that the all row reads heard above with the real share at 0.5 and the built share at its observed value (two groups, the page's own counts and tie rates, seed 20262103, 200000 draws)",
+     "changes_no_cell": true
+    },
+    "after_day1": {
+     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
+     "BRD-void": "wait for day one to be finished",
+     "BRD-not-heard": "no read: brd-model's presets and scores stand; the board's change goes to the user first",
+     "BRD-inverted": "nothing proceeds; tonight's files are untouched and harmless"
+    },
+    "excerpts": {
+     "span": "the song's span, the record's, unchanged (a changed span is refused)",
+     "separate": "the span read as the mono mix (`pretrain_set.load_mono`) with the carrier's lead-in before it (clamped at the file's start), separated once by X-LANCE gtr_mss as the product's selector does (`direct_stems.stem_separator`, the MPS checked free)",
+     "hop_s": 0.5,
+     "seconds": 10.0,
+     "steady": "keep the windows where `product_path.steady_whole` passes (every 0.5 s of the stem within 12 dB of the window); if none, all are kept and the record says so",
+     "steady_db": 12.0,
+     "steady_block_s": 0.5,
+     "active": 0.8,
+     "activity": "then keep those whose stem is active at ACTIVE or more on both halves (`ear_vreal.activity`); if none, the steady ones are kept and the record says so (amendment 7)",
+     "rank": "exposure, the stem's LUFS less the mix's (`song_aug.lufs`), highest first, the earliest on a tie",
+     "candidates": [
+      "c1",
+      "c2"
+     ],
+     "gap_s": 5.0,
+     "second": "the best-ranked window starting at least gap_s from the first, where the span allows one",
+     "renders": 0,
+     "user_time": "none: the user hears every candidate once, on the real scope page"
+    },
+    "real_scope": {
+     "answers": [
+      [
+       "keep",
+       "Keep"
+      ],
+      [
+       "singing",
+       "Drop: singing in it"
+      ],
+      [
+       "buried",
+       "Drop: guitar buried"
+      ],
+      [
+       "part",
+       "Drop: not this part, or another lead guitar"
+      ],
+      [
+       "dense",
+       "Drop: too heavy or too dense"
+      ],
+      [
+       "unsure",
+       "Not sure"
+      ]
+     ],
+     "rule": "one card a candidate, the Song only, one tap each; the card shows the title, part and guitar; a song takes its first Keep in rank order; a song with no Keep stays out of version 2 and is reported"
+    },
+    "moises": {
+     "needs": "the lead-guitar stem and the backtrack, both WAV, made from the board's own file, listed in moises.json (the orchestrator writes it from the user's files)",
+     "parts": [
+      "stem",
+      "backtrack"
+     ],
+     "format": ".wav",
+     "lag": "the cross-correlation peak of (stem + backtrack) against the excerpt within +-lag_ms",
+     "lag_ms": 100.0,
+     "gain": "the least-squares gain of (stem + backtrack) onto the excerpt, within gain_db of unity",
+     "gain_db": 1.0,
+     "corr": "the correlation of (stem + backtrack), after the lag and gain, with the excerpt: match_r or more",
+     "match_r": 0.999,
+     "guitar": "the stem with that lag and gain applied",
+     "backing": "the excerpt less the guitar",
+     "else": "a song with no backtrack, an MP3 stem or any miss uses X-LANCE, reported with its numbers, never silently",
+     "stem_only_pass": false,
+     "one_way": "a song sealed with X-LANCE keeps it: sealed songs never change"
+    },
+    "carrier": {
+     "recipes": [
+      "loudar-xlance",
+      "loudar-moises"
+     ],
+     "recipe": "per song: loudar-moises where its Moises files pass (MOISES_RULE), else loudar-xlance; recorded in seen_by.carrier_recipe and the record's carrier; the real row is also reported by recipe",
+     "loudar": {
+      "checkpoint": "GuitarFx-175000.pt",
+      "setting": "released",
+      "device": "cpu",
+      "threads": 4,
+      "seed_slot": 0,
+      "runs_in": "the LOUDAR venv; imports nothing from the project but loudar_run"
+     },
+     "input": "the separated guitar over the excerpt with the DI section's lead-in (lead_in_s), once",
+     "lead_in_s": 0.25,
+     "samples": 492000,
+     "levelled": "as every DI is (`song_bank.measure`), stored in the built songs' DI form, so the board's render runs unchanged",
+     "checks": {
+      "finite": true,
+      "samples": 492000,
+      "active": 0.8,
+      "placement_ms": 2.0
+     },
+     "on_fail": "a carrier failing a check drops that candidate, reported with its numbers; a song with no passing candidate is left off the scope page and reported; only a code error stops the run (amendment 7)",
+     "song": "the excerpt, mono 48 kHz; the backing is the excerpt less the separated guitar, so the Song equals backing plus guitar exactly",
+     "candidate_clip": "the preset rendered through the carrier (fresh, primed, R1's tail rule), brought to the separated guitar's loudness, added to the backing"
+    },
+    "confounds": [
+     "the carrier is not the player's DI: by the score it searched 0.19 worse than the true DI (phase_scratch_loudar_outcome); it can favour the preset that best hides its errors",
+     "the backing keeps whatever guitar the separator missed and lacks whatever else it took; it is the same for every candidate",
+     "the Song has the record's room, effects and mastering; a dry candidate cannot",
+     "cards are the mono fold; the fold's loss is recorded per song",
+     "an entry that rebuilds a DI the carrier's way shares its errors (rebuilds_di); brd-model does not",
+     "on songs whose card uses X-LANCE, brd-model matched the same stem the card is levelled to; Moises cards remove this",
+     "X-LANCE's guitar is every guitar: where rhythm guitars sit under the lead, the carrier holds them too",
+     "the real cards have never been shown to carry a heard difference: a real row not known by ear cannot tell a weak entry from a weak card",
+     "brd-model's class is research's, which differs from the record's on two songs; a wrong class changes the answer and the amp pick, unmeasured",
+     "LOUDAR removes distortion, not the record's reverb or delay: every candidate inherits them through the carrier (minor for T3, both entries dry; central for T5)"
+    ],
+    "counts": {
+     "model_path_runs": 22,
+     "built_songs": 15,
+     "real_songs": 7,
+     "renders_per_run": 12,
+     "renders": {
+      "model_path": 264,
+      "built_clips": 30,
+      "real_clips": 28,
+      "total": 322
+     },
+     "mps_separations": {
+      "model_path": 29,
+      "excerpt_rule": 7,
+      "total": 36
+     },
+     "loudar_runs": {
+      "tonight": 14,
+      "more_if_moises_up_to": 7
+     },
+     "cards": {
+      "scope_up_to": 14,
+      "read_first_hearings_up_to": 19,
+      "repeats": 2
+     },
+     "headless_agent_runs": 0,
+     "rates": "measured: a model-path run 46 to 66 s (the exam's 41 runs); board renders 32 in about 30 s a shard; LOUDAR 59 s per 4.5-s clip, 116.8 s on the authors' 10.96-s clip"
+    },
+    "schemas": {
+     "model_plan": "board-model-plan-1",
+     "model_run": "board-model-run-1",
+     "excerpts": "board-excerpts-1",
+     "moises": "board-moises-1",
+     "moises_check": "board-moises-check-1",
+     "real_place": "board-real-place-1",
+     "real_v2": "board-real-1"
+    }
    }
   }
  ],

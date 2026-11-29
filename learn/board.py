@@ -6,7 +6,7 @@ Self-built songs (a stored unit's true DI through a known true preset, in a stor
 score; real songs get the ear only. Day one (T2) reads brd-ceil over brd-now on the self-built songs; `BRD_TABLE`
 codes the outcome. brd-ceil is a ceiling, never a product candidate: brd-now stays the current best in every cell.
 
-    $MAIN -m learn.board table        # BRD_TABLE and its guard (zero renders)
+    $MAIN -m learn.board table        # BRD_TABLE and its guard (zero renders); --model: T3's BRDM_TABLE
     $MAIN -m learn.board power        # section 1's power table, recomputed (numpy; zero renders)
     $MAIN -m learn.board verify       # board.json sealed, the manifest's hashes, the song counts (zero renders)
 
@@ -135,6 +135,91 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
              can't-judge mark: answered for the 85% rule), "j0": {name: J0} (built) | None,
              "j0_by_half": {"A": {...}, "B": {...}} (optional)}]
   `day1_outcome(cards, n_first)` -> {"code", "answered", "min_read", "rows", "report"}.
+
+# T3: brd-model, its read and the board's real half (ledger `phase_board_model`; U0 of the brd-model plan fixes this)
+
+The declaration is `model_declaration()`, held equal to the ledger by a test. Three units build on it in parallel,
+sharing no file: U1 `learn/board_model.py` (brd-model's runner); U2 `learn/board_real.py` (`excerpts`, `moises-check`,
+`final`), `learn/board_loudar.py` (new), `learn/board_build.py` (`stage-real`, `build-real`); U3 this file's render
+branch for real songs and `learn/board_page.py` (`scope --real`, `page`, `read`, `outcome` for `model-1`). None edits a
+file in `route_guard.PIN_FILES`, `scripts/model_preset.py` or `learn/product_path.py` (they are the entry), or the
+ledger except by a seal commit.
+
+## Names and keys
+- `MODEL = "brd-model"`, `READ_MODEL = "model-1"`, `MODEL_PAIR = (brd-model, brd-now)`, 2 letters.
+- Ledger (append-only, read from origin/board): `KEY_MODEL` phase_board_model (this declaration);
+  `KEY_ENTRY_MODEL` phase_board_entry_brd-model (presets_sha256, entry.json's `sha256`, `plan_sha256`: model/plan.json);
+  `KEY_REAL_EXCERPTS` phase_board_real_excerpts (excerpts.json's `sha256`, before the real scope page is built);
+  `KEY_SEAL_V2` phase_board_seal_v2 (`board_json_sha256`, `manifest_sha256`: `seal_key_of(2)`); `KEY_READ_MODEL`
+  phase_board_read_model-1 (key.json's `sha256`, before publishing); `KEY_READ_MODEL_OUT` (`code`, `read_sha256`).
+- Carriers: `CARRIER_XLANCE` "loudar-xlance", `CARRIER_MOISES` "loudar-moises" (`REAL_CARRIERS`). A real song's
+  `carrier` is None until built, else one of them, and equals its `seen_by.carrier_recipe` (`song_refusal`).
+- Schemas: `MODEL_SCHEMAS`.
+
+## U1: brd-model's runner (`learn/board_model.py`; `MODEL_RECIPE`)
+    model/plan.json     written once by `plan` (zero runs; MODEL_SCHEMAS["model_plan"]):
+        {"schema", "time", "commit": the run commit (40-hex), "main_commit": MODEL_MAIN_COMMIT, "plugin_version",
+         "files": {path: sha256} (MODEL_FILES and every module they import, equal to main's),
+         "model_data": {key: sha256} (keys `model_data_keys(pipeline_fix.SEEDS)`; files MODEL_DATA under
+                       `pipeline_fix.out_dir()`, each seed's best net as `product_path._adopted` finds it),
+         "songs": {tag: {"kind", "argv": [...], "cls", "cls_from": "class_answer" | "brd-now research run <id>",
+                         "span", "song_sha256" (real), "spec_effects": [] (`spec_effects`; any one refuses)}}}
+    model/<tag>/        one folder a song, one run: work/ (the stages' folder), model.xml (the preset), run.log,
+        run.json (MODEL_SCHEMAS["model_run"]; written last): {"tag", "argv", "exit", "seconds", "started", "ended",
+         "commit", "window": {"chosen_by", "start_s", "candidates"} (the script's window line; built: "given"),
+         "model_data": {key: sha256} read at the run's start}
+  argv (section 2): the main venv's python, scripts/model_preset.py, --song (entry_inputs' song), --cls (built:
+  class_answer; real: brd-now's sealed research run's result.gain_class), --work, --out; built `MODEL_BUILT_WINDOW`;
+  real `--part S E --part-from "the user"` (amendment 4, `MODEL_PART_FROM`); --version and the delay reader at their
+  defaults (`MODEL_VERSION`, none). `collect`: each model.xml read as a whole preset (`preset_from`), refused on a
+  missing song, a time effect on (`time_effects_on`), a second run folder or changed model data
+  (`model_data_refusal` of plan.json against every run.json); then `write_entry(MODEL, ..., "all", True,
+  with_pending(board))`; prints the three hashes for KEY_ENTRY_MODEL.
+
+## U2: the real half (`EXCERPT_RULE`, `MOISES_RULE`, `CARRIER_RULE`; nothing of it sealed until version 2)
+    real-v2/excerpts.json     written once by `excerpts` (MODEL_SCHEMAS["excerpts"]):
+        {"schema", "time", "rule": EXCERPT_RULE, "songs": {tag: {"span", "windows": int, "steady": int,
+         "active": int, "fallback": {"steady": bool, "active": bool}, "candidates": [{"id": "c1"|"c2",
+         "excerpt": [s, s + 10], "rank", "exposure_db", "steady_low_db", "activity": {"A", "B"}}]}}}
+    real-v2/<tag>/<cand>/ref.npy        the Song: the excerpt, mono 48 kHz, 10 s (the card's Song)
+    real-v2/<tag>/<cand>/<recipe>/      recipe CARRIER_XLANCE (always) or CARRIER_MOISES (a passing Moises song):
+        guitar_in.npy (the separated guitar with LEAD_IN_S before the excerpt: LOUDAR's input, CARRIER_SAMPLES),
+        stem.npy (the separated guitar over the excerpt), backing.npy (ref less stem: the Song is backing plus stem),
+        source.json ({file: sha256} of every file here and the song file's sha256), loudar.npy and loudar.json (the
+        run: setting, checkpoint and its sha256, seeds `loudar_run.seeds(LOUDAR_SEED_SLOT, j)`, seconds), then
+        `stage-real`'s carrier.npy (levelled by `song_bank.measure`, the DI form) and place.json.
+    real place.json (MODEL_SCHEMAS["real_place"]): {"schema", "tag", "kind": "real", "candidate", "excerpt", "recipe",
+        "guitar_lufs" (stem.npy's LUFS: a render is brought to it), "lead_in_s", "carrier": {"finite", "samples",
+        "activity": {"A", "B"}, "placement_ms", "why": `carrier_refusal` (None passes)}, "loudar": {...},
+        "moises": None | {"lag_ms", "gain_db", "corr"}, "mono_fold_loss_db", "files": {name: sha256}}
+      A carrier that fails `carrier_refusal` drops its candidate (reported with its numbers); a song with no passing
+      candidate is left off the scope page and reported; only a code error stops the run (amendment 7).
+    moises.json               the orchestrator writes it from the user's files (private; MODEL_SCHEMAS["moises"]):
+        {"schema", "songs": {tag: {"stem": {"path", "sha256"}, "backtrack": {"path", "sha256"}, "made_from": str}}}
+      `moises-check` -> real-v2/moises-check.json (MODEL_SCHEMAS["moises_check"]): per song the numbers
+      {"lag_ms", "gain_db", "corr"} and `moises_files_refusal` or `moises_numbers_refusal` (None passes; a miss uses
+      X-LANCE and is reported, never silent).
+    real-v2.json              `final --answers FILE` (board-real-1, the `add-songs` input): the kept songs' records with
+        the final excerpt, `carrier` and `seen_by.carrier_recipe` set to the recipe, plus {"chosen": {tag:
+        {"candidate", "recipe"}}, "left_out": {tag: why}}; a song takes its first Keep in rank order
+        (`REAL_SCOPE_ANSWERS`).
+    songs/<tag>/ (real, `build-real`, new files only): source.json (exists), ref.npy, stem.npy (`SONG_FILES["stem"]`),
+        backing.npy, carrier.npy, place.json: the kept candidate's files for its recipe.
+  `entry_inputs` still returns no carrier, stem or excerpt.
+
+## U3: real renders, the real scope page, model-1's read
+- `render`: a real song with songs/<tag>/carrier.npy is rendered (`render_preset` through the carrier, 2 renders),
+  brought to place.json's `guitar_lufs`, added to backing.npy, both clips written and level-checked (`level_check`
+  against ref.npy, and the guitar alone against stem.npy); its record holds no J0 and names the recipe. A real song
+  with no carrier is still skipped, and said.
+- `scope --real` and `scope-answers --real` (into scope-v2/): one card a candidate, the Song only, the title, part and
+  guitar on the card, the six answers `REAL_SCOPE_ANSWERS`, `REAL_SCOPE_RULE`.
+- `page --read model-1 --first brd-model --second brd-now`: refused unless `model_page_refusal(day one's code)` is None
+  (day one's read.json holds BRD-heard) and the board is version 2, sealed.
+- `read`: real cards carry `"recipe"` (the song's `seen_by.carrier_recipe`); `entry_outcome(cards, n_first, MODEL,
+  NOW, BRDM_TABLE)` -> {"code", "then", "best", ..., "rows" (+ "real_by_recipe"), "report", "state", "page2",
+  "d5_note"}; `outcome` prints the cell, the report, the page-2 trigger, the D5 note and `REAL_CONFOUNDS` beside the
+  real rows. The reads log's row carries the code: `current_best` takes the BRDM cell's best (`coded_cell`).
 """
 
 from __future__ import annotations
@@ -212,10 +297,13 @@ STATUSES = ("open", "spare", "dropped")
 LIVE = ("open", "spare")
 SCOPES = ("all", "built")
 CARRIER_TRUE = "true-di"               # a self-built song's carrier: its true DI
+CARRIER_XLANCE = "loudar-xlance"       # T3: a real song's carrier, LOUDAR on X-LANCE's stem of the excerpt
+CARRIER_MOISES = "loudar-moises"       # T3: a real song's carrier, LOUDAR on the user's Moises lead-guitar stem
+REAL_CARRIERS = (CARRIER_XLANCE, CARRIER_MOISES)
 MULTI_LEAD = (("eagles", "hotel california"),)   # the user, 2026-11-29: two lead guitars, kept distinct, never merged
 MERGED_GUITAR = re.compile(r"\b(and|both|all|plus|with)\b|[&+/,]", re.I)
 SONG_FILES = {"song": "song.wav", "source": "source.json", "ref": "ref.npy", "backing": "backing.npy",
-              "place": "place.json", "carrier": "carrier.npy"}
+              "place": "place.json", "carrier": "carrier.npy", "stem": "stem.npy"}
 TRUTH_FILES = {"preset": "preset.json", "preset_xml": "preset.xml", "di": "di.npy", "guitar": "guitar.npy"}
 SEALED_PARTS = ("board.json", "draw.json", "songs", "truth")   # what manifest.sha256 covers
 SCHEMAS = {"board": "board-1", "draw": "board-draw-1", "entry": "board-entry-1", "key": "board-key-1"}
@@ -623,6 +711,11 @@ def song_refusal(s):
                 "each lead is its own part, never merged")
     if g is not None and (not isinstance(g, str) or not g.strip() or MERGED_GUITAR.search(g)):
         return f"{t}: guitar {g!r} must name one player or lead"
+    c = s.get("carrier")
+    if c is not None and c not in REAL_CARRIERS:
+        return f"{t}: a real song's carrier is None (not built yet) or one of {REAL_CARRIERS}, not {c!r}"
+    if c is not None and s["seen_by"]["carrier_recipe"] != c:
+        return f"{t}: seen_by's carrier_recipe {s['seen_by']['carrier_recipe']!r} is not the carrier {c!r}"
     return None
 
 
@@ -1070,25 +1163,36 @@ def reachable():
     return [{"read": r, "reading": x} for r in (False, True) for x in READINGS]
 
 
+def matches(state, match):
+    """(Pure.) Does a state hit a cell's `match`? A match is a dict of keys, each value one value or a tuple of the
+    values it takes (any of them), or a tuple of such dicts (alternatives: any of them). Day one's cells are plain
+    dicts of single values, so their meaning is unchanged."""
+    if isinstance(match, (list, tuple)):
+        return any(matches(state, m) for m in match)
+    return all((state.get(k) in v) if isinstance(v, (list, tuple)) else state.get(k) == v for k, v in match.items())
+
+
 def cells_of(state, table=BRD_TABLE):
-    return [c["code"] for c in table if all(state.get(k) == v for k, v in c["match"].items())]
+    return [c["code"] for c in table if matches(state, c["match"])]
 
 
-def table_problems(table=BRD_TABLE):
-    """(Pure.) The guard: every reachable pair hits exactly one cell, every cell is reachable, the codes are unique, and
-    brd-now is the current best in every cell. -> [why]."""
+def table_problems(table=BRD_TABLE, bests=(NOW,), states=None):
+    """(Pure.) The guard: every reachable state hits exactly one cell, every cell is reachable, the codes are unique, and
+    every cell's current best is one of `bests`. The default is day one's: (page read?, reading) pairs, brd-now the
+    current best in every cell. T3 passes `MODEL_BESTS` and `model_states()`. -> [why]."""
     out = []
     codes = [c["code"] for c in table]
     if len(set(codes)) != len(codes):
         out.append("a code twice")
     hit = set()
-    for s in reachable():
+    for s in (reachable() if states is None else states):
         got = cells_of(s, table)
         if len(got) != 1:
             out.append(f"{s} hits {got or 'no cell'}")
         hit.update(got)
     out += [f"{c} is never reached" for c in codes if c not in hit]
-    out += [f"{c['code']}: the current best is {c.get('best')!r}, not {NOW}" for c in table if c.get("best") != NOW]
+    out += [f"{c['code']}: the current best is {c.get('best')!r}, not {' or '.join(bests)}" for c in table
+            if c.get("best") not in bests]
     return out
 
 
@@ -1181,6 +1285,512 @@ def not_heard_power(row, draws=POWER_DRAWS, seed=SIM_SEED):
     tie = row["ties"] / n
     share = min(max(hi, 0.5), 1.0 - tie / 2)
     return {"power_at_hi90": power(n, share, tie, draws, seed), "power_n": n, "power_tie": tie, "power_share": share}
+
+
+# --- T3: brd-model, its read and the board's real half (phase_board_model) ------------------------------------------------
+#
+# U0 of the brd-model plan: names, the entry's recipe, BRDM_TABLE and its guard, the general read outcome, the D5 note,
+# the page-2 trigger, and the real half's rules (excerpts, Moises, carriers) as constants. Nothing here runs, renders or
+# separates. The ledger's `phase_board_model` holds `model_declaration()` (a test holds them equal).
+
+MODEL = "brd-model"                    # T3: the existing settings model as it is, one preset a song
+READ_MODEL = "model-1"                 # its first read: brd-model over brd-now
+MODEL_PAIR = (MODEL, NOW)              # first over second
+MODEL_LETTERS = 2
+MODEL_BESTS = (MODEL, NOW)             # every BRDM cell's "current best after" is one of these
+MODEL_BOARD_VERSION = 2                # the read plays board version 2: the 12 open built songs and the kept real songs
+KEY_MODEL = "phase_board_model"                      # this declaration
+KEY_ENTRY_MODEL = ENTRY_KEY_PREFIX + MODEL           # presets_sha256, entry.json's and plan.json's sha256
+KEY_REAL_EXCERPTS = "phase_board_real_excerpts"      # excerpts.json's sha256, before the real scope page is built
+KEY_SEAL_V2 = seal_key_of(MODEL_BOARD_VERSION)       # board_json_sha256 and manifest_sha256 of version 2
+KEY_READ_MODEL = READ_KEY_PREFIX + READ_MODEL        # model-1's key.json sha256, before publishing
+KEY_READ_MODEL_OUT = KEY_READ_MODEL + "_outcome"     # the BRDM code and read.json's sha256
+MODEL_KEYS = (KEY_MODEL, KEY_ENTRY_MODEL, KEY_REAL_EXCERPTS, KEY_SEAL_V2, KEY_READ_MODEL, KEY_READ_MODEL_OUT)
+NO_REAL = "no real songs"              # the real row's state when no real song is on the page
+MODEL_SCHEMAS = {"model_plan": "board-model-plan-1", "model_run": "board-model-run-1", "excerpts": "board-excerpts-1",
+                 "moises": "board-moises-1", "moises_check": "board-moises-check-1", "real_place": "board-real-place-1",
+                 "real_v2": "board-real-1"}
+
+# --- the entry (plan section 2, review amendments 4 and 5) ---
+MODEL_MAIN_COMMIT = "621ebe6db8697fc07887d86e8dc6db14becdb8f9"   # origin/main at plugin 0.7.129
+MODEL_PLUGIN_VERSION = "0.7.129"
+MODEL_FILES = ("scripts/model_preset.py", "learn/product_path.py")   # the entry: never edited; they and every module
+#                                                                      they import equal MODEL_MAIN_COMMIT's at the run
+MODEL_VERSION = "stem"                 # the script's default --version (X-LANCE on the mono mix)
+MODEL_BUILT_WINDOW = ("--start", "0")  # a built song's file is exactly 10 s: the selector holds no window (2 s edges)
+MODEL_PART_FROM = "the user"           # amendment 4: a real song's span came from brd-now's prompt, as the exam's arm M
+MODEL_CLASS_FROM = {"built": "entry_inputs' class_answer (the class line a user gives)",
+                    "real": "brd-now's sealed research run's result.gain_class (brd-now's run/collect.json)"}
+MODEL_RECIPE = {
+    "script": "scripts/model_preset.py, the shipped script, one run a live song, from a frozen detached worktree at the "
+              "run commit; its model-path files and every module they import equal origin/main " + MODEL_MAIN_COMMIT,
+    "plugin_version": MODEL_PLUGIN_VERSION,
+    "files": list(MODEL_FILES),
+    "built": {"song": "entry_inputs' song", "cls": MODEL_CLASS_FROM["built"], "window": list(MODEL_BUILT_WINDOW),
+              "window_line": "chosen_by 'given' (the steadiness check is skipped)"},
+    "real": {"song": "entry_inputs' song, the user's file, its sha256 checked", "cls": MODEL_CLASS_FROM["real"],
+             "window": ["--part", "<span start>", "<span end>", "--part-from", MODEL_PART_FROM],
+             "window_line": "the script's own selector picks the window inside the span; the record keeps its "
+                            "chosen_by, start and candidates"},
+    "version": MODEL_VERSION, "delay_reader": False,
+    "effects": "the model path adds research's effects afterwards; research set none on any board song, so the runner "
+               "stops (for the orchestrator) if a research spec holds an effect (`spec_effects`) or a model preset has "
+               "a time effect on (`time_effects_on`); nothing is dropped silently",
+    "inputs": "entry_inputs only, plus brd-now's sealed research class; nothing under truth/, no carrier, no stem, no "
+              "excerpt",
+    "one_run": "one run a song; a stopped run resumes with the same command; a song that fails twice stops, for the "
+               "orchestrator; nothing is picked among runs",
+    "not_brd_model": "another separator version, the delay reader, a class other than research's, or a rerun under the "
+                     "same name",
+    "entry": {"scope": "all", "product_candidate": True, "rebuilds_di": None},
+}
+SPEC_EFFECT_MODULES = ("reverb", "delay", "tremolo")     # with the doubler and the amp's own spring reverb (`spec_effects`)
+
+
+def spec_effects(spec):
+    """(Pure.) The effect parameters a research spec ({"parameters": [{"module", "key", "value"}]}) holds: anything in
+    the reverb, delay or tremolo modules, the doubler, and an amp's own spring reverb (an amp module's Reverb or Dwell).
+    Any one, set on or off, stops brd-model's runner for the orchestrator. -> ["module/key"]."""
+    out = []
+    for p in (spec or {}).get("parameters") or []:
+        m, k = str(p.get("module") or ""), str(p.get("key") or "")
+        if m in SPEC_EFFECT_MODULES or k.lower().startswith("doubler") or \
+                (m.endswith("Amp") and k.lower().endswith(("reverb", "dwell"))):
+            out.append(f"{m}/{k}")
+    return out
+
+
+# The model's data, sealed with the entry (amendment 5): plan.json holds each file's sha256 (names relative to the
+# pipeline-fix data folder, `pipeline_fix.out_dir()`); collect refuses if any changed between the first run and the last.
+MODEL_DATA = {"adopted": "adopted-model.json", "s_table": "ls/s-table.json", "stock_dis": "a1/plan.json"}
+MODEL_NET = "net_{seed}"               # each seed's best net: runs/<base>-<seed>.json's models.best (`product_path._adopted`)
+
+
+def model_data_keys(seeds):
+    """(Pure.) plan.json's model_data keys: the three files and one best net a seed (`pipeline_fix.SEEDS`)."""
+    return sorted(MODEL_DATA) + [MODEL_NET.format(seed=s) for s in seeds]
+
+
+def model_data_refusal(planned, now, seeds):
+    """(Pure.) Why the model's data a run read differs from plan.json's, or None. planned, now: {key: sha256}."""
+    want = model_data_keys(seeds)
+    for name, d in (("plan.json", planned), ("the run", now)):
+        if not isinstance(d, dict) or sorted(d) != sorted(want):
+            return f"{name}'s model data is not {want}"
+        bad = [k for k, v in d.items() if not SHA.match(str(v))]
+        if bad:
+            return f"{name}'s model data has no sha256 for {bad}"
+    diff = sorted(k for k in want if planned[k] != now[k])
+    return f"the model's data changed between runs: {diff}" if diff else None
+
+
+# --- the real excerpts (plan section 3, amendment 7) ---
+EXCERPT_HOP_S = 0.5                    # candidates: the 10-s windows on a 0.5-s hop wholly inside the span
+EXCERPT_GAP_S = 5.0                    # the second candidate starts at least 5 s from the first, where the span allows
+EXCERPT_IDS = ("c1", "c2")             # rank 1, then the best window at least EXCERPT_GAP_S away
+EXCERPT_STEADY = {"db": 12.0, "block_s": 0.5}   # `product_path.steady_whole` (STEADY_DB, BLOCK_S), unchanged
+LEAD_IN_S = 0.25                       # the DI section's lead-in (`pretrain_set.TRIM_S`): the carrier's input is 10.25 s
+EXCERPT_RULE = {
+    "span": "the song's span, the record's, unchanged (a changed span is refused)",
+    "separate": "the span read as the mono mix (`pretrain_set.load_mono`) with the carrier's lead-in before it (clamped "
+                "at the file's start), separated once by X-LANCE gtr_mss as the product's selector does "
+                "(`direct_stems.stem_separator`, the MPS checked free)",
+    "hop_s": EXCERPT_HOP_S, "seconds": SONG_SECONDS,
+    "steady": "keep the windows where `product_path.steady_whole` passes (every 0.5 s of the stem within 12 dB of the "
+              "window); if none, all are kept and the record says so",
+    "steady_db": EXCERPT_STEADY["db"], "steady_block_s": EXCERPT_STEADY["block_s"],
+    "active": ACTIVE,
+    "activity": "then keep those whose stem is active at ACTIVE or more on both halves (`ear_vreal.activity`); if none, "
+                "the steady ones are kept and the record says so (amendment 7)",
+    "rank": "exposure, the stem's LUFS less the mix's (`song_aug.lufs`), highest first, the earliest on a tie",
+    "candidates": list(EXCERPT_IDS), "gap_s": EXCERPT_GAP_S,
+    "second": "the best-ranked window starting at least gap_s from the first, where the span allows one",
+    "renders": 0, "user_time": "none: the user hears every candidate once, on the real scope page",
+}
+
+# --- the real scope page (plan section 3) ---
+REAL_SCOPE_ANSWERS = (("keep", "Keep"), ("singing", "Drop: singing in it"), ("buried", "Drop: guitar buried"),
+                      ("part", "Drop: not this part, or another lead guitar"), ("dense", "Drop: too heavy or too dense"),
+                      ("unsure", "Not sure"))
+REAL_SCOPE_RULE = ("one card a candidate, the Song only, one tap each; the card shows the title, part and guitar; a song "
+                   "takes its first Keep in rank order; a song with no Keep stays out of version 2 and is reported")
+
+# --- the Moises rule (plan section 4, made exact by amendment 6) ---
+MOISES_PARTS = ("stem", "backtrack")   # both, or the song uses X-LANCE: no stem-only pass
+MOISES_SUFFIX = ".wav"
+MOISES_LAG_MS = 100.0
+MOISES_GAIN_DB = 1.0
+MOISES_MATCH_R = 0.999                 # `board_real.MATCH_R`, the exam's rule
+MOISES_RULE = {
+    "needs": "the lead-guitar stem and the backtrack, both WAV, made from the board's own file, listed in moises.json "
+             "(the orchestrator writes it from the user's files)",
+    "parts": list(MOISES_PARTS), "format": MOISES_SUFFIX,
+    "lag": "the cross-correlation peak of (stem + backtrack) against the excerpt within +-lag_ms",
+    "lag_ms": MOISES_LAG_MS,
+    "gain": "the least-squares gain of (stem + backtrack) onto the excerpt, within gain_db of unity",
+    "gain_db": MOISES_GAIN_DB,
+    "corr": "the correlation of (stem + backtrack), after the lag and gain, with the excerpt: match_r or more",
+    "match_r": MOISES_MATCH_R,
+    "guitar": "the stem with that lag and gain applied", "backing": "the excerpt less the guitar",
+    "else": "a song with no backtrack, an MP3 stem or any miss uses X-LANCE, reported with its numbers, never silently",
+    "stem_only_pass": False,
+    "one_way": "a song sealed with X-LANCE keeps it: sealed songs never change",
+}
+
+
+def moises_files_refusal(files):
+    """(Pure.) Why a song's moises.json record can't give its card (the song then uses X-LANCE, reported), or None:
+    both MOISES_PARTS, each with a path ending .wav and a sha256."""
+    for part in MOISES_PARTS:
+        f = (files or {}).get(part)
+        if not isinstance(f, dict) or not f.get("path"):
+            return f"no Moises {part}: X-LANCE (no stem-only pass)"
+        if not str(f["path"]).lower().endswith(MOISES_SUFFIX):
+            return f"the Moises {part} is not WAV: X-LANCE"
+        if not SHA.match(str(f.get("sha256") or "")):
+            return f"the Moises {part} has no sha256: X-LANCE"
+    return None
+
+
+def moises_numbers_refusal(numbers):
+    """(Pure.) Why (stem + backtrack) does not align with the excerpt, or None. numbers: {"lag_ms", "gain_db", "corr"}
+    (the found lag, the least-squares gain in dB, the correlation after both)."""
+    n = numbers or {}
+    vals = [n.get(k) for k in ("lag_ms", "gain_db", "corr")]
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in vals):
+        return f"the alignment numbers are not all finite ({vals}): X-LANCE"
+    lag, gain, r = vals
+    if abs(lag) > MOISES_LAG_MS:
+        return f"the lag {lag:+.1f} ms is outside +-{MOISES_LAG_MS:g} ms: X-LANCE"
+    if abs(gain) > MOISES_GAIN_DB:
+        return f"the gain {gain:+.2f} dB is not within {MOISES_GAIN_DB:g} dB of unity: X-LANCE"
+    if r < MOISES_MATCH_R:
+        return f"the correlation {r:.5f} is under {MOISES_MATCH_R}: X-LANCE"
+    return None
+
+
+# --- the carrier (plan section 4, amendment 7) ---
+LOUDAR_CHECKPOINT = "GuitarFx-175000.pt"   # `loudar_run.CHECKPOINT`, as released
+LOUDAR_SETTING = "released"
+LOUDAR_THREADS = 4
+LOUDAR_SEED_SLOT = 0                   # seeds `loudar_run.seeds(0, j)`, j the candidate's index in sorted order
+CARRIER_SR = 48000
+CARRIER_SAMPLES = int(round((LEAD_IN_S + SONG_SECONDS) * CARRIER_SR))   # 492,000: the built songs' DI form
+PLACEMENT_MS = 2.0                     # `scratch_loudar.PLACEMENT_MS`: the carrier's median whole-clip lag
+CARRIER_RULE = {
+    "recipes": list(REAL_CARRIERS),
+    "recipe": "per song: loudar-moises where its Moises files pass (MOISES_RULE), else loudar-xlance; recorded in "
+              "seen_by.carrier_recipe and the record's carrier; the real row is also reported by recipe",
+    "loudar": {"checkpoint": LOUDAR_CHECKPOINT, "setting": LOUDAR_SETTING, "device": "cpu", "threads": LOUDAR_THREADS,
+               "seed_slot": LOUDAR_SEED_SLOT, "runs_in": "the LOUDAR venv; imports nothing from the project but "
+                                                         "loudar_run"},
+    "input": "the separated guitar over the excerpt with the DI section's lead-in (lead_in_s), once",
+    "lead_in_s": LEAD_IN_S, "samples": CARRIER_SAMPLES,
+    "levelled": "as every DI is (`song_bank.measure`), stored in the built songs' DI form, so the board's render runs "
+                "unchanged",
+    "checks": {"finite": True, "samples": CARRIER_SAMPLES, "active": ACTIVE, "placement_ms": PLACEMENT_MS},
+    "on_fail": "a carrier failing a check drops that candidate, reported with its numbers; a song with no passing "
+               "candidate is left off the scope page and reported; only a code error stops the run (amendment 7)",
+    "song": "the excerpt, mono 48 kHz; the backing is the excerpt less the separated guitar, so the Song equals backing "
+            "plus guitar exactly",
+    "candidate_clip": "the preset rendered through the carrier (fresh, primed, R1's tail rule), brought to the separated "
+                      "guitar's loudness, added to the backing",
+}
+
+
+def carrier_refusal(rec):
+    """(Pure.) Why a stored carrier fails its checks, or None. rec: {"finite": bool, "samples": int, "activity":
+    {"A", "B"}, "placement_ms": float}. A failure drops the candidate (amendment 7); it never stops the night."""
+    r = rec or {}
+    if r.get("finite") is not True:
+        return "not finite"
+    if r.get("samples") != CARRIER_SAMPLES:
+        return f"{r.get('samples')} samples, not {CARRIER_SAMPLES}"
+    act = r.get("activity") or {}
+    low = [h for h in ("A", "B") if not (isinstance(act.get(h), (int, float)) and act[h] >= ACTIVE)]
+    if low:
+        return f"half {', '.join(low)} under {ACTIVE} active ({act})"
+    p = r.get("placement_ms")
+    if not (isinstance(p, (int, float)) and math.isfinite(p) and abs(p) <= PLACEMENT_MS):
+        return f"placed {p} ms off, outside +-{PLACEMENT_MS:g} ms"
+    return None
+
+
+# The real-song card's confounds, printed with every real-song read (plan section 4; the 10th is the review's note 3).
+REAL_CONFOUNDS = (
+    "the carrier is not the player's DI: by the score it searched 0.19 worse than the true DI "
+    "(phase_scratch_loudar_outcome); it can favour the preset that best hides its errors",
+    "the backing keeps whatever guitar the separator missed and lacks whatever else it took; it is the same for every "
+    "candidate",
+    "the Song has the record's room, effects and mastering; a dry candidate cannot",
+    "cards are the mono fold; the fold's loss is recorded per song",
+    "an entry that rebuilds a DI the carrier's way shares its errors (rebuilds_di); brd-model does not",
+    "on songs whose card uses X-LANCE, brd-model matched the same stem the card is levelled to; Moises cards remove this",
+    "X-LANCE's guitar is every guitar: where rhythm guitars sit under the lead, the carrier holds them too",
+    "the real cards have never been shown to carry a heard difference: a real row not known by ear cannot tell a weak "
+    "entry from a weak card",
+    "brd-model's class is research's, which differs from the record's on two songs; a wrong class changes the answer "
+    "and the amp pick, unmeasured",
+    "LOUDAR removes distortion, not the record's reverb or delay: every candidate inherits them through the carrier "
+    "(minor for T3, both entries dry; central for T5)",
+)
+
+# --- the read (plan section 5, review amendments 1 to 3) ---
+MODEL_CONTAMINATION = (
+    "the built half is brd-model's home ground: C3r-all, the adopted model, saw the DI of every built song with that "
+    "DI's own labels as the target; every built song's true preset is one of its training labels (on other units); "
+    "the built songs' backings come from the three lender sessions its pretraining used")
+EXAM_EAR_PRIOR = {"pair": "M over R", "share": 0.679, "lo90": 0.464, "hi90": 0.893, "above_tied_below": [6, 1, 3],
+                  "units": 10, "reading": "not known by ear: the page had no power here (its control was not heard)",
+                  "source": "the real-song exam's ear read, 2026-11-17 (ledger pipeline-fix phase_exam_ear)"}
+EXAM_SCORE_PRIOR = {"pair": "M - R", "mean": -0.019, "lo90": -0.126, "hi90": 0.088, "parts": 10, "bands": 7,
+                    "reading": "undecided by the score",
+                    "source": "the real-song exam, 2026-11-17 (ledger pipeline-fix phase_exam_outcome)"}
+PAGE2 = {"when": "the page is read, the built row is heard above and the real row (real songs on the page) is not "
+                 "known by ear",
+         "records": "real-path check to be re-planned",
+         "where": "computed on the rows in every read cell (BRDM-above or BRDM-unknown in practice); never a cell",
+         "source": "the board review's amendment 2, made row-based by T3's review amendment 2"}
+D5_SAYS = {
+    NO_REAL: "No real song was heard on this page: the case for the flip would rest on songs the model plays at home.",
+    NOT_KNOWN: "The real row alone is not known by ear: the case for the flip would rest on songs the model plays at "
+               "home.",
+    HEARD_ABOVE: "The real row is heard above brd-now on its own.",
+    HEARD_BELOW: "The real row is heard below brd-now on its own.",
+}
+D5_XLANCE_ONLY = ("The real row's 'heard above' is not carried by Moises cards: songs whose card uses X-LANCE, the stem "
+                  "brd-model read, carry it (confound 6). Flagged.")
+
+BRDM_TABLE = (
+    {"code": "BRDM-void", "match": {"read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": NOW},
+    {"code": "BRDM-above", "match": {"read": True, "reading": HEARD_ABOVE, "real": (HEARD_ABOVE, NOT_KNOWN, NO_REAL)},
+     "when": "brd-model heard above brd-now (the all row), the real row not heard below",
+     "then": ("brd-model becomes the current best; D5 goes to the user with the built and real rows apart and the D5 "
+              "note; T4 (brd-search) runs against brd-model"), "best": MODEL},
+    {"code": "BRDM-split", "match": ({"read": True, "reading": HEARD_ABOVE, "real": HEARD_BELOW},
+                                     {"read": True, "reading": HEARD_BELOW, "real": HEARD_ABOVE}),
+     "when": "the all row and the real row are heard in opposite directions (one above, one below)",
+     "then": ("the current best stays brd-now; the case goes to the user with both rows; D5 is neither offered nor "
+              "closed; T4 (brd-search) runs against brd-now"), "best": NOW},
+    {"code": "BRDM-unknown", "match": {"read": True, "reading": NOT_KNOWN},
+     "when": "brd-model over brd-now not known by ear (the all row)",
+     "then": ("report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the "
+              "score beside; the model path stays behind its flag; T4 (brd-search) runs against brd-now. Never "
+              "'failed'"), "best": NOW},
+    {"code": "BRDM-below", "match": {"read": True, "reading": HEARD_BELOW, "real": (HEARD_BELOW, NOT_KNOWN, NO_REAL)},
+     "when": "brd-model heard below brd-now (the all row), the real row not heard above",
+     "then": "the model path stays off; D5 is closed with the effect size; T4 (brd-search) runs against brd-now",
+     "best": NOW},
+)
+READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE}   # a read of this pair takes its cell's current best
+# What T3 does after day one's read, by day one's cell (plan section 5)
+T3_BY_DAY1 = {
+    "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
+    "BRD-void": "wait for day one to be finished",
+    "BRD-not-heard": "no read: brd-model's presets and scores stand; the board's change goes to the user first",
+    "BRD-inverted": "nothing proceeds; tonight's files are untouched and harmless",
+}
+
+
+def model_states():
+    """Every reachable (page read?, the all row's reading, the real row's reading or NO_REAL) state."""
+    return [{"read": r, "reading": x, "real": y} for r in (False, True) for x in READINGS
+            for y in READINGS + (NO_REAL,)]
+
+
+def model_table_problems(table=BRDM_TABLE):
+    """(Pure.) BRDM_TABLE's guard (amendment 1): `table_problems` over `model_states()`, the current bests
+    brd-model and brd-now."""
+    return table_problems(table, MODEL_BESTS, model_states())
+
+
+def table_code(state, table):
+    """The one cell a state hits (the guard proves there is exactly one)."""
+    got = cells_of(state, table)
+    if len(got) != 1:
+        raise SystemExit(f"{state} hits {got}")
+    return got[0]
+
+
+def coded_cell(first, second, code):
+    """(Pure.) The cell a read's code names in its pair's table (`READ_TABLES`), or None."""
+    t = READ_TABLES.get((first, second))
+    return next((c for c in t if c["code"] == code), None) if t and code else None
+
+
+def model_page_refusal(day1_code):
+    """(Pure.) Why page model-1 (and the version-2 seal and the real renders) may not go ahead, or None: day one's
+    read.json must hold BRD-heard."""
+    if day1_code == "BRD-heard":
+        return None
+    return f"day one read {day1_code!r}, not BRD-heard: {T3_BY_DAY1.get(day1_code, 'day one is not read yet')}"
+
+
+def recipe_rows(cards, first, second):
+    """(Pure apart from the interval helpers.) Beside, never deciding: the real songs by their card's carrier recipe
+    (each real card's "recipe"), one row a recipe, songs as the clusters."""
+    use = [c for c in cards if not c.get("repeat") and c.get("heard") and c["kind"] == "real"]
+    return {r: _row([c for c in use if (c.get("recipe") or "none recorded") == r], first, second, "tag")
+            for r in sorted({c.get("recipe") or "none recorded" for c in use})}
+
+
+def page2_trigger(rows, read):
+    """(Pure.) The board's page-2 trigger, on the rows (amendment 2): the page read, the built row heard above and the
+    real row (real songs on the page) not known by ear. -> {"trigger", "why", "records"}."""
+    b, r = (rows.get("built") or {}).get("reading"), (rows.get("real") or {}).get("reading")
+    if not read:
+        why = "the page is not read"
+    elif rows.get("real") is None:
+        why = "no real song on the page: there is no real row to check"
+    else:
+        why = f"built row {b or 'not on the page'}, real row {r}"
+    hit = bool(read) and b == HEARD_ABOVE and rows.get("real") is not None and r == NOT_KNOWN
+    return {"trigger": hit, "why": why, "records": PAGE2["records"] if hit else None}
+
+
+def two_group_power(n1, s1, t1, n2, s2, t2, draws=POWER_DRAWS, seed=SIM_SEED):
+    """The share of `draws` simulated reads of n1 + n2 songs, the first group preferring the first entry with chance
+    s1 (ties at rate t1), the second with s2 (t2), read "heard above" by the declared rule over all of them
+    (`ladder_ear.sim_prefs`, `sim_read`, as `power`). numpy."""
+    import numpy as np
+
+    from learn import ladder_ear as LE
+
+    rng = np.random.default_rng(seed)
+    parts = [LE.sim_prefs(rng, draws, n, s, t) for n, s, t in ((n1, s1, t1), (n2, s2, t2)) if n]
+    return float(LE.sim_read(np.concatenate(parts, 1))["above"].mean())
+
+
+def _fit(share, tie):
+    return min(max(share, tie / 2), 1.0 - tie / 2)
+
+
+def home_ground_chance(built, real, draws=POWER_DRAWS, seed=SIM_SEED):
+    """The D5 note's number (amendment 3): the simulated chance that the all row reads "heard above" from the home
+    ground alone, with the built share at its observed value (and tie rate) and the real share at 0.5 (at the real
+    row's tie rate), on the page's own song counts. draws 0: not simulated."""
+    nb = (built or {}).get("cards") or 0
+    nr = (real or {}).get("cards") or 0
+    out = {"chance": None, "n_built": nb, "n_real": nr, "real_share": 0.5, "draws": draws, "seed": seed}
+    if not nb or (built or {}).get("share") is None:
+        return {**out, "note": "no built song heard"}
+    tb, tr = built["ties"] / nb, (real["ties"] / nr if nr else 0.0)
+    sb = _fit(built["share"], tb)
+    out.update({"built_share": sb, "built_tie": tb, "real_tie": tr})
+    if not draws:
+        return {**out, "note": "not simulated (draws 0)"}
+    if nb + nr < 3:
+        return {**out, "note": "under 3 songs"}
+    return {**out, "chance": two_group_power(nb, sb, tb, nr, 0.5, tr, draws, seed)}
+
+
+def _brief(r):
+    return None if r is None else {k: r.get(k) for k in ("cards", "share", "lo90", "hi90", "reading", "above", "ties",
+                                                         "below")}
+
+
+def d5_note(rows, sim_draws=POWER_DRAWS, seed=SIM_SEED):
+    """(Pure apart from the simulation.) The D5 note, in the report of every BRDM cell, descriptive, changing no cell
+    (amendment 3): the contamination; the built and real rows' shares and intervals; the real row by recipe; the
+    simulated chance of a false "heard above" from the home ground alone; the exam's ear prior (and the score's)."""
+    built, real = rows.get("built"), rows.get("real")
+    case = real["reading"] if real else NO_REAL
+    byr = rows.get("real_by_recipe") or {}
+    xl_only = case == HEARD_ABOVE and (byr.get(CARRIER_MOISES) or {}).get("reading") != HEARD_ABOVE
+    says = D5_SAYS[case] + (" " + D5_XLANCE_ONLY if xl_only else "")
+    return {"contamination": MODEL_CONTAMINATION, "real_on_page": real is not None, "real_case": case, "says": says,
+            "built": _brief(built), "real": _brief(real), "real_by_recipe": {k: _brief(v) for k, v in byr.items()},
+            "home_ground": home_ground_chance(built, real, sim_draws, seed), "xlance_only": xl_only,
+            "exam_ear_prior": EXAM_EAR_PRIOR, "exam_score_prior": EXAM_SCORE_PRIOR, "changes_no_cell": True}
+
+
+def entry_outcome(cards, n_first, first, second, table, sim_draws=POWER_DRAWS):
+    """(Pure apart from the simulations, numpy, which run only where they report.) Any later read of `first` over
+    `second` coded by `table`: day one's body made general (`day1_outcome` and `BRD_TABLE` unchanged). The state is
+    (page read?, the all row's reading, the real row's reading or NO_REAL); a table's cells match on their keys only, so
+    `BRD_TABLE` reads here exactly as in `day1_outcome`. Beside the rows: the real songs by carrier recipe, the page-2
+    trigger (every read cell), the power at the interval's upper end where the all row is not known by ear, and for a
+    BRDM table the D5 note. sim_draws 0 skips every simulation (reported so)."""
+    got, need = answered(cards), min_read(n_first)
+    rows = read_rows(cards, first, second)
+    rows["real_by_recipe"] = recipe_rows(cards, first, second)
+    row, real = rows["all"], rows["real"]
+    state = {"read": got >= need, "reading": row["reading"] if row else NOT_KNOWN,
+             "real": real["reading"] if real else NO_REAL}
+    code = table_code(state, table)
+    cell = next(c for c in table if c["code"] == code)
+    report = {k: (row or {}).get(k) for k in ("share", "lo90", "hi90", "closeness_gap", "j0_mean")}
+    if state["read"] and state["reading"] == NOT_KNOWN:
+        report.update(not_heard_power(row, draws=sim_draws) if sim_draws else
+                      {"power_at_hi90": None, "power_n": (row or {}).get("cards") or 0, "power_tie": None,
+                       "power_note": "not simulated (sim_draws 0)"})
+    out = {"code": code, "then": cell["then"], "best": cell["best"], "answered": got, "min_read": need,
+           "first_hearings": n_first, "cant_judge": cant_judge(cards), "unanswered": unanswered(cards), "rows": rows,
+           "report": report, "state": state, "page2": page2_trigger(rows, state["read"])}
+    if all(c["code"].startswith("BRDM-") for c in table):
+        out["d5_note"] = d5_note(rows, sim_draws)
+    return out
+
+
+MODEL_SONGS = {
+    "entry": "every live song of board version 1 and the pending real songs (`with_pending`): 15 built (12 open, 3 "
+             "spares) and 7 real, frozen in the ledger before any board render",
+    "read": "one page over every open song of board version 2 both entries cover: the 12 open built songs and the real "
+            "songs the user keeps, each once, and 2 repeats (one clean, one crunch); 2 letters, blind",
+    "deciding_row": "all",
+    "beside": ["built", "real", "clean", "crunch", "real_by_artist", "real_by_recipe", "by_lender_session", "half_A",
+               "half_B", "the repeats", "the listening device", "the score on built songs (half B held; the model "
+               "reads half A)"],
+    "no_real": "if no real song survives the real scope page, the page runs on the 12 built songs with the same table "
+               "and the D5 note says no real song was heard",
+    "downloads": "not in T3's read: they join later as version 3, their first read reported apart",
+}
+MODEL_COUNTS = {
+    "model_path_runs": 22, "built_songs": 15, "real_songs": 7, "renders_per_run": 12,
+    "renders": {"model_path": 264, "built_clips": 30, "real_clips": 28, "total": 322},
+    "mps_separations": {"model_path": 29, "excerpt_rule": 7, "total": 36},
+    "loudar_runs": {"tonight": 14, "more_if_moises_up_to": 7},
+    "cards": {"scope_up_to": 14, "read_first_hearings_up_to": 19, "repeats": REPEATS},
+    "headless_agent_runs": 0,
+    "rates": "measured: a model-path run 46 to 66 s (the exam's 41 runs); board renders 32 in about 30 s a shard; "
+             "LOUDAR 59 s per 4.5-s clip, 116.8 s on the authors' 10.96-s clip",
+}
+
+
+def model_declaration():
+    """`phase_board_model`'s code-built part (the ledger holds it; a test holds them equal)."""
+    d = {"keys": {"this": KEY_MODEL, "declared_for_later": list(MODEL_KEYS[1:]), "read_from": BOARD_REF},
+         "names": {"entry": MODEL, "read": READ_MODEL, "pair": list(MODEL_PAIR), "letters": MODEL_LETTERS,
+                   "board_version": MODEL_BOARD_VERSION, "no_real": NO_REAL, "carriers": list(REAL_CARRIERS)},
+         "entry": MODEL_RECIPE, "model_data": {"files": MODEL_DATA, "nets": MODEL_NET,
+                                               "rule": "plan.json holds each file's sha256 and is hashed into "
+                                                       f"{KEY_ENTRY_MODEL}; collect refuses if any changed between "
+                                                       "the first run and the last"},
+         "songs": MODEL_SONGS,
+         "table": {"order": [c["code"] for c in BRDM_TABLE],
+                   "cells": {c["code"]: {"match": c["match"], "when": c["when"], "then": c["then"], "best": c["best"]}
+                             for c in BRDM_TABLE},
+                   "bests": list(MODEL_BESTS),
+                   "guard": "model_table_problems: every reachable (page read?, the all row's reading, the real row's "
+                            "reading or 'no real songs') state hits exactly one cell, every cell is reached, codes "
+                            "unique, every current best brd-model or brd-now; tested, and tested to fail on a removed "
+                            "cell or a doubled code"},
+         "page2": PAGE2, "d5_note": {"contamination": MODEL_CONTAMINATION, "exam_ear_prior": EXAM_EAR_PRIOR,
+                                     "exam_score_prior": EXAM_SCORE_PRIOR, "says": D5_SAYS,
+                                     "xlance_only": D5_XLANCE_ONLY,
+                                     "home_ground": "the simulated chance that the all row reads heard above with the "
+                                                    "real share at 0.5 and the built share at its observed value "
+                                                    "(two groups, the page's own counts and tie rates, seed "
+                                                    f"{SIM_SEED}, {POWER_DRAWS} draws)",
+                                     "changes_no_cell": True},
+         "after_day1": T3_BY_DAY1,
+         "excerpts": EXCERPT_RULE, "real_scope": {"answers": [list(a) for a in REAL_SCOPE_ANSWERS],
+                                                  "rule": REAL_SCOPE_RULE},
+         "moises": MOISES_RULE, "carrier": CARRIER_RULE, "confounds": list(REAL_CONFOUNDS),
+         "counts": MODEL_COUNTS, "schemas": MODEL_SCHEMAS}
+    return json.loads(json.dumps(d))
 
 
 # --- leaks and the reads log ---------------------------------------------------------------------------------------------
@@ -1928,10 +2538,16 @@ def cmd_score(args):
 
 def current_best(reads, candidates, start=NOW):
     """(Pure.) The current best after the reads in order: an entry heard above the current best (and a product
-    candidate) takes its place; anything else leaves it."""
+    candidate) takes its place; anything else leaves it. A read whose pair has a coded table (`READ_TABLES`: brd-model
+    over brd-now, `BRDM_TABLE`) takes its cell's "current best after" instead, so `BRDM-split` (the "all" row heard
+    above, the real row heard below) leaves brd-now."""
     best = start
     for r in reads:
         if r.get("event") != "read" or r.get("second") != best or r.get("first") not in candidates:
+            continue
+        cell = coded_cell(r.get("first"), r.get("second"), r.get("code"))
+        if cell is not None:
+            best = cell["best"]
             continue
         if ((r.get("rows") or {}).get("reading") or r.get("reading")) == HEARD_ABOVE:
             best = r["first"]
@@ -2109,10 +2725,11 @@ def cmd_add_songs(args):
           f"board_json_sha256 {file_sha(board_json(root))}, manifest_sha256 {msha}")
 
 
-def cmd_table(_args):
-    for c in BRD_TABLE:
+def cmd_table(args):
+    table = BRDM_TABLE if getattr(args, "model", False) else BRD_TABLE
+    for c in table:
         print(f"{c['code']:14s} {c['when']}\n{'':14s} -> {c['then']} (current best: {c['best']})")
-    bad = table_problems()
+    bad = model_table_problems() if table is BRDM_TABLE else table_problems()
     print("guard:", "passes" if not bad else bad)
     if bad:
         raise SystemExit(1)
@@ -2138,7 +2755,9 @@ def cmd_verify(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("table").set_defaults(fn=cmd_table)
+    p = sub.add_parser("table")
+    p.add_argument("--model", action="store_true", help="BRDM_TABLE (T3) and its guard, in place of day one's")
+    p.set_defaults(fn=cmd_table)
     p = sub.add_parser("power")
     p.add_argument("--draws", type=int, default=POWER_DRAWS)
     p.set_defaults(fn=cmd_power)

@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-11-29.
+lives in the linked documents. Last updated 2026-11-30.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -18,6 +18,9 @@ lives in the linked documents. Last updated 2026-11-29.
   - **brd-ceil**, the true-DI search preset, on self-built songs only: a ceiling, never a product candidate.
   - Next: brd-model (the settings model as it is, T3), brd-search (song-direct search over every setting, T4),
     brd-fx (effects from the song, on the best entry, T5).
+  - **T3, brd-model, declared 2026-11-30** ([plan section](board-plan.md#t3-brd-model-on-the-board-declared-2026-11-30);
+    ledger `phase_board_model`, `BRDM_TABLE`): read once against brd-now on board version 2 (built and real songs).
+    Not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

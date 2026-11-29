@@ -55,6 +55,12 @@ was declared, what was measured, and the research behind it.
   brd-ceil (the true-DI search preset, a ceiling) over brd-now (today's product output, the current best) on the
   self-built songs; `BRD_TABLE` (`BRD-void`, `BRD-inverted`, `BRD-not-heard`, `BRD-heard`) decides, brd-now the
   current best in every cell. The power table is recomputed in tested code. Not run.
+  **T3, brd-model** (declared 2026-11-30, its own section of the same plan; ledger `phase_board_model`, then
+  `phase_board_entry_brd-model`, `_real_excerpts`, `_seal_v2`, `_read_model-1`, `_read_model-1_outcome`): the existing
+  settings model as it is, one preset a song, read once (`model-1`) against brd-now on board version 2 (the 12 built
+  songs and the kept real songs, with re-chosen excerpts and LOUDAR carriers, `loudar-moises` or `loudar-xlance`);
+  `BRDM_TABLE` (`BRDM-void`, `-above`, `-split`, `-unknown`, `-below`) on the "all" and real rows together, the
+  page-2 trigger on the rows and the D5 note with numbers. Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

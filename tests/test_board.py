@@ -974,3 +974,318 @@ def test_require_board_seal_wants_both_hashes_on_the_branch(tmp_path):
     B.manifest_path(root).unlink()
     with pytest.raises(SystemExit, match="not sealed"):
         B.require_board_seal(root, entry=good)
+
+
+# --- T3: brd-model, BRDM_TABLE, the read's outcome, the D5 note and the real half's rules (phase_board_model) -------------
+
+def _mcard(i, first_rank, second_rank, kind="built", cls="clean", recipe=None, repeat=False):
+    """A made-up card of brd-model over brd-now (letters alternate)."""
+    a, b = B.MODEL_PAIR
+    item = {"letters": {"A": [a], "B": [b]} if i % 2 else {"A": [b], "B": [a]}}
+    heard = None if first_rank is None else {a: {"rank": first_rank, "close": 2}, b: {"rank": second_rank, "close": 1}}
+    c = {"tag": B.tag(f"made-up-model-song-{i}"), "kind": kind, "cls": cls, "repeat": repeat, "item": item,
+         "heard": heard, "j0": {a: 0.8, b: 1.0} if kind == "built" else None}
+    if kind == "real":
+        c.update(artist=f"made-up-artist-{i % 3}", recipe=recipe or B.CARRIER_XLANCE)
+    return c
+
+
+def _mcards(built=(), real=()):
+    """built, real: sequences of 'above', 'below', 'tie' (or None: unanswered), one card each."""
+    ranks = {"above": (1, 2), "below": (2, 1), "tie": (1, 1), None: (None, None)}
+    out = [_mcard(i, *ranks[x], kind="built", cls="clean" if i % 2 else "crunch") for i, x in enumerate(built)]
+    out += [_mcard(100 + i, *ranks[x], kind="real", cls="crunch") for i, x in enumerate(real)]
+    return out
+
+
+def _mout(built, real, draws=0):
+    return B.entry_outcome(_mcards(built, real), len(built) + len(real), *B.MODEL_PAIR, B.BRDM_TABLE, sim_draws=draws)
+
+
+def test_t3_names_keys_and_carriers_are_the_declared_ones():
+    assert (B.MODEL, B.READ_MODEL, B.MODEL_PAIR, B.MODEL_LETTERS) == ("brd-model", "model-1", ("brd-model", "brd-now"), 2)
+    assert B.MODEL_KEYS == ("phase_board_model", "phase_board_entry_brd-model", "phase_board_real_excerpts",
+                            "phase_board_seal_v2", "phase_board_read_model-1", "phase_board_read_model-1_outcome")
+    assert B.KEY_ENTRY_MODEL == B.entry_key(B.MODEL) and B.KEY_SEAL_V2 == B.seal_key_of(2)
+    assert not set(B.MODEL_KEYS) & set(B.KEYS)
+    assert B.REAL_CARRIERS == ("loudar-xlance", "loudar-moises") and B.CARRIER_TRUE not in B.REAL_CARRIERS
+    assert B.SONG_FILES["stem"] == "stem.npy" and B.MODEL_BESTS == (B.MODEL, B.NOW)
+    assert B.ENTRY_RE.match(B.MODEL) and B.READ_RE.match(B.READ_MODEL)
+
+
+def test_brdm_guard_passes_and_each_state_hits_its_cell():
+    assert B.model_table_problems() == []
+    assert [c["code"] for c in B.BRDM_TABLE] == ["BRDM-void", "BRDM-above", "BRDM-split", "BRDM-unknown", "BRDM-below"]
+    assert {c["code"]: c["best"] for c in B.BRDM_TABLE} == {
+        "BRDM-void": B.NOW, "BRDM-above": B.MODEL, "BRDM-split": B.NOW, "BRDM-unknown": B.NOW, "BRDM-below": B.NOW}
+    A, D, N, Z = B.HEARD_ABOVE, B.HEARD_BELOW, B.NOT_KNOWN, B.NO_REAL
+    want = {(A, A): "BRDM-above", (A, N): "BRDM-above", (A, Z): "BRDM-above", (A, D): "BRDM-split",
+            (D, A): "BRDM-split", (D, D): "BRDM-below", (D, N): "BRDM-below", (D, Z): "BRDM-below",
+            (N, A): "BRDM-unknown", (N, D): "BRDM-unknown", (N, N): "BRDM-unknown", (N, Z): "BRDM-unknown"}
+    assert len(B.model_states()) == 24
+    for s in B.model_states():
+        got = B.table_code(s, B.BRDM_TABLE)
+        assert got == ("BRDM-void" if not s["read"] else want[(s["reading"], s["real"])]), s
+    assert "Never 'failed'" in next(c for c in B.BRDM_TABLE if c["code"] == "BRDM-unknown")["then"]
+    split = next(c for c in B.BRDM_TABLE if c["code"] == "BRDM-split")["then"]
+    assert "neither offered nor closed" in split and "the user" in split
+
+
+@pytest.mark.parametrize("drop", range(5))
+def test_brdm_guard_fails_on_a_removed_cell(drop):
+    t = tuple(c for i, c in enumerate(B.BRDM_TABLE) if i != drop)
+    assert any("no cell" in w for w in B.model_table_problems(t))
+
+
+def test_brdm_guard_fails_on_a_doubled_code_an_overlap_or_another_best():
+    twice = B.BRDM_TABLE[:4] + (dict(B.BRDM_TABLE[4], code="BRDM-unknown"),)
+    assert "a code twice" in B.model_table_problems(twice)
+    over = B.BRDM_TABLE + ({"code": "BRDM-extra", "match": {"read": True, "real": B.NO_REAL}, "best": B.NOW},)
+    assert any("hits" in w for w in B.model_table_problems(over))
+    other = tuple(dict(c, best=B.CEIL) if c["code"] == "BRDM-above" else c for c in B.BRDM_TABLE)
+    assert any("current best" in w for w in B.model_table_problems(other))
+    assert any("brd-model" in w and "not brd-now" in w for w in B.table_problems(B.BRDM_TABLE, states=B.model_states()))
+    assert B.table_problems() == [] and B.table_problems(B.BRD_TABLE) == []          # day one's default unchanged
+
+
+def test_matches_takes_alternatives_and_any_of_and_day_ones_plain_cells():
+    assert B.matches({"read": True, "reading": "x"}, {"read": True})
+    assert not B.matches({"read": True}, {"read": True, "reading": "x"})
+    assert B.matches({"a": 2}, {"a": (1, 2)}) and not B.matches({"a": 3}, {"a": (1, 2)})
+    assert B.matches({"a": 1, "b": 2}, ({"a": 0}, {"b": 2})) and not B.matches({"a": 1}, ({"a": 0}, {"b": 2}))
+
+
+def test_current_best_follows_each_brdm_cells_best():
+    for c in B.BRDM_TABLE:
+        rows = {"reading": B.HEARD_ABOVE if c["code"] in ("BRDM-above", "BRDM-split") else B.NOT_KNOWN}
+        r = {"event": "read", "read": B.READ_MODEL, "first": B.MODEL, "second": B.NOW, "code": c["code"], "rows": rows}
+        assert B.current_best([r], {B.NOW, B.MODEL}) == c["best"], c["code"]
+        assert B.coded_cell(B.MODEL, B.NOW, c["code"]) == c
+    assert B.coded_cell(B.MODEL, B.NOW, "BRD-heard") is None and B.coded_cell("brd-made-up", B.NOW, "BRDM-above") is None
+    split = {"event": "read", "first": B.MODEL, "second": B.NOW, "code": "BRDM-split",
+             "rows": {"reading": B.HEARD_ABOVE, "share": 0.7, "lo90": 0.55, "hi90": 0.85, "cards": 16}}
+    ents = [{"name": B.NOW, "about": "today's product output", "date": "2026-11-29", "product_candidate": True},
+            {"name": B.MODEL, "about": "the model", "date": "2026-11-30", "product_candidate": True}]
+    lines = B.board_table(ents, [split]).splitlines()
+    assert lines[2].startswith("| brd-now |") and "the current best" in lines[2] and "BRDM-split" in lines[3]
+
+
+def test_entry_outcome_on_brd_table_reads_as_day_one():
+    sets = [[_card(i, 1, 2) for i in range(12)], [_card(i, 2, 1) for i in range(12)],
+            [_card(i, 1, 2) for i in range(10)] + [_card(i, None, None) for i in range(10, 12)],
+            [dict(_card(i, None, None), cant_judge=True) if i > 9 else _card(i, 1, 2) for i in range(12)]]
+    for cards in sets:
+        d = B.day1_outcome(cards, 12)
+        e = B.entry_outcome(cards, 12, *B.DAY1_PAIR, B.BRD_TABLE)
+        for k in ("code", "then", "best", "answered", "min_read", "first_hearings", "cant_judge", "unanswered", "report"):
+            assert e[k] == d[k], k
+        assert {k: v for k, v in e["rows"].items() if k != "real_by_recipe"} == d["rows"]
+        assert "d5_note" not in e and e["page2"]["trigger"] is False
+
+
+def test_entry_outcome_reaches_every_brdm_cell():
+    assert _mout(["above"] * 12, ["above"] * 4)["code"] == "BRDM-above"
+    up = _mout(["above"] * 12, [])
+    assert up["code"] == "BRDM-above" and up["state"]["real"] == B.NO_REAL and up["best"] == B.MODEL
+    sp = _mout(["above"] * 12, ["below"] * 4)
+    assert sp["code"] == "BRDM-split" and sp["rows"]["all"]["reading"] == B.HEARD_ABOVE and sp["best"] == B.NOW
+    assert _mout(["below"] * 12, ["above"] * 4)["code"] == "BRDM-split"
+    assert _mout(["below"] * 12, ["below"] * 7)["code"] == "BRDM-below"
+    un = _mout(["above", "below"] * 6, ["tie"] * 7)
+    assert un["code"] == "BRDM-unknown" and un["report"]["power_at_hi90"] is None
+    assert "not simulated" in un["report"]["power_note"]
+    void = _mout(["above"] * 10 + [None] * 2, [None] * 7)
+    assert void["code"] == "BRDM-void" and void["page2"]["why"] == "the page is not read"
+    assert all("d5_note" in x for x in (up, sp, un, void))
+
+
+def test_brdm_unknown_reports_the_power_at_the_upper_end():
+    pytest.importorskip("numpy")
+    un = _mout(["above", "below"] * 6, ["tie"] * 7, draws=20000)
+    assert un["code"] == "BRDM-unknown" and 0.0 <= un["report"]["power_at_hi90"] <= 1.0 and un["report"]["power_n"] == 19
+    assert 0.0 <= un["d5_note"]["home_ground"]["chance"] <= 1.0
+
+
+def test_the_page2_trigger_is_row_based_in_every_read_cell():
+    a = _mout(["above"] * 12, ["above", "above", "below", "below"])
+    assert a["code"] == "BRDM-above" and a["rows"]["real"]["reading"] == B.NOT_KNOWN
+    assert a["page2"]["trigger"] and a["page2"]["records"] == "real-path check to be re-planned"
+    u = _mout(["above"] * 4, ["above"] * 3 + ["below"] * 5)
+    assert u["code"] == "BRDM-unknown" and u["rows"]["built"]["reading"] == B.HEARD_ABOVE and u["page2"]["trigger"]
+    assert not _mout(["above"] * 12, ["above"] * 4)["page2"]["trigger"]              # the real row heard too
+    none = _mout(["above"] * 12, [])
+    assert not none["page2"]["trigger"] and "no real song" in none["page2"]["why"]
+    assert not B.page2_trigger(a["rows"], False)["trigger"]
+
+
+def test_the_d5_note_covers_each_real_case_with_numbers():
+    def n(built, real):
+        return B.d5_note(_mout(built, real)["rows"], sim_draws=0)
+
+    none = n(["above"] * 12, [])
+    assert none["real_case"] == B.NO_REAL and not none["real_on_page"] and none["real"] is None
+    assert "No real song" in none["says"] and "at home" in none["says"]
+    unk = n(["above"] * 12, ["above", "above", "below", "below"])
+    assert unk["real_case"] == B.NOT_KNOWN and "at home" in unk["says"] and unk["real"]["share"] == 0.5
+    up = n(["above"] * 12, ["above"] * 4)
+    assert up["real_case"] == B.HEARD_ABOVE and "heard above" in up["says"] and up["xlance_only"]
+    assert "confound 6" in up["says"] and set(up["real_by_recipe"]) == {B.CARRIER_XLANCE}
+    down = n(["above"] * 12, ["below"] * 4)
+    assert down["real_case"] == B.HEARD_BELOW and "heard below" in down["says"] and not down["xlance_only"]
+    for d in (none, unk, up, down):
+        assert d["contamination"] == B.MODEL_CONTAMINATION and "home ground" in d["contamination"]
+        ear = d["exam_ear_prior"]
+        assert (ear["share"], ear["lo90"], ear["hi90"]) == (0.679, 0.464, 0.893)
+        assert d["changes_no_cell"] is True and d["built"]["share"] == 1.0 and d["built"]["cards"] == 12
+        assert d["home_ground"]["chance"] is None and d["home_ground"]["real_share"] == 0.5
+    cards = _mcards(["above"] * 12, []) + [_mcard(200 + i, 1, 2, kind="real", recipe=B.CARRIER_MOISES) for i in range(4)]
+    rows = B.entry_outcome(cards, 16, *B.MODEL_PAIR, B.BRDM_TABLE, sim_draws=0)["rows"]
+    assert rows["real_by_recipe"][B.CARRIER_MOISES]["reading"] == B.HEARD_ABOVE
+    assert not B.d5_note(rows, sim_draws=0)["xlance_only"]
+
+
+def test_the_home_ground_chance_is_the_reviews_simulation():
+    pytest.importorskip("numpy")
+    assert abs(B.two_group_power(12, 0.8, 0.0, 7, 0.5, 0.0, 20000) - 0.43) <= 0.02     # the review: 43%
+    assert B.two_group_power(12, 0.8, 0.0, 0, 0.5, 0.0, 20000) == B.power(12, 0.8, 0.0, 20000)
+    h = B.home_ground_chance({"cards": 12, "share": 0.75, "ties": 2}, {"cards": 7, "share": 0.5, "ties": 1}, 20000)
+    assert h["n_built"] == 12 and h["n_real"] == 7 and h["built_tie"] == pytest.approx(2 / 12)
+    assert h["real_tie"] == pytest.approx(1 / 7) and h["seed"] == B.SIM_SEED and 0.0 < h["chance"] < 1.0
+
+
+def test_t3_after_day_one_and_the_page_refusal():
+    assert set(B.T3_BY_DAY1) == {c["code"] for c in B.BRD_TABLE}
+    assert B.model_page_refusal("BRD-heard") is None
+    for code in ("BRD-void", "BRD-not-heard", "BRD-inverted", None):
+        assert "not BRD-heard" in B.model_page_refusal(code)
+
+
+def test_spec_effects_name_every_effect_a_research_spec_holds():
+    spec = {"parameters": [{"module": "sw50rAmp", "key": "sw50rMid", "value": 55},
+                           {"module": "drive2", "key": "drive2Gain", "value": 45},
+                           {"module": "sw50rEQ", "key": "sw50rEQBand4", "value": 1.5}]}
+    assert B.spec_effects(spec) == [] and B.spec_effects(None) == [] and B.spec_effects({}) == []
+    fx = {"parameters": [{"module": "reverb", "key": "reverbMix", "value": 0.2},
+                         {"module": "delay", "key": "delayActive", "value": False},
+                         {"module": "tremolo", "key": "tremoloRate", "value": 1},
+                         {"module": "parameters", "key": "doublerActive", "value": True},
+                         {"module": "pr12Amp", "key": "pr12Reverb", "value": 3},
+                         {"module": "pr12Amp", "key": "pr12Dwell", "value": 3}]}
+    assert B.spec_effects(fx) == ["reverb/reverbMix", "delay/delayActive", "tremolo/tremoloRate",
+                                  "parameters/doublerActive", "pr12Amp/pr12Reverb", "pr12Amp/pr12Dwell"]
+
+
+def test_model_data_refusal_wants_every_file_and_no_change():
+    seeds = (1, 2)
+    keys = B.model_data_keys(seeds)
+    assert keys == ["adopted", "s_table", "stock_dis", "net_1", "net_2"]
+    plan = {k: hashlib.sha256(k.encode()).hexdigest() for k in keys}
+    assert B.model_data_refusal(plan, dict(plan), seeds) is None
+    assert "changed" in B.model_data_refusal(plan, dict(plan, net_2="0" * 64), seeds)
+    assert "is not" in B.model_data_refusal(plan, {k: v for k, v in plan.items() if k != "s_table"}, seeds)
+    assert "no sha256" in B.model_data_refusal(dict(plan, adopted="x"), plan, seeds)
+
+
+def _moises(stem="made-up-stem.wav", back="made-up-backtrack.wav"):
+    out = {}
+    if stem:
+        out["stem"] = {"path": stem, "sha256": "a" * 64}
+    if back:
+        out["backtrack"] = {"path": back, "sha256": "b" * 64}
+    return out
+
+
+def test_the_moises_rule_is_exact_and_has_no_stem_only_pass():
+    assert B.moises_files_refusal(_moises()) is None
+    assert "no Moises backtrack" in B.moises_files_refusal(_moises(back=None))
+    assert "no Moises stem" in B.moises_files_refusal(_moises(stem=None))
+    assert "not WAV" in B.moises_files_refusal(_moises(stem="made-up-stem.mp3"))
+    assert "sha256" in B.moises_files_refusal({**_moises(), "stem": {"path": "x.wav", "sha256": ""}})
+    ok = {"lag_ms": -100.0, "gain_db": 1.0, "corr": 0.999}
+    assert B.moises_numbers_refusal(ok) is None
+    assert "lag" in B.moises_numbers_refusal(dict(ok, lag_ms=100.5))
+    assert "gain" in B.moises_numbers_refusal(dict(ok, gain_db=-1.01))
+    assert "correlation" in B.moises_numbers_refusal(dict(ok, corr=0.99899))
+    assert "finite" in B.moises_numbers_refusal(dict(ok, corr=float("nan")))
+    assert "finite" in B.moises_numbers_refusal({"lag_ms": 0.0, "gain_db": 0.0})
+    assert "X-LANCE" in B.moises_files_refusal(_moises(back=None))
+    assert "X-LANCE" in B.moises_numbers_refusal(dict(ok, corr=0.5))
+    assert B.MOISES_RULE["stem_only_pass"] is False and B.MOISES_PARTS == ("stem", "backtrack")
+
+
+def test_a_failing_carrier_is_named_and_never_stops_the_night():
+    ok = {"finite": True, "samples": 492000, "activity": {"A": 0.8, "B": 0.95}, "placement_ms": -2.0}
+    assert B.CARRIER_SAMPLES == 492000 and B.carrier_refusal(ok) is None
+    assert "finite" in B.carrier_refusal(dict(ok, finite=False))
+    assert "samples" in B.carrier_refusal(dict(ok, samples=491999))
+    assert "half A" in B.carrier_refusal(dict(ok, activity={"A": 0.79, "B": 0.9}))
+    assert "placed" in B.carrier_refusal(dict(ok, placement_ms=2.5))
+    assert "drops that candidate" in B.CARRIER_RULE["on_fail"] and "only a code error" in B.CARRIER_RULE["on_fail"]
+    assert "amendment 7" in B.EXCERPT_RULE["activity"] and B.EXCERPT_RULE["active"] == B.ACTIVE
+
+
+def test_the_t3_constants_equal_their_sources():
+    from learn import board_real as BR
+    from learn import loudar_run as LR
+    from learn import pretrain_set as PS
+    from learn import product_path as PP
+    from learn import scratch_loudar as SL
+
+    assert B.MOISES_MATCH_R == BR.MATCH_R and B.MODEL_SCHEMAS["real_v2"] == BR.SCHEMA
+    assert (B.EXCERPT_STEADY["db"], B.EXCERPT_STEADY["block_s"]) == (PP.STEADY_DB, PP.BLOCK_S)
+    assert B.MODEL_VERSION == PP.VERSIONS[0] and B.LEAD_IN_S == PS.TRIM_S and B.SONG_SECONDS == PS.SEC_S
+    assert B.CARRIER_SR == PS.SR and B.CARRIER_SAMPLES == int((PS.TRIM_S + PS.SEC_S) * PS.SR)
+    assert B.LOUDAR_CHECKPOINT == LR.CHECKPOINT and B.LOUDAR_THREADS == LR.THREADS and B.LOUDAR_SETTING in LR.SETTINGS
+    assert B.PLACEMENT_MS == SL.PLACEMENT_MS
+    script = (REPO / "scripts" / "model_preset.py").read_text()
+    assert '"--part-from"' in script and '"--start"' in script and B.MODEL_PART_FROM == "the user"
+    now = _ledger_entry()[B.KEY_NOW]["entry"]
+    assert now["commit"] == B.MODEL_MAIN_COMMIT and now["plugin_version"] == B.MODEL_PLUGIN_VERSION
+
+
+def test_a_real_songs_carrier_is_a_known_recipe_and_its_seen_by():
+    r = _real()
+    assert B.song_refusal(r) is None                                    # not built yet
+    built = dict(r, carrier=B.CARRIER_MOISES, seen_by=dict(r["seen_by"], carrier_recipe=B.CARRIER_MOISES))
+    assert B.song_refusal(built) is None
+    assert "carrier_recipe" in B.song_refusal(dict(built, seen_by=dict(r["seen_by"], carrier_recipe=B.CARRIER_XLANCE)))
+    assert "one of" in B.song_refusal(dict(r, carrier=B.CARRIER_TRUE))
+
+
+def test_the_t3_counts_add_up():
+    c = B.MODEL_COUNTS
+    assert c["built_songs"] + c["real_songs"] == c["model_path_runs"] == 22
+    assert c["renders"]["model_path"] == c["model_path_runs"] * c["renders_per_run"]
+    assert c["renders"]["built_clips"] == 2 * c["built_songs"] and c["renders"]["real_clips"] == 2 * 2 * c["real_songs"]
+    assert sum(v for k, v in c["renders"].items() if k != "total") == c["renders"]["total"] == 322
+    assert c["mps_separations"]["model_path"] == c["built_songs"] + 2 * c["real_songs"]
+    assert c["mps_separations"]["model_path"] + c["mps_separations"]["excerpt_rule"] == c["mps_separations"]["total"]
+    assert c["loudar_runs"]["tonight"] == len(B.EXCERPT_IDS) * c["real_songs"]
+    assert c["cards"]["scope_up_to"] == len(B.EXCERPT_IDS) * c["real_songs"]
+
+
+def test_the_t3_declaration_is_in_the_ledger_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[B.KEY_MODEL]
+    for k, v in B.model_declaration().items():
+        assert d[k] == v, k
+    assert d["table"]["order"] == [c["code"] for c in B.BRDM_TABLE]
+    assert d["table"]["cells"]["BRDM-split"]["match"] == [
+        {"read": True, "reading": B.HEARD_ABOVE, "real": B.HEARD_BELOW},
+        {"read": True, "reading": B.HEARD_BELOW, "real": B.HEARD_ABOVE}]
+    assert set(d["amendments"]) == {str(i) for i in range(1, 9)}
+    assert set(d["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    assert "1e18d407fea83fed27845b4a1ee10ec5d58c34e655205dba58856fcb6a5a5cf6" in d["plan"]
+    ks = list(e)
+    assert ks.index(B.KEY_MODEL) > ks.index(B.KEY) and ks.index(B.KEY_MODEL) > ks.index(B.KEY_DAY1_KEY)
+
+
+def test_the_twin_declares_t3_and_stays_public_safe():
+    doc = (REPO / B.PLAN).read_text()
+    assert B.leaks(doc) == []
+    t3 = doc[doc.index("## T3: brd-model"):]
+    for w in ("brd-model", "model-1", "phase_board_model", "BRDM-void", "BRDM-above", "BRDM-split", "BRDM-unknown",
+              "BRDM-below", "loudar-xlance", "loudar-moises", "the user", "D5", "0.679", "home ground"):
+        assert w in t3, w
+    assert "brd-model" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
+    assert "T3" in (REPO / "docs" / "ROADMAP.md").read_text()[:5000]
