@@ -13303,6 +13303,322 @@
       "fallback": null
      }
     }
+   },
+   "phase_board_now": {
+    "presets_sha256": "b5d221c3fedf8c21a2f9133698c9d18e86b34ecb00d6eaecaf1c18e851a523f9",
+    "sha256": "79331fe01e08fda187b91b8c37999346b93f45aaba9d16be14a532379037e903",
+    "entry": {
+     "name": "brd-now",
+     "scope": "all",
+     "product_candidate": true,
+     "commit": "621ebe6db8697fc07887d86e8dc6db14becdb8f9",
+     "plugin_version": "0.7.129",
+     "date": "2026-11-30",
+     "songs": 23,
+     "built": 16,
+     "real_pending": 7
+    },
+    "made": "2026-11-29/30, before any board render of brd-now: learn.board_e0 prepare, check (1 headless run, passed), route (23 runs), prepare --again on 4 songs, route (4 runs), collect --accept-flag noicp, each from a detached worktree at its commit (6c6acfa5, 8407b162, 578b84f1); model claude-opus-5-5",
+    "runner_check": {
+     "passes": true,
+     "seconds": 138.6,
+     "fence": "refused",
+     "tmpdir_own": false
+    },
+    "runs": {
+     "first": 23,
+     "reruns": 4,
+     "total": 27,
+     "audit_excluded": [
+      "sxxvi",
+      "vjcrf",
+      "zdepv"
+     ],
+     "flagged": [
+      "fxodp",
+      "noicp",
+      "vjcrf"
+     ],
+     "flags_accepted": [
+      "noicp"
+     ],
+     "agent_minutes": 37.6,
+     "median_minutes": 1.27,
+     "check_minutes": 2.3
+    },
+    "replay": "every chosen run's recorded apply_spec command, replayed with the run's own plugin and interpreter, wrote the same preset (amp and every control; bytes equal on all 23)",
+    "built_class_line_followed": 16,
+    "songs": {
+     "0aa35f8558e8": {
+      "kind": "real",
+      "run": "cpbfp",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Cut It Out",
+      "research_class": "crunch"
+     },
+     "0dbfb3c087b9": {
+      "kind": "built",
+      "run": "vriob",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "0efcece68e89": {
+      "kind": "built",
+      "run": "suuxe",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "1c2732ed5ed9": {
+      "kind": "built",
+      "run": "ieouj",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "21f8f00306cb": {
+      "kind": "built",
+      "run": "nmkft",
+      "runs": 2,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "259c124f27b8": {
+      "kind": "real",
+      "run": "ixrrc",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "sw50r",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Long Road Out of Eden",
+      "research_class": "clean"
+     },
+     "4292aaf3e98d": {
+      "kind": "built",
+      "run": "kqxyf",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "729e143f973d": {
+      "kind": "built",
+      "run": "hyapj",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "81b3cc94b58f": {
+      "kind": "built",
+      "run": "jptne",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "8442bb1833b0": {
+      "kind": "real",
+      "run": "sikup",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "sw50r",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Still Got the Blues",
+      "research_class": "crunch"
+     },
+     "949f85185c68": {
+      "kind": "built",
+      "run": "noicp",
+      "runs": 2,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "9ceb85c7c945": {
+      "kind": "built",
+      "run": "rnged",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "aa9a472edb97": {
+      "kind": "built",
+      "run": "aascu",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "af8ab2ead5eb": {
+      "kind": "built",
+      "run": "shnwd",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "cd46415907dd": {
+      "kind": "real",
+      "run": "esuce",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Hotel California",
+      "research_class": "crunch"
+     },
+     "cfab7fed5df1": {
+      "kind": "built",
+      "run": "rswie",
+      "runs": 2,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "d33017144a46": {
+      "kind": "real",
+      "run": "rphlv",
+      "runs": 2,
+      "class": "crunch",
+      "amp": "sw50r",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Frail Grasp on the Big Picture",
+      "research_class": "crunch"
+     },
+     "dbcd9f4ce887": {
+      "kind": "built",
+      "run": "tdhdm",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "e387c6e0ae1e": {
+      "kind": "real",
+      "run": "nqjte",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "sw50r",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "Autumn Leaves",
+      "research_class": "clean"
+     },
+     "e66ecd08e703": {
+      "kind": "built",
+      "run": "dmvri",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "f36202a18908": {
+      "kind": "built",
+      "run": "wlsdb",
+      "runs": 1,
+      "class": "crunch",
+      "amp": "ac20",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clearly driven, not heavy",
+      "true_class": "crunch"
+     },
+     "f8de47665a08": {
+      "kind": "built",
+      "run": "gxcaq",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "class_line": "the part is clean",
+      "true_class": "clean"
+     },
+     "fa90ce709f47": {
+      "kind": "real",
+      "run": "akytx",
+      "runs": 1,
+      "class": "clean",
+      "amp": "pr12",
+      "replay_equal": true,
+      "replay_bytes_equal": true,
+      "title": "How Long",
+      "research_class": "clean"
+     }
+    },
+    "renders": 0,
+    "orchestrator_technical_calls": {
+     "accept_flag_949f85185c68": {
+      "call": "decided by the orchestrator, technical (2026-11-30)",
+      "rule": "song 949f85185c68's rerun of record, noicp, is taken with its flag recorded as one the citation did not affect (`board_e0 collect --accept-flag`, allowed only for a flagged self-built run whose spec has no parameters and whose recipes are dry and start only)",
+      "why": "the flag rule exists to catch research that finds something about a made-up song; the cited page only defines 'demo CD', noicp's own reasons say nothing documents the band, and its preset is the class's dry start with no spec edits, what the product gives with no sources; noicp is the one rerun the rule allows, so nothing is picked among runs",
+      "cited": [
+       "https://www.wikipedia.com/wiki/Demo_CD"
+      ]
+     },
+     "dotdot_exclusions": {
+      "call": "decided by the orchestrator, technical (2026-11-30)",
+      "rule": "the audit's '.. that may leave the run' exclusions of sxxvi, vjcrf and zdepv (each named its own data folder as $PWD/../<run>/data; none left the run) were handled by the rerun rule, unchanged"
+     },
+     "note_for_later": "the 'Demo NN' titles invite web lookups of 'demo'; a future entry's made-up titles could avoid real words"
+    }
    }
   }
  ],
