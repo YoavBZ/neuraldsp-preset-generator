@@ -11401,6 +11401,11 @@
      }
     },
     "stop_sha256": "4e60d8da9a5883b92c3a7285a6848f0303dcc0bb5a18e6c1ed86eb0d39cff73a"
+   },
+   "phase_scratch_tune_outcome": {
+    "code": "PT-flat",
+    "chosen": 2000,
+    "read_sha256": "6e0537750ca77ca0bc0bff971eaa11f4fc5bd7aa26020ef968fe5c96f488c6f2"
    }
   },
   {
