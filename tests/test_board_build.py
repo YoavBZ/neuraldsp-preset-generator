@@ -242,6 +242,7 @@ def _staged(tmp_path, monkeypatch, loudar=None):
     from learn import board_real as BR
 
     _identity_measure(monkeypatch)
+    monkeypatch.setattr(BB, "disk_guard", lambda: None)    # the machine's free disk is not under test here
     root = tmp_path / "board"
     t = B.tag("made-up-real-song")
     g = _guitar(np)

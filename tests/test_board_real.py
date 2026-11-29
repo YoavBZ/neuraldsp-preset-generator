@@ -254,7 +254,7 @@ def test_stage_recipe_writes_backing_plus_stem_equal_to_the_song(tmp_path):
         BR.stage_recipe(t, "c2", B.CARRIER_XLANCE, ref_sha, gin[:-1], ref, "9" * 64, tmp_path)
 
 
-def _song_file(tmp_path, seconds=40.0, sr=44100):
+def _song_file(tmp_path, seconds=24.0, sr=24000):
     """A made-up stereo song (a centred tone over a noise bed) and its made-up Moises stem and backtracks."""
     np = pytest.importorskip("numpy")
     sf = pytest.importorskip("soundfile")
@@ -277,7 +277,7 @@ def made_up_real(tmp_path):
     pytest.importorskip("scipy")
     p = _song_file(tmp_path)
     root = tmp_path / "board"
-    rec = BR.record("cut-it-out", {"cls": "crunch", "part_s": [6.0, 30.0]}, {"start_s": 8.0})
+    rec = BR.record("cut-it-out", {"cls": "crunch", "part_s": [1.0, 23.0]}, {"start_s": 2.0})
     root.mkdir()
     B.real_json(root).write_text(json.dumps({"schema": "board-real-1", "songs": [rec],
                                              "sources": {rec["tag"]: {"path": str(p), "sha256": B.file_sha(p)}}}))
@@ -301,7 +301,7 @@ def staged_real(tmp_path):
 def test_excerpt_song_stages_its_candidates_inside_the_span(tmp_path):
     np = pytest.importorskip("numpy")
     root, rec, _, out = staged_real(tmp_path)
-    assert out["windows"] == len(BR.window_starts(rec["span"])) == 29 and out["read"]["lead_in_s"] == B.LEAD_IN_S
+    assert out["windows"] == len(BR.window_starts(rec["span"])) == 25 and out["read"]["lead_in_s"] == B.LEAD_IN_S
     assert [c["id"] for c in out["candidates"]] == ["c1", "c2"]
     a, b = (c["excerpt"][0] for c in out["candidates"])
     assert abs(a - b) >= 10.0 and all(BR.inside_span(c["excerpt"], rec["span"]) for c in out["candidates"])
