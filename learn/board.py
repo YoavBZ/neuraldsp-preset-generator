@@ -102,6 +102,17 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
     real:  {"tag", "kind", "song": the user's file, "sha256", "span", "title", "artist", "part", "guitar"}
   Never anything under truth/, never a carrier.
 
+## Added by the render side (U1, U2, U4, U5)
+- Commands: `inventory` (read-only counts; nothing written), `draw` (draw.json once, the orchestrator's group rule
+  `GROUP_RULE_NOTE`: HYBRID, else FALLBACK; `draw_with_rule`), `add-entry`, `render`, `score`, `status`, `seal`.
+- A preset file (presets/<tag>.json): `PRESET_SCHEMA` "board-preset-1", at least {"select": int, "settings":
+  {"module/key": stored}}; extra fields (brd-now's "entry", "tag", "xml", "amp") are kept and ignored.
+- Clips (`clip_paths`): clips/<tag>.npy (the render placed in the song), clips/<tag>-alone.npy (the same render, levelled,
+  no backing), clips/<tag>.json (the record, written last). Mono 48 kHz float32, the Song's length.
+- score.json: {"songs": {tag: {"j0": half B's J0 (held), "j0_by_half": {"A", "B"}, "cen_j0", "ln_vs_cen", "knobs"}}}.
+- controls/<tag>.json: each built song's truth control (the true preset and Cen re-rendered, once).
+- ceil/: brd-ceil's start references, searches and answers report (`learn/board_ceil.py`).
+
 ## key.json (U6 writes; its sha256 is sealed before publishing)
     {"schema": "board-key-1", "read": rid, "first": name, "second": name, "seed": 20262102, "letters": 2,
      "items": [{"card": int, "tag", "kind", "cls", "artist" (real), "letters": {"A": [name], "B": [name]},
@@ -169,7 +180,15 @@ AMPS = ("pr12", "sw50r", "ac20")       # `pipeline_review.AMPS`
 KEPT = {"clean": 6, "crunch": 6}
 SPARES = {"clean": 2, "crunch": 2}
 AMP_KEPT = 4                           # the kept songs' true presets: 4, 4 and 4 by amp
-GROUP_MAX = 2                          # songs from one session or player, kept and spares together
+GROUP_MAX = 2                          # the 12 kept: songs from one session or player (the declared spread)
+GROUP_MAX_ALL = 3                      # all 16 drawn (kept and spares), and the final 12 after a seal promotes a spare
+# The group rule is the orchestrator's technical call of 2026-11-29 (U1's inventory found the pool's capacity at exactly
+# 12 under 2 a group, all 16 counted): the hybrid above; if it can't fill, at most 3 a group for kept and spares alike.
+GROUP_RULE_NOTE = ("decided by the orchestrator, technical (2026-11-29): the 12 kept at most 2 songs from one session "
+                   "or player, all 16 drawn at most 3; a seal promotes a Keep spare only if the final 12 meet every "
+                   "limit with the group cap at 3; if the hybrid can't fill, at most 3 a group for kept and spares")
+HYBRID = {"kept": GROUP_MAX, "all": GROUP_MAX_ALL}
+FALLBACK = {"kept": GROUP_MAX_ALL, "all": GROUP_MAX_ALL}
 ACTIVE = 0.8                           # both halves active at least this (`ear_vreal.activity`)
 OUT_BANDS = ("Silent Waves", "Drowning")
 SEALED_LISTS = ("ladder-ear sitting 2", "route-3 fresh draw", "V-real", "reserve", "NS")
@@ -697,27 +716,43 @@ def _shortfall(units, left, labels):
     return "; ".join(lines)
 
 
-def draw_refusal(songs):
-    """(Pure.) Why a drawn set breaks the declared limits, or None: 6/6 kept and 2/2 spares by class; kept amps 4/4/4;
-    one song a DI file; at most GROUP_MAX a session or player; no lender section twice; no label twice; every label of
-    its song's class, from another DI file and band or player."""
-    kept = [s for s in songs if s["role"] == "kept"]
-    spare = [s for s in songs if s["role"] == "spare"]
+def _over(songs, field, lim, who):
+    c = {}
+    for s in songs:
+        c[s[field]] = c.get(s[field], 0) + 1
+    bad = [k for k, v in c.items() if v > lim]
+    return f"{field} {bad[0]!r} holds {c[bad[0]]} songs{who} (at most {lim})" if bad else None
+
+
+def kept_refusal(kept, group_max=GROUP_MAX):
+    """(Pure.) Why a set of kept songs breaks the kept limits, or None: 6/6 by class, amps 4/4/4, at most `group_max` a
+    session or player. The seal reads it on the final 12 with group_max GROUP_MAX_ALL."""
     for c in CLASSES:
         if sum(s["cls"] == c for s in kept) != KEPT[c]:
             return f"kept {c}: not {KEPT[c]}"
-        if sum(s["cls"] == c for s in spare) != SPARES[c]:
-            return f"spare {c}: not {SPARES[c]}"
     amps = {a: sum(s["amp"] == a for s in kept) for a in AMPS}
     if sorted(amps.values()) != [AMP_KEPT] * len(AMPS):
         return f"kept amps {amps}, not {AMP_KEPT} each"
-    for field, lim in (("cluster", 1), ("group", GROUP_MAX)):
-        c = {}
-        for s in songs:
-            c[s[field]] = c.get(s[field], 0) + 1
-        bad = [k for k, v in c.items() if v > lim]
-        if bad:
-            return f"{field} {bad[0]!r} holds {c[bad[0]]} songs (at most {lim})"
+    return _over(kept, "group", group_max, " among the kept")
+
+
+def draw_refusal(songs, limits=None):
+    """(Pure.) Why a drawn set breaks the declared limits, or None: 6/6 kept and 2/2 spares by class; kept amps 4/4/4;
+    one song a DI file; the group rule (`limits`, HYBRID by default: at most 2 a session or player among the kept, 3
+    among all drawn; FALLBACK: 3 and 3); no lender section twice; no label twice; every label of its song's class, from
+    another DI file and band or player."""
+    lim = limits or HYBRID
+    kept = [s for s in songs if s["role"] == "kept"]
+    spare = [s for s in songs if s["role"] == "spare"]
+    why = kept_refusal(kept, lim["kept"])
+    if why:
+        return why
+    for c in CLASSES:
+        if sum(s["cls"] == c for s in spare) != SPARES[c]:
+            return f"spare {c}: not {SPARES[c]}"
+    why = _over(songs, "cluster", 1, "") or _over(songs, "group", lim["all"], " among all drawn")
+    if why:
+        return why
     secs = [s["lender"]["section"] for s in songs]
     if len(set(secs)) != len(secs):
         return "a lender section twice"
@@ -731,17 +766,22 @@ def draw_refusal(songs):
     return None
 
 
-def _attempt(rng, units):
+def _attempt(rng, units, limits=None):
+    lim = limits or HYBRID
     order = list(units)
     rng.shuffle(order)
-    songs, clusters, groups, sections, lsess, labs = [], set(), {}, set(), {}, set()
+    songs, clusters, groups, gkept, sections, lsess, labs = [], set(), {}, {}, set(), {}, set()
     amps = {a: 0 for a in AMPS}
     for role, need in (("kept", KEPT), ("spare", SPARES)):
         spare_amps = {(c, a): 0 for c in CLASSES for a in AMPS}
-        for c in CLASSES:
+        # the classes' order within a phase is drawn per attempt: a fixed clean-first order can spend, on the clean
+        # spares, the only groups the crunch spares could come from (a search choice; no limit changes)
+        for c in rng.sample(CLASSES, len(CLASSES)):
             for _ in range(need[c]):
                 cands = [u for u in order if u["cls"] == c and u["cluster"] not in clusters and
-                         groups.get(u["group"], 0) < GROUP_MAX and u["lender"]["section"] not in sections]
+                         groups.get(u["group"], 0) < lim["all"] and
+                         (role == "spare" or gkept.get(u["group"], 0) < lim["kept"]) and
+                         u["lender"]["section"] not in sections]
                 cands.sort(key=lambda u: lsess.get(u["lender"]["session"], 0))     # stable: the most even spread first
                 pick = None
                 for u in cands:
@@ -763,6 +803,7 @@ def _attempt(rng, units):
                 labs.add((lb["unit"], lb["amp"]))
                 if role == "kept":
                     amps[lb["amp"]] += 1
+                    gkept[u["group"]] = gkept.get(u["group"], 0) + 1
                 else:
                     spare_amps[(c, lb["amp"])] += 1
                 ld = u["lender"]
@@ -776,30 +817,53 @@ def _attempt(rng, units):
     return songs
 
 
-def board_draw(pool, labels, lends, seed=BOARD_SEED, tries=TRIES):
-    """(Pure.) The self-built draw: 12 kept and 4 spares meeting every filter and limit of the plan's section 1, from a
-    seeded order; the lender sessions spread as evenly as the pool allows (each pick takes the least-used session
-    first). Refuses (`DrawShort`, the shortfall printed) when the pool can't fill it; never relaxes a filter."""
+def board_draw(pool, labels, lends, seed=BOARD_SEED, tries=TRIES, limits=None):
+    """(Pure.) The self-built draw: 12 kept and 4 spares meeting every filter and limit of the plan's section 1 under the
+    group rule `limits` (HYBRID by default), from a seeded order; the lender sessions spread as evenly as the pool
+    allows (each pick takes the least-used session first). Refuses (`DrawShort`, the shortfall printed) when the pool
+    can't fill it; never relaxes a filter (`draw_with_rule` alone falls back to FALLBACK, the orchestrator's call)."""
+    lim = limits or HYBRID
     units, left, sealed = draw_pool(pool, labels, lends)
     for c in CLASSES:
         if sum(u["cls"] == c for u in units) < _need(c):
             raise DrawShort(f"the board's draw is short: {_shortfall(units, left, labels)}")
     rng = random.Random(seed)
     for t in range(1, tries + 1):
-        songs = _attempt(rng, units)
-        if songs is not None and draw_refusal(songs) is None:
+        songs = _attempt(rng, units, lim)
+        if songs is not None and draw_refusal(songs, lim) is None:
             spread = {"lender_sessions": {}, "amps": {}, "groups": {}, "classes": {}}
             for s in songs:
                 for k, v in (("lender_sessions", s["lender"]["session"]), ("amps", s["amp"]), ("groups", s["group"]),
                              ("classes", s["cls"])):
                     spread[k][v] = spread[k].get(v, 0) + 1
             return {"schema": SCHEMAS["draw"], "seed": seed, "attempts": t,
+                    "limits": {"group_kept": lim["kept"], "group_all": lim["all"],
+                               "rule": "hybrid" if lim == HYBRID else "fallback" if lim == FALLBACK else "custom"},
                     "pool": {"units": len(pool), "eligible": len(units),
                              "by_class": {c: sum(u["cls"] == c for u in units) for c in CLASSES}},
                     "left_out": dict(sorted(left.items())), "sealed_overlap": sealed, "songs": songs,
                     "spread": {k: dict(sorted(v.items())) for k, v in spread.items()}}
     raise DrawShort(f"the board's draw is short: no draw met the limits in {tries} attempts; "
                     f"{_shortfall(units, left, labels)}")
+
+
+def limits_of(draw):
+    """A draw.json body's group rule as `draw_refusal`'s limits (a draw written before `limits` existed: HYBRID)."""
+    lim = draw.get("limits")
+    return {"kept": lim["group_kept"], "all": lim["group_all"]} if lim else dict(HYBRID)
+
+
+def draw_with_rule(pool, labels, lends, seed=BOARD_SEED, tries=TRIES):
+    """(Pure.) The orchestrator's group rule (`GROUP_RULE_NOTE`): the hybrid first; only if it can't fill, the fallback
+    (at most 3 a group for kept and spares). -> the draw body, its `limits` naming the rule used and `notes` holding
+    the decision and, on a fallback, the hybrid's shortfall. Every other filter and limit is unchanged."""
+    try:
+        d = board_draw(pool, labels, lends, seed, tries, HYBRID)
+        d["notes"] = {"group_rule": GROUP_RULE_NOTE}
+    except DrawShort as e:
+        d = board_draw(pool, labels, lends, seed, tries, FALLBACK)
+        d["notes"] = {"group_rule": GROUP_RULE_NOTE, "fallback": f"the hybrid could not fill: {e}"}
+    return d
 
 
 # --- the read (zero renders) ---------------------------------------------------------------------------------------------
@@ -1048,6 +1112,836 @@ def read_once_refusal(rows, rid):
     return None
 
 
+# --- U1: the inventory (zero renders, no judge value) ---------------------------------------------------------------------
+
+# The C3r models whose training rows saw a DI, named as their runs are (`pipeline_fix.ft_name` at the declared lr and
+# cap): the all-labels pair `<base>` (the adopted product model is "C3r-all"), the fold models `<base>-k<k>`, and the
+# inner runs `<base>-k<k>-inner`, for both arms.
+C3R_ARMS = ("all", "ctl")
+C3R_FOLDS = 4
+LADDER_EXPOSURE = "-3"                 # the lender mix: the target 3 dB under everything else, no other guitar (xlnoG@-3)
+
+
+def model_names(base):
+    """(Pure.) Every C3r run of one base: (name, k, inner)."""
+    out = [(base, None, False)]
+    for k in range(C3R_FOLDS):
+        out += [(f"{base}-k{k}", k, False), (f"{base}-k{k}-inner", k, True)]
+    return out
+
+
+def models_of(ents, di, bases, split):
+    """(Pure on C3r's rotation entries.) The C3r runs whose training rows hold a unit on DI file `di` (any unit sharing
+    the DI identity). bases: {arm: base name}; split: `full_controls_c3r.split`. -> sorted names."""
+    out = set()
+    for arm, base in bases.items():
+        for name, k, inner in model_names(base):
+            tr = split(ents, k, inner, arm)[0]
+            if any(("di", di) in e["ids"] for e in tr):
+                out.add(name)
+    return sorted(out)
+
+
+def scope_of(unit, di, unit_verdicts, unit_out, di_verdicts):
+    """(Pure.) A unit's scope verdict: "drop" when either page did not keep it (the unit page's `out` list, or its DI
+    file not kept on the DI page), "keep" when a page kept it, else None (not asked)."""
+    u, d = unit_verdicts.get(unit), di_verdicts.get(di)
+    if unit in unit_out or (u is not None and u != "keep") or (d is not None and d != "keep"):
+        return "drop"
+    return "keep" if "keep" in (u, d) else None
+
+
+def sealed_of(rec, lists):
+    """(Pure.) The sealed lists a pool unit is on, by name (SEALED_LISTS' order). rec: {unit, di, band, group};
+    lists: {"ladder-ear sitting 2": units, "route-3 fresh draw": DI files, "V-real": bands, "reserve": DI files,
+    "NS": {"bands", "sessions"}}."""
+    out = []
+    if rec["unit"] in lists["ladder-ear sitting 2"]:
+        out.append("ladder-ear sitting 2")
+    if rec["di"] in lists["route-3 fresh draw"]:
+        out.append("route-3 fresh draw")
+    if rec.get("band") in lists["V-real"]:
+        out.append("V-real")
+    if rec["di"] in lists["reserve"]:
+        out.append("reserve")
+    ns = lists["NS"]
+    if rec.get("band") in ns["bands"] or rec.get("group") in ns["sessions"]:
+        out.append("NS")
+    return out
+
+
+def group_who(set_, prt):
+    """(Pure.) A unit's group (its session; GOAT's player) and who (its band; GOAT's player)."""
+    band = prt.get("band")
+    if set_ == "goat":
+        return band, band
+    return prt["di"].rsplit("/", 1)[0], band
+
+
+def label_rows(lab, unit_info, sealed_units):
+    """(Pure.) The true-preset pool from `ladder_ear.labels`: {(unit, amp): label} -> [{unit, amp, cls, cluster, who,
+    band, source, key, sha}], only labels of the board's sets (GOAT, BKS, the panel: a tone a real amp once had), of
+    clean or mild-crunch units (no heavy true preset), not on a sealed list and not dropped on a scope page.
+    unit_info: {unit: pool record}; sealed_units: units on a sealed list. -> (rows, {reason: count})."""
+    rows, left = [], {}
+    for (u, amp), lb in sorted(lab.items()):
+        info = unit_info.get(u)
+        why = None
+        if info is None or info["set"] not in SETS:
+            why = "a label outside GOAT, BKS and the panel"
+        elif info["cls"] not in CLASSES:
+            why = "a label of no class"
+        elif info["cls"] == "crunch" and not info["mild"]:
+            why = "a label of crunch over its set's median drive"
+        elif u in sealed_units:
+            why = "a label of a unit on a sealed list"
+        elif info.get("scope") == "drop":
+            why = "a label of a unit not kept on a scope page"
+        elif info.get("band") in OUT_BANDS:
+            why = "a label of Silent Waves or Drowning"
+        if why:
+            left[why] = left.get(why, 0) + 1
+            continue
+        rows.append({"unit": u, "amp": amp, "cls": info["cls"], "cluster": info["cluster"], "who": info["who"],
+                     "band": info.get("band"), "source": "c2r" if lb["which"] else "c2", "key": lb["output_key"],
+                     "sha": lb["sha"]})
+    return rows, dict(sorted(left.items()))
+
+
+def lender_flags(ld, x, metal_bands):
+    """(Pure.) One unit's stored lender as the draw reads it. ld: lends.json's record; x: the lender example's D_CC plan
+    row (None: not in the recipe's kept examples, so its flags are unknown). Vocals are `preset_ladder.lender_mix`'s
+    rule (drawn and the vocal variant differs)."""
+    from learn import pipeline_fix as P
+
+    voc = met = None
+    if x is not None:
+        voc = bool(x["draw"]["vocals_drawn"] and x["stems"]["v"] != x["stems"]["n"])
+        met = x["band"] in metal_bands
+    return {"example": ld["lend"], "section": ld["section"], "session": P.session_of(ld["section"]),
+            "band": ld["band"], "vocals": voc, "metal": met}
+
+
+def inventory():
+    """The draw's inputs in U0's documented form (zero renders; no judge file opened: C3r's state carries the C2 and C2r
+    outputs, of which only the label's own fields are read). -> (pool, labels, lends, info)."""
+    import numpy as np
+
+    from learn import capture_labels as CL
+    from learn import ear_vreal as E
+    from learn import fresh_world as FW
+    from learn import full_controls_c3r as R
+    from learn import ladder_ear as LE
+    from learn import pipeline_fix as P
+    from learn import preset_ladder as L
+    from learn import pretrain_set as PS
+
+    pf = P.out_dir()
+    st = R.state()
+    units = {}
+    for ru in R.read_units(st):
+        units.setdefault(ru["unit"], ru)
+    plan = json.loads((pf / "ladder" / "ear" / "plan.json").read_text())
+    sit2 = {p["unit"] for p in plan["sittings"]["2"]}
+    fdraw = json.loads((pf / "fs" / "fresh" / "draw.json").read_text())
+    funits = json.loads((pf / "fs" / "fresh" / "units.json").read_text())
+    fresh = set(fdraw["rule"]["files"]) | set(fdraw.get("di_files") or []) | \
+        {p["di"] for p in fdraw.get("parts") or [] if p.get("di")} | {u["di"] for u in funits["units"].values()}
+    inv = json.loads(PS.INVENTORY.read_text())
+    lists = {"ladder-ear sitting 2": sit2, "route-3 fresh draw": fresh, "V-real": set(P.VREAL_BANDS),
+             "reserve": set(PS.stage_f_dis(inv)),
+             "NS": {"bands": {"Adam Buckley", "The Maybe Next Years"}, "sessions": set(P.NS_SESSIONS)}}
+    if not {"Adam Buckley", "The Maybe Next Years"} <= set(CL.HELD_BANDS):
+        raise SystemExit("NS's bands are no longer capture_labels.HELD_BANDS': the inventory's NS list is stale")
+    sv = json.loads((pf / "scope" / "verdicts.json").read_text())
+    dv = json.loads((pf / "di-scope" / "verdicts.json").read_text())
+    nl = json.loads((pf / "scope" / "list.json").read_text())["nl"]
+    cls_of = {u: ru["prt"]["cls"] for u, ru in units.items()}
+    drive = {s: {} for s in ("goat", "bks")}
+    for u, ru in units.items():
+        if ru["set"] in drive:
+            drive[ru["set"]][u] = nl.get(u)
+    mild = LE.mild_units(drive, cls_of)
+    import statistics
+
+    medians = {s: statistics.median([v for u, v in d.items() if cls_of[u] == "crunch" and v is not None])
+               for s, d in drive.items()}
+    cached = plan["held_activity"]
+    bases = {arm: R.BASE[(arm, st["recipe"])] for arm in C3R_ARMS}
+    e = P.require("phase_dfix")
+    _, kept, _, sp, _ = P.recipe_inputs(pin=e.get("phase_3_doubles"))
+    dcc = {}
+    for kind in ("train", "fs"):
+        for i in sp[kind]:
+            dcc.setdefault(kept[i]["di"], set()).add(kind)
+    lab = LE.labels(st)
+    own_labels = {}
+    for (u, amp), lb in lab.items():
+        own_labels.setdefault(units[u]["prt"]["di"] if u in units else u, []).append(
+            f"{'c2r' if lb['which'] else 'c2'} label {lb['output_key']}")
+    pool, computed = [], 0
+    for u, ru in sorted(units.items()):
+        prt, s = ru["prt"], ru["set"]
+        di = prt["di"]
+        group, who = group_who(s, prt)
+        if u in cached:
+            act = cached[u]
+        else:
+            act = E.activity(np.asarray(P.real_amp_track(prt["sd"], prt["track"], prt["start_s"]), np.float64))
+            computed += 1
+        rec = {"unit": u, "set": s, "cls": prt["cls"], "cluster": di, "di": di, "group": group, "who": who,
+               "band": prt.get("band"), "mild": prt["cls"] == "clean" or (s == "panel") or u in mild.get(s, set()),
+               "activity": {h: act[h] for h in ("A", "B")},
+               "scope": scope_of(u, di, sv["verdicts"], set(sv["out"]), dv["verdicts"])}
+        rec["sealed"] = sealed_of(rec, lists)
+        rec["models"] = models_of(st["entries"], di, bases, R.split) + sorted(own_labels.get(di, [])) + \
+            [f"D_CC {k} (W's plugin-trained rows)" for k in sorted(dcc.get(di, ()))]
+        pool.append(rec)
+    info_of = {r["unit"]: r for r in pool}
+    sealed_units = {r["unit"] for r in pool if r["sealed"]}
+    labels, label_left = label_rows(lab, info_of, sealed_units)
+    lends = {}
+    for u, ld in L.lends()["units"].items():
+        lends[u] = lender_flags(ld, kept.get(ld["lend"]), FW.METAL_BANDS)
+    info = {"units": len(pool), "by_set": {s: sum(r["set"] == s for r in pool) for s in ("goat", "bks", "panel", "cap1",
+                                                                                         "n12")},
+            "activity_computed": computed, "crunch_medians": medians,
+            "ladder_ear_crunch_medians": {s: plan["crunch_medians"].get(s) for s in medians},
+            "labels": len(labels), "labels_left_out": label_left,
+            "labels_by": {f"{c}|{a}": sum(lb["cls"] == c and lb["amp"] == a for lb in labels)
+                          for c in CLASSES for a in AMPS},
+            "sealed_lists": {k: len(v) if not isinstance(v, dict) else {kk: len(vv) for kk, vv in v.items()}
+                             for k, v in lists.items()},
+            "c3r_sha256": st["sha256"], "bases": bases,
+            "lenders": {"units": len(lends), "vocals": sum(v["vocals"] is True for v in lends.values()),
+                        "metal": sum(v["metal"] is True for v in lends.values()),
+                        "unknown": sum(v["vocals"] is None for v in lends.values())}}
+    return pool, labels, lends, info
+
+
+def drawn_overlap(songs, pool, lists_by_unit):
+    """(Pure.) The drawn units on each sealed list (each must be zero: the draw leaves every sealed unit out).
+    lists_by_unit: {unit: [sealed names]}. -> {name: count}."""
+    out = {n: 0 for n in SEALED_LISTS}
+    for s in songs:
+        for n in lists_by_unit.get(s["unit"], ()):
+            out[n] += 1
+    return out
+
+
+def cmd_inventory(args):
+    """The draw's inputs, counted per filter, and whether the pool fills 12 + 4 (zero renders; writes nothing)."""
+    pool, labels, lends, info = inventory()
+    units, left, sealed = draw_pool(pool, labels, lends)
+    print(json.dumps({"inventory": info}, indent=1))
+    by_cls = ", ".join(f"{c} {sum(u['cls'] == c for u in units)}" for c in CLASSES)
+    print(f"pool units {len(pool)}; eligible {len(units)} ({by_cls}); left out by filter:")
+    for k, v in sorted(left.items(), key=lambda kv: -kv[1]):
+        print(f"  {v:4d}  {k}")
+    print(f"pool units on each sealed list (all left out): {sealed}")
+    for c in CLASSES:
+        mine = [u for u in units if u["cls"] == c]
+        print(f"{c}: {len(mine)} eligible units, {len({u['cluster'] for u in mine})} DI files, "
+              f"{len({u['group'] for u in mine})} sessions or players, "
+              f"{len({u['lender']['section'] for u in mine})} lender sections, "
+              f"{len({u['lender']['session'] for u in mine})} lender sessions; labels by amp "
+              f"{ {a: len({(lb['unit'], lb['amp']) for u in mine for lb in u['fit'] if lb['amp'] == a}) for a in AMPS} }")
+    try:
+        d = draw_with_rule(pool, labels, lends, BOARD_SEED, args.tries)
+    except DrawShort as e:
+        print(f"BOARD INVENTORY: THE DRAW IS SHORT under both group rules: {e}")
+        raise SystemExit(1)
+    print(f"BOARD INVENTORY: the pool fills {sum(s['role'] == 'kept' for s in d['songs'])} kept and "
+          f"{sum(s['role'] == 'spare' for s in d['songs'])} spares in {d['attempts']} attempts under the "
+          f"{d['limits']['rule']} group rule {json.dumps(d['limits'])}; spread {json.dumps(d['spread'])}"
+          f"{'; ' + d['notes']['fallback'] if 'fallback' in d['notes'] else ''} "
+          "(nothing written; `draw` writes draw.json once)")
+
+
+def cmd_draw(args):
+    """The self-built draw, written once to draw.json (zero renders); its sha256 printed for `phase_board_draw`."""
+    root = board_root(args.data_dir)
+    e = branch_entry()
+    if not e or KEY not in e:
+        raise SystemExit(f"{BOARD_REF}'s {LEDGER_ID} entry has no {KEY}: the declaration first")
+    p = draw_json(root)
+    if p.exists():
+        raise SystemExit(f"{p} exists: the board is drawn once (a fresh draw is a new board version with a new seed)")
+    pool, labels, lends, info = inventory()
+    d = draw_with_rule(pool, labels, lends, BOARD_SEED, args.tries)
+    why = draw_refusal(d["songs"], limits_of(d))
+    if why:
+        raise SystemExit(f"the draw breaks a limit: {why}")
+    over = drawn_overlap(d["songs"], pool, {u["unit"]: u["sealed"] for u in pool})
+    if any(over.values()):
+        raise SystemExit(f"a drawn unit is on a sealed list: {over}")
+    d.update({"inventory": info, "drawn_on_sealed_lists": over, "ledger": f"{LEDGER_ID} {KEY}",
+              "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, indent=1, sort_keys=False) + "\n")
+    for n, v in over.items():
+        print(f"drawn units on {n}: {v}")
+    print(f"spread: {json.dumps(d['spread'])}; group rule {json.dumps(d['limits'])}")
+    if "fallback" in d["notes"]:
+        print(f"FALLBACK GROUP RULE USED: {d['notes']['fallback']}")
+    print(f"BOARD DRAW DONE: {sum(s['role'] == 'kept' for s in d['songs'])} kept, "
+          f"{sum(s['role'] == 'spare' for s in d['songs'])} spares; record in the ledger's {KEY_DRAW}: "
+          f"sha256 {file_sha(p)}")
+
+
+# --- U4: presets, entries, renders, scores, the board table, the seal ------------------------------------------------------
+
+PRESET_SCHEMA = "board-preset-1"
+TIME_EFFECTS = ("reverb/reverbActive", "delay/delayActive", "tremolo/tremoloActive", "parameters/doublerActive")
+CONTROL_SHARE = 0.01                   # the truth re-rendered scores under 1% of Cen's distance, on both halves, else stop
+SEARCH_HALF, HELD_HALF = "A", "B"      # brd-ceil searched half A (in-sample for it): halves are reported apart
+SCOPE_KEEP = "keep"
+
+
+def preset_doc(select, settings):
+    """(Pure.) A board preset: {"schema", "select": the amp's selection index, "settings": {"module/key": stored}}."""
+    return {"schema": PRESET_SCHEMA, "select": int(select), "settings": {str(k): v for k, v in sorted(settings.items())}}
+
+
+def preset_refusal(doc):
+    """(Pure.) Why a preset file's body is not a board preset, or None."""
+    if not isinstance(doc, dict) or doc.get("schema") != PRESET_SCHEMA:
+        return f"not a {PRESET_SCHEMA} preset"
+    if not isinstance(doc.get("select"), int) or isinstance(doc.get("select"), bool):
+        return "select is not an int"
+    st = doc.get("settings")
+    if not isinstance(st, dict) or not st or not all(isinstance(k, str) and "/" in k for k in st):
+        return "settings is not {'module/key': value}"
+    return None
+
+
+def preset_bytes(doc):
+    return (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
+
+
+def load_preset(path):
+    """A board preset file, refused unless valid."""
+    doc = json.loads(pathlib.Path(path).read_text())
+    why = preset_refusal(doc)
+    if why:
+        raise SystemExit(f"{path}: {why}")
+    return doc
+
+
+def preset_from(src, t):
+    """One song's preset in a source folder: <tag>.json (a board preset, or any {"select", "settings"}), else
+    <tag>.xml parsed as a whole preset (`r1_ear.parse_preset`, Morgan's pack). -> (doc, xml path or None)."""
+    src = pathlib.Path(src)
+    j, x = src / f"{t}.json", src / f"{t}.xml"
+    if j.exists():
+        d = json.loads(j.read_text())
+        return preset_doc(d["select"], d["settings"]), (x if x.exists() else None)
+    if x.exists():
+        from packs.loader import load_pack
+
+        from learn import local_objective as LO
+        from learn import r1_ear as R1
+
+        sel, ed = R1.parse_preset(x, load_pack("morgan"))
+        return preset_doc(sel, LO.sdict(ed)), x
+    return None, None
+
+
+def time_effects_on(settings):
+    """(Pure.) The time effects on in a preset (they ring across renders in one process: R1's tail rule applies)."""
+    from learn import pipeline_review as PR
+
+    return [k for k in TIME_EFFECTS if PR.on(settings.get(k))]
+
+
+def entry_key(name):
+    """The ledger key an entry's hashes are sealed under."""
+    return {NOW: KEY_NOW, CEIL: KEY_CEIL}.get(name, ENTRY_KEY_PREFIX + name)
+
+
+def entry_seal_refusal(ledger, entry, entry_sha):
+    """(Pure.) Why an entry may not be rendered, or None: origin/board's ledger holds the entry's key with its
+    presets_sha256 and entry.json's sha256."""
+    key = entry_key(entry["name"])
+    return seal_refusal(ledger, key, entry["presets_sha256"], "presets_sha256") or \
+        seal_refusal(ledger, key, entry_sha, "sha256")
+
+
+def entry_doc(name, about, commit, date, scope, candidate, rebuilds_di, presets):
+    """(Pure.) entry.json's body; presets: {tag: sha256 of the preset file}."""
+    pre = dict(sorted(presets.items()))
+    return {"schema": SCHEMAS["entry"], "name": name, "about": about, "commit": commit, "date": date, "scope": scope,
+            "product_candidate": candidate, "rebuilds_di": rebuilds_di, "presets": pre, "presets_sha256": presets_sha(pre)}
+
+
+def existing_entries(root=None):
+    d = _r(root) / "entries"
+    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.exists() else []
+
+
+def head_commit():
+    r = git("rev-parse", "HEAD")
+    if r.returncode != 0:
+        raise SystemExit("git rev-parse HEAD failed")
+    return r.stdout.strip()
+
+
+def write_entry(name, docs, about, commit, scope, candidate, board, root=None, rebuilds_di=None, xmls=None,
+                date=None):
+    """An entry, written once: presets/<tag>.json (+ .xml copies), then entry.json. docs: {tag: board preset}.
+    Refuses (`entry_refusal`) before writing anything. -> (entry, entry.json's sha256)."""
+    for t, d in docs.items():
+        why = preset_refusal(d)
+        if why:
+            raise SystemExit(f"{name} {t}: {why}")
+    pre = {t: hashlib.sha256(preset_bytes(d)).hexdigest() for t, d in docs.items()}
+    e = entry_doc(name, about, commit, date or time.strftime("%Y-%m-%d"), scope, candidate, rebuilds_di, pre)
+    why = entry_refusal(e, board, existing_entries(root))
+    if why:
+        raise SystemExit(why)
+    ed = entry_dir(name, root)
+    if ed.exists():
+        raise SystemExit(f"{ed} exists: an entry is never overwritten")
+    (ed / "presets").mkdir(parents=True)
+    for t, d in docs.items():
+        preset_path(name, t, root).write_bytes(preset_bytes(d))
+        if xmls and xmls.get(t):
+            (ed / "presets" / f"{t}.xml").write_bytes(pathlib.Path(xmls[t]).read_bytes())
+    entry_json(name, root).write_text(json.dumps(e, indent=1) + "\n")
+    return e, file_sha(entry_json(name, root))
+
+
+def load_board(root=None):
+    p = board_json(root)
+    if not p.exists():
+        raise SystemExit(f"{p}: no board.json yet (`learn.board_build draft`)")
+    b = json.loads(p.read_text())
+    bad = board_problems(b)
+    if bad:
+        raise SystemExit("board.json is not valid: " + "; ".join(bad[:5]))
+    return b
+
+
+def load_entry(name, root=None):
+    """entry.json and its preset files, each preset's sha256 checked against entry.json. -> (entry, sha, {tag: doc})."""
+    p = entry_json(name, root)
+    if not p.exists():
+        raise SystemExit(f"{p}: no such entry")
+    e = json.loads(p.read_text())
+    docs = {}
+    for t, sha in e["presets"].items():
+        f = preset_path(name, t, root)
+        if file_sha(f) != sha:
+            raise SystemExit(f"{name} {t}: the preset file is not the one entry.json hashed")
+        docs[t] = load_preset(f)
+    return e, file_sha(p), docs
+
+
+def control_path(t, root=None):
+    return _r(root) / "controls" / f"{t}.json"
+
+
+def control_refusal(rec, share=CONTROL_SHARE):
+    """(Pure.) The truth control: the true preset re-rendered must score under `share` of Cen's distance against the
+    stored truth on both halves. -> why, or None."""
+    for h in ("A", "B"):
+        d, c = (rec.get("truth") or {}).get(h), (rec.get("cen") or {}).get(h)
+        if not (isinstance(d, (int, float)) and isinstance(c, (int, float)) and math.isfinite(d) and math.isfinite(c)
+                and c > 0):
+            return f"half {h}: the truth or Cen has no finite distance ({d}, {c})"
+        if d >= share * c:
+            return f"half {h}: the truth re-rendered scores {d:.4g}, not under {share:.0%} of Cen's {c:.4g}"
+    return None
+
+
+def cen_preset(amp, cls):
+    """Cen on an amp and class (PF/ladder/centres.json, the all-labels R-all centre) as a board preset."""
+    from learn import preset_ladder as L
+
+    c = json.loads((L.ladder_dir() / "centres.json").read_text())["centres"]["cen"][amp][cls]
+    return preset_doc(c["select"], c["settings"])
+
+
+def render_preset(di32, doc):
+    """A board preset fresh and primed in its own process through a DI section (2 renders), with R1's preroll when a
+    time effect is on (`r1_ear.pre_s`, the tail rule's decision), trimmed as the judge renders are, mono.
+    -> (y float64, preroll seconds)."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import cc_build as CB
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+    from learn import r1_ear as R1
+
+    pre = R1.pre_s() if time_effects_on(doc["settings"]) else 0.0
+    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
+    y = np.asarray(R1.render_kept(CB.new_renderer, AM, np.asarray(di32, np.float32), doc["select"],
+                                  LO.tdict(doc["settings"]), trim, pre), np.float64)
+    return (np.mean(y, 1) if y.ndim == 2 else y), pre
+
+
+def judge_truth(truth, y, di32):
+    """J0 against the stored truth on both halves; lag 0 (the truth is a render of the same DI)."""
+    import numpy as np
+
+    from learn import knob_ceiling as K
+    from learn import pretrain_set as PS
+
+    dj = np.asarray(di32, np.float64)[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)]
+    if not np.isfinite(y).all():
+        return {"A": math.inf, "B": math.inf}
+    return K.judge(np.asarray(truth, np.float64), np.asarray(y, np.float64), dj, 0)
+
+
+def song_parts(t, root=None):
+    """A built song's stored parts (zero renders), its files checked against the build's record."""
+    import numpy as np
+
+    from learn import board_build as BB
+
+    why = BB.song_files_refusal(t, root)
+    if why:
+        raise SystemExit(why)
+    sd, td = song_dir(t, root), truth_dir(t, root)
+    return {"place": json.loads((sd / SONG_FILES["place"]).read_text()),
+            "ref": np.load(sd / SONG_FILES["ref"]).astype(np.float64), "backing": np.load(sd / SONG_FILES["backing"]),
+            "di": np.load(td / TRUTH_FILES["di"]), "truth": np.load(td / TRUTH_FILES["guitar"]).astype(np.float64),
+            "truth_preset": json.loads((td / TRUTH_FILES["preset"]).read_text())}
+
+
+def truth_control(t, parts, root=None):
+    """The truth control for one built song, once (4 renders: the true preset and Cen, each fresh): controls/<tag>.json.
+    -> the record (stop on a failure is the caller's)."""
+    p = control_path(t, root)
+    if p.exists():
+        return json.loads(p.read_text())
+    tp = parts["truth_preset"]
+    cen = cen_preset(tp["amp"], tp["cls"])
+    yt, pt = render_preset(parts["di"], preset_doc(tp["select"], tp["settings"]))
+    yc, pc = render_preset(parts["di"], cen)
+    rec = {"tag": t, "truth": judge_truth(parts["truth"], yt, parts["di"]),
+           "cen": judge_truth(parts["truth"], yc, parts["di"]), "preroll_s": {"truth": pt, "cen": pc}, "renders": 4,
+           "cen_preset_sha256": hashlib.sha256(preset_bytes(cen)).hexdigest(), "share": CONTROL_SHARE}
+    rec["why"] = control_refusal(rec)
+    rec["passed"] = rec["why"] is None
+    rec["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rec
+
+
+ALONE_SUFFIX = "-alone"                # `board_page.ALONE_SUFFIX`: the same render with no backing
+
+
+def clip_paths(name, t, root=None):
+    """(The clip placed in the song, the same render alone, the clip's record): clips/<tag>.npy, <tag>-alone.npy (mono
+    48 kHz float32, the Song's length; the layout `board_page.clip_paths` reads) and <tag>.json (written last)."""
+    d = clips_dir(name, root)
+    return d / f"{t}.npy", d / f"{t}{ALONE_SUFFIX}.npy", d / f"{t}.json"
+
+
+def level_check(ref, mix):
+    """Both clips levelled as a card levels them (`ear_vreal.level_group`, -23 LUFS, the group's peak cut), measured as
+    the ladder page measures them. -> ({name: LUFS}, [names off the Song's loudness by more than 0.5 LU])."""
+    from analysis import io
+
+    from learn import build_data_review as BDR
+    from learn import ear_vreal as E
+    from learn import ladder_ear as LE
+
+    lev, _ = E.level_group({"ref": ref, "cand": mix})
+    lufs = {k: io.loudness_lufs(io.from_samples(y.reshape(-1, 1), BDR.SR)) for k, y in lev.items()}
+    return lufs, LE.level_refusal(lufs)
+
+
+def knob_record(doc, truth_preset):
+    from learn import real_song_exam as RSE
+
+    params = json.loads((REPO / "packs" / "morgan" / "manifest.json").read_text())["parameters"]
+    return {"same_amp": doc["select"] == truth_preset["select"],
+            **RSE.knob_distance(doc["settings"], truth_preset["settings"], truth_preset["amp"], params)}
+
+
+def render_song(name, t, doc, root=None):
+    """One song of an entry (2 renders, plus the song's truth control once: 4): the preset through the song's true DI,
+    scored against the truth, levelled to the truth's level and placed in the song; both clips levelled and checked.
+    -> the clip record (written after the clips)."""
+    import numpy as np
+
+    from learn import board_build as BB
+
+    parts = song_parts(t, root)
+    ctl = truth_control(t, parts, root)
+    if not ctl["passed"]:
+        raise SystemExit(f"{t}: THE TRUTH CONTROL FAILED ({ctl['why']}): stop; nothing of this song is rendered")
+    y, pre = render_preset(parts["di"], doc)
+    j0 = judge_truth(parts["truth"], y, parts["di"])
+    place = parts["place"]
+    mix, gtr = BB.mix_candidate(y, place, parts["backing"])
+    lufs, bad = level_check(parts["ref"], mix)
+    if bad:
+        raise SystemExit(f"{name} {t}: after levelling {bad} sit more than 0.5 LU off the Song ({lufs}): stop")
+    alone_lufs, bad = level_check(parts["truth"], gtr)
+    if bad:
+        raise SystemExit(f"{name} {t}: the guitar alone sits more than 0.5 LU off the true guitar after levelling "
+                         f"({alone_lufs}): stop")
+    cp, ap, rp = clip_paths(name, t, root)
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cp, np.asarray(mix, np.float32))
+    np.save(ap, np.asarray(gtr, np.float32))
+    from learn import audibility_measure as AM
+
+    rec = {"entry": name, "tag": t, "preset_sha256": hashlib.sha256(preset_bytes(doc)).hexdigest(),
+           "render_sha256": AM.audio_sha(y), "preroll_s": pre, "time_effects": time_effects_on(doc["settings"]),
+           "j0": j0, "cen_j0": ctl["cen"], "held": HELD_HALF, "search_half": SEARCH_HALF,
+           "ln_vs_cen": {h: (math.log(j0[h] / ctl["cen"][h]) if math.isfinite(j0[h]) and j0[h] > 0 else None)
+                         for h in ("A", "B")},
+           "knobs": knob_record(doc, parts["truth_preset"]), "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
+           "mix_mode": place["mode"], "renders": 2, "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rec
+
+
+def render_plan(board, entry, k, n):
+    """(Pure.) An entry's songs for one shard: the live songs in its scope, built ones rendered, real ones skipped
+    (their carrier is deferred, amendment 5). -> (built tags of this shard, {tag: why skipped})."""
+    live = live_tags(board, entry["scope"])
+    kinds = {s["tag"]: s["kind"] for s in board["songs"]}
+    built = [t for t in live if kinds[t] == "built"]
+    skipped = {t: "a real song: its carrier is deferred to the first read that plays real songs (amendment 5)"
+               for t in live if kinds[t] == "real"}
+    return [t for j, t in enumerate(sorted(built)) if j % n == k], skipped
+
+
+def cmd_add_entry(args):
+    """An entry from a folder of presets (<tag>.json or <tag>.xml, one a live song in its scope), written once; its
+    hashes printed for the ledger (zero renders)."""
+    root = board_root(args.data_dir)
+    board = load_board(root)
+    scope = args.scope or ("built" if args.name == CEIL else "all")
+    candidate = args.candidate if args.candidate is not None else args.name != CEIL
+    docs, xmls = {}, {}
+    for t in live_tags(board, scope):
+        d, x = preset_from(args.src, t)
+        if d is None:
+            raise SystemExit(f"{args.name}: no preset for {t} in {args.src}")
+        docs[t], xmls[t] = d, x
+    e, sha = write_entry(args.name, docs, args.about, args.commit or head_commit(), scope, candidate, board, root,
+                         args.rebuilds_di, xmls)
+    print(f"BOARD ENTRY {args.name}: {len(docs)} presets; record in the ledger's {entry_key(args.name)}: "
+          f"presets_sha256 {e['presets_sha256']}, sha256 {sha} (entry.json); push it before any render")
+
+
+def cmd_render(args):
+    """One shard of an entry's renders (2 a song, and each song's truth control once: 4), refused unless the entry's
+    hashes are on origin/board; a sealed board is verified against its manifest first."""
+    root = board_root(args.data_dir)
+    board = load_board(root)
+    e, sha, docs = load_entry(args.name, root)
+    why = entry_seal_refusal(branch_entry(), e, sha)
+    if why:
+        raise SystemExit(f"{args.name}: {why}")
+    if board.get("sealed"):
+        bad = verify(root)
+        if bad:
+            raise SystemExit("board verify fails: " + "; ".join(bad[:5]))
+    from learn import local_objective as LO
+    from learn import note_replay as NR
+    from learn import pretrain_set as PS
+    from learn import trusted_data as T
+
+    k, n = args.shard
+    tags, skipped = render_plan(board, e, k, n)
+    for t, w in sorted(skipped.items()):
+        print(f"{t}: skipped ({w})")
+    todo = [t for t in tags if not clip_paths(args.name, t, root)[2].exists()]
+    NR.no_separation_beside()
+    LO._wait_cap()
+    renders, t0 = 0, time.time()
+    for t in todo:
+        if PS.free_gb() < T.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        had = control_path(t, root).exists()
+        rec = render_song(args.name, t, docs[t], root)
+        renders += rec["renders"] + (0 if had else 4)
+        print(f"{args.name} {t}: J0 A {rec['j0']['A']:.4f} B {rec['j0']['B']:.4f}; ln/Cen "
+              f"{json.dumps(rec['ln_vs_cen'])}; levels {json.dumps(rec['levels_lufs'])}; renders so far {renders}",
+              flush=True)
+    print(f"BOARD RENDER DONE {args.name} {k}/{n}: {len(todo)} songs, {renders} renders, {time.time() - t0:.0f} s",
+          flush=True)
+
+
+def score_doc(entry, recs, board):
+    """(Pure.) score.json's body from an entry's clip records, in the layout `board_page.j0_of` reads: per built song
+    "j0" (the held half B's J0: half A is in-sample for brd-ceil) and "j0_by_half" ({"A", "B"}), beside them Cen's J0,
+    ln(J0 / Cen's) per half and the knobs against the truth. Refuses a live built song with no record."""
+    want = [t for t in live_tags(board, entry["scope"]) if song_of(board, t)["kind"] == "built"]
+    miss = [t for t in want if t not in recs]
+    if miss:
+        raise SystemExit(f"{entry['name']}: {len(miss)} songs not rendered ({miss[:3]})")
+    per = {t: {"j0": recs[t]["j0"][HELD_HALF], "j0_by_half": dict(recs[t]["j0"]),
+               **{k: recs[t][k] for k in ("cen_j0", "ln_vs_cen", "knobs", "preset_sha256", "levels_lufs")}}
+           for t in want}
+    out = {}
+    for h in ("A", "B"):
+        v = [per[t]["ln_vs_cen"][h] for t in want if per[t]["ln_vs_cen"][h] is not None]
+        out[h] = {"songs": len(v), "mean_ln_vs_cen": sum(v) / len(v) if v else None}
+    return {"entry": entry["name"], "presets_sha256": entry["presets_sha256"], "held": HELD_HALF,
+            "searched": SEARCH_HALF, "j0_is": f"half {HELD_HALF} (held)", "halves": out, "songs": per}
+
+
+def cmd_score(args):
+    """An entry's score.json from its clip records (zero renders), written once."""
+    root = board_root(args.data_dir)
+    board = load_board(root)
+    e, _, _ = load_entry(args.name, root)
+    p = score_json(args.name, root)
+    if p.exists():
+        raise SystemExit(f"{p} exists: written once")
+    recs = {}
+    for t in live_tags(board, e["scope"]):
+        rp = clip_paths(args.name, t, root)[2]
+        if rp.exists():
+            recs[t] = json.loads(rp.read_text())
+    doc = score_doc(e, recs, board)
+    p.write_text(json.dumps(doc, indent=1, default=float) + "\n")
+    print(f"BOARD SCORE {args.name}: {json.dumps(doc['halves'])} (ln(J0 / Cen's J0), by the score; half B held); "
+          f"sha256 {file_sha(p)}")
+
+
+def current_best(reads, candidates, start=NOW):
+    """(Pure.) The current best after the reads in order: an entry heard above the current best (and a product
+    candidate) takes its place; anything else leaves it."""
+    best = start
+    for r in reads:
+        if r.get("event") != "read" or r.get("second") != best or r.get("first") not in candidates:
+            continue
+        if ((r.get("rows") or {}).get("reading") or r.get("reading")) == HEARD_ABOVE:
+            best = r["first"]
+    return best
+
+
+def board_table(entries, reads):
+    """(Pure.) CLAUDE.local.md's board table: | Entry | What it is | Result against the current best |.
+    entries: [entry.json bodies]; reads: reads.jsonl rows."""
+    cands = {e["name"] for e in entries if e.get("product_candidate")}
+    best = current_best(reads, cands) if entries else None
+    lines = ["| Entry | What it is | Result against the current best |", "|---|---|---|"]
+    if not entries:
+        return "\n".join(lines + ["| (none yet) | The board is being built (T1) | — |"])
+    last = {}
+    for r in reads:
+        if r.get("event") == "read":
+            last[r.get("first")] = r
+    for e in sorted(entries, key=lambda x: (x["name"] != best, x["date"], x["name"])):
+        name = e["name"]
+        if name == best:
+            res = "the current best"
+        elif name in last:
+            r = last[name]
+            row = r.get("rows") or {}
+            sh, lo, hi = row.get("share"), row.get("lo90"), row.get("hi90")
+            res = (f"{r.get('code') or ''} over {r.get('second')}: {row.get('reading') or 'read'}; share "
+                   f"{sh if sh is None else round(sh, 2)} (90% {lo if lo is None else round(lo, 2)} to "
+                   f"{hi if hi is None else round(hi, 2)}) on {row.get('cards')} songs").strip()
+        else:
+            res = "not read yet"
+        what = e["about"] + ("" if e.get("product_candidate") else " (a ceiling, never a product candidate)")
+        lines.append(f"| {name} | {what} | {res} |")
+    return "\n".join(lines)
+
+
+def cmd_status(args):
+    root = board_root(args.data_dir)
+    ents = [json.loads(entry_json(n, root).read_text()) for n in existing_entries(root)
+            if entry_json(n, root).exists()]
+    print(board_table(ents, read_log(root)))
+    if board_json(root).exists():
+        b = json.loads(board_json(root).read_text())
+        print(f"\nboard.json: {'sealed' if b.get('sealed') else 'draft'}; {counts(b)}")
+
+
+def scope_verdicts(doc):
+    """(Pure.) The scope page's answers as {tag: verdict}: {"answers": {...}}, {"verdicts": {...}} or {tag: ...}; a
+    verdict a string or a record with "verdict", "answer" or "choice"."""
+    d = doc.get("answers") or doc.get("verdicts") or doc if isinstance(doc, dict) else None
+    if not isinstance(d, dict):
+        raise SystemExit("the scope answers are not {tag: verdict}")
+    out = {}
+    for t, v in d.items():
+        if isinstance(v, dict):
+            v = v.get("verdict") or v.get("answer") or v.get("choice")
+        out[t] = str(v or "").strip().lower()
+    return out
+
+
+def seal_board(board, draw, verdicts):
+    """(Pure.) The seal: only Keep songs stay. A kept song not Keep is dropped and its place filled by Keep spares, a
+    set of them chosen (sorted, the first that fits) so that the final 12 meet every kept limit with the group cap at
+    GROUP_MAX_ALL (the orchestrator's rule; the DI-file, lender-section and label limits hold over all 16 already). A
+    spare not Keep is dropped; a Keep spare not promoted stays a spare. Real songs are unchanged. Refuses (SystemExit)
+    an unanswered self-built song, or drops the spares can't fill. -> (sealed board, report)."""
+    import itertools
+
+    drawn = {s["tag"]: s for s in draw["songs"]}
+    built = [s for s in board["songs"] if s["kind"] == "built" and s["status"] in LIVE]
+    miss = sorted(s["tag"] for s in built if s["tag"] not in verdicts)
+    if miss:
+        raise SystemExit(f"{len(miss)} self-built songs have no scope answer: {miss}")
+    keep = {s["tag"] for s in built if verdicts[s["tag"]] == SCOPE_KEEP}
+    kept = [drawn[s["tag"]] for s in built if drawn[s["tag"]]["role"] == "kept" and s["tag"] in keep]
+    drops = [s["tag"] for s in built if drawn[s["tag"]]["role"] == "kept" and s["tag"] not in keep]
+    spares = sorted(s["tag"] for s in built if drawn[s["tag"]]["role"] == "spare" and s["tag"] in keep)
+    promoted = None
+    for combo in itertools.combinations(spares, len(drops)):
+        if kept_refusal(kept + [drawn[t] for t in combo], GROUP_MAX_ALL) is None:
+            promoted = list(combo)
+            break
+    if promoted is None:
+        raise SystemExit(f"THE SEAL CAN'T FILL: {len(drops)} kept songs dropped ({drops}), Keep spares {spares}; no set "
+                         f"of them leaves 12 meeting the kept limits with at most {GROUP_MAX_ALL} a group "
+                         f"({kept_refusal(kept + [drawn[t] for t in spares[:len(drops)]], GROUP_MAX_ALL)}): to the "
+                         "orchestrator")
+    out = json.loads(json.dumps(board))
+    for s in out["songs"]:
+        if s["kind"] != "built" or s["status"] not in LIVE:
+            continue
+        t = s["tag"]
+        s["status"] = "open" if (t in keep and drawn[t]["role"] == "kept") or t in promoted else \
+            "spare" if t in keep else "dropped"
+    out["sealed"] = True
+    out.setdefault("notes", {})["seal"] = {"rule": GROUP_RULE_NOTE, "dropped": sorted(set(drops) | {
+        s["tag"] for s in built if drawn[s["tag"]]["role"] == "spare" and s["tag"] not in keep}),
+        "promoted": promoted, "verdicts": dict(sorted(verdicts.items()))}
+    rep = {"kept": len(kept), "dropped_kept": drops, "promoted": promoted,
+           "open_built": sum(s["kind"] == "built" and s["status"] == "open" for s in out["songs"])}
+    return out, rep
+
+
+def cmd_seal(args):
+    """The seal (zero renders): the scope page's answers keep only Keep songs, spares fill drops under the rule;
+    board.json sealed, then manifest.sha256 written once; both hashes printed for `phase_board_seal`."""
+    root = board_root(args.data_dir)
+    board = load_board(root)
+    if board.get("sealed"):
+        raise SystemExit("board.json is sealed already")
+    dp = draw_json(root)
+    require_seal(KEY_DRAW, dp)
+    draw = json.loads(dp.read_text())
+    sealed, rep = seal_board(board, draw, scope_verdicts(json.loads(pathlib.Path(args.answers).read_text())))
+    bad = board_problems(sealed)
+    if bad:
+        raise SystemExit("the sealed board is not valid: " + "; ".join(bad[:5]))
+    if counts(sealed)["open_built"] < MIN_BUILT:
+        raise SystemExit(f"the sealed board holds {counts(sealed)['open_built']} open self-built songs, under {MIN_BUILT}")
+    board_json(root).write_text(json.dumps(sealed, indent=1) + "\n")
+    msha = write_manifest(root)
+    print(f"BOARD SEAL: {json.dumps(rep)}; record in the ledger's {KEY_SEAL}: board_json_sha256 "
+          f"{file_sha(board_json(root))}, manifest_sha256 {msha}")
+
+
 # --- commands ------------------------------------------------------------------------------------------------------------
 
 def cmd_table(_args):
@@ -1086,6 +1980,42 @@ def main(argv=None):
     p = sub.add_parser("verify")
     p.add_argument("--data-dir", default=None)
     p.set_defaults(fn=cmd_verify)
+    p = sub.add_parser("inventory")
+    p.add_argument("--tries", type=int, default=TRIES)
+    p.set_defaults(fn=cmd_inventory)
+    p = sub.add_parser("draw")
+    p.add_argument("--data-dir", default=None)
+    p.add_argument("--tries", type=int, default=TRIES)
+    p.set_defaults(fn=cmd_draw)
+    from learn import board_build as BB
+
+    p = sub.add_parser("add-entry")
+    p.add_argument("name")
+    p.add_argument("--from", dest="src", required=True)
+    p.add_argument("--about", required=True)
+    p.add_argument("--commit", default=None)
+    p.add_argument("--scope", choices=SCOPES, default=None)
+    p.add_argument("--candidate", dest="candidate", action="store_true", default=None)
+    p.add_argument("--not-candidate", dest="candidate", action="store_false")
+    p.add_argument("--rebuilds-di", default=None)
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_add_entry)
+    p = sub.add_parser("render")
+    p.add_argument("name")
+    p.add_argument("--shard", type=BB.shard, default=(0, 1))
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_render)
+    p = sub.add_parser("score")
+    p.add_argument("name")
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_score)
+    p = sub.add_parser("status")
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("seal")
+    p.add_argument("--answers", required=True)
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_seal)
     a = ap.parse_args(argv)
     a.fn(a)
 

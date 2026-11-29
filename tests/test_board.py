@@ -602,3 +602,270 @@ def test_the_module_imports_no_numpy_at_import():
     code = "import sys; import learn.board; print('numpy' in sys.modules, 'scipy' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=REPO)
     assert out.stdout.strip() == "False False", out.stderr
+
+
+# --- U1: the inventory's pure parts and the orchestrator's group rule -------------------------------------------------------
+
+def _grouped_pool(groups, per=(2, 2), extra=()):
+    """A made-up pool by groups: each group `per` (clean, crunch) units, each on its own DI file and lender section;
+    `extra`: [(group, cls)] single units added. Labels from every unit on every amp."""
+    pool, labels, lends = [], [], {}
+    specs = [(g, c) for g in groups for c, k in zip(B.CLASSES, per) for _ in range(k)] + list(extra)
+    for i, (g, c) in enumerate(specs):
+        u = f"made-up-{g}-{c}-{i}"
+        pool.append({"unit": u, "set": "goat", "cls": c, "cluster": f"di-{i}", "group": g, "who": g, "band": g,
+                     "mild": True, "activity": {"A": 0.9, "B": 0.9}, "scope": None, "sealed": [], "models": []})
+        for a in B.AMPS:
+            labels.append({"unit": u, "amp": a, "cls": c, "cluster": f"di-{i}", "who": g, "band": g, "source": "c2",
+                           "key": f"{u}|{a}", "sha": "b" * 64})
+        lends[u] = {"example": i, "section": f"sec-{i}", "session": f"lsess-{i % 3}", "band": "made-up",
+                    "vocals": False, "metal": False}
+    return pool, labels, lends
+
+
+def _groups(songs, role=None):
+    out = {}
+    for s in songs:
+        if role is None or s["role"] == role:
+            out[s["group"]] = out.get(s["group"], 0) + 1
+    return out
+
+
+def test_the_hybrid_keeps_two_a_group_among_the_kept_and_three_among_all():
+    pool, labels, lends = _grouped_pool([f"g{i}" for i in range(6)])   # capacity at 2 a group: exactly 12
+    with pytest.raises(B.DrawShort):                                   # every limit over all 16 at 2: short
+        B.board_draw(pool, labels, lends, tries=300, limits={"kept": 2, "all": 2})
+    d = B.draw_with_rule(pool, labels, lends, tries=5000)
+    assert d["limits"] == {"group_kept": 2, "group_all": 3, "rule": "hybrid"} and "fallback" not in d["notes"]
+    assert "decided by the orchestrator, technical" in d["notes"]["group_rule"]
+    assert max(_groups(d["songs"], "kept").values()) <= 2 and max(_groups(d["songs"]).values()) <= 3
+    assert max(_groups(d["songs"]).values()) == 3                       # the spares need the third place
+    assert B.draw_refusal(d["songs"], B.limits_of(d)) is None
+    assert B.draw_refusal(d["songs"], {"kept": 2, "all": 2}) is not None
+
+
+def test_the_fallback_runs_only_when_the_hybrid_cant_fill():
+    pool, labels, lends = _grouped_pool([f"g{i}" for i in range(5)], extra=[("g5", "clean")])   # 11 at 2; 16 at 3
+    with pytest.raises(B.DrawShort):
+        B.board_draw(pool, labels, lends, tries=200)
+    d = B.draw_with_rule(pool, labels, lends, tries=20000)
+    assert d["limits"]["rule"] == "fallback" and d["notes"]["fallback"].startswith("the hybrid could not fill")
+    assert max(_groups(d["songs"], "kept").values()) == 3 and max(_groups(d["songs"]).values()) <= 3
+    pool, labels, lends = _grouped_pool([f"g{i}" for i in range(4)])                            # 12 at 3: short
+    with pytest.raises(B.DrawShort):
+        B.draw_with_rule(pool, labels, lends, tries=100)
+
+
+def test_kept_refusal_reads_class_amps_and_groups():
+    pool, labels, lends = _pool()
+    kept = [s for s in B.board_draw(pool, labels, lends)["songs"] if s["role"] == "kept"]
+    assert B.kept_refusal(kept) is None
+    s = copy.deepcopy(kept)
+    for x in s[:3]:
+        x["group"] = "one-group"
+    assert "group" in B.kept_refusal(s) and B.kept_refusal(s, 3) is None
+    assert "kept" in B.kept_refusal(kept[:-1])
+    s = copy.deepcopy(kept)
+    s[0]["amp"] = next(a for a in B.AMPS if a != s[0]["amp"])
+    assert "amps" in B.kept_refusal(s)
+
+
+def test_models_of_names_every_c3r_run_whose_rows_hold_the_di():
+    from learn import full_controls_c3r as R
+
+    ents = [R.entry("goat", f"made-up-unit-{k}", k, f"made-up-di-{k}") for k in range(4)]
+    got = B.models_of(ents, "made-up-di-0", {"all": "C3r-all", "ctl": "C3r-ctl"}, R.split)
+    assert "C3r-all" in got and "C3r-ctl" in got                       # the all-labels pairs train on every row
+    assert "C3r-all-k0" not in got and "C3r-all-k1" in got             # fold 0's model holds its own DI out
+    assert "C3r-all-k0-inner" not in got and "C3r-all-k3-inner" not in got   # inner k3 holds folds 3 and 0
+    assert B.models_of(ents, "made-up-di-none", {"all": "C3r-all"}, R.split) == []
+    assert [n for n, _, _ in B.model_names("X")][:3] == ["X", "X-k0", "X-k0-inner"]
+
+
+def test_scope_sealed_group_and_lender_flags():
+    assert B.scope_of("u", "d", {}, set(), {}) is None
+    assert B.scope_of("u", "d", {"u": "keep"}, set(), {}) == "keep"
+    assert B.scope_of("u", "d", {"u": "keep"}, set(), {"d": "heavy"}) == "drop"
+    assert B.scope_of("u", "d", {}, {"u"}, {}) == "drop"
+    assert B.scope_of("u", "d", {}, set(), {"d": "keep"}) == "keep"
+    lists = {"ladder-ear sitting 2": {"u1"}, "route-3 fresh draw": {"d2"}, "V-real": {"Made-Up VReal"},
+             "reserve": {"d3"}, "NS": {"bands": {"Made-Up NS"}, "sessions": {"s/ns"}}}
+    assert B.sealed_of({"unit": "u1", "di": "d", "band": None, "group": "g"}, lists) == ["ladder-ear sitting 2"]
+    assert B.sealed_of({"unit": "u", "di": "d2", "band": "Made-Up VReal", "group": "s/ns"}, lists) == \
+        ["route-3 fresh draw", "V-real", "NS"]
+    assert B.sealed_of({"unit": "u", "di": "d3", "band": "x", "group": "g"}, lists) == ["reserve"]
+    assert B.group_who("goat", {"band": "GOAT player9", "di": "goat/item_0"}) == ("GOAT player9", "GOAT player9")
+    assert B.group_who("bks", {"band": "BKS", "di": "set/S_Full/f.wav"}) == ("set/S_Full", "BKS")
+    x = {"draw": {"vocals_drawn": True}, "stems": {"v": ["a", "voc"], "n": ["a"]}, "band": "Made-Up Metal"}
+    f = B.lender_flags({"lend": 7, "section": "set/S_Full/f.wav@10.0", "band": "Made-Up Metal"}, x, ("Made-Up Metal",))
+    assert f == {"example": 7, "section": "set/S_Full/f.wav@10.0", "session": "set/S_Full", "band": "Made-Up Metal",
+                 "vocals": True, "metal": True}
+    x2 = {"draw": {"vocals_drawn": True}, "stems": {"v": ["a"], "n": ["a"]}, "band": "b"}
+    assert B.lender_flags({"lend": 1, "section": "s/x@1", "band": "b"}, x2, ())["vocals"] is False
+    assert B.lender_flags({"lend": 1, "section": "s/x@1", "band": "b"}, None, ())["vocals"] is None
+
+
+def test_label_rows_keep_mild_board_set_labels_only():
+    info = {"a": {"set": "goat", "cls": "clean", "mild": True, "cluster": "da", "who": "p1", "band": "p1"},
+            "b": {"set": "cap1", "cls": "clean", "mild": True, "cluster": "db", "who": "p1", "band": "p1"},
+            "c": {"set": "bks", "cls": "crunch", "mild": False, "cluster": "dc", "who": "BKS", "band": "BKS"},
+            "d": {"set": "panel", "cls": "crunch", "mild": True, "cluster": "dd", "who": "x", "band": "x",
+                  "scope": "drop"},
+            "e": {"set": "goat", "cls": "crunch", "mild": True, "cluster": "de", "who": "p2", "band": "p2"}}
+    lab = {(u, "pr12"): {"which": u == "e", "output_key": f"{u}|pr12", "sha": "c" * 64} for u in "abcdef"}
+    rows, left = B.label_rows(lab, info, {"e"})
+    assert [r["unit"] for r in rows] == ["a"] and rows[0]["source"] == "c2" and rows[0]["who"] == "p1"
+    assert left == {"a label of a unit not kept on a scope page": 1, "a label of a unit on a sealed list": 1,
+                    "a label of crunch over its set's median drive": 1, "a label outside GOAT, BKS and the panel": 2}
+
+
+def test_drawn_overlap_counts_each_list():
+    got = B.drawn_overlap([{"unit": "u1"}, {"unit": "u2"}], [], {"u1": ["V-real"], "u3": ["NS"]})
+    assert got["V-real"] == 1 and got["NS"] == 0 and set(got) == set(B.SEALED_LISTS)
+
+
+# --- U4: presets, entries, renders, scores, the table, the seal -----------------------------------------------------------
+
+def _doc(sel=1, gain="0.5"):
+    return B.preset_doc(sel, {"ampParameters/inputGain": gain, "delay/delayActive": "false"})
+
+
+def test_presets_are_checked_and_time_effects_named():
+    assert B.preset_refusal(_doc()) is None
+    assert B.preset_refusal({"select": 1, "settings": {}}) is not None
+    assert B.preset_refusal({**_doc(), "select": True}) is not None
+    assert B.preset_refusal({**_doc(), "settings": {"nokey": 1}}) is not None
+    assert B.time_effects_on(_doc()["settings"]) == []
+    assert B.time_effects_on({"delay/delayActive": "true", "reverb/reverbActive": 1}) == \
+        ["reverb/reverbActive", "delay/delayActive"]
+
+
+def test_preset_from_reads_json_then_xml(tmp_path):
+    (tmp_path / "t1.json").write_text(json.dumps({"select": 2, "settings": {"m/k": "1"}}))
+    d, x = B.preset_from(tmp_path, "t1")
+    assert d == B.preset_doc(2, {"m/k": "1"}) and x is None
+    assert B.preset_from(tmp_path, "none") == (None, None)
+
+
+def test_write_entry_once_with_hashes_and_the_render_seal(tmp_path):
+    board = _board([_built(i, "clean" if i % 2 else "crunch") for i in range(12)])
+    docs = {t: _doc(gain=str(i / 100)) for i, t in enumerate(B.live_tags(board))}
+    e, sha = B.write_entry("brd-made-up", docs, "made up", "a" * 40, "all", True, board, tmp_path, date="2026-11-29")
+    assert B.entry_refusal(e, board) is None and sha == B.file_sha(B.entry_json("brd-made-up", tmp_path))
+    assert e["presets"] == {t: B.file_sha(B.preset_path("brd-made-up", t, tmp_path)) for t in docs}
+    with pytest.raises(SystemExit, match="on the board already"):
+        B.write_entry("brd-made-up", docs, "made up", "a" * 40, "all", True, board, tmp_path)
+    with pytest.raises(SystemExit, match="no preset"):
+        B.write_entry("brd-other", dict(list(docs.items())[:3]), "made up", "a" * 40, "all", True, board, tmp_path)
+    _, sha2, got = B.load_entry("brd-made-up", tmp_path)
+    assert got == docs and sha2 == sha
+    assert B.entry_key(B.NOW) == B.KEY_NOW and B.entry_key(B.CEIL) == B.KEY_CEIL
+    assert B.entry_key("brd-model") == "phase_board_entry_brd-model"
+    led = {"phase_board_entry_brd-made-up": {"presets_sha256": e["presets_sha256"], "sha256": sha}}
+    assert B.entry_seal_refusal(led, e, sha) is None
+    assert "no phase_board_entry_brd-made-up" in B.entry_seal_refusal({}, e, sha)
+    assert B.entry_seal_refusal(led, e, "0" * 64) is not None
+    assert B.entry_seal_refusal({"phase_board_entry_brd-made-up": {"presets_sha256": "1" * 64, "sha256": sha}}, e, sha)
+    assert B.existing_entries(tmp_path) == ["brd-made-up"]
+    B.preset_path("brd-made-up", next(iter(docs)), tmp_path).write_text("{}")
+    with pytest.raises(SystemExit, match="not the one entry.json hashed"):
+        B.load_entry("brd-made-up", tmp_path)
+
+
+def test_render_plan_renders_built_songs_and_skips_real_ones():
+    board = _board()
+    e = _entry(board)
+    plan = [B.render_plan(board, e, k, 3) for k in range(3)]
+    tags = [t for p in plan for t in p[0]]
+    assert sorted(tags) == sorted(t for t in B.live_tags(board) if B.song_of(board, t)["kind"] == "built")
+    assert len(set(tags)) == len(tags)
+    assert list(plan[0][1]) == [_real()["tag"]] and "deferred" in plan[0][1][_real()["tag"]]
+
+
+def test_control_refusal_wants_under_one_percent_of_cen_on_both_halves():
+    ok = {"truth": {"A": 0.001, "B": 0.002}, "cen": {"A": 0.5, "B": 0.4}}
+    assert B.control_refusal(ok) is None
+    assert "half B" in B.control_refusal({**ok, "truth": {"A": 0.001, "B": 0.004}})
+    assert "finite" in B.control_refusal({**ok, "truth": {"A": float("inf"), "B": 0.0}})
+    assert "finite" in B.control_refusal({**ok, "cen": {"A": 0.0, "B": 0.4}})
+
+
+def test_score_doc_reads_halves_apart_and_wants_every_built_song():
+    board = _board()
+    e = _entry(board)
+    built = [t for t in B.live_tags(board) if B.song_of(board, t)["kind"] == "built"]
+    rec = {"j0": {"A": 0.4, "B": 0.5}, "cen_j0": {"A": 0.8, "B": 0.5}, "ln_vs_cen": {"A": -0.69, "B": 0.0},
+           "knobs": {}, "preset_sha256": "d" * 64, "levels_lufs": {}}
+    doc = B.score_doc(e, {t: rec for t in built}, board)
+    assert doc["halves"]["A"]["songs"] == 12 and abs(doc["halves"]["A"]["mean_ln_vs_cen"] + 0.69) < 1e-12
+    assert doc["held"] == "B" and doc["searched"] == "A" and set(doc["songs"]) == set(built)
+    one = doc["songs"][built[0]]
+    assert one["j0"] == 0.5 and one["j0_by_half"] == {"A": 0.4, "B": 0.5}     # board_page.j0_of's layout
+    with pytest.raises(SystemExit, match="not rendered"):
+        B.score_doc(e, {t: rec for t in built[1:]}, board)
+
+
+def test_the_board_table_has_the_north_stars_columns_and_moves_the_best_only_on_heard_above():
+    assert "(none yet)" in B.board_table([], [])
+    now = {"name": B.NOW, "about": "today's product output", "date": "2026-11-29", "product_candidate": True}
+    ceil = {"name": B.CEIL, "about": "the true-DI search preset", "date": "2026-11-29", "product_candidate": False}
+    model = {"name": "brd-model", "about": "the model", "date": "2026-11-30", "product_candidate": True}
+    read = {"event": "read", "first": B.CEIL, "second": B.NOW, "code": "BRD-heard",
+            "rows": {"reading": B.HEARD_ABOVE, "share": 0.9, "lo90": 0.7, "hi90": 1.0, "cards": 12}}
+    lines = B.board_table([now, ceil], [read]).splitlines()
+    assert lines[0] == "| Entry | What it is | Result against the current best |"
+    assert lines[2].startswith("| brd-now |") and "the current best" in lines[2]
+    assert "BRD-heard over brd-now: heard above; share 0.9 (90% 0.7 to 1.0) on 12 songs" in lines[3]
+    assert "never a product candidate" in lines[3]
+    assert B.current_best([read], {B.NOW, "brd-model"}) == B.NOW          # a ceiling never becomes the best
+    up = {**read, "first": "brd-model"}
+    assert B.current_best([up], {B.NOW, "brd-model"}) == "brd-model"
+    assert B.current_best([{**up, "rows": {"reading": B.NOT_KNOWN}}], {B.NOW, "brd-model"}) == B.NOW
+    assert "not read yet" in B.board_table([now, model], [])
+
+
+def test_scope_verdicts_take_the_pages_forms():
+    assert B.scope_verdicts({"answers": {"t1": "Keep", "t2": {"verdict": "Drop: too heavy or too dense"}}}) == \
+        {"t1": "keep", "t2": "drop: too heavy or too dense"}
+    assert B.scope_verdicts({"t1": {"choice": "Not sure"}}) == {"t1": "not sure"}
+    with pytest.raises(SystemExit):
+        B.scope_verdicts(["t1"])
+
+
+def _sealable():
+    from learn import board_build as BB
+
+    pool, labels, lends = _grouped_pool([f"g{i}" for i in range(6)])
+    draw = B.draw_with_rule(pool, labels, lends, tries=5000)
+    board =BB.draft_doc(draw, None, "e" * 64, {s["tag"] for s in draw["songs"]})
+    return draw, board
+
+
+def test_the_seal_keeps_keep_songs_and_fills_a_drop_under_the_rule():
+    draw, board = _sealable()
+    keep = {s["tag"]: "keep" for s in draw["songs"]}
+    sealed, rep = B.seal_board(board, draw, keep)
+    assert sealed["sealed"] and rep["promoted"] == [] and rep["open_built"] == 12
+    assert B.board_problems(sealed) == [] and B.counts(sealed)["spare"] == 4
+    kept = [s for s in draw["songs"] if s["role"] == "kept"]
+    victim = next(s for s in kept if s["cls"] == "clean")
+    sealed, rep = B.seal_board(board, draw, dict(keep, **{victim["tag"]: "drop: guitar buried"}))
+    st = {s["tag"]: s["status"] for s in sealed["songs"]}
+    assert st[victim["tag"]] == "dropped" and len(rep["promoted"]) == 1 and rep["open_built"] == 12
+    assert B.kept_refusal([s for s in draw["songs"] if st[s["tag"]] == "open"], B.GROUP_MAX_ALL) is None
+    assert sealed["notes"]["seal"]["promoted"] == rep["promoted"] and "orchestrator" in sealed["notes"]["seal"]["rule"]
+    assert board["sealed"] is False                                    # the draft is not changed in place
+
+
+def test_the_seal_refuses_an_unanswered_song_and_drops_it_cant_fill():
+    draw, board = _sealable()
+    keep = {s["tag"]: "keep" for s in draw["songs"]}
+    with pytest.raises(SystemExit, match="no scope answer"):
+        B.seal_board(board, draw, dict(list(keep.items())[1:]))
+    clean_kept = [s["tag"] for s in draw["songs"] if s["role"] == "kept" and s["cls"] == "clean"]
+    with pytest.raises(SystemExit, match="THE SEAL CAN'T FILL"):          # 3 drops, 2 clean spares
+        B.seal_board(board, draw, dict(keep, **{t: "drop: too heavy or too dense" for t in clean_kept[:3]}))
+    spares = [s["tag"] for s in draw["songs"] if s["role"] == "spare"]
+    with pytest.raises(SystemExit, match="THE SEAL CAN'T FILL"):
+        B.seal_board(board, draw, dict(keep, **{clean_kept[0]: "not sure"},
+                                       **{t: "drop: processed or broken" for t in spares}))

@@ -68,7 +68,13 @@ Two kinds of song, about 20 in all.
   different DI file and a different band or player. The tone is one the plugin can reach and a real amp once had,
   and no unit meets its own label.
 - **The backing.** The unit's stored lender, mixed by the ladder's lender mix with the target 3 dB under everything
-  else and no other guitar (the construction of `xlnoG@-3`).
+  else and no other guitar (the construction of `xlnoG@-3`). The lender mix itself can't run any more: it reads each
+  lender's own renders from D_CC's recipe audio, which a cleanup on 2026-11-23 removed. The no-other-guitar mix never
+  plays those renders, so the build rebuilds it from what is on disk with the lender mix's own steps: the session's
+  stems, the ladder build's stored gains and guitar gain, and the lender's mastering draw. **The ladder check**
+  (`board_build ladder-check`, zero renders) puts each drawn unit's own amp track through those parts. It must give
+  the ladder's stored mix of that unit, sha256 for sha256. In a zero-render probe on 2026-11-29 it did, on all 16
+  drawn units. A miss stops the build.
 - **The song file.** The mastered stereo mix, 10 s. This is what an entry receives.
 
 **Which stored units qualify** (`board_draw`, every filter counted by name, none ever relaxed):
@@ -82,9 +88,22 @@ Two kinds of song, about 20 in all.
   share a lender section; the songs spread over lender sessions as evenly as the pool allows (the spread is
   printed).
 - Spread: 6 clean and 6 crunch kept, 2 and 2 spares; the kept songs' true-preset amps 4, 4 and 4; one song a DI file;
-  at most 2 songs from one session or player. The DI-file, session, lender-section and label limits hold over all
-  16, so a spare can replace a dropped song of its class.
+  no lender section or label twice. These hold over all 16, so a spare can replace a dropped song of its class.
+- **The session-or-player limit** was decided by the orchestrator as a technical call, 2026-11-29:
+  - The 12 kept: at most 2 songs from one session or player, as declared.
+  - All 16 drawn: at most 3.
+  - The seal promotes a Keep spare only if the final 12 still meet every limit, with this cap at 3. Otherwise it
+    refuses and reports to the orchestrator.
+  - If this hybrid could not fill, the draw would take at most 3 a group for kept and spares alike, and say so.
+  - Why: the inventory found the eligible pool's capacity at exactly 12 songs under 2 a group, with all 16 counted.
+    So no spare could exist, and a drop from a small group could never be refilled.
+  - The hybrid fills; the draw records the rule it used.
 - If the draw falls short it stops and prints the counts.
+- **Known limits of the self-built pool** (the inventory of 2026-11-29):
+  - 77 eligible units come from only 7 sessions or players, and one GOAT player holds most of them. At 2 a group the
+    capacity is about 12, so the 12 kept are close to forced.
+  - A fresh confirm draw (rule 4 below) will need new DI material.
+  - The backings come from only 3 lender sessions.
 
 **Real songs: R1's seven (the user's yes, 2026-11-29), plus up to five the user downloads.**
 
@@ -220,7 +239,8 @@ Declared before any page is built. It is the ladder ear check's read, unchanged,
 - **The reading:** "heard above" when the share's interval lies wholly above 0.5, "heard below" when wholly under,
   else "not known by ear". This is the meaning of "heard". No other bar.
 - **Beside, never deciding:** self-built and real apart; clean and crunch apart; real songs also with artists as the
-  clusters; the repeats' agreement; what the listener played it on.
+  clusters; self-built songs split by their lender session (only 3 serve the board; the orchestrator, 2026-11-29);
+  the repeats' agreement; what the listener played it on.
 - **The score beside, self-built only:** J0 through the true DI against the true guitar, as ln(d_first / d_second)
   with its interval; how often the ear and the score agree on untied cards, split at gaps of 0.05 and 0.15; the knob
   distance to the true preset. An interval inside ±0.05 reads "not readable by the score". Half A is in-sample for
@@ -359,7 +379,9 @@ log's rows; `entry_inputs`; and the read's card format. Later units add to it an
 ### U2. Build
 
 - **Files:** `learn/board_build.py`, `tests/test_board_build.py`.
-- **Commands:** `build-built --shard k/3` (truth renders, mixes, song files), `build-real` (excerpts, no carrier).
+- **Commands:** `ladder-check` (zero renders: each drawn unit's stored mix rebuilt exactly), `build-built --shard k/3`
+  (truth renders, mixes, song files), `draft` (the draft board from the built songs and the real songs' record, which
+  the page side's `board_real write` makes; no carrier).
 - **Accept:** placing the truth guitar reproduces each built mix's mid, equal sha256; each real song's stored window
   mix equals the excerpt re-read from its file at the stored gain; Hotel California's excerpt correlates 0.999 or
   more with R1's stored window, else stop; Hotel California's two leads are two records; `entry_inputs` returns
@@ -379,7 +401,9 @@ log's rows; `entry_inputs`; and the read's card format. Later units add to it an
 
 ### U4. Entries, renders, scores
 
-- **Files:** `learn/board.py` (`add-entry`, `render`, `score`, `status`), `tests/test_board.py`.
+- **Files:** `learn/board.py` (`add-entry`, `render`, `score`, `status`, `seal`), `tests/test_board.py`.
+- **The seal** takes the scope page's answers: only Keep songs stay, and spares fill drops under the session-or-player
+  rule above. It writes the sealed board and its manifest once, and prints both hashes for `phase_board_seal`.
 - **Accept:** `render` refuses an entry whose hash is not on `origin/board`; the truth re-rendered scores under 1% of
   Cen's distance, else stop; every placed clip within 0.5 LU of its Song after levelling; an effect's tail follows
   R1's tail rule; `status` prints the north star's board table.
