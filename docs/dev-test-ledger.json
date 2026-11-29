@@ -13042,6 +13042,123 @@
      "real_tag_key": "a real song's tag key is artist|title|part|guitar, so two leads of one song get two tags",
      "entry_scope": "an entry covers every live (open or spare) song in its scope; presets for dropped songs are kept, never required"
     }
+   },
+   "phase_board_draw": {
+    "sha256": "3c1f615c29ea9d93db0790c8d8c85de1383805a78cae8b8747fdd1085aa2a2e9",
+    "drawn": "2026-11-29, zero renders, before any render of the board",
+    "run_commit": "e4bd27285a58103fbc8361e63b841bad10646b86",
+    "command": "learn.board draw (from a detached worktree at the run commit)",
+    "limits": {
+     "group_kept": 2,
+     "group_all": 3,
+     "rule": "hybrid"
+    },
+    "attempts": 8,
+    "kept": {
+     "clean": 6,
+     "crunch": 6
+    },
+    "spares": {
+     "clean": 2,
+     "crunch": 2
+    },
+    "kept_amps": {
+     "pr12": 4,
+     "sw50r": 4,
+     "ac20": 4
+    },
+    "tags": {
+     "kept": [
+      "0dbfb3c087b9",
+      "0efcece68e89",
+      "1c2732ed5ed9",
+      "21f8f00306cb",
+      "729e143f973d",
+      "949f85185c68",
+      "9ceb85c7c945",
+      "aa9a472edb97",
+      "af8ab2ead5eb",
+      "dbcd9f4ce887",
+      "e66ecd08e703",
+      "f36202a18908"
+     ],
+     "spare": [
+      "4292aaf3e98d",
+      "81b3cc94b58f",
+      "cfab7fed5df1",
+      "f8de47665a08"
+     ]
+    },
+    "pool": {
+     "units": 400,
+     "eligible": 77,
+     "by_class": {
+      "clean": 44,
+      "crunch": 33
+     }
+    },
+    "left_out": {
+     "a half under 0.8 active": 26,
+     "crunch over its set's median drive": 64,
+     "lender has drawn vocals (or unknown)": 73,
+     "lender is a catalogue-metal band (or unknown)": 5,
+     "not GOAT, BKS or the panel": 133,
+     "not Keep on a scope page": 2,
+     "sealed: ladder-ear sitting 2": 20
+    },
+    "sealed_overlap_in_pool": {
+     "ladder-ear sitting 2": 28,
+     "route-3 fresh draw": 9,
+     "V-real": 0,
+     "reserve": 0,
+     "NS": 0
+    },
+    "drawn_on_sealed_lists": {
+     "ladder-ear sitting 2": 0,
+     "route-3 fresh draw": 0,
+     "V-real": 0,
+     "reserve": 0,
+     "NS": 0
+    },
+    "groups_all_drawn": [
+     3,
+     3,
+     3,
+     3,
+     2,
+     1,
+     1
+    ],
+    "lender_sessions": 3,
+    "known_limits": "the eligible pool (77 units) comes from 7 sessions or players and is close to forced: at 2 a group its capacity is about 12; a fresh confirm draw (rule 4) needs new DI material; the backings come from only 3 lender sessions"
+   },
+   "orchestrator_technical_calls": {
+    "group_rule": {
+     "call": "decided by the orchestrator, technical (2026-11-29)",
+     "amends": "phase_board.implementer_calls.limits_over_spares and phase_board.draw.rule's 'at most 2 songs from one session or player'",
+     "rule": "the 12 kept: at most 2 songs from one session or player; all 16 drawn (kept and spares): at most 3; every other limit over all 16 as declared; the seal promotes a Keep spare only if the final 12 still meet every limit with the session-or-player cap at 3, else it refuses and reports to the orchestrator; if this hybrid could not fill, at most 3 a group for kept and spares alike (not needed: the hybrid filled)",
+     "why": "the inventory found the eligible pool's capacity at exactly 12 under 2 a group with all 16 counted: no spare could exist and a drop from a small group could never be refilled"
+    },
+    "cant_judge": {
+     "call": "decided by the orchestrator, technical (2026-11-29)",
+     "source": "the code review's binding fix 2",
+     "rule": "a 'Can't judge this one' mark counts as answered for the 85% rule, is left out of the share, and is reported apart from the unanswered cards (BRD-void's 'finish it' means only unanswered cards)"
+    },
+    "scope_page": {
+     "call": "decided by the orchestrator, technical (2026-11-29)",
+     "source": "the code review's note 1",
+     "rule": "the scope page plays the Song only, with no brd-now clip, so brd-now is not heard before day one's blind page"
+    },
+    "day1_seal": {
+     "call": "decided by the orchestrator, technical (2026-11-29)",
+     "source": "the code review's note 3",
+     "rule": "day one seals the self-built songs only; the real songs stay open in the real songs' record and join at T3 as a version bump with re-chosen excerpts"
+    },
+    "seal_checked": {
+     "call": "decided by the orchestrator, technical (2026-11-29)",
+     "source": "the code review's binding fix 1",
+     "rule": "the board's seal (phase_board_seal: board.json's and the manifest's sha256) is checked against origin/board in `page`, in `render` on a sealed board, and in `alone`"
+    }
    }
   }
  ],
