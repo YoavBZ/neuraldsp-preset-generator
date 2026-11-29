@@ -292,6 +292,12 @@ def declared_refusal(entry):
     return None
 
 
+def data_refusal(data, seeds):
+    """(Pure.) Why the model's data read now can't be plan.json's, or None: the declared keys (any order), each a
+    sha256 (`B.model_data_refusal` of the data against itself)."""
+    return B.model_data_refusal(data, data, [str(s) for s in seeds])
+
+
 def first_two(plan):
     """(Pure.) The first check's songs: the first built song and the first real song in tag order."""
     songs = plan["songs"]
@@ -583,8 +589,9 @@ def cmd_plan(args):
         songs[t] = plan_song(inp, now_research(collect, t), raw.get(t), py, script, work_dir(t, broot),
                              xml_path(t, broot))
     data = model_data_now()
-    if sorted(data) != B.model_data_keys(P.SEEDS):
-        raise SystemExit(f"the model's data keys {sorted(data)} are not {B.model_data_keys(P.SEEDS)}")
+    why = data_refusal(data, P.SEEDS)
+    if why:
+        raise SystemExit(why)
     version = json.loads((PLUGIN_ROOT / VERSION_FILE).read_text())["version"]
     if version != B.MODEL_PLUGIN_VERSION:
         raise SystemExit(f"plugin {version}, not {B.MODEL_PLUGIN_VERSION}")

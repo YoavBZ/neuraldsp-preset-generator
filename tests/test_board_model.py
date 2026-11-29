@@ -183,6 +183,14 @@ def test_the_data_root_must_be_the_one_the_stages_read(tmp_path):
 
 # --- one run a song, the first two ----------------------------------------------------------------------------------------
 
+def test_the_plans_model_data_check_takes_the_keys_in_any_order():
+    seeds = (20261042, 20261043)
+    data = {k: "a" * 64 for k in ("adopted", "net_20261042", "net_20261043", "s_table", "stock_dis")}
+    assert M.data_refusal(data, seeds) is None                   # sorted keys: the order the real plan read them
+    assert "is not" in M.data_refusal({k: v for k, v in data.items() if k != "s_table"}, seeds)
+    assert "no sha256" in M.data_refusal(dict(data, adopted="x"), seeds)
+
+
 def test_the_first_two_are_one_built_and_one_real_song_then_the_rest():
     p = plan_of({"cc": {"kind": "built"}, "aa": {"kind": "real"}, "bb": {"kind": "built"}, "dd": {"kind": "real"}})
     assert M.first_two(p) == ["bb", "aa"]
