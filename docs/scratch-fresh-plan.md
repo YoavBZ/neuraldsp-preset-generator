@@ -44,7 +44,10 @@ The two sides split the cards, so no file is asked twice:
   - `real`: the file's own amp track passes T0's A1–A6 by measurement on the part's section, at zero renders. Anything that would go to the ear counts as not passed, and A6 is the amp-bleed check (`trusted_data.measure_amp_bleed`).
   - `cap`: any other file takes a seeded capture from batch 3's 27 captures heard "amp" (outside cap1 and n12). Each capture serves at most 2 parts (fix 3) and never two parts of one DI file. The capture classes balance clean against crunch: there are 24 clean captures and 3 crunch.
   - The kind is a sensitivity label (`kind-sensitive`).
-- **Class.** `measure_class` (`classify` on `gainmeasure`, the raw record against its DI, with the lead cut) of the record. `units` recomputes it, and a part whose class changes is refused.
+- **Class.** `measure_class` (`classify` on `gainmeasure`, the raw record against its DI, with the lead cut) of the record. `units` recomputes it.
+  - A `real` part whose class changes is refused.
+  - A `cap` part keeps the class it was drawn for, its capture's batch-3 class (`phase_scratch_fresh_cap_class`, 2026-11-29). Its measured class sits beside. This is fair because Cen, the lender and the partners were drawn on that class, and every row is paired on the same part.
+  - The capture worker measured 42 of 47 records as drawn. The class-sensitive read, beside and never deciding, gives the code on the agreeing parts only.
 - **Cen.** The all-labels centre, `ladder/centres.json` `cen[amp][class]`. There is no `start_ref`: the start reference is `scratch_notes.start_reference`'s, as for `fs-own`.
 - **Partners.** Among the fresh parts only (`scratch_search.with_partners`). A part's identities are its DI file and its capture, so parts sharing a capture never lend to each other.
 - **Lender.** An example the ladder lent (`lends.json`'s units) of the part's class, from any band but the part's own: the plan's rule (`phase_scratch_fresh_draw_rules`, 2026-11-29). No catalogue-metal band lends (`phase_scratch_fresh_lender_metal`): the user's scope is clean/crunch, so a heavy backing under a crunch part is out of scope.

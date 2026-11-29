@@ -11340,6 +11340,12 @@
     "manifest_sha256": "afcfcf8742c49062a8746dd5e3585f2eeca98c2166accf5bd5bbce5afc2703a7",
     "fresh_draw_sha256": "b3dbcb281016bbd27e5f05ad278025486e703fb426b4f602b34ba2632d66ae1b",
     "fresh_export_sha256": "665fcdd7af4179ce9b71f21b8ae8ec157db679e258c3e79f61551425872ba019"
+   },
+   "phase_scratch_fresh_cap_class": {
+    "declared": "2026-11-29, after records and the capture worker, before units",
+    "why": "the capture worker's class agreement was 42 of 47 (0.894): 3 crunch parts measure clean and 2 clean parts measure crunch. Under the declared rule (refuse a class change) units would drop those 5 and then every crunch part for partners (3 left on one amp), so crunch would leave the test. The orchestrator's technical call, option (b)",
+    "rule": "a cap part keeps the class it was drawn for, its capture's batch-3 class (fresh_world.unit_class); its measured class is kept beside in units.json (measured_class). It is fair: Cen, the lender and the partners were all drawn on that class, and every row is paired on the same part, so all rows share any class mislabel. A real part is still refused on a class change; a part with no judge lag is refused",
+    "class_sensitive": "beside only, never deciding: XD_TABLE's code on the parts whose measured class is their drawn one (scratch_fresh.beside_reads class_agreeing_only), class_sensitive when it differs from the code; not one of XD_TABLE's four labels"
    }
   },
   {

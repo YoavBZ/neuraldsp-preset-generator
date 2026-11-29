@@ -66,7 +66,8 @@ PHASE_EAR = f"{KEY_PREFIX}_ear"           # the sitting's answers sha256 and the
 KEYS_TO_COME = (FW.PHASE_DRAW, FW.PHASE_UNITS, PHASE_DRY, PHASE_ANSWERS, PHASE_OUTCOME, PHASE_PAGE, PHASE_EAR)
 AMENDMENTS = (f"{KEY_PREFIX}_review_fixes",    # the branch review's fixes (2026-11-28), before anything runs
               f"{KEY_PREFIX}_draw_rules",      # the scope merge, the lender rule, crunch's amp (2026-11-29)
-              f"{KEY_PREFIX}_lender_metal")    # no catalogue-metal band lends (2026-11-29)
+              f"{KEY_PREFIX}_lender_metal",    # no catalogue-metal band lends (2026-11-29)
+              f"{KEY_PREFIX}_cap_class")       # a cap part keeps its drawn class; class-sensitive beside (2026-11-29)
 MODULE = "learn/scratch_fresh.py"
 PINNED = FW.CODE_FILES + ("learn/scratch_loudar.py", "learn/scratch_codec.py", "learn/loudar_run.py",
                           "learn/rederive_rows.py", "learn/ladder_ear.py", "learn/ear_vreal.py", "learn/song_bank.py")
@@ -803,6 +804,12 @@ def left_out_keys(parts, field, value, min_clusters=KIND_MIN_CLUSTERS):
     return keep if len({p["di"] for p in parts if p["pkey"] in keep}) >= min_clusters else None
 
 
+def class_agreeing(parts):
+    """(Pure.) The parts whose measured class is their drawn one (`units.json` `measured_class`; a part without one
+    counts as agreeing). -> set of pkeys."""
+    return {p["pkey"] for p in parts if p.get("measured_class", p.get("cls")) == p.get("cls")}
+
+
 def beside_reads(it, parts, checks):
     """(Pure but for `interval`.) Beside, never changing the code: cp50, clean and crunch, each band left out, each
     capture left out (fix 3), and the share of the true DI's gain kept."""
@@ -816,6 +823,12 @@ def beside_reads(it, parts, checks):
     out["capture_left_out"] = {tag(c): xd_code(figure_ivs(it, "G", parts, {p["pkey"] for p in parts
                                                                             if p.get("capture") != c}),
                                                checks)["code"] for c in caps}
+    agreeing = class_agreeing(parts)                  # phase_scratch_fresh_cap_class: beside, never deciding
+    code = xd_code(figure_ivs(it, "G", parts), checks)["code"]
+    ca = xd_code(figure_ivs(it, "G", parts, agreeing), checks)["code"] if agreeing else None
+    out["class_agreeing_only"] = {"code": ca, "parts": len(agreeing), "of": len(parts),
+                                  "class_sensitive": ca is not None and ca != code,
+                                  "label": "beside; never decides (a cap part keeps its drawn class)"}
     g = figure_ivs(it, "G", parts)
     gt, gr = (g["G_tuned"]["di_file"] or {}).get("mean"), (g["G_true"]["di_file"] or {}).get("mean")
     out["share_of_true_gain_kept"] = gt / gr if gt is not None and gr not in (None, 0) else None

@@ -1320,12 +1320,12 @@ def nam_worker(plan_path, out_dir):
     (o / "renders.json").write_text(json.dumps({"plan_sha256": CU.sha256_file(plan_path), "records": recs,
                                                 "class_agreement": agree}, indent=1))
     print(f"FRESH NAM RECORDS: {len(out)}; class agreement {agree['agree']}/{agree['n']} ({agree['rate']}): "
-          f"{agree['n'] - agree['agree']} cap parts would refuse at `units`")
+          f"{agree['n'] - agree['agree']} cap parts keep their drawn class (the measured one beside)")
 
 
 def class_agreement(recs):
-    """(Pure.) How many capture records class as their part was drawn (a disagreeing one refuses at `units`, so the
-    sealed draw shrinks by that many). recs: {ukey: {drawn_class, measured_class}}. -> {agree, n, rate, disagree}."""
+    """(Pure.) How many capture records class as their part was drawn (a disagreeing one keeps its drawn class,
+    `phase_scratch_fresh_cap_class`, and is left out of the class-sensitive read beside). recs: {ukey: {drawn_class, measured_class}}. -> {agree, n, rate, disagree}."""
     dis = sorted(tag(k) for k, r in recs.items() if r.get("drawn_class") != r.get("measured_class"))
     n = len(recs)
     return {"agree": n - len(dis), "n": n, "rate": round((n - len(dis)) / n, 3) if n else None, "disagree": dis}
@@ -1376,6 +1376,21 @@ def lag_and_class(prt, cls):
     return lag, got, 2 * len(AMPS)
 
 
+def unit_class(p, lag, measured):
+    """(Pure.) A unit's class at `units` (`phase_scratch_fresh_cap_class`): a part with no lag is refused; a `cap`
+    part keeps the class it was drawn for (its capture's batch-3 class: Cen, its lender and its partners were drawn on
+    it, and every row is paired on the same part, so all rows share any mislabel), its measured class kept beside for
+    the class-sensitive read; a `real` part is refused when its measured class is not its drawn one, or neither
+    clean nor crunch. -> (class or None, refusal or None)."""
+    if lag is None:
+        return None, "no judge lag"
+    if p.get("kind") == "cap":
+        return p["cls"], None
+    if measured != p["cls"] or measured not in CLASSES:
+        return None, f"measured class {measured!r}, drawn {p['cls']!r}"
+    return measured, None
+
+
 def cen_of(centres, amp, cls):
     """(Pure.) Cen for a fresh part: the all-labels centre (`ladder/centres.json` cen[amp][class])."""
     c = centres["centres"]["cen"][amp][cls]
@@ -1405,8 +1420,8 @@ def cen_held(prt, cen, lag):
 
 def cmd_units(_args):
     """The fresh units (renders: S on three amps for the lag, Cen once): each part's record (a cap part's capture
-    render written as its section), its lag, its measured class (a class other than the draw's, or not clean or
-    crunch, refuses the part), Cen from the all-labels centres, the partners redrawn among the parts kept.
+    render written as its section), its lag, its class (`unit_class`: a cap part keeps its drawn class, the measured
+    one beside), Cen from the all-labels centres, the partners redrawn among the parts kept.
     -> units.json (no held value), cen-judge.json (the scoring control's stored values; the search never opens it)."""
     m = require_route(PHASE_DRAW)
     draw = require_draw(m)
@@ -1430,8 +1445,8 @@ def cmd_units(_args):
             raise SystemExit("the capture renders were made from another plan")
         nam = (np.load(records_dir() / "out" / "renders.npz"), rj["records"])
         agree = class_agreement(rj["records"])
-        print(f"capture class agreement {agree['agree']}/{agree['n']}: {agree['n'] - agree['agree']} cap parts refuse "
-              "here (reported in units.json)", flush=True)
+        print(f"capture class agreement {agree['agree']}/{agree['n']}: {agree['n'] - agree['agree']} cap parts keep "
+              "their drawn class, the measured one beside (units.json)", flush=True)
     units, cen, refused, renders = {}, {}, {}, 0
     for p in draw["parts"]:
         SE.disk_guard()
@@ -1444,15 +1459,17 @@ def cmd_units(_args):
                 raise SystemExit(f"part {tag(p['pkey'])}: not the capture render nam-records wrote")
             sf.write(sections_dir() / f"{p['ukey'].replace('/', '__')}.wav", y, PS.SR, subtype="FLOAT")
         prt = unit_prt(q)
-        lag, cls, used = lag_and_class(prt, p["cls"])
+        lag, measured, used = lag_and_class(prt, p["cls"])
         renders += used
-        if lag is None or cls != p["cls"]:
-            refused[p["pkey"]] = {"lag": lag, "measured_class": cls, "drawn_class": p["cls"]}
+        cls, why = unit_class(p, lag, measured)
+        if why:
+            refused[p["pkey"]] = {"why": why, "lag": lag, "measured_class": measured, "drawn_class": p["cls"]}
             continue
         c = cen_of(centres, p["amp"], cls)
         held, sha = cen_held(prt, c, lag)
         renders += 2
-        units[p["pkey"]] = dict(p, prt=prt, lag=lag, cls=cls, cen=c, cen_render_sha256=sha)
+        units[p["pkey"]] = dict(p, prt=prt, lag=lag, cls=cls, measured_class=measured, cen=c,
+                                cen_render_sha256=sha)
         cen[p["pkey"]] = held
         print(f"part {tag(p['pkey'])}: lag {lag}, {cls}; {renders} renders", flush=True)
     kept, short = partnered([dict(u) for u in units.values()])

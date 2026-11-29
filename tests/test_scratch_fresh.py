@@ -225,6 +225,32 @@ def test_the_labels():
     assert lab["labels"] == ["kind-sensitive"] and lab["beside"]["kind_left_out"] == {"real": "XD-no-room"}
 
 
+def test_the_class_sensitive_read_is_beside():
+    """phase_scratch_fresh_cap_class: the code on the parts whose measured class is their drawn one, beside only."""
+    parts, it = [], {r: {} for r in SF.ROWS}
+    for i in range(16):
+        k = f"k{i}"
+        parts.append({"pkey": k, "di": f"d{i}", "band": f"b{i % 8}", "cls": "clean" if i % 4 else "crunch",
+                      "measured_class": ("crunch" if i < 4 else "clean") if i % 4 else "crunch", "kind": "cap",
+                      "capture": f"c{i // 2}"})
+        g = -0.6 if i >= 4 else 0.3                    # the agreeing parts read better; the others pull it back
+        it[SF.TUNED][k] = {f: g + 0.01 * (i % 3) for f in ARMS_FIELDS}
+        it[SF.REL][k] = {f: 0.0 for f in ARMS_FIELDS}
+        it[SF.TRUE][k] = {f: -0.8 - 0.01 * (i % 3) for f in ARMS_FIELDS}
+    assert SF.class_agreeing(parts) == {p["pkey"] for p in parts if p["measured_class"] == p["cls"]}
+    assert SF.class_agreeing([{"pkey": "x", "cls": "clean"}]) == {"x"}           # no measured class: agreeing
+    b = SF.beside_reads(it, parts, OK)
+    ca = b["class_agreeing_only"]
+    assert ca["parts"] == len(SF.class_agreeing(parts)) and ca["of"] == 16 and "never decides" in ca["label"]
+    full = SF.xd_code(SF.figure_ivs(it, "G", parts), OK)["code"]
+    sub = SF.xd_code(SF.figure_ivs(it, "G", parts, SF.class_agreeing(parts)), OK)["code"]
+    assert ca["code"] == sub and ca["class_sensitive"] == (sub != full)
+    assert "class-sensitive" not in SF.LABELS                                     # never a deciding label
+
+
+ARMS_FIELDS = ("G", "G_cp50", "G_cp100", "G_cp200", "G_shrunk")
+
+
 def test_left_out_keys_needs_enough_files():
     parts = [{"pkey": f"k{i}", "di": f"d{i}", "kind": "real" if i < 2 else "cap"} for i in range(9)]
     assert SF.left_out_keys(parts, "kind", "real") == {f"k{i}" for i in range(2, 9)}

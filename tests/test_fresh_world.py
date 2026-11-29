@@ -713,6 +713,18 @@ def test_t0_on_runs_verify_tracks_measures_on_real_types(monkeypatch, tmp_path):
     assert FW.t0_on(str(sess / "01_GtrDI.wav"), 0.0, str(sess), "02_Gtr.wav", [], {})["a4_max_corr"] is None
 
 
+def test_a_cap_part_keeps_its_drawn_class():
+    """phase_scratch_fresh_cap_class: a cap part keeps its capture's class (its measured one beside); a real part is
+    still refused on a class change; no lag refuses either kind."""
+    cap = {"kind": "cap", "cls": "crunch"}
+    assert FW.unit_class(cap, 12, "clean") == ("crunch", None)
+    assert FW.unit_class(cap, 12, None) == ("crunch", None)
+    assert FW.unit_class(cap, None, "crunch") == (None, "no judge lag")
+    real = {"kind": "real", "cls": "clean"}
+    assert FW.unit_class(real, 3, "clean") == ("clean", None)
+    assert FW.unit_class(real, 3, "crunch")[1] and FW.unit_class(real, 3, "high-gain")[1]
+
+
 def test_the_cli_takes_the_capture_proofs():
     with pytest.raises(SystemExit):
         FW.main(["check", "--mode", "nope"])
