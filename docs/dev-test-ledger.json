@@ -13619,6 +13619,128 @@
      },
      "note_for_later": "the 'Demo NN' titles invite web lookups of 'demo'; a future entry's made-up titles could avoid real words"
     }
+   },
+   "phase_board_seal": {
+    "board_json_sha256": "5e823cd396e1b5076027f44e3c65e525595bb8449e9f724aa3136fd59a23a8f7",
+    "manifest_sha256": "6782861f78140b8e3a8f88cd33ae1931a03f471b7b3979fe63888588270e242d",
+    "version": 1,
+    "made": "2026-11-30: learn.board_page scope-answers (the listener's 15 Keep, 1 'guitar buried'; earbuds), learn.board_build draft (the fixed code: built songs only, real songs pending), learn.board seal --promote cfab7fed5df1, each from a detached worktree at its commit (7b48aa3e, 4faf168e); zero renders",
+    "scope_page": {
+     "build": "5e5c54c916ad",
+     "cards": 16,
+     "keep": 15,
+     "dropped": {
+      "21f8f00306cb": "buried"
+     },
+     "device": "earbuds",
+     "verdicts_sha256": "3acaea0e66fb66d69a5ae51971a3595a945ec3237cb9d4fc31b9174b69b58f82",
+     "key_sha256": "7aa4273cbe387f67277d2cec0a44f6fc7b49d91f3369dc1354e09faba8e82d39"
+    },
+    "smoke_page": {
+     "build": "98fd7d19fb8a",
+     "loader": "files"
+    },
+    "songs": {
+     "open": [
+      "0dbfb3c087b9",
+      "0efcece68e89",
+      "1c2732ed5ed9",
+      "729e143f973d",
+      "949f85185c68",
+      "9ceb85c7c945",
+      "aa9a472edb97",
+      "af8ab2ead5eb",
+      "cfab7fed5df1",
+      "dbcd9f4ce887",
+      "e66ecd08e703",
+      "f36202a18908"
+     ],
+     "spare": [
+      "4292aaf3e98d",
+      "81b3cc94b58f",
+      "f8de47665a08"
+     ],
+     "dropped": [
+      "21f8f00306cb"
+     ],
+     "real_pending": [
+      "0aa35f8558e8",
+      "259c124f27b8",
+      "8442bb1833b0",
+      "cd46415907dd",
+      "d33017144a46",
+      "e387c6e0ae1e",
+      "fa90ce709f47"
+     ]
+    },
+    "open_split": {
+     "class": {
+      "clean": 6,
+      "crunch": 6
+     },
+     "amp": {
+      "ac20": 5,
+      "pr12": 3,
+      "sw50r": 4
+     },
+     "lender_session": {
+      "cambridge": 4,
+      "set5": 3,
+      "sets-1-2": 5
+     },
+     "group_max": 3
+    },
+    "verify": "passes (board.json sealed, 12 open self-built songs, every file the manifest's)",
+    "orchestrator_technical_calls": {
+     "seal_promote": {
+      "call": "decided by the orchestrator, technical (2026-11-30)",
+      "promote": "cfab7fed5df1",
+      "fills": [
+       "21f8f00306cb"
+      ],
+      "reason": "The orchestrator's technical call, 2026-11-30: the one dropped kept song (21f8f00306cb, clean, PR12; the listener's 'guitar buried') is filled by the first clean Keep spare in sorted order; no clean Keep spare is on PR12, so the kept amp split becomes 3/4/5 while the classes stay 6/6. The read's repeats and its clean and crunch rows need the class balance; 4/4/4 was the draw's spread target; the pick is by sorted order, so no score or answer about any entry chose it.",
+      "rule_left_out": "kept amps 4/4/4",
+      "amp_split": {
+       "pr12": 3,
+       "sw50r": 4,
+       "ac20": 5
+      },
+      "class_split": {
+       "clean": 6,
+       "crunch": 6
+      }
+     },
+     "review_fix_1_seal_checked": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's binding fix 1",
+      "rule": "page, alone and a sealed board's render require board.json's and the manifest's sha256 on origin/board (phase_board_seal's board_json_sha256 and manifest_sha256; version N: phase_board_seal_v<N>) via board.require_board_seal"
+     },
+     "review_fix_2_cant_judge": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's binding fix 2",
+      "rule": "a 'Can't judge this one' mark counts as answered for the 85% rule (11 of 12) and stays out of the share; read.json and the void event report unanswered and cant_judge apart; BRD-void's 'finish it' means the unanswered cards only"
+     },
+     "review_fix_3_scope_song_only": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's note 1",
+      "rule": "the scope page plays the Song only, no entry's render, so brd-now is not heard before day one's blind page; Keep alone stays, Not sure counts as a drop"
+     },
+     "review_fix_4_leaks_first": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's note 2",
+      "rule": "every page's text is checked for leaks before anything of it is written; on a hit nothing is written"
+     },
+     "review_fix_5_lender_session_row": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's note 6",
+      "rule": "read.json's rows.by_lender_session: the self-built songs by their seen_by.lender_session, beside, never deciding"
+     },
+     "review_fix_6_day1_built_only": {
+      "call": "decided by the orchestrator, technical (2026-11-29)",
+      "source": "the code review's note 3",
+      "rule": "day one (version 1) seals the self-built songs only; the real songs stay pending in real.json, outside the manifest, which covers board.json, draw.json and the board's own songs' folders; they join at T3 as version 2 with re-chosen excerpts (board add-songs, manifest-v2.sha256, phase_board_seal_v2); verify checks every earlier version's song files unchanged; brd-now covers them already (its real presets depend on the span only); day one's page refuses unless the board is version 1"
+     }
+    }
    }
   }
  ],
