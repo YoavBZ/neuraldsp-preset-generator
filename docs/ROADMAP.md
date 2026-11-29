@@ -1,7 +1,32 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-11-21.
+lives in the linked documents. Last updated 2026-11-29.
+
+## The goal and the board (reset 2026-11-29)
+
+- **The goal (the user, 2026-11-29):** song to preset. The song file in (no DI), one preset out with every setting
+  (amp, pedals, EQ, cab, effects): the one that best fits the song's guitar. Any chooser will do: a neural network,
+  another model or a deterministic song analysis. Starting presets are only an initial vector, never a goal.
+- **The one measure is the board** ([plan](board-plan.md); ledger `board` `phase_board`): about 20 clean/crunch songs
+  with the guitar exposed. Self-built songs have a known true preset, so they get the ear and the score; real songs
+  get the ear. An **entry** is a method that outputs one preset per board song. It is read blind by ear against the
+  song, paired per song, ties allowed, against the current best; effect sizes reported, no made-up bars. Component
+  reads (floors, losses, oracle rows, gap splits) are diagnostics only.
+- **Entries:**
+  - **brd-now**, today's product output: the current best, and every later entry's opponent.
+  - **brd-ceil**, the true-DI search preset, on self-built songs only: a ceiling, never a product candidate.
+  - Next: brd-model (the settings model as it is, T3), brd-search (song-direct search over every setting, T4),
+    brd-fx (effects from the song, on the best entry, T5).
+- **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
+  No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
+  by how much? `BRD_TABLE` decides what follows.
+- **Parked** (each needs a board-driven reason to reopen):
+  - Route 3, the LOUDAR prior fine-tune: **PT-flat** (no kept checkpoint read better than the released prior; the
+    fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).
+  - The DI rebuild, and gap and oracle studies.
+  - Work centred on starting presets, and the user choosing among candidates (rejected by the user).
+- Everything below is the record of how the work stood before the board.
 
 ## Where the product is
 

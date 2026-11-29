@@ -12719,6 +12719,330 @@
     "audit": "an independent audit CONFIRMED WITH CORRECTIONS (handover/2026-11-24/audit-tx-read): every figure reproduces exactly from an independent pairing, no leak. Corrections: chord-note recall on the real DIs is not measured (1 window, 6 notes; read.json's write-once sizes text prints it as +0.000); with 43 clusters T_95 falls back to z rather than t(42), so the intervals run about 2% narrow (project-wide, no reading changes); AUDIO_LEVELS says 27 windows, the read uses 26",
     "next": "TXR-undecided has no bridge (read_bridge_refusal). The veto goes to the user as the candidate (plan section 7) and into the rebuild's F4"
    }
+  },
+  {
+   "test_id": "board",
+   "plan": "docs/board-plan.md",
+   "declared": "2026-11-29, before anything runs: tasks T1 (build the board) and T2 (day one: brd-now and brd-ceil) of the north star, from the planner's plan after an independent review (PASS WITH AMENDMENTS, seven binding)",
+   "kind": "the board, the one measure of the product's job: about 20 clean/crunch songs with the guitar exposed; an entry is a method that outputs one preset per song, read blind by ear against the song, paired per song, ties allowed; self-built songs (a known true preset) also get the score",
+   "parts": "self-built songs: 12 kept and 4 spares drawn by learn/board.py board_draw (phase_board_draw) from the ladder's stored units (GOAT, BKS, the panel), each a unit's true DI through a stored search label of another unit of its class, in the unit's stored lender's backing; real songs: R1's seven (the user's yes, 2026-11-29), up to five the user downloads",
+   "bands": "the self-built songs' own (GOAT's players, BKS's and the panel's DI files and bands), at most 2 songs a session or player; songs are the read's clusters; real songs' artists beside",
+   "held_out": "none spent: route 3's fresh parts, V-real, the reserve, NS and the ladder ear check's sitting 2 are out of the draw by name; R1's seven songs join on the user's yes, retiring R1's unread page",
+   "gate": "BRD_TABLE (learn/board.py): BRD-void, BRD-inverted, BRD-not-heard, BRD-heard; coded and tested (table_problems) before any run; brd-now stays the current best in every cell",
+   "phase_board": {
+    "declared": "2026-11-29, before anything in it runs (zero renders, no separation, no judge file read)",
+    "plan": "docs/board-plan.md (the git twin, amendments applied); the planner's plan (handover plans/board-plan.md, sha256 309ffeb637bcc4215cee05362033824b34dc8c3e0a45cc58da680eee8c533492, its independent review appended) passed an independent review (Opus, high), PASS WITH AMENDMENTS; amendments 1 to 7 are binding and override the plan's text where they differ",
+    "north_star": "the user's goal of 2026-11-29: song to preset, one preset, chosen by any method; the board is the one measure (tasks T1 and T2)",
+    "user_calls": {
+     "real_songs": "R1's seven songs join the board (the user's yes, 2026-11-29); R1's unread page is retired by it",
+     "downloads": "the user downloads up to five more songs from a shortlist (sent 2026-11-29); each joins as fresh, its first read reported apart",
+     "moises": "the user makes Moises stems for the real board songs: a development aid only (cards and carriers); no entry ever sees them",
+     "hotel_california": "Hotel California has two lead guitars: they are kept explicitly distinct in research, separation and cards; each is its own part (its own record, tag and card), never merged; board.json's `guitar` field is required for any song with more than one lead"
+    },
+    "orchestrator_calls": {
+     "names": "entries brd-now (the plan's E0) and brd-ceil (the plan's E-ceil); E0 to E3 and B0 to B3 already mean other things in docs/",
+     "keys": "the ledger keys below; phase_board_now and phase_board_ceil replace the plan's phase_board_e0 and phase_board_eceil, and one phase_board_day1_key replaces _key_1 and _key_2 (page 2 is cut)",
+     "seeds": "draw 20262101, pages 20262102, simulation 20262103 (a grep of learn/, docs/, tests/ and scripts/ on main and on the route branch found 202621 unused)",
+     "branch": "branch `board`, cut from origin/route3-loudar so route 3's sealed record rides in the same milestone PR; no file of learn/route_guard.PIN_FILES is edited; one PR at the milestone (the user's rule of 2026-11-28)",
+     "roadmap": "ROADMAP's top reset to the board: the goal is song to one preset judged on the board; route 3 (the LOUDAR prior fine-tune, PT-flat), the DI rebuild and gap and oracle studies parked"
+    },
+    "amendments": {
+     "1": "the half-way preset is cut: page 1 has 2 letters, brd-ceil and brd-now",
+     "2": "page 2 is cut from day one: BRD_TABLE has four cells; page 2 is re-planned only if a later read hears the self-built half and leaves the real half not known by ear",
+     "3": "brd-ceil searches against the true guitar track (the song's truth), the same run_part and half-A blanking; no self-built separation on day one",
+     "4": "BRD-not-heard is evidence-led: the share, its 90% interval and the simulated power at the interval's upper end, then the guitar-alone page; to the user with the options (a fresh draw for more songs, or a change of material); never 'failed'",
+     "5": "the real-song carrier path (the LOUDAR runner, carrier --kind real, real scope cards) is deferred to the first read that plays real songs; seen_by carries carrier_recipe so an entry that rebuilds a DI like the carrier is flagged (carrier_flags)",
+     "6": "seen_by records each true preset's label source; brd-now's audit flags any research source cited for a self-built song, and that song's run is redone once under a new made-up title",
+     "7": "done test 1 counts at least 12 self-built songs; freeing disk before the build is advised, not required"
+    },
+    "entries": {
+     "brd-now": "today's product output: one headless run of the generate skill at its defaults per song (the real-song exam's audited runner); on a self-built song a made-up neutral title and the class line a user would give; scope all; the current best",
+     "brd-ceil": "the true-DI search preset: scratch_search.run_part unchanged, from Cen, with the song's true DI, against the true guitar track with half A kept (amendment 3), on the true preset's amp and class; scope self-built songs; a ceiling, never a product candidate"
+    },
+    "keys": {
+     "this": "phase_board",
+     "declared_for_later": [
+      "phase_board_draw",
+      "phase_board_now",
+      "phase_board_ceil",
+      "phase_board_seal",
+      "phase_board_day1_key",
+      "phase_board_day1_outcome"
+     ],
+     "later_prefixes": [
+      "phase_board_entry_<name>",
+      "phase_board_read_<id>"
+     ],
+     "read_from": "origin/board"
+    },
+    "seeds": {
+     "draw": 20262101,
+     "pages": 20262102,
+     "sim": 20262103
+    },
+    "draw": {
+     "sets": [
+      "goat",
+      "bks",
+      "panel"
+     ],
+     "classes": [
+      "clean",
+      "crunch"
+     ],
+     "amps": [
+      "pr12",
+      "sw50r",
+      "ac20"
+     ],
+     "kept": {
+      "clean": 6,
+      "crunch": 6
+     },
+     "spares": {
+      "clean": 2,
+      "crunch": 2
+     },
+     "amp_kept": 4,
+     "group_max": 2,
+     "active": 0.8,
+     "out_bands": [
+      "Silent Waves",
+      "Drowning"
+     ],
+     "sealed_lists": [
+      "ladder-ear sitting 2",
+      "route-3 fresh draw",
+      "V-real",
+      "reserve",
+      "NS"
+     ],
+     "tries": 20000,
+     "min_built": 12,
+     "song_seconds": 10.0,
+     "rule": "board_draw(pool, labels, lends, seed): GOAT, BKS and the panel; clean, or crunch at or under its set's median drive (the panel by its keep); both halves active at 0.8 or more; Keep on a scope page where one asked; Silent Waves and Drowning out; every unit on a sealed list out (the ladder ear check's sitting 2, route 3's fresh draw, V-real, the reserve, NS), counted by name; the unit's stored lender with no drawn vocals and not a catalogue-metal band (an unknown flag is out); a true preset from a stored C2 or C2r label of another unit of the same class, from another DI file and another band or player, each label once; 6 clean and 6 crunch kept, 2 and 2 spares; the kept songs' true-preset amps 4, 4 and 4; one song a DI file; at most 2 songs a session or player; no lender section twice; the lender sessions spread as evenly as the pool allows (the least-used session first); a seeded order; a short pool refuses with the shortfall printed and no filter is relaxed"
+    },
+    "read": {
+     "pair_day1": [
+      "brd-ceil",
+      "brd-now"
+     ],
+     "letters_day1": 2,
+     "repeats": 2,
+     "min_share": 0.85,
+     "rule": "the ladder ear check's read unchanged, songs as the units: per pair first over second, first hearings only, one song one vote: above, tied, below; the share preferring the first, a tie counting half, with its 90% delete-one-song jackknife t interval (score_ear.interval); the mean closeness gap with the same interval; the one-sided sign test on untied cards, reported. Heard above when the share's interval lies wholly above 0.5, heard below when wholly under, else not known by ear (ladder_ear.reading). A page is read with at least 85% of its first hearings answered (r1_ear.min_read), once. Beside, never deciding: self-built and real apart, clean and crunch apart, real songs with artists as the clusters, the repeats' agreement, the playback device; self-built only, the score (J0 through the true DI against the true guitar, ln(d_first / d_second) with its interval, halves apart; inside +-0.05 'not readable by the score'), the ear-score agreement on untied cards split at gaps 0.05 and 0.15, the knob distance to the true preset. The current best changes only when a new entry is heard above it."
+    },
+    "table": {
+     "order": [
+      "BRD-void",
+      "BRD-inverted",
+      "BRD-not-heard",
+      "BRD-heard"
+     ],
+     "cells": {
+      "BRD-void": {
+       "when": "the page has under 85% of its first hearings answered",
+       "then": "the page is not read; finish it",
+       "best": "brd-now"
+      },
+      "BRD-inverted": {
+       "when": "brd-ceil heard below brd-now",
+       "then": "stop; audit the clips and the score. Nothing proceeds",
+       "best": "brd-now"
+      },
+      "BRD-not-heard": {
+       "when": "brd-ceil over brd-now not known by ear",
+       "then": "report the share, its 90% interval and the simulated power at the interval's upper end; then build the guitar-alone page (zero renders); to the user with the options: a fresh draw for more songs, or a change of material. Never 'failed'",
+       "best": "brd-now"
+      },
+      "BRD-heard": {
+       "when": "brd-ceil heard above brd-now",
+       "then": "T3 (brd-model) and T4 (brd-search) run against brd-now",
+       "best": "brd-now"
+      }
+     },
+     "guard": "table_problems: every reachable (page read?, reading) pair hits exactly one cell, every cell is reached, codes unique, brd-now the current best in every cell; tested, and tested to fail on a removed cell"
+    },
+    "power": {
+     "draws": 200000,
+     "seed": 20262103,
+     "tolerance": 0.02,
+     "figures": [
+      {
+       "share": 0.9,
+       "ties": 0.0,
+       "songs": 12,
+       "heard_above": 0.97
+      },
+      {
+       "share": 0.9,
+       "ties": 0.2,
+       "songs": 12,
+       "heard_above": 1.0
+      },
+      {
+       "share": 0.9,
+       "ties": 0.0,
+       "songs": 20,
+       "heard_above": 1.0
+      },
+      {
+       "share": 0.9,
+       "ties": 0.2,
+       "songs": 20,
+       "heard_above": 1.0
+      },
+      {
+       "share": 0.9,
+       "ties": 0.0,
+       "songs": 24,
+       "heard_above": 1.0
+      },
+      {
+       "share": 0.9,
+       "ties": 0.2,
+       "songs": 24,
+       "heard_above": 1.0
+      },
+      {
+       "share": 0.8,
+       "ties": 0.0,
+       "songs": 12,
+       "heard_above": 0.79
+      },
+      {
+       "share": 0.8,
+       "ties": 0.2,
+       "songs": 12,
+       "heard_above": 0.85
+      },
+      {
+       "share": 0.8,
+       "ties": 0.0,
+       "songs": 20,
+       "heard_above": 0.91
+      },
+      {
+       "share": 0.8,
+       "ties": 0.2,
+       "songs": 20,
+       "heard_above": 0.96
+      },
+      {
+       "share": 0.8,
+       "ties": 0.0,
+       "songs": 24,
+       "heard_above": 0.91
+      },
+      {
+       "share": 0.8,
+       "ties": 0.2,
+       "songs": 24,
+       "heard_above": 0.98
+      },
+      {
+       "share": 0.8,
+       "ties": 0.0,
+       "songs": 16,
+       "heard_above": 0.8
+      },
+      {
+       "share": 0.8,
+       "ties": 0.2,
+       "songs": 16,
+       "heard_above": 0.92
+      },
+      {
+       "share": 0.75,
+       "ties": 0.0,
+       "songs": 12,
+       "heard_above": 0.65
+      },
+      {
+       "share": 0.75,
+       "ties": 0.2,
+       "songs": 12,
+       "heard_above": 0.69
+      },
+      {
+       "share": 0.75,
+       "ties": 0.0,
+       "songs": 20,
+       "heard_above": 0.79
+      },
+      {
+       "share": 0.75,
+       "ties": 0.2,
+       "songs": 20,
+       "heard_above": 0.85
+      },
+      {
+       "share": 0.75,
+       "ties": 0.0,
+       "songs": 24,
+       "heard_above": 0.77
+      },
+      {
+       "share": 0.75,
+       "ties": 0.2,
+       "songs": 24,
+       "heard_above": 0.91
+      },
+      {
+       "share": 0.5,
+       "ties": 0.0,
+       "songs": 12,
+       "heard_above": 0.07
+      },
+      {
+       "share": 0.5,
+       "ties": 0.5,
+       "songs": 12,
+       "heard_above": 0.05
+      },
+      {
+       "share": 0.5,
+       "ties": 0.0,
+       "songs": 20,
+       "heard_above": 0.06
+      },
+      {
+       "share": 0.5,
+       "ties": 0.5,
+       "songs": 20,
+       "heard_above": 0.05
+      },
+      {
+       "share": 0.5,
+       "ties": 0.0,
+       "songs": 24,
+       "heard_above": 0.03
+      },
+      {
+       "share": 0.5,
+       "ties": 0.5,
+       "songs": 24,
+       "heard_above": 0.05
+      }
+     ],
+     "source": "the plan's section 1 table (the planner's board-power.py, 200,000 draws), recomputed by the test within the tolerance"
+    },
+    "schemas": {
+     "board": "board-1",
+     "draw": "board-draw-1",
+     "entry": "board-entry-1",
+     "key": "board-key-1"
+    },
+    "implementer_calls": {
+     "power_port": "the power table runs on ladder_ear.sim_prefs and sim_read (the same simulation; the t quantile from pretrain_set.t90, exact to 30 df, in place of scipy), so only numpy is needed",
+     "unknown_lender_flags": "a lender whose vocals or metal flag is unknown (None) is out, counted: the draw never relaxes a filter",
+     "limits_over_spares": "one song a DI file, at most 2 a session or player, no lender section or label twice hold over all 16 drawn (kept and spares), so a spare can replace a dropped song of its class without breaking them",
+     "spare_amps": "each class's 2 spares take the least-used amps among that class's spares",
+     "guitar_one": "a `guitar` field naming more than one player ('and', 'both', '&', '/', ',') is refused: two leads are two records",
+     "real_tag_key": "a real song's tag key is artist|title|part|guitar, so two leads of one song get two tags",
+     "entry_scope": "an entry covers every live (open or spare) song in its scope; presets for dropped songs are kept, never required"
+    }
+   }
   }
  ],
  "phase_fx_reader_e1a_outcome": "2026-11-03, F49. Wide draws (770), strong-third on/off AUC: stem reverb 0.614 [0.591, 0.648], delay 0.614 [0.584, 0.640]; mix 0.552, 0.609; target 0.767, 0.801; draw comparator 0.44-0.51. Stem vs mix undecided (mix's Forkupines fold, 306 of 770 wide, kept epoch index 1; without it mix delay strong 0.659 vs stem 0.616). Knobs vs the declared all-draw median prior: stem delay mix -0.044 [-0.052, -0.033], time -0.202 [-0.250, -0.125] log2, so the rule's letter passes for delay. Audit (post hoc): against draw-aware priors (training songs' wide-draw median; amp x draw x class cell median) no stem knob's error is better (rmix +0.019 [+0.006, +0.032], time +0.103 [+0.029, +0.249]); mixes rank weakly (Spearman 0.22, 0.16), time not (0.04). The target reads mixes and feedback but not decay or time. Corrected by the results review (first version took the argmax across both halves): a training-free picker (argmax of the summed prominence, lags 6-80) finds the set time within 10% on 43.5% of target wide delay-ons (strong third 65.7%; wide median 7.2%), stem 13.7%, mix 6.7%; prominence-at-set-lag AUC on vs off 0.79, 0.58, 0.55. E1b not declared; reader is the bottleneck for time; E1c declared. Product measures on clean targets: delay hit 2.2% of ons, fires 8.7% offs / 6.0% ons; reverb rule 38% ons / 42% offs. Files: fx-reader/e1a/score.json, audit/ (as-run versions kept). Results review (one review of F49 and E1c): 8 required changes, 4 on F49, all made.",
