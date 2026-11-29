@@ -348,9 +348,10 @@ def floor_rows(values, parts):
 
 def floor_difference(ck, rel, parts):
     """(Pure.) A checkpoint's floor against the released prior's, paired per part, clustered by DI file. ck, rel:
-    `floor_rows` outputs; parts {pkey: cluster}. -> {"interval", "reading", "parts", "refused"}."""
+    `floor_rows` outputs; parts {pkey: cluster}. The clusters and parts are keyed by their 12-hex tags, so the record
+    (read.json's `per_cluster`) holds no DI path or band name. -> {"interval", "reading", "parts", "refused"}."""
     both = sorted(k for k in parts if k in ck and k in rel)
-    iv = clustered([(parts[k], k, ck[k] - rel[k]) for k in both])
+    iv = clustered([(tag(parts[k]), tag(k), ck[k] - rel[k]) for k in both])
     return {"interval": iv, "reading": _r(paired_reading(iv)), "parts": len(both),
             "refused": sorted(tag(k) for k in parts if k not in both)}
 
@@ -2159,6 +2160,9 @@ def floor_state(data_dir, m):
     eq = json.loads((d / "equiv.json").read_text())
     if not eq.get("pass") or eq.get("anomaly"):
         anomaly.append("equiv did not pass")
+    t5 = d / "t5-check.json"                   # T5 (tuned_run check): the audit of the first run found it never ran
+    if not t5.exists() or not json.loads(t5.read_text()).get("pass"):
+        anomaly.append("the T5 check (tuned_run check: byte-equal to stored ld-stem) has not passed")
     return stop, k, rel, diffs, anomaly
 
 

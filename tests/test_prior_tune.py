@@ -204,6 +204,7 @@ def test_floor_rows_and_the_paired_difference():
     assert r["fake-a__1"] == pytest.approx((math.log(0.5) + math.log(0.7)) / 2)
     d = P.floor_difference(c, r, parts)
     assert d["parts"] == 4 and d["interval"]["clusters"] == 3 and d["refused"] == [P.tag("fake-d__1")]
+    assert sorted(d["interval"]["per_cluster"]) == sorted(P.tag(c) for c in ("c1", "c2", "c3"))   # tags, never names
     assert d["interval"]["mean"] < 0
     assert P.floor_rows({"fake-a__1": {"0": 0.0, "1": 0.5}}, {"fake-a__1": "c"}) == {}
 

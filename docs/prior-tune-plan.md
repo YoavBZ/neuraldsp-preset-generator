@@ -163,7 +163,8 @@ branch as `phase_scratch_tune_kept`.
 - **The render.** Row (b)'s stored answer is rendered through each guitar in a fresh primed process (2 renders).
 - **The score.** J0 on the search half (the clip's own half) against the clean record, with the true DI as the judge's
   DI.
-- **The value.** ln d per part, the mean of the two slots.
+- **The value.** ln d per part, the mean of the two slots. The read's records key clusters and parts by their
+  12-hex tags (`floor_difference`), so `read.json` holds no DI path or band name.
 - **Against the released prior.** Each kept checkpoint is read against the released prior's floor, paired per part
   (the true DI's distance cancels) and clustered by DI file. "Decidedly lower" is `paired_reading` "better".
 - **The released prior's floors** (fix 4). `ld-stem`'s and `ld-stem-b`'s stored guitars are priced once, as a declared
@@ -206,6 +207,9 @@ branch as `phase_scratch_tune_kept`.
 | PT-go | Otherwise: the chosen checkpoint's floor reads better and D_dev does not read worse | Seal `phase_scratch_tune_model`; open the fresh parts |
 
 - PT-flat needs no dev row.
+- **T5 is required.** `floor_state` counts a missing or failed `t5-check.json` (`tuned_run check`) as an anomaly, so
+  the read is PT-anomaly without it. The first run's audit found T5 had not run before the read; it ran after
+  (2026-11-29).
 - With a better floor and no dev row yet, the read waits and writes nothing.
 - PT-go's record holds the floor difference, D_dev and the projected D_rel at 0.23 to 0.44 of the floor difference
   (amendment 3).
