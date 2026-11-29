@@ -142,3 +142,10 @@ def test_the_entry_covers_every_live_song_and_passes_the_boards_refusal():
     assert B.entry_refusal(E.entry_doc({"a" * 12: "1" * 64}, "f" * 40, "v", "2026-11-29"), board) is not None
     rec = E.preset_record("a" * 12, "3" * 64, 1, "pr12", {"m/k": 1.0})
     assert rec["xml"] == "a" * 12 + ".xml" and rec["entry"] == B.NOW
+
+
+def test_a_second_collect_replays_to_a_fresh_path(tmp_path):
+    a = E.replay_path(tmp_path, "abcde", "20261130-000000")
+    a.write_text("first collect's replay")
+    b = E.replay_path(tmp_path, "abcde", "20261130-000000")       # the same second: still a new path
+    assert a != b and not b.exists() and b.parent.is_dir() and a.read_text() == "first collect's replay"

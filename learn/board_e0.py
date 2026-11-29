@@ -600,6 +600,19 @@ def apply_with(plugin, venv, args, cwd):
         raise RuntimeError(f"apply_spec failed in {cwd}: {done.stderr.strip()[-400:]}")
 
 
+def replay_path(dest, name, stamp=None):
+    """A fresh path for one collect's replay of a run (apply_spec refuses an existing --out, and an earlier collect's
+    replay is kept, never overwritten): replays/<collect stamp>/<run>.xml, a new stamp a call when none is given."""
+    stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
+    p = pathlib.Path(dest) / "replays" / stamp / f"{name}.xml"
+    k = 1
+    while p.exists():
+        p = pathlib.Path(dest) / "replays" / f"{stamp}-{k}" / f"{name}.xml"
+        k += 1
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def take_preset(folder, res, dest, plugin, venv, pack):
     """One passed run's main preset, copied, parsed and replayed (module docstring). -> record."""
     from learn import local_objective as LO
@@ -620,7 +633,7 @@ def take_preset(folder, res, dest, plugin, venv, pack):
     amp = RX.SELECT_AMP[sel]
     if res.get("amp") and res["amp"] != amp:
         raise ValueError(f"result.json's amp {res['amp']} is not the preset's {amp}")
-    rep = dest / f"{name}.replay.xml"
+    rep = replay_path(dest, name)
     apply_with(plugin, venv, replay_args(cmd, rep, folder), folder)
     rs, red = R1E.parse_preset(rep, pack)
     return {"xml": str(dest / f"{name}.xml"), "xml_sha256": B.file_sha(dest / f"{name}.xml"), "select": sel, "amp": amp,
