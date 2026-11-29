@@ -195,8 +195,57 @@ def test_a_song_is_done_once_and_stops_after_two_failures():
     assert M.song_state([], None) == "todo"
     assert M.song_state([{"exit": 1}], None) == "todo"           # resumed once with the same command
     assert M.song_state([{"exit": 1}, {"exit": 2}], None) == "failed"
+    assert M.song_state([{"exit": 1}, {"exit": 2}], None, xml_ok=True) == "failed"
     assert M.song_state([{"exit": 1}, {"exit": 0}], {"exit": 0}) == "done"
     assert M.MAX_ATTEMPTS == 2
+
+
+def test_a_lost_run_json_is_recovered_from_the_attempt_never_rerun():
+    # the runner stopped after the attempt ended with exit 0, or during it (exit None), and model.xml is a preset
+    assert M.song_state([{"exit": 0}], None, xml_ok=True) == "recover"
+    assert M.song_state([{"exit": 1}, {"exit": None}], None, xml_ok=True) == "recover"
+    assert M.song_state([{"exit": 0}], None, xml_ok=False) == "todo"
+    assert M.song_state([{"exit": None}], None) == "todo"        # stopped with no XML: resumed, not a failure
+    assert M.failures([{"exit": None}, {"exit": 1}, {"exit": 0}]) == 1
+    assert M.song_state([{"exit": 1}], None, xml_ok=True) == "todo"   # a failed last attempt is never taken
+
+
+PATS = (r"-m learn\.local_objective (render|pregain)\b",) + M.BOARD_RENDERS
+
+
+def test_a_separation_waits_for_every_render_slot_holder_server_and_render_job():
+    py = "/v/.venv/bin/python"
+    ps = [(10, f"{py} -m learn.board render brd-now --shard 0/3 --data-dir /d"),
+          (11, "/x/au_render_server --port 1"),
+          (12, f"{py} -m learn.local_objective render --x"),
+          (13, f"{py} -m learn.product_path render /w"),
+          (14, f"{py} -m learn.board_ceil search"),
+          (20, f"{py} -m learn.board_model run"),                 # this runner
+          (21, f"{py} -m learn.board score brd-now"),             # not a render
+          (22, "zsh -c 'python -m learn.board render'"),          # a shell wrapper, not the job
+          (23, "/usr/bin/vim learn/board.py")]
+    got = M.render_blockers(ps, [], own={20}, patterns=PATS)
+    assert sorted(p for p, _ in got) == [10, 11, 12, 13, 14]
+    held = M.render_blockers([], [30, None, 20], own={20}, patterns=PATS)
+    assert held == [(30, "holds a render slot"), (None, "holds a render slot")]
+    assert M.render_blockers(ps[5:], [], own={20}, patterns=PATS) == []
+
+
+def test_held_slots_reads_the_holders_and_leaves_free_slots_free(tmp_path):
+    import fcntl
+    import os
+
+    for i in range(3):
+        (tmp_path / f"slot-{i}.lock").write_text(f"{900 + i}\n")
+    fd = os.open(tmp_path / "slot-1.lock", os.O_RDWR)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        assert M.held_slots(tmp_path) == [901]
+    finally:
+        os.close(fd)
+    assert M.held_slots(tmp_path) == []
+    assert (tmp_path / "slot-0.lock").read_text() == "900\n"     # a free slot's file is left as it was
+    assert M.held_slots(tmp_path / "none") == []
 
 
 def win(kind="real", **kw):

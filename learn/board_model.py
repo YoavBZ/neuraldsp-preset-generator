@@ -24,16 +24,23 @@ plan; ledger `board` `phase_board_model`, its interface in `learn/board.py`'s do
 - **One run a song.** A song's folder is model/<tag>/ (work/, model.xml, attempts.json, run.json written last on
   success). A failed attempt is resumed once with the same command (the script's own rule: a stage whose output exists
   is not run again); a song that fails twice stops the runner, for the orchestrator. Nothing is picked among runs.
+  An attempt is recorded (exit None) before the script starts; if the runner stops before run.json is written and the
+  last attempt's model.xml reads as a whole preset, run.json is written from that attempt (`song_state` "recover",
+  marked so), never rerun.
 - **Before each attempt:** the disk guard (`trusted_data.DISK_GUARD_GB`; it stops the runner and counts no attempt), the
-  user's file's sha256 (a real song), the argv re-derived and equal to plan.json's, and the MPS free
-  (`real_song_exam.wait_mps`). The render stage holds one of the machine's 3 render slots itself
-  (`local_objective._wait_cap`).
+  user's file's sha256 (a real song), the argv re-derived and equal to plan.json's, the MPS free
+  (`real_song_exam.wait_mps`), then no other process rendering (`render_blockers`: a render slot holder, a render
+  server, a board render or a `local_objective.RENDERS` job; the runner review's binding fix: each attempt starts with
+  a separation, and separations never run beside renders), waited for and logged, no attempt counted. The render stage
+  holds one of the machine's 3 render slots itself (`local_objective._wait_cap`).
+- **Not frozen** (`NOT_FROZEN`, in entry.json's about): the separator's and torch's environments and weights under
+  tools/ and the stock-DI audio a1/plan.json names; they are protected in cleanup only.
 - **The first two** (`--first 2`): the first built and the first real song in tag order. Their check
   (`first_check`, model/first-check.json, written once): exit 0, the XML written, no time effect on, the class as
   planned, a built song's window "given" at 0 s, a real song's window chosen inside its span from "the user". The rest
   refuse until it passes.
-- **Logs** (for the executor): logs/model-pids.txt (the runner's PID at launch, appended) and logs/model-run.log (one
-  line a song: tag, kind, start, end, exit, seconds, attempt).
+- **Logs** (for the executor): logs/model-pids.txt (the runner's PID at launch, and each script child's PID, its own
+  process group, appended) and logs/model-run.log (one line a song: tag, kind, start, end, exit, seconds, attempt).
 - **collect** refuses a missing or failed song, a second run folder for a song, a folder no song planned, a time effect
   on, a class other than planned, changed model data, and an existing entry (never overwritten); then
   `B.write_entry(MODEL, ..., "all", True, with_pending(board))` (rebuilds no DI) and prints the three hashes for
@@ -69,7 +76,19 @@ PLAN_SCHEMA = B.MODEL_SCHEMAS["model_plan"]
 CHECK_SCHEMA = "board-model-first-check-1"
 ABOUT = ("the existing settings model as it is: scripts/model_preset.py (the model path behind generate's flag, "
          f"plugin {B.MODEL_PLUGIN_VERSION}, the adopted model), one run a board song; a built song's class from the "
-         "class line a user gives, a real song's from brd-now's sealed research run; dry (research set no effect)")
+         "class line a user gives, a real song's from brd-now's sealed research run; dry (research set no effect). "
+         "Frozen: the model path's code (equal to main's) and the model's data (plan.json). Not frozen, only protected "
+         "in cleanup: the separator's and torch's environments and weights under tools/, and the stock-DI audio that "
+         "a1/plan.json names")
+NOT_FROZEN = ("the separator's (msst-venv, X-LANCE weights) and torch's (demucs-venv) environments under tools/, and "
+              "the stock-DI audio files a1/plan.json names: outside the frozen set, protected in cleanup only")
+# Render jobs a model run's separation never starts beside (the runner review's binding fix), beside every holder of a
+# render slot (`direct_stems.RENDER_SLOT_DIR`): render servers, the board's renders, another model path's render stage,
+# and every render job `local_objective.RENDERS` names.
+RENDER_SERVER = "au_render_server"
+BOARD_RENDERS = (r"-m learn\.board render\b", r"-m learn\.board_ceil\b", r"-m learn\.product_path render\b")
+WAIT_LOG_S = 600                       # a waiting line every 10 minutes, as `wait_mps`
+WAIT_POLL_S = 30
 
 
 def X():
@@ -288,14 +307,40 @@ def run_order(plan):
     return a + [t for t in sorted(plan["songs"]) if t not in a]
 
 
-def song_state(attempts, rec):
-    """(Pure.) "done" (run.json exit 0), "failed" (MAX_ATTEMPTS failed attempts: stop, for the orchestrator) or
-    "todo"."""
+def failures(attempts):
+    """(Pure.) Attempts that ended with a non-zero exit (an attempt the runner did not see end, exit None, is not one)."""
+    return sum(1 for a in attempts or [] if a.get("exit") not in (0, None))
+
+
+def song_state(attempts, rec, xml_ok=False):
+    """(Pure.) "done" (run.json exit 0); "recover" (no run.json, but the last attempt ended with exit 0 or the runner
+    stopped during it, and model.xml reads as a whole preset: run.json is written from that attempt, never rerun);
+    "failed" (MAX_ATTEMPTS failures: stop, for the orchestrator); else "todo"."""
     if rec is not None and rec.get("exit") == 0:
         return "done"
-    if sum(1 for a in attempts or [] if a.get("exit") != 0) >= MAX_ATTEMPTS:
+    if attempts and attempts[-1].get("exit") in (0, None) and xml_ok:
+        return "recover"
+    if failures(attempts) >= MAX_ATTEMPTS:
         return "failed"
     return "todo"
+
+
+def render_blockers(ps, held, own=(), patterns=()):
+    """(Pure.) Other processes that render (a model run's separation never starts beside one): every render slot holder
+    (`held`: the pids written in the held slot files, None when unreadable), every render server, and every python
+    command matching `patterns` (`local_objective.RENDERS` and BOARD_RENDERS). ps: [(pid, command)]. -> [(pid, why)]."""
+    import re
+
+    own = set(own)
+    out = [(p, "holds a render slot") for p in held if p not in own]
+    for pid, cmd in ps:
+        if pid in own:
+            continue
+        if RENDER_SERVER in cmd:
+            out.append((pid, cmd[:120]))
+        elif "python" in cmd.split(" ", 1)[0] and any(re.search(p, cmd) for p in patterns):
+            out.append((pid, cmd[:120]))
+    return out
 
 
 def window_record(w):
@@ -566,8 +611,66 @@ def song_results(plan, broot, tags):
     return out
 
 
-def attempt(t, prec, plan, broot, inp, log):
-    """One attempt of one song: the guards, the MPS, the script. -> the attempt's record."""
+def held_slots(slot_dir=None):
+    """The pids written in the render slot files whose lock is held now (a non-blocking `flock` that fails; one that
+    succeeds is released at once and the file is left as it was)."""
+    import fcntl
+
+    from learn import direct_stems as DS
+
+    d = pathlib.Path(slot_dir or DS.RENDER_SLOT_DIR)
+    out = []
+    for f in sorted(d.glob("slot-*.lock")) if d.is_dir() else []:
+        fd = os.open(f, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            txt = f.read_text().strip()
+            out.append(int(txt) if txt.isdigit() else None)
+        finally:
+            os.close(fd)
+    return out
+
+
+def wait_renders(log):
+    """Wait while another process renders (`render_blockers`) or holds the MPS (`real_song_exam.mps_jobs`), both
+    clear in one pass; a line every WAIT_LOG_S while it waits. -> seconds waited."""
+    from learn import ks_extend as KS
+    from learn import local_objective as LO
+
+    pats = tuple(LO.RENDERS) + BOARD_RENDERS
+    t0, said = time.time(), 0.0
+    while True:
+        ps, own = KS._ps(), {os.getpid(), os.getppid()}
+        busy = render_blockers(ps, held_slots(), own, pats) + X().mps_jobs(ps, own)
+        if not busy:
+            return round(time.time() - t0)
+        if time.time() - said > WAIT_LOG_S:
+            log(f"waiting for renders or the MPS to finish (no attempt counted): {busy[:4]}")
+            said = time.time()
+        time.sleep(WAIT_POLL_S)
+
+
+def run_script(argv, run_log, pid_log, t):
+    """scripts/model_preset.py as `real_song_exam.run_model_preset` runs it (the plugin root, child_env, output appended
+    to run.log), in its own process group, the child's pid and group appended to model-pids.txt. -> (exit, seconds)."""
+    t0 = time.time()
+    with open(run_log, "a") as fh:
+        fh.write(f"\n$ {' '.join(argv)}\n")
+        fh.flush()
+        child = subprocess.Popen(argv, cwd=PLUGIN_ROOT, stdout=fh, stderr=subprocess.STDOUT, env=X().child_env(),
+                                 start_new_session=True)
+        with open(pid_log, "a") as f:
+            f.write(f"{child.pid} model_preset {t} (child of {os.getpid()}; process group {child.pid}: kill -- "
+                    f"-{child.pid} stops its stages too) {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        rc = child.wait()
+    return rc, round(time.time() - t0, 1)
+
+
+def attempt(t, prec, plan, broot, inp, log, atts, md0):
+    """One attempt of one song: the guards, the MPS and the renders waited for (no attempt counted while waiting),
+    the attempt recorded (exit None) before the script starts, then its end. -> the attempt's record."""
     from learn import pretrain_set as PS
     from learn import trusted_data as T
 
@@ -580,11 +683,38 @@ def attempt(t, prec, plan, broot, inp, log):
     if argv != prec["argv"]:
         raise SystemExit(f"{t}: the argv re-derived now is not plan.json's: refused")
     waited = X().wait_mps(log)
+    waited_r = wait_renders(log)
     work_dir(t, broot).mkdir(parents=True, exist_ok=True)
-    started = time.strftime("%Y-%m-%d %H:%M:%S")
-    rc, sec = X().run_model_preset(argv, song_root(t, broot) / "run.log", env=X().child_env())
-    return {"started": started, "ended": time.strftime("%Y-%m-%d %H:%M:%S"), "exit": rc, "seconds": sec,
-            "waited_mps_s": waited}
+    a = {"n": len(atts) + 1, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "ended": None, "exit": None,
+         "seconds": None, "waited_mps_s": waited, "waited_renders_s": waited_r, "model_data": md0}
+    atts.append(a)
+    save(attempts_path(t, broot), atts)
+    rc, sec = run_script(argv, song_root(t, broot) / "run.log", logs_dir(broot) / "model-pids.txt", t)
+    a.update(ended=time.strftime("%Y-%m-%d %H:%M:%S"), exit=rc, seconds=sec)
+    save(attempts_path(t, broot), atts)
+    return a
+
+
+def xml_ok(t, broot):
+    """model.xml exists and reads as a whole preset."""
+    p = xml_path(t, broot)
+    if not p.exists():
+        return False
+    try:
+        return B.preset_refusal(xml_doc(p)[0]) is None
+    except Exception:          # any unreadable file is simply not a preset here
+        return False
+
+
+def write_run(t, prec, a, atts, commit, broot, recovered=None):
+    """run.json, written last, from a successful attempt (or one recovered: `song_state` "recover")."""
+    w = read_json(work_dir(t, broot) / "window.json") or {}
+    pj = read_json(work_dir(t, broot) / "preset.json") or {}
+    save(run_json(t, broot), {"schema": RUN_SCHEMA, "tag": t, "argv": prec["argv"], "exit": 0,
+                              "seconds": a["seconds"], "started": a["started"], "ended": a["ended"],
+                              "attempts": len(atts), "commit": commit, "window": window_record(w),
+                              "cls": pj.get("cls"), "amp": pj.get("amp"), "model_data": a["model_data"],
+                              "model_data_end": model_data_now(), "recovered": recovered})
 
 
 def cmd_run(args):
@@ -621,31 +751,31 @@ def cmd_run(args):
     for t in todo:
         prec = plan["songs"][t]
         atts = read_json(attempts_path(t, broot)) or []
-        state = song_state(atts, read_json(run_json(t, broot)))
+        state = song_state(atts, read_json(run_json(t, broot)), xml_ok(t, broot))
         if state == "done":
             continue
         if state == "failed":
             raise SystemExit(f"{t}: failed {MAX_ATTEMPTS} times: stop, for the orchestrator")
+        if state == "recover":
+            a = atts[-1]
+            why = ("the runner stopped before run.json was written; the attempt's model.xml reads as a whole preset "
+                   f"(attempt {a['n']}, exit {a['exit']})")
+            write_run(t, prec, a, atts, commit, broot, recovered=why)
+            log(f"{t}\t{prec['kind']}\t{a['started']}\t{a['ended']}\texit {a['exit']}\trecovered\tattempt {a['n']}")
+            ran += 1
+            continue
         inp = B.entry_inputs(board, t, broot)
         md0 = model_data_now()
         while True:
-            a = attempt(t, prec, plan, broot, inp, log)
-            atts.append({"n": len(atts) + 1, **a})
-            save(attempts_path(t, broot), atts)
+            a = attempt(t, prec, plan, broot, inp, log, atts, md0)
             log(f"{t}\t{prec['kind']}\t{a['started']}\t{a['ended']}\texit {a['exit']}\t{a['seconds']:.0f} s\t"
-                f"attempt {len(atts)}")
+                f"attempt {a['n']}")
             if a["exit"] == 0:
                 break
             if song_state(atts, None) == "failed":
                 raise SystemExit(f"{t}: failed {MAX_ATTEMPTS} times (see {song_root(t, broot) / 'run.log'}): stop, for "
                                  "the orchestrator")
-        w = read_json(work_dir(t, broot) / "window.json") or {}
-        pj = read_json(work_dir(t, broot) / "preset.json") or {}
-        save(run_json(t, broot), {"schema": RUN_SCHEMA, "tag": t, "argv": prec["argv"], "exit": 0,
-                                  "seconds": a["seconds"], "started": a["started"], "ended": a["ended"],
-                                  "attempts": len(atts), "commit": commit, "window": window_record(w),
-                                  "cls": pj.get("cls"), "amp": pj.get("amp"), "model_data": md0,
-                                  "model_data_end": model_data_now()})
+        write_run(t, prec, a, atts, commit, broot)
         ran += 1
     if args.first is not None:
         old = read_json(check_path(broot))
@@ -696,13 +826,15 @@ def cmd_collect(args):
     plan_sha = B.file_sha(plan_path(broot))
     save_once(collect_path(broot), {
         "time": time.strftime("%Y-%m-%d %H:%M:%S"), "plan_sha256": plan_sha, "presets_sha256": e["presets_sha256"],
-        "entry_sha256": sha, "songs": {t: {"kind": plan["songs"][t]["kind"], "cls": plan["songs"][t]["cls"],
+        "entry_sha256": sha, "not_frozen": NOT_FROZEN,
+        "songs": {t: {"kind": plan["songs"][t]["kind"], "cls": plan["songs"][t]["cls"],
                                            "amp": amps[t], "window": recs[t]["window"], "seconds": recs[t]["seconds"],
-                                           "attempts": recs[t]["attempts"]} for t in sorted(docs)}})
+                                           "attempts": recs[t]["attempts"], "recovered": recs[t].get("recovered")}
+                                          for t in sorted(docs)}})
     for t in sorted(docs):
         w = recs[t]["window"]
         print(f"{t} {plan['songs'][t]['kind']:5s} {plan['songs'][t]['cls']:6s} amp {amps[t]:5s} window "
-              f"{w['start_s']:.1f} s ({w['chosen_by']}) {recs[t]['seconds']:.0f} s, attempt(s) {recs[t]['attempts']}")
+              f"{w['start_s']:.1f} s ({w['chosen_by']}) {recs[t]['seconds'] or 0:.0f} s, attempt(s) {recs[t]['attempts']}")
     print(f"BOARD-MODEL COLLECT DONE: {len(docs)} presets; for the ledger's {B.KEY_ENTRY_MODEL}: presets_sha256 "
           f"{e['presets_sha256']}, sha256 {sha}, plan_sha256 {plan_sha}, commit {plan['commit']}")
 
