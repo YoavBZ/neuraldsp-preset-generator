@@ -13159,6 +13159,150 @@
      "source": "the code review's binding fix 1",
      "rule": "the board's seal (phase_board_seal: board.json's and the manifest's sha256) is checked against origin/board in `page`, in `render` on a sealed board, and in `alone`"
     }
+   },
+   "phase_board_ceil": {
+    "presets_sha256": "92dc0462a243424cf11437a8d96664383b9a361b7aa3d2635ac876146064f9b0",
+    "sha256": "cee566dd094ebecf1e3d7cb21645d51b5cecf10b651f67fb53ef3c885273ef3e",
+    "answers_report_sha256": "2159a8f40ec2c1c428f691272d252ac6604a58407b09aee6a9e5df51ffa7fcaf",
+    "draft_board_sha256": "cadec318dcc586cec9344b651c395cbdc7543a7c7e9319f2e35258cdd98ab3d3",
+    "entry": {
+     "name": "brd-ceil",
+     "scope": "built",
+     "product_candidate": false,
+     "commit": "e4bd27285a58103fbc8361e63b841bad10646b86",
+     "date": "2026-11-29",
+     "songs": 16
+    },
+    "made": "2026-11-29, before any board render of brd-ceil: learn.board_ceil start (32 renders), search --first 2 (533), search on 3 shards (3,693), answers (zero renders), from a detached worktree at the run commit",
+    "renders": {
+     "start": 32,
+     "search": 4226,
+     "total": 4258
+    },
+    "refused": {},
+    "reruns": {},
+    "fallbacks": {},
+    "half_A_by_the_score": {
+     "songs": 16,
+     "mean_ln_vs_cen": -1.294,
+     "min": -2.602,
+     "max": -0.3844,
+     "note": "half A only (the searched half, in-sample for brd-ceil); half B, held, is read only by `render brd-ceil`"
+    },
+    "songs": {
+     "0dbfb3c087b9": {
+      "half_A_start_cen": 2.585414,
+      "half_A_final": 0.473238,
+      "ln_vs_cen_half_A": -1.698,
+      "renders": 267,
+      "fallback": null
+     },
+     "0efcece68e89": {
+      "half_A_start_cen": 4.452239,
+      "half_A_final": 1.118479,
+      "ln_vs_cen_half_A": -1.3814,
+      "renders": 266,
+      "fallback": null
+     },
+     "1c2732ed5ed9": {
+      "half_A_start_cen": 4.158505,
+      "half_A_final": 2.831352,
+      "ln_vs_cen_half_A": -0.3844,
+      "renders": 267,
+      "fallback": null
+     },
+     "21f8f00306cb": {
+      "half_A_start_cen": 6.177155,
+      "half_A_final": 0.457863,
+      "ln_vs_cen_half_A": -2.602,
+      "renders": 253,
+      "fallback": null
+     },
+     "4292aaf3e98d": {
+      "half_A_start_cen": 3.650783,
+      "half_A_final": 0.530941,
+      "ln_vs_cen_half_A": -1.928,
+      "renders": 253,
+      "fallback": null
+     },
+     "729e143f973d": {
+      "half_A_start_cen": 5.060315,
+      "half_A_final": 1.626168,
+      "ln_vs_cen_half_A": -1.1352,
+      "renders": 267,
+      "fallback": null
+     },
+     "81b3cc94b58f": {
+      "half_A_start_cen": 2.828473,
+      "half_A_final": 0.60943,
+      "ln_vs_cen_half_A": -1.535,
+      "renders": 267,
+      "fallback": null
+     },
+     "949f85185c68": {
+      "half_A_start_cen": 5.787464,
+      "half_A_final": 1.653921,
+      "ln_vs_cen_half_A": -1.2525,
+      "renders": 253,
+      "fallback": null
+     },
+     "9ceb85c7c945": {
+      "half_A_start_cen": 7.025562,
+      "half_A_final": 2.061402,
+      "ln_vs_cen_half_A": -1.2262,
+      "renders": 267,
+      "fallback": null
+     },
+     "aa9a472edb97": {
+      "half_A_start_cen": 3.400939,
+      "half_A_final": 1.349932,
+      "ln_vs_cen_half_A": -0.924,
+      "renders": 267,
+      "fallback": null
+     },
+     "af8ab2ead5eb": {
+      "half_A_start_cen": 3.487763,
+      "half_A_final": 0.823286,
+      "ln_vs_cen_half_A": -1.4437,
+      "renders": 264,
+      "fallback": null
+     },
+     "cfab7fed5df1": {
+      "half_A_start_cen": 3.447539,
+      "half_A_final": 1.515496,
+      "ln_vs_cen_half_A": -0.8219,
+      "renders": 267,
+      "fallback": null
+     },
+     "dbcd9f4ce887": {
+      "half_A_start_cen": 1.612673,
+      "half_A_final": 0.810551,
+      "ln_vs_cen_half_A": -0.6879,
+      "renders": 267,
+      "fallback": null
+     },
+     "e66ecd08e703": {
+      "half_A_start_cen": 3.72138,
+      "half_A_final": 1.858501,
+      "ln_vs_cen_half_A": -0.6943,
+      "renders": 267,
+      "fallback": null
+     },
+     "f36202a18908": {
+      "half_A_start_cen": 4.997362,
+      "half_A_final": 1.190625,
+      "ln_vs_cen_half_A": -1.4344,
+      "renders": 267,
+      "fallback": null
+     },
+     "f8de47665a08": {
+      "half_A_start_cen": 3.984718,
+      "half_A_final": 0.840951,
+      "ln_vs_cen_half_A": -1.5557,
+      "renders": 267,
+      "fallback": null
+     }
+    }
    }
   }
  ],
