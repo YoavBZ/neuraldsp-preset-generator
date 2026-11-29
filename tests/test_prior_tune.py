@@ -513,8 +513,11 @@ def test_declared_in_the_ledger():
     assert d["training"]["lr"] == P.LR_PEAK and d["training"]["warmup"] == P.WARMUP
     assert d["training"]["ema_rate"] == P.EMA_RATE and d["training"]["crop"] == P.CROP
     assert d["sets"]["fresh_draw"] == "PF/" + P.FRESH_DRAW_SUB
-    for k in (P.KEY_SET, P.KEY_KEPT, P.KEY_MODEL, P.KEY_OUTCOME):
-        assert k not in e                                       # nothing sealed or read at declaration
+    keys0 = list(e)
+    for k in (P.KEY_SET, P.KEY_KEPT, P.KEY_MODEL, P.KEY_OUTCOME):   # a seal, once pushed, follows the declaration
+        assert k not in e or keys0.index(k) > keys0.index(P.KEY)
+    if P.KEY_SET in e:                                           # in the exact form `set` prints
+        assert set(e[P.KEY_SET]) == set(P.set_seal_value("a", "b", "c"))
     keys = list(e)
     assert keys.index(P.KEY) > keys.index("phase_scratch_prior_probe_outcome")   # appended
 
