@@ -77,6 +77,7 @@ def test_the_declaration_is_in_the_ledger():
         assert ks.index(k) > ks.index(SF.PHASE)
     assert set(ENTRY[SF.AMENDMENTS[0]]["items"]) == {"1", "2", "3", "4", "5"}
     assert {"scope", "lender", "crunch"} <= set(ENTRY[SF.AMENDMENTS[1]])
+    assert "catalogue-metal" in ENTRY[SF.AMENDMENTS[2]]["lender"]
 
 
 def test_the_names_are_new_on_main():

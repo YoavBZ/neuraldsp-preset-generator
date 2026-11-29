@@ -47,7 +47,7 @@ The two sides split the cards, so no file is asked twice:
 - **Class.** `measure_class` (`classify` on `gainmeasure`, the raw record against its DI, with the lead cut) of the record. `units` recomputes it, and a part whose class changes is refused.
 - **Cen.** The all-labels centre, `ladder/centres.json` `cen[amp][class]`. There is no `start_ref`: the start reference is `scratch_notes.start_reference`'s, as for `fs-own`.
 - **Partners.** Among the fresh parts only (`scratch_search.with_partners`). A part's identities are its DI file and its capture, so parts sharing a capture never lend to each other.
-- **Lender.** An example the ladder lent (`lends.json`'s units) of the part's class, from any band but the part's own: the plan's rule (`phase_scratch_fresh_draw_rules`, 2026-11-29).
+- **Lender.** An example the ladder lent (`lends.json`'s units) of the part's class, from any band but the part's own: the plan's rule (`phase_scratch_fresh_draw_rules`, 2026-11-29). No catalogue-metal band lends (`phase_scratch_fresh_lender_metal`): the user's scope is clean/crunch, so a heavy backing under a crunch part is out of scope.
   - A lender may be a fresh band, because it contributes only the noG mix's backing: no other guitar, and never a DI.
   - Today's lent examples are almost all fresh bands, so barring them, as first declared, left no clean lender.
   - `preset_ladder.lender_mix` builds the mix at −3 with no other guitar, and X-LANCE separates its mid (`xlnoG@-3`), the same construction as the 47.

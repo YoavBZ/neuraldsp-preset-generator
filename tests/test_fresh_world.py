@@ -263,6 +263,17 @@ def test_the_lender_comes_from_another_band():
     assert FW.draw_lender("u", "clean", {}) is None
 
 
+def test_no_catalogue_metal_band_lends():
+    """phase_scratch_fresh_lender_metal: a heavy backing under a crunch part is out of the user's clean/crunch scope."""
+    lent = [{"cls": "crunch", "section": "s/SoP/x.wav@0.0", "lend": 1, "band": "Storm Of Particles"},
+            {"cls": "crunch", "section": "s/AL/x.wav@0.0", "lend": 2, "band": "Ale Lak"},
+            {"cls": "clean", "section": "s/HG/x.wav@0.0", "lend": 3, "band": "Hollow Ground"}]
+    pool, _ = FW.lender_pool(lent, "Somebody")
+    assert pool == {"crunch": {"s/AL/x.wav@0.0": [2]}}
+    for b in FW.METAL_BANDS:
+        assert not FW.lender_pool([dict(lent[0], band=b)], "Somebody")[0]
+
+
 def test_crunch_cap_parts_share_one_seeded_amp():
     parts = [{"pkey": FW.pkey(f"d{i}", 10.0 * j, FW.AMPS[(i + j) % 3]), "di": f"d{i}", "start_s": 10.0 * j,
               "amp": FW.AMPS[(i + j) % 3], "kind": "cap", "cls": "crunch" if i < 3 else "clean"}

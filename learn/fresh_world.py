@@ -388,11 +388,12 @@ def lender_pool(lent, part_band):
     """(Pure.) The lender pool for a part: the ladder's lent examples (`lends.json`'s units) by class and section, from
     any band but the part's own (the plan's rule; `phase_scratch_fresh_draw_rules`). A lender may be a fresh band: it
     gives only the noG mix's backing (no other guitar, never a DI), so no fresh DI is exposed; today's lent examples
-    are almost all fresh bands, and with them barred no clean lender is left. lent: [{cls, section, lend, band}].
-    -> ({cls: {section: [i]}}, {section: session})."""
+    are almost all fresh bands, and with them barred no clean lender is left. A catalogue-metal band never lends
+    (`phase_scratch_fresh_lender_metal`): the user's scope is clean/crunch, so a heavy backing under a crunch part is
+    out of scope. lent: [{cls, section, lend, band}]. -> ({cls: {section: [i]}}, {section: session})."""
     pool, sess = {}, {}
     for u in lent:
-        if u["band"] == part_band:
+        if u["band"] == part_band or u["band"] in METAL_BANDS:
             continue
         pool.setdefault(u["cls"], {}).setdefault(u["section"], set()).add(u["lend"])
         sess[u["section"]] = u["section"].split("@", 1)[0].rsplit("/", 1)[0]

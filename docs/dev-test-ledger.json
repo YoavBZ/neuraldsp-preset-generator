@@ -11252,6 +11252,11 @@
      "rule": "a declared table keyed by card id (fresh_world.SCOPE_CORRECTIONS), applied by scope-answers to that build only; it refuses when a listed card is not answered 'heavy'. The outcome is unchanged (still dropped). Processed DIs are untrusted on both sides: never a fresh part, and never a training file by any route (draw.json scope 'processed' is not 'keep', which prior_tune refuses; draw.json and refused-for-training.json list them as untrusted_di_files, which training_refusal refuses; 4 pool files and 5 small-band files, whose bands also leave training whole)",
      "page": "fresh_world's scope page gains di_scope's 'Drop: processed' verdict, in di_scope's order (keep, too low or too metal, processed, not sure) for every later page"
     }
+   },
+   "phase_scratch_fresh_lender_metal": {
+    "declared": "2026-11-29, before the draw",
+    "why": "the orchestrator's check of 04043a37: the user's scope is clean/crunch, so a heavy backing under a crunch part is out of scope; phase_scratch_fresh_draw_rules is sealed (route_guard holds sealed values), so the change is its own key",
+    "lender": "adds to phase_scratch_fresh_draw_rules' lender rule: a catalogue-metal band (Cnoc An Tursa, Death Of A Romantic, Hollow Ground, Renesans, Storm Of Particles: fresh_world.METAL_BANDS) never lends. The rule is now: a ladder-lent example of the part's class from any band but the part's own and no catalogue-metal band (fresh_world.lender_pool)"
    }
   },
   {
