@@ -209,6 +209,15 @@ def test_day_one_is_brd_ceil_over_brd_now_only(tmp_path, monkeypatch):
         P.cmd_page(A(data_dir=str(tmp_path), read=B.DAY1, first=B.NOW, second=B.CEIL))
 
 
+def test_day_one_reads_the_boards_first_version_only(tmp_path, monkeypatch):
+    root = made_up_board(tmp_path, monkeypatch)
+    bd = json.loads(B.board_json(root).read_text())
+    B.board_json(root).write_text(json.dumps(dict(bd, version=2)))
+    with pytest.raises(SystemExit, match="version 1 only"):
+        P.cmd_page(A(data_dir=str(tmp_path), read=B.DAY1, first=None, second=None))
+    assert not B.key_path(B.DAY1, root).exists()
+
+
 def test_scope_page_then_its_verdicts(tmp_path, monkeypatch):
     root = made_up_board(tmp_path, monkeypatch)
     data = str(tmp_path)

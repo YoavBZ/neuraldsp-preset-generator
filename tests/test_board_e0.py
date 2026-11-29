@@ -144,6 +144,41 @@ def test_the_entry_covers_every_live_song_and_passes_the_boards_refusal():
     assert rec["xml"] == "a" * 12 + ".xml" and rec["entry"] == B.NOW
 
 
+def flagged_row(run="aaaaa", **kw):
+    r = {"run": run, "song": "a" * 12, "kind": "built", "excluded": False, "flagged": True, "why": [],
+         "cited": ["https://made-up.example.org/what-a-demo-is"],
+         "result": {"spec": {"name": "Demo 33 Intro Crunch", "parameters": []}, "recipes": ["dry/ac20", "start/crunch-ac20"]}}
+    r.update(kw)
+    return r
+
+
+def test_a_flag_is_accepted_only_on_a_class_start_untouched():
+    assert E.accept_refusal(flagged_row()) is None
+    assert "not flagged" in E.accept_refusal(flagged_row(flagged=False))
+    assert "self-built" in E.accept_refusal(flagged_row(kind="real"))
+    assert "audit" in E.accept_refusal(flagged_row(excluded=True, why=["made-up reason"]))
+    edited = {"spec": {"parameters": [{"module": "m", "key": "k", "value": 1}]}, "recipes": ["dry/ac20"]}
+    assert "parameters" in E.accept_refusal(flagged_row(result=edited))
+    other = {"spec": {"parameters": []}, "recipes": ["dry/ac20", "made-up/recipe"]}
+    assert "recipes" in E.accept_refusal(flagged_row(result=other))
+    assert E.accept_refusal(None) == "no such run"
+
+
+def test_accepting_a_flag_records_it_and_makes_the_run_usable():
+    rows = {"vjcrf": flagged_row("vjcrf", excluded=True, why=["made-up audit reason"]), "noicp": flagged_row("noicp")}
+    assert E.pick([rows["vjcrf"], rows["noicp"]]) is None
+    with pytest.raises(SystemExit, match="--reason"):
+        E.accept_flags(rows, ["noicp"], "")
+    with pytest.raises(SystemExit, match="refused"):
+        E.accept_flags(rows, ["vjcrf"], "made-up reason")
+    got = E.accept_flags(rows, ["noicp"], "the citation changed nothing")
+    assert got["noicp"]["cited"] == rows["noicp"]["cited"] and got["noicp"]["reason"] == "the citation changed nothing"
+    assert E.pick([rows["vjcrf"], rows["noicp"]]) == "noicp"
+    doc = E.entry_doc({"a" * 12: "1" * 64}, "f" * 40, "0.7.129", "2026-11-30", got)
+    assert doc["notes"]["flags_accepted"]["noicp"]["song"] == "a" * 12
+    assert "notes" not in E.entry_doc({"a" * 12: "1" * 64}, "f" * 40, "0.7.129", "2026-11-30")
+
+
 def test_a_second_collect_replays_to_a_fresh_path(tmp_path):
     a = E.replay_path(tmp_path, "abcde", "20261130-000000")
     a.write_text("first collect's replay")

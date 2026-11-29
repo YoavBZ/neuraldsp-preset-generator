@@ -577,6 +577,9 @@ def cmd_page(args):
         raise SystemExit("a read is two entries")
     if args.read == B.DAY1 and (first, second) != B.DAY1_PAIR:
         raise SystemExit(f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}")
+    if args.read == B.DAY1 and B.board_version(broot) != 1:
+        raise SystemExit(f"day one's page reads the board's version 1 only; board.json is version "
+                         f"{B.board_version(broot)}")
     sealed_board(broot)
     songs = read_songs(board, first, second, broot)
     if args.read == B.DAY1:

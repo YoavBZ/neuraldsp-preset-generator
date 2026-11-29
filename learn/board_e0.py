@@ -201,7 +201,50 @@ def song_runs(m):
 
 
 def usable(row):
-    return bool(row) and not row["excluded"] and not row.get("flagged")
+    """A run that passed the audit and either cited nothing or had its flag accepted (`accept_flags`)."""
+    return bool(row) and not row["excluded"] and (not row.get("flagged") or bool(row.get("flag_accepted")))
+
+
+START_RECIPES = ("dry/", "start/")
+
+
+def accept_refusal(row):
+    """(Pure.) Why a flagged run's flag may not be accepted, or None. Only a self-built song's run that passed the audit
+    and whose preset is the class's start untouched: result.json's spec has no parameters and every recipe is a dry
+    or start recipe. (The orchestrator's technical call, 2026-11-30: a citation that changed nothing in the preset.)"""
+    if not row:
+        return "no such run"
+    if not row.get("flagged"):
+        return f"{row['run']} is not flagged"
+    if row.get("kind") != "built":
+        return f"{row['run']} is not a self-built song's run"
+    if row.get("excluded"):
+        return f"{row['run']} failed the audit: {row.get('why')}"
+    res = row.get("result") or {}
+    spec = res.get("spec")
+    if not isinstance(spec, dict) or spec.get("parameters"):
+        return f"{row['run']}'s spec has parameters: its preset is not the class start untouched"
+    recipes = res.get("recipes")
+    if not isinstance(recipes, list) or not all(isinstance(r, str) and r.startswith(START_RECIPES) for r in recipes):
+        return f"{row['run']}'s recipes {recipes!r} are not only dry and start recipes"
+    return None
+
+
+def accept_flags(rows, accepts, reason):
+    """Mark each accepted run's flag (refusing any case `accept_refusal` names) with its reason and the URLs it cited.
+    -> {run: record}."""
+    if accepts and not (reason or "").strip():
+        raise SystemExit("--accept-flag needs --reason")
+    out = {}
+    for t in accepts or ():
+        why = accept_refusal(rows.get(t))
+        if why:
+            raise SystemExit(f"--accept-flag {t}: refused, {why}")
+        rec = {"reason": reason.strip(), "cited": rows[t]["cited"], "song": rows[t]["song"],
+               "call": "the orchestrator's technical call"}
+        rows[t]["flag_accepted"] = rec
+        out[t] = rec
+    return out
 
 
 def pick(rows):
@@ -226,9 +269,10 @@ def preset_record(tag, xml_sha, select, amp, settings):
             "select": select, "amp": amp, "settings": settings}
 
 
-def entry_doc(presets, commit, version, date):
-    """brd-now's entry.json (pure): scope all, a product candidate, rebuilds no DI."""
-    return {"schema": B.SCHEMAS["entry"], "name": B.NOW,
+def entry_doc(presets, commit, version, date, flags_accepted=None):
+    """brd-now's entry.json (pure): scope all, a product candidate, rebuilds no DI; any accepted flag recorded."""
+    notes = {"flags_accepted": flags_accepted} if flags_accepted else {}
+    return {"schema": B.SCHEMAS["entry"], "name": B.NOW, **({"notes": notes} if notes else {}),
             "about": (f"today's product output: one headless run of the generate skill at its defaults per board song "
                       f"(plugin {version}), its main preset"),
             "commit": commit, "date": date, "scope": "all", "product_candidate": True, "rebuilds_di": None,
@@ -690,6 +734,7 @@ def cmd_collect(args):
                 why.append(f"preset: {e or type(e).__name__}")
         row["excluded"] = bool(why)
         rows[tag] = row
+    accepted = accept_flags(rows, args.accept_flag, args.reason)
     by_song = song_runs(m)
     chosen, again, stuck = {}, [], []
     for t in B.live_tags(board, "all"):
@@ -703,7 +748,7 @@ def cmd_collect(args):
             stuck.append(t)
     bad_replay = sorted(t for t, c in chosen.items() if not rows[c]["preset"]["replay_equal"])
     out = {"plan": B.PLAN, "entry": B.NOW, "plugin": m["plugin"], "runs": rows, "chosen": chosen, "again": again,
-           "stuck": stuck, "replay_differs": bad_replay, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "flags_accepted": accepted, "stuck": stuck, "replay_differs": bad_replay, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save(collect_path(broot), out)
     for t in B.live_tags(board, "all"):
         c = chosen.get(t)
@@ -728,7 +773,8 @@ def cmd_collect(args):
         rec = preset_record(t, B.file_sha(pdir / f"{t}.xml"), p["select"], p["amp"], p["settings"])
         save(B.preset_path(B.NOW, t, broot), rec)
         presets[t] = B.file_sha(B.preset_path(B.NOW, t, broot))
-    doc = entry_doc(presets, m["plugin"]["commit"], m["plugin"]["version"], time.strftime("%Y-%m-%d"))
+    doc = entry_doc(presets, m["plugin"]["commit"], m["plugin"]["version"], time.strftime("%Y-%m-%d"),
+                    {r: v for r, v in accepted.items() if chosen.get(v["song"]) == r})
     why = B.entry_refusal(doc, board, existing=())
     if why:
         raise SystemExit(f"entry.json refused: {why}")
@@ -746,6 +792,10 @@ def main(argv=None):
         if name == "prepare":
             p.add_argument("--again", nargs="+", default=None, metavar="TAG")
             p.add_argument("--commit", default=DEFAULT_COMMIT, help="the plugin's commit (default: origin/main)")
+        if name == "collect":
+            p.add_argument("--accept-flag", nargs="+", default=None, metavar="RUN",
+                           help="a flagged self-built run whose preset is the class start untouched (`accept_refusal`)")
+            p.add_argument("--reason", default=None, help="why the citation did not affect the preset (recorded)")
         p.set_defaults(fn=fn)
     a = ap.parse_args(argv)
     a.fn(a)
