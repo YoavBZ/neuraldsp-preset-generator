@@ -47,7 +47,14 @@ The two sides split the cards, so no file is asked twice:
 - **Class.** `measure_class` (`classify` on `gainmeasure`, the raw record against its DI, with the lead cut) of the record. `units` recomputes it, and a part whose class changes is refused.
 - **Cen.** The all-labels centre, `ladder/centres.json` `cen[amp][class]`. There is no `start_ref`: the start reference is `scratch_notes.start_reference`'s, as for `fs-own`.
 - **Partners.** Among the fresh parts only (`scratch_search.with_partners`). A part's identities are its DI file and its capture, so parts sharing a capture never lend to each other.
-- **Lender.** An example the ladder lent (`lends.json`'s units) of the part's class, from any band but the part's own and no fresh band. `preset_ladder.lender_mix` builds the mix at −3 with no other guitar, and X-LANCE separates its mid (`xlnoG@-3`), the same construction as the 47.
+- **Lender.** An example the ladder lent (`lends.json`'s units) of the part's class, from any band but the part's own: the plan's rule (`phase_scratch_fresh_draw_rules`, 2026-11-29).
+  - A lender may be a fresh band, because it contributes only the noG mix's backing: no other guitar, and never a DI.
+  - Today's lent examples are almost all fresh bands, so barring them, as first declared, left no clean lender.
+  - `preset_ladder.lender_mix` builds the mix at −3 with no other guitar, and X-LANCE separates its mid (`xlnoG@-3`), the same construction as the 47.
+- **Crunch on one amp** (`phase_scratch_fresh_draw_rules`).
+  - Batch 3 holds only 3 crunch captures, so there are at most 6 crunch parts. Spread over three amps, none finds the 3 same-amp, same-class partners the borrowed answer needs.
+  - So every crunch `cap` part takes one seeded amp (`CRUNCH_AMP_SEED`). This costs crunch its amp variety.
+  - Crunch's count and its own power are reported beside (`crunch_beside`), never deciding.
 - **Cards.** 16, one a DI file and at most 2 a band. Class and kind are in proportion (largest remainder), seeded, and fixed in the sealed draw.
 
 ### The export the training side refuses
@@ -176,7 +183,12 @@ About 42k renders: three rows near 40k, the page 128, and units and proofs under
 
 ## Technical calls made in the declaration (for the orchestrator)
 
-- **Lender pool:** the ladder's lent examples (`lends.json`), filtered to other bands and no fresh band. This avoids re-measuring D_CC's candidates.
+- **Lender pool:** the ladder's lent examples (`lends.json`), filtered to other bands. This avoids re-measuring D_CC's candidates. "No fresh band" was dropped on 2026-11-29: see the lender line above.
+- **Scope answers in the draw** (2026-11-29):
+  - The draw reads this page's answers and the DI scope page's stored verdicts for files this page did not card (heard Keep there), plus the training side's answers for the late files.
+  - Build 54f287e91ad6's 9 "Drop: too low or too metal" answers are recorded as **processed**, by a declared table keyed by card id with the user's words and date (`SCOPE_CORRECTIONS`). That page had no processed button.
+  - Processed DIs are untrusted on both sides. They are listed in `draw.json` and the export as `untrusted_di_files`, and `training_refusal` refuses them.
+  - Later pages offer "Drop: processed", in di_scope's order.
 - **Late files** take their sections from the training side's section screen (`PF/fs/tune/inventory.json`), so the two sides use one screen. Without it, `inventory` stops rather than guessing sections.
 - **The capture-path proof** uses the first cap1 unit, because the first GOAT check part has no capture with stored values.
 - **The fixes are recorded** in `phase_scratch_fresh_review_fixes`. The declaration's own key is never edited, because `route_guard` holds sealed values fixed.

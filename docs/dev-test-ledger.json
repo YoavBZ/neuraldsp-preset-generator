@@ -11225,6 +11225,33 @@
     "changed": [
      "learn/fresh_world.py"
     ]
+   },
+   "phase_scratch_fresh_draw_rules": {
+    "declared": "2026-11-29, before the draw (no draw run; a read-only simulation of the pure build_draw found these)",
+    "why": "the orchestrator's technical calls on the evaluation side's report of 2026-11-29: the pinned draw would refuse (fix 1) or draw no part (the lender rule) or no crunch part (the partners)",
+    "scope": "fix 1: the draw's scope answers are this page's for the files it carded, the DI scope page's stored verdicts for candidates it did not card (heard Keep there, so not asked again: 5 small-band files), and the training side's page for the late files only (fresh_world.scope_answers)",
+    "lender": "the plan's rule: a ladder-lent example of the part's class from any band but the part's own. A lender may be a fresh band: it contributes only the noG mix's backing (drums, bass, vocals; no other guitar, never a DI), so no fresh DI is exposed. Today's lent examples are almost all fresh bands (Forkupines, The Travelling Band, Hazael, Dunning Kruger); barring them left no clean lender and no part. This replaces the declaration's 'and no fresh band' (fresh_world.lender_pool)",
+    "crunch": "every crunch cap part takes one seeded amp (CRUNCH_AMP_SEED 20261906, fresh_world.crunch_on_one_amp), its key remade: batch 3 holds 3 crunch captures (at most 6 parts, 2 a capture), and spread over three amps none finds the 3 same-amp, same-class partners the borrowed answer needs. It costs crunch its amp variety. Crunch's count and its own power are reported beside (draw.json crunch_beside), never deciding",
+    "processed_correction": {
+     "build": "54f287e91ad6",
+     "from": "heavy",
+     "to": "processed",
+     "date": "2026-11-29",
+     "words": "the user (2026-11-29, relayed by the orchestrator): on the scope page build 54f287e91ad6 the 9 files marked 'Drop: too low or too metal' were really processed; the page had no 'processed' button",
+     "cards": [
+      "f0e8ab65532",
+      "f3137fea87f",
+      "f3741a557f4",
+      "f513d555bbb",
+      "fa39569fdca",
+      "fbe9b48a701",
+      "fe7f03dbffe",
+      "ff415daeb92",
+      "ff9a1c33515"
+     ],
+     "rule": "a declared table keyed by card id (fresh_world.SCOPE_CORRECTIONS), applied by scope-answers to that build only; it refuses when a listed card is not answered 'heavy'. The outcome is unchanged (still dropped). Processed DIs are untrusted on both sides: never a fresh part, and never a training file by any route (draw.json scope 'processed' is not 'keep', which prior_tune refuses; draw.json and refused-for-training.json list them as untrusted_di_files, which training_refusal refuses; 4 pool files and 5 small-band files, whose bands also leave training whole)",
+     "page": "fresh_world's scope page gains di_scope's 'Drop: processed' verdict, in di_scope's order (keep, too low or too metal, processed, not sure) for every later page"
+    }
    }
   },
   {

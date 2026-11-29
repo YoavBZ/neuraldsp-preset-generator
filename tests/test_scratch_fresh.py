@@ -74,7 +74,9 @@ def test_the_declaration_is_in_the_ledger():
     ks = list(ENTRY)
     assert {k for k in ks if k.startswith(SF.KEY_PREFIX)} - {SF.PHASE} <= set(SF.KEYS_TO_COME) | set(SF.AMENDMENTS)
     for k in SF.AMENDMENTS:
-        assert ks.index(k) > ks.index(SF.PHASE) and set(ENTRY[k]["items"]) == {"1", "2", "3", "4", "5"}
+        assert ks.index(k) > ks.index(SF.PHASE)
+    assert set(ENTRY[SF.AMENDMENTS[0]]["items"]) == {"1", "2", "3", "4", "5"}
+    assert {"scope", "lender", "crunch"} <= set(ENTRY[SF.AMENDMENTS[1]])
 
 
 def test_the_names_are_new_on_main():

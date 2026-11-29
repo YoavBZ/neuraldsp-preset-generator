@@ -34,8 +34,8 @@ def test_names():
 
 
 def test_the_seeds_are_new():
-    seeds = (FW.SEED, FW.CAPTURE_SEED, FW.LEND_SEED, FW.CARD_SEED, FW.SCOPE_SEED)
-    assert len(set(seeds)) == 5
+    seeds = (FW.SEED, FW.CAPTURE_SEED, FW.LEND_SEED, FW.CARD_SEED, FW.SCOPE_SEED, FW.CRUNCH_AMP_SEED)
+    assert len(set(seeds)) == 6
     others = [p for p in (REPO / "learn").glob("*.py") if p.name not in ("fresh_world.py", "scratch_fresh.py")]
     text = "".join(p.read_text() for p in others)
     for s in seeds:
@@ -248,15 +248,98 @@ def test_partners_are_among_the_fresh_parts_only():
     assert FW.ids_and_rig({"di": "a/b/c.wav", "track": "amp.wav"}) == ([["di", "a/b/c.wav"]], "a/b/amp.wav")
 
 
-def test_the_lender_comes_from_another_band_and_no_fresh_band():
+def test_the_lender_comes_from_another_band():
+    """The plan's rule (phase_scratch_fresh_draw_rules): any band but the part's own; a fresh band may lend (it gives
+    only the noG backing)."""
     lent = [{"cls": "clean", "section": "s/A/x.wav@10.0", "lend": 1, "band": "A"},
             {"cls": "clean", "section": "s/B/x.wav@10.0", "lend": 2, "band": "B"},
             {"cls": "clean", "section": "s/C/x.wav@10.0", "lend": 3, "band": "C"},
             {"cls": "crunch", "section": "s/D/x.wav@10.0", "lend": 4, "band": "D"}]
-    pool, sess = FW.lender_pool(lent, "A", {"B"})
-    assert sorted(pool["clean"]) == ["s/C/x.wav@10.0"] and sess["s/C/x.wav@10.0"] == "s/C"
-    assert FW.draw_lender("u", "clean", pool) == ("s/C/x.wav@10.0", 3)
+    pool, sess = FW.lender_pool(lent, "A")
+    assert sorted(pool["clean"]) == ["s/B/x.wav@10.0", "s/C/x.wav@10.0"] and sess["s/C/x.wav@10.0"] == "s/C"
+    assert "s/A/x.wav@10.0" not in pool["clean"] and sorted(pool["crunch"]) == ["s/D/x.wav@10.0"]
+    got = FW.draw_lender("u", "clean", pool)
+    assert got in (("s/B/x.wav@10.0", 2), ("s/C/x.wav@10.0", 3)) and FW.draw_lender("u", "clean", pool) == got
     assert FW.draw_lender("u", "clean", {}) is None
+
+
+def test_crunch_cap_parts_share_one_seeded_amp():
+    parts = [{"pkey": FW.pkey(f"d{i}", 10.0 * j, FW.AMPS[(i + j) % 3]), "di": f"d{i}", "start_s": 10.0 * j,
+              "amp": FW.AMPS[(i + j) % 3], "kind": "cap", "cls": "crunch" if i < 3 else "clean"}
+             for i in range(6) for j in range(2)]
+    got, amp = FW.crunch_on_one_amp(parts)
+    assert amp in FW.AMPS and FW.crunch_on_one_amp(parts)[1] == amp
+    for p, q in zip(parts, got):
+        if p["cls"] == "crunch":
+            assert q["amp"] == amp and q["pkey"] == FW.pkey(p["di"], p["start_s"], amp)
+        else:
+            assert q == p
+    assert len({p["pkey"] for p in got}) == len(got)
+
+
+def test_crunch_finds_partners_on_one_amp():
+    """With batch 3's 3 crunch captures (6 parts on 6 DI files, rotated amps), no crunch part has 3 partners; on one
+    amp each has 4 (its capture twin excluded) and all are kept."""
+    parts = []
+    for i in range(6):
+        p = {"pkey": FW.pkey(f"s{i}/d.wav", 0.0, FW.AMPS[i % 3]), "di": f"s{i}/d.wav", "start_s": 0.0,
+             "band": f"b{i}", "amp": FW.AMPS[i % 3], "cls": "crunch", "kind": "cap", "capture": f"x{i // 2}",
+             "set": FW.SET, "cluster": f"s{i}/d.wav"}
+        p["ids"], p["rig"] = FW.ids_and_rig(p)
+        parts.append(p)
+    kept, refused = FW.partnered(parts)
+    assert not kept and len(refused) == 6
+    moved, _ = FW.crunch_on_one_amp(parts)
+    kept, refused = FW.partnered(moved)
+    assert len(kept) == 6 and not refused
+    b = FW.crunch_beside(kept, {"G_tuned": 0.27})
+    assert (b["parts"], b["di_files"], b["bands"], len(b["amps"])) == (6, 6, 6, 1) and "never deciding" in b["label"]
+
+
+def test_the_declared_processed_correction():
+    """The user's 2026-11-29 correction: build 54f287e91ad6's 9 "heavy" answers were processed DIs; mapped by the
+    declared table (card ids, words, date), never by a blanket rule; the table and the answers must agree."""
+    fix = FW.SCOPE_CORRECTIONS["54f287e91ad6"]
+    assert (fix["from"], fix["to"], fix["date"]) == ("heavy", "processed", "2026-11-29") and len(fix["cards"]) == 9
+    assert "processed" in fix["words"] and len(set(fix["cards"])) == 9
+    items = [{"id": c, "di": f"d/{c}.wav"} for c in fix["cards"]] + [{"id": "fk", "di": "d/k.wav"},
+                                                                     {"id": "fh", "di": "d/h.wav"}]
+    ans = dict({c: {"v": "heavy"} for c in fix["cards"]}, fk={"v": "keep"}, fh={"v": "heavy"})
+    got = FW.scope_verdicts(ans, items, "54f287e91ad6")
+    assert all(got[f"d/{c}.wav"] == "processed" for c in fix["cards"])
+    assert got["d/k.wav"] == "keep" and got["d/h.wav"] == "heavy"                # only the listed cards change
+    assert FW.scope_verdicts(ans, items, "otherbuild")["d/h.wav"] == "heavy"
+    assert FW.scope_verdicts(ans, items)[f"d/{fix['cards'][0]}.wav"] == "heavy"   # no build: nothing mapped
+    with pytest.raises(SystemExit, match="names cards not answered"):
+        FW.scope_verdicts(dict(ans, **{fix["cards"][0]: {"v": "keep"}}), items, "54f287e91ad6")
+    with pytest.raises(SystemExit, match="names cards not answered"):
+        FW.scope_verdicts({k: v for k, v in ans.items() if k != fix["cards"][1]}, items, "54f287e91ad6")
+
+
+def test_processed_dis_are_untrusted_on_both_sides():
+    scope = {"a/X_Full/1.wav": "processed", "a/Y_Full/2.wav": "keep", "l/Z_Full/3.wav": "processed"}
+    assert FW.untrusted_dis(scope) == ["a/X_Full/1.wav", "l/Z_Full/3.wav"]
+    draw = {"parts": [{"band": "B", "di": "a/Y_Full/2.wav", "path": "/r/2.wav"}], "moved_bands": [], "scope": scope}
+    e = FW.refused_for_training(draw)
+    assert e["untrusted_di_files"] == ["a/X_Full/1.wav", "l/Z_Full/3.wav"]
+    assert "processed" in FW.training_refusal(di="l/Z_Full/3.wav", export=e)          # outside the draw's sessions
+    assert not FW.scope_kept("a/X_Full/1.wav", scope)                                 # never a fresh part either
+    assert ("processed", "Drop: processed", "P") in FW.SCOPE_VERDICTS
+    assert [v for v, _, _ in FW.SCOPE_VERDICTS] == ["keep", "heavy", "processed", "unsure"]   # di_scope's order
+
+
+def test_the_scope_page_offers_processed():
+    page = FW.scope_page_html(["f1"], {"f1": ""}, "b")
+    assert 'data-v="processed"' in page and "Drop: processed" in page and "sounds processed" in page
+
+
+def test_scope_answers_merge_the_stored_di_scope_keeps():
+    cands = {"a.wav": {"step": "pool"}, "b.wav": {"step": "small"}, "c.wav": {"step": "small"},
+             "l.wav": {"step": "late"}}
+    own = {"a.wav": "keep", "c.wav": "heavy"}
+    stored = {"b.wav": "keep", "c.wav": "keep", "l.wav": "heavy", "z.wav": "keep"}
+    got = FW.scope_answers(own, stored, {"l.wav": "keep"}, cands)
+    assert got == {"a.wav": "keep", "b.wav": "keep", "c.wav": "heavy", "l.wav": "keep"}   # this page wins over stored
 
 
 def test_the_cards():
@@ -468,7 +551,8 @@ def test_scope_cards_and_verdicts():
     with pytest.raises(SystemExit):
         FW.scope_verdicts({"zz": {"v": "keep"}}, items)
     with pytest.raises(SystemExit):
-        FW.scope_verdicts({cards[0]["id"]: {"v": "processed"}}, items)
+        FW.scope_verdicts({cards[0]["id"]: {"v": "metal"}}, items)
+    assert FW.scope_verdicts({cards[0]["id"]: {"v": "processed"}}, items) == {cards[0]["di"]: "processed"}
     assert FW.scope_leaks("<p>ElecGtr</p><script id=\"clips\">", cards) == ["ElecGtr", "Gtr"]
 
 

@@ -103,10 +103,22 @@ EXPECTED = {"pool_files": 18, "pool_bands": 7, "small_files": 16, "late_files": 
 STEPS = ("pool", "small", "late")
 
 # Scope cards (the question only: too low or metal-style; every other stored ear verdict is reused)
-SCOPE_VERDICTS = (("keep", "Keep", "K"), ("heavy", "Drop: too low or too metal", "D"), ("unsure", "Not sure", "N"))
+SCOPE_VERDICTS = (("keep", "Keep", "K"), ("heavy", "Drop: too low or too metal", "D"),
+                  ("processed", "Drop: processed", "P"), ("unsure", "Not sure", "N"))   # di_scope's four, its order
+PROCESSED = "processed"                   # an untrusted DI on both sides: never a fresh part, never a training file
+# Declared corrections of stored scope answers, by build and card id, with the user's words and date. Build
+# 54f287e91ad6 had no "processed" button: the user's 9 "Drop: too low or too metal" there were processed DIs.
+SCOPE_CORRECTIONS = {
+    "54f287e91ad6": {"from": "heavy", "to": PROCESSED, "date": "2026-11-29",
+                     "words": ("the user (2026-11-29, relayed by the orchestrator): on the scope page build "
+                               "54f287e91ad6 the 9 files marked 'Drop: too low or too metal' were really processed; "
+                               "the page had no 'processed' button"),
+                     "cards": ("f0e8ab65532", "f3137fea87f", "f3741a557f4", "f513d555bbb", "fa39569fdca",
+                               "fbe9b48a701", "fe7f03dbffe", "ff415daeb92", "ff9a1c33515")}}
 SCOPE_INTRO = ("dry guitar recordings (DIs), each on its own, looping. Keep one if it fits the clean and crunch guitar "
-               "parts the test should hold. Drop it if it is tuned too low or played too metal for that. Only Keep "
-               "stays in, so Not sure counts as dropped. All are set to the same loudness. ")
+               "parts the test should hold. Drop it if it is tuned too low or played too metal for that, or if it "
+               "sounds processed (not a plain DI). Only Keep stays in, so Not sure counts as dropped. All are set to "
+               "the same loudness. ")
 SCOPE_WINDOW_S = 10.0
 LEAK_WORDS = ("cambridge", "telefunken", "ElecGtr", "DI.wav", "Gtr", "fresh", "pool")
 
@@ -372,13 +384,15 @@ def ids_and_rig(p):
     return sorted(ids), rig
 
 
-def lender_pool(lent, part_band, fresh_bands):
+def lender_pool(lent, part_band):
     """(Pure.) The lender pool for a part: the ladder's lent examples (`lends.json`'s units) by class and section, from
-    any band but the part's own and no fresh band. lent: [{cls, section, lend, band}]. -> ({cls: {section: [i]}},
-    {section: session})."""
+    any band but the part's own (the plan's rule; `phase_scratch_fresh_draw_rules`). A lender may be a fresh band: it
+    gives only the noG mix's backing (no other guitar, never a DI), so no fresh DI is exposed; today's lent examples
+    are almost all fresh bands, and with them barred no clean lender is left. lent: [{cls, section, lend, band}].
+    -> ({cls: {section: [i]}}, {section: session})."""
     pool, sess = {}, {}
     for u in lent:
-        if u["band"] == part_band or u["band"] in fresh_bands:
+        if u["band"] == part_band:
             continue
         pool.setdefault(u["cls"], {}).setdefault(u["section"], set()).add(u["lend"])
         sess[u["section"]] = u["section"].split("@", 1)[0].rsplit("/", 1)[0]
@@ -460,12 +474,20 @@ def refused_for_training(draw):
     dis = sorted({p["di"] for p in draw["parts"]})
     return {"plan": PLAN, "ledger": f"{LEDGER_ID} {PHASE}", "draw_sha256": draw.get("sha256_of_parts"),
             "bands": bands, "di_files": dis, "paths": sorted({p["path"] for p in draw["parts"] if p.get("path")}),
-            "sessions": sorted({session_of(d) for d in dis})}
+            "sessions": sorted({session_of(d) for d in dis}),
+            "untrusted_di_files": untrusted_dis(draw.get("scope") or {})}
+
+
+def untrusted_dis(scope):
+    """(Pure.) The DI files heard processed: untrusted on both sides (never a fresh part, never a training file)."""
+    return sorted(d for d, v in (scope or {}).items() if v == PROCESSED)
 
 
 def training_refusal(band=None, di=None, path=None, export=None):
     """(Pure.) Why the training side must refuse a band, DI file or path, or None. export: refused-for-training.json."""
     e = export or {}
+    if di is not None and di in (e.get("untrusted_di_files") or ()):
+        return "a DI heard processed: untrusted on both sides"
     if band is not None and band in (e.get("bands") or ()):
         return f"band {band!r} is in the fresh draw"
     if di is not None and (di in (e.get("di_files") or ()) or session_of(di) in (e.get("sessions") or ())):
@@ -1046,15 +1068,25 @@ def cmd_page(_args):
     print(f"FRESH SCOPE PAGE: {len(items)} cards, build {build} -> {out / 'page.html'}")
 
 
-def scope_verdicts(answers, items):
+def scope_verdicts(answers, items, build=None, corrections=None):
     """(Pure.) The export's {card id: {"v": verdict}} -> {di: verdict}; refuses an id or verdict the page never
-    showed."""
+    showed. A declared correction for the build (`SCOPE_CORRECTIONS`) maps its listed cards from its `from` verdict to
+    its `to`, and refuses when a listed card is unanswered or holds another verdict (the table and the answers must
+    agree)."""
     di_of = {it["id"]: it["di"] for it in items}
     known = {v for v, _, _ in SCOPE_VERDICTS}
     bad = [k for k, a in answers.items() if k not in di_of or (a or {}).get("v") not in known]
     if bad:
         raise SystemExit(f"answers this page never showed: {bad}")
-    return {di_of[k]: a["v"] for k, a in answers.items()}
+    got = {k: a["v"] for k, a in answers.items()}
+    fix = (SCOPE_CORRECTIONS if corrections is None else corrections).get(build)
+    if fix:
+        off = sorted(c for c in fix["cards"] if got.get(c) != fix["from"])
+        if off:
+            raise SystemExit(f"the declared correction for build {build} names cards not answered {fix['from']!r}: "
+                             f"{off}")
+        got.update({c: fix["to"] for c in fix["cards"]})
+    return {di_of[k]: v for k, v in got.items()}
 
 
 def cmd_scope_answers(args):
@@ -1066,7 +1098,7 @@ def cmd_scope_answers(args):
     ex = EE.stored_answers(pathlib.Path(args.store).read_text())
     if ex.get("build") != key["build"]:
         raise SystemExit(f"build {ex.get('build')}, this page's is {key['build']}")
-    got = scope_verdicts(ex.get("answers") or {}, key["items"])
+    got = scope_verdicts(ex.get("answers") or {}, key["items"], key["build"])
     vp = scope_dir() / "verdicts.json"
     if vp.exists():
         old = json.loads(vp.read_text())["verdicts"]
@@ -1074,12 +1106,54 @@ def cmd_scope_answers(args):
         if changed:
             raise SystemExit(f"a stored answer would change ({changed})")
         got = dict(old, **got)
+    fix = SCOPE_CORRECTIONS.get(key["build"])
     save(vp, {"plan": PLAN, "build": key["build"], "verdicts": got, "answered": len(got), "cards": len(key["items"]),
+              "correction": dict(fix, cards=list(fix["cards"])) if fix else None,
+              "processed": sorted(d for d, v in got.items() if v == PROCESSED),
               "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     print(f"FRESH SCOPE ANSWERS: {len(got)} of {len(key['items'])}")
 
 
 # --- F1: the draw (zero renders) ---------------------------------------------------------------------------------------
+
+CRUNCH_AMP_SEED = 20261906               # the one amp every crunch `cap` part takes (phase_scratch_fresh_draw_rules)
+
+
+def crunch_on_one_amp(parts, seed=CRUNCH_AMP_SEED, amps=AMPS):
+    """(Pure.) Every crunch `cap` part on one seeded amp, its key remade (`phase_scratch_fresh_draw_rules`): batch 3
+    holds 3 crunch captures (at most 6 parts), and spread over three amps none finds the 3 same-amp, same-class
+    partners the borrowed answer needs. It costs crunch its amp variety. -> (parts, the amp)."""
+    amp = random.Random(f"{seed}|crunch-amp").choice(sorted(amps))
+    out = []
+    for p in parts:
+        if p.get("kind") == "cap" and p.get("cls") == "crunch":
+            p = dict(p, amp=amp, pkey=pkey(p["di"], p["start_s"], amp))
+        out.append(p)
+    keys = [p["pkey"] for p in out]
+    if len(set(keys)) != len(keys):
+        raise SystemExit("two parts share a key after the crunch amp: to the orchestrator")
+    return out, amp
+
+
+def scope_answers(own, stored, tune, cands):
+    """(Pure.) The draw's scope answers (`phase_scratch_fresh_draw_rules`): this page's for the files it carded, the
+    DI scope page's stored verdicts for candidates it did not card (heard Keep there, so not asked again), and the
+    training side's page for the late files only."""
+    late = {d for d, c in cands.items() if c["step"] == "late"}
+    heard = {d: v for d, v in (stored or {}).items() if d in cands and d not in late and d not in own}
+    return merged_scope(dict(heard, **own), tune, late)
+
+
+def crunch_beside(parts, sds):
+    """(Pure.) Crunch's own count and power, beside and never deciding (`phase_scratch_fresh_draw_rules`): its parts,
+    DI files, bands and amp, and `power_table` at its DI-file and band counts."""
+    cr = [p for p in parts if p.get("cls") == "crunch"]
+    nf, nb = len({p["di"] for p in cr}), len({p["band"] for p in cr})
+    return {"parts": len(cr), "di_files": nf, "bands": nb, "amps": sorted({p["amp"] for p in cr}),
+            "power_di_file": power_table(sds, clusters=(nf,)) if nf > 1 else None,
+            "power_band": power_table(sds, clusters=(nb,)) if nb > 1 else None,
+            "label": "beside; never deciding"}
+
 
 def build_draw(inv, scope, lent):
     """(Pure.) The draw from the inventory, the scope answers and the ladder's lent examples: `draw_files`,
@@ -1093,14 +1167,14 @@ def build_draw(inv, scope, lent):
                       "orchestrator (a section screen first)")
     parts = assign_parts(res["files"], cands)
     parts, cap_refused = assign_captures(parts, inv["captures"])
-    fresh_bands = {cands[d]["band"] for d in res["files"]} | set(res["moved_bands"])
+    parts, crunch_amp = crunch_on_one_amp(parts)
     no_lender = []
     for p in parts:
         p["path"] = cands[p["di"]].get("path")
         p["ids"], p["rig"] = ids_and_rig(p)
         p["set"], p["unit"] = SET, f"{p['di']}@{p['start_s']:.1f}#{p.get('capture') or p.get('track')}"
         p["ukey"], p["cluster"] = f"{SET}__{p['unit']}", p["di"]
-        pool, _ = lender_pool(lent, p["band"], fresh_bands)
+        pool, _ = lender_pool(lent, p["band"])
         got = draw_lender(p["unit"], p["cls"], pool) if p.get("cls") in CLASSES else None
         if got is None:
             no_lender.append(p["pkey"])
@@ -1116,12 +1190,16 @@ def build_draw(inv, scope, lent):
             "counts": {k: sum(p["kind"] == k for p in parts) for k in KINDS},
             "classes": {c: sum(p["cls"] == c for p in parts) for c in CLASSES},
             "capture_uses": {c: sum(p.get("capture") == c for p in parts) for c in sorted(inv["captures"])},
+            "crunch_amp": crunch_amp,
             "refused": {"no_capture": cap_refused, "no_lender": no_lender, "partners": refused},
             "cards": cards, "cards_short": short, "parts": parts}
     draw["sha256_of_parts"] = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+    draw["scope"] = dict(sorted(scope.items()))
     ex = refused_for_training(draw)
-    # `learn/prior_tune.py` reads these from draw.json itself (FRESH_DRAW_FIELDS: `bands`; `scope` optional)
-    draw.update(bands=ex["bands"], di_files=ex["di_files"], sessions=ex["sessions"], scope=dict(sorted(scope.items())))
+    # `learn/prior_tune.py` reads these from draw.json itself (FRESH_DRAW_FIELDS: `bands`; `scope` optional: a file
+    # not "keep" there, a processed one among them, never trains)
+    draw.update(bands=ex["bands"], di_files=ex["di_files"], sessions=ex["sessions"],
+                untrusted_di_files=ex["untrusted_di_files"])
     return draw, None
 
 
@@ -1140,11 +1218,14 @@ def cmd_draw(_args):
     tp = tune_scope_path()                            # the late files are carded on the training side's page
     late = {d for d, c in inv["candidates"].items() if c["step"] == "late"}
     tune = {d: v for d, v in json.loads(tp.read_text())["verdicts"].items() if d in late} if tp.exists() else {}
+    from learn import di_scope as DS
+
+    stored = (DS.verdicts() or {}).get("verdicts") or {}
     lent = list(L.lends()["units"].values())
     why = lent_refusal(lent)
     if why:
         raise SystemExit(why)
-    draw, why = build_draw(inv, merged_scope(scope, tune, late), lent)
+    draw, why = build_draw(inv, scope_answers(scope, stored, tune, inv["candidates"]), lent)
     if why:
         raise SystemExit(why)
     draw["inventory_sha256"] = file_sha(inventory_path())
@@ -1155,6 +1236,7 @@ def cmd_draw(_args):
     draw["power_at_realised"] = power_table(sds, clusters=(n,)) if n > 1 else None
     nb = draw["band_count"]
     draw["power_band_level"] = power_table(sds, clusters=(nb,)) if nb > 1 else None
+    draw["crunch_beside"] = crunch_beside(draw["parts"], sds)
     save(draw_path(), draw)
     save(export_path(), dict(refused_for_training(draw), draw_sha256=file_sha(draw_path())))
     print(f"FRESH DRAW: {len(draw['parts'])} parts on {n} DI files in {nb} bands; kinds {draw['counts']}; "
