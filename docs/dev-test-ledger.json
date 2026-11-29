@@ -11335,6 +11335,11 @@
      "untrusted_di_files": 9,
      "cards": 16
     }
+   },
+   "phase_scratch_tune_set": {
+    "manifest_sha256": "afcfcf8742c49062a8746dd5e3585f2eeca98c2166accf5bd5bbce5afc2703a7",
+    "fresh_draw_sha256": "b3dbcb281016bbd27e5f05ad278025486e703fb426b4f602b34ba2632d66ae1b",
+    "fresh_export_sha256": "665fcdd7af4179ce9b71f21b8ae8ec157db679e258c3e79f61551425872ba019"
    }
   },
   {
