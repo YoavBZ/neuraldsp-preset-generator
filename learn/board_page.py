@@ -1,0 +1,792 @@
+"""The board's pages and its read (`docs/board-plan.md` section 4; unit U6). Every page renders nothing: it plays the
+clips the render side wrote.
+
+    $MAIN -m learn.board_page smoke [--data-dir D]                          # two cards of test tones (the clip loader)
+    $MAIN -m learn.board_page scope [--data-dir D]                          # keep or drop: one card a self-built song
+    $MAIN -m learn.board_page scope-answers --answers FILE [--data-dir D]   # -> scope/verdicts.json
+    $MAIN -m learn.board_page page --read day1 [--first brd-ceil --second brd-now] [--data-dir D]
+    # the key's sha256 goes into the ledger (phase_board_day1_key; later reads phase_board_read_<id>) before publishing
+    $MAIN -m learn.board_page read --read day1 --answers FILE [--data-dir D]   # the rows and the BRD code, once
+    $MAIN -m learn.board_page outcome --read day1 [--data-dir D]             # the code, its report, the ledger record
+    $MAIN -m learn.board_page alone --read day1 [--data-dir D]               # on BRD-not-heard: page 1 with no backing
+
+**The regular layout only** (`ladder_ear`, `ear_vreal`, `c1a_ear`): one card a song with its own play buttons (the
+Song and the lettered versions, looping together, switching instantly) and its own answer buttons; ranks with ties
+(the same rank for any that can't be told apart), closeness and confidence optional, a can't-judge mark and a note;
+answers saved in the page's db (`answers/<build>`) and in the browser, with Export. The intro asks for headphones and
+the page asks what the listener plays it on (saved as the answers' `device`). Cards are headed "Song 1", "Song 2"; the
+page names no self-built song's title, tag or source, no entry and no path (`board.leaks`).
+
+**A read page** (`page`): the songs both entries cover (open; day one: the 12 self-built songs), 2 letters (first and
+second; identical clips share one letter), and 2 repeats, one clean and one crunch, at least 4 cards after the first
+hearing, the order and letters seeded (`board.PAGE_SEED`, `ladder_ear.page_order`). Every clip is levelled to -23 LUFS
+by `ear_vreal.level_group` and held within 0.5 LU of the Song (`ladder_ear.level_refusal`; a miss stops), faded, and
+written as clips/<id>.mp4 (`afconvert -f mp4f -d aac`, 96 kbps, mono). The page loads each clip with `fetch` and
+`decodeAudioData`; its inline twin (artifact-inline.html) carries the same clips as base64 too, used if a fetch fails
+in the viewer (the smoke page tells which worked). Written once: key.json (board-key-1, with `build`, `sitting` and
+each item's `id`), page/index.html, page/artifact.html, page/artifact-inline.html, page/clips/, page/files.json (the
+Artifact file map: the page and each clip's path). `reads.jsonl` gets the page's row.
+
+**The read** (`read`): the key's sha256 must be the ledger's on origin/board (`board.require_seal`, field `sha256`),
+the read is made once (`board.read_once_refusal`), and a page under 85% of its first hearings answered is refused
+(`board.min_read`; logged as a `void` event: BRD-void, finish the page). Cards (`read_cards`) go to `board.read_rows`
+and, on day one, `board.day1_outcome` and its four-cell `BRD_TABLE`. -> reads/<id>/answers.json (the raw answers),
+read.json; reads.jsonl's `read` row.
+
+**Clips and scores the render side writes** (the interface; `clip_paths`, `j0_of`):
+    songs/<tag>/ref.npy                 the Song: the excerpt as a card plays it, mono 48 kHz
+    entries/<name>/clips/<tag>.npy      the entry's render placed in the song, mono 48 kHz, the Song's length
+    entries/<name>/clips/<tag>-alone.npy  the same render with no backing (the guitar-alone page)
+    truth/<tag>/guitar.npy              the true guitar alone (the guitar-alone page's Song; built songs only)
+    entries/<name>/score.json           {"songs": {tag: {"j0": J0, "j0_by_half": {"A": J0, "B": J0}}}} (self-built)
+
+**The scope page** (`scope`): one card a live self-built song (day one), the Song and brd-now in the song ("Another
+tone"), and five answers: Keep, "Drop: too heavy or too dense", "Drop: guitar buried", "Drop: processed or broken",
+Not sure. Only Keep stays in (Not sure counts as a drop, as on every scope page). -> scope/key.json, scope/page/;
+`scope-answers` -> scope/verdicts.json {build, verdicts: {tag: verdict}, keep, drop, notes}.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(PLUGIN_ROOT) not in sys.path:
+    sys.path.insert(0, str(PLUGIN_ROOT))
+
+from learn import board as B  # noqa: E402  (stdlib at import)
+
+SR = 48000
+KBPS = 96
+SMOKE = "smoke"
+ALONE_SUFFIX = "-alone"
+SCOPE_SCHEMA = "board-scope-1"
+SCOPE_VERDICTS = (("keep", "Keep"), ("dense", "Drop: too heavy or too dense"), ("buried", "Drop: guitar buried"),
+                  ("processed", "Drop: processed or broken"), ("unsure", "Not sure"))
+KEEP = "keep"
+DEVICES = (("headphones", "Headphones"), ("earbuds", "Earbuds"), ("speakers", "Speakers"),
+           ("built-in", "Phone or laptop speaker"))
+SAVE_LINE = "Answers are saved in this browser as you go; tap <b>Export</b> any time and send the text."
+LEAK_WORDS = ("brd-", "ceil", "brd_", "true preset", "truth", "self-built", "ladder", "lender", "GOAT", "BKS", "panel",
+              "X-LANCE", "search", "J0")
+
+
+# --- paths --------------------------------------------------------------------------------------------------------------
+
+def scope_dir(root=None):
+    return B._r(root) / "scope"
+
+
+def clip_paths(tag, name, root=None, alone=False):
+    """(The Song's clip, the entry's clip) for one song: placed in the song, or with no backing (`alone`)."""
+    if alone:
+        return B.truth_dir(tag, root) / "guitar.npy", B.clips_dir(name, root) / f"{tag}{ALONE_SUFFIX}.npy"
+    return B.song_dir(tag, root) / B.SONG_FILES["ref"], B.clips_dir(name, root) / f"{tag}.npy"
+
+
+def seal_key(rid):
+    return B.KEY_DAY1_KEY if rid == B.DAY1 else B.READ_KEY_PREFIX + rid
+
+
+# --- the pure parts (tests/test_board_page.py) ---------------------------------------------------------------------
+
+def sitting_of(rid):
+    """The seeded order's offset: day one 0, any other read a fixed number from its id (pure)."""
+    return 0 if rid == B.DAY1 else int(hashlib.sha256(rid.encode()).hexdigest()[:6], 16)
+
+
+def order_items(songs, first, second, same, seed=B.PAGE_SEED, sitting=0):
+    """The page's items (pure apart from `random`): every song once and two repeats (one clean, one crunch) in a seeded
+    order, each song's two entries on seeded letters, identical clips on one letter (`same`: {tag: bool}), a repeat on
+    other letters. songs: [board song] -> [{card, id, tag, kind, cls, artist?, letters: {A: [names]}, repeat_of}]."""
+    from learn import ladder_ear as LE
+
+    cards = [{"key": s["tag"], "cls": s["class"], "groups": [(first, second)] if same.get(s["tag"]) else [(first,), (second,)]}
+             for s in songs]
+    by = {s["tag"]: s for s in songs}
+    got = LE.page_order(cards, sitting, seed=seed, gap=LE.GAP)
+    num = {it["id"]: it["n"] for it in got}
+    out = []
+    for it in got:
+        s = by[it["key"]]
+        x = {"card": it["n"], "id": it["id"], "tag": s["tag"], "kind": s["kind"], "cls": s["class"],
+             "letters": {k: list(v) for k, v in sorted(it["letters"].items())},
+             "repeat_of": num[it["repeat_of"]] if it["repeat_of"] else None}
+        if s["kind"] == "real":
+            x["artist"] = s["artist"]
+        out.append(x)
+    return out
+
+
+def key_doc(rid, first, second, items, build, seed=B.PAGE_SEED, sitting=0):
+    return {"schema": B.SCHEMAS["key"], "read": rid, "first": first, "second": second, "seed": seed, "sitting": sitting,
+            "letters": B.DAY1_LETTERS, "build": build, "items": items}
+
+
+def key_problems(key, songs, same):
+    """(Pure.) The key re-derived from its seed: [] when its letters and order are the seed's."""
+    again = order_items(songs, key["first"], key["second"], same, key["seed"], key["sitting"])
+    return [] if again == key["items"] else ["the key's letters or order are not its seed's"]
+
+
+def first_hearings(items):
+    return sum(1 for it in items if not it["repeat_of"])
+
+
+def read_cards(key, answers, j0s):
+    """(Pure apart from the unblinding.) The read's cards (`board.read_rows`' form) from the key and the answers.
+    j0s: {tag: {name: J0}} (self-built songs with scores) and optionally {tag: {"by_half": {...}}}."""
+    from learn import ladder_ear as LE
+
+    out = []
+    for it in key["items"]:
+        item = {**it, "letters": {k: tuple(v) for k, v in it["letters"].items()}}
+        j = j0s.get(it["tag"]) or {}
+        c = {"tag": it["tag"], "kind": it["kind"], "cls": it["cls"], "repeat": bool(it["repeat_of"]), "item": item,
+             "heard": LE.unblind(item, answers.get(it["id"])),
+             "j0": j.get("j0") if it["kind"] == "built" else None}
+        if it["kind"] == "real":
+            c["artist"] = it.get("artist")
+        if j.get("by_half"):
+            c["j0_by_half"] = j["by_half"]
+        out.append(c)
+    return out
+
+
+def repeats_agree(key, answers):
+    """Each repeat against its first hearing (pure): the first entry's preference both times, or None if unanswered."""
+    from learn import ladder_ear as LE
+
+    by = {it["card"]: it for it in key["items"]}
+    out = []
+    for it in key["items"]:
+        if not it["repeat_of"]:
+            continue
+        pair = []
+        for x in (by[it["repeat_of"]], it):
+            item = {**x, "letters": {k: tuple(v) for k, v in x["letters"].items()}}
+            h = LE.unblind(item, answers.get(x["id"]))
+            pair.append(None if h is None else LE.pref(h, key["first"], key["second"]))
+        out.append({"card": it["card"], "of": it["repeat_of"], "prefs": pair,
+                    "same": None if None in pair else pair[0] == pair[1]})
+    return out
+
+
+def scope_verdicts(answers, items):
+    """A stored scope `answers` -> {tag: verdict}; refuses a partial sitting and an id or verdict the page never showed."""
+    tag_of = {it["id"]: it["tag"] for it in items}
+    known = {v for v, _ in SCOPE_VERDICTS}
+    ids = {k: a for k, a in answers.items() if k in tag_of}
+    bad = [k for k, a in answers.items() if (k in tag_of and (a or {}).get("conf") not in known)]
+    if bad:
+        raise SystemExit(f"answers this page never offered: {bad}")
+    missing = [k for k in tag_of if k not in ids]
+    if missing:
+        raise SystemExit(f"{len(missing)} of {len(tag_of)} cards have no answer")
+    return {tag_of[k]: a["conf"] for k, a in ids.items()}
+
+
+# --- the page's HTML and player -----------------------------------------------------------------------------------------
+
+LOAD_JS_OLD = """function bytes(k) { const b = atob(CLIPS[k]); const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+function decode(k) { if (!bufs[k]) bufs[k] = new Promise((ok, no) => actx.decodeAudioData(bytes(k), ok, no));
+  return bufs[k]; }"""
+LOAD_JS_NEW = """function b64(s) { const b = atob(s); const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+let LOADER = null;
+function loaded(how) { if (LOADER === how) return; LOADER = how; ans._loader = how; save();
+  const el = document.getElementById("loader");
+  if (el) el.textContent = {files: "The clips loaded from the page's files.", inline: "The clips loaded from inside the page.",
+    failed: "The clips did not load."}[how]; }
+async function bytes(k) { const c = CLIPS[k];
+  try { const r = await fetch(c.u); if (!r.ok) throw new Error("fetch " + r.status);
+    const a = await r.arrayBuffer(); loaded("files"); return a; }
+  catch (e) { if (c.b) { loaded("inline"); return b64(c.b); } loaded("failed"); throw e; } }
+function decode(k) { if (!bufs[k]) { bufs[k] = bytes(k).then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)));
+    bufs[k].catch(() => { delete bufs[k]; }); }
+  return bufs[k]; }"""
+DEVICE_JS = """
+const devs = Array.from(document.querySelectorAll(".device button"));
+function markDev() { devs.forEach(b => b.setAttribute("aria-pressed", String(ans.device === b.dataset.dev))); }
+devs.forEach(b => b.addEventListener("click", () => {
+  ans.device = ans.device === b.dataset.dev ? undefined : b.dataset.dev; save(); markDev(); }));
+const paintCards = paint;
+paint = function () { paintCards(); markDev(); };
+"""
+READ_JS_EDITS = (
+    ('const STORE = "ladder-ear:" + DATA.build;', 'const STORE = "board:" + DATA.build;'),
+    ("const NAMES = {ref: \"the record's guitar\",", 'const NAMES = {ref: "the Song",'),
+    ('const lines = ["ladder-ear build "', 'const lines = ["board build "'),
+    ('a.download = "ladder-ear-answers-"', 'a.download = "board-answers-"'),
+    (LOAD_JS_OLD, LOAD_JS_NEW),
+)
+SCOPE_JS_EDITS = (
+    ('const STORE = "real-song-exam:" + DATA.build;', 'const STORE = "board-scope:" + DATA.build;'),
+    ("const NAMES = {ref: \"the record's guitar\", A: \"A\",", 'const NAMES = {ref: "the Song", A: "another tone",'),
+    ('const full = it.dataset.letters.split("").every(l => r[l]);', "const full = !!a.conf;"),
+    ('const lines = ["ear-vreal build "', 'const lines = ["board-scope build "'),
+    ('a.download = "ear-vreal-answers-"', 'a.download = "board-scope-answers-"'),
+    (LOAD_JS_OLD, LOAD_JS_NEW),
+)
+CARD_EDITS = (("<h3>Recording ", "<h3>Song "), ("Record (R)</button>", "Song (R)</button>"),
+              ("1 closest to the Record", "1 closest to the Song"), ("How close is each one to the Record?",
+                                                                     "How close is each one to the Song?"))
+
+
+def _edit(js, edits, what):
+    for old, new in edits:
+        if old not in js:
+            raise SystemExit(f"{what} changed: {old[:60]!r}")
+        js = js.replace(old, new)
+    return js
+
+
+def _with_device(js):
+    if not js.rstrip().endswith("paint();"):
+        raise SystemExit("the player's end changed")
+    return js.rstrip()[:-len("paint();")] + DEVICE_JS + "paint();\n"
+
+
+def read_js():
+    """The ladder page's player (`ladder_ear.player_js`: each card's own letters, ties, can't-judge, play and change
+    times), loading clips by fetch with the base64 fallback, and the listening-device choice."""
+    from learn import ladder_ear as LE
+
+    return _with_device(_edit(LE.player_js(), READ_JS_EDITS, "the ladder page's player"))
+
+
+def scope_js():
+    """The exam's player (`real_song_exam.player_js`) for the scope cards: the verdicts are its `.conf` answers."""
+    from learn import real_song_exam as X
+
+    return _with_device(_edit(X.player_js(), SCOPE_JS_EDITS, "the exam's player"))
+
+
+def device_html():
+    return ('<div class="conf device"><span>What are you listening on?</span>'
+            + "".join(f'<button type="button" data-dev="{v}" aria-pressed="false">{t}</button>' for v, t in DEVICES)
+            + "</div>")
+
+
+def intro(kind, count):
+    """The page's intro: what plays, how to answer, headphones asked for, and the device choice."""
+    if kind == "alone":
+        what = ("<b>Song</b> is the song's guitar on its own. The lettered versions are the same guitar performance "
+                "through other presets, also on their own")
+    elif kind == SMOKE:
+        what = ("A check of the page before the real one: <b>Song</b> and the letters are test tones. Play each, "
+                "switch between them, give any ranks, and tell me whether they played")
+    else:
+        what = ("<b>Song</b> is the recording. The lettered versions are the same recording with the guitar in another "
+                "tone, playing <b>the very same performance</b>, so every note lines up and only the guitar's tone "
+                "differs")
+    return (f'<h1>Which one sounds most like the song?</h1>\n<p class="intro">{count} songs of about 10 seconds, looping. '
+            f"{what}. Everything loops together and switches instantly at the same moment: tap a button, or press R and "
+            "the letters (or 1-3); Space stops. All clips are set to the same loudness. <b>Headphones, please.</b></p>\n"
+            '<p class="intro">For each song, rank the letters: 1 is closest to the Song. Give the same rank to any you '
+            "can't tell apart. Rating how close each one is, and saying whether you are sure, are optional. If you "
+            "can't judge a song at all, tap <b>Can't judge this one</b>. Which is which is hidden and shuffled per song, "
+            f"and a couple of songs come back later. {SAVE_LINE}</p>\n{device_html()}\n"
+            '<p class="intro" id="loader"></p>')
+
+
+def scope_intro(count):
+    return ('<h1>Keep or drop</h1>\n<p class="intro">'
+            f"{count} songs of about 10 seconds, looping. <b>Song</b> is the recording; <b>Another tone</b> is the same "
+            "recording with its guitar in another tone. Keep a song if its guitar is clearly heard and it is a clean or "
+            "crunch song whose guitar tone you could judge. Drop it if it is too heavy or too dense, if the guitar is "
+            "buried, or if it sounds processed or broken. Only Keep stays in, so Not sure counts as dropped. Tap a "
+            "button, or press R and A; Space stops. All clips are set to the same loudness. <b>Headphones, please.</b> "
+            f"{SAVE_LINE}</p>\n{device_html()}\n" + '<p class="intro" id="loader"></p>')
+
+
+def cards_html(items, total):
+    """The ladder page's cards (`ladder_ear.cards_html`), headed Song 1, Song 2, with the Song in place of the Record."""
+    from learn import ladder_ear as LE
+
+    html = LE.cards_html(items, total)
+    for old, new in CARD_EDITS:
+        if html.count(old) != len(items):
+            raise SystemExit(f"the ladder page's cards changed: {old!r}")
+        html = html.replace(old, new)
+    return html
+
+
+def scope_cards_html(items):
+    """One card a song: the Song and Another tone to play, the five verdicts as its answers, and a note."""
+    out = []
+    for it in items:
+        vs = "".join(f'<button type="button" data-c="{v}">{t}</button>' for v, t in SCOPE_VERDICTS)
+        out.append(
+            f'<article class="item" data-id="{it["id"]}" data-n="{it["n"]}" data-letters="A">'
+            f'<div class="num">{it["n"]} / {len(items)}</div><h3>Song {it["n"]}</h3><div class="plays">'
+            '<button type="button" class="src" data-k="ref" aria-pressed="false">Song (R)</button>'
+            '<button type="button" class="src" data-k="A" aria-pressed="false">Another tone (A)</button>'
+            '<button type="button" class="stop" aria-label="Stop">&#9632;</button></div><p class="now"></p>'
+            f'<div class="q">Keep or drop?</div><div class="conf verdicts">{vs}</div>'
+            '<input class="note" type="text" placeholder="Note (optional)" aria-label="Note">'
+            '<div class="done"></div></article>')
+    return "".join(out)
+
+
+SCOPE_CSS = ".verdicts { display:grid; grid-template-columns:1fr; gap:8px; }\n.verdicts button { min-height:52px; }\n" \
+            ".device { margin:.8rem 0; }\n"
+
+
+def page_html(head, cards, clips, build, items, js, css_extra=""):
+    """The local page (`ear_vreal.PAGE`'s frame): head (the intro), cards, the clip map, the data. -> (html, css, js)."""
+    from learn import ear_vreal as E
+    from learn import ladder_ear as LE
+
+    css = E.CSS + LE.CSS_EXTRA + SCOPE_CSS + css_extra
+    a, b = E.PAGE.index("<h1>"), E.PAGE.index("@@CARDS@@")
+    data = json.dumps({"build": build, "items": [{"id": it["id"], "n": it["n"]} for it in items]})
+    page = (E.PAGE[:a] + head + "\n" + E.PAGE[b:]).replace("@@CARDS@@", cards).replace("@@CSS@@", css) \
+        .replace("@@DATA@@", data).replace("@@CLIPS@@", json.dumps(clips)).replace("@@JS@@", js)
+    return page.replace("<title>Record tone check</title>", "<title>Song tone check</title>"), css, js
+
+
+def artifact_html(page, css, js, title, ladder=True):
+    """The Artifact viewer's page (`c1a_ear.artifact_page`: answers kept in the page's db); the ladder player's first-play
+    stamp armed once the db has restored (`ladder_ear.SYNC_END`)."""
+    from learn import c1a_ear as C
+    from learn import ladder_ear as LE
+
+    art = C.artifact_page(page, css, js).replace("<title>Record A/B Check</title>", f"<title>{title}</title>")
+    if ladder:
+        if art.count(LE.SYNC_END[0]) != 1:
+            raise SystemExit("C1a's db sync changed: its end")
+        art = art.replace(*LE.SYNC_END)
+    return art
+
+
+def text_part(page):
+    """The page's text a listener can see or a reader of its source can read, the clips' data left out."""
+    a = page.index('<script id="clips"')
+    return page[:a] + page[page.index("</script>", a):]
+
+
+# --- clips (numpy, afconvert) -------------------------------------------------------------------------------------------
+
+def level_group(group):
+    """Every clip of a card to -23 LUFS (`ear_vreal.level_group`), each within 0.5 LU of the Song after levelling
+    (`ladder_ear.level_refusal`). -> (levelled, info, lufs, off)."""
+    import numpy as np
+
+    from analysis import io
+    from learn import ear_vreal as E
+    from learn import ladder_ear as LE
+
+    g = {k: np.asarray(v, np.float64) for k, v in group.items()}
+    if len({len(v) for v in g.values()}) != 1:
+        raise SystemExit(f"clip lengths differ: { {k: len(v) for k, v in g.items()} }")
+    lev, info = E.level_group(g)
+    lufs = {k: io.loudness_lufs(io.from_samples(y.reshape(-1, 1), SR)) for k, y in lev.items()}
+    return lev, info, lufs, LE.level_refusal(lufs)
+
+
+def write_mp4(y, out, cache):
+    """A levelled clip, faded, -> out (.mp4, AAC 96 kbps mono, `afconvert -f mp4f -d aac`). -> its sha256."""
+    import numpy as np
+    import soundfile as sf
+
+    from learn import build_data_review as BDR
+
+    y = BDR.fade(np.asarray(y, np.float64))
+    cache.mkdir(parents=True, exist_ok=True)
+    flac = cache / f"{hashlib.sha256(y.astype(np.float32).tobytes()).hexdigest()[:16]}.flac"
+    if not flac.exists():
+        sf.write(str(flac), y, SR, subtype="PCM_24")
+    m4 = cache / f"{flac.stem}-{KBPS}.mp4"
+    if not m4.exists():
+        tmp = m4.with_name(m4.stem + ".tmp.mp4")
+        subprocess.run(["afconvert", "-f", "mp4f", "-d", "aac", "-b", str(KBPS * 1000), str(flac), str(tmp)], check=True)
+        tmp.replace(m4)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(m4.read_bytes())
+    return B.file_sha(out)
+
+
+def write_pages(pdir, head, cards, items, clips_audio, js, title, ladder=True):
+    """Every clip as clips/<id>.mp4; the local page, its Artifact page and its inline twin; the file map. clips_audio:
+    {clip id: levelled y}. -> {build, page_sha256, files, bytes}."""
+    if pdir.exists() and any(pdir.iterdir()):
+        raise SystemExit(f"{pdir} holds a page already: a rebuild hides the listener's stored answers")
+    cache = pdir.parent / "aac-cache"
+    files, shas = {}, {}
+    for cid, y in clips_audio.items():
+        out = pdir / "clips" / f"{cid}.mp4"
+        shas[cid] = write_mp4(y, out, cache)
+        files[f"clips/{cid}.mp4"] = str(out)
+    build = hashlib.sha256((json.dumps(sorted(shas.items())) + json.dumps([it.get("letters") for it in items])
+                            + os.urandom(8).hex()).encode()).hexdigest()[:12]
+    url = {cid: {"u": f"clips/{cid}.mp4"} for cid in clips_audio}
+    inline = {cid: {"u": f"clips/{cid}.mp4", "b": base64.b64encode((pdir / "clips" / f"{cid}.mp4").read_bytes()).decode()}
+              for cid in clips_audio}
+    page, css, js2 = page_html(head, cards, url, build, items, js)
+    page_in, _, _ = page_html(head, cards, inline, build, items, js)
+    (pdir / "index.html").write_text(page)
+    (pdir / "artifact.html").write_text(artifact_html(page, css, js2, title, ladder))
+    (pdir / "artifact-inline.html").write_text(artifact_html(page_in, css, js2, title, ladder))
+    fmap = {"page": str(pdir / "artifact.html"), "inline_page": str(pdir / "artifact-inline.html"), "build": build,
+            "files": files, "note": "publish the page with its clips at these names; if a clip's fetch fails in the "
+                                    "viewer, publish the inline page instead (the same build, the same answers)"}
+    (pdir / "files.json").write_text(json.dumps(fmap, indent=1) + "\n")
+    size = sum((pdir / "clips" / f"{c}.mp4").stat().st_size for c in clips_audio)
+    return {"build": build, "page_sha256": B.file_sha(pdir / "index.html"), "text": text_part(page), "files": len(files),
+            "bytes": size, "inline_bytes": (pdir / "artifact-inline.html").stat().st_size}
+
+
+# --- the stages ---------------------------------------------------------------------------------------------------------
+
+def ctx(data):
+    broot = B.board_root(data)
+    bj = B.board_json(broot)
+    if not bj.exists():
+        raise SystemExit(f"{bj}: no board.json")
+    board = json.loads(bj.read_text())
+    bad = B.board_problems(board)
+    if bad:
+        raise SystemExit(f"board.json is not valid: {bad}")
+    return broot, board
+
+
+def leak_words(board, broot, extra=()):
+    """What no page may show: the entries' names, every self-built song's tag and made-up title (brd-now's run map), the
+    draw's unit ids, label keys, lender examples, sessions and bands."""
+    from learn import board_e0 as E0
+
+    words = set(LEAK_WORDS) | set(extra)
+    words |= {s["tag"] for s in board["songs"]}
+    words |= {r["title"] for r in E0.load_map(broot)["runs"].values() if r.get("kind") == "built"}
+    dj = B.draw_json(broot)
+    if dj.exists():
+        for d in json.loads(dj.read_text()).get("songs") or []:
+            words |= {str(d.get("unit") or ""), str(d.get("cluster") or ""), str(d.get("who") or ""),
+                      str((d.get("label") or {}).get("key") or ""), str((d.get("lender") or {}).get("example") or ""),
+                      str((d.get("lender") or {}).get("session") or ""), str((d.get("lender") or {}).get("band") or "")}
+    return {w for w in words if len(w) > 2}
+
+
+def refuse_leaks(text, words):
+    got = B.leaks(text, words)
+    if got:
+        raise SystemExit(f"the page names {got}")
+
+
+def entry_doc(name, broot):
+    p = B.entry_json(name, broot)
+    if not p.exists():
+        raise SystemExit(f"{name}: no entry.json")
+    return json.loads(p.read_text())
+
+
+def read_songs(board, first, second, broot):
+    """The songs a read plays: open songs both entries cover."""
+    a, b = entry_doc(first, broot), entry_doc(second, broot)
+    return [s for s in board["songs"] if s["status"] == "open" and s["tag"] in a["presets"] and s["tag"] in b["presets"]]
+
+
+def load_group(tag, first, second, broot, alone):
+    import numpy as np
+
+    ref, ca = clip_paths(tag, first, broot, alone)
+    _, cb = clip_paths(tag, second, broot, alone)
+    for p in (ref, ca, cb):
+        if not p.exists():
+            raise SystemExit(f"{tag}: {p.name} is not written: render first")
+    return np.load(ref), np.load(ca), np.load(cb)
+
+
+def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
+    import numpy as np
+
+    kp = B.key_path(rid, broot)
+    if kp.exists():
+        raise SystemExit(f"{kp} exists: a page is built once")
+    groups, same = {}, {}
+    for s in songs:
+        ref, ya, yb = load_group(s["tag"], first, second, broot, alone)
+        groups[s["tag"]] = (ref, ya, yb)
+        same[s["tag"]] = bool(np.array_equal(ya, yb))
+    sitting = sitting_of(rid)
+    items = order_items(songs, first, second, same, B.PAGE_SEED, sitting)
+    audio, levels = {}, {}
+    for it in items:
+        ref, ya, yb = groups[it["tag"]]
+        by_name = {first: ya, second: yb}
+        g = {"ref": ref, **{L: by_name[names[0]] for L, names in it["letters"].items()}}
+        lev, info, lufs, off = level_group(g)
+        if off:
+            raise SystemExit(f"{it['tag']}: letters {off} are off the Song's loudness after levelling: stop and audit")
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        for k, y in lev.items():
+            audio[f"{it['id']}-{k}"] = y
+    n_first = first_hearings(items)
+    head = intro("alone" if alone else "read", len(items))
+    js = read_js()
+    cards = cards_html([{**it, "n": it["card"]} for it in items], len(items))
+    got = write_pages(B.page_dir(rid, broot), head, cards, [{**it, "n": it["card"]} for it in items], audio, js,
+                      "Song Tone Check")
+    refuse_leaks(got["text"], leak_words(board, broot, (first, second)))
+    key = key_doc(rid, first, second, items, got["build"], B.PAGE_SEED, sitting)
+    key["levels"] = levels
+    key["alone"] = alone
+    kp.parent.mkdir(parents=True, exist_ok=True)
+    kp.write_text(json.dumps(key, indent=1) + "\n")
+    ks = B.file_sha(kp)
+    B.append_read({"read": rid, "event": "page", "first": first, "second": second, "key_sha256": ks,
+                   "page_sha256": got["page_sha256"], "cards": len(items), "first_hearings": n_first, "alone": alone},
+                  broot)
+    print(f"BOARD PAGE DONE: read {rid}, {len(items)} cards ({n_first} first hearings), build {got['build']}, "
+          f"{got['bytes'] / 1e6:.1f} MB of clips (inline page {got['inline_bytes'] / 1e6:.1f} MB) -> "
+          f"{B.page_dir(rid, broot)}\nfor the ledger's {seal_key(rid)}, before publishing: key.json sha256 {ks}")
+
+
+def cmd_page(args):
+    broot, board = ctx(args.data_dir)
+    first, second = args.first or B.DAY1_PAIR[0], args.second or B.DAY1_PAIR[1]
+    if first == second:
+        raise SystemExit("a read is two entries")
+    if args.read == B.DAY1:
+        if (first, second) != B.DAY1_PAIR:
+            raise SystemExit(f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}")
+        bad = B.verify(broot)
+        if bad:
+            raise SystemExit(f"the board does not verify: {bad}")
+    songs = read_songs(board, first, second, broot)
+    if args.read == B.DAY1:
+        songs = [s for s in songs if s["kind"] == "built"]
+    if len({s["class"] for s in songs}) < 2:
+        raise SystemExit("a page needs clean and crunch songs (its repeats)")
+    build_read_page(args, args.read, first, second, songs, board, broot)
+
+
+def cmd_alone(args):
+    """Day one's guitar-alone page: page 1's songs and renders with no backing (zero renders), only on BRD-not-heard."""
+    broot, board = ctx(args.data_dir)
+    rj = B.read_json(args.read, broot)
+    if not rj.exists():
+        raise SystemExit(f"{args.read} is not read yet")
+    r = json.loads(rj.read_text())
+    if args.read == B.DAY1 and r.get("code") != "BRD-not-heard":
+        raise SystemExit(f"the guitar-alone page follows BRD-not-heard only; day one read {r.get('code')}")
+    key = json.loads(B.key_path(args.read, broot).read_text())
+    tags = {it["tag"] for it in key["items"]}
+    songs = [s for s in board["songs"] if s["tag"] in tags]
+    build_read_page(args, f"{args.read}-alone", key["first"], key["second"], songs, board, broot, alone=True)
+
+
+def j0_of(key, broot):
+    """{tag: {"j0": {first: J0, second: J0}, "by_half": {...}}} from both entries' score.json (self-built songs)."""
+    docs = {}
+    for name in (key["first"], key["second"]):
+        p = B.score_json(name, broot)
+        docs[name] = json.loads(p.read_text()).get("songs", {}) if p.exists() else {}
+    out = {}
+    for it in key["items"]:
+        t = it["tag"]
+        rows = [docs[n].get(t) for n in (key["first"], key["second"])]
+        if it["kind"] != "built" or None in rows:
+            continue
+        out[t] = {"j0": {key["first"]: rows[0]["j0"], key["second"]: rows[1]["j0"]}}
+        halves = sorted(set(rows[0].get("j0_by_half") or {}) & set(rows[1].get("j0_by_half") or {}))
+        if halves:
+            out[t]["by_half"] = {h: {key["first"]: rows[0]["j0_by_half"][h], key["second"]: rows[1]["j0_by_half"][h]}
+                                 for h in halves}
+    return out
+
+
+def cmd_read(args):
+    from learn import ear_eat as EE
+
+    broot, _ = ctx(args.data_dir)
+    rid = args.read
+    kp = B.key_path(rid, broot)
+    if not kp.exists():
+        raise SystemExit(f"{rid}: no key")
+    if B.read_json(rid, broot).exists():
+        raise SystemExit(f"{rid}: read.json exists: a page is read once")
+    why = B.read_once_refusal(B.read_log(broot), rid)
+    if why:
+        raise SystemExit(why)
+    B.require_seal(seal_key(rid), kp)
+    key = json.loads(kp.read_text())
+    raw = pathlib.Path(args.answers).read_text()
+    ex = EE.stored_answers(raw)
+    if ex.get("build") != key["build"]:
+        raise SystemExit(f"{args.answers}: build {ex.get('build')}, this page's is {key['build']}")
+    answers = ex.get("answers") or {}
+    j0s = j0_of(key, broot)
+    cards = read_cards(key, answers, j0s)
+    n_first = first_hearings(key["items"])
+    got, need = B.answered(cards), B.min_read(n_first)
+    if got < need:
+        B.append_read({"read": rid, "event": "void", "first": key["first"], "second": key["second"],
+                       "key_sha256": B.file_sha(kp), "first_hearings": n_first, "answered": got}, broot)
+        raise SystemExit(f"BRD-void: {got} of {n_first} first hearings answered, under {need}: the page is not read; "
+                         "finish it")
+    B.answers_path(rid, broot).write_text(raw)
+    if rid == B.DAY1:
+        out = B.day1_outcome(cards, n_first)
+    else:
+        rows = B.read_rows(cards, key["first"], key["second"])
+        out = {"code": None, "answered": got, "min_read": need, "first_hearings": n_first, "rows": rows,
+               "report": {k: (rows["all"] or {}).get(k) for k in ("share", "lo90", "hi90", "closeness_gap", "j0_mean")}}
+    out.update({"read": rid, "build": key["build"], "first": key["first"], "second": key["second"],
+                "key_sha256": B.file_sha(kp), "answers_sha256": B.file_sha(B.answers_path(rid, broot)),
+                "device": answers.get("device"), "loader": answers.get("_loader"),
+                "repeats": repeats_agree(key, answers), "scored_songs": sorted(j0s), "alone": key.get("alone", False),
+                "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    B.read_json(rid, broot).write_text(json.dumps(out, indent=1, default=str) + "\n")
+    B.append_read({"read": rid, "event": "read", "first": key["first"], "second": key["second"],
+                   "key_sha256": out["key_sha256"], "cards": len(key["items"]), "first_hearings": n_first,
+                   "answered": got, "code": out["code"], "rows": out["rows"]["all"]}, broot)
+    print(json.dumps({k: out[k] for k in ("code", "answered", "min_read", "report", "device", "repeats")}, indent=1,
+                     default=str))
+    print(f"BOARD READ DONE: {rid} -> {B.read_json(rid, broot)} (sha256 {B.file_sha(B.read_json(rid, broot))})")
+
+
+def cmd_outcome(args):
+    broot, _ = ctx(args.data_dir)
+    rj = B.read_json(args.read, broot)
+    if not rj.exists():
+        raise SystemExit(f"{args.read} is not read yet")
+    r = json.loads(rj.read_text())
+    if args.read != B.DAY1:
+        print(json.dumps(r["report"], indent=1))
+        return
+    cell = next(c for c in B.BRD_TABLE if c["code"] == r["code"])
+    print(f"{r['code']}: {cell['when']}\n  -> {cell['then']} (current best: {cell['best']})")
+    print(json.dumps(r["report"], indent=1, default=str))
+    print(f"for the ledger's {B.KEY_DAY1_OUT}: {json.dumps({'code': r['code'], 'read_sha256': B.file_sha(rj)})}")
+    if r["code"] == "BRD-not-heard":
+        print(f"next: $MAIN -m learn.board_page alone --read {B.DAY1}")
+
+
+def smoke_tones():
+    """Two cards of test tones (numpy): Song a sine, the letters a sine and a square at the same pitch, 4 s each."""
+    import numpy as np
+
+    t = np.arange(int(4 * SR)) / SR
+    out = {}
+    for n, f in ((1, 220.0), (2, 330.0)):
+        sine = 0.2 * np.sin(2 * np.pi * f * t)
+        out[n] = {"ref": sine, "A": 0.2 * np.sin(2 * np.pi * f * t + 0.3), "B": 0.1 * np.sign(sine)}
+    return out
+
+
+def cmd_smoke(args):
+    """Two cards of test tones through the read page's own path (clips as files, fetched; the inline twin), to publish
+    privately and play before any real page: does a fetch work in the viewer, or does the inline page?"""
+    broot = B.board_root(args.data_dir)
+    items = [{"card": n, "n": n, "id": f"i{n}", "letters": {"A": ["one"], "B": ["two"]}, "repeat_of": None}
+             for n in (1, 2)]
+    audio = {}
+    for n, g in smoke_tones().items():
+        lev, _, _, _ = level_group(g)
+        for k, y in lev.items():
+            audio[f"i{n}-{k}"] = y
+    got = write_pages(B.page_dir(SMOKE, broot), intro(SMOKE, 2), cards_html(items, 2), items, audio, read_js(),
+                      "Page Check")
+    refuse_leaks(got["text"], set(LEAK_WORDS))
+    print(f"BOARD SMOKE DONE: build {got['build']}, {got['files']} clips -> {B.page_dir(SMOKE, broot)} (files.json)")
+
+
+def cmd_scope(args):
+    """One card a live self-built song: the Song and brd-now in the song; Keep or one of three drops, or Not sure."""
+    import random
+
+    import numpy as np
+
+    broot, board = ctx(args.data_dir)
+    d = scope_dir(broot)
+    if (d / "key.json").exists():
+        raise SystemExit(f"{d / 'key.json'} exists: a rebuild hides the listener's stored answers")
+    now = entry_doc(B.NOW, broot)
+    songs = [s for s in board["songs"] if s["kind"] == "built" and s["status"] in B.LIVE and s["tag"] in now["presets"]]
+    if not songs:
+        raise SystemExit("no live self-built song with a brd-now preset")
+    order = sorted(s["tag"] for s in songs)
+    random.Random(f"{B.PAGE_SEED}|scope").shuffle(order)
+    by = {s["tag"]: s for s in songs}
+    items, audio, levels = [], {}, {}
+    for n, t in enumerate(order, 1):
+        ref, cp = clip_paths(t, B.NOW, broot)
+        for p in (ref, cp):
+            if not p.exists():
+                raise SystemExit(f"{t}: {p.name} is not written: render brd-now first")
+        lev, info, lufs, off = level_group({"ref": np.load(ref), "A": np.load(cp)})
+        if off:
+            raise SystemExit(f"{t}: brd-now's clip is off the Song's loudness after levelling: stop and audit")
+        it = {"id": f"s{n}", "n": n, "tag": t, "cls": by[t]["class"]}
+        items.append(it)
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        for k, y in lev.items():
+            audio[f"{it['id']}-{k}"] = y
+    got = write_pages(d / "page", scope_intro(len(items)), scope_cards_html(items), items, audio, scope_js(),
+                      "Keep Or Drop", ladder=False)
+    refuse_leaks(got["text"], leak_words(board, broot, (B.NOW,)))
+    key = {"schema": SCOPE_SCHEMA, "build": got["build"], "seed": B.PAGE_SEED, "entry": B.NOW, "items": items,
+           "levels": levels, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (d / "key.json").write_text(json.dumps(key, indent=1) + "\n")
+    print(f"BOARD SCOPE PAGE DONE: {len(items)} cards, build {got['build']} -> {d / 'page'}; key sha256 "
+          f"{B.file_sha(d / 'key.json')}")
+
+
+def cmd_scope_answers(args):
+    from learn import ear_eat as EE
+
+    broot = B.board_root(args.data_dir)
+    d = scope_dir(broot)
+    if (d / "verdicts.json").exists():
+        raise SystemExit(f"{d / 'verdicts.json'} exists: the scope page is read once")
+    key = json.loads((d / "key.json").read_text())
+    raw = pathlib.Path(args.answers).read_text()
+    ex = EE.stored_answers(raw)
+    if ex.get("build") != key["build"]:
+        raise SystemExit(f"{args.answers}: build {ex.get('build')}, this page's is {key['build']}")
+    got = scope_verdicts(ex["answers"], key["items"])
+    notes = {it["tag"]: (ex["answers"].get(it["id"]) or {}).get("note") for it in key["items"]
+             if (ex["answers"].get(it["id"]) or {}).get("note")}
+    (d / "answers.json").write_text(raw)
+    out = {"schema": SCOPE_SCHEMA, "build": key["build"], "verdicts": got, "keep": sorted(t for t, v in got.items() if v == KEEP),
+           "drop": sorted(t for t, v in got.items() if v != KEEP), "notes": notes,
+           "device": ex["answers"].get("device"), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (d / "verdicts.json").write_text(json.dumps(out, indent=1) + "\n")
+    c = {}
+    for v in got.values():
+        c[v] = c.get(v, 0) + 1
+    print(f"BOARD SCOPE ANSWERS: {len(got)} cards; {c}; keep {len(out['keep'])}, drop {len(out['drop'])}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="learn.board_page", description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in (("smoke", cmd_smoke), ("scope", cmd_scope), ("scope-answers", cmd_scope_answers),
+                     ("page", cmd_page), ("read", cmd_read), ("outcome", cmd_outcome), ("alone", cmd_alone)):
+        p = sub.add_parser(name)
+        p.add_argument("--data-dir", default=None)
+        if name in ("page", "read", "outcome", "alone"):
+            p.add_argument("--read", required=True)
+        if name == "page":
+            p.add_argument("--first", default=None)
+            p.add_argument("--second", default=None)
+        if name in ("read", "scope-answers"):
+            p.add_argument("--answers", required=True)
+        p.set_defaults(fn=fn)
+    a = ap.parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
