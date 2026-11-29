@@ -11390,6 +11390,17 @@
      "learn/fresh_world.py",
      "learn/scratch_fresh.py"
     ]
+   },
+   "phase_scratch_tune_kept": {
+    "checkpoints": {
+     "2000": {
+      "sha256": "85c1bb639b161836fee44c7ea9f35eefdbb98450d2a12486630b6894534de5a8"
+     },
+     "4000": {
+      "sha256": "16998d542d0cce209db420facac165ddba9487687894498a0e9182a415e60e8f"
+     }
+    },
+    "stop_sha256": "4e60d8da9a5883b92c3a7285a6848f0303dcc0bb5a18e6c1ed86eb0d39cff73a"
    }
   },
   {
