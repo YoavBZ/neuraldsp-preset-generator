@@ -13741,6 +13741,33 @@
       "rule": "day one (version 1) seals the self-built songs only; the real songs stay pending in real.json, outside the manifest, which covers board.json, draw.json and the board's own songs' folders; they join at T3 as version 2 with re-chosen excerpts (board add-songs, manifest-v2.sha256, phase_board_seal_v2); verify checks every earlier version's song files unchanged; brd-now covers them already (its real presets depend on the span only); day one's page refuses unless the board is version 1"
      }
     }
+   },
+   "phase_board_day1_key": {
+    "sha256": "1dda04246d8e0e99b1b1ac34db7f1cfbab42ebfeda6855867760514fd367094e",
+    "read": "day1",
+    "first": "brd-ceil",
+    "second": "brd-now",
+    "build": "d70dddc17ed3",
+    "seed": 20262102,
+    "sitting": 0,
+    "letters": 2,
+    "cards": 14,
+    "first_hearings": 12,
+    "repeats": [
+     {
+      "card": 5,
+      "of": 1,
+      "cls": "crunch"
+     },
+     {
+      "card": 10,
+      "of": 3,
+      "cls": "clean"
+     }
+    ],
+    "shared_letter_cards": 0,
+    "page_sha256": "88bebf21b4f7cb471d20aa215b6d2cf392113f19275bd460c024ecfa469e115a",
+    "made": "2026-11-30: learn.board_page page --read day1 --first brd-ceil --second brd-now, from a detached worktree at 350a8308 (after phase_board_seal); zero renders: the clips brd-ceil's and brd-now's renders wrote; every clip within 0.5 LU of its Song after levelling; recorded before publishing"
    }
   }
  ],
