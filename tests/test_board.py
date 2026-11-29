@@ -871,6 +871,40 @@ def test_the_seal_refuses_an_unanswered_song_and_drops_it_cant_fill():
                                        **{t: "drop: processed or broken" for t in spares}))
 
 
+def test_seal_promote_fills_one_drop_leaving_only_the_amp_split_out():
+    draw, board = _sealable()
+    keep = {s["tag"]: "keep" for s in draw["songs"]}
+    kept = [s for s in draw["songs"] if s["role"] == "kept"]
+    victim = next(s for s in kept if s["cls"] == "clean")
+    clean_spares = sorted((s for s in draw["songs"] if s["role"] == "spare" and s["cls"] == "clean"),
+                          key=lambda s: (s["amp"] == victim["amp"], s["tag"]))
+    crunch_spare = next(s for s in draw["songs"] if s["role"] == "spare" and s["cls"] == "crunch")
+    pick = clean_spares[0]
+    answers = dict(keep, **{victim["tag"]: "buried"})
+    sealed, rep = B.seal_board(board, draw, answers, promote=pick["tag"], reason="a made-up reason")
+    st = {s["tag"]: s["status"] for s in sealed["songs"]}
+    assert st[victim["tag"]] == "dropped" and st[pick["tag"]] == "open" and rep["open_built"] == 12
+    ov = sealed["notes"]["seal"]["override"]
+    assert ov["promote"] == pick["tag"] and ov["fills"] == [victim["tag"]] and ov["reason"] == "a made-up reason"
+    assert ov["class_split"] == {"clean": 6, "crunch": 6} and sum(ov["amp_split"].values()) == 12
+    assert "orchestrator" in ov["call"] and ov["rule_left_out"] == "kept amps 4/4/4"
+    with pytest.raises(SystemExit, match="--reason"):
+        B.seal_board(board, draw, answers, promote=pick["tag"], reason=" ")
+    with pytest.raises(SystemExit, match="kept clean"):                    # a crunch spare breaks 6/6
+        B.seal_board(board, draw, answers, promote=crunch_spare["tag"], reason="r")
+    with pytest.raises(SystemExit, match="not a Keep spare"):
+        B.seal_board(board, draw, dict(answers, **{pick["tag"]: "not sure"}), promote=pick["tag"], reason="r")
+    with pytest.raises(SystemExit, match="not a Keep spare"):
+        B.seal_board(board, draw, answers, promote=victim["tag"], reason="r")
+    two = dict(answers, **{next(s for s in kept if s["cls"] == "crunch")["tag"]: "dense"})
+    with pytest.raises(SystemExit, match="one dropped kept song"):
+        B.seal_board(board, draw, two, promote=pick["tag"], reason="r")
+    with pytest.raises(SystemExit, match="one dropped kept song"):
+        B.seal_board(board, draw, keep, promote=pick["tag"], reason="r")
+    assert B.kept_refusal([dict(s, amp="pr12") for s in kept], B.GROUP_MAX_ALL, amps_free=True) is None
+    assert "amps" in B.kept_refusal([dict(s, amp="pr12") for s in kept], B.GROUP_MAX_ALL)
+
+
 # --- the review's fixes (2026-11-29): the seal on origin/board, can't-judge, day one's built-only seal and versions ---
 
 def test_a_cant_judge_mark_counts_as_answered_and_stays_out_of_the_share():

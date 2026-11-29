@@ -823,14 +823,15 @@ def _over(songs, field, lim, who):
     return f"{field} {bad[0]!r} holds {c[bad[0]]} songs{who} (at most {lim})" if bad else None
 
 
-def kept_refusal(kept, group_max=GROUP_MAX):
+def kept_refusal(kept, group_max=GROUP_MAX, amps_free=False):
     """(Pure.) Why a set of kept songs breaks the kept limits, or None: 6/6 by class, amps 4/4/4, at most `group_max` a
-    session or player. The seal reads it on the final 12 with group_max GROUP_MAX_ALL."""
+    session or player. The seal reads it on the final 12 with group_max GROUP_MAX_ALL. `amps_free` leaves the amp split
+    out (the seal's `--promote` only: the orchestrator's call of 2026-11-30)."""
     for c in CLASSES:
         if sum(s["cls"] == c for s in kept) != KEPT[c]:
             return f"kept {c}: not {KEPT[c]}"
     amps = {a: sum(s["amp"] == a for s in kept) for a in AMPS}
-    if sorted(amps.values()) != [AMP_KEPT] * len(AMPS):
+    if not amps_free and sorted(amps.values()) != [AMP_KEPT] * len(AMPS):
         return f"kept amps {amps}, not {AMP_KEPT} each"
     return _over(kept, "group", group_max, " among the kept")
 
@@ -1991,7 +1992,20 @@ def scope_verdicts(doc):
     return out
 
 
-def seal_board(board, draw, verdicts):
+def promote_refusal(kept, drops, keep_spares, drawn, promote, reason):
+    """(Pure.) Why `seal --promote TAG` may not fill a drop, or None: exactly one kept song dropped, TAG a Keep spare,
+    a reason given, and the final 12 meeting every kept limit (6/6 by class, at most GROUP_MAX_ALL a group) except the
+    amp split. (The orchestrator's technical call, 2026-11-30: the class balance the read needs over the amps' spread.)"""
+    if not (reason or "").strip():
+        return "--promote needs --reason"
+    if len(drops) != 1:
+        return f"--promote fills one dropped kept song; {len(drops)} were dropped"
+    if promote not in keep_spares:
+        return f"{promote} is not a Keep spare (Keep spares: {sorted(keep_spares)})"
+    return kept_refusal(kept + [drawn[promote]], GROUP_MAX_ALL, amps_free=True)
+
+
+def seal_board(board, draw, verdicts, promote=None, reason=None):
     """(Pure.) The seal: only Keep songs stay. A kept song not Keep is dropped and its place filled by Keep spares, a
     set of them chosen (sorted, the first that fits) so that the final 12 meet every kept limit with the group cap at
     GROUP_MAX_ALL (the orchestrator's rule; the DI-file, lender-section and label limits hold over all 16 already). A
@@ -2008,8 +2022,18 @@ def seal_board(board, draw, verdicts):
     kept = [drawn[s["tag"]] for s in built if drawn[s["tag"]]["role"] == "kept" and s["tag"] in keep]
     drops = [s["tag"] for s in built if drawn[s["tag"]]["role"] == "kept" and s["tag"] not in keep]
     spares = sorted(s["tag"] for s in built if drawn[s["tag"]]["role"] == "spare" and s["tag"] in keep)
-    promoted = None
-    for combo in itertools.combinations(spares, len(drops)):
+    promoted, override = None, None
+    if promote:
+        why = promote_refusal(kept, drops, spares, drawn, promote, reason)
+        if why:
+            raise SystemExit(f"seal --promote {promote}: refused, {why}")
+        promoted = [promote]
+        final = kept + [drawn[promote]]
+        override = {"call": "decided by the orchestrator, technical (2026-11-30)", "promote": promote,
+                    "fills": drops, "reason": reason.strip(), "rule_left_out": "kept amps 4/4/4",
+                    "amp_split": {a: sum(x["amp"] == a for x in final) for a in AMPS},
+                    "class_split": {c: sum(x["cls"] == c for x in final) for c in CLASSES}}
+    for combo in (() if promote else itertools.combinations(spares, len(drops))):
         if kept_refusal(kept + [drawn[t] for t in combo], GROUP_MAX_ALL) is None:
             promoted = list(combo)
             break
@@ -2028,8 +2052,9 @@ def seal_board(board, draw, verdicts):
     out["sealed"] = True
     out.setdefault("notes", {})["seal"] = {"rule": GROUP_RULE_NOTE, "dropped": sorted(set(drops) | {
         s["tag"] for s in built if drawn[s["tag"]]["role"] == "spare" and s["tag"] not in keep}),
-        "promoted": promoted, "verdicts": dict(sorted(verdicts.items()))}
-    rep = {"kept": len(kept), "dropped_kept": drops, "promoted": promoted,
+        "promoted": promoted, "verdicts": dict(sorted(verdicts.items())),
+        **({"override": override} if override else {})}
+    rep = {"kept": len(kept), "dropped_kept": drops, "promoted": promoted, "override": override,
            "open_built": sum(s["kind"] == "built" and s["status"] == "open" for s in out["songs"])}
     return out, rep
 
@@ -2044,7 +2069,8 @@ def cmd_seal(args):
     dp = draw_json(root)
     require_seal(KEY_DRAW, dp)
     draw = json.loads(dp.read_text())
-    sealed, rep = seal_board(board, draw, scope_verdicts(json.loads(pathlib.Path(args.answers).read_text())))
+    sealed, rep = seal_board(board, draw, scope_verdicts(json.loads(pathlib.Path(args.answers).read_text())),
+                             args.promote, args.reason)
     bad = board_problems(sealed)
     if bad:
         raise SystemExit("the sealed board is not valid: " + "; ".join(bad[:5]))
@@ -2153,6 +2179,9 @@ def main(argv=None):
     p.set_defaults(fn=cmd_status)
     p = sub.add_parser("seal")
     p.add_argument("--answers", required=True)
+    p.add_argument("--promote", default=None, metavar="TAG",
+                   help="a Keep spare filling the one dropped kept song, the amp split left out (`promote_refusal`)")
+    p.add_argument("--reason", default=None)
     p.add_argument("--data-dir", default=None)
     p.set_defaults(fn=cmd_seal)
     p = sub.add_parser("add-songs")
