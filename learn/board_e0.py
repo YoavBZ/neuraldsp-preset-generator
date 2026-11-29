@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import random
 import re
@@ -509,6 +510,13 @@ def cmd_route(args):
     m = load_map(broot)
     todo = sorted(t for t, r in m["runs"].items() if not r.get("aborted") and not (runs / t / "transcript.jsonl").exists())
     done = []
+    logs = broot / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "now-pids.txt").write_text(f"{os.getpid()} board_e0 route {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+
+    def log(line):
+        with open(logs / "now-route.log", "a") as f:
+            f.write(line + "\n")
 
     def one(tag):
         folder = runs / tag
@@ -543,16 +551,46 @@ def cmd_route(args):
         RX.shared_unchanged(m, root=work)
         return tag, ("result" if (folder / "result.json").exists() else "NO RESULT") + (", asked" if asked else "")
 
+    log(f"# route {time.strftime('%Y-%m-%d %H:%M:%S')}: {len(todo)} runs; pid {os.getpid()}")
     for tag in todo:
+        start = time.strftime("%Y-%m-%d %H:%M:%S")
         try:
-            print(*one(tag), flush=True)
+            got = one(tag)
+            print(*got, flush=True)
+            try:
+                verdict = run_verdict(runs / tag, m, work)
+            except (OSError, ValueError, KeyError, TypeError) as e:     # the log never stops the queue
+                verdict = f"unread ({type(e).__name__}: {e}); collect decides"
+            log(f"{tag}\t{m['runs'][tag]['kind']}\t{start}\t{time.strftime('%Y-%m-%d %H:%M:%S')}\t{got[1]}\t"
+                f"audit {verdict}")
         except RX.QueueStop as e:
+            log(f"{tag}\t{m['runs'][tag]['kind']}\t{start}\t{time.strftime('%Y-%m-%d %H:%M:%S')}\tABORTED\t{e}")
             left = [t for t in todo if t not in done and t != tag]
             print(f"BOARD-NOW ROUTE STOPPED: {e}; finished this time {done}; not started {left}; to resume: prepare "
                   "(a fresh folder for the aborted song), then route", flush=True)
             raise SystemExit(2) from None
         done.append(tag)
     print(f"BOARD-NOW ROUTE DONE: {len(todo)} runs")
+
+
+def run_verdict(folder, m, work):
+    """One finished run's audit at a glance, for the progress log (collect makes the record): "pass", "flagged
+    (sources cited: ...)" for a self-built song, or "excluded: ..."."""
+    RX, GR = X(), X()._gr()
+    _, runs, plugin, _, _, _ = roots(work)
+    lines = (folder / "transcript.jsonl").read_text().splitlines()
+    au = RX.audit_transcript(lines, allowed=RX.run_allowed(folder, root=work), runs_root=runs, own=RX.own_tmp(folder),
+                             plugin_text=RX.plugin_paths(plugin))
+    _, plugins, model = au.pop("init")
+    version = next((p.get("version") for p in plugins or [] if p.get("name") == "neuraldsp-preset-generator"), None)
+    why = RX.audit_why(au) + ([f"plugin version {version}"] if version != m["plugin"]["version"] else []) + \
+        ([f"model {model}"] if model != GR.RECHECK_MODEL else []) + \
+        ([] if (folder / "result.json").exists() else ["no result.json"])
+    if why:
+        return "excluded: " + "; ".join(why)[:300]
+    res = json.loads((folder / "result.json").read_text())
+    cites = cited_sources(lines, res)["cited"] if m["runs"][folder.name]["kind"] == "built" else []
+    return f"flagged (sources cited: {cites[:3]})" if cites else "pass"
 
 
 def apply_with(plugin, venv, args, cwd):
