@@ -11301,6 +11301,40 @@
      "learn/fresh_world.py",
      "learn/scratch_fresh.py"
     ]
+   },
+   "phase_scratch_fresh_draw": {
+    "sealed": "2026-11-29, before any training step and any fresh render",
+    "sha256": "b3dbcb281016bbd27e5f05ad278025486e703fb426b4f602b34ba2632d66ae1b",
+    "export_sha256": "665fcdd7af4179ce9b71f21b8ae8ec157db679e258c3e79f61551425872ba019",
+    "inventory_sha256": "3b169d4c7a2d1b87e9ed56275016cfe51af8245a392e65575c41794dacf34ed6",
+    "scope_verdicts_sha256": "c55cbd4f10bfe1c8273d560302299c8232542a0bc34eafb8e368167672f2d013",
+    "code": "fresh_world draw at c0b46408 (pin 4, commit 5a98e75e)",
+    "counts": {
+     "di_files": 31,
+     "parts": 47,
+     "bands": 13,
+     "kinds": {
+      "real": 0,
+      "cap": 47
+     },
+     "classes": {
+      "clean": 41,
+      "crunch": 6
+     },
+     "crunch_amp": "ac20",
+     "moved_bands": [
+      "The Long Wait",
+      "Swatkins",
+      "Dark Ride",
+      "The Travelling Band",
+      "Starnes And Shah",
+      "John Morgan Kimock",
+      "Timo And The Timezone"
+     ],
+     "late_files": 6,
+     "untrusted_di_files": 9,
+     "cards": 16
+    }
    }
   },
   {
