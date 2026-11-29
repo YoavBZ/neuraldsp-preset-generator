@@ -4,6 +4,19 @@ through its true preset, placed in its stored lender's backing, mastered, writte
     $MAIN -m learn.board_build ladder-check                 # zero renders: every drawn unit's stored mix rebuilt exactly
     $MAIN -u -m learn.board_build build-built --shard k/3   # k = 0, 1, 2: 2 renders a song (the truth), then the mix
     $MAIN -m learn.board_build draft                        # board.json in draft: the built songs (real ones pending)
+    $MAIN -m learn.board_build stage-real                   # T3, zero renders: each LOUDAR output -> carrier, place.json
+    $MAIN -m learn.board_build build-real                   # T3, zero renders: the kept real cards -> songs/<tag>/
+
+**T3, the real songs (board version 2).** `stage-real`: each staged candidate and recipe with LOUDAR's output
+(real-v2/<tag>/<cand>/<recipe>/, `learn/board_loudar.py`) is checked against its source.json and loudar.json, levelled as
+every DI is (`song_bank.measure`, the built songs' DI form, 492,000 samples) and checked (`board.carrier_refusal`:
+finite, the length, both halves active, placed within 2 ms of its input by `scratch_codec.envelope_lag_ms`); a pass
+writes carrier.npy; place.json (`board.MODEL_SCHEMAS["real_place"]`: the guitar's LUFS a render is brought to, the
+recipe, the check's numbers, LOUDAR's run, the Moises numbers, the mono fold's loss, every file's sha256) is written
+last either way. A failing carrier drops only that candidate, reported with its numbers; a song with none passing is
+reported and stays off the real scope page; only a code error stops (amendment 7). `build-real`: each song kept in
+board/real-v2.json (`board_real final`) gets its kept candidate's ref.npy, stem.npy, backing.npy, carrier.npy and
+place.json copied into songs/<tag>/ (new files only, each sha256 checked), for `board add-songs`.
 
 A song is built from draw.json (its sha256 must be `phase_board_draw`'s on origin/board):
 - **The mix's parts: the unit's own stored ladder mix (`xlnoG@-3`'s build).** `preset_ladder.lender_mix` reads each
@@ -502,6 +515,178 @@ def cmd_draft(args):
           f"; board.json sha256 {BD.file_sha(bj)} (a draft: `learn.board seal` seals it)")
 
 
+# --- T3: the real songs' carriers (stage-real) and their board files (build-real); zero renders --------------------------
+
+REAL_PLACE_SCHEMA = BD.MODEL_SCHEMAS["real_place"]
+REAL_COPY = ("ref", "stem", "backing", "carrier", "place")    # songs/<tag>/ for a real song (source.json exists already)
+
+
+def disk_guard():
+    from learn import pretrain_set as PS
+    from learn import trusted_data as T
+
+    if PS.free_gb() < T.DISK_GUARD_GB:
+        raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+
+
+def carrier_checks(loudar, guitar_in):
+    """The carrier from LOUDAR's output (numpy): levelled as every DI is (`song_bank.measure`) and checked
+    (`board.CARRIER_RULE`): finite, CARRIER_SAMPLES samples, both halves of the 10 s after the lead-in active at
+    `board.ACTIVE` or more (`ear_vreal.activity`), placed within PLACEMENT_MS of its input (`scratch_codec.envelope_lag_ms`,
+    the carrier's 10 s against the separated guitar's: scratch_loudar's placement measure). -> (carrier float32 or None,
+    the check record with `why`: `board.carrier_refusal`)."""
+    import numpy as np
+
+    from learn import ear_vreal as E
+    from learn import scratch_codec as SC
+    from learn import song_bank as SB
+
+    raw = np.asarray(loudar, np.float64)
+    lead = int(round(BD.LEAD_IN_S * BD.CARRIER_SR))
+    rec = {"finite": bool(np.isfinite(raw).all()), "samples": int(len(raw)), "activity": None, "placement_ms": None}
+    car = None
+    if rec["finite"] and np.any(raw):
+        car = np.asarray(SB.measure(raw), np.float32)
+        rec["finite"] = bool(np.isfinite(car).all())
+    if car is not None and rec["finite"] and len(car) > lead:
+        rec["activity"] = E.activity(np.asarray(car[lead:], np.float64))
+        gin = np.asarray(guitar_in, np.float64)
+        if len(gin) == len(car):
+            rec["placement_ms"] = float(SC.envelope_lag_ms(gin[lead:], np.asarray(car[lead:], np.float64)))
+    rec["why"] = BD.carrier_refusal(rec) if car is not None else ("silent" if rec["finite"] else "not finite")
+    return (car if rec["why"] is None else None), rec
+
+
+def real_place_doc(t, cand, excerpt, recipe, guitar_lufs, check, loudar_rec, moises, fold_loss, files):
+    """(Pure.) A staged real candidate's place.json (`board.MODEL_SCHEMAS["real_place"]`; the layout in
+    `learn/board.py`'s docstring, "U2")."""
+    return {"schema": REAL_PLACE_SCHEMA, "tag": t, "kind": "real", "candidate": cand, "excerpt": list(excerpt),
+            "recipe": recipe, "guitar_lufs": guitar_lufs, "lead_in_s": BD.LEAD_IN_S, "carrier": check,
+            "loudar": loudar_rec, "moises": moises, "mono_fold_loss_db": fold_loss, "files": files,
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def stage_one(root, t, c, recipe):
+    """One staged candidate and recipe (zero renders): its files checked against source.json and loudar.json, the carrier
+    levelled and checked, carrier.npy (only on a pass) and place.json (always, written last) beside them.
+    -> place.json's body."""
+    import numpy as np
+
+    from learn import board_real as BR
+    from learn import song_aug as SA
+
+    d = BR.recipe_dir(t, c["id"], recipe, root)
+    src = json.loads((d / "source.json").read_text())
+    why = BR.staged_refusal(d, src)
+    if why:
+        raise SystemExit(why)
+    lrec = json.loads((d / "loudar.json").read_text())
+    if BD.file_sha(d / "loudar.npy") != lrec.get("output_sha256") or lrec.get("input_sha256") != src["files"]["guitar_in"]:
+        raise SystemExit(f"{d}: loudar.npy or its input is not the one loudar.json names")
+    gin = np.load(d / "guitar_in.npy")
+    car, chk = carrier_checks(np.load(d / "loudar.npy"), gin)
+    files = dict(src["files"], loudar=lrec["output_sha256"])
+    if car is not None:
+        p = d / BD.SONG_FILES["carrier"]
+        if p.exists():
+            raise SystemExit(f"{p} exists: never overwritten")
+        np.save(p, car)
+        files["carrier"] = BD.file_sha(p)
+    loud = {k: lrec.get(k) for k in ("setting", "seed_slot", "seeds", "seconds", "threads", "device", "finite")}
+    loud["checkpoint"] = {k: (lrec.get("checkpoint") or {}).get(k) for k in ("name", "sha256", "revision")}
+    doc = real_place_doc(t, c["id"], c["excerpt"], recipe, float(SA.lufs(np.load(d / "stem.npy").astype(np.float64))),
+                         chk, loud, src.get("moises"), c.get("mono_fold_loss_db"), files)
+    (d / BD.SONG_FILES["place"]).write_text(json.dumps(doc, indent=1, default=float) + "\n")
+    return doc
+
+
+def cmd_stage_real(args):
+    """Every staged candidate with LOUDAR's output (zero renders): the carrier and place.json; a failing carrier drops
+    its candidate, reported with its numbers (amendment 7); a song with no passing candidate is reported (it stays off
+    the real scope page). A candidate with place.json is done (the resume marker)."""
+    from learn import board_real as BR
+
+    root = BD.board_root(args.data_dir)
+    ex, _ = BR.load_excerpts(root)
+    passing, n_new = {}, 0
+    disk_guard()
+    for t, e in sorted(ex["songs"].items()):
+        passing[t] = []
+        for c in e["candidates"]:
+            for r in BD.REAL_CARRIERS:
+                d = BR.recipe_dir(t, c["id"], r, root)
+                if not (d / "loudar.json").exists():
+                    if (d / "guitar_in.npy").exists():
+                        print(f"{t} {c['id']} {r}: staged, LOUDAR not run yet")
+                    continue
+                pp = d / BD.SONG_FILES["place"]
+                had = pp.exists()
+                doc = json.loads(pp.read_text()) if had else stage_one(root, t, c, r)
+                n_new += not had
+                chk = doc["carrier"]
+                act = chk.get("activity") or {}
+                print(f"{t} {c['id']} {r}: {'passes' if chk['why'] is None else 'DROPPED (' + chk['why'] + ')'}; activity "
+                      f"{ {h: round(v, 3) for h, v in act.items()} }; placed {chk.get('placement_ms')} ms; guitar "
+                      f"{doc['guitar_lufs']:.1f} LUFS; fold loss {doc.get('mono_fold_loss_db')}", flush=True)
+                if chk["why"] is None:
+                    passing[t].append(f"{c['id']}/{r}")
+    off = sorted(t for t, v in passing.items() if not v)
+    for t in off:
+        print(f"{t} {ex['songs'][t].get('title')}: no candidate passes: left off the real scope page (reported)")
+    print(f"BOARD STAGE-REAL DONE: {n_new} staged now; {sum(map(len, passing.values()))} passing candidate recipes over "
+          f"{len(passing) - len(off)} songs; {len(off)} songs off the scope page; zero renders")
+
+
+def build_real_plan(real_v2, root):
+    """For each kept song of real-v2.json: (tag, the staged folder's files to copy {name: (src, sha)}). Every file is
+    checked against its place.json; a destination that exists refuses (new files only)."""
+    from learn import board_real as BR
+
+    out = []
+    for s in real_v2["songs"]:
+        t = s["tag"]
+        pick = real_v2["chosen"][t]
+        d = BR.recipe_dir(t, pick["candidate"], pick["recipe"], root)
+        place = json.loads((d / BD.SONG_FILES["place"]).read_text())
+        if place["carrier"].get("why") is not None or place["recipe"] != s["carrier"] or \
+                list(place["excerpt"]) != list(s["excerpt"]):
+            raise SystemExit(f"{t}: the kept candidate's place.json is not a passing {s['carrier']} at {s['excerpt']}")
+        files = {}
+        for name in REAL_COPY:
+            src = (d.parent if name == "ref" else d) / BD.SONG_FILES[name]
+            sha = BD.file_sha(src)
+            if name != "place" and sha != place["files"].get(name):
+                raise SystemExit(f"{t}: {src.name} is not the file place.json names")
+            dst = BD.song_dir(t, root) / BD.SONG_FILES[name]
+            if dst.exists():
+                raise SystemExit(f"{dst} exists: build-real writes new files only")
+            files[name] = (src, sha)
+        if not (BD.song_dir(t, root) / BD.SONG_FILES["source"]).exists():
+            raise SystemExit(f"{t}: no songs/{t}/source.json")
+        out.append((t, files))
+    return out
+
+
+def cmd_build_real(args):
+    """Each kept real song's files (real-v2.json) copied into songs/<tag>/ (new files only, each checked after the copy);
+    then `board add-songs --songs real-v2.json` seals version 2. Zero renders."""
+    import shutil as SH
+
+    from learn import board_real as BR
+
+    root = BD.board_root(args.data_dir)
+    rv = json.loads(BR.real_v2_json(root).read_text())
+    plan = build_real_plan(rv, root)
+    for t, files in plan:
+        for name, (src, sha) in files.items():
+            dst = BD.song_dir(t, root) / BD.SONG_FILES[name]
+            SH.copyfile(src, dst)
+            if BD.file_sha(dst) != sha:
+                raise SystemExit(f"{dst}: the copy's sha256 is not its source's")
+        print(f"{t}: {len(files)} files -> songs/{t}/", flush=True)
+    print(f"BOARD BUILD-REAL DONE: {len(plan)} real songs; next `learn.board add-songs --songs {BR.real_v2_json(root)}`")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_build", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -515,6 +700,12 @@ def main(argv=None):
     p = sub.add_parser("draft")
     p.add_argument("--data-dir", default=None)
     p.set_defaults(fn=cmd_draft)
+    p = sub.add_parser("stage-real")
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_stage_real)
+    p = sub.add_parser("build-real")
+    p.add_argument("--data-dir", default=None)
+    p.set_defaults(fn=cmd_build_real)
     a = ap.parse_args(argv)
     a.fn(a)
 

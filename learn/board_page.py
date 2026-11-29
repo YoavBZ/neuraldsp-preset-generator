@@ -9,6 +9,12 @@ clips the render side wrote.
     $MAIN -m learn.board_page read --read day1 --answers FILE [--data-dir D]   # the rows and the BRD code, once
     $MAIN -m learn.board_page outcome --read day1 [--data-dir D]             # the code, its report, the ledger record
     $MAIN -m learn.board_page alone --read day1 [--data-dir D]               # on BRD-not-heard: page 1 with no backing
+    # T3 (board version 2):
+    $MAIN -m learn.board_page scope --real [--data-dir D]                    # keep or drop: one card a real candidate
+    $MAIN -m learn.board_page scope-answers --real --answers FILE [--data-dir D]   # -> scope-v2/verdicts.json
+    $MAIN -m learn.board_page page --read model-1 [--data-dir D]             # brd-model over brd-now, built and real
+    $MAIN -m learn.board_page read --read model-1 --answers FILE [--data-dir D]   # BRDM_TABLE's cell, once
+    $MAIN -m learn.board_page outcome --read model-1 [--data-dir D]          # the cell, rows, D5 note, confounds
 
 **The regular layout only** (`ladder_ear`, `ear_vreal`, `c1a_ear`): one card a song with its own play buttons (the
 Song and the lettered versions, looping together, switching instantly) and its own answer buttons; ranks with ties
@@ -49,6 +55,23 @@ read.json; reads.jsonl's `read` row. Every page's text is checked for leaks befo
 no entry is heard before day one's blind page, so it needs the built songs' files only, no render), and five answers: Keep, "Drop: too heavy or too dense", "Drop: guitar buried", "Drop: processed or broken",
 Not sure. Only Keep stays in (Not sure counts as a drop, as on every scope page). -> scope/key.json, scope/page/;
 `scope-answers` -> scope/verdicts.json {build, verdicts: {tag: verdict}, keep, drop, notes}.
+
+**T3: the real scope page** (`scope --real`, `board.REAL_SCOPE_RULE`): one card a real candidate of
+real-v2/excerpts.json whose carrier passes its checks (`board_build stage-real`'s place.json), the Song only, the
+title, the part and the guitar on the card, and the six answers `board.REAL_SCOPE_ANSWERS` (Keep, "Drop: singing in
+it", "Drop: guitar buried", "Drop: not this part, or another lead guitar", "Drop: too heavy or too dense", Not sure),
+each drop explained in plain words in the intro. Refused unless excerpts.json's sha256 is `phase_board_real_excerpts`'
+on origin/board. -> scope-v2/key.json (the cards, the levels, the songs left off), scope-v2/page/; reads.jsonl is not
+touched. `scope-answers --real` -> scope-v2/verdicts.json {build, verdicts: {"<tag>/<cand>": verdict}, keep, drop,
+notes, device, excerpts_sha256}, `board_real final`'s input.
+
+**T3: page model-1** (`page --read model-1`): any read other than day one is refused unless day one's read.json holds
+BRD-heard (`board.model_page_refusal`); model-1 reads brd-model over brd-now on board version 2, sealed: every open song
+both entries cover, built and real, once, and 2 repeats (one clean, one crunch). `read`: real cards carry their song's
+`seen_by.carrier_recipe`; model-1 is coded by `board.entry_outcome(..., BRDM_TABLE)` (its void cell BRDM-void below 85%
+answered), with the rows by recipe, the page-2 trigger, the D5 note and, with real rows, `board.REAL_CONFOUNDS`.
+`outcome` prints the cell, the rows apart, the page-2 trigger, the D5 note, the confounds and the ledger's record
+(phase_board_read_model-1_outcome: the code and read.json's sha256).
 """
 
 from __future__ import annotations
@@ -74,6 +97,7 @@ KBPS = 96
 SMOKE = "smoke"
 ALONE_SUFFIX = "-alone"
 SCOPE_SCHEMA = "board-scope-1"
+SCOPE_V2 = "scope-v2"                  # the real songs' scope page (board version 2)
 SCOPE_VERDICTS = (("keep", "Keep"), ("dense", "Drop: too heavy or too dense"), ("buried", "Drop: guitar buried"),
                   ("processed", "Drop: processed or broken"), ("unsure", "Not sure"))
 KEEP = "keep"
@@ -146,9 +170,10 @@ def first_hearings(items):
     return sum(1 for it in items if not it["repeat_of"])
 
 
-def read_cards(key, answers, j0s):
+def read_cards(key, answers, j0s, recipes=None):
     """(Pure apart from the unblinding.) The read's cards (`board.read_rows`' form) from the key and the answers.
-    j0s: {tag: {name: J0}} (self-built songs with scores) and optionally {tag: {"by_half": {...}}}."""
+    j0s: {tag: {name: J0}} (self-built songs with scores) and optionally {tag: {"by_half": {...}}}. recipes: {tag: the
+    real song's `seen_by.carrier_recipe`}, carried on each real card as "recipe" (`board.recipe_rows`)."""
     from learn import ladder_ear as LE
 
     out = []
@@ -161,6 +186,7 @@ def read_cards(key, answers, j0s):
              "j0": j.get("j0") if it["kind"] == "built" else None}
         if it["kind"] == "real":
             c["artist"] = it.get("artist")
+            c["recipe"] = (recipes or {}).get(it["tag"])
         if j.get("by_half"):
             c["j0_by_half"] = j["by_half"]
         out.append(c)
@@ -197,10 +223,11 @@ def repeats_agree(key, answers):
     return out
 
 
-def scope_verdicts(answers, items):
-    """A stored scope `answers` -> {tag: verdict}; refuses a partial sitting and an id or verdict the page never showed."""
-    tag_of = {it["id"]: it["tag"] for it in items}
-    known = {v for v, _ in SCOPE_VERDICTS}
+def scope_verdicts(answers, items, verdicts=SCOPE_VERDICTS, key=lambda it: it["tag"]):
+    """A stored scope `answers` -> {key(item): verdict} (a self-built song's tag; a real candidate's "<tag>/<cand>");
+    refuses a partial sitting and an id or verdict the page never showed."""
+    tag_of = {it["id"]: key(it) for it in items}
+    known = {v for v, _ in verdicts}
     ids = {k: a for k, a in answers.items() if k in tag_of}
     bad = [k for k, a in answers.items() if (k in tag_of and (a or {}).get("conf") not in known)]
     if bad:
@@ -325,6 +352,37 @@ def scope_intro(count):
             f"{SAVE_LINE}</p>\n{device_html()}\n" + '<p class="intro" id="loader"></p>')
 
 
+def scope_real_intro(count):
+    """The real scope page's intro, in plain words (each drop says what it means)."""
+    return ('<h1>Keep or drop: the real songs</h1>\n<p class="intro">'
+            f"{count} clips of about 10 seconds from the real recordings, looping. Some songs come twice, from two "
+            "moments of the same part. Each card names the song, the part and, where the song has two lead guitars, "
+            "the guitarist it should be. <b>Keep</b> a clip if that guitar is clearly heard, it is that part, and its "
+            "tone is clean or crunch, one you could judge. Otherwise tap the reason: <b>singing in it</b> (a voice "
+            "sings over any of it); <b>guitar buried</b> (the guitar is hard to hear under the rest); <b>not this part, "
+            "or another lead guitar</b> (it is another section, or a different guitarist plays the lead); <b>too heavy "
+            "or too dense</b> (too distorted or too crowded to judge the tone). If you can't decide, tap <b>Not "
+            "sure</b>: it counts as dropped. Each song keeps its first kept clip. Tap Song, or press R; Space stops. "
+            "All clips are set to the same loudness. <b>Headphones, please.</b> "
+            f"{SAVE_LINE}</p>\n{device_html()}\n" + '<p class="intro" id="loader"></p>')
+
+
+def real_scope_items(ex, songs, passing):
+    """(Pure.) The real scope page's cards before the seeded order: one a candidate of excerpts.json whose carrier
+    passes (`passing`: {(tag, cand): bool}). songs: real.json's records by tag. -> (items, {tag: why left off})."""
+    items, off = [], {}
+    for t, e in sorted(ex["songs"].items()):
+        s = songs[t]
+        got = [c for c in e["candidates"] if passing.get((t, c["id"]))]
+        if not got:
+            off[t] = "no candidate's carrier passes its checks (amendment 7)"
+        for c in got:
+            items.append({"tag": t, "candidate": c["id"], "rank": c["rank"], "excerpt": list(c["excerpt"]),
+                          "title": s["title"], "artist": s["artist"], "part": s["part"], "guitar": s.get("guitar"),
+                          "cls": s["class"]})
+    return items, off
+
+
 def cards_html(items, total):
     """The ladder page's cards (`ladder_ear.cards_html`), headed Song 1, Song 2, with the Song in place of the Record."""
     from learn import ladder_ear as LE
@@ -337,15 +395,26 @@ def cards_html(items, total):
     return html
 
 
-def scope_cards_html(items):
-    """One card a song: the Song to play (no entry's render: the orchestrator, 2026-11-29), the five verdicts as its
-    answers, and a note."""
+def real_heading(it):
+    """A real scope card's heading: the title, then the artist, the part and, where named, the guitar (escaped)."""
+    import html as H
+
+    who = f'{H.escape(it["artist"])}: {H.escape(it["part"])}'
+    if it.get("guitar"):
+        who += f', played by {H.escape(it["guitar"])}'
+    return f'<h3>Song {it["n"]}: {H.escape(it["title"])}</h3><p class="who">{who}</p>'
+
+
+def scope_cards_html(items, verdicts=SCOPE_VERDICTS, heading=None):
+    """One card a song (or a real candidate): the Song to play (no entry's render: the orchestrator, 2026-11-29), the
+    verdicts as its answers, and a note. heading(item): the card's heading html (default "Song N")."""
     out = []
     for it in items:
-        vs = "".join(f'<button type="button" data-c="{v}">{t}</button>' for v, t in SCOPE_VERDICTS)
+        vs = "".join(f'<button type="button" data-c="{v}">{t}</button>' for v, t in verdicts)
+        h = heading(it) if heading else f'<h3>Song {it["n"]}</h3>'
         out.append(
             f'<article class="item" data-id="{it["id"]}" data-n="{it["n"]}" data-letters="">'
-            f'<div class="num">{it["n"]} / {len(items)}</div><h3>Song {it["n"]}</h3><div class="plays">'
+            f'<div class="num">{it["n"]} / {len(items)}</div>{h}<div class="plays">'
             '<button type="button" class="src" data-k="ref" aria-pressed="false">Song (R)</button>'
             '<button type="button" class="stop" aria-label="Stop">&#9632;</button></div><p class="now"></p>'
             f'<div class="q">Keep or drop?</div><div class="conf verdicts">{vs}</div>'
@@ -570,16 +639,42 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
           f"{B.page_dir(rid, broot)}\nfor the ledger's {seal_key(rid)}, before publishing: key.json sha256 {ks}")
 
 
+def day1_code(broot):
+    """Day one's BRD code from reads/day1/read.json, or None (not read yet)."""
+    p = B.read_json(B.DAY1, broot)
+    return json.loads(p.read_text()).get("code") if p.exists() else None
+
+
+def page_refusal(rid, first, second, version, day1):
+    """(Pure.) Why a read page may not be built, or None. Day one: brd-ceil over brd-now on version 1. Any later read:
+    day one's read.json holds BRD-heard (`board.model_page_refusal`); model-1: brd-model over brd-now on version 2."""
+    if first == second:
+        return "a read is two entries"
+    if rid == B.DAY1:
+        if (first, second) != B.DAY1_PAIR:
+            return f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}"
+        if version != 1:
+            return f"day one's page reads the board's version 1 only; board.json is version {version}"
+        return None
+    why = B.model_page_refusal(day1)
+    if why:
+        return f"page {rid}: {why}"
+    if rid == B.READ_MODEL:
+        if (first, second) != B.MODEL_PAIR:
+            return f"{B.READ_MODEL} reads {B.MODEL_PAIR[0]} over {B.MODEL_PAIR[1]}"
+        if version != B.MODEL_BOARD_VERSION:
+            return f"{B.READ_MODEL} reads the board's version {B.MODEL_BOARD_VERSION}; board.json is version {version}"
+    return None
+
+
 def cmd_page(args):
     broot, board = ctx(args.data_dir)
-    first, second = args.first or B.DAY1_PAIR[0], args.second or B.DAY1_PAIR[1]
-    if first == second:
-        raise SystemExit("a read is two entries")
-    if args.read == B.DAY1 and (first, second) != B.DAY1_PAIR:
-        raise SystemExit(f"day one reads {B.DAY1_PAIR[0]} over {B.DAY1_PAIR[1]}")
-    if args.read == B.DAY1 and B.board_version(broot) != 1:
-        raise SystemExit(f"day one's page reads the board's version 1 only; board.json is version "
-                         f"{B.board_version(broot)}")
+    pair = B.MODEL_PAIR if args.read == B.READ_MODEL else B.DAY1_PAIR
+    first, second = args.first or pair[0], args.second or pair[1]
+    why = page_refusal(args.read, first, second, B.board_version(broot),
+                       None if args.read == B.DAY1 else day1_code(broot))
+    if why:
+        raise SystemExit(why)
     sealed_board(broot)
     songs = read_songs(board, first, second, broot)
     if args.read == B.DAY1:
@@ -634,6 +729,17 @@ def j0_of(key, broot):
     return out
 
 
+def read_table(rid, first, second):
+    """The outcome table a read is coded by: day one's BRD_TABLE, a coded pair's (`board.READ_TABLES`: model-1's
+    BRDM_TABLE), else None (an uncoded read: its rows only)."""
+    return B.BRD_TABLE if rid == B.DAY1 else B.READ_TABLES.get((first, second))
+
+
+def void_code(table):
+    """The table's code for a page under 85% answered (its `read: False` cell), else "void"."""
+    return next((c["code"] for c in table or () if c["match"] == {"read": False}), "void")
+
+
 def cmd_read(args):
     from learn import ear_eat as EE
 
@@ -655,19 +761,26 @@ def cmd_read(args):
         raise SystemExit(f"{args.answers}: build {ex.get('build')}, this page's is {key['build']}")
     answers = ex.get("answers") or {}
     j0s = j0_of(key, broot)
-    cards = read_cards(key, answers, j0s)
+    recipes = {s["tag"]: (s.get("seen_by") or {}).get("carrier_recipe") for s in board["songs"] if s["kind"] == "real"}
+    cards = read_cards(key, answers, j0s, recipes)
     n_first = first_hearings(key["items"])
     got, need = B.answered(cards), B.min_read(n_first)
     cj, un = B.cant_judge(cards), B.unanswered(cards)
+    table = read_table(rid, key["first"], key["second"])
     if got < need:
         B.append_read({"read": rid, "event": "void", "first": key["first"], "second": key["second"],
                        "key_sha256": B.file_sha(kp), "first_hearings": n_first, "answered": got, "cant_judge": cj,
                        "unanswered": un}, broot)
-        raise SystemExit(f"BRD-void: {got} of {n_first} first hearings answered ({cj} of them can't-judge marks), under "
-                         f"{need}: the page is not read; finish its {un} unanswered songs")
+        raise SystemExit(f"{void_code(table)}: {got} of {n_first} first hearings answered ({cj} of them can't-judge "
+                         f"marks), under {need}: the page is not read; finish its {un} unanswered songs")
     B.answers_path(rid, broot).write_text(raw)
     if rid == B.DAY1:
         out = B.day1_outcome(cards, n_first)
+    elif table is not None:
+        out = B.entry_outcome(cards, n_first, key["first"], key["second"], table,
+                              sim_draws=getattr(args, "sim_draws", B.POWER_DRAWS))
+        if out["rows"].get("real"):
+            out["real_confounds"] = list(B.REAL_CONFOUNDS)
     else:
         rows = B.read_rows(cards, key["first"], key["second"])
         out = {"code": None, "answered": got, "min_read": need, "first_hearings": n_first, "cant_judge": cj,
@@ -690,6 +803,41 @@ def cmd_read(args):
     print(f"BOARD READ DONE: {rid} -> {B.read_json(rid, broot)} (sha256 {B.file_sha(B.read_json(rid, broot))})")
 
 
+def _row_line(name, row):
+    if not row:
+        return f"  {name}: no card heard"
+    return (f"  {name}: {row.get('reading')}; share {row.get('share')} (90% {row.get('lo90')} to {row.get('hi90')}) on "
+            f"{row.get('cards')} songs; above/ties/below {row.get('above')}/{row.get('ties')}/{row.get('below')}")
+
+
+def outcome_text(r, cell, read_sha, ledger_key):
+    """(Pure.) A coded read's outcome (model-1's BRDM cell): the cell, the report, the rows apart (the all row decides;
+    the built, real and real-by-recipe rows beside), the page-2 trigger, the D5 note and, with the real rows, the real
+    card's confounds; then the ledger's record."""
+    rows = r.get("rows") or {}
+    out = [f"{r['code']}: {cell['when']}", f"  -> {cell['then']} (current best: {cell['best']})",
+           "report: " + json.dumps(r.get("report"), default=str), "rows (the all row decides; the rest beside):",
+           _row_line("all", rows.get("all")), _row_line("built", rows.get("built")), _row_line("real", rows.get("real"))]
+    for rec, row in sorted((rows.get("real_by_recipe") or {}).items()):
+        out.append(_row_line(f"real, {rec}", row))
+    p2 = r.get("page2") or {}
+    out.append(f"page-2 trigger: {'YES: ' + str(p2.get('records')) if p2.get('trigger') else 'no'} ({p2.get('why')})")
+    d5 = r.get("d5_note")
+    if d5:
+        hg = d5.get("home_ground") or {}
+        ear = d5.get("exam_ear_prior") or {}
+        out += [f"D5 note (descriptive, changes no cell): {d5.get('says')}",
+                f"  contamination: {d5.get('contamination')}",
+                f"  home ground alone reads heard above: {hg.get('chance')} ({hg.get('note') or str(hg.get('draws')) + ' draws'})",
+                f"  the exam's ear prior: {ear.get('pair')} {ear.get('share')} [{ear.get('lo90')}, {ear.get('hi90')}], "
+                f"{ear.get('reading')}"]
+    if rows.get("real"):
+        out.append("the real cards' confounds (printed with every real-song read):")
+        out += [f"  {i}. {c}" for i, c in enumerate(r.get("real_confounds") or B.REAL_CONFOUNDS, 1)]
+    out.append(f"for the ledger's {ledger_key}: {json.dumps({'code': r['code'], 'read_sha256': read_sha})}")
+    return "\n".join(out)
+
+
 def cmd_outcome(args):
     broot, _ = ctx(args.data_dir)
     rj = B.read_json(args.read, broot)
@@ -697,7 +845,11 @@ def cmd_outcome(args):
         raise SystemExit(f"{args.read} is not read yet")
     r = json.loads(rj.read_text())
     if args.read != B.DAY1:
-        print(json.dumps(r["report"], indent=1))
+        cell = B.coded_cell(r.get("first"), r.get("second"), r.get("code"))
+        if cell is None:
+            print(json.dumps(r["report"], indent=1))
+            return
+        print(outcome_text(r, cell, B.file_sha(rj), B.READ_KEY_PREFIX + args.read + "_outcome"))
         return
     cell = next(c for c in B.BRD_TABLE if c["code"] == r["code"])
     print(f"{r['code']}: {cell['when']}\n  -> {cell['then']} (current best: {cell['best']})")
@@ -744,6 +896,8 @@ def cmd_scope(args):
 
     import numpy as np
 
+    if getattr(args, "real", False):
+        return cmd_scope_real(args)
     broot, board = ctx(args.data_dir)
     d = scope_dir(broot)
     if (d / "key.json").exists():
@@ -777,9 +931,102 @@ def cmd_scope(args):
           f"{B.file_sha(d / 'key.json')}")
 
 
+def scope_v2_dir(root=None):
+    return B._r(root) / SCOPE_V2
+
+
+def cmd_scope_real(args):
+    """The real scope page (board version 2): one card a real candidate whose carrier passes, the Song only, the title,
+    part and guitar on the card, the six answers `board.REAL_SCOPE_ANSWERS`. Refused unless excerpts.json's sha256 is
+    `phase_board_real_excerpts`' on origin/board. -> scope-v2/key.json, scope-v2/page/ (reads.jsonl untouched: tonight
+    writes only scope-v2/)."""
+    import random
+
+    import numpy as np
+
+    from learn import board_real as BR
+
+    broot, board = ctx(args.data_dir)
+    exp = BR.excerpts_path(broot)
+    if not exp.exists():
+        raise SystemExit(f"{exp}: run `learn.board_real excerpts` first")
+    B.require_seal(B.KEY_REAL_EXCERPTS, exp)
+    ex = json.loads(exp.read_text())
+    d = scope_v2_dir(broot)
+    if (d / "key.json").exists():
+        raise SystemExit(f"{d / 'key.json'} exists: a rebuild hides the listener's stored answers")
+    real = {s["tag"]: s for s in json.loads(B.real_json(broot).read_text())["songs"]}
+    for t, e in ex["songs"].items():
+        why = BR.span_refusal(real[t]["span"], e["span"])
+        if why:
+            raise SystemExit(f"{t}: {why}")
+    passing = {(t, c["id"]): bool(BR.passing_recipes({r: BR.place_of(t, c["id"], r, broot) for r in B.REAL_CARRIERS}))
+               for t, e in ex["songs"].items() for c in e["candidates"]}
+    items, off = real_scope_items(ex, real, passing)
+    if not items:
+        raise SystemExit(f"no real candidate passes its carrier checks: nothing to ask ({off})")
+    order = [f"{it['tag']}/{it['candidate']}" for it in items]
+    random.Random(f"{B.PAGE_SEED}|{SCOPE_V2}").shuffle(order)
+    by = {f"{it['tag']}/{it['candidate']}": it for it in items}
+    items, audio, levels = [], {}, {}
+    for n, k in enumerate(order, 1):
+        it = {"id": f"r{n}", "n": n, **by[k]}
+        cd = BR.cand_dir(it["tag"], it["candidate"], broot)
+        src = json.loads((cd / B.CARRIER_XLANCE / "source.json").read_text())
+        ref = cd / B.SONG_FILES["ref"]
+        if B.file_sha(ref) != src["files"]["ref"]:
+            raise SystemExit(f"{k}: ref.npy is not the file the excerpt staged")
+        lev, info, lufs, _ = level_group({"ref": np.load(ref)})
+        if lufs["ref"] is None:
+            raise SystemExit(f"{k}: the Song has no loudness to level: stop and audit")
+        items.append(it)
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        audio[f"{it['id']}-ref"] = lev["ref"]
+    words = leak_words(board, broot) | set(real)
+    got = write_pages(d / "page", scope_real_intro(len(items)), scope_cards_html(items, B.REAL_SCOPE_ANSWERS, real_heading),
+                      items, audio, scope_js(), "Keep Or Drop", words, ladder=False)
+    key = {"schema": SCOPE_SCHEMA, "kind": "real", "build": got["build"], "seed": B.PAGE_SEED, "items": items,
+           "levels": levels, "answers": [v for v, _ in B.REAL_SCOPE_ANSWERS], "rule": B.REAL_SCOPE_RULE,
+           "excerpts_sha256": B.file_sha(exp), "left_off": off, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (d / "key.json").write_text(json.dumps(key, indent=1) + "\n")
+    print(f"BOARD REAL SCOPE PAGE DONE: {len(items)} cards over {len({it['tag'] for it in items})} songs, build "
+          f"{got['build']} -> {d / 'page'} (files.json); left off {off or 'none'}; key sha256 {B.file_sha(d / 'key.json')}")
+
+
+def cmd_scope_answers_real(args):
+    from learn import ear_eat as EE
+
+    broot = B.board_root(args.data_dir)
+    d = scope_v2_dir(broot)
+    if (d / "verdicts.json").exists():
+        raise SystemExit(f"{d / 'verdicts.json'} exists: the scope page is read once")
+    key = json.loads((d / "key.json").read_text())
+    raw = pathlib.Path(args.answers).read_text()
+    ex = EE.stored_answers(raw)
+    if ex.get("build") != key["build"]:
+        raise SystemExit(f"{args.answers}: build {ex.get('build')}, this page's is {key['build']}")
+    cand = lambda it: f"{it['tag']}/{it['candidate']}"           # noqa: E731
+    got = scope_verdicts(ex["answers"], key["items"], B.REAL_SCOPE_ANSWERS, cand)
+    notes = {cand(it): (ex["answers"].get(it["id"]) or {}).get("note") for it in key["items"]
+             if (ex["answers"].get(it["id"]) or {}).get("note")}
+    (d / "answers.json").write_text(raw)
+    out = {"schema": SCOPE_SCHEMA, "kind": "real", "build": key["build"], "verdicts": dict(sorted(got.items())),
+           "keep": sorted(k for k, v in got.items() if v == KEEP), "drop": sorted(k for k, v in got.items() if v != KEEP),
+           "notes": notes, "device": ex["answers"].get("device"), "excerpts_sha256": key["excerpts_sha256"],
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (d / "verdicts.json").write_text(json.dumps(out, indent=1) + "\n")
+    c = {}
+    for v in got.values():
+        c[v] = c.get(v, 0) + 1
+    print(f"BOARD REAL SCOPE ANSWERS: {len(got)} cards; {c}; keep {len(out['keep'])}, drop {len(out['drop'])} -> "
+          f"{d / 'verdicts.json'} (next: `board_real final --answers` it)")
+
+
 def cmd_scope_answers(args):
     from learn import ear_eat as EE
 
+    if getattr(args, "real", False):
+        return cmd_scope_answers_real(args)
     broot = B.board_root(args.data_dir)
     d = scope_dir(broot)
     if (d / "verdicts.json").exists():
@@ -817,6 +1064,10 @@ def main(argv=None):
             p.add_argument("--second", default=None)
         if name in ("read", "scope-answers"):
             p.add_argument("--answers", required=True)
+        if name in ("scope", "scope-answers"):
+            p.add_argument("--real", action="store_true", help="the real songs' scope page (board version 2, scope-v2/)")
+        if name == "read":
+            p.add_argument("--sim-draws", type=int, default=B.POWER_DRAWS, help=argparse.SUPPRESS)
         p.set_defaults(fn=fn)
     a = ap.parse_args(argv)
     a.fn(a)

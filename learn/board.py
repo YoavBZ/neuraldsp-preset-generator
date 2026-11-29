@@ -2427,15 +2427,87 @@ def render_song(name, t, doc, root=None):
     return rec
 
 
-def render_plan(board, entry, k, n):
-    """(Pure.) An entry's songs for one shard: the live songs in its scope, built ones rendered, real ones skipped
-    (their carrier is deferred, amendment 5). -> (built tags of this shard, {tag: why skipped})."""
+REAL_RENDER_NOTE = ("the plugin's 52-sample latency is left in, as on every board render: the candidate guitar sits "
+                    "about 1.1 ms behind the backing, the same for every entry")
+
+
+def real_parts(t, root=None):
+    """A real song's stored card (zero renders): songs/<tag>/place.json, ref.npy, stem.npy, backing.npy, carrier.npy,
+    each file's sha256 the one place.json names (`build-real` copied them), the carrier passing its checks."""
+    import numpy as np
+
+    d = song_dir(t, root)
+    pp = d / SONG_FILES["place"]
+    if not pp.exists():
+        raise SystemExit(f"{t}: no songs/{t}/place.json: not built")
+    place = json.loads(pp.read_text())
+    if place.get("kind") != "real" or place.get("recipe") not in REAL_CARRIERS:
+        raise SystemExit(f"{t}: place.json is not a real song's card")
+    why = carrier_refusal(place.get("carrier"))
+    if why:
+        raise SystemExit(f"{t}: the stored carrier fails its checks ({why})")
+    out = {"place": place}
+    for name in ("ref", "stem", "backing", "carrier"):
+        f = d / SONG_FILES[name]
+        if not f.exists() or file_sha(f) != (place.get("files") or {}).get(name):
+            raise SystemExit(f"{t}: {f.name} is not the file place.json names")
+        out[name] = np.load(f)
+    return out
+
+
+def render_real_song(name, t, doc, root=None):
+    """One real song of an entry (2 renders): the preset through the song's stored carrier (`render_preset`: fresh,
+    primed, R1's tail rule), brought to the separated guitar's loudness (place.json's `guitar_lufs`,
+    `pipeline_fix.dfix_level`), added to the stored backing; both clips levelled and checked (`level_check`: the clip
+    against the Song, the guitar alone against the separated guitar). No J0: a real song has no truth.
+    -> the clip record (written after the clips)."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import pipeline_fix as P
+    from learn import song_aug as SA
+
+    parts = real_parts(t, root)
+    place = parts["place"]
+    y, pre = render_preset(parts["carrier"], doc)
+    ref = np.asarray(parts["ref"], np.float64)
+    n = len(ref)
+    if len(y) != n or not np.isfinite(y).all():
+        raise SystemExit(f"{name} {t}: the render has {len(y)} samples for the Song's {n}, or a non-finite one: stop")
+    gtr, gain = P.dfix_level(np.asarray(y, np.float64), place["guitar_lufs"], SA.lufs)
+    mix = np.asarray(parts["backing"], np.float64)[:n] + gtr
+    lufs, bad = level_check(ref, mix)
+    if bad:
+        raise SystemExit(f"{name} {t}: after levelling {bad} sit more than 0.5 LU off the Song ({lufs}): stop")
+    alone_lufs, bad = level_check(np.asarray(parts["stem"], np.float64), gtr)
+    if bad:
+        raise SystemExit(f"{name} {t}: the guitar alone sits more than 0.5 LU off the separated guitar after levelling "
+                         f"({alone_lufs}): stop")
+    cp, ap, rp = clip_paths(name, t, root)
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cp, np.asarray(mix, np.float32))
+    np.save(ap, np.asarray(gtr, np.float32))
+    rec = {"entry": name, "tag": t, "kind": "real", "recipe": place["recipe"], "candidate": place.get("candidate"),
+           "preset_sha256": hashlib.sha256(preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
+           "preroll_s": pre, "time_effects": time_effects_on(doc["settings"]), "j0": None,
+           "guitar_lufs": place["guitar_lufs"], "gain_db": gain, "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
+           "carrier_sha256": place["files"]["carrier"], "latency": REAL_RENDER_NOTE, "renders": 2,
+           "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rec
+
+
+def render_plan(board, entry, k, n, carriers=()):
+    """(Pure.) An entry's songs for one shard: the live songs in its scope; built ones rendered, real ones rendered when
+    the song has a stored carrier (`carriers`: the tags with songs/<tag>/carrier.npy, board version 2) and skipped,
+    said, when not. -> (tags of this shard, {tag: why skipped})."""
     live = live_tags(board, entry["scope"])
     kinds = {s["tag"]: s["kind"] for s in board["songs"]}
-    built = [t for t in live if kinds[t] == "built"]
-    skipped = {t: "a real song: its carrier is deferred to the first read that plays real songs (amendment 5)"
-               for t in live if kinds[t] == "real"}
-    return [t for j, t in enumerate(sorted(built)) if j % n == k], skipped
+    has = set(carriers)
+    todo = [t for t in live if kinds[t] == "built" or t in has]
+    skipped = {t: "a real song with no stored carrier: its carrier is deferred to board version 2 (build-real)"
+               for t in live if kinds[t] == "real" and t not in has}
+    return [t for j, t in enumerate(sorted(todo)) if j % n == k], skipped
 
 
 def cmd_add_entry(args):
@@ -2458,8 +2530,9 @@ def cmd_add_entry(args):
 
 
 def cmd_render(args):
-    """One shard of an entry's renders (2 a song, and each song's truth control once: 4), refused unless the entry's
-    hashes are on origin/board; a sealed board is verified against its manifest first."""
+    """One shard of an entry's renders (2 a song, and each built song's truth control once: 4; a real song with a stored
+    carrier, board version 2: 2, `render_real_song`), refused unless the entry's hashes are on origin/board; a sealed
+    board is verified against its manifest first."""
     root = board_root(args.data_dir)
     board = load_board(root)
     e, sha, docs = load_entry(args.name, root)
@@ -2478,7 +2551,9 @@ def cmd_render(args):
     from learn import trusted_data as T
 
     k, n = args.shard
-    tags, skipped = render_plan(board, e, k, n)
+    kinds = {s["tag"]: s["kind"] for s in board["songs"]}
+    carriers = {t for t, kd in kinds.items() if kd == "real" and (song_dir(t, root) / SONG_FILES["carrier"]).exists()}
+    tags, skipped = render_plan(board, e, k, n, carriers)
     for t, w in sorted(skipped.items()):
         print(f"{t}: skipped ({w})")
     todo = [t for t in tags if not clip_paths(args.name, t, root)[2].exists()]
@@ -2488,6 +2563,12 @@ def cmd_render(args):
     for t in todo:
         if PS.free_gb() < T.DISK_GUARD_GB:
             raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if kinds[t] == "real":
+            rec = render_real_song(args.name, t, docs[t], root)
+            renders += rec["renders"]
+            print(f"{args.name} {t}: real ({rec['recipe']}); levels {json.dumps(rec['levels_lufs'])}; alone "
+                  f"{json.dumps(rec['alone_levels_lufs'])}; renders so far {renders}", flush=True)
+            continue
         had = control_path(t, root).exists()
         rec = render_song(args.name, t, docs[t], root)
         renders += rec["renders"] + (0 if had else 4)

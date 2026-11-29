@@ -191,7 +191,137 @@ def test_the_module_imports_no_numpy_at_import():
     import subprocess
     import sys
 
-    code = "import sys; import learn.board_build, learn.board_ceil; print('numpy' in sys.modules)"
+    code = ("import sys; import learn.board_build, learn.board_ceil, learn.board_real, learn.board_loudar, "
+            "learn.board_page; print('numpy' in sys.modules)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          cwd=pathlib.Path(__file__).resolve().parents[1])
     assert out.stdout.strip() == "False", out.stderr
+
+
+# --- T3: stage-real (the carrier's checks, place.json) and build-real (the kept cards into songs/) -----------------------
+
+def _identity_measure(monkeypatch):
+    from learn import song_bank as SB
+
+    monkeypatch.setattr(SB, "measure", lambda x: x)        # the average-guitar balance is not under test here
+
+
+def _guitar(np, seed=7):
+    rng = np.random.default_rng(seed)
+    t = np.arange(B.CARRIER_SAMPLES) / 48000
+    return (0.1 * rng.standard_normal(B.CARRIER_SAMPLES) * (1 + 0.8 * np.sin(2 * np.pi * 3 * t))).astype(np.float32)
+
+
+def test_carrier_checks_pass_a_good_carrier_and_drop_each_failure(monkeypatch):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    _identity_measure(monkeypatch)
+    g = _guitar(np)
+    car, chk = BB.carrier_checks(g, g)
+    assert chk["why"] is None and car is not None and len(car) == B.CARRIER_SAMPLES and chk["placement_ms"] == 0.0
+    assert min(chk["activity"].values()) >= B.ACTIVE
+    bad = g.copy()
+    bad[100] = np.nan
+    c, k = BB.carrier_checks(bad, g)
+    assert c is None and k["why"] == "not finite" and k["finite"] is False
+    assert BB.carrier_checks(np.zeros_like(g), g)[1]["why"] == "silent"
+    assert "samples" in BB.carrier_checks(g[:-48], g[:-48])[1]["why"]
+    quiet = g.copy()
+    quiet[12000 + 5 * 48000:] = 0.0
+    assert "half B" in BB.carrier_checks(quiet, g)[1]["why"]
+    late = np.concatenate([np.zeros(480, np.float32), g[:-480]])             # 10 ms late
+    c, k = BB.carrier_checks(late, g)
+    assert c is None and "placed" in k["why"] and abs(k["placement_ms"] - 10.0) <= 1.0
+
+
+def _staged(tmp_path, monkeypatch, loudar=None):
+    """A made-up excerpts.json with one candidate staged and LOUDAR's made-up output beside it."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    pytest.importorskip("scipy")
+    from learn import board_real as BR
+
+    _identity_measure(monkeypatch)
+    root = tmp_path / "board"
+    t = B.tag("made-up-real-song")
+    g = _guitar(np)
+    ref = (g[BR.LEAD_N:] + 0.02 * np.random.default_rng(9).standard_normal(BR.N)).astype(np.float32)
+    ref_sha = BR._save_npy(BR.cand_dir(t, "c1", root) / "ref.npy", ref)
+    BR.stage_recipe(t, "c1", B.CARRIER_XLANCE, ref_sha, g, ref, "9" * 64, root)
+    d = BR.recipe_dir(t, "c1", B.CARRIER_XLANCE, root)
+    y = g if loudar is None else loudar(g)
+    np.save(d / "loudar.npy", y.astype(np.float32))
+    (d / "loudar.json").write_text(json.dumps({
+        "input_sha256": B.file_sha(d / "guitar_in.npy"), "output_sha256": B.file_sha(d / "loudar.npy"),
+        "setting": "released", "seed_slot": 0, "seeds": {"run": 1}, "seconds": 1.0, "threads": 4, "device": "cpu",
+        "finite": True, "checkpoint": {"name": B.LOUDAR_CHECKPOINT, "sha256": "e" * 64}}))
+    ex = {"songs": {t: {"title": "Made-Up Song", "span": [10.0, 40.0], "candidates": [
+        {"id": "c1", "rank": 1, "excerpt": [20.0, 30.0], "mono_fold_loss_db": -0.2}]}}}
+    BR.excerpts_path(root).write_text(json.dumps(ex))
+    return root, t, d
+
+
+def test_stage_real_writes_the_carrier_and_place_json_once(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    root, t, d = _staged(tmp_path, monkeypatch)
+    BB.cmd_stage_real(argparse_ns(data_dir=str(tmp_path)))
+    place = json.loads((d / "place.json").read_text())
+    assert place["schema"] == B.MODEL_SCHEMAS["real_place"] and place["kind"] == "real" and place["recipe"] == \
+        B.CARRIER_XLANCE
+    assert place["carrier"]["why"] is None and place["files"]["carrier"] == B.file_sha(d / "carrier.npy")
+    assert place["excerpt"] == [20.0, 30.0] and place["mono_fold_loss_db"] == -0.2 and place["lead_in_s"] == 0.25
+    assert abs(place["guitar_lufs"] - __import__("learn.song_aug", fromlist=["x"]).lufs(
+        np.load(d / "stem.npy").astype(np.float64))) < 1e-9
+    assert len(np.load(d / "carrier.npy")) == B.CARRIER_SAMPLES
+    sha = B.file_sha(d / "place.json")
+    BB.cmd_stage_real(argparse_ns(data_dir=str(tmp_path)))                   # done: kept, never rewritten
+    assert B.file_sha(d / "place.json") == sha
+
+
+def test_a_failing_carrier_drops_only_its_candidate_with_its_numbers(tmp_path, monkeypatch, capsys):
+    np = pytest.importorskip("numpy")
+    root, t, d = _staged(tmp_path, monkeypatch, loudar=lambda g: np.concatenate([g[:12000 + 5 * 48000],
+                                                                                 np.zeros(len(g) - 12000 - 5 * 48000)]))
+    BB.cmd_stage_real(argparse_ns(data_dir=str(tmp_path)))                   # no SystemExit: the night goes on
+    place = json.loads((d / "place.json").read_text())
+    assert "half B" in place["carrier"]["why"] and place["carrier"]["activity"]["B"] < B.ACTIVE
+    assert not (d / "carrier.npy").exists() and "carrier" not in place["files"]
+    out = capsys.readouterr().out
+    assert "DROPPED" in out and "left off the real scope page" in out
+
+
+def test_stage_real_refuses_a_changed_staged_file(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    root, t, d = _staged(tmp_path, monkeypatch)
+    np.save(d / "backing.npy", np.zeros(48000 * 10, np.float32))
+    with pytest.raises(SystemExit, match="differ from source.json"):
+        BB.cmd_stage_real(argparse_ns(data_dir=str(tmp_path)))
+
+
+def test_build_real_copies_the_kept_card_new_files_only(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    from learn import board_real as BR
+
+    root, t, d = _staged(tmp_path, monkeypatch)
+    BB.cmd_stage_real(argparse_ns(data_dir=str(tmp_path)))
+    sd = B.song_dir(t, root)
+    sd.mkdir(parents=True)
+    (sd / "source.json").write_text(json.dumps({"path": "made-up-song-1", "sha256": "9" * 64}))
+    rv = {"songs": [{"tag": t, "carrier": B.CARRIER_XLANCE, "excerpt": [20.0, 30.0]}],
+          "chosen": {t: {"candidate": "c1", "recipe": B.CARRIER_XLANCE}}}
+    BR.real_v2_json(root).write_text(json.dumps(rv))
+    BB.cmd_build_real(argparse_ns(data_dir=str(tmp_path)))
+    for name in BB.REAL_COPY:
+        src = (d.parent if name == "ref" else d) / B.SONG_FILES[name]
+        assert B.file_sha(sd / B.SONG_FILES[name]) == B.file_sha(src)
+    with pytest.raises(SystemExit, match="new files only"):
+        BB.cmd_build_real(argparse_ns(data_dir=str(tmp_path)))
+    rv["songs"][0]["excerpt"] = [21.0, 31.0]
+    with pytest.raises(SystemExit, match="not a passing"):
+        BB.build_real_plan(rv, root)
+
+
+def argparse_ns(**k):
+    import argparse
+
+    return argparse.Namespace(**k)

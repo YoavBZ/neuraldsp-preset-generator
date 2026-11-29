@@ -782,6 +782,83 @@ def test_render_plan_renders_built_songs_and_skips_real_ones():
     assert list(plan[0][1]) == [_real()["tag"]] and "deferred" in plan[0][1][_real()["tag"]]
 
 
+def test_render_plan_renders_a_real_song_with_a_stored_carrier():
+    board = _board()
+    e = _entry(board)
+    t = _real()["tag"]
+    plan = [B.render_plan(board, e, k, 3, carriers={t}) for k in range(3)]
+    tags = [x for p in plan for x in p[0]]
+    assert sorted(tags) == sorted(B.live_tags(board)) and len(set(tags)) == len(tags)
+    assert all(p[1] == {} for p in plan)
+    assert B.render_plan(board, e, 0, 1, carriers=())[0] == B.render_plan(board, e, 0, 1)[0]
+
+
+def _real_card(tmp_path, carrier_check=None):
+    """A made-up real song's stored card in songs/<tag>/ (as build-real copies it). -> (tag, the folder)."""
+    np = pytest.importorskip("numpy")
+    rng = np.random.default_rng(11)
+    t = _real()["tag"]
+    d = B.song_dir(t, tmp_path)
+    d.mkdir(parents=True)
+    tt = np.arange(B.CARRIER_SAMPLES) / 48000
+    car = (0.1 * np.sin(2 * np.pi * 196 * tt) * (1 + 0.5 * np.sin(2 * np.pi * 2 * tt))).astype(np.float32)
+    stem = (0.5 * car[12000:]).astype(np.float32)
+    backing = (0.03 * rng.standard_normal(480000)).astype(np.float32)
+    ref = (backing + stem).astype(np.float32)
+    files = {}
+    for name, y in (("ref", ref), ("stem", stem), ("backing", backing), ("carrier", car)):
+        np.save(d / B.SONG_FILES[name], y)
+        files[name] = B.file_sha(d / B.SONG_FILES[name])
+    from learn import song_aug as SA
+
+    place = {"schema": B.MODEL_SCHEMAS["real_place"], "tag": t, "kind": "real", "candidate": "c1",
+             "excerpt": [20.0, 30.0], "recipe": B.CARRIER_XLANCE, "guitar_lufs": SA.lufs(stem.astype(np.float64)),
+             "carrier": carrier_check or {"finite": True, "samples": B.CARRIER_SAMPLES, "activity": {"A": 1.0, "B": 1.0},
+                                          "placement_ms": 0.0, "why": None},
+             "files": files}
+    (d / B.SONG_FILES["place"]).write_text(json.dumps(place))
+    return t, d
+
+
+def test_a_real_song_renders_through_its_carrier_into_its_backing(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    t, d = _real_card(tmp_path)
+    seen = {}
+
+    def fake_render(di32, doc):                              # stubbed: the carrier's 10 s, a little brighter
+        seen["n"] = len(di32)
+        y = np.asarray(di32, np.float64)[12000:]
+        return 3.0 * y + 0.2 * np.diff(y, prepend=0.0), 0.0
+    monkeypatch.setattr(B, "render_preset", fake_render)
+    rec = B.render_real_song("brd-made-up", t, _doc(), tmp_path)
+    assert seen["n"] == B.CARRIER_SAMPLES and rec["renders"] == 2 and rec["j0"] is None and rec["kind"] == "real"
+    assert rec["recipe"] == B.CARRIER_XLANCE and "latency" in rec and rec["carrier_sha256"] == B.file_sha(d / "carrier.npy")
+    cp, ap, rp = B.clip_paths("brd-made-up", t, tmp_path)
+    mix, gtr = np.load(cp), np.load(ap)
+    assert len(mix) == len(gtr) == 480000 and json.loads(rp.read_text())["clip_sha256"] == B.file_sha(cp)
+    lv = rec["levels_lufs"]
+    assert abs(lv["cand"] - lv["ref"]) <= 0.5 and abs(rec["alone_levels_lufs"]["cand"] - rec["alone_levels_lufs"]["ref"]) <= 0.5
+    from learn import song_aug as SA
+
+    assert abs(SA.lufs(gtr.astype(np.float64)) - rec["guitar_lufs"]) < 0.01          # at the separated guitar's level
+    assert np.allclose(mix - gtr, np.load(d / "backing.npy"), atol=1e-6)               # added to the stored backing
+
+
+def test_a_real_card_with_a_changed_file_or_a_failing_carrier_is_refused(tmp_path):
+    np = pytest.importorskip("numpy")
+    t, d = _real_card(tmp_path)
+    np.save(d / "carrier.npy", np.zeros(B.CARRIER_SAMPLES, np.float32))
+    with pytest.raises(SystemExit, match="carrier.npy is not the file"):
+        B.real_parts(t, tmp_path)
+    t2, d2 = _real_card(tmp_path / "other", {"finite": True, "samples": B.CARRIER_SAMPLES,
+                                             "activity": {"A": 1.0, "B": 0.3}, "placement_ms": 0.0})
+    with pytest.raises(SystemExit, match="fails its checks"):
+        B.real_parts(t2, tmp_path / "other")
+    with pytest.raises(SystemExit, match="not built"):
+        B.real_parts(B.tag("made-up-unbuilt"), tmp_path)
+
+
 def test_control_refusal_wants_under_one_percent_of_cen_on_both_halves():
     ok = {"truth": {"A": 0.001, "B": 0.002}, "cen": {"A": 0.5, "B": 0.4}}
     assert B.control_refusal(ok) is None
