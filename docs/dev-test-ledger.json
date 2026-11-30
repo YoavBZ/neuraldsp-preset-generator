@@ -15339,6 +15339,46 @@
     "later": "How Long was dropped for singing on both candidates; a new span for it needs new brd-now and brd-model runs, so it is a later version (the orchestrator, 2026-11-30). Autumn Leaves has no passing carrier (X-LANCE and Moises; amendment 7)",
     "made": "2026-11-30: learn.board_page scope-answers --real, learn.board_real final, learn.board_build build-real, learn.board add-songs, from a detached worktree at 988f5d08; zero renders",
     "public": "titles and 12-hex tags only: each kept clip's times live in real-v2.json (this sha256)"
+   },
+   "phase_board_read_model-1": {
+    "sha256": "ecbbdec05acd9521e423cab030853d8fd3a46ebb7cf0562bb527c5e6006aa268",
+    "read": "model-1",
+    "first": "brd-model",
+    "second": "brd-now",
+    "build": "34151e788049",
+    "seed": 20262102,
+    "sitting": 5215205,
+    "letters": 2,
+    "cards": 19,
+    "first_hearings": 17,
+    "repeats": [
+     {
+      "card": 12,
+      "of": 3,
+      "cls": "clean",
+      "kind": "built"
+     },
+     {
+      "card": 13,
+      "of": 9,
+      "cls": "crunch",
+      "kind": "real"
+     }
+    ],
+    "shared_letter_cards": 0,
+    "first_hearings_split": {
+     "real": {
+      "clean": 1,
+      "crunch": 4
+     },
+     "built": {
+      "clean": 6,
+      "crunch": 6
+     }
+    },
+    "page_sha256": "5af74cdfbc0632023e78cb4256a722011c485eddb57ef2a3f77b0075daa804ea",
+    "board": "version 2 (phase_board_seal_v2)",
+    "made": "2026-11-30: learn.board_page page --read model-1 --first brd-model --second brd-now, from a detached worktree at 9644f420 (after phase_board_seal_v2 and day one's BRD-heard, phase_board_day1_outcome); zero renders: the clips brd-model's and brd-now's renders wrote (the 5 real songs' 20 renders tonight); every clip within 0.5 LU of its Song after levelling; recorded before publishing"
    }
   }
  ],
