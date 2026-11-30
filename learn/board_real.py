@@ -785,12 +785,20 @@ def final_choice(cands, verdicts, recipes_ok, moises_pass):
     return None, f"no Keep among {asked} ({ {k: verdicts[k] for k in asked} })"
 
 
-def final_record(rec, cand, recipe):
-    """(Pure.) The version-2 record: the real.json record with the final excerpt and the carrier recipe."""
+def song_notes(notes, t):
+    """(Pure.) The listener's scope notes for one song: {"<tag>/<cand>": note} -> {cand: note}."""
+    return {k.split("/", 1)[1]: v for k, v in sorted((notes or {}).items()) if k.split("/", 1)[0] == t and v}
+
+
+def final_record(rec, cand, recipe, notes=None):
+    """(Pure.) The version-2 record: the real.json record with the final excerpt and the carrier recipe, and the
+    listener's scope notes on its candidates (`scope_notes`, {cand: note}) where there are any."""
     out = json.loads(json.dumps(rec))
     out["excerpt"] = list(cand["excerpt"])
     out["carrier"] = recipe
     out["seen_by"]["carrier_recipe"] = recipe
+    if notes:
+        out["scope_notes"] = dict(notes)
     why = B.song_refusal(out)
     if why:
         raise SystemExit(why)
@@ -811,7 +819,7 @@ def cmd_final(args):
     if vdoc.get("excerpts_sha256") != ex_sha:
         raise SystemExit("the verdicts were given on another excerpts.json")
     mc = json.loads(moises_check_path(root).read_text()) if moises_check_path(root).exists() else {"songs": {}}
-    songs, chosen, left = [], {}, {}
+    songs, chosen, left, notes = [], {}, {}, {}
     for rec in sorted(real["songs"], key=lambda s: s["tag"]):
         t = rec["tag"]
         e = ex["songs"].get(t)
@@ -825,16 +833,20 @@ def cmd_final(args):
               for c in e["candidates"]}
         mp = {k: v.get("why", "x") is None for k, v in ((mc["songs"].get(t) or {}).get("candidates") or {}).items()}
         pick, why = final_choice(e["candidates"], verdicts, ok, mp)
+        nts = song_notes(vdoc.get("notes"), t)
+        if nts:
+            notes[t] = nts
         if pick is None:
             left[t] = why
-            print(f"{t} {rec['title']}: left out ({why})")
+            print(f"{t} {rec['title']}: left out ({why}){' notes ' + json.dumps(nts) if nts else ''}")
             continue
         cand = next(c for c in e["candidates"] if c["id"] == pick["candidate"])
-        songs.append(final_record(rec, cand, pick["recipe"]))
+        songs.append(final_record(rec, cand, pick["recipe"], nts))
         chosen[t] = pick
         print(f"{t} {rec['title']}: {pick['candidate']} {cand['excerpt']} {pick['recipe']}")
     body = {"schema": FINAL_SCHEMA, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": songs,
             "sources": {s["tag"]: real["sources"][s["tag"]] for s in songs}, "chosen": chosen, "left_out": left,
+            "scope_notes": notes,
             "excerpts_sha256": ex_sha, "verdicts_sha256": B.file_sha(args.answers),
             "real_json_sha256": B.file_sha(B.real_json(root)),
             "moises_check_sha256": B.file_sha(moises_check_path(root)) if moises_check_path(root).exists() else None}

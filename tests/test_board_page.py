@@ -432,6 +432,9 @@ def test_the_real_scope_page_then_its_verdicts_then_the_final_records(tmp_path, 
     t0, t1 = recs[0]["tag"], recs[1]["tag"]
     want = {f"{t0}/c1": "singing", f"{t0}/c2": "keep", f"{t1}/c1": "buried"}
     ans = {it["id"]: {"conf": want[f"{it['tag']}/{it['candidate']}"]} for it in key["items"]}
+    for it in key["items"]:
+        if (it["tag"], it["candidate"]) in ((t0, "c2"), (t1, "c1")):
+            ans[it["id"]]["note"] = f"a made-up note on {it['candidate']}"
     p = tmp_path / "real-scope-answers.json"
     p.write_text(json.dumps({"build": key["build"], "answers": {**ans, "device": "headphones"}}))
     P.cmd_scope_answers(A(data_dir=data, answers=str(p), real=True))
@@ -445,6 +448,8 @@ def test_the_real_scope_page_then_its_verdicts_then_the_final_records(tmp_path, 
     s = rv["songs"][0]
     assert s["excerpt"] == [25.0, 35.0] and s["span"] == [10.0, 40.0] and s["carrier"] == B.CARRIER_XLANCE
     assert s["seen_by"]["carrier_recipe"] == B.CARRIER_XLANCE and B.song_refusal(s) is None
+    assert s["scope_notes"] == {"c2": "a made-up note on c2"}                    # the listener's note, in the record
+    assert rv["scope_notes"] == {t0: {"c2": "a made-up note on c2"}, t1: {"c1": "a made-up note on c1"}}
     with pytest.raises(SystemExit, match="written once"):
         BR.cmd_final(A(data_dir=data, answers=str(d / "verdicts.json")))
 
