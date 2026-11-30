@@ -14596,6 +14596,295 @@
     "decided": "decided by the orchestrator, technical (2026-11-30)",
     "effect": "only the gain bound moves (1 dB of unity -> +-6 dB); the lag (+-100 ms), the correlation (>= 0.999), both parts as WAV and no stem-only pass are unchanged; the fitted gain is applied to the stem, as before; phase_board_model's own record stands as declared",
     "recheck": "the old moises-check.json moved aside (never deleted); moises-check rerun from a detached worktree at the commit carrying this record"
+   },
+   "phase_board_entry_brd-model": {
+    "presets_sha256": "ce7822df0c1d487f5a51fab6be0b69020a684883c1c77c0c9a6e3115c5903fd1",
+    "sha256": "a5dad37a2cbd66638338f4151602b562fb337e86e7be7f4163cd0b574f5c27da",
+    "plan_sha256": "4c0b9ad0e01a467fdff1d35fd4fff8d62d33599782f5ce796186b76ac6f73efe",
+    "entry": {
+     "name": "brd-model",
+     "scope": "all",
+     "product_candidate": true,
+     "rebuilds_di": null,
+     "commit": "0a0fae68b2e0043e24ba54a1b5222bd8d19d0b3f",
+     "main_commit": "d0f6f87b49f79b6b207340d4ec165997c890960f",
+     "plugin_version": "0.7.130",
+     "date": "2026-11-30",
+     "songs": 22,
+     "built": 15,
+     "real_pending": 7,
+     "declaration": "phase_board_model_amendment"
+    },
+    "made": "2026-11-30, before any board render of brd-model: learn.board_model plan, run --first 2 (its check passed), run (the other 20), collect, each from a detached worktree at 0a0fae68; one attempt a song, none failed. A first plan at 426da8fe stopped at its first song (the model path's training inputs were gone); its folder is kept aside, and phase_board_model_amendment moved the entry to main d0f6f87b (0.7.130)",
+    "model_data": {
+     "adopted": "528f70a0fd97a1e555e71cb7bdb72ce599ebce83ecaa6b5bd0d9352c18b91827",
+     "s_table": "523616d7e5fd7df4ea8c3bf7741a65d8903d9640d45bdb2dbf6a95479bb8c2b3",
+     "stock_dis": "bfba1010cc48c42773f3967f10b864b1a3b36ff7a16f094abcd2c929c4b8c8c0",
+     "input_lufs": "0c528feac2b178860526575311834b0e3ae8130ea979e0a88728dc6483685b17",
+     "net_20261042": "142517a2dce41bcd81e9ca4b7b332aac455e6b0c0cb8e7bde9377128d03a7643",
+     "net_20261043": "ad2fd3fbc8f292f8a67af46af87683e7b279088c0631f9de0e6316fa4c0de76d",
+     "hold_state": "4122dcf351c6b265d7cd787e832cb3d4138b4b44956030ea1e73478f8d8dd12f"
+    },
+    "runs": {
+     "songs": 22,
+     "attempts": 22,
+     "failed": 0,
+     "seconds_built": {
+      "min": 40.3,
+      "median": 41.1,
+      "max": 43.2
+     },
+     "seconds_real": {
+      "min": 52.9,
+      "median": 56.4,
+      "max": 85.1
+     },
+     "total_minutes": 17.4
+    },
+    "time_effects_on": 0,
+    "research_effects": 0,
+    "songs": {
+     "0aa35f8558e8": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "sw50r",
+      "window_start_s": 18.5,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 65.2,
+      "title": "Cut It Out",
+      "candidates": 41
+     },
+     "0dbfb3c087b9": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "pr12",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 43.2
+     },
+     "0efcece68e89": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "pr12",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.7
+     },
+     "1c2732ed5ed9": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.4
+     },
+     "259c124f27b8": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "ac20",
+      "window_start_s": 332.0,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 61.1,
+      "title": "Long Road Out of Eden",
+      "candidates": 34
+     },
+     "4292aaf3e98d": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "pr12",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.6
+     },
+     "729e143f973d": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.4
+     },
+     "81b3cc94b58f": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.2
+     },
+     "8442bb1833b0": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "pr12",
+      "window_start_s": 153.5,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 53.0,
+      "title": "Still Got the Blues",
+      "candidates": 18
+     },
+     "949f85185c68": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.1
+     },
+     "9ceb85c7c945": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.4
+     },
+     "aa9a472edb97": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "sw50r",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.1
+     },
+     "af8ab2ead5eb": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "pr12",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.3
+     },
+     "cd46415907dd": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "ac20",
+      "window_start_s": 268.5,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 53.0,
+      "title": "Hotel California",
+      "candidates": 13
+     },
+     "cfab7fed5df1": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.2
+     },
+     "d33017144a46": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "sw50r",
+      "window_start_s": 164.7,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 52.9,
+      "title": "Frail Grasp on the Big Picture",
+      "candidates": 14
+     },
+     "dbcd9f4ce887": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "sw50r",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.1
+     },
+     "e387c6e0ae1e": {
+      "kind": "real",
+      "class": "crunch",
+      "cls_from": "brd-now research",
+      "amp": "pr12",
+      "window_start_s": 264.0,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 85.1,
+      "title": "Autumn Leaves",
+      "candidates": 87
+     },
+     "e66ecd08e703": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "sw50r",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.6
+     },
+     "f36202a18908": {
+      "kind": "built",
+      "class": "crunch",
+      "cls_from": "class_answer",
+      "amp": "ac20",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 41.4
+     },
+     "f8de47665a08": {
+      "kind": "built",
+      "class": "clean",
+      "cls_from": "class_answer",
+      "amp": "pr12",
+      "window_start_s": 0.0,
+      "window": "given",
+      "attempts": 1,
+      "seconds": 40.5
+     },
+     "fa90ce709f47": {
+      "kind": "real",
+      "class": "clean",
+      "cls_from": "brd-now research",
+      "amp": "pr12",
+      "window_start_s": 17.5,
+      "window": "the medoid tone of the windows steady and present",
+      "attempts": 1,
+      "seconds": 56.4,
+      "title": "How Long",
+      "candidates": 25
+     }
+    },
+    "renders": {
+     "model_path": 264,
+     "board": 0,
+     "note": "12 a run inside the model path (3 amps x 2 stock DIs, primed); no board clip yet"
+    },
+    "separations": 22
    }
   }
  ],
