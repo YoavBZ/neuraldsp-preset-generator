@@ -8,6 +8,7 @@ separator, the model and the renderer live in different environments:
     .venv/bin/python -m learn.product_path render DIR                    # 12 renders (3 amps x 2 stock DIs, primed)
     $TORCH_PY -m learn.product_path pick DIR                             # the amp and the output gain -> DIR/preset.json
     .venv/bin/python -m learn.product_path delay DIR [--mix M --feedback F --source S]   # optional: -> DIR/delay.json
+    .venv/bin/python -m learn.product_path record-input-lufs --answers ANSWERS.json... [--note N]   # once, see below
 
 What each stage reproduces, and where it was validated:
 - **separate:** the song's 10-s window, separated by X-LANCE `gtr_mss` (the model's real-song input: V-real read 3, F41;
@@ -19,6 +20,9 @@ What each stage reproduces, and where it was validated:
   whose tone is most typical (the medoid of the level-free mel profiles), not the most exposed.
 - **answers:** the adopted model (`adopted-model.json`: R-all's all-labels pair, both seeds, held as C3-cabS) on each
   amp, from the window's half A at V-real read 3's level (the mix brought to -12.25 LUFS, the stem by the same gain).
+  The model's input level is its own training inputs' median loudness; where those inputs are gone from the machine
+  (a cleanup removed them on 2026-11-23) it is the sealed record `model-input-lufs.json`, written once by
+  `record-input-lufs` from stored answers that computed it (`resolve_input_lufs`).
 - **render:** each amp's answer through the class's two stock DIs (A1's), fresh and primed, trimmed (F80, F81).
 - **pick:** the amp whose renders sit closest to the stem in the model's floored body features, by cosine averaged over
   the DIs (F80 to F83); then the output gain that plays it at S's loudness on those renders, clamped, on the plugin's
@@ -246,6 +250,83 @@ def pick_amp(stem_feat, render_feats):
     return min(sorted(dist), key=lambda a: dist[a]), dist
 
 
+# The model's input level: the median loudness of the adopted run's own training inputs (`pipeline_fix.model_input_lufs`).
+# Those inputs can be cleaned off a machine (a cleanup removed them on 2026-11-23), so the level is also kept as a
+# sealed record, written once by `record-input-lufs` from stored answers.json files that computed it, and read only
+# when an input is absent. With the inputs present the level is computed as before and must equal the record.
+INPUT_LUFS = "model-input-lufs.json"   # under `pipeline_fix.out_dir()`
+INPUT_LUFS_SCHEMA = "model-input-lufs-1"
+INPUT_LUFS_TOL = 1e-12                 # the record against a fresh computation (both are the same float, stored as JSON)
+
+
+def own_ids_sha(ids):
+    """(Pure.) sha256 of the sorted id list, the record's key to one run's own training inputs."""
+    import hashlib
+
+    return hashlib.sha256(json.dumps(sorted(int(i) for i in ids), separators=(",", ":")).encode()).hexdigest()
+
+
+def input_lufs_key(base, rec, real_row0, rung_kinds):
+    """(Pure.) What a level record must match: the run's base, seed, rung, input kind and own training ids (ids below
+    the real rows, as `pipeline_fix.model_input_lufs` reads them)."""
+    own = [i for i in rec["train_ids"] if i < real_row0]
+    rung = rec.get("rung", "a")
+    return {"base": base, "seed": rec["seed"], "rung": rung, "kind": rung_kinds[rung], "own_ids": len(own),
+            "own_ids_sha256": own_ids_sha(own)}
+
+
+def input_lufs_refusal(record, key):
+    """(Pure.) Why a level record can't stand for this run, or None."""
+    if not isinstance(record, dict) or record.get("schema") != INPUT_LUFS_SCHEMA:
+        return f"no {INPUT_LUFS} record ({INPUT_LUFS_SCHEMA})"
+    diff = sorted(k for k in key if record.get(k) != key[k])
+    if diff:
+        return f"{INPUT_LUFS} is another run's ({diff} differ)"
+    v = record.get("lufs")
+    if not isinstance(v, float) or not math.isfinite(v):
+        return f"{INPUT_LUFS}'s lufs is not a finite number"
+    return None
+
+
+def resolve_input_lufs(key, present, record, compute):
+    """(Pure apart from `compute`.) The model's input level: computed when every own input is present (and then equal to
+    the record, if one exists); else the record's, refused unless it matches this run. -> (lufs, where it came from)."""
+    if present:
+        v = float(compute())
+        if record is not None:
+            why = input_lufs_refusal(record, key)
+            if why or abs(record["lufs"] - v) > INPUT_LUFS_TOL:
+                raise SystemExit(f"the training inputs give {v!r}, not {INPUT_LUFS}'s: {why or record['lufs']!r}")
+        return v, "computed from the training inputs"
+    why = input_lufs_refusal(record, key)
+    if why:
+        raise SystemExit(f"the model's training inputs are not on this machine and {why}: the model path can't set its "
+                         "input level")
+    return record["lufs"], f"{INPUT_LUFS} (the training inputs are not on this machine)"
+
+
+def input_lufs_doc(key, answers, present_value=None, note=None):
+    """(Pure.) The record's body from stored answers.json files that computed the level ({path: (sha256, model_lufs)}):
+    refused unless there is at least one and every model_lufs is equal (and equal to `present_value`, a fresh
+    computation, when the inputs are on the machine)."""
+    vals = {v for _, v in answers.values()}
+    if not answers:
+        raise SystemExit("no stored answers.json given")
+    if len(vals) != 1:
+        raise SystemExit(f"the stored answers disagree on model_lufs: {sorted(vals)}")
+    lufs = vals.pop()
+    if not isinstance(lufs, float) or not math.isfinite(lufs):
+        raise SystemExit(f"model_lufs {lufs!r} is not a finite number")
+    if present_value is not None and abs(present_value - lufs) > INPUT_LUFS_TOL:
+        raise SystemExit(f"the training inputs give {present_value!r}, the stored answers {lufs!r}")
+    return {"schema": INPUT_LUFS_SCHEMA, **key, "lufs": lufs,
+            "sources": [{"answers": p, "sha256": s, "model_lufs": v} for p, (s, v) in sorted(answers.items())],
+            "inputs_present": present_value is not None, "note": note,
+            "rule": ("read by product_path._adopted only when one of the run's own training inputs is absent; with "
+                     "them present the level is computed (pipeline_fix.model_input_lufs) and must equal this"),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
 # --- the stages ---------------------------------------------------------------------------------------------------------
 
 def _save(p, obj):
@@ -349,7 +430,48 @@ def _adopted():
     if not str(a.get("answer_hold", "")).startswith("C3-cabS"):
         raise SystemExit("adopted-model.json names another hold than C3-cabS, the one C4 and C3r read")
     hold = C3.hold_for("C3-cabS")
-    return [n_.eval() for n_, _ in loaded], hold, P.model_input_lufs(loaded[0][1])
+    lufs, _ = model_input_level(a["model"]["base"], loaded[0][1])
+    return [n_.eval() for n_, _ in loaded], hold, lufs
+
+
+def model_input_level(base, rec):
+    """The model's input level for one run (`resolve_input_lufs`): its own training inputs' median loudness when they
+    are all on this machine, else the sealed record `INPUT_LUFS`. -> (lufs, where it came from)."""
+    from learn import pipeline_fix as P
+
+    key = input_lufs_key(base, rec, P.REAL_ROW0, P.RUNG_KINDS)
+    own = [i for i in rec["train_ids"] if i < P.REAL_ROW0]
+    present = all(P.input_path(P.DATA, i, key["kind"]).exists() for i in own)
+    p = P.out_dir() / INPUT_LUFS
+    record = json.loads(p.read_text()) if p.exists() else None
+    return resolve_input_lufs(key, present, record, lambda: P.model_input_lufs(rec))
+
+
+def cmd_record_input_lufs(args):
+    """Write the input-level record once (`INPUT_LUFS`) for the adopted model's first seed (the run `_adopted` reads
+    the level from), from stored answers.json files that computed it; refused unless they all agree, and, when the
+    training inputs are on the machine, unless they equal a fresh computation."""
+    from learn import pipeline_fix as P
+
+    out = P.out_dir() / INPUT_LUFS
+    if out.exists():
+        raise SystemExit(f"{out} exists: it is written once")
+    a = json.loads((P.out_dir() / "adopted-model.json").read_text())
+    base, seed = a["model"]["base"], P.SEEDS[0]
+    rec = json.loads((P.out_dir() / "runs" / f"{base}-{seed}.json").read_text())
+    key = input_lufs_key(base, rec, P.REAL_ROW0, P.RUNG_KINDS)
+    own = [i for i in rec["train_ids"] if i < P.REAL_ROW0]
+    present = all(P.input_path(P.DATA, i, key["kind"]).exists() for i in own)
+    import hashlib
+
+    answers = {}
+    for f in args.answers:
+        b = pathlib.Path(f).read_bytes()
+        answers[str(pathlib.Path(f).resolve())] = (hashlib.sha256(b).hexdigest(), json.loads(b)["model_lufs"])
+    doc = input_lufs_doc(key, answers, P.model_input_lufs(rec) if present else None, args.note)
+    _save(out, doc)
+    print(f"INPUT LUFS RECORDED: {doc['lufs']!r} for {base}-{seed} (rung {key['rung']}, {key['own_ids']} own ids), "
+          f"from {len(answers)} stored answers; inputs on this machine: {present}; {out}")
 
 
 def _feats(nets, x):
@@ -559,8 +681,14 @@ def main(argv=None):
     dl.add_argument("--feedback", type=float, help="the delay feedback from the song research (0-1), with --mix")
     dl.add_argument("--source", default="the song research", help="where --mix and --feedback came from")
     dl.set_defaults(fn=cmd_delay)
+    rl = sub.add_parser("record-input-lufs", help="once: the model's input level from stored answers.json files")
+    rl.add_argument("--answers", nargs="+", required=True, help="stored answers.json files that computed the level")
+    rl.add_argument("--note", default=None, help="the record's provenance note")
+    rl.set_defaults(fn=cmd_record_input_lufs, dir=None)
     args = ap.parse_args(argv)
-    os.makedirs(getattr(args, "out", None) or args.dir, exist_ok=True)
+    folder = getattr(args, "out", None) or args.dir
+    if folder:
+        os.makedirs(folder, exist_ok=True)
     args.fn(args)
 
 

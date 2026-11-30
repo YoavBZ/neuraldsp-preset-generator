@@ -64,7 +64,8 @@ was declared, what was measured, and the research behind it.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
-  trained model from the song file. Current.
+  trained model from the song file. Current (0.7.130: the input level's sealed record when the training inputs are
+  gone).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 
