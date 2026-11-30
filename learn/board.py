@@ -1453,16 +1453,17 @@ REAL_SCOPE_RULE = ("one card a candidate, the Song only, one tap each; the card 
 MOISES_PARTS = ("stem", "backtrack")   # both, or the song uses X-LANCE: no stem-only pass
 MOISES_SUFFIX = ".wav"
 MOISES_LAG_MS = 100.0
-MOISES_GAIN_DB = 1.0
+MOISES_GAIN_DB_V1 = 1.0                # phase_board_model's declared gain bound (amendment 6)
+MOISES_GAIN_DB = 6.0                   # phase_board_moises_amendment (the orchestrator, technical, 2026-11-30)
 MOISES_MATCH_R = 0.999                 # `board_real.MATCH_R`, the exam's rule
-MOISES_RULE = {
+MOISES_RULE_V1 = {
     "needs": "the lead-guitar stem and the backtrack, both WAV, made from the board's own file, listed in moises.json "
              "(the orchestrator writes it from the user's files)",
     "parts": list(MOISES_PARTS), "format": MOISES_SUFFIX,
     "lag": "the cross-correlation peak of (stem + backtrack) against the excerpt within +-lag_ms",
     "lag_ms": MOISES_LAG_MS,
     "gain": "the least-squares gain of (stem + backtrack) onto the excerpt, within gain_db of unity",
-    "gain_db": MOISES_GAIN_DB,
+    "gain_db": MOISES_GAIN_DB_V1,
     "corr": "the correlation of (stem + backtrack), after the lag and gain, with the excerpt: match_r or more",
     "match_r": MOISES_MATCH_R,
     "guitar": "the stem with that lag and gain applied", "backing": "the excerpt less the guitar",
@@ -1470,6 +1471,33 @@ MOISES_RULE = {
     "stem_only_pass": False,
     "one_way": "a song sealed with X-LANCE keeps it: sealed songs never change",
 }
+MOISES_RULE = {**MOISES_RULE_V1, "gain_db": MOISES_GAIN_DB,
+               "gain": ("the least-squares gain of (stem + backtrack) onto the excerpt, fitted and applied, within "
+                        "+-gain_db (the export's level offset; identity is proven by the lag and the correlation)"),
+               "amended_by": "phase_board_moises_amendment"}
+KEY_MOISES_AMEND = "phase_board_moises_amendment"
+MOISES_AMEND_REASON = (
+    "the Moises export is the same master (correlation 0.9999, a constant 46-ms lag) at a constant 2.52 dB under the "
+    "source; Moises likely exports every stem that way, so the 1-dB rule would reject every stem the user is about to "
+    "make. The gain is fitted and applied anyway: identity is proven by the lag and the correlation, not by unity gain. "
+    "This rests on a property of the tool, not on any entry's result")
+MOISES_AMEND_SHOWN_BY = {
+    "song": "Autumn Leaves", "tag": "e387c6e0ae1e", "check": "board_real moises-check, 2026-11-30, at bd4d6f21",
+    "candidates": {"c1": {"lag_ms": 46.4375, "gain_db": 2.515, "corr": 0.99991},
+                   "c2": {"lag_ms": 46.4375, "gain_db": 2.518, "corr": 0.99985}},
+    "under_the_old_rule": "both missed on the gain only (+2.52 dB beyond 1 dB); lag and correlation passed"}
+
+
+def moises_amendment():
+    """`phase_board_moises_amendment`'s code-built part (the ledger holds it; a test holds them equal): the gain bound
+    from MOISES_GAIN_DB_V1 to MOISES_GAIN_DB; the lag, correlation and both-files-WAV rules unchanged."""
+    d = {"keys": {"this": KEY_MOISES_AMEND, "amends": KEY_MODEL + " moises (amendment 6)", "read_from": BOARD_REF},
+         "gain_db": {"old": MOISES_GAIN_DB_V1, "new": MOISES_GAIN_DB},
+         "unchanged": {"lag_ms": MOISES_LAG_MS, "match_r": MOISES_MATCH_R, "parts": list(MOISES_PARTS),
+                       "format": MOISES_SUFFIX, "stem_only_pass": False},
+         "rule": MOISES_RULE, "reason": MOISES_AMEND_REASON, "shown_by": MOISES_AMEND_SHOWN_BY,
+         "decided": "decided by the orchestrator, technical (2026-11-30)"}
+    return json.loads(json.dumps(d))
 
 
 def moises_files_refusal(files):
@@ -1497,7 +1525,7 @@ def moises_numbers_refusal(numbers):
     if abs(lag) > MOISES_LAG_MS:
         return f"the lag {lag:+.1f} ms is outside +-{MOISES_LAG_MS:g} ms: X-LANCE"
     if abs(gain) > MOISES_GAIN_DB:
-        return f"the gain {gain:+.2f} dB is not within {MOISES_GAIN_DB:g} dB of unity: X-LANCE"
+        return f"the gain {gain:+.2f} dB is not within +-{MOISES_GAIN_DB:g} dB: X-LANCE"
     if r < MOISES_MATCH_R:
         return f"the correlation {r:.5f} is under {MOISES_MATCH_R}: X-LANCE"
     return None
@@ -1822,7 +1850,7 @@ def model_declaration():
          "after_day1": T3_BY_DAY1,
          "excerpts": EXCERPT_RULE, "real_scope": {"answers": [list(a) for a in REAL_SCOPE_ANSWERS],
                                                   "rule": REAL_SCOPE_RULE},
-         "moises": MOISES_RULE, "carrier": CARRIER_RULE, "confounds": list(REAL_CONFOUNDS),
+         "moises": MOISES_RULE_V1, "carrier": CARRIER_RULE, "confounds": list(REAL_CONFOUNDS),
          "counts": MODEL_COUNTS, "schemas": MODEL_SCHEMAS}
     return json.loads(json.dumps(d))
 

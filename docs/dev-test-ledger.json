@@ -14532,6 +14532,70 @@
     },
     "note": "brd-now ran at plugin 0.7.129 (main 621ebe6d). 0.7.129 and 0.7.130 differ only in where the model path's input level comes from (its training inputs, else the sealed record that reproduces them exactly); brd-now's research route never reads it, so brd-now stands as sealed",
     "skipped": "the adopted model's sha256 in the record's key (the reviewer's non-binding extra): the key is product_path's, so it needs a second product PR; adopted-model.json's sha256 is frozen in plan.json's model data already"
+   },
+   "phase_board_moises_amendment": {
+    "declared": "2026-11-30, before any Moises carrier is staged and before the user makes more stems; zero renders, zero runs",
+    "keys": {
+     "this": "phase_board_moises_amendment",
+     "amends": "phase_board_model moises (amendment 6)",
+     "read_from": "origin/board"
+    },
+    "gain_db": {
+     "old": 1.0,
+     "new": 6.0
+    },
+    "unchanged": {
+     "lag_ms": 100.0,
+     "match_r": 0.999,
+     "parts": [
+      "stem",
+      "backtrack"
+     ],
+     "format": ".wav",
+     "stem_only_pass": false
+    },
+    "rule": {
+     "needs": "the lead-guitar stem and the backtrack, both WAV, made from the board's own file, listed in moises.json (the orchestrator writes it from the user's files)",
+     "parts": [
+      "stem",
+      "backtrack"
+     ],
+     "format": ".wav",
+     "lag": "the cross-correlation peak of (stem + backtrack) against the excerpt within +-lag_ms",
+     "lag_ms": 100.0,
+     "gain": "the least-squares gain of (stem + backtrack) onto the excerpt, fitted and applied, within +-gain_db (the export's level offset; identity is proven by the lag and the correlation)",
+     "gain_db": 6.0,
+     "corr": "the correlation of (stem + backtrack), after the lag and gain, with the excerpt: match_r or more",
+     "match_r": 0.999,
+     "guitar": "the stem with that lag and gain applied",
+     "backing": "the excerpt less the guitar",
+     "else": "a song with no backtrack, an MP3 stem or any miss uses X-LANCE, reported with its numbers, never silently",
+     "stem_only_pass": false,
+     "one_way": "a song sealed with X-LANCE keeps it: sealed songs never change",
+     "amended_by": "phase_board_moises_amendment"
+    },
+    "reason": "the Moises export is the same master (correlation 0.9999, a constant 46-ms lag) at a constant 2.52 dB under the source; Moises likely exports every stem that way, so the 1-dB rule would reject every stem the user is about to make. The gain is fitted and applied anyway: identity is proven by the lag and the correlation, not by unity gain. This rests on a property of the tool, not on any entry's result",
+    "shown_by": {
+     "song": "Autumn Leaves",
+     "tag": "e387c6e0ae1e",
+     "check": "board_real moises-check, 2026-11-30, at bd4d6f21",
+     "candidates": {
+      "c1": {
+       "lag_ms": 46.4375,
+       "gain_db": 2.515,
+       "corr": 0.99991
+      },
+      "c2": {
+       "lag_ms": 46.4375,
+       "gain_db": 2.518,
+       "corr": 0.99985
+      }
+     },
+     "under_the_old_rule": "both missed on the gain only (+2.52 dB beyond 1 dB); lag and correlation passed"
+    },
+    "decided": "decided by the orchestrator, technical (2026-11-30)",
+    "effect": "only the gain bound moves (1 dB of unity -> +-6 dB); the lag (+-100 ms), the correlation (>= 0.999), both parts as WAV and no stem-only pass are unchanged; the fitted gain is applied to the stem, as before; phase_board_model's own record stands as declared",
+    "recheck": "the old moises-check.json moved aside (never deleted); moises-check rerun from a detached worktree at the commit carrying this record"
    }
   }
  ],

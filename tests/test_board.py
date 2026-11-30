@@ -1281,13 +1281,40 @@ def test_the_moises_rule_is_exact_and_has_no_stem_only_pass():
     ok = {"lag_ms": -100.0, "gain_db": 1.0, "corr": 0.999}
     assert B.moises_numbers_refusal(ok) is None
     assert "lag" in B.moises_numbers_refusal(dict(ok, lag_ms=100.5))
-    assert "gain" in B.moises_numbers_refusal(dict(ok, gain_db=-1.01))
+    assert "gain" in B.moises_numbers_refusal(dict(ok, gain_db=-6.01))          # the amended bound: +-6 dB
     assert "correlation" in B.moises_numbers_refusal(dict(ok, corr=0.99899))
     assert "finite" in B.moises_numbers_refusal(dict(ok, corr=float("nan")))
     assert "finite" in B.moises_numbers_refusal({"lag_ms": 0.0, "gain_db": 0.0})
     assert "X-LANCE" in B.moises_files_refusal(_moises(back=None))
     assert "X-LANCE" in B.moises_numbers_refusal(dict(ok, corr=0.5))
     assert B.MOISES_RULE["stem_only_pass"] is False and B.MOISES_PARTS == ("stem", "backtrack")
+
+
+def test_the_moises_gain_amendment_passes_the_export_offset_and_keeps_the_other_rules():
+    auto = {"lag_ms": 46.4375, "gain_db": 2.52, "corr": 0.99991}                 # Autumn Leaves' c1, as measured
+    assert B.moises_numbers_refusal(auto) is None
+    assert "gain" in B.moises_numbers_refusal(dict(auto, gain_db=6.5))
+    assert "gain" in B.moises_numbers_refusal(dict(auto, gain_db=-6.5))
+    assert "correlation" in B.moises_numbers_refusal(dict(auto, corr=0.998))
+    assert "lag" in B.moises_numbers_refusal(dict(auto, lag_ms=101.0))
+    assert (B.MOISES_GAIN_DB_V1, B.MOISES_GAIN_DB) == (1.0, 6.0)
+    assert B.MOISES_RULE_V1["gain_db"] == 1.0 and B.MOISES_RULE["gain_db"] == 6.0
+    assert {k for k in B.MOISES_RULE if B.MOISES_RULE.get(k) != B.MOISES_RULE_V1.get(k)} == {"gain", "gain_db",
+                                                                                            "amended_by"}
+    assert B.model_declaration()["moises"] == B.MOISES_RULE_V1                   # the base declaration stands
+
+
+def test_the_moises_amendment_is_in_the_ledger_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[B.KEY_MOISES_AMEND]
+    for k, v in B.moises_amendment().items():
+        assert d[k] == v, k
+    assert B.KEY_MOISES_AMEND == "phase_board_moises_amendment"
+    assert B.KEY_MOISES_AMEND not in B.MODEL_KEYS + B.KEYS + (B.KEY_MODEL_AMEND,)
+    ks = list(e)
+    assert ks.index(B.KEY_MOISES_AMEND) > ks.index(B.KEY_MODEL) and ks.index(B.KEY_MOISES_AMEND) > \
+        ks.index(B.KEY_REAL_EXCERPTS)
+    assert e[B.KEY_MODEL]["moises"] == B.MOISES_RULE_V1 and d["gain_db"] == {"old": 1.0, "new": 6.0}
 
 
 def test_a_failing_carrier_is_named_and_never_stops_the_night():
