@@ -14171,6 +14171,264 @@
      "real_place": "board-real-place-1",
      "real_v2": "board-real-1"
     }
+   },
+   "phase_board_real_excerpts": {
+    "sha256": "9cb4db594b8afbe7f46df43ccfba6b7343c9151fc48b1927ac3a69dfbfe0648f",
+    "schema": "board-excerpts-1",
+    "real_json_sha256": "23d4c6a014bd36e8078b21a1fb4b306220ff2e6af9c5558f763ee8791b3da206",
+    "songs_count": 7,
+    "candidates_count": 14,
+    "orchestrator_technical_call": "decided by the orchestrator, technical (2026-11-30): the second candidate is the best-ranked window starting at least 10 s from the first (no overlap), else at least 5 s away, else none; board.EXCERPT_GAP_S = 5 s, the declared gap, is the floor (board_real.PREFER_GAP_S, SECOND_CALL; written into excerpts.json's rule). Why: a 5-s gap shares half the audio, so a singing or buried drop often repeats (the plan review's non-binding note 1)",
+    "scope_answers_call": "decided by the orchestrator, technical (2026-11-30): the real scope page keeps the six declared answers (board.REAL_SCOPE_ANSWERS); no 'glitchy or damaged' drop: the real card plays the record itself",
+    "songs": {
+     "0aa35f8558e8": {
+      "title": "Cut It Out",
+      "windows": 81,
+      "steady": 81,
+      "active": 81,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -1.511,
+        "steady_low_db": -3.049,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.254
+       },
+       {
+        "id": "c2",
+        "rank": 21,
+        "exposure_db": -1.716,
+        "steady_low_db": -4.456,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.223
+       }
+      ]
+     },
+     "259c124f27b8": {
+      "title": "Long Road Out of Eden",
+      "windows": 67,
+      "steady": 67,
+      "active": 67,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -1.468,
+        "steady_low_db": -6.18,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.624
+       },
+       {
+        "id": "c2",
+        "rank": 3,
+        "exposure_db": -1.576,
+        "steady_low_db": -2.236,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.653
+       }
+      ]
+     },
+     "8442bb1833b0": {
+      "title": "Still Got the Blues",
+      "windows": 36,
+      "steady": 36,
+      "active": 36,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -1.349,
+        "steady_low_db": -4.936,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.74
+       },
+       {
+        "id": "c2",
+        "rank": 3,
+        "exposure_db": -1.368,
+        "steady_low_db": -5.055,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.82
+       }
+      ]
+     },
+     "cd46415907dd": {
+      "title": "Hotel California",
+      "windows": 26,
+      "steady": 26,
+      "active": 26,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 5.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -2.533,
+        "steady_low_db": -3.781,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.556
+       },
+       {
+        "id": "c2",
+        "rank": 2,
+        "exposure_db": -2.567,
+        "steady_low_db": -3.937,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.584
+       }
+      ]
+     },
+     "d33017144a46": {
+      "title": "Frail Grasp on the Big Picture",
+      "windows": 27,
+      "steady": 26,
+      "active": 26,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -2.302,
+        "steady_low_db": -4.079,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.499
+       },
+       {
+        "id": "c2",
+        "rank": 6,
+        "exposure_db": -2.46,
+        "steady_low_db": -1.046,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.431
+       }
+      ]
+     },
+     "e387c6e0ae1e": {
+      "title": "Autumn Leaves",
+      "windows": 173,
+      "steady": 75,
+      "active": 75,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -1.66,
+        "steady_low_db": -10.459,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.383
+       },
+       {
+        "id": "c2",
+        "rank": 4,
+        "exposure_db": -1.818,
+        "steady_low_db": -6.247,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.738
+       }
+      ]
+     },
+     "fa90ce709f47": {
+      "title": "How Long",
+      "windows": 49,
+      "steady": 49,
+      "active": 49,
+      "fallback": {
+       "steady": false,
+       "active": false
+      },
+      "second_gap_s": 10.0,
+      "candidates": [
+       {
+        "id": "c1",
+        "rank": 1,
+        "exposure_db": -3.598,
+        "steady_low_db": -2.634,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.626
+       },
+       {
+        "id": "c2",
+        "rank": 12,
+        "exposure_db": -5.231,
+        "steady_low_db": -4.097,
+        "activity": {
+         "A": 1.0,
+         "B": 1.0
+        },
+        "mono_fold_loss_db": -0.597
+       }
+      ]
+     }
+    },
+    "public": "titles and 12-hex tags only: each candidate's span and excerpt times live in excerpts.json (this sha256)",
+    "made": "2026-11-30: learn.board_real excerpts --data-dir (the data root), msst-venv, from a detached worktree at 426da8fe; 7 X-LANCE separations (MPS), one a song; zero renders; no fallback used; every candidate inside its span; Song equals backing plus stem within 6e-8; recorded before the real scope page is built"
    }
   }
  ],
