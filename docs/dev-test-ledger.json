@@ -15263,6 +15263,82 @@
     },
     "made": "2026-11-30: learn.board_page read --read day1 (the listener's export of answers/d70dddc17ed3, 14 of 14 cards, on speakers) then outcome, from a detached worktree at f6960090; zero renders",
     "note": "brd-ceil is a ceiling, never a product candidate: brd-now stays the current best. The score (J0) rows are beside, never deciding; half A is in-sample for brd-ceil (its search heard it)"
+   },
+   "phase_board_seal_v2": {
+    "board_json_sha256": "727a5b27068349c1e2391ead13178064ecb308fd6fb33c97f734b803773ab352",
+    "manifest_sha256": "8e11945a72b18dcb00d5ff1e3781a562f4a6f24904ac23028f36711258c2bffd",
+    "version": 2,
+    "real_v2_sha256": "ccd08bf9733d3b94a9fd87394faa4f4046e41237a837a7788c9da84150eee4b5",
+    "scope_page": {
+     "build": "fcfac6bfb3d8",
+     "cards": 10,
+     "keep": 8,
+     "drop": 2,
+     "verdicts_sha256": "1d33855e138327440deecd039064996e38d3c6a419b1d22f21bfeff323c63efc",
+     "answers": "the user's answers doc for build fcfac6bfb3d8 (2026-11-30)"
+    },
+    "added": {
+     "0aa35f8558e8": {
+      "title": "Cut It Out",
+      "class": "crunch",
+      "candidate": "c2",
+      "carrier": "loudar-xlance"
+     },
+     "259c124f27b8": {
+      "title": "Long Road Out of Eden",
+      "class": "clean",
+      "candidate": "c1",
+      "carrier": "loudar-xlance"
+     },
+     "8442bb1833b0": {
+      "title": "Still Got the Blues",
+      "class": "crunch",
+      "candidate": "c1",
+      "carrier": "loudar-xlance"
+     },
+     "cd46415907dd": {
+      "title": "Hotel California",
+      "class": "crunch",
+      "candidate": "c1",
+      "carrier": "loudar-xlance"
+     },
+     "d33017144a46": {
+      "title": "Frail Grasp on the Big Picture",
+      "class": "crunch",
+      "candidate": "c1",
+      "carrier": "loudar-xlance"
+     }
+    },
+    "left_out": {
+     "e387c6e0ae1e": "no candidate was on the real scope page (every carrier failed its checks)",
+     "fa90ce709f47": "no Keep among ['c1', 'c2'] ({'c1': 'singing', 'c2': 'singing'})"
+    },
+    "scope_notes": {
+     "259c124f27b8": {
+      "c1": "This is the last part of the solo which is fine but I think the beginning of the solo is better"
+     },
+     "fa90ce709f47": {
+      "c1": "This is the ending of the intro and it includes singing",
+      "c2": "The intro and the solo are the best parts"
+     }
+    },
+    "open_split": {
+     "songs": 17,
+     "by_kind_and_class": {
+      "built": {
+       "clean": 6,
+       "crunch": 6
+      },
+      "real": {
+       "crunch": 4,
+       "clean": 1
+      }
+     }
+    },
+    "rule": "each real song takes its first Keep in rank order whose carrier passes (board_real final); its span unchanged, so brd-now's and brd-model's real presets stand",
+    "later": "How Long was dropped for singing on both candidates; a new span for it needs new brd-now and brd-model runs, so it is a later version (the orchestrator, 2026-11-30). Autumn Leaves has no passing carrier (X-LANCE and Moises; amendment 7)",
+    "made": "2026-11-30: learn.board_page scope-answers --real, learn.board_real final, learn.board_build build-real, learn.board add-songs, from a detached worktree at 988f5d08; zero renders",
+    "public": "titles and 12-hex tags only: each kept clip's times live in real-v2.json (this sha256)"
    }
   }
  ],
