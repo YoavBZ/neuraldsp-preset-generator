@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-11-21.
+lives in the linked documents. Last updated 2026-11-30.
 
 ## Where the product is
 
@@ -53,7 +53,9 @@ lives in the linked documents. Last updated 2026-11-21.
   input gain, amp, mics, EQ, pedals, gate and output from the song file, with research's effects on top
   ([model-path.md](../reference/model-path.md); `scripts/model_preset.py` over `learn/product_path.py`). The ML
   session's blind real-song test decides whether it becomes the default. An optional delay reader (`--delay-reader`,
-  2026-11-13) is that test's third arm only.
+  2026-11-13) is that test's third arm only. Since 0.7.130 (2026-11-30) the model's input level falls back to a sealed
+  record when its training inputs are no longer on the machine; it reproduces the shipped answers and picks exactly
+  (9 of 9 stored runs each), so the path runs again after the 2026-11-23 cleanup.
 - **Predicting a preset from the song** is active research, not yet the product's default
   (step 0). Since 2026-10-14 the aim is to generate settings, not rank presets. Two routes are
   active: arm A (a search through a DI rebuilt from the separated guitar) and a direct model
