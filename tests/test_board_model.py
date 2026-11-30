@@ -168,11 +168,15 @@ def test_run_refuses_without_the_declaration_on_origin_board():
     entry = next(t for t in led["tests"] if t["test_id"] == B.LEDGER_ID)
     assert M.declared_refusal(entry) is None                     # this branch's ledger holds the reviewed declaration
     bad = json.loads(json.dumps(entry))
-    bad[B.KEY_MODEL]["entry"]["version"] = "xlst_mdxc"
+    bad[B.KEY_MODEL_AMEND]["entry"]["version"] = "xlst_mdxc"
     assert "'entry'" in M.declared_refusal(bad)
     bad = json.loads(json.dumps(entry))
-    bad[B.KEY_MODEL]["model_data"]["files"]["adopted"] = "other.json"
+    bad[B.KEY_MODEL_AMEND]["model_data"]["files"]["adopted"] = "other.json"
     assert "'model_data'" in M.declared_refusal(bad)
+    base_only = {k: v for k, v in entry.items() if k != B.KEY_MODEL_AMEND}   # the amendment not pushed yet
+    assert "phase_board_model's 'entry' is not this code's" in M.declared_refusal(base_only)
+    no_base = {k: v for k, v in entry.items() if k != B.KEY_MODEL}
+    assert "no phase_board_model" in M.declared_refusal(no_base)
 
 
 def test_the_data_root_must_be_the_one_the_stages_read(tmp_path):
@@ -185,10 +189,35 @@ def test_the_data_root_must_be_the_one_the_stages_read(tmp_path):
 
 def test_the_plans_model_data_check_takes_the_keys_in_any_order():
     seeds = (20261042, 20261043)
-    data = {k: "a" * 64 for k in ("adopted", "net_20261042", "net_20261043", "s_table", "stock_dis")}
+    data = {k: "a" * 64 for k in ("adopted", "hold_state", "input_lufs", "net_20261042", "net_20261043", "s_table",
+                                  "stock_dis")}
     assert M.data_refusal(data, seeds) is None                   # sorted keys: the order the real plan read them
     assert "is not" in M.data_refusal({k: v for k, v in data.items() if k != "s_table"}, seeds)
+    assert "is not" in M.data_refusal({k: v for k, v in data.items() if k != "hold_state"}, seeds)
     assert "no sha256" in M.data_refusal(dict(data, adopted="x"), seeds)
+
+
+def test_plan_refuses_an_input_level_record_other_than_the_declared_one():
+    assert M.input_lufs_refusal({"input_lufs": B.MODEL_INPUT_LUFS["sha256"]}) is None
+    assert "not the declared" in M.input_lufs_refusal({"input_lufs": "0" * 64})
+    assert "not the declared" in M.input_lufs_refusal({})
+
+
+def test_the_hold_files_are_every_file_named_and_every_file_in_its_folders(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "MODEL_HOLD", {"files": ["a/records.json"], "dirs": ["a/search"], "hash": "x"})
+    with pytest.raises(SystemExit, match="missing"):
+        M.hold_files(tmp_path)
+    (tmp_path / "a" / "search").mkdir(parents=True)
+    (tmp_path / "a" / "records.json").write_text("{}")
+    with pytest.raises(SystemExit, match="empty"):
+        M.hold_files(tmp_path)
+    (tmp_path / "a" / "search" / "x|ac20.json").write_text("1")
+    (tmp_path / "a" / "search" / "y|pr12.json").write_text("2")
+    got = M.hold_files(tmp_path)
+    assert sorted(got) == ["a/records.json", "a/search/x|ac20.json", "a/search/y|pr12.json"]
+    before = B.hold_state_sha(got)
+    (tmp_path / "a" / "search" / "y|pr12.json").write_text("3")
+    assert B.hold_state_sha(M.hold_files(tmp_path)) != before
 
 
 def test_the_first_two_are_one_built_and_one_real_song_then_the_rest():

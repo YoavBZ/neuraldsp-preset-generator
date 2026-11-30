@@ -1255,7 +1255,7 @@ def test_spec_effects_name_every_effect_a_research_spec_holds():
 def test_model_data_refusal_wants_every_file_and_no_change():
     seeds = (1, 2)
     keys = B.model_data_keys(seeds)
-    assert keys == ["adopted", "s_table", "stock_dis", "net_1", "net_2"]
+    assert keys == ["adopted", "input_lufs", "s_table", "stock_dis", "hold_state", "net_1", "net_2"]   # the amendment's
     plan = {k: hashlib.sha256(k.encode()).hexdigest() for k in keys}
     assert B.model_data_refusal(plan, dict(plan), seeds) is None
     assert "changed" in B.model_data_refusal(plan, dict(plan, net_2="0" * 64), seeds)
@@ -1317,7 +1317,37 @@ def test_the_t3_constants_equal_their_sources():
     script = (REPO / "scripts" / "model_preset.py").read_text()
     assert '"--part-from"' in script and '"--start"' in script and B.MODEL_PART_FROM == "the user"
     now = _ledger_entry()[B.KEY_NOW]["entry"]
-    assert now["commit"] == B.MODEL_MAIN_COMMIT and now["plugin_version"] == B.MODEL_PLUGIN_VERSION
+    # brd-now ran at the base declaration's main (0.7.129); the amendment moves brd-model to 0.7.130 (the note says why)
+    assert now["commit"] == B.MODEL_MAIN_COMMIT_V1 and now["plugin_version"] == B.MODEL_PLUGIN_VERSION_V1
+    assert "0.7.129" in B.MODEL_AMEND_NOTE and "brd-now" in B.MODEL_AMEND_NOTE
+
+
+def test_the_t3_amendment_is_in_the_ledger_matches_the_code_and_is_the_latest():
+    e = _ledger_entry()
+    d = e[B.KEY_MODEL_AMEND]
+    for k, v in B.model_amendment().items():
+        assert d[k] == v, k
+    assert B.KEY_MODEL_AMEND == "phase_board_model_amendment" and B.KEY_MODEL_AMEND not in B.MODEL_KEYS + B.KEYS
+    ks = list(e)
+    assert ks.index(B.KEY_MODEL_AMEND) > ks.index(B.KEY_MODEL)
+    assert B.latest_model_declaration(e) == (B.KEY_MODEL_AMEND, d)
+    assert B.latest_model_declaration({B.KEY_MODEL: {"x": 1}}) == (B.KEY_MODEL, {"x": 1})
+    assert B.latest_model_declaration({}) == (None, None)
+    assert e[B.KEY_MODEL]["entry"] == B.MODEL_RECIPE_V1                       # the base declaration stands as declared
+    assert d["entry"]["plugin_version"] == "0.7.130" and B.MODEL_MAIN_COMMIT in d["entry"]["script"]
+    diff = sorted(k for k in B.MODEL_RECIPE if B.MODEL_RECIPE[k] != B.MODEL_RECIPE_V1[k])
+    assert diff == ["plugin_version", "script"]                               # only the commit and the version move
+    assert B.MODEL_DATA == {**B.MODEL_DATA_V1, "input_lufs": "model-input-lufs.json"}
+    assert B.SHA.match(B.MODEL_INPUT_LUFS["sha256"]) and B.MODEL_INPUT_LUFS["lufs"] == -13.73368497202804
+    assert d["model_data"]["hold_state"]["key"] == B.MODEL_HOLD_KEY and "skipped" in d
+
+
+def test_the_hold_state_is_one_sha256_over_its_files_in_path_order():
+    a = {"x/b.json": "2" * 64, "x/a.json": "1" * 64}
+    assert B.hold_state_sha(a) == B.hold_state_sha(dict(reversed(list(a.items()))))
+    lines = "1" * 64 + "  x/a.json\n" + "2" * 64 + "  x/b.json\n"
+    assert B.hold_state_sha(a) == hashlib.sha256(lines.encode()).hexdigest()
+    assert B.hold_state_sha(dict(a, **{"x/a.json": "3" * 64})) != B.hold_state_sha(a)
 
 
 def test_a_real_songs_carrier_is_a_known_recipe_and_its_seen_by():

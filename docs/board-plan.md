@@ -524,6 +524,13 @@ model-path files and every module they import equal `origin/main` at plugin 0.7.
   record, each seed's best net, the S table and the stock-DI plan, each by sha256. Collect refuses if any changed
   between the first run and the last.
 - **The entry record:** scope all, a product candidate, rebuilds no DI.
+- **Amended 2026-11-30 (`phase_board_model_amendment`, the orchestrator's technical call):** the first run stopped
+  at its first song, because the model path's input level is computed from its training inputs and a cleanup had
+  removed them. #670 (plugin 0.7.130) gives that level a sealed record, used only when the inputs are absent. With it
+  the shipped answers and picks reproduce exactly (9 of 9 stored runs each). The entry now runs at that main commit;
+  the run plan also seals the record and the hold state the answers read. brd-now ran at 0.7.129, and the two versions
+  differ only in where the model path's level comes from, which brd-now's research route never reads. The first
+  run plan is kept aside; a fresh one is made.
 - **Known, stated:** the built half is the model's home ground. The adopted model (C3r-all) saw every built song's
   DI with that DI's own labels as the target, every built song's true preset is one of its training labels (on other
   units), and the built backings come from the lender sessions its pretraining used.

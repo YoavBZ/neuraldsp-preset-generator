@@ -14429,6 +14429,109 @@
     },
     "public": "titles and 12-hex tags only: each candidate's span and excerpt times live in excerpts.json (this sha256)",
     "made": "2026-11-30: learn.board_real excerpts --data-dir (the data root), msst-venv, from a detached worktree at 426da8fe; 7 X-LANCE separations (MPS), one a song; zero renders; no fallback used; every candidate inside its span; Song equals backing plus stem within 6e-8; recorded before the real scope page is built"
+   },
+   "phase_board_model_amendment": {
+    "declared": "2026-11-30, by the implementer on the orchestrator's technical call; zero renders. brd-model's first run (plan 13a47118, run --first 2) stopped at the first song's answers stage: the model path's input level is the median loudness of the adopted run's own training inputs, and the 2026-11-23 cleanup removed them. #670 (main d0f6f87b, 0.7.130) gives the level a sealed record, used only when the inputs are absent; with it the shipped answers and picks reproduce exactly (9 of 9 each). This amendment moves brd-model's entry to that main commit and freezes the record and the C3-cabS hold state in plan.json. The first plan's folder is moved aside (never deleted) and plan runs fresh.",
+    "call": "the orchestrator's technical call (2026-11-30): the fix reproduces the shipped behaviour exactly",
+    "gate": {
+     "board_entry": "brd-model (T3), unchanged",
+     "product_change": "none beyond #670 (the model path runs again where its training inputs are gone); D5 stays the user's",
+     "cheapest": "zero renders; the entry's run counts are unchanged",
+     "next": "a fresh plan, then the runs as declared",
+     "end_to_end": "unchanged"
+    },
+    "keys": {
+     "this": "phase_board_model_amendment",
+     "amends": "phase_board_model",
+     "read_from": "origin/board",
+     "rule": "the runner reads the latest declaration present (`latest_model_declaration`)"
+    },
+    "entry": {
+     "script": "scripts/model_preset.py, the shipped script, one run a live song, from a frozen detached worktree at the run commit; its model-path files and every module they import equal origin/main d0f6f87b49f79b6b207340d4ec165997c890960f",
+     "plugin_version": "0.7.130",
+     "files": [
+      "scripts/model_preset.py",
+      "learn/product_path.py"
+     ],
+     "built": {
+      "song": "entry_inputs' song",
+      "cls": "entry_inputs' class_answer (the class line a user gives)",
+      "window": [
+       "--start",
+       "0"
+      ],
+      "window_line": "chosen_by 'given' (the steadiness check is skipped)"
+     },
+     "real": {
+      "song": "entry_inputs' song, the user's file, its sha256 checked",
+      "cls": "brd-now's sealed research run's result.gain_class (brd-now's run/collect.json)",
+      "window": [
+       "--part",
+       "<span start>",
+       "<span end>",
+       "--part-from",
+       "the user"
+      ],
+      "window_line": "the script's own selector picks the window inside the span; the record keeps its chosen_by, start and candidates"
+     },
+     "version": "stem",
+     "delay_reader": false,
+     "effects": "the model path adds research's effects afterwards; research set none on any board song, so the runner stops (for the orchestrator) if a research spec holds an effect (`spec_effects`) or a model preset has a time effect on (`time_effects_on`); nothing is dropped silently",
+     "inputs": "entry_inputs only, plus brd-now's sealed research class; nothing under truth/, no carrier, no stem, no excerpt",
+     "one_run": "one run a song; a stopped run resumes with the same command; a song that fails twice stops, for the orchestrator; nothing is picked among runs",
+     "not_brd_model": "another separator version, the delay reader, a class other than research's, or a rerun under the same name",
+     "entry": {
+      "scope": "all",
+      "product_candidate": true,
+      "rebuilds_di": null
+     }
+    },
+    "model_data": {
+     "files": {
+      "adopted": "adopted-model.json",
+      "s_table": "ls/s-table.json",
+      "stock_dis": "a1/plan.json",
+      "input_lufs": "model-input-lufs.json"
+     },
+     "nets": "net_{seed}",
+     "hold_state": {
+      "key": "hold_state",
+      "files": [
+       "learn/trusted-data/pipeline-fix/c2/records.json",
+       "learn/song-settings/armB/menu-S.json"
+      ],
+      "dirs": [
+       "learn/trusted-data/pipeline-fix/goat/search-c2",
+       "learn/trusted-data/pipeline-fix/real/search-c2"
+      ],
+      "hash": "sha256 of the `shasum -a 256` lines (manifest_text) over the files, sorted by path"
+     },
+     "input_lufs": {
+      "file": "model-input-lufs.json",
+      "sha256": "0c528feac2b178860526575311834b0e3ae8130ea979e0a88728dc6483685b17",
+      "lufs": -13.73368497202804,
+      "run": "C3r-all-20261042 (rung b, 1787 own training inputs)",
+      "from": "74 stored model-path answers.json (the real-song exam and R1, before the cleanup), all equal",
+      "reproduced": "with it, 9 stored windows re-answer and 9 stored runs re-pick to every stored field exactly (7 R1 songs, 2 exam units)"
+     },
+     "rule": "plan.json holds each file's sha256, the hold state's and each seed's net's, and is hashed into phase_board_entry_brd-model; plan refuses an input-level record other than input_lufs' sha256; collect refuses if any changed between the first run and the last"
+    },
+    "changes": {
+     "main_commit": [
+      "621ebe6db8697fc07887d86e8dc6db14becdb8f9",
+      "d0f6f87b49f79b6b207340d4ec165997c890960f"
+     ],
+     "plugin_version": [
+      "0.7.129",
+      "0.7.130"
+     ],
+     "model_data_added": [
+      "input_lufs",
+      "hold_state"
+     ]
+    },
+    "note": "brd-now ran at plugin 0.7.129 (main 621ebe6d). 0.7.129 and 0.7.130 differ only in where the model path's input level comes from (its training inputs, else the sealed record that reproduces them exactly); brd-now's research route never reads it, so brd-now stands as sealed",
+    "skipped": "the adopted model's sha256 in the record's key (the reviewer's non-binding extra): the key is product_path's, so it needs a second product PR; adopted-model.json's sha256 is frozen in plan.json's model data already"
    }
   }
  ],

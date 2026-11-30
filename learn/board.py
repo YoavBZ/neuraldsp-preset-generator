@@ -147,7 +147,9 @@ ledger except by a seal commit.
 
 ## Names and keys
 - `MODEL = "brd-model"`, `READ_MODEL = "model-1"`, `MODEL_PAIR = (brd-model, brd-now)`, 2 letters.
-- Ledger (append-only, read from origin/board): `KEY_MODEL` phase_board_model (this declaration);
+- Ledger (append-only, read from origin/board): `KEY_MODEL` phase_board_model (this declaration), amended by
+  `KEY_MODEL_AMEND` phase_board_model_amendment (`model_amendment`: main d0f6f87b, 0.7.130, the input level's record
+  and the hold state in the model data; `latest_model_declaration` is what the runner checks);
   `KEY_ENTRY_MODEL` phase_board_entry_brd-model (presets_sha256, entry.json's `sha256`, `plan_sha256`: model/plan.json);
   `KEY_REAL_EXCERPTS` phase_board_real_excerpts (excerpts.json's `sha256`, before the real scope page is built);
   `KEY_SEAL_V2` phase_board_seal_v2 (`board_json_sha256`, `manifest_sha256`: `seal_key_of(2)`); `KEY_READ_MODEL`
@@ -161,7 +163,8 @@ ledger except by a seal commit.
         {"schema", "time", "commit": the run commit (40-hex), "main_commit": MODEL_MAIN_COMMIT, "plugin_version",
          "files": {path: sha256} (MODEL_FILES and every module they import, equal to main's),
          "model_data": {key: sha256} (keys `model_data_keys(pipeline_fix.SEEDS)`; files MODEL_DATA under
-                       `pipeline_fix.out_dir()`, each seed's best net as `product_path._adopted` finds it),
+                       `pipeline_fix.out_dir()`, each seed's best net as `product_path._adopted` finds it, and since
+                       `phase_board_model_amendment` the input level's record and the C3-cabS hold state, MODEL_HOLD),
          "songs": {tag: {"kind", "argv": [...], "cls", "cls_from": "class_answer" | "brd-now research run <id>",
                          "span", "song_sha256" (real), "spec_effects": [] (`spec_effects`; any one refuses)}}}
     model/<tag>/        one folder a song, one run: work/ (the stages' folder), model.xml (the preset), run.log,
@@ -1312,8 +1315,13 @@ MODEL_SCHEMAS = {"model_plan": "board-model-plan-1", "model_run": "board-model-r
                  "real_v2": "board-real-1"}
 
 # --- the entry (plan section 2, review amendments 4 and 5) ---
-MODEL_MAIN_COMMIT = "621ebe6db8697fc07887d86e8dc6db14becdb8f9"   # origin/main at plugin 0.7.129
-MODEL_PLUGIN_VERSION = "0.7.129"
+# The base declaration's values (phase_board_model, 2026-11-30) stay as declared (`model_declaration`); the amendment
+# (`phase_board_model_amendment`, `model_amendment`) moves the entry to main at 0.7.130, where the model's input level
+# has a sealed record (the training inputs were cleaned off the machine on 2026-11-23). The runner reads the latest.
+MODEL_MAIN_COMMIT_V1 = "621ebe6db8697fc07887d86e8dc6db14becdb8f9"   # origin/main at plugin 0.7.129
+MODEL_PLUGIN_VERSION_V1 = "0.7.129"
+MODEL_MAIN_COMMIT = "d0f6f87b49f79b6b207340d4ec165997c890960f"      # origin/main at plugin 0.7.130 (#670)
+MODEL_PLUGIN_VERSION = "0.7.130"
 MODEL_FILES = ("scripts/model_preset.py", "learn/product_path.py")   # the entry: never edited; they and every module
 #                                                                      they import equal MODEL_MAIN_COMMIT's at the run
 MODEL_VERSION = "stem"                 # the script's default --version (X-LANCE on the mono mix)
@@ -1321,29 +1329,35 @@ MODEL_BUILT_WINDOW = ("--start", "0")  # a built song's file is exactly 10 s: th
 MODEL_PART_FROM = "the user"           # amendment 4: a real song's span came from brd-now's prompt, as the exam's arm M
 MODEL_CLASS_FROM = {"built": "entry_inputs' class_answer (the class line a user gives)",
                     "real": "brd-now's sealed research run's result.gain_class (brd-now's run/collect.json)"}
-MODEL_RECIPE = {
-    "script": "scripts/model_preset.py, the shipped script, one run a live song, from a frozen detached worktree at the "
-              "run commit; its model-path files and every module they import equal origin/main " + MODEL_MAIN_COMMIT,
-    "plugin_version": MODEL_PLUGIN_VERSION,
-    "files": list(MODEL_FILES),
-    "built": {"song": "entry_inputs' song", "cls": MODEL_CLASS_FROM["built"], "window": list(MODEL_BUILT_WINDOW),
-              "window_line": "chosen_by 'given' (the steadiness check is skipped)"},
-    "real": {"song": "entry_inputs' song, the user's file, its sha256 checked", "cls": MODEL_CLASS_FROM["real"],
-             "window": ["--part", "<span start>", "<span end>", "--part-from", MODEL_PART_FROM],
-             "window_line": "the script's own selector picks the window inside the span; the record keeps its "
-                            "chosen_by, start and candidates"},
-    "version": MODEL_VERSION, "delay_reader": False,
-    "effects": "the model path adds research's effects afterwards; research set none on any board song, so the runner "
-               "stops (for the orchestrator) if a research spec holds an effect (`spec_effects`) or a model preset has "
-               "a time effect on (`time_effects_on`); nothing is dropped silently",
-    "inputs": "entry_inputs only, plus brd-now's sealed research class; nothing under truth/, no carrier, no stem, no "
-              "excerpt",
-    "one_run": "one run a song; a stopped run resumes with the same command; a song that fails twice stops, for the "
-               "orchestrator; nothing is picked among runs",
-    "not_brd_model": "another separator version, the delay reader, a class other than research's, or a rerun under the "
-                     "same name",
-    "entry": {"scope": "all", "product_candidate": True, "rebuilds_di": None},
-}
+def model_recipe(main_commit, plugin_version):
+    """(Pure.) brd-model's recipe at one main commit and plugin version (the declaration and its amendment)."""
+    return {
+        "script": "scripts/model_preset.py, the shipped script, one run a live song, from a frozen detached worktree at "
+                  "the run commit; its model-path files and every module they import equal origin/main " + main_commit,
+        "plugin_version": plugin_version,
+        "files": list(MODEL_FILES),
+        "built": {"song": "entry_inputs' song", "cls": MODEL_CLASS_FROM["built"], "window": list(MODEL_BUILT_WINDOW),
+                  "window_line": "chosen_by 'given' (the steadiness check is skipped)"},
+        "real": {"song": "entry_inputs' song, the user's file, its sha256 checked", "cls": MODEL_CLASS_FROM["real"],
+                 "window": ["--part", "<span start>", "<span end>", "--part-from", MODEL_PART_FROM],
+                 "window_line": "the script's own selector picks the window inside the span; the record keeps its "
+                                "chosen_by, start and candidates"},
+        "version": MODEL_VERSION, "delay_reader": False,
+        "effects": "the model path adds research's effects afterwards; research set none on any board song, so the "
+                   "runner stops (for the orchestrator) if a research spec holds an effect (`spec_effects`) or a model "
+                   "preset has a time effect on (`time_effects_on`); nothing is dropped silently",
+        "inputs": "entry_inputs only, plus brd-now's sealed research class; nothing under truth/, no carrier, no stem, "
+                  "no excerpt",
+        "one_run": "one run a song; a stopped run resumes with the same command; a song that fails twice stops, for the "
+                   "orchestrator; nothing is picked among runs",
+        "not_brd_model": "another separator version, the delay reader, a class other than research's, or a rerun under "
+                         "the same name",
+        "entry": {"scope": "all", "product_candidate": True, "rebuilds_di": None},
+    }
+
+
+MODEL_RECIPE_V1 = model_recipe(MODEL_MAIN_COMMIT_V1, MODEL_PLUGIN_VERSION_V1)   # phase_board_model's
+MODEL_RECIPE = model_recipe(MODEL_MAIN_COMMIT, MODEL_PLUGIN_VERSION)            # the amendment's: the runner's
 SPEC_EFFECT_MODULES = ("reverb", "delay", "tremolo")     # with the doubler and the amp's own spring reverb (`spec_effects`)
 
 
@@ -1362,13 +1376,33 @@ def spec_effects(spec):
 
 # The model's data, sealed with the entry (amendment 5): plan.json holds each file's sha256 (names relative to the
 # pipeline-fix data folder, `pipeline_fix.out_dir()`); collect refuses if any changed between the first run and the last.
-MODEL_DATA = {"adopted": "adopted-model.json", "s_table": "ls/s-table.json", "stock_dis": "a1/plan.json"}
+MODEL_DATA_V1 = {"adopted": "adopted-model.json", "s_table": "ls/s-table.json", "stock_dis": "a1/plan.json"}
+# The amendment adds the input level's sealed record (`product_path.INPUT_LUFS`), the one #670 wrote, by its sha256.
+MODEL_DATA = {**MODEL_DATA_V1, "input_lufs": "model-input-lufs.json"}
+MODEL_INPUT_LUFS = {"file": "model-input-lufs.json",
+                    "sha256": "0c528feac2b178860526575311834b0e3ae8130ea979e0a88728dc6483685b17",
+                    "lufs": -13.73368497202804, "run": "C3r-all-20261042 (rung b, 1787 own training inputs)",
+                    "from": "74 stored model-path answers.json (the real-song exam and R1, before the cleanup), all equal",
+                    "reproduced": "with it, 9 stored windows re-answer and 9 stored runs re-pick to every stored field "
+                                  "exactly (7 R1 songs, 2 exam units)"}
 MODEL_NET = "net_{seed}"               # each seed's best net: runs/<base>-<seed>.json's models.best (`product_path._adopted`)
+# The C3-cabS hold's state (the amendment): what `full_controls_c3.hold_for` reads in the answers and pick stages (the
+# trace of 2026-11-30), one sha256 over every file below (paths relative to the data root; each folder's files, all).
+MODEL_HOLD_KEY = "hold_state"
+MODEL_HOLD = {"files": ["learn/trusted-data/pipeline-fix/c2/records.json", "learn/song-settings/armB/menu-S.json"],
+              "dirs": ["learn/trusted-data/pipeline-fix/goat/search-c2", "learn/trusted-data/pipeline-fix/real/search-c2"],
+              "hash": "sha256 of the `shasum -a 256` lines (manifest_text) over the files, sorted by path"}
 
 
 def model_data_keys(seeds):
-    """(Pure.) plan.json's model_data keys: the three files and one best net a seed (`pipeline_fix.SEEDS`)."""
-    return sorted(MODEL_DATA) + [MODEL_NET.format(seed=s) for s in seeds]
+    """(Pure.) plan.json's model_data keys (the amendment's): the files, the hold state and one best net a seed
+    (`pipeline_fix.SEEDS`)."""
+    return sorted(MODEL_DATA) + [MODEL_HOLD_KEY] + [MODEL_NET.format(seed=s) for s in seeds]
+
+
+def hold_state_sha(shas):
+    """(Pure.) The hold state's one sha256 from {relative path: sha256} (MODEL_HOLD's rule)."""
+    return hashlib.sha256(manifest_text(shas).encode()).hexdigest()
 
 
 def model_data_refusal(planned, now, seeds):
@@ -1764,7 +1798,7 @@ def model_declaration():
     d = {"keys": {"this": KEY_MODEL, "declared_for_later": list(MODEL_KEYS[1:]), "read_from": BOARD_REF},
          "names": {"entry": MODEL, "read": READ_MODEL, "pair": list(MODEL_PAIR), "letters": MODEL_LETTERS,
                    "board_version": MODEL_BOARD_VERSION, "no_real": NO_REAL, "carriers": list(REAL_CARRIERS)},
-         "entry": MODEL_RECIPE, "model_data": {"files": MODEL_DATA, "nets": MODEL_NET,
+         "entry": MODEL_RECIPE_V1, "model_data": {"files": MODEL_DATA_V1, "nets": MODEL_NET,
                                                "rule": "plan.json holds each file's sha256 and is hashed into "
                                                        f"{KEY_ENTRY_MODEL}; collect refuses if any changed between "
                                                        "the first run and the last"},
@@ -1791,6 +1825,43 @@ def model_declaration():
          "moises": MOISES_RULE, "carrier": CARRIER_RULE, "confounds": list(REAL_CONFOUNDS),
          "counts": MODEL_COUNTS, "schemas": MODEL_SCHEMAS}
     return json.loads(json.dumps(d))
+
+
+KEY_MODEL_AMEND = KEY_MODEL + "_amendment"   # the latest declaration of brd-model's entry (2026-11-30, after #670)
+MODEL_DECLARATIONS = (KEY_MODEL, KEY_MODEL_AMEND)   # in order: the latest present one holds the entry and its data
+MODEL_AMEND_NOTE = (
+    "brd-now ran at plugin 0.7.129 (main 621ebe6d). 0.7.129 and 0.7.130 differ only in where the model path's input "
+    "level comes from (its training inputs, else the sealed record that reproduces them exactly); brd-now's research "
+    "route never reads it, so brd-now stands as sealed")
+MODEL_AMEND_SKIPPED = (
+    "the adopted model's sha256 in the record's key (the reviewer's non-binding extra): the key is product_path's, so it "
+    "needs a second product PR; adopted-model.json's sha256 is frozen in plan.json's model data already")
+
+
+def model_amendment():
+    """`phase_board_model_amendment`'s code-built part (the ledger holds it; a test holds them equal): the entry at main
+    d0f6f87b (0.7.130), the input level's record in the model data, the C3-cabS hold state frozen in plan.json."""
+    d = {"keys": {"this": KEY_MODEL_AMEND, "amends": KEY_MODEL, "read_from": BOARD_REF,
+                  "rule": "the runner reads the latest declaration present (`latest_model_declaration`)"},
+         "entry": MODEL_RECIPE,
+         "model_data": {"files": MODEL_DATA, "nets": MODEL_NET, "hold_state": {"key": MODEL_HOLD_KEY, **MODEL_HOLD},
+                        "input_lufs": MODEL_INPUT_LUFS,
+                        "rule": "plan.json holds each file's sha256, the hold state's and each seed's net's, and is "
+                                f"hashed into {KEY_ENTRY_MODEL}; plan refuses an input-level record other than "
+                                "input_lufs' sha256; collect refuses if any changed between the first run and the last"},
+         "changes": {"main_commit": [MODEL_MAIN_COMMIT_V1, MODEL_MAIN_COMMIT],
+                     "plugin_version": [MODEL_PLUGIN_VERSION_V1, MODEL_PLUGIN_VERSION],
+                     "model_data_added": ["input_lufs", MODEL_HOLD_KEY]},
+         "note": MODEL_AMEND_NOTE, "skipped": MODEL_AMEND_SKIPPED}
+    return json.loads(json.dumps(d))
+
+
+def latest_model_declaration(entry):
+    """(Pure.) The latest brd-model declaration in a ledger `board` entry: (key, record), or (None, None)."""
+    for k in reversed(MODEL_DECLARATIONS):
+        if isinstance((entry or {}).get(k), dict):
+            return k, entry[k]
+    return None, None
 
 
 # --- leaks and the reads log ---------------------------------------------------------------------------------------------

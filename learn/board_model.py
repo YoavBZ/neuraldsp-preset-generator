@@ -20,7 +20,9 @@ plan; ledger `board` `phase_board_model`, its interface in `learn/board.py`'s do
   afterwards, and research set none), and a brd-now preset with a time effect on.
 - **The model's data** (amendment 5): plan.json holds the sha256 of `adopted-model.json`, each seed's best net,
   `ls/s-table.json` and `a1/plan.json`; every run records them at its start and its end, and `collect` refuses if any
-  changed (`B.model_data_refusal`).
+  changed (`B.model_data_refusal`). Since `phase_board_model_amendment` (main d0f6f87b, 0.7.130) also the input
+  level's sealed record `model-input-lufs.json` (plan refuses any but the declared sha256) and the C3-cabS hold
+  state (`B.MODEL_HOLD`, one sha256, `hold_files`). The runner reads the latest declaration present.
 - **One run a song.** A song's folder is model/<tag>/ (work/, model.xml, attempts.json, run.json written last on
   success). A failed attempt is resumed once with the same command (the script's own rule: a stage whose output exists
   is not run again); a song that fails twice stops the runner, for the orchestrator. Nothing is picked among runs.
@@ -280,15 +282,16 @@ def files_refusal(here, main):
 
 
 def declared_refusal(entry):
-    """(Pure.) Why brd-model may not run: origin/board's `board` entry must hold `phase_board_model` with this code's
-    recipe and model-data rule (the declaration reviewed before any run)."""
-    rec = (entry or {}).get(B.KEY_MODEL)
-    if not isinstance(rec, dict):
+    """(Pure.) Why brd-model may not run: origin/board's `board` entry must hold `phase_board_model`, and its latest
+    brd-model declaration (`B.latest_model_declaration`: the amendment once pushed) must hold this code's recipe and
+    model-data rule (`B.model_amendment`), the declaration reviewed before any run."""
+    if not isinstance((entry or {}).get(B.KEY_MODEL), dict):
         return f"{B.BOARD_REF}'s {B.LEDGER_ID} entry has no {B.KEY_MODEL}: the declaration is not pushed"
-    d = B.model_declaration()
+    key, rec = B.latest_model_declaration(entry)
+    d = B.model_amendment()
     for k in ("entry", "model_data"):
         if B.canon(rec.get(k)) != B.canon(d[k]):
-            return f"{B.KEY_MODEL}'s {k!r} is not this code's"
+            return f"{key}'s {k!r} is not this code's ({B.KEY_MODEL_AMEND}, the latest declared)"
     return None
 
 
@@ -296,6 +299,14 @@ def data_refusal(data, seeds):
     """(Pure.) Why the model's data read now can't be plan.json's, or None: the declared keys (any order), each a
     sha256 (`B.model_data_refusal` of the data against itself)."""
     return B.model_data_refusal(data, data, [str(s) for s in seeds])
+
+
+def input_lufs_refusal(data):
+    """(Pure.) Why the input level's record read now is not the one the amendment declares (`B.MODEL_INPUT_LUFS`)."""
+    got, want = data.get("input_lufs"), B.MODEL_INPUT_LUFS["sha256"]
+    if got != want:
+        return f"{B.MODEL_INPUT_LUFS['file']}'s sha256 {str(got)[:12]} is not the declared {want[:12]}"
+    return None
 
 
 def first_two(plan):
@@ -488,6 +499,25 @@ def model_data_now():
     for sd in P.SEEDS:
         rec = json.loads((d / "runs" / f"{a['model']['base']}-{sd}.json").read_text())
         out[B.MODEL_NET.format(seed=sd)] = B.file_sha(d / "runs" / rec["models"]["best"])
+    out[B.MODEL_HOLD_KEY] = B.hold_state_sha(hold_files(P.DATA))
+    return out
+
+
+def hold_files(data):
+    """{path relative to the data root: sha256} of the C3-cabS hold's state (`B.MODEL_HOLD`: its files, and every file
+    in its folders). A missing file or folder refuses."""
+    root = pathlib.Path(data)
+    out = {}
+    for rel in B.MODEL_HOLD["files"]:
+        if not (root / rel).is_file():
+            raise SystemExit(f"the hold state's {rel} is missing")
+        out[rel] = B.file_sha(root / rel)
+    for rel in B.MODEL_HOLD["dirs"]:
+        d = root / rel
+        files = sorted(f for f in d.iterdir() if f.is_file()) if d.is_dir() else []
+        if not files:
+            raise SystemExit(f"the hold state's {rel}/ is missing or empty")
+        out.update({f.relative_to(root).as_posix(): B.file_sha(f) for f in files})
     return out
 
 
@@ -589,7 +619,7 @@ def cmd_plan(args):
         songs[t] = plan_song(inp, now_research(collect, t), raw.get(t), py, script, work_dir(t, broot),
                              xml_path(t, broot))
     data = model_data_now()
-    why = data_refusal(data, P.SEEDS)
+    why = data_refusal(data, P.SEEDS) or input_lufs_refusal(data)
     if why:
         raise SystemExit(why)
     version = json.loads((PLUGIN_ROOT / VERSION_FILE).read_text())["version"]
