@@ -14885,6 +14885,384 @@
      "note": "12 a run inside the model path (3 amps x 2 stock DIs, primed); no board clip yet"
     },
     "separations": 22
+   },
+   "phase_board_day1_outcome": {
+    "code": "BRD-heard",
+    "read_sha256": "5b9e1e330ccd20d3bd7f8468adcb2878387aea1e9472d6592ef4fb2311521253",
+    "key_sha256": "1dda04246d8e0e99b1b1ac34db7f1cfbab42ebfeda6855867760514fd367094e",
+    "answers_sha256": "853f13864483b541ca88e1700d637df0deebd43382de372fcc91db2cc07472e3",
+    "build": "d70dddc17ed3",
+    "first": "brd-ceil",
+    "second": "brd-now",
+    "then": "T3 (brd-model) and T4 (brd-search) run against brd-now",
+    "best": "brd-now",
+    "answered": 12,
+    "cant_judge": 0,
+    "unanswered": 0,
+    "min_read": 11,
+    "first_hearings": 12,
+    "device": "earbuds",
+    "device_tapped": "speakers",
+    "device_note": "the user's correction in chat, 2026-11-30: heard on good earbuds; the page stored 'speakers', likely a mis-tap; a beside field only, so the code and rows are unchanged",
+    "read_as_read_sha256": "b86c91422d243a79d2749d8cbc98342cb1eb1356e96c8bd60f480e9e8d098679",
+    "loader": "files",
+    "repeats": [
+     {
+      "card": 5,
+      "of": 1,
+      "prefs": [
+       0.5,
+       0.5
+      ],
+      "same": true
+     },
+     {
+      "card": 10,
+      "of": 3,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     }
+    ],
+    "report": {
+     "share": 0.9583333333333334,
+     "lo90": 0.8835000000000001,
+     "hi90": 1.0331666666666666,
+     "closeness_gap": 1.5833333333333333,
+     "j0_mean": -1.1625320639506864
+    },
+    "rows": {
+     "all": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 12,
+      "same_letter": 0,
+      "share": 0.9583333333333334,
+      "lo90": 0.8835000000000001,
+      "hi90": 1.0331666666666666,
+      "clusters": 12,
+      "above": 11,
+      "ties": 1,
+      "below": 0,
+      "untied": 11,
+      "sign_p_above": 0.00048828125,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 2.8300281340978953e-07,
+      "j0_mean": -1.1625320639506864,
+      "j0_lo90": -1.3530044876802407,
+      "j0_hi90": -0.9720596402211322,
+      "j0_first_closer": 12,
+      "j0_agrees_untied": 11,
+      "closeness_gap": 1.5833333333333333,
+      "closeness_lo90": 1.0668403908878825,
+      "closeness_hi90": 2.099826275778784,
+      "closeness_rated": 12,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 12,
+        "untied": 11,
+        "agree": 11,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "built": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 12,
+      "same_letter": 0,
+      "share": 0.9583333333333334,
+      "lo90": 0.8835000000000001,
+      "hi90": 1.0331666666666666,
+      "clusters": 12,
+      "above": 11,
+      "ties": 1,
+      "below": 0,
+      "untied": 11,
+      "sign_p_above": 0.00048828125,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 2.8300281340978953e-07,
+      "j0_mean": -1.1625320639506864,
+      "j0_lo90": -1.3530044876802407,
+      "j0_hi90": -0.9720596402211322,
+      "j0_first_closer": 12,
+      "j0_agrees_untied": 11,
+      "closeness_gap": 1.5833333333333333,
+      "closeness_lo90": 1.0668403908878825,
+      "closeness_hi90": 2.099826275778784,
+      "closeness_rated": 12,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 12,
+        "untied": 11,
+        "agree": 11,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "clean": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 6,
+      "same_letter": 0,
+      "share": 1.0,
+      "lo90": 1.0,
+      "hi90": 1.0,
+      "clusters": 6,
+      "above": 6,
+      "ties": 0,
+      "below": 0,
+      "untied": 6,
+      "sign_p_above": 0.015625,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 0.0,
+      "j0_mean": -1.2257931649858285,
+      "j0_lo90": -1.566330571322748,
+      "j0_hi90": -0.8852557586489089,
+      "j0_first_closer": 6,
+      "j0_agrees_untied": 6,
+      "closeness_gap": 1.8333333333333333,
+      "closeness_lo90": 1.2140872639518276,
+      "closeness_hi90": 2.452579402714839,
+      "closeness_rated": 6,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 6,
+        "untied": 6,
+        "agree": 6,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "crunch": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 6,
+      "same_letter": 0,
+      "share": 0.9166666666666666,
+      "lo90": 0.74875,
+      "hi90": 1.0845833333333332,
+      "clusters": 6,
+      "above": 5,
+      "ties": 1,
+      "below": 0,
+      "untied": 5,
+      "sign_p_above": 0.03125,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 0.004104715980053316,
+      "j0_mean": -1.0992709629155442,
+      "j0_lo90": -1.3793943937557294,
+      "j0_hi90": -0.819147532075359,
+      "j0_first_closer": 6,
+      "j0_agrees_untied": 5,
+      "closeness_gap": 1.3333333333333333,
+      "closeness_lo90": 0.3370906699001489,
+      "closeness_hi90": 2.3295759967665175,
+      "closeness_rated": 6,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 6,
+        "untied": 5,
+        "agree": 5,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "half_A": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 12,
+      "same_letter": 0,
+      "share": 0.9583333333333334,
+      "lo90": 0.8835000000000001,
+      "hi90": 1.0331666666666666,
+      "clusters": 12,
+      "above": 11,
+      "ties": 1,
+      "below": 0,
+      "untied": 11,
+      "sign_p_above": 0.00048828125,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 2.8300281340978953e-07,
+      "j0_mean": -1.1656246267998598,
+      "j0_lo90": -1.392566755704313,
+      "j0_hi90": -0.9386824978954065,
+      "j0_first_closer": 12,
+      "j0_agrees_untied": 11,
+      "closeness_gap": 1.5833333333333333,
+      "closeness_lo90": 1.0668403908878825,
+      "closeness_hi90": 2.099826275778784,
+      "closeness_rated": 12,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 12,
+        "untied": 11,
+        "agree": 11,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "half_B": {
+      "pair": "brd-ceil over brd-now",
+      "cards": 12,
+      "same_letter": 0,
+      "share": 0.9583333333333334,
+      "lo90": 0.8835000000000001,
+      "hi90": 1.0331666666666666,
+      "clusters": 12,
+      "above": 11,
+      "ties": 1,
+      "below": 0,
+      "untied": 11,
+      "sign_p_above": 0.00048828125,
+      "sign_p_below": 1.0,
+      "reading": "heard above",
+      "firmly": "above",
+      "p_two_sided": 2.8300281340978953e-07,
+      "j0_mean": -1.1625320639506864,
+      "j0_lo90": -1.3530044876802407,
+      "j0_hi90": -0.9720596402211322,
+      "j0_first_closer": 12,
+      "j0_agrees_untied": 11,
+      "closeness_gap": 1.5833333333333333,
+      "closeness_lo90": 1.0668403908878825,
+      "closeness_hi90": 2.099826275778784,
+      "closeness_rated": 12,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 12,
+        "untied": 11,
+        "agree": 11,
+        "agreement": 1.0
+       }
+      },
+      "clustered_by": "song"
+     },
+     "by_lender_session": {
+      "cambridge": {
+       "pair": "brd-ceil over brd-now",
+       "cards": 4,
+       "same_letter": 0,
+       "share": 1.0,
+       "lo90": 1.0,
+       "hi90": 1.0,
+       "clusters": 4,
+       "above": 4,
+       "ties": 0,
+       "below": 0,
+       "untied": 4,
+       "sign_p_above": 0.0625,
+       "sign_p_below": 1.0,
+       "reading": "heard above",
+       "firmly": null,
+       "p_two_sided": 0.0,
+       "j0_mean": -1.237542137913671,
+       "j0_lo90": -1.678855549408066,
+       "j0_hi90": -0.7962287264192762,
+       "j0_first_closer": 4,
+       "j0_agrees_untied": 4,
+       "closeness_gap": 2.0,
+       "closeness_lo90": 1.0393917725385302,
+       "closeness_hi90": 2.96060822746147,
+       "closeness_rated": 4,
+       "gap_agreement": {
+        "0.15 and over": {
+         "cards": 4,
+         "untied": 4,
+         "agree": 4,
+         "agreement": 1.0
+        }
+       },
+       "clustered_by": "song"
+      },
+      "set5": {
+       "pair": "brd-ceil over brd-now",
+       "cards": 3,
+       "same_letter": 0,
+       "share": 1.0,
+       "lo90": 1.0,
+       "hi90": 1.0,
+       "clusters": 3,
+       "above": 3,
+       "ties": 0,
+       "below": 0,
+       "untied": 3,
+       "sign_p_above": 0.125,
+       "sign_p_below": 1.0,
+       "reading": "heard above",
+       "firmly": null,
+       "p_two_sided": 0.0,
+       "j0_mean": -1.2325166837837216,
+       "j0_lo90": -2.021952275998906,
+       "j0_hi90": -0.44308109156853726,
+       "j0_first_closer": 3,
+       "j0_agrees_untied": 3,
+       "closeness_gap": 1.6666666666666667,
+       "closeness_lo90": 0.6933333333333334,
+       "closeness_hi90": 2.64,
+       "closeness_rated": 3,
+       "gap_agreement": {
+        "0.15 and over": {
+         "cards": 3,
+         "untied": 3,
+         "agree": 3,
+         "agreement": 1.0
+        }
+       },
+       "clustered_by": "song"
+      },
+      "sets-1-2": {
+       "pair": "brd-ceil over brd-now",
+       "cards": 5,
+       "same_letter": 0,
+       "share": 0.9,
+       "lo90": 0.6868,
+       "hi90": 1.1132,
+       "clusters": 5,
+       "above": 4,
+       "ties": 1,
+       "below": 0,
+       "untied": 4,
+       "sign_p_above": 0.0625,
+       "sign_p_below": 1.0,
+       "reading": "heard above",
+       "firmly": null,
+       "p_two_sided": 0.016130089900092535,
+       "j0_mean": -1.0605332328804775,
+       "j0_lo90": -1.4091562152996513,
+       "j0_hi90": -0.7119102504613037,
+       "j0_first_closer": 5,
+       "j0_agrees_untied": 4,
+       "closeness_gap": 1.2,
+       "closeness_lo90": -0.04315894398101827,
+       "closeness_hi90": 2.443158943981018,
+       "closeness_rated": 5,
+       "gap_agreement": {
+        "0.15 and over": {
+         "cards": 5,
+         "untied": 4,
+         "agree": 4,
+         "agreement": 1.0
+        }
+       },
+       "clustered_by": "song"
+      }
+     }
+    },
+    "made": "2026-11-30: learn.board_page read --read day1 (the listener's export of answers/d70dddc17ed3, 14 of 14 cards, on speakers) then outcome, from a detached worktree at f6960090; zero renders",
+    "note": "brd-ceil is a ceiling, never a product candidate: brd-now stays the current best. The score (J0) rows are beside, never deciding; half A is in-sample for brd-ceil (its search heard it)"
    }
   }
  ],
