@@ -20,6 +20,9 @@ becomes the default.
   venv and the main `.venv`). Elsewhere the script refuses, and the research path is the answer.
   - From the installed plugin, set `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no
     `.venv`); the other two are found under `~/ndsp-presets/tools`.
+  - The model's input level comes from its training inputs when they are on the machine, else from the sealed record
+    `model-input-lufs.json` beside the adopted model (written once with `learn.product_path record-input-lufs` from
+    stored answers that computed it; since 0.7.130). With neither, the script stops at the answers step and says so.
 
 ## The steps
 

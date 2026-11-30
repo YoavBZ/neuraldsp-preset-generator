@@ -193,3 +193,75 @@ def test_a_channel_version_still_separates_its_channel(tmp_path, monkeypatch, wh
     L, R = _window(x, w, np)
     assert "separator" not in w and np.allclose(z["sep_mix"], L, atol=1e-6) and np.allclose(z["stem"], 0.5 * L, atol=1e-6)
     assert np.allclose(z["mix"], (L + R) / 2, atol=1e-6)
+
+
+# --- the model's input level: computed from the training inputs, else the sealed record ---------------------------------
+
+KINDS = {"a": "tgtl-cc", "b": "mixb-cc"}
+RUN = {"seed": 11, "rung": "b", "train_ids": [5, 3, 4, 3_000_001]}       # made up; the last is a real row (not own)
+
+
+def _key():
+    return PP.input_lufs_key("made-up-base", RUN, 3_000_000, KINDS)
+
+
+def _record(**kw):
+    return {"schema": PP.INPUT_LUFS_SCHEMA, **_key(), "lufs": -13.5, **kw}
+
+
+def test_the_level_key_names_the_run_and_its_own_inputs():
+    k = _key()
+    assert k["base"] == "made-up-base" and k["seed"] == 11 and k["rung"] == "b" and k["kind"] == "mixb-cc"
+    assert k["own_ids"] == 3 and k["own_ids_sha256"] == PP.own_ids_sha([3, 4, 5])        # order-free, real rows out
+    assert PP.input_lufs_key("made-up-base", {**RUN, "train_ids": [5, 3]}, 3_000_000, KINDS) != k
+
+
+def test_with_the_inputs_present_the_level_is_computed_and_checked_against_the_record():
+    assert PP.resolve_input_lufs(_key(), True, None, lambda: -13.5) == (-13.5, "computed from the training inputs")
+    assert PP.resolve_input_lufs(_key(), True, _record(), lambda: -13.5)[0] == -13.5
+    with pytest.raises(SystemExit, match="not model-input-lufs.json's"):
+        PP.resolve_input_lufs(_key(), True, _record(lufs=-13.6), lambda: -13.5)
+
+
+def test_with_the_inputs_gone_the_record_gives_the_same_level_or_refuses():
+    v, where = PP.resolve_input_lufs(_key(), False, _record(), lambda: pytest.fail("the inputs are not read"))
+    assert v == -13.5 and "model-input-lufs.json" in where
+    with pytest.raises(SystemExit, match="not on this machine"):
+        PP.resolve_input_lufs(_key(), False, None, lambda: 0.0)
+    for bad in (_record(seed=12), _record(own_ids_sha256="0" * 64), _record(rung="a"), _record(schema="x"),
+                _record(lufs=float("nan")), _record(lufs="-13.5")):
+        with pytest.raises(SystemExit):
+            PP.resolve_input_lufs(_key(), False, bad, lambda: 0.0)
+
+
+def test_the_record_is_written_only_from_agreeing_stored_answers():
+    ans = {"/made/up/a.json": ("1" * 64, -13.73368497202804), "/made/up/b.json": ("2" * 64, -13.73368497202804)}
+    d = PP.input_lufs_doc(_key(), ans, note="made up")
+    assert d["lufs"] == -13.73368497202804 and len(d["sources"]) == 2 and not d["inputs_present"]
+    assert PP.input_lufs_refusal(d, _key()) is None
+    assert json.loads(json.dumps(d))["lufs"] == -13.73368497202804                     # the float round-trips exactly
+    with pytest.raises(SystemExit, match="disagree"):
+        PP.input_lufs_doc(_key(), {**ans, "/made/up/c.json": ("3" * 64, -13.7)})
+    with pytest.raises(SystemExit, match="no stored"):
+        PP.input_lufs_doc(_key(), {})
+    with pytest.raises(SystemExit, match="training inputs give"):
+        PP.input_lufs_doc(_key(), ans, present_value=-13.0)
+    assert PP.input_lufs_doc(_key(), ans, present_value=-13.73368497202804)["inputs_present"]
+
+
+def test_model_input_level_reads_the_record_when_an_input_is_gone(tmp_path, monkeypatch):
+    from learn import pipeline_fix as P
+
+    monkeypatch.setattr(P, "out_dir", lambda root=None: tmp_path)
+    monkeypatch.setattr(P, "input_path", lambda root, i, kind: tmp_path / "inputs" / f"{i}-{kind}.npz")
+    monkeypatch.setattr(P, "model_input_lufs", lambda rec: pytest.fail("the inputs are not read"))
+    key = PP.input_lufs_key("made-up-base", RUN, P.REAL_ROW0, P.RUNG_KINDS)
+    with pytest.raises(SystemExit, match="not on this machine"):
+        PP.model_input_level("made-up-base", RUN)
+    (tmp_path / PP.INPUT_LUFS).write_text(json.dumps({"schema": PP.INPUT_LUFS_SCHEMA, **key, "lufs": -13.5}))
+    assert PP.model_input_level("made-up-base", RUN)[0] == -13.5
+    (tmp_path / "inputs").mkdir()
+    for i in (3, 4, 5):
+        (tmp_path / "inputs" / f"{i}-mixb-cc.npz").write_bytes(b"")
+    monkeypatch.setattr(P, "model_input_lufs", lambda rec: -13.5)
+    assert PP.model_input_level("made-up-base", RUN) == (-13.5, "computed from the training inputs")
