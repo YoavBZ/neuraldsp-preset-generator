@@ -15379,6 +15379,386 @@
     "page_sha256": "5af74cdfbc0632023e78cb4256a722011c485eddb57ef2a3f77b0075daa804ea",
     "board": "version 2 (phase_board_seal_v2)",
     "made": "2026-11-30: learn.board_page page --read model-1 --first brd-model --second brd-now, from a detached worktree at 9644f420 (after phase_board_seal_v2 and day one's BRD-heard, phase_board_day1_outcome); zero renders: the clips brd-model's and brd-now's renders wrote (the 5 real songs' 20 renders tonight); every clip within 0.5 LU of its Song after levelling; recorded before publishing"
+   },
+   "phase_board_read_model-1_outcome": {
+    "code": "BRDM-above",
+    "read_sha256": "8b9eb7f213d8b10a673b941f004272279652e92fe000011909e23228cf7970dd",
+    "best_after": "brd-model",
+    "then": "brd-model becomes the current best; D5 goes to the user with the built and real rows apart and the D5 note; T4 (brd-search) runs against brd-model",
+    "state": {
+     "read": true,
+     "reading": "heard above",
+     "real": "no real songs"
+    },
+    "answered": 17,
+    "first_hearings": 17,
+    "min_read": 15,
+    "cant_judge_first_hearings": 5,
+    "cant_judge_cards": [
+     1,
+     6,
+     9,
+     13,
+     14,
+     19
+    ],
+    "unanswered": 0,
+    "rows": {
+     "all": {
+      "cards": 12,
+      "above": 8,
+      "ties": 3,
+      "below": 1,
+      "untied": 9,
+      "share": 0.7916666666666666,
+      "lo90": 0.6183562150884001,
+      "hi90": 0.9649771182449332,
+      "reading": "heard above",
+      "firmly": "above",
+      "sign_p_above": 0.01953125,
+      "sign_p_below": 0.998046875,
+      "p_two_sided": 0.011603466668357139,
+      "closeness_gap": 0.75,
+      "closeness_lo90": 0.3009999999999999,
+      "closeness_hi90": 1.199,
+      "j0_mean": -0.20602430714327669,
+      "j0_lo90": -0.372032440848024,
+      "j0_hi90": -0.04001617343852934,
+      "j0_first_closer": 8,
+      "j0_agrees_untied": 8,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 7,
+        "untied": 6,
+        "agree": 6,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 3,
+        "untied": 2,
+        "agree": 1,
+        "agreement": 0.5
+       },
+       "under 0.05": {
+        "cards": 2,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       }
+      }
+     },
+     "built": {
+      "cards": 12,
+      "above": 8,
+      "ties": 3,
+      "below": 1,
+      "untied": 9,
+      "share": 0.7916666666666666,
+      "lo90": 0.6183562150884001,
+      "hi90": 0.9649771182449332,
+      "reading": "heard above",
+      "firmly": "above",
+      "sign_p_above": 0.01953125,
+      "sign_p_below": 0.998046875,
+      "p_two_sided": 0.011603466668357139,
+      "closeness_gap": 0.75,
+      "closeness_lo90": 0.3009999999999999,
+      "closeness_hi90": 1.199,
+      "j0_mean": -0.20602430714327669,
+      "j0_lo90": -0.372032440848024,
+      "j0_hi90": -0.04001617343852934,
+      "j0_first_closer": 8,
+      "j0_agrees_untied": 8,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 7,
+        "untied": 6,
+        "agree": 6,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 3,
+        "untied": 2,
+        "agree": 1,
+        "agreement": 0.5
+       },
+       "under 0.05": {
+        "cards": 2,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       }
+      }
+     },
+     "real": null,
+     "clean": {
+      "cards": 6,
+      "above": 4,
+      "ties": 2,
+      "below": 0,
+      "untied": 4,
+      "share": 0.8333333333333334,
+      "lo90": 0.6209336838253572,
+      "hi90": 1.0457329828413096,
+      "reading": "heard above",
+      "firmly": null,
+      "sign_p_above": 0.0625,
+      "sign_p_below": 1.0,
+      "p_two_sided": 0.025031015818452892,
+      "closeness_gap": 0.6666666666666666,
+      "closeness_lo90": -0.1829319313652381,
+      "closeness_hi90": 1.5162652646985713,
+      "j0_mean": -0.23125016999061987,
+      "j0_lo90": -0.4373784115711794,
+      "j0_hi90": -0.025121928410060335,
+      "j0_first_closer": 5,
+      "j0_agrees_untied": 4,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 4,
+        "untied": 3,
+        "agree": 3,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 2,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       }
+      }
+     },
+     "crunch": {
+      "cards": 6,
+      "above": 4,
+      "ties": 1,
+      "below": 1,
+      "untied": 5,
+      "share": 0.75,
+      "lo90": 0.4058732367765233,
+      "hi90": 1.0941267632234766,
+      "reading": "not known by ear",
+      "firmly": null,
+      "sign_p_above": 0.1875,
+      "sign_p_below": 0.96875,
+      "p_two_sided": 0.20311066372005648,
+      "closeness_gap": 0.8333333333333334,
+      "closeness_lo90": 0.21408726395182776,
+      "closeness_hi90": 1.4525794027148389,
+      "j0_mean": -0.18079844429593347,
+      "j0_lo90": -0.5111177001710243,
+      "j0_hi90": 0.14952081157915734,
+      "j0_first_closer": 3,
+      "j0_agrees_untied": 4,
+      "gap_agreement": {
+       "under 0.05": {
+        "cards": 2,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       },
+       "0.15 and over": {
+        "cards": 3,
+        "untied": 3,
+        "agree": 3,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 1,
+        "untied": 1,
+        "agree": 0,
+        "agreement": 0.0
+       }
+      }
+     },
+     "half_A": {
+      "cards": 12,
+      "above": 8,
+      "ties": 3,
+      "below": 1,
+      "untied": 9,
+      "share": 0.7916666666666666,
+      "lo90": 0.6183562150884001,
+      "hi90": 0.9649771182449332,
+      "reading": "heard above",
+      "firmly": "above",
+      "sign_p_above": 0.01953125,
+      "sign_p_below": 0.998046875,
+      "p_two_sided": 0.011603466668357139,
+      "closeness_gap": 0.75,
+      "closeness_lo90": 0.3009999999999999,
+      "closeness_hi90": 1.199,
+      "j0_mean": -0.21163951912937964,
+      "j0_lo90": -0.3752779137579946,
+      "j0_hi90": -0.04800112450076474,
+      "j0_first_closer": 8,
+      "j0_agrees_untied": 8,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 7,
+        "untied": 6,
+        "agree": 6,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 3,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       },
+       "under 0.05": {
+        "cards": 2,
+        "untied": 2,
+        "agree": 1,
+        "agreement": 0.5
+       }
+      }
+     },
+     "half_B": {
+      "cards": 12,
+      "above": 8,
+      "ties": 3,
+      "below": 1,
+      "untied": 9,
+      "share": 0.7916666666666666,
+      "lo90": 0.6183562150884001,
+      "hi90": 0.9649771182449332,
+      "reading": "heard above",
+      "firmly": "above",
+      "sign_p_above": 0.01953125,
+      "sign_p_below": 0.998046875,
+      "p_two_sided": 0.011603466668357139,
+      "closeness_gap": 0.75,
+      "closeness_lo90": 0.3009999999999999,
+      "closeness_hi90": 1.199,
+      "j0_mean": -0.20602430714327669,
+      "j0_lo90": -0.372032440848024,
+      "j0_hi90": -0.04001617343852934,
+      "j0_first_closer": 8,
+      "j0_agrees_untied": 8,
+      "gap_agreement": {
+       "0.15 and over": {
+        "cards": 7,
+        "untied": 6,
+        "agree": 6,
+        "agreement": 1.0
+       },
+       "0.05 to 0.15": {
+        "cards": 3,
+        "untied": 2,
+        "agree": 1,
+        "agreement": 0.5
+       },
+       "under 0.05": {
+        "cards": 2,
+        "untied": 1,
+        "agree": 1,
+        "agreement": 1.0
+       }
+      }
+     }
+    },
+    "real_by_recipe": {},
+    "repeats": [
+     {
+      "card": 12,
+      "of": 3,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     },
+     {
+      "card": 13,
+      "of": 9,
+      "prefs": [
+       null,
+       null
+      ],
+      "same": null
+     }
+    ],
+    "page2": {
+     "trigger": false,
+     "why": "no real song on the page: there is no real row to check",
+     "records": null
+    },
+    "d5_note": {
+     "real_on_page": false,
+     "real_case": "no real songs",
+     "says": "No real song was heard on this page: the case for the flip would rest on songs the model plays at home.",
+     "home_ground": {
+      "chance": 0.857715,
+      "n_built": 12,
+      "n_real": 0,
+      "real_share": 0.5,
+      "draws": 200000,
+      "seed": 20262103,
+      "built_share": 0.7916666666666666,
+      "built_tie": 0.25,
+      "real_tie": 0.0
+     },
+     "xlance_only": false
+    },
+    "device": "not given (the listener did not tap it)",
+    "loader": "files",
+    "listener_comment": {
+     "when": "2026-11-30, in chat, after the page",
+     "on": "the real cards (beside, never deciding)",
+     "verbatim": "unfortunately all the rebuild DIs are really bad and don't sound even close to the original. Many missing and bad notes, awful results"
+    },
+    "card_notes": [
+     {
+      "card": 1,
+      "kind": "real",
+      "repeat_of": null,
+      "cant_judge": true,
+      "note": "Other instruments are affected, probably a leak in the separation"
+     },
+     {
+      "card": 6,
+      "kind": "real",
+      "repeat_of": null,
+      "cant_judge": true,
+      "note": "Bad DI"
+     },
+     {
+      "card": 9,
+      "kind": "real",
+      "repeat_of": null,
+      "cant_judge": true,
+      "note": "Bad DI"
+     },
+     {
+      "card": 13,
+      "kind": "real",
+      "repeat_of": 9,
+      "cant_judge": true,
+      "note": "Bad DI"
+     },
+     {
+      "card": 14,
+      "kind": "real",
+      "repeat_of": null,
+      "cant_judge": true,
+      "note": "Bad DI"
+     },
+     {
+      "card": 19,
+      "kind": "real",
+      "repeat_of": null,
+      "cant_judge": true,
+      "note": "Bad DI"
+     }
+    ],
+    "flags_for_the_audit": [
+     "every real card (5 first hearings and the real repeat) was marked can't judge, so the real row holds no heard card and the code reads the real state as 'no real songs' (NO_REAL). BRDM_TABLE maps (all heard above, real NO_REAL) and (all heard above, real not known) to the same cell, BRDM-above, so the code would not change",
+     "the page-2 trigger reads 'no' because the real row is empty. PAGE2's own words are 'real songs on the page, the real row not known by ear': real songs were on the page and none was judged. Whether that is the trigger is the audit's call; the listener's comment and notes name the real cards' rebuilt DI (the carrier) as bad, which is what the real-path check is for",
+     "the D5 note's home-ground chance (0.858) was simulated with no real song heard (n_real 0): it is the power of the 12 built songs at their observed share, not a home-ground-alone chance against a real half at 0.5"
+    ],
+    "score_beside": "by the score, built songs only (half B held; brd-model reads half A); beside, never deciding",
+    "made": "2026-11-30: learn.board_page read --read model-1 and outcome, from a detached worktree at 5534198c; zero renders"
    }
   }
  ],
