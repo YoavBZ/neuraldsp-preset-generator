@@ -287,10 +287,23 @@ def _fake_tone_stats(fail_at=None):
             self.args[3].feats([("adopted", self.args[2], -20.0, s) for s in segments])
             return 0.25, -6.0, "made-up", {}
 
+    class SongObjective:                                                      # tone_stats.SongObjective's shape
+        def __init__(self, name, stem, mix, client=None, weights=None, scales=None, threads=None, data=None,
+                     cls="clean"):
+            s8, ls = m.stem_mel(mix, stem)
+            tgt = {"hand": m.hand_features(s8)}
+            if name != "ts-hand":
+                tgt["embed"] = client.feats([(m.ADOPTED, cls, ls, s8)])[0]
+            self.ev = Evaluator(name, tgt, cls, client, client.model_lufs, weights, scales)
+
+        def value(self, segments):
+            return self.ev.value(segments, {})[0]
+
     m.FeatureFailure, m.EmbedClient, m.Evaluator = FeatureFailure, EmbedClient, Evaluator
     m.stem_mel = lambda mix, stem: ("made-up-mel", -18.0)
     m.hand_features = lambda s8: [0.5, 0.5]
     m.load_weights = lambda data, sha=None: {"made-up": sha}
+    m.song_objective = lambda name, stem, mix, **kw: SongObjective(name, stem, mix, **kw)
     return m
 
 
@@ -307,7 +320,7 @@ def test_u1s_objective_is_wired_through_its_evaluator(monkeypatch, tmp_path):
             "inputs": {"weights": "w" * 64}}
     obj = ctx.objective(plan, [0.0], [0.0], "crunch")
     assert fake.started == [S.MACHINE["feature_threads"]]
-    o, target, cls, client, lufs, weights, scales = obj.ev.args
+    o, target, cls, client, lufs, weights, scales = obj.obj.ev.args
     assert (o, cls, lufs, weights, scales) == (S.TS_BOTH, "crunch", -20.0, {"made-up": "w" * 64},
                                                 {"ts-embed": 0.1, "ts-hand": 2.0})
     assert target == {"embed": [1.0, 0.0], "hand": [0.5, 0.5]} and obj.value(["s1", "s2"]) == 0.25
@@ -328,6 +341,16 @@ def test_u1s_objective_is_wired_through_its_evaluator(monkeypatch, tmp_path):
     with pytest.raises(R.FeatureFailed):
         R.Ctx(data=tmp_path, guard=False).objective({"config": {"objective": S.TS_EMBED}, "inputs": {}}, [0.0], [0.0],
                                                     "clean")
+
+
+def test_u1s_entry_point_takes_what_the_run_passes():
+    import inspect
+
+    TS = pytest.importorskip("learn.tone_stats")
+    params = inspect.signature(TS.SongObjective).parameters
+    assert {"client", "weights", "scales", "data", "cls"} <= set(params)
+    assert inspect.signature(TS.EmbedClient).parameters["threads"].default == S.MACHINE["feature_threads"]
+    assert issubclass(TS.FeatureFailure, SystemExit) and TS.song_objective.__name__ == "song_objective"
 
 
 # --- the plan's configuration ----------------------------------------------------------------------------------------------

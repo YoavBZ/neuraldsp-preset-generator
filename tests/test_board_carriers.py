@@ -258,8 +258,31 @@ def test_band_label_rows_drop_unknown_classless_and_scope_dropped_units():
     rows, left = BC.band_label_rows(lab, info)
     assert [(r["unit"], r["amp"], r["source"]) for r in rows] == [("made-up-u1", "pr12", "c2"),
                                                                     ("made-up-u2", "ac20", "c2r")]
-    assert left == {BC.BAND_ROW_DROPS[0]: 1, BC.BAND_ROW_DROPS[1]: 1, BC.BAND_ROW_DROPS[2]: 1}
+    assert left == {BC.BAND_ROW_DROPS[0]: 1, BC.BAND_ROW_DROPS[1]: 1, BC.BAND_ROW_DROPS[2]: 1, BC.BAND_ROW_DROPS[3]: 0}
     assert rows[0]["cluster"] == "made-up-di-1" and rows[0]["key"] == "made-up-u1|pr12"
+
+
+def test_silent_waves_and_drowning_leave_by_band_or_di_path_any_case():
+    """The panel stores these titles in the DI file's path, not in its band field (the screen implementer's finding)."""
+    for rec in ({"band": "Silent Waves"}, {"band": "drowning"},
+                {"band": "Made-Up Duo", "cluster": "panel/made-up-duo/Drowning"},
+                {"band": None, "unit": "panel/made-up-duo/silent_waves@5.0#amp_1"},
+                {"band": "x", "di": "panel/Made-Up/SILENTWAVES/01_DI.wav"},
+                {"band": "x", "path": "/made/up/panel/made-up-duo/Silent-Waves/gtr.wav"},
+                {"band": "x", "di_file": "panel/made-up/drowning.wav"}):
+        assert BC.names_out_band(rec), rec
+    for rec in ({"band": "Made-Up Band", "cluster": "panel/made-up-duo/Floating", "unit": "panel/made-up/x@1.0"},
+                {"band": "Silent Wavelets Made-Up"}, {}):
+        assert not BC.names_out_band(rec), rec
+    lab = dict([_lab("panel/made-up-duo/Drowning@5.0#amp_1", "pr12"), _lab("panel/made-up-duo/Other@5.0#amp_1", "pr12")])
+    info = {u: {"cls": "clean", "cluster": u.split("@")[0], "band": "Made-Up Duo", "set": "panel"} for u, _ in lab}
+    rows, left = BC.band_label_rows(lab, info)
+    assert [r["unit"] for r in rows] == ["panel/made-up-duo/Other@5.0#amp_1"] and left[BC.BAND_ROW_DROPS[3]] == 1
+    secs = [_sec(1, di="panel/made-up-duo/Drowning/01_DI.wav", band="Made-Up Duo"),
+            _sec(2, di="panel/made-up-duo/Other/01_DI.wav", band="Made-Up Duo")]
+    rows, counts = BC.pool_filter(secs, lambda s: True, [], [], {"di": set(), "bands": set(), "sessions": set()})
+    assert [r["di_file"] for r in rows] == ["panel/made-up-duo/Other/01_DI.wav"]
+    assert counts[BC.POOL_FILTERS[10]] == 1
 
 
 def _song(i, unit, di):

@@ -638,41 +638,37 @@ class Ctx:
 
 
 class U1Objective:
-    """U1's `tone_stats.Evaluator` with no band (the band's penalty is `board_judge`'s), as `.value(segments)`; U1's
-    FeatureFailure (a SystemExit) becomes FeatureFailed, a refusal of the song."""
+    """U1's song objective (`tone_stats.song_objective`, no band: the band's penalty is `board_judge`'s) as
+    `.value(segments)`; U1's FeatureFailure (a SystemExit) becomes FeatureFailed, a refusal of the song."""
 
-    def __init__(self, ev, failure):
-        self.ev, self.failure = ev, failure
+    def __init__(self, obj, failure):
+        self.obj, self.failure = obj, failure
 
     def value(self, segments):
         try:
-            return self.ev.value(segments, {})[0]
+            return self.obj.value(segments)
         except self.failure as e:
             raise FeatureFailed(str(e)) from e
 
 
 def u1_objective(ctx, plan, stem, mix, cls):
-    """U1's objective for one song (learn/tone_stats.py): the feature process (`EmbedClient`, torch at
-    MACHINE["feature_threads"]) started once a process; the target from the stem at the mix's gain (`stem_mel`): the
-    adopted model's features (ts-embed, ts-both) and the hand vector (ts-hand, ts-both, with the plan's sealed
-    weights.json); ts-both's scales from the screen's outcome. -> U1Objective."""
+    """U1's objective for one song through its entry point `tone_stats.song_objective`: the feature process
+    (`EmbedClient`, torch at MACHINE["feature_threads"]) started once a run process and closed by `Ctx.close`; ts-hand's
+    weights from the plan's sealed weights.json; ts-both's scales from the screen's outcome. -> U1Objective."""
     from learn import tone_stats as TS
 
     cfg = plan["config"]
     o = cfg["objective"]
+    weights = TS.load_weights(ctx.data, sha=plan["inputs"]["weights"]) if o in (S.TS_HAND, S.TS_BOTH) else None
+    scales = cfg.get("both_scales") if o == S.TS_BOTH else None
     try:
         if getattr(ctx, "_client", None) is None:
             ctx._client = TS.EmbedClient(threads=S.MACHINE["feature_threads"])
-        client = ctx._client
-        s8, ls = TS.stem_mel(mix, stem)
-        target = {"embed": client.feats([(TS.ADOPTED, cls, ls, s8)])[0] if o in (S.TS_EMBED, S.TS_BOTH) else None,
-                  "hand": TS.hand_features(s8) if o in (S.TS_HAND, S.TS_BOTH) else None}
+        obj = TS.song_objective(o, stem, mix, client=ctx._client, weights=weights, scales=scales, data=ctx.data,
+                                cls=cls)
     except TS.FeatureFailure as e:
         raise FeatureFailed(str(e)) from e
-    weights = TS.load_weights(ctx.data, sha=plan["inputs"]["weights"]) if o in (S.TS_HAND, S.TS_BOTH) else None
-    scales = cfg.get("both_scales") if o == S.TS_BOTH else None
-    ev = TS.Evaluator(o, target, cls, client, client.model_lufs, weights=weights, scales=scales, band=None, weight=0.0)
-    return U1Objective(ev, TS.FeatureFailure)
+    return U1Objective(obj, TS.FeatureFailure)
 
 
 # --- the song's inputs ----------------------------------------------------------------------------------------------------

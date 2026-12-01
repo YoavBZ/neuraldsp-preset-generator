@@ -63,7 +63,10 @@ POOL_FILTERS = ("not trusted by prior_probe hours' rules", "gain tag not the cla
                 "a screen song's DI file", "a screen song's session", "a screen song's player",
                 "Silent Waves or Drowning")
 OVERLAP_FILTERS = POOL_FILTERS[4:10]   # printed: expected zero (the library holds no GOAT, BKS or panel file)
-BAND_ROW_DROPS = ("a label of no unit record", "a label of no class", "a label of a unit not kept on a scope page")
+BAND_ROW_DROPS = ("a label of no unit record", "a label of no class", "a label of a unit not kept on a scope page",
+                  "a label of Silent Waves or Drowning (by band or DI path)")
+OUT_WORDS = tuple(" ".join(b.lower().split()) for b in B.OUT_BANDS)   # "silent waves", "drowning"
+OUT_KEYS = ("band", "player", "cluster", "di", "di_file", "path", "unit")
 PITCH = {"fmin": 70.0, "fmax": 1000.0, "frame_s": 0.064, "hop_s": 0.016, "voiced": 0.6, "play_db": 30.0,
          "near_best": 0.85}
 JOIN_GAP_S = 1.0                       # the silence between joined carriers (amendment 4; U4's test states it)
@@ -95,6 +98,23 @@ def save_once(p, obj):
 
 
 # --- the pool (pure parts) -------------------------------------------------------------------------------------------------
+
+def names_out_band(x, keys=OUT_KEYS, words=OUT_WORDS):
+    """(Pure apart from `board_screen.out_band`.) Silent Waves or Drowning, out by the trusted-data rule, named in a
+    record's band OR any of its DI paths (`keys`), case-insensitive, with "_", "-" and "." read as spaces (and the
+    spaces squeezed out too: "SilentWaves"). The panel stores these titles in the DI file's path, not in its band field,
+    so a band-only check misses them. The screen's own path check (`board_screen.out_band`) is applied as well."""
+    from learn import board_screen as SC
+
+    if SC.out_band(x):
+        return True
+    for k in keys:
+        v = str(x.get(k) or "").lower()
+        spaced = " ".join(v.replace("_", " ").replace("-", " ").replace(".", " ").split())
+        if any(w in spaced or w.replace(" ", "") in v.replace(" ", "") for w in words):
+            return True
+    return False
+
 
 def section_id(di, start_s):
     """(Pure.) A library section's id: `capture_labels`' "lib-" + 12 hex of sha256("<di>@<start_s>") (the form
@@ -153,7 +173,7 @@ def pool_filter(sections, trusted, board_songs, screen_songs, sealed, class_tags
                   (who in bs["player"], POOL_FILTERS[6]),
                   (di in ss["di"], POOL_FILTERS[7]), (ses in ss["session"], POOL_FILTERS[8]),
                   (who in ss["player"], POOL_FILTERS[9]),
-                  (s.get("band") in out_bands, POOL_FILTERS[10]))
+                  (s.get("band") in out_bands or names_out_band(s), POOL_FILTERS[10]))
         why = next((w for hit, w in checks if hit), None)
         if why:
             counts[why] += 1
@@ -371,12 +391,14 @@ def label_units(records):
 def band_label_rows(lab, info_of, classes=B.CLASSES):
     """(Pure.) Every stored C2 and C2r label ({(unit, amp): `ladder_ear.labels`' record}) as band rows ({unit, amp,
     cls, cluster: its DI file, band, who, source, key, settings}), all sets; dropped first, counted
-    (BAND_ROW_DROPS): no unit record, no class, a unit the user's scope pages did not keep. info_of: {unit:
+    (BAND_ROW_DROPS): no unit record, no class, Silent Waves or Drowning by band or DI path (`names_out_band`: the
+    panel holds these titles in the path only), a unit the user's scope pages did not keep. info_of: {unit:
     `label_units`' record with its "scope" verdict}. -> (rows, {why: count})."""
     rows, left = [], {w: 0 for w in BAND_ROW_DROPS}
     for (u, amp), lb in sorted(lab.items()):
         info = info_of.get(u)
         why = (BAND_ROW_DROPS[0] if info is None else BAND_ROW_DROPS[1] if info.get("cls") not in classes else
+               BAND_ROW_DROPS[3] if names_out_band({**info, "unit": u}) else
                BAND_ROW_DROPS[2] if info.get("scope") == "drop" else None)
         if why:
             left[why] += 1
@@ -630,6 +652,9 @@ def cmd_band(args):
     rows, dropped = band_label_rows(lab, units)
     kept, left = S.label_exclusions(rows, drawn, sealed_units, screen)
     leaks = band_leaks(kept, drawn, screen)
+    out = [lb["key"] for lb in kept if names_out_band(lb)]
+    if out:
+        raise SystemExit(f"the band holds {len(out)} Silent Waves or Drowning labels: {out[:3]}")
     if leaks:
         raise SystemExit(f"the band holds {len(leaks)} truth or song labels after the exclusions: {leaks[:3]}")
     specs = {a: band_specs(a) for a in B.AMPS}
