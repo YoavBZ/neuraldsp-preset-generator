@@ -631,10 +631,9 @@ class Ctx:
         if not self.guard:
             return
         from learn import pretrain_set as PS
-        from learn import trusted_data as T
 
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < B.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB")
 
 
 class U1Objective:

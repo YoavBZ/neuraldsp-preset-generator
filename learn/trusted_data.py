@@ -125,7 +125,7 @@ TIE = 0.03                             # the plan's power: effects under about 0
 RATIO_BINS = (-15.0, -10.0, -5.0)
 EGGY = V.EGGY
 K_OUT_BANDS = V.K_OUT_BANDS
-DISK_GUARD_GB = 15.0                     # the user, 2026-12-01: "30GB is probably too strict" (was 31.0)
+DISK_GUARD_GB = 31.0
 PAN_PRIOR = {"other_guitar": "uniform [-1, 1]", "dt_double": "opposite the target", "target": "uniform [-1, 1]",
              "stems": "centre"}
 # The T1 audit (2026-10-25): a self-built mix never drops an active guitar or lifts a near-silent render

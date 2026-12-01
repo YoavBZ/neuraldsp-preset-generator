@@ -131,10 +131,8 @@ def test_the_names_and_counts():
 
 
 def test_the_disk_guard_matches_the_house_one():
-    # the house guard was 31 GB when this finished module ran; since 2026-12-01 it is 15 GB (the user), and this module
-    # keeps its own historical value
     tdm = pytest.importorskip("learn.trusted_data")           # trusted_data may pull numpy in
-    assert VF.DISK_GUARD_GB == 31.0 and tdm.DISK_GUARD_GB == 15.0
+    assert VF.DISK_GUARD_GB == tdm.DISK_GUARD_GB
 
 
 def test_the_cli_knows_only_the_floor():

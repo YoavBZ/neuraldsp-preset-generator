@@ -11,7 +11,6 @@ from learn import board_loudar as BL
 from learn import board_real as BR
 from learn import ks_extend as X
 from learn import loudar_run as LR
-from learn import trusted_data as T
 
 SRC = pathlib.Path(BL.__file__)
 
@@ -24,7 +23,7 @@ def test_the_copies_equal_the_boards_constants():
     assert BL.LOUDAR_SETTING == B.LOUDAR_SETTING and BL.LOUDAR_SETTING in LR.SETTINGS
     assert BL.LOUDAR_THREADS == B.LOUDAR_THREADS == LR.THREADS
     assert BL.LOUDAR_SEED_SLOT == B.LOUDAR_SEED_SLOT == 0
-    assert BL.DISK_GUARD_GB == T.DISK_GUARD_GB
+    assert BL.DISK_GUARD_GB == B.DISK_GUARD_GB == 15.0
     assert BL.REAL_V2 == BR.REAL_V2 and BL.EXCERPTS == BR.excerpts_path("x").name
 
 

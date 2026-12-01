@@ -859,7 +859,6 @@ def cmd_build(args):
     from learn import local_objective as LO
     from learn import note_replay as NR
     from learn import pretrain_set as PS
-    from learn import trusted_data as TD
 
     root = root_of(args.data_dir)
     draw, _ = screen_draw_doc(root)
@@ -871,8 +870,8 @@ def cmd_build(args):
     LO._wait_cap()
     renders, t0, failed = 0, time.time(), []
     for s in todo:
-        if PS.free_gb() < TD.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {TD.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < B.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB")
         t = s["tag"]
         if not BB.place_path(t, root).exists():
             place = BB.build_song(s, units, lab, lends, recipe, root)
@@ -1115,7 +1114,6 @@ def cmd_render(args):
     from learn import note_replay as NR
     from learn import pretrain_set as PS
     from learn import tone_stats as T
-    from learn import trusted_data as TD
 
     root = root_of(args.data_dir)
     draw, _ = screen_draw_doc(root)
@@ -1133,8 +1131,8 @@ def cmd_render(args):
     with T.EmbedClient(threads=T.FEATURE_THREADS) as client:
         print(f"feature process PID {client.pid} (2 threads)", flush=True)
         for s in ready:
-            if PS.free_gb() < TD.DISK_GUARD_GB:
-                raise SystemExit(f"DISK GUARD: free disk below {TD.DISK_GUARD_GB:.0f} GB")
+            if PS.free_gb() < B.DISK_GUARD_GB:
+                raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB")
             rec = render_one_song(s, root, client, lab)
             renders += rec["renders"]
             print(f"{s['tag']} {s['cls']} {s['amp']}: {rec['renders']} renders in {rec['seconds']:.0f} s; features "
@@ -1412,7 +1410,6 @@ def cmd_transfer(args):
     from learn import note_replay as NR
     from learn import pretrain_set as PS
     from learn import tone_stats as T
-    from learn import trusted_data as TD
 
     root = root_of(args.data_dir)
     draw, e = screen_draw_doc(root)
@@ -1428,8 +1425,8 @@ def cmd_transfer(args):
     with T.EmbedClient(threads=T.FEATURE_THREADS) as client:
         print(f"feature process PID {client.pid} (2 threads)", flush=True)
         for s in todo:
-            if PS.free_gb() < TD.DISK_GUARD_GB:
-                raise SystemExit(f"DISK GUARD: free disk below {TD.DISK_GUARD_GB:.0f} GB")
+            if PS.free_gb() < B.DISK_GUARD_GB:
+                raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB")
             pre = json.loads((model_dir(s["tag"], root) / "preset.json").read_text())
             rec = transfer_song(s, root, cfg, client, weights, cells.get((s["cls"], pre["amp"])))
             rec["feature_time"] = client.timing()

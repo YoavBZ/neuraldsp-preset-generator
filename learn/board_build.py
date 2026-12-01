@@ -436,7 +436,6 @@ def cmd_build_built(args):
     from learn import local_objective as LO
     from learn import note_replay as NR
     from learn import pretrain_set as PS
-    from learn import trusted_data as T
 
     NR.no_separation_beside()
     units, lab, lends = stored_inputs(draw)
@@ -446,8 +445,8 @@ def cmd_build_built(args):
     LO._wait_cap()
     renders, t0 = 0, time.time()
     for s in todo:
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < BD.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {BD.DISK_GUARD_GB:.0f} GB")
         place = build_song(s, units, lab, lends, recipe, root)
         renders += place["renders"]
         print(f"{s['tag']} {s['role']} {s['cls']} {s['amp']}: ladder check and first check equal; target to rest "
@@ -523,10 +522,9 @@ REAL_COPY = ("ref", "stem", "backing", "carrier", "place")    # songs/<tag>/ for
 
 def disk_guard():
     from learn import pretrain_set as PS
-    from learn import trusted_data as T
 
-    if PS.free_gb() < T.DISK_GUARD_GB:
-        raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+    if PS.free_gb() < BD.DISK_GUARD_GB:
+        raise SystemExit(f"DISK GUARD: free disk below {BD.DISK_GUARD_GB:.0f} GB")
 
 
 def carrier_checks(loudar, guitar_in):

@@ -17477,6 +17477,17 @@
      "stop": "board-rebuild-stop-1",
      "hold": "board-rebuild-hold-1"
     }
+   },
+   "phase_board_disk_guard_split": {
+    "noted": "2026-12-01, after the brd-rebuild code review (its item 8; the orchestrator's call to do it now)",
+    "guard_gb": {
+     "board": 15.0,
+     "trusted_data_and_historical": 31.0,
+     "units": "decimal GB (pretrain_set.free_gb)"
+    },
+    "where": "board runs read learn/board.py DISK_GUARD_GB = 15.0 (board, board_build, board_ceil, board_model, board_e0, board_real, board_screen, board_search_run, and board_rebuild_run through board_search_run.Ctx.disk_guard; board_loudar keeps an equal copy, tested equal). learn/trusted_data.py DISK_GUARD_GB is back at 31.0 (f4e2e0dc's hunks to it and to its two tests reverted): it is one of route 3's pinned files (test_fresh_world), and the finished historical modules keep 31 GB",
+    "effect": "operational only: it decides when a step refuses to start, never what a render, a read or a table computes. phase_board_disk_guard's 15 GB for the board stands; no result changes",
+    "why": "test_fresh_world.py::test_the_pinned_files_are_unchanged_against_the_base failed on origin/board since f4e2e0dc changed a pinned file; the board's guard now lives in an unpinned board file"
    }
   }
  ],

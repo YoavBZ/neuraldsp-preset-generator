@@ -618,8 +618,8 @@ def cmd_excerpts(args):
             continue
         if (real_v2_dir(root) / t).exists():
             raise SystemExit(f"{real_v2_dir(root) / t} holds a partial song (no excerpt.json): move it aside first")
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < B.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB")
         busy = BL.renders_running(X._ps(), own)
         if busy:
             raise SystemExit(f"a render is running ({busy}): a separation never runs beside one")

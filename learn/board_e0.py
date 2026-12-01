@@ -406,11 +406,10 @@ def cmd_prepare(args):
         plan.append((t, tag, f"{len(m['runs']) + 1 + i:02d}", title, artist, inp))
     m["plugin_check"] = check_plugin(plugin, board, broot, m, titles)     # before any folder is written
     from learn import pretrain_set as PS
-    from learn import trusted_data as T
 
     for t, tag, nn, title, artist, inp in plan:
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB; {t} not prepared")
+        if PS.free_gb() < B.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB; {t} not prepared")
         folder = runs / tag
         (folder / "out").mkdir(parents=True, exist_ok=False)
         (folder / "data").mkdir()

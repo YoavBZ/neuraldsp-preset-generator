@@ -237,7 +237,6 @@ def cmd_search(args):
     from learn import note_replay as NR
     from learn import pretrain_set as PS
     from learn import scratch_search as S
-    from learn import trusted_data as T
 
     tags = built_tags(board)
     mine = _mine(tags, args.shard)
@@ -262,8 +261,8 @@ def cmd_search(args):
             out = S.rerun_path(out)
         if out.exists():
             continue
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < BD.DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {BD.DISK_GUARD_GB:.0f} GB")
         p, x32, ref, sha, _, _ = inputs(t, root)
         sref, used = start_reference(p, x32, ref, root)
         out.parent.mkdir(parents=True, exist_ok=True)

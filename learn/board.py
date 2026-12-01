@@ -293,6 +293,11 @@ SEALED_LISTS = ("ladder-ear sitting 2", "route-3 fresh draw", "V-real", "reserve
 TRIES = 20000
 MIN_BUILT = 12                         # done test 1 (amendment 7): at least 12 self-built songs, open
 SONG_SECONDS = 10.0
+# The board's disk guard (decimal GB, `pretrain_set.free_gb`): the user, 2026-12-01, "30GB is probably too strict".
+# Every board step reads this one (board, board_build, board_ceil, board_model, board_e0, board_real, board_screen,
+# board_search_run and through it board_rebuild_run; board_loudar keeps an equal copy). trusted_data.DISK_GUARD_GB, a
+# pinned file of route 3's, and the finished historical modules keep 31 GB (ledger phase_board_disk_guard_split).
+DISK_GUARD_GB = 15.0
 
 # --- kinds, files, carriers --------------------------------------------------------------------------------------------
 KINDS = ("built", "real")
@@ -2789,7 +2794,6 @@ def cmd_render(args):
     from learn import local_objective as LO
     from learn import note_replay as NR
     from learn import pretrain_set as PS
-    from learn import trusted_data as T
 
     k, n = args.shard
     kinds = {s["tag"]: s["kind"] for s in board["songs"]}
@@ -2802,8 +2806,8 @@ def cmd_render(args):
     LO._wait_cap()
     renders, t0 = 0, time.time()
     for t in todo:
-        if PS.free_gb() < T.DISK_GUARD_GB:
-            raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
+        if PS.free_gb() < DISK_GUARD_GB:
+            raise SystemExit(f"DISK GUARD: free disk below {DISK_GUARD_GB:.0f} GB")
         if kinds[t] == "real":
             rec = render_real_song(args.name, t, docs[t], root)
             renders += rec["renders"]

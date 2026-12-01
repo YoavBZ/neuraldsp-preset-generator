@@ -29,7 +29,7 @@ plan; ledger `board` `phase_board_model`, its interface in `learn/board.py`'s do
   An attempt is recorded (exit None) before the script starts; if the runner stops before run.json is written and the
   last attempt's model.xml reads as a whole preset, run.json is written from that attempt (`song_state` "recover",
   marked so), never rerun.
-- **Before each attempt:** the disk guard (`trusted_data.DISK_GUARD_GB`; it stops the runner and counts no attempt), the
+- **Before each attempt:** the disk guard (`board.DISK_GUARD_GB`; it stops the runner and counts no attempt), the
   user's file's sha256 (a real song), the argv re-derived and equal to plan.json's, the MPS free
   (`real_song_exam.wait_mps`), then no other process rendering (`render_blockers`: a render slot holder, a render
   server, a board render or a `local_objective.RENDERS` job; the runner review's binding fix: each attempt starts with
@@ -709,10 +709,9 @@ def attempt(t, prec, plan, broot, inp, log, atts, md0):
     """One attempt of one song: the guards, the MPS and the renders waited for (no attempt counted while waiting),
     the attempt recorded (exit None) before the script starts, then its end. -> the attempt's record."""
     from learn import pretrain_set as PS
-    from learn import trusted_data as T
 
-    if PS.free_gb() < T.DISK_GUARD_GB:
-        raise SystemExit(f"DISK GUARD: free disk {PS.free_gb():.1f} GB, under {T.DISK_GUARD_GB:.0f} GB; {t} not run "
+    if PS.free_gb() < B.DISK_GUARD_GB:
+        raise SystemExit(f"DISK GUARD: free disk {PS.free_gb():.1f} GB, under {B.DISK_GUARD_GB:.0f} GB; {t} not run "
                          "(no attempt counted)")
     if inp["kind"] == "real" and B.file_sha(inp["song"]) != prec["song_sha256"]:
         raise SystemExit(f"{t}: the user's file is not the planned one")
