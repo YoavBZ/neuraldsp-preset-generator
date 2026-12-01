@@ -230,11 +230,19 @@ def sealed_lists():
             "NS": {"bands": {"Adam Buckley", "The Maybe Next Years"}, "sessions": set(P.NS_SESSIONS)}}
 
 
-def exclusion_sets(pool_units, lists, lender_sessions):
+def unit_di(unit):
+    """(Pure.) A unit key's DI file ('<DI>@<start>#<amp track>' -> '<DI>')."""
+    return str(unit).split("@", 1)[0]
+
+
+def exclusion_sets(pool_units, lists, lender_sessions, sealed_pool=()):
     """(Pure.) `board_retrain.di_out`'s sets. pool_units: `board.draw_pool`'s eligible units; lists: `sealed_lists()`;
-    lender_sessions: every lender session of the board's pool, the board's draw and the screen's draw."""
+    lender_sessions: every lender session of the board's pool, the board's draw and the screen's draw; sealed_pool: the
+    board inventory's units on a sealed list. A sealed unit's DI file is sealed whole (a unit on ladder-ear sitting 2
+    included), as the N2 count read it."""
     return {"eligible": {u["cluster"] for u in pool_units},
-            "sealed_dis": set(lists["route-3 fresh draw"]) | set(lists["reserve"]),
+            "sealed_dis": set(lists["route-3 fresh draw"]) | set(lists["reserve"]) |
+            {u["di"] for u in sealed_pool} | {unit_di(u) for u in lists["ladder-ear sitting 2"]},
             "sealed_units": set(lists["ladder-ear sitting 2"]),
             "sealed_bands": set(lists["V-real"]) | set(lists["NS"]["bands"]),
             "sealed_sessions": set(lists["NS"]["sessions"]),
@@ -377,6 +385,9 @@ def label_pool(lab, info, board_keys, sealed_units):
         i = info.get(u)
         rec = {"unit": u, "amp": amp, "settings": lb["settings"], "cls": (i or {}).get("cls")}
         why = T.label_out(rec, i, board_keys)
+        if why is None and i is not None and i.get("set") in B.SETS and not (rec["cls"] == "crunch" and
+                                                                           not i.get("mild")):
+            why = "neither a capture set's label nor a crunch label above its set's median drive"
         if why is None and u in sealed_units:
             why = "a label of a unit on a sealed list"
         if why is None and (i or {}).get("cluster") is None:
@@ -469,7 +480,7 @@ def cmd_pool(args):
     extra = sorted(b for b in lender_bands if b not in T.LENDER_BANDS)
     if extra:
         raise SystemExit(f"lender bands {extra} are not board_retrain.LENDER_BANDS': the declaration is stale")
-    excl = exclusion_sets(units, lists, lenders)
+    excl = exclusion_sets(units, lists, lenders, [u for u in pool if u["sealed"]])
     songs_di = {s["cluster"] for s in dr}
     if not songs_di <= excl["eligible"]:
         raise SystemExit(f"drawn songs outside the eligible pool: {len(songs_di - excl['eligible'])} (the superset "
@@ -1251,6 +1262,7 @@ def verify_stems(root, args):
     if probs:
         stop(root, "P4", "; ".join(probs), {"lags": lags, "product_db": prod})
     wins = {w["id"]: w for w in plan["windows"]}
+    wrows = rows_of(root, "windows")
     keep = [i for i in sorted(build) if lag_ok[i]]
     data = {"schema": T.SCHEMAS["data"], "plan_sha256": B.file_sha(pth["plan"]),
             "leak_sha256": B.file_sha(pth["leak"]), "smoke": plan.get("smoke"),
@@ -1260,7 +1272,7 @@ def verify_stems(root, args):
                        "player": wins[byid[i]["window"]]["player"], "cls": byid[i]["label"]["cls"],
                        "amp": byid[i]["label"]["amp"], "device": build[i]["device"],
                        "stem_sha256": build[i]["stem_sha256"],
-                       "window_sha256": rows_of(root, "windows")[byid[i]["window"]]["sha256"], "lag": lags[i]}
+                       "window_sha256": wrows[byid[i]["window"]]["sha256"], "lag": lags[i]}
                       for i in keep],
             "counts": {g: sum(byid[i]["group"] == g for i in keep) for g in T.GOAT_GROUPS},
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -1268,6 +1280,55 @@ def verify_stems(root, args):
     print(f"P4 PASSES: {len(keep)} pairs ({data['counts']}), {len(data['dropped_lag'])} dropped by the lag band; "
           f"product {({k: round(v, 1) for k, v in prod.items()})}; data.json {B.file_sha(pth['data'])[:12]}",
           flush=True)
+
+
+# --- the seal (phase_board_retrain_pairs) ----------------------------------------------------------------------------------
+
+def pairs_seal_record(plan_sha, leak_sha, pool, plan, leak, commit, when):
+    """(Pure.) phase_board_retrain_pairs' record: plan.json's and leak.json's sha256, the counts, the commit."""
+    return {"sealed": f"{when}, before any render (P1 passed)", "plan_sha256": plan_sha, "leak_sha256": leak_sha,
+            "commit": commit, "pool_sha256": plan["pool_sha256"], "smoke": plan.get("smoke"),
+            "windows": pool["counts"]["windows"], "windows_uncapped": pool["counts"].get("windows_uncapped"),
+            "pairs": plan["counts"]["pairs"], "labels": pool["counts"]["labels"],
+            "backing_sessions": pool["counts"]["backing_sessions"],
+            "backing_sections": pool["counts"].get("backing_sections"),
+            "leak": {"hits": len(leak["hits"]), "selection_rows": len(leak["selection"]),
+                     "songs": leak["songs_by"], "nets_by_song": leak["nets_by_song"]},
+            "left_out": {k: v for k, v in pool["left_out"].items() if k != "backings"}}
+
+
+def cmd_seal(args):
+    """Print phase_board_retrain_pairs' record; with --write, append it to the repo's ledger (refused when the key is
+    there already, on a smoke root, or before P1 passes). Commit and push it before `render`."""
+    import subprocess
+
+    root = pathlib.Path(args.root)
+    refuse_if_stopped(root)
+    pth = paths(root)
+    pool, plan, leak = load(pth["pool"]), load(pth["plan"]), load(pth["leak"])
+    probs = p1_problems(pool, plan, leak, sha_json(make_plan(pool)), sha_json(plan), smoke=bool(pool.get("smoke")))
+    if probs:
+        raise SystemExit(f"P1 does not pass: {probs}")
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=PLUGIN_ROOT, capture_output=True, text=True).stdout.strip()
+    rec = pairs_seal_record(B.file_sha(pth["plan"]), B.file_sha(pth["leak"]), pool, plan, leak, commit,
+                            time.strftime("%Y-%m-%d"))
+    print(json.dumps(rec, indent=1))
+    if not args.write:
+        return
+    if plan.get("smoke"):
+        raise SystemExit("a smoke root is never sealed")
+    import collections
+
+    led = PLUGIN_ROOT / B.LEDGER_PATH
+    doc = json.loads(led.read_text(), object_pairs_hook=collections.OrderedDict)
+    e = next(t for t in doc["tests"] if t["test_id"] == B.LEDGER_ID)
+    if T.KEY_PAIRS in e:
+        raise SystemExit(f"{T.KEY_PAIRS} is in the ledger already")
+    if T.KEY not in e:
+        raise SystemExit(f"{T.KEY} is not in the ledger: the declaration first")
+    e[T.KEY_PAIRS] = rec
+    led.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+    print(f"SEAL WRITTEN: {T.KEY_PAIRS} in {B.LEDGER_PATH}; commit and push it to origin/board before `render`")
 
 
 # --- the command line ------------------------------------------------------------------------------------------------------
@@ -1292,6 +1353,9 @@ def main(argv=None):
     p.add_argument("--ready", default=None, help="the first worker: write this file after waiting (R1)")
     p.add_argument("--siblings", default=None, help="the stage's worker PID file (R1)")
     p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("seal")
+    p.add_argument("--write", action="store_true")
+    p.set_defaults(fn=cmd_seal)
     p = sub.add_parser("verify")
     p.add_argument("--stage", choices=("pairs", "inputs", "renders", "stems"), required=True)
     p.set_defaults(fn=cmd_verify)

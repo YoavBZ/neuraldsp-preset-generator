@@ -128,13 +128,18 @@ def test_label_pool_keeps_only_never_drawable_labels_of_a_known_class():
            ("made-up-u3", "sw50r"): {"settings": {}, "output_key": "made-up-u3|sw50r", "sha": "c" * 64, "which": False},
            ("made-up-u4", "pr12"): {"settings": {}, "output_key": "made-up-u4|pr12", "sha": "d" * 64, "which": False},
            ("made-up-u5", "pr12"): {"settings": {}, "output_key": "made-up-u5|pr12", "sha": "e" * 64, "which": False}}
-    info = {"made-up-u1": {"cls": "crunch", "cluster": "made-up/di-1", "band": "B1"},
-            "made-up-u2": {"cls": "clean", "cluster": "made-up/di-2", "band": "B2"},
-            "made-up-u3": {"cls": "high-gain", "cluster": "made-up/di-3", "band": "B3"},
-            "made-up-u5": {"cls": "clean", "cluster": "made-up/di-5", "band": "B5"}}
+    lab[("made-up-u6", "ac20")] = {"settings": {}, "output_key": "made-up-u6|ac20", "sha": "6" * 64, "which": False}
+    lab[("made-up-u7", "ac20")] = {"settings": {}, "output_key": "made-up-u7|ac20", "sha": "7" * 64, "which": False}
+    info = {"made-up-u1": {"cls": "crunch", "cluster": "made-up/di-1", "band": "B1", "set": "cap1"},
+            "made-up-u2": {"cls": "clean", "cluster": "made-up/di-2", "band": "B2", "set": "goat"},
+            "made-up-u3": {"cls": "high-gain", "cluster": "made-up/di-3", "band": "B3", "set": "cap1"},
+            "made-up-u5": {"cls": "clean", "cluster": "made-up/di-5", "band": "B5", "set": "cap1"},
+            "made-up-u6": {"cls": "crunch", "mild": False, "cluster": "made-up/di-6", "band": "B6", "set": "goat"},
+            "made-up-u7": {"cls": "clean", "mild": True, "cluster": "made-up/di-7", "band": "B7", "set": "bks"}}
     out, left = P.label_pool(lab, info, {("made-up-u2", "ac20")}, {"made-up-u5"})
-    assert [x["key"] for x in out] == ["made-up-u1|pr12"] and out[0]["source"] == "c2"
+    assert [x["key"] for x in out] == ["made-up-u1|pr12", "made-up-u6|ac20"] and out[0]["source"] == "c2"
     assert left == {"a label of a unit on a sealed list": 1, "a label the board can draw as a truth": 1,
+                    "neither a capture set's label nor a crunch label above its set's median drive": 1,
                     "no class, or high gain": 2}
 
 
@@ -470,3 +475,29 @@ def test_the_real_tables_give_the_declared_pool_and_a_clear_leak_table():
         if s["which"] == "eligible pool":
             continue
         assert s["di"] in excl["eligible"]
+
+
+def test_the_pairs_seal_record_holds_the_hashes_and_counts():
+    pool = _pool()
+    plan = P.make_plan(pool)
+    leak = P.leak_doc(plan, _songs())
+    pool["left_out"] = {"goat": {"x": 1}, "backings": {"one": {}}}
+    rec = P.pairs_seal_record("a" * 64, "b" * 64, pool, plan, leak, "c" * 40, "2026-12-02")
+    assert rec["plan_sha256"] == "a" * 64 and rec["leak_sha256"] == "b" * 64 and rec["commit"] == "c" * 40
+    assert rec["leak"]["hits"] == 0 and rec["leak"]["selection_rows"] == 2 and "backings" not in rec["left_out"]
+    assert rec["pairs"] == plan["counts"]["pairs"] and "before any render" in rec["sealed"]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(rec), patterns=hexless) == []
+
+
+def test_a_sealed_units_di_file_is_sealed_whole():
+    lists = {"route-3 fresh draw": {"made-up/fresh-di"}, "reserve": {"made-up/reserve-di"},
+             "ladder-ear sitting 2": {"goat/made-up-9@5.0#amp_2"}, "V-real": {"Made Up VReal"},
+             "NS": {"bands": {"Made Up NS"}, "sessions": {"made-up/ns-session"}}}
+    excl = P.exclusion_sets([{"cluster": "goat/made-up-1"}], lists, {"made-up/lender"},
+                            [{"unit": "goat/made-up-8@10.0#amp_1", "di": "goat/made-up-8"}])
+    assert {"goat/made-up-8", "goat/made-up-9", "made-up/fresh-di", "made-up/reserve-di"} <= excl["sealed_dis"]
+    for di in ("goat/made-up-8", "goat/made-up-9"):
+        assert T.goat_item_out({"tuning_class": "standard", "player": "player2"}, {"near_fs": False}, di, excl) == \
+            "sealed"
+    assert P.unit_di("set5/made-up/x.wav@225.0#y.wav") == "set5/made-up/x.wav"
