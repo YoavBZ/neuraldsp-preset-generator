@@ -9,6 +9,7 @@ import pytest
 
 from learn import board as B
 from learn import board_page as P
+from learn import board_rebuild as RB
 from learn import board_search as S
 
 ITEMS = [{"card": 1, "n": 1, "id": "i1", "letters": {"A": ["one"], "B": ["two"]}, "repeat_of": None},
@@ -949,3 +950,263 @@ def test_hold_refuses_without_both_scores(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="no score.json"):
         P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
     assert not P.hold_path(root).exists()
+
+
+# --- T4b: page brdr-1, its hold and its read (BRDR_TABLE) ----------------------------------------------------------------
+
+
+REBUILD_FB = BUILT12[3]["tag"]                    # the made-up song brd-rebuild fell back on (brd-model's preset)
+REBUILD_FLAG = BUILT12[0]["tag"]                  # the made-up flagged song (amendment 1): on the page, read beside
+REBUILD_SPARE = dict(song(20, "crunch"), status="spare")
+
+
+def rebuild_board(tmp_path, monkeypatch, factor=0.9, sealed=True, model1="BRDM-above"):
+    """A made-up sealed board version 2 (12 open built, 1 spare built, 4 real), brd-rebuild's and brd-model's clips and
+    score.json (brd-rebuild's J0 `factor` times brd-model's on both halves), entry.json for both (brd-rebuild's scope
+    built, sealed on the made-up origin/board when `sealed`, with one fallback whose clip differs from brd-model's by a
+    sample, one flagged song, the folds and the lag estimates), day one's and model-1's read.json; no screen read; the
+    mp4 writer and the board's seals stubbed."""
+    np = pytest.importorskip("numpy")
+    root = tmp_path / "board"
+    built = BUILT12 + [REBUILD_SPARE]
+    songs = built + REAL4
+    root.mkdir()
+    B.board_json(root).write_text(json.dumps({"schema": "board-1", "version": 2, "sealed": True, "seeds": {
+        "draw": B.BOARD_SEED, "pages": B.PAGE_SEED, "sim": B.SIM_SEED}, "songs": songs}))
+    rng = np.random.default_rng(31)
+    for s in songs:
+        d = B.song_dir(s["tag"], root)
+        d.mkdir(parents=True)
+        np.save(d / "ref.npy", 0.1 * rng.standard_normal(48000 * 2))
+    clips = {}
+    for name in RB.REBUILD_PAIR:
+        B.clips_dir(name, root).mkdir(parents=True)
+        for s in songs:
+            y = 0.1 * rng.standard_normal(48000 * 2)
+            if name == B.MODEL and s["tag"] == REBUILD_FB:
+                y = clips[s["tag"]].copy()
+                y[100] += 1e-6                                                     # the same preset, a sample apart
+            clips.setdefault(s["tag"], y)
+            np.save(B.clips_dir(name, root) / f"{s['tag']}.npy", y)
+        mine = built if name == RB.REBUILD else songs
+        presets = {s["tag"]: ("3" if name == RB.REBUILD else "1") * 64 for s in mine}
+        doc = {"name": name, "presets": presets, "presets_sha256": B.presets_sha(presets)}
+        if name == RB.REBUILD:
+            doc.update({"scope": "built", "rebuilds_di": RB.RECIPE,
+                        "fallbacks": {REBUILD_FB: RB.fallback_record(RB.FALLBACK_REASONS[2], "1" * 64)},
+                        "flagged": {REBUILD_FLAG: RB.FOLD_FLAG_WHY},
+                        "folds": {s["tag"]: 0 if s["tag"] in (BUILT12[1]["tag"], BUILT12[7]["tag"]) else 2
+                                  for s in built},
+                        "lag_samples": {s["tag"]: 5 for s in built}})
+        B.entry_json(name, root).write_text(json.dumps(doc))
+        f = factor if name == RB.REBUILD else 1.0
+        B.score_json(name, root).write_text(json.dumps({"songs": {s["tag"]: {
+            "j0": f * (1.0 + 0.01 * i), "j0_by_half": {"A": f * (1.0 + 0.01 * i), "B": f * (1.1 + 0.01 * i)}}
+            for i, s in enumerate(built)}}))
+    for rid, code in ((B.DAY1, "BRD-heard"), (B.READ_MODEL, model1)):
+        B.read_dir(rid, root).mkdir(parents=True)
+        B.read_json(rid, root).write_text(json.dumps({"code": code}))
+
+    def fake_mp4(y, out, cache):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"made-up-clip")
+        return B.file_sha(out)
+    monkeypatch.setattr(P, "write_mp4", fake_mp4)
+    monkeypatch.setattr(B, "verify", lambda root=None: [])
+    monkeypatch.setattr(B, "require_seal", lambda *a, **k: None)
+    monkeypatch.setattr(B, "require_board_seal", lambda *a, **k: None)
+
+    def ledger(*a, **k):
+        if not sealed:
+            return {}
+        e = json.loads(B.entry_json(RB.REBUILD, root).read_text())
+        return {B.entry_key(RB.REBUILD): {"presets_sha256": e["presets_sha256"],
+                                          "sha256": B.file_sha(B.entry_json(RB.REBUILD, root))}}
+    monkeypatch.setattr(B, "branch_entry", ledger)
+    return root
+
+
+def rebuild_answers(tmp_path, key, how="above", n=None):
+    """how: 'above' (brd-rebuild ranked 1), 'below', or a list cycled per item; a one-letter card ranks its letter 1;
+    n: answer only the first n items."""
+    ans = {"device": "headphones"}
+    for i, it in enumerate(key["items"][:n]):
+        h = how[i % len(how)] if isinstance(how, list) else how
+        ans[it["id"]] = {"rank": {L: 1 if len(it["letters"]) == 1 or (h == "above") == (RB.REBUILD in names) else 2
+                                  for L, names in it["letters"].items()}}
+    p = tmp_path / f"rebuild-answers-{len(list(tmp_path.iterdir()))}.json"
+    p.write_text(json.dumps({"build": key["build"], "answers": ans}))
+    return p
+
+
+def test_brdr_page_refusal_in_order():
+    pr, rid = P.search_page_refusal, RB.READ_REBUILD
+    clear = {"hold": False, "row": {"mean": 0.0}, "half": "B", "user_yes": None}
+    assert pr(B.REBUILD, B.MODEL, 2, "BRDM-above", None, clear, rid) is None
+    assert "reads brd-rebuild over brd-model" in pr(B.SEARCH, B.MODEL, 2, "BRDM-above", None, clear, rid)
+    assert "version 2" in pr(B.REBUILD, B.MODEL, 1, "BRDM-above", None, clear, rid)
+    assert "current best" in pr(B.REBUILD, B.MODEL, 2, "BRDM-unknown", None, clear, rid)
+    assert "not sealed" in pr(B.REBUILD, B.MODEL, 2, "BRDM-above", hold=clear, rid=rid)    # the seal never assumed
+    assert "--read brdr-1" in pr(B.REBUILD, B.MODEL, 2, "BRDM-above", None, None, rid)       # the hold first
+    held = pr(B.REBUILD, B.MODEL, 2, "BRDM-above", None, HOLDING, rid)
+    assert held.startswith("BRDR-held") and "+0.180" in held and "--read brdr-1 --user-yes" in held
+    assert "brd-rebuild / J0 brd-model" in held
+    assert pr(B.REBUILD, B.MODEL, 2, "BRDM-above", None, dict(HOLDING, user_yes={"said": "made-up"}), rid) is None
+    assert P.page_refusal(rid, B.REBUILD, B.MODEL, 2, "BRD-heard", "BRDM-above", None, clear) is None
+    assert "not BRD-heard" in P.page_refusal(rid, B.REBUILD, B.MODEL, 2, "BRD-void", "BRDM-above", None, clear)
+    assert P.read_table(rid, B.REBUILD, B.MODEL) is B.BRDR_TABLE and P.void_code(B.BRDR_TABLE) == "BRDR-void"
+    assert P.held_rid_of(B.REBUILD, B.MODEL) == rid and P.held_rid_of(B.SEARCH, B.MODEL) == S.READ_SEARCH
+    assert P.held_rid_of(B.MODEL, B.NOW) is None
+    with pytest.raises(SystemExit):
+        P.held_read(B.READ_MODEL)
+
+
+def test_brdr_page_refuses_before_the_entrys_seal(tmp_path, monkeypatch):
+    root = rebuild_board(tmp_path, monkeypatch, sealed=False)
+    with pytest.raises(SystemExit, match="not sealed|presets_sha256"):
+        P.cmd_hold(A(data_dir=str(tmp_path), read=RB.READ_REBUILD, user_yes=None))
+    with pytest.raises(SystemExit, match="not sealed"):
+        P.cmd_page(A(data_dir=str(tmp_path), read=RB.READ_REBUILD, first=None, second=None))
+    assert not B.key_path(RB.READ_REBUILD, root).exists() and not P.hold_path(root, RB.READ_REBUILD).exists()
+
+
+def test_brdr_hold_reads_the_12_open_built_songs_and_prints_the_beside_groups(tmp_path, monkeypatch, capsys):
+    root = rebuild_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    with pytest.raises(SystemExit, match="hold is not checked"):
+        P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    hold = json.loads(P.hold_path(root, RB.READ_REBUILD).read_text())
+    assert hold["read"] == RB.READ_REBUILD and hold["first"] == B.REBUILD and hold["schema"] == RB.SCHEMAS["hold"]
+    assert not hold["hold"] and hold["songs"] == 12 and hold["half"] == "B" and hold["fallbacks"] == [REBUILD_FB]
+    assert REBUILD_SPARE["tag"] not in hold["tags"] and REBUILD_FLAG in hold["tags"]      # the flagged one stays in
+    g = hold["beside"]["groups"]
+    assert {"clean", "crunch", "fold 0", "fold 2", "flagged", "deciding", "fallbacks"} <= set(g)
+    assert g["fold 0"]["songs"] == 2 and g["fold 2"]["songs"] == 10 and g["deciding"]["songs"] == 11
+    assert g["flagged"]["songs"] == 1 and hold["beside"]["spares"]["songs"] == 1
+    per = hold["beside"]["per_song"]
+    assert per[REBUILD_SPARE["tag"]]["status"] == "spare" and per[REBUILD_FLAG]["flagged"]
+    assert per[REBUILD_FB]["fallback"] == RB.FALLBACK_REASONS[2] and per[REBUILD_FB]["lag_samples"] == 5
+    assert per[REBUILD_FLAG]["true_di_offset_db"] is None                                 # no truth file here
+    assert not P.hold_path(root).exists()                                                 # brds-1's hold untouched
+    out = capsys.readouterr().out
+    assert "beside, by the score" in out and RB.REAL_LINE in out and "page --read brdr-1" in out
+
+
+def test_brdr_page_plays_the_open_built_songs_once_the_flagged_on_two_letters_and_names_nothing(tmp_path, monkeypatch,
+                                                                                               capsys):
+    root = rebuild_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    capsys.readouterr()
+    P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    kp = B.key_path(RB.READ_REBUILD, root)
+    assert f"for the ledger's {RB.KEY_READ}, before publishing: key.json sha256 {B.file_sha(kp)}" in \
+        capsys.readouterr().out
+    key = json.loads(kp.read_text())
+    assert (key["first"], key["second"], key["letters"]) == (B.REBUILD, B.MODEL, RB.REBUILD_LETTERS)
+    assert len(key["items"]) == 14 and P.first_hearings(key["items"]) == 12
+    assert {it["kind"] for it in key["items"]} == {"built"} and REBUILD_SPARE["tag"] not in {it["tag"] for it in
+                                                                                             key["items"]}
+    assert key["fallbacks"] == [REBUILD_FB] and key["flagged"] == [REBUILD_FLAG]
+    assert key["hold_sha256"] == B.file_sha(P.hold_path(root, RB.READ_REBUILD))
+    for it in key["items"]:
+        if it["tag"] == REBUILD_FB:
+            assert it["letters"] == {"A": [B.REBUILD, B.MODEL]}                     # the fallback: one letter
+        else:
+            assert sorted(n for v in it["letters"].values() for n in v) == sorted(RB.REBUILD_PAIR)
+    text = P.text_part((B.page_dir(RB.READ_REBUILD, root) / "index.html").read_text())
+    assert B.leaks(text, {B.REBUILD, B.MODEL, "rebuild", *[s["tag"] for s in BUILT12 + REAL4],
+                          *[s["title"] for s in REAL4]}) == []
+
+
+def test_brdr_held_is_coded_without_a_page_and_its_outcome_prints_the_note_the_hold_and_the_groups(tmp_path, monkeypatch,
+                                                                                                  capsys):
+    root = rebuild_board(tmp_path, monkeypatch, factor=1.25)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    hold = json.loads(P.hold_path(root, RB.READ_REBUILD).read_text())
+    assert hold["hold"] and hold["row"]["mean"] >= RB.HOLD_MEAN
+    with pytest.raises(SystemExit, match="BRDR-held"):
+        P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    with pytest.raises(SystemExit, match="no answers"):
+        P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers="made-up.json", screen=None))
+    P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=None, screen=None))           # no screen read needed
+    r = json.loads(B.read_json(RB.READ_REBUILD, root).read_text())
+    assert r["code"] == "BRDR-held" and r["best"] == B.MODEL and r["state"] == {"held": True}
+    assert r["home_ground"]["says"] == RB.HOME_GROUND_NOTE and r["real_line"] == RB.REAL_LINE
+    assert set(r["home_ground"]["offsets"]) == {s["tag"] for s in BUILT12} | {REBUILD_SPARE["tag"]}
+    reads = [x for x in B.read_log(root) if x["event"] == "read"]
+    assert reads[-1]["code"] == "BRDR-held" and B.current_best(reads, {B.REBUILD, B.MODEL}, start=B.MODEL) == B.MODEL
+    with pytest.raises(SystemExit, match="read already"):
+        P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=None, screen=None))
+    with pytest.raises(SystemExit, match="page or a read already"):
+        P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes="made-up: too late"))
+    capsys.readouterr()
+    P.cmd_outcome(A(data_dir=data, read=RB.READ_REBUILD))
+    out = capsys.readouterr().out
+    assert out.startswith("BRDR-held") and "home ground (printed with every BRDR cell)" in out
+    assert "the hold, by the score (half B, ln(J0 brd-rebuild / J0 brd-model))" in out and "holds: yes" in out
+    assert "beside, by the score" in out and RB.REAL_LINE in out and "not an ear result" in out
+    assert f"{RB.KEY_READ_OUT}: " in out
+
+
+def test_brdr_hold_overridden_by_the_users_ask_builds_the_page(tmp_path, monkeypatch):
+    root = rebuild_board(tmp_path, monkeypatch, factor=1.25)
+    data = str(tmp_path)
+    with pytest.raises(SystemExit, match="--read brdr-1"):
+        P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes="made-up: play it"))
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes="made-up: the user asks to hear it"))
+    P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    key = json.loads(B.key_path(RB.READ_REBUILD, root).read_text())
+    P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(rebuild_answers(tmp_path, key, "below")),
+                 screen=None, sim_draws=0))
+    r = json.loads(B.read_json(RB.READ_REBUILD, root).read_text())
+    assert r["code"] == "BRDR-below" and r["state"]["held"] is False and r["hold"]["user_yes"]
+
+
+@pytest.mark.parametrize("how,code", [("above", "BRDR-above"), ("below", "BRDR-below"),
+                                      (["above", "below"], "BRDR-unknown")])
+def test_brdr_read_reaches_each_cell_with_the_flagged_song_beside(tmp_path, monkeypatch, capsys, how, code):
+    root = rebuild_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    key = json.loads(B.key_path(RB.READ_REBUILD, root).read_text())
+    p = rebuild_answers(tmp_path, key, how)
+    P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(p), sim_draws=0))
+    r = json.loads(B.read_json(RB.READ_REBUILD, root).read_text())
+    cell = B.coded_cell(B.REBUILD, B.MODEL, code)
+    assert r["code"] == code and r["best"] == cell["best"] and r["then"] == cell["then"]
+    assert r["state"]["held"] is False and r["state"]["real"] == B.NO_REAL and r["real_cards"]["on_page"] == 0
+    assert r["rows"]["all"]["cards"] == 10 and r["rows"]["all"]["same_letter"] == 1   # the flagged and the fallback out
+    assert r["beside"]["flagged_tags"] == [REBUILD_FLAG] and r["beside"]["flagged"]["cards"] == 1
+    assert r["beside"]["with_flagged"]["cards"] == 11 and r["beside"]["deciding_songs"] == 11
+    assert {"clean", "crunch", "fold 0", "fold 2", "fallbacks"} <= set(r["beside"]["groups"])
+    assert r["fallbacks"] == [REBUILD_FB] and r["flagged"] == [REBUILD_FLAG] and "d5_note" not in r
+    assert r["home_ground"]["table"] == "BRDR" and r["real_line"] == RB.REAL_LINE and r["hold"]["hold"] is False
+    assert B.read_log(root)[-1]["code"] == code
+    with pytest.raises(SystemExit):
+        P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(p), sim_draws=0))   # read once
+    capsys.readouterr()
+    P.cmd_outcome(A(data_dir=data, read=RB.READ_REBUILD))
+    out = capsys.readouterr().out
+    assert out.startswith(code) and "home ground (printed with every BRDR cell)" in out
+    assert "the hold, by the score" in out and "beside, by the score" in out and "beside, by ear" in out
+    assert "the flagged song" in out and RB.REAL_LINE in out and "fallback songs" in out
+    assert f"{RB.KEY_READ_OUT}: " in out and B.file_sha(B.read_json(RB.READ_REBUILD, root)) in out
+
+
+def test_brdr_under_85_percent_answered_is_brdr_void(tmp_path, monkeypatch):
+    root = rebuild_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, read=RB.READ_REBUILD, user_yes=None))
+    P.cmd_page(A(data_dir=data, read=RB.READ_REBUILD, first=None, second=None))
+    key = json.loads(B.key_path(RB.READ_REBUILD, root).read_text())
+    with pytest.raises(SystemExit, match="BRDR-void"):
+        P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(rebuild_answers(tmp_path, key, n=7)),
+                     sim_draws=0))
+    assert B.read_log(root)[-1]["event"] == "void" and not B.read_json(RB.READ_REBUILD, root).exists()
+    P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(rebuild_answers(tmp_path, key)), sim_draws=0))
+    assert json.loads(B.read_json(RB.READ_REBUILD, root).read_text())["code"] == "BRDR-above"
