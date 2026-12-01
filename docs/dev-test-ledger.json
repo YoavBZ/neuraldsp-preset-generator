@@ -16857,6 +16857,30 @@
     "where": "learn/trusted_data.py DISK_GUARD_GB (read by board, board_build, board_e0, board_ceil, board_real, board_model, board_screen, board_search_run) and board_loudar's copy; finished historical modules keep their own values",
     "effect": "an operational stop only: it decides when a step refuses to start a song, never what a render, a read or a table computes. Sealed declarations that state 31 GB (phase_board_search's machine, the plans) stand as written; no result changes",
     "why_now": "the brd-search screen stopped after its build at 30.98 GB free (phase_board_search_screen_draw)"
+   },
+   "phase_board_search_screen_records": {
+    "sealed": "2026-12-01, after the screen's renders and features and before its read; zero renders in this step",
+    "sha256": "a16d1e8d93adf8082c7ff951a8eda2aac8976667d5f35707e96c6532207163e3",
+    "file": "board-screen/screen/records.json (every song's record.json, arrays.npz and oof.npz sha256, the draw's)",
+    "code_commit": "f4e2e0dc4aba45cb8aef4d555f4ec9402f8e47c0 (separate, answers, carriers, render, features, records; build at e542e26b's code, which differs only in the disk guard constant)",
+    "songs": 20,
+    "renders": {
+     "build": 120,
+     "render": 1560,
+     "carrier_segments_10s": 3640,
+     "separations": 20,
+     "render_wall_s": 2479,
+     "render_shards": 3
+    },
+    "feature_time_s_per_item": {
+     "render": 0.0136,
+     "oof": 0.0132
+    },
+    "checks": {
+     "non_finite_segments": 0,
+     "repeat_renders_bit_exact": "20 of 20",
+     "truth_controls_passed": "20 of 20"
+    }
    }
   }
  ],
