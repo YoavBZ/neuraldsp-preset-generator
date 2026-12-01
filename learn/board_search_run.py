@@ -170,6 +170,18 @@ def config_of(entry):
             "transfer_code": entry[S.KEY_TRANSFER_OUT]["code"]}
 
 
+def code_refusal(head, plan, on_branch, dirty):
+    """(Pure.) Why the code may not run the board's steps, or None: HEAD must be on origin/board, no uncommitted change
+    under learn/ (`dirty`: git status --porcelain), and after the plan HEAD must be the plan's commit."""
+    if not on_branch:
+        return f"HEAD {head[:12]} is not on {B.BOARD_REF}: push the code first"
+    if str(dirty).strip():
+        return f"uncommitted changes under learn/: {str(dirty).strip().splitlines()[:3]}"
+    if plan is not None and plan.get("commit") != head:
+        return f"HEAD {head[:12]} is not the plan's commit {str(plan.get('commit'))[:12]}"
+    return None
+
+
 def folder_refusal(t, preset_doc, run, model_plan, xml_sha):
     """(Pure.) Why brd-model's run folder is not covered by its sealed preset, or None: the preset's `xml_sha256` is
     the folder's model.xml, and run.json finished (exit 0) at brd-model's plan commit."""
@@ -581,6 +593,17 @@ class Ctx:
     def commit(self):
         return self._commit or B.head_commit()
 
+    def code_check(self, plan=None):
+        """The code is frozen (the plan's commit): HEAD on origin/board with no uncommitted change under learn/; after
+        the plan, HEAD is the plan's commit. Skipped with the guard off (the tests)."""
+        if not self.guard:
+            return
+        head = B.head_commit()
+        why = code_refusal(head, plan, B.git("merge-base", "--is-ancestor", head, B.BOARD_REF).returncode == 0,
+                           B.git("status", "--porcelain", "--", "learn").stdout)
+        if why:
+            raise SystemExit(why)
+
     def objective(self, plan, stem, mix, cls):
         """The song's objective (`.value(segments)` -> the distance): the injected factory, else U1's
         (`u1_objective`), its feature process started once for this process and closed by `close`."""
@@ -853,6 +876,7 @@ def do_plan(ctx):
     why = config_refusal(led)
     if why:
         raise SystemExit(why)
+    ctx.code_check()
     cfg = config_of(led)
     if B.entry_json(S.SEARCH, ctx.root).exists() or B.entry_dir(S.SEARCH, ctx.root).exists():
         raise SystemExit(f"{S.SEARCH} exists on the board: an entry is never overwritten")
@@ -904,6 +928,7 @@ def mine(tags, shard):
 def do_start(ctx, shard=(0, 1)):
     """Each song's start reference (2 renders a song). -> renders used."""
     plan, _ = require_plan_seal(ctx)
+    ctx.code_check(plan)
     ctx.machine_check()
     total = 0
     for t in mine(plan["songs"], shard):
@@ -923,6 +948,7 @@ def do_start(ctx, shard=(0, 1)):
 def do_search(ctx, shard=(0, 1), first=0, rerun=False):
     """One shard of the searches (renders); each record written once. -> (renders, refused tags)."""
     plan, _ = require_plan_seal(ctx)
+    ctx.code_check(plan)
     tags = sorted(plan["songs"])
     todo = mine(tags, shard)
     if first:
@@ -959,6 +985,7 @@ def do_search(ctx, shard=(0, 1), first=0, rerun=False):
 def do_level(ctx, shard=(0, 1)):
     """The output gain of every searched song in the shard (4 renders a song). -> renders used."""
     plan, _ = require_plan_seal(ctx)
+    ctx.code_check(plan)
     ctx.machine_check()
     total = 0
     for t in mine(plan["songs"], shard):
@@ -977,6 +1004,7 @@ def do_level(ctx, shard=(0, 1)):
 def do_answers(ctx):
     """brd-search's entry (zero renders), written once. -> (entry, entry.json's sha256, report)."""
     plan, plan_sha = require_plan_seal(ctx)
+    ctx.code_check(plan)
     if answers_path(ctx.data).exists():
         raise SystemExit(f"{answers_path(ctx.data)} exists: the answers are written once")
     board = ctx.load_board()

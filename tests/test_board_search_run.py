@@ -361,6 +361,15 @@ def test_the_plan_runs_only_on_a_screen_that_proceeds_and_a_transfer_go():
     assert R.SCREEN_PROCEEDS == ("BRDS-screen-pass", "BRDS-screen-other")
 
 
+def test_the_code_is_frozen_at_the_plans_commit():
+    head = "a" * 40
+    assert R.code_refusal(head, None, True, "") is None
+    assert R.code_refusal(head, {"commit": head}, True, "\n") is None
+    assert "not on" in R.code_refusal(head, None, False, "")
+    assert "uncommitted" in R.code_refusal(head, None, True, " M learn/board_search_run.py\n")
+    assert "plan's commit" in R.code_refusal(head, {"commit": "b" * 40}, True, "")
+
+
 def test_folder_refusal_ties_the_run_folder_to_the_sealed_preset():
     plan = {"commit": "a" * 40}
     doc = {"xml_sha256": "b" * 64}
