@@ -17541,6 +17541,48 @@
      "measured_rate_per_process": "about 2,300 to 2,750 an hour",
      "board": "not yet"
     }
+   },
+   "phase_board_read_brdr-1": {
+    "sha256": "7927e2586defe1596d9f766c83b7756c41b8301ab0606be27efd73bf82fb4d40",
+    "read": "brdr-1",
+    "first": "brd-rebuild",
+    "second": "brd-model",
+    "build": "ce06fe32fd41",
+    "seed": 20262102,
+    "sitting": 15317798,
+    "letters": 2,
+    "cards": 14,
+    "first_hearings": 12,
+    "repeats": [
+     {
+      "card": 12,
+      "of": 6,
+      "cls": "clean",
+      "kind": "built"
+     },
+     {
+      "card": 14,
+      "of": 7,
+      "cls": "crunch",
+      "kind": "built"
+     }
+    ],
+    "shared_letter_cards": 0,
+    "first_hearings_split": {
+     "built": {
+      "crunch": 6,
+      "clean": 6
+     }
+    },
+    "fallbacks": [],
+    "flagged": [
+     "0dbfb3c087b9"
+    ],
+    "hold_sha256": "59588a8f8a60aa0128f77fe43c735c3ded83ee336e525a835c797e1f628e94f6",
+    "page_sha256": "ecc071752df3d660eb1b718132cc66130cc9066dba33686c1b35e7dd648545ad",
+    "board": "version 2 (phase_board_seal_v2)",
+    "made": "2026-12-01: learn.board_page page --read brdr-1, from the detached run tree at 52a0ace7, after phase_board_entry_brd-rebuild and the hold (no hold; audit CONFIRMED WITH CORRECTIONS); before publishing",
+    "answers_doc": "answers/ce06fe32fd41"
    }
   }
  ],
