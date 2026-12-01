@@ -17583,6 +17583,84 @@
     "board": "version 2 (phase_board_seal_v2)",
     "made": "2026-12-01: learn.board_page page --read brdr-1, from the detached run tree at 52a0ace7, after phase_board_entry_brd-rebuild and the hold (no hold; audit CONFIRMED WITH CORRECTIONS); before publishing",
     "answers_doc": "answers/ce06fe32fd41"
+   },
+   "phase_board_read_brdr-1_outcome": {
+    "code": "BRDR-unknown",
+    "read_sha256": "fa6a6ad4b6edc0f5dbcd820a3cad43389f736547060a0acb44cf4c8adc8d7995",
+    "best_after": "brd-model",
+    "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; the DI branch is parked; option 2 next. Never 'failed'",
+    "state": {
+     "held": false,
+     "read": true,
+     "reading": "not known by ear",
+     "real": "no real songs"
+    },
+    "answered": 11,
+    "first_hearings": 11,
+    "min_read": 10,
+    "cant_judge_first_hearings": 0,
+    "unanswered": 0,
+    "deciding_row": {
+     "cards": 11,
+     "above": 7,
+     "ties": 1,
+     "below": 3,
+     "untied": 10,
+     "share": 0.6818181818181818,
+     "lo90": 0.4292960544839848,
+     "hi90": 0.9343403091523788,
+     "reading": "not known by ear",
+     "sign_p_above": 0.171875,
+     "closeness_gap": 0.6363636363636364,
+     "closeness_lo90": -0.146740878367147,
+     "closeness_hi90": 1.4194681510944198,
+     "j0_mean": -0.013465733039437834,
+     "j0_lo90": -0.2575033633272936,
+     "j0_hi90": 0.23057189724841795,
+     "j0_first_closer": 4,
+     "j0_agrees_untied": 7
+    },
+    "flagged": {
+     "tag": "0dbfb3c087b9",
+     "heard": "below",
+     "ln_j0_B": 1.001,
+     "read": "beside, never deciding"
+    },
+    "device": "earbuds",
+    "repeats": [
+     {
+      "card": 12,
+      "of": 6,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     },
+     {
+      "card": 14,
+      "of": 7,
+      "prefs": [
+       0.5,
+       1.0
+      ],
+      "same": false
+     }
+    ],
+    "audit": {
+     "file": "handover 2026-12-01 brdr-1-audit.md (independent, Opus 5.5)",
+     "sha256": "768bf5befca17e4bcf3437cdacde07fb28764b4bbb82899d85cb2430472388fd",
+     "verdict": "CONFIRMED WITH CORRECTIONS; the cell stays BRDR-unknown"
+    },
+    "corrections": [
+     "1. Power: this page could detect only very large effects. On 11 songs at its tie rate, the chance of reading heard above is 0.18 at a true share of 0.60, 0.37 at the observed 0.682, 0.58 at 0.75, 0.74 at 0.80, 0.89 at 0.85 and 0.998 at the interval's upper end (0.934); 80% power needs about 0.82. The read is underpowered for any share under about 0.8; not known is not evidence of no effect",
+     "2. The closeness gap with its interval: +0.636 [-0.147, +1.420], not known",
+     "3. The by-session row (the three lender sessions, unnamed here): 3/0/0, 2/0/1 and 2/1/2; clustered by session (3 clusters) the share is 0.682 [0.225, 1.139], not known; 3 of the 7 wins come from one session",
+     "4. Clean on the 5 deciding songs is +0.048 by the score: not readable by the score; only the 6-song row with the flagged song (+0.207) leans, and it is undecided",
+     "the hold audit's C1 and C2 (already in the read hand-back): 4 deciding songs better by the score, not 5; the run commit 52a0ace7 is the reviewed eeaa756e plus the prescribed fixes only"
+    ],
+    "decision": "BRDR-unknown -> a second page (brdr-2) instead of parking; decided by the orchestrator under the user's delegation of 2026-12-01, after the user's question (\"why should we ignore the improvement?\")",
+    "sealed": "2026-12-01, after the independent audit; zero renders"
    }
   }
  ],
