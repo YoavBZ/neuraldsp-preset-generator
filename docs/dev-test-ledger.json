@@ -17515,6 +17515,32 @@
     ],
     "songs": 15,
     "scope": "built (12 open, 3 spare)"
+   },
+   "phase_board_entry_brd-rebuild": {
+    "presets_sha256": "10a693d73627c65950ea802b4ed9c26eb2a6e1dbe750cd26805084f3ddd74a8b",
+    "sha256": "16d8625c56c119f218ce823fa32f7ad68b3e57d33af48d73dce5f9d646d155cf",
+    "plan_sha256": "c390868bc22c7c5c1dedf5c6472e6f8abb90fe612d5ff2347470c6d83030f7f7",
+    "answers_sha256": "f6f387737c6e9063c9153a654577cf6b5834f749a4e2d41b8675a24bb8b6ea1c",
+    "entry": {
+     "name": "brd-rebuild",
+     "scope": "built",
+     "product_candidate": true,
+     "rebuilds_di": "cprime-xlance",
+     "commit": "52a0ace7334f3ec359479e07a02bec1d607d6049",
+     "date": "2026-12-01",
+     "songs": 15,
+     "built_open": 12,
+     "built_spare": 3,
+     "fallbacks": 0,
+     "flagged": 1,
+     "declaration": "phase_board_rebuild"
+    },
+    "made": "2026-12-01, before any board render of brd-rebuild: learn.board_rebuild_run folds, rebuild-di (demucs venv, CPU, 2 threads), carriers (the preview matched on all 15), plan (phase_board_rebuild_plan), search --first 2 (start checks exact, lag estimates 4 and 4 samples), search k/3 for k = 0, 1, 2, answers; each from a detached worktree at 52a0ace7; 15 songs searched, none refused, no lag flagged, no stop",
+    "renders": {
+     "search": 3919,
+     "measured_rate_per_process": "about 2,300 to 2,750 an hour",
+     "board": "not yet"
+    }
    }
   }
  ],
