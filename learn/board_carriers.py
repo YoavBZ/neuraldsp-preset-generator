@@ -661,9 +661,9 @@ def cmd_band(args):
     rows, dropped = band_label_rows(lab, units)
     kept, left = S.label_exclusions(rows, drawn, sealed_units, screen)
     leaks = band_leaks(kept, drawn, screen)
-    out = [lb["key"] for lb in kept if names_out_band(lb)]
-    if out:
-        raise SystemExit(f"the band holds {len(out)} Silent Waves or Drowning labels: {out[:3]}")
+    outb = [lb["key"] for lb in kept if names_out_band(lb)]
+    if outb:
+        raise SystemExit(f"the band holds {len(outb)} Silent Waves or Drowning labels: {outb[:3]}")
     if leaks:
         raise SystemExit(f"the band holds {len(leaks)} truth or song labels after the exclusions: {leaks[:3]}")
     specs = {a: band_specs(a) for a in B.AMPS}
