@@ -66,7 +66,14 @@ was declared, what was measured, and the research behind it.
   `_plan`, `phase_board_entry_brd-search`, `_read_brds-1`, `_read_brds-1_outcome`): a song-only search over every dry
   setting through stock dry guitars, scored by `ts-embed` with a real-label band; a no-ears screen on 20 new built
   songs (`BRDS_SCREEN_TABLE`, deciding on d = rho_own − rho_wrong), a transfer check (`BRDS_TRANSFER_TABLE`), then one
-  read `brds-1` against brd-model (`BRDS_TABLE`, with the score's hold). Not run.
+  read `brds-1` against brd-model (`BRDS_TABLE`, with the score's hold). The board run was not launched (the transfer
+  check's effect adverse by the score).
+  **T4b, brd-rebuild** (declared 2026-12-01, its own section of the same plan; code `learn/board_rebuild.py` and
+  `learn/board_rebuild_run.py`, the read in `learn/board_page.py`; ledger `phase_board_rebuild`, then `_plan`, `_stop`,
+  `phase_board_entry_brd-rebuild`, `_read_brdr-1`, `_read_brdr-1_outcome`): brd-ceil's search through a dry guitar
+  rebuilt from the song's own X-LANCE stem by a stored C′ net (recipe `cprime-xlance`), from brd-model's preset, on
+  the 15 built songs; a carrier gate at zero renders; one read `brdr-1` against brd-model (`BRDR_TABLE`, with the
+  score's hold). Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

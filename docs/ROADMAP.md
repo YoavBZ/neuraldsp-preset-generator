@@ -23,7 +23,13 @@ lives in the linked documents. Last updated 2026-11-30.
     Not run.
   - **T4, brd-search, declared 2026-12-01** ([plan section](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01);
     ledger `phase_board_search`): a song-only search through stock dry guitars; a screen and a transfer check on 20
-    new built songs, then one read `brds-1` against brd-model (`BRDS_TABLE`). Not run.
+    new built songs, then one read `brds-1` against brd-model (`BRDS_TABLE`). The screen passed and the transfer check
+    read go (2026-12-01), but the board run was not launched: the transfer effect was adverse by the score.
+  - **T4b, brd-rebuild, declared 2026-12-01** ([plan section](board-plan.md#t4b-brd-rebuild-on-the-board-declared-2026-12-01);
+    ledger `phase_board_rebuild`): brd-ceil's search through a dry guitar rebuilt from the song's own X-LANCE stem by a
+    stored C′ net, from brd-model's preset; built songs only (12 open, 3 spare), about 4,080 renders after a carrier gate
+    at zero renders; one read `brdr-1` against brd-model (`BRDR_TABLE`, with the score's hold; stops coded
+    `BRDR-stopped`). Code in place; not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

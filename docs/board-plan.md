@@ -832,3 +832,126 @@ stops it. Zero training and zero downloads.
 the transfer code; the carrier distance weighs the three z-scored descriptors equally; the band works in each
 control's unit space with a half-width floor; "decided worse" follows the house rule (wholly above zero and readable);
 the path points' switches take the nearer end; the start tolerance's factor 2.
+
+## T4b: brd-rebuild on the board (declared 2026-12-01)
+
+**Declared 2026-12-01** (ledger `board` `phase_board_rebuild`). Nothing in it is run, rebuilt, rendered or heard yet.
+This is the git twin of the planner's brd-rebuild plan (handover, sha256 `0ef6b94f128e`…) with the orchestrator's
+decisions O1 to O5 and its independent review's five binding amendments (R1 to R5, review sha256 `87a7f82f635a`…)
+applied. Code: `learn/board_rebuild.py` (the pure core: names, the fold rule, the carrier gate, the stops, the hold and
+the home-ground note, `BRDR_TABLE`'s guard, the declaration) and `learn/board_rebuild_run.py` (the run); in
+`learn/board.py` the name, its pair and `BRDR_TABLE`; the read is `learn/board_page.py --read brdr-1`. Tests
+`tests/test_board_rebuild.py` and `tests/test_board_rebuild_run.py`. The ledger's declaration is built from the code's
+constants, and a test holds the two equal.
+
+### The gate, answered
+
+1. **Board entry.** **brd-rebuild**: one preset for every built board song (12 open, 3 spare), from the song alone.
+   Real songs are out of scope here (O4).
+2. **Product change.** If brd-rebuild is heard above brd-model, `generate` gains rebuild-then-search, setting every
+   dry control per song with fold 2's net. Effects stay T5. Shipping C′'s weights is the user's call.
+3. **Cheapest.** About 4,080 renders (15 songs of about 270, and about 30 board renders), after a carrier gate at zero
+   renders. No separation, MPS job, training or download.
+4. **Next.** A score hold gives `BRDR-held`: the DI branch is parked with a board result and option 2 is next. A page
+   is decided by the user's ear (`BRDR_TABLE`). A stop is `BRDR-stopped`.
+5. **End to end.** Page `brdr-1` against brd-model on the open built songs, heard against the song; J0 against the true
+   guitar on half B beside.
+
+**Told to the user:** this loads an old model, C′, and reopens the parked DI rebuild for this one entry, from stored
+weights only (a drift signal, named).
+
+### brd-rebuild, exactly
+
+- **The entry.** brd-ceil's search with one lever changed: the carrier. The song's X-LANCE stem (brd-model's sealed run
+  folder, the whole 10 s) is rebuilt into a dry guitar by a stored C′ net on the CPU (2 threads, the demucs venv),
+  then the recipe's level step. The carrier is 0.25 s of silence followed by that rebuild, levelled as every board DI is
+  and checked by the board's carrier rule, unchanged. The search is brd-ceil's: C2's staging, step 1 at 200
+  evaluations, then rooms (16) and mics and EQ (48), the final rendered fresh, C2's peak guard, the J0 judge on half A
+  against the stem blanked outside half A, from brd-model's sealed preset on brd-model's amp. The output gain is left
+  as the search leaves it; no shrink. One preset a song. The entry's recipe is `cprime-xlance` (its `rebuilds_di`); no
+  stored board carrier has it, so no song is flagged for sharing the carrier's recipe.
+- **The nets.** C′ itself, fold 0 (`103f9a304a23`…) and fold 2 (`7b8b83f2349f`…), and fold 2's average
+  (`9aa3c3bfefc2`…), each pinned by sha256: any other file refuses. Fold 2's recipe re-equalises by its average less
+  itself (zero); fold 0's average was not kept, so it skips the re-EQ, which the board's levelling step absorbs (O1).
+- **The fold** (O1 with R1). Fold 2 where it saw neither the song's DI nor its backing session; fold 0 for the songs on
+  the backing session K3 fold 0 holds. Where fold 0's carrier fails the carrier rule and fold 2's passes, the song
+  takes fold 2 and is flagged: the backing session was seen by fold 2 as bleed, with that session's other DIs; the
+  song's own DI and player were never seen. Expected: 3 songs on fold 0, 12 on fold 2, 1 flagged. `folds.json` is
+  written once from D0's records (their hashes pinned) and stays private; the ledger holds its hash and counts.
+- **The carrier gate** (R2, zero renders). The carriers step must reproduce the review's preview: every song passes,
+  placement in whole ms (−2 to 0) and activity within 0.01. Any difference, or 3 or more open built songs failing,
+  stops the run before the plan seal. `rebuild-di` records its largest difference from D0's saved file of the same fold
+  and the torch version.
+- **The lag.** Fixed at 0 for every song (O3): C′ places its output 51 to 73 samples ahead of the stem, the plugin adds
+  52, so each render lands within about 0.5 ms. The lag estimate of the stem against the start render is recorded
+  beside and never used; a song beyond ±96 samples (2 ms) is flagged; a first-two song beyond it stops the rest.
+- **Inputs.** `entry_inputs`, brd-model's sealed preset and run folder, the folds, the nets and the average. Never the
+  truth, a board carrier, the draw or a board score: a test runs the whole path with those readers patched to raise.
+- **Equivalence** (R5). A stub-renderer test runs the run's own path with the true DI as carrier, the blanked truth as
+  target, Cen as start and the truth's amp, and its record equals brd-ceil's `search_row_part` call on the same stub;
+  it also checks the start tolerance, the budgets and lag 0, and that the judge's DI is the carrier. The four
+  differences from brd-ceil (carrier, target, start, amp) are by design.
+- **A song that falls back** (its carrier fails, or its start refuses) gets brd-model's sealed preset, named in the
+  entry; it plays on one letter and leaves the read. A technical refusal reruns once. 3 or more open built songs
+  falling back stops before the entry seal.
+
+### The stops (R4)
+
+`BRDR-stopped`, written once to the rebuild folder by the step that stops, with the reason and the per-song numbers,
+and sealed under `phase_board_rebuild_stop`. The reasons: the carriers differ from the preview; 3 or more open built
+songs fail their carrier check; a first-two song's lag estimate beyond ±96 samples (one render can lock onto a pitch
+period: look before parking); 3 or more open built songs fall back at the entry. Next: a rerun under the same plan only
+for a technical cause the orchestrator names; otherwise the DI branch is parked with that result and option 2 is next.
+
+### The read and its outcome table
+
+**The hold, by the score** (the BRDS rule unchanged). On the 12 open built songs, ln(J0 of brd-rebuild / J0 of
+brd-model) on half B: if its 90% interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built
+by default (`BRDR-held` unless the user asks to hear it). The hold prints its beside groups: clean and crunch, fold 0
+and fold 2, the flagged song, the spares, the fallbacks.
+
+**The page `brdr-1`:** 12 first hearings and 2 repeats (one clean, one crunch), 2 letters, blind, the board's declared
+read unchanged; brd-rebuild over brd-model. The flagged song is on the page, but its card is read beside: the other 11
+open built songs decide (R1). On 11 songs a true 0.80 share reads heard above about 0.62 (no ties) to 0.82 (ties 0.2) of
+the time, 0.75 about 0.45 to 0.66; on 12 songs 0.79 to 0.85 and 0.65 to 0.69.
+
+**`BRDR_TABLE`** mirrors `BRDS_TABLE`'s six cells; the guard covers BRDS's 25 states (R3).
+
+| Code | When | Current best after | What follows |
+|---|---|---|---|
+| `BRDR-held` | the score holds the page and the user has not asked to hear it | brd-model | the effect size by the score; the DI branch parked again; option 2 next. Not an ear result |
+| `BRDR-void` | under 85% of first hearings answered | brd-model | finish the page |
+| `BRDR-above` | the "all" row heard above, the real row not heard below | brd-rebuild | the current best, with the home-ground note; "real-song judging method to be planned"; then the rebuild retrained on trusted pairs through X-LANCE (the user's yes), with T5 on top |
+| `BRDR-split` | the "all" and real rows heard in opposite directions (unreachable on this page) | brd-model | to the user with both rows |
+| `BRDR-unknown` | not known by ear | brd-model | the share, its interval, the closeness gap, the power at the upper end, the score beside; the DI branch parked; option 2 next. Never "failed" |
+| `BRDR-below` | heard below, the real row not heard above | brd-model | dropped with its effect size; where the score said closer, the clips and score audited first; the DI branch parked; option 2 next |
+
+**Beside rows** (all zero renders): clean and crunch; the fold-0 and fold-2 songs apart; the flagged song; by lender
+session; the repeats and the listening device; the score with its halves apart; the spares by the score; whether the
+picked amp is the truth's; how many controls moved from the start; the fallbacks; the lag estimates; each song's
+balance offsets (O5); and the real songs' line (out of scope, O4).
+
+**The home-ground note, printed with every cell:** the built songs' true presets are exactly reachable in the plugin;
+C′ was trained on this plugin's renders; the board's true DIs sit 0.6 to 4.1 dB rms off the average balance after the
+levelling step (the ±15 dB measure clip), against 0.35 to 0.9 dB for the carriers, so the search bakes each true DI's
+residual into its EQ and the board renders through that DI again, which can only hurt brd-rebuild (O5; each song's
+offset printed beside); the search starts from brd-model's preset; the guitar is exposed and alone in the window
+(about 35 to 45% of real songs have such a window); C′'s training data predates the trusted-data rule; the product
+would ship fold 2's net, and the fold-0 songs test a sibling net. A built-song win says the rebuild adds to the model
+at home, and nothing yet about real records.
+
+### What runs when
+
+The code (U0, then U1 and U2), the full suite and an independent code review; then, from a frozen worktree at the
+reviewed commit: `folds`, `rebuild-di` (demucs venv, CPU, 2 threads), `carriers` (the gate), `plan`, and the seal
+`phase_board_rebuild_plan`; `search --shard 0/1 --first 2`, a look at the start checks and lag estimates, then
+`search --shard k/3` for k = 0, 1, 2; `answers` and the seal `phase_board_entry_brd-rebuild`; the board's render and
+score; `board_page hold --read brdr-1`; unless held, the page's key (`phase_board_read_brdr-1`), the sitting, the read
+and its outcome (`phase_board_read_brdr-1_outcome`).
+
+**Recorded calls** (technical, the implementer's, in the ledger's `implementer_calls`): the flagged song stays on the
+page and in the hold but leaves the deciding row, the void decided on the whole page; the fold rule is computed
+from D0's leak table and saved rebuilds, not listed; the preview is pinned in the code and each stop writes one record;
+the 11-song power is recomputed by a test; O5's offset is the in-band rms of the smoothed spectrum against fold 2's
+average; entry.json carries the fallbacks, the flagged song, the folds and the lag estimates; a record's renders are
+the staging's, the start reference's apart.

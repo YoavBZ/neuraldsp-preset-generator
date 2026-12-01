@@ -17009,6 +17009,474 @@
      "4. the transfer records do not carry the code commit; the tie to f4e2e0dc is via the ledger, the PIDs file and the clean frozen tree"
     ],
     "note": "Board run not launched on 2026-12-01: the effect is adverse by the score (cp100 +0.138, crunch +0.289 decided worse); the next route is chosen by a delegated decision agent under the user's instruction of 2026-12-01."
+   },
+   "phase_board_rebuild": {
+    "declared": "2026-12-01 (T4b); nothing run, rebuilt, rendered or heard; this declaration is zero renders",
+    "plan": "docs/board-plan.md, section 'T4b: brd-rebuild on the board' (the git twin); the planner's plan (handover plans/brd-rebuild-plan.md, sha256 0ef6b94f128ecf552c7272ed224b8eb1b0f95deeac6fad8984b65b44a03bb442, with the orchestrator's decisions O1 to O5) passed an independent review (Opus 5.5, handover brd-rebuild-plan-review.md, sha256 87a7f82f635add546e0d39735659adc936ae8dc52f4cb393183c6ad82a65f95c), PASS WITH AMENDMENTS; R1 to R5 are binding and, with O1 to O5, override the plan's text where they differ. D0 (handover brd-rebuild-d0-handback.md, sha256 4bd267e14d48f7fc2c706b6e8bb2b91d70513943b0b764e5a2835a7fb59331bf): the nets load, no fold saw any board DI or player, the output finite and aligned",
+    "amendments": {
+     "R1": "fold 0's carrier for one open song on the backing session K3 fold 0 holds fails half-A activity (0.64 against 0.80) and fold 2's passes (0.84): that song takes fold 2, flagged (the backing session seen by fold 2 as bleed; its own DI and player never seen), and is read beside; 11 open built songs decide (the rule in folds.json, declared before the plan seal)",
+     "R2": "the carriers step reproduces the review's preview at zero renders (pass or fail, placement in whole ms, activity within 0.01); any difference, or 3 or more open built songs failing, stops the run before the plan seal; rebuild-di records its largest difference from D0's file of the same fold and the torch version",
+     "R3": "BRDR_TABLE mirrors BRDS_TABLE's six cells (BRDR-split unreachable on brdr-1), guarded over the 25 brds_states()",
+     "R4": "the stops are coded: BRDR-stopped with the reason and the per-song numbers, sealed under phase_board_rebuild_stop; a rerun under the same plan only for a technical cause the orchestrator names, else the DI branch parked and option 2 next",
+     "R5": "the equivalence test runs board_rebuild_run's own path (true DI as carrier, blanked truth as target, Cen as start, the truth's amp) against board_ceil's search_row_part call on a stub renderer: COMPARE_FIELDS equal; START_TOL (step 1 pinned), budget 200, rooms 16, mics and EQ 48, lag 0 to j0_judge, the judge's DI the carrier"
+    },
+    "orchestrator": {
+     "O1": "fold 0 for the songs on the backing session K3 fold 0 holds, fold 2 for the rest; fold 0 skips the re-EQ (its average was not kept; the board's levelling step absorbs it)",
+     "O2": "superseded by O4 (real songs out of scope)",
+     "O3": "lag fixed at 0, its estimate recorded and never used, a song beyond +-2 ms flagged; stop before the rest if a first-two song is beyond +-2 ms; stop before the entry seal if 3 or more open built songs fall back",
+     "O4": "built songs only: 12 open and 3 spares (scope built); real songs get no preset, card or score here",
+     "O5": "the home-ground note says the true DIs sit 0.6-4.1 dB rms off the average balance (the +-15 dB measure clip) against 0.35-0.9 dB for the carriers, which can only hurt brd-rebuild; each song's offset printed beside"
+    },
+    "implementer_calls": [
+     "the flagged song is on the page and in the hold (the hold reads the 12 open built songs, as declared) but leaves the deciding all row; the void is decided on the whole page (under 85% of its 12 first hearings answered is BRDR-void, whatever the other 11 hold)",
+     "the fold rule is computed, not listed: the preferred fold from D0's leak table (fold 2 where it saw neither the song's DI nor its session, else fold 0), then amendment 1 by `folds` on D0's saved rebuilds (zero renders); fold 2 must never have seen the song's DI",
+     "the review's preview is pinned in the code (PREVIEW) and the carriers step compares against it; each stop writes rebuild/stop.json once and every later step refuses while it stands",
+     "the 11-song power (POWER_11) is board.power on 11 songs (200,000 draws, the board's power seed), recomputed by a test",
+     "O5's offset: the in-band (80 Hz to 10 kHz) rms of the 1/6-octave smoothed spectrum after song_bank.measure against fold 2's average, each with its in-band mean removed; beside only, zero renders",
+     "entry.json carries, beside board.write_entry's fields, fallbacks, flagged, folds and lag_samples (board.entry_refusal ignores extra keys)",
+     "a search record's renders are the staging's (run_part's count); the start reference's 2 renders are recorded apart"
+    ],
+    "keys": {
+     "this": "phase_board_rebuild",
+     "declared_for_later": [
+      "phase_board_rebuild_plan",
+      "phase_board_rebuild_stop",
+      "phase_board_entry_brd-rebuild",
+      "phase_board_read_brdr-1",
+      "phase_board_read_brdr-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-rebuild",
+     "read": "brdr-1",
+     "pair": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "bests": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "letters": 2,
+     "recipe": "cprime-xlance",
+     "scope": "built",
+     "folder": "<board root>/rebuild",
+     "code": [
+      "learn/board_rebuild.py",
+      "learn/board_rebuild_run.py"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild (T4b): one preset per built board song (12 open, 3 spare) from the song alone: brd-ceil's search through a dry guitar rebuilt from the song's own X-LANCE stem by C′",
+     "product_change": "if heard above brd-model (BRDR-above), generate gains rebuild-then-search, setting every dry control per song (fold 2's net); effects stay T5; shipping C′'s weights is the user's call",
+     "cheapest": "about 4,080 renders (built songs only, O4) after a zero-render carrier gate; no cheaper deciding read",
+     "next": "a score hold: BRDR-held, the DI branch parked, option 2 next; a page: the user's ear decides (BRDR_TABLE); a stop: BRDR-stopped",
+     "end_to_end": "page brdr-1 against brd-model on the open built songs, heard against the song; J0 against the true guitar on half B beside"
+    },
+    "nets": {
+     "path": "learn/direc-sep/models-ctl-f{f}/fold{f}.pt",
+     "sha256": {
+      "0": "103f9a304a237c9bf85b53750e6d0dbb606dd6f22a3e4753a57d3b3bafaf668e",
+      "2": "7b8b83f2349f287dcbd987eb77c0b089f9f88acf8a713c6087d650b1f8f81a92"
+     },
+     "average_sha256": "9aa3c3bfefc2bc5ba21394be29876b5ef5e0120ad2f55f0b890e599ec3bee9a8",
+     "torch": {
+      "venv": "the demucs venv (tools/demucs-venv under the data root; the main venv has no torch)",
+      "device": "cpu",
+      "threads": 2,
+      "env": {
+       "OMP_NUM_THREADS": "2"
+      },
+      "note": "a forward pass only: the MPS stft gradient bug does not apply; the torch version is recorded"
+     },
+     "recipe": {
+      "rebuild": "direc.rebuild(net of the song's fold, the song's X-LANCE stem as float32), CPU, 2 threads: 6-s windows on a 5-s hop, crossfaded, per-window level normalisation (D0's loader, unchanged)",
+      "re_eq": "fold 2: direc_check.eq_to(x, average_fold2 - average_fold2), the recipe's re-EQ (zero); fold 0: none, since fold 0's average was not kept (O1: the board's own levelling step absorbs it; the planner measured 1.9-3.3 dB rms of balance difference before that step and 0.2-0.3 dB after it)",
+      "level": "direc_check.to_lufs(x, -22.9)",
+      "average": "fold 2's average, pinned by its sha256 (AVERAGE_SHA); a different file refuses",
+      "nets": "learn/direc-sep/models-ctl-f{0,2} under the data root, pinned by sha256 (NETS); any other hash refuses",
+      "d0": "D0's saved rebuilds are never inputs: rebuild-di rebuilds at the run's own commit and records its largest difference from D0's file of the same fold, and the torch version (the review's amendment 2)"
+     }
+    },
+    "d0": {
+     "dir": "board-rebuild/d0",
+     "sha256": {
+      "record.json": "ab2669dd8a77bb7a0b66e36adf22065a668f2d893bfe8892c31c5f153e90522e",
+      "record-real.json": "203618c9b6497603847fe4f0bf3a23475ed5eeb383d9fe3bebf3a8616b21677d",
+      "leak.json": "257c72716399fdc6cf9d34082e2f5c4581be310d4dda4c0c9763a5c76e37ffb8"
+     },
+     "files": "D0's saved recipe output per song and fold (0, 2)"
+    },
+    "folds": {
+     "prefer": "fold 2 where fold 2 saw neither the song's DI nor its backing session (D0's leak table); else fold 0 where fold 0 saw neither (the songs on the backing session that K3 fold 0 holds); a song no fold of 0 and 2 left clean refuses",
+     "amendment_1": "where the preferred fold is 0, fold 0's carrier fails the board's carrier rule and fold 2's passes (both on D0's saved rebuilds, zero renders), the song takes fold 2 and is flagged: the backing session was seen by fold 2 as bleed, with that session's other DIs; the song's own DI and player were never seen; it is read beside, never deciding. Fold 2 must not have seen the song's DI",
+     "written": "folds.json once, before rebuild-di, from D0's leak table and saved rebuilds (their sha256 pinned); {tag: {fold, flag, why}} for every live built song; its sha256 into phase_board_rebuild_plan",
+     "public": "D0's leak table (DI files, sessions, players) and folds.json stay private: the ledger holds their hashes and the counts",
+     "uses": "truth-side metadata (the backing session) only to pick a net that never saw that session: leak avoidance, no answer information",
+     "flag_why": "the backing session was seen by fold 2 as bleed, with that session's other DIs; the song's own DI and player were never seen",
+     "counts": {
+      "fold_0": 3,
+      "fold_2": 12,
+      "flagged": 1,
+      "songs": 15
+     }
+    },
+    "carrier": {
+     "form": "12000 zero samples (0.25 s) then the recipe's output (480,000 samples)",
+     "check": "board_build.carrier_checks(silence + recipe, silence + stem), unchanged: levelled as every board DI is (song_bank.measure), finite, 492,000 samples, both halves active at 0.8 or more, placed within 2 ms of the stem",
+     "fails": "a failing song falls back to brd-model's preset (one letter, out of the read); 3 or more open built songs falling back stops the run before any search render (BRDR-stopped)",
+     "preview": {
+      "0dbfb3c087b9": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.84,
+        "B": 0.89
+       }
+      },
+      "0efcece68e89": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "1c2732ed5ed9": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "4292aaf3e98d": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "729e143f973d": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "81b3cc94b58f": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "949f85185c68": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "9ceb85c7c945": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "aa9a472edb97": {
+       "placement_ms": 0,
+       "activity": {
+        "A": 1.0,
+        "B": 0.95
+       }
+      },
+      "af8ab2ead5eb": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.98,
+        "B": 1.0
+       }
+      },
+      "cfab7fed5df1": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "dbcd9f4ce887": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "e66ecd08e703": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      },
+      "f36202a18908": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 0.98
+       }
+      },
+      "f8de47665a08": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       }
+      }
+     },
+     "lead_samples": 12000,
+     "activity_tol": 0.01,
+     "fallback_stop": 3,
+     "preview_fold0_fail": {
+      "0dbfb3c087b9": {
+       "activity_A": 0.64
+      }
+     }
+    },
+    "search": {
+     "staging": "brd-ceil's: board_search_run.stage (C2's staging, a test-proven copy of scratch_search.run_part) with the J0 judge (board_search_run.j0_judge), step 1 at 200 evaluations (the pinned search, START_TOL), then rooms (16) and mics and EQ (48), the final rendered fresh, C2's peak guard",
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48,
+     "carrier": "the song's carrier (rebuilt, levelled, checked): the dry guitar every evaluation renders and the judge's DI",
+     "target": "the song's X-LANCE stem (brd-model's sealed run window, key 'stem', the whole 10 s) blanked outside half A (board_ceil.blank_truth, checked by blank_refusal)",
+     "start": "brd-model's sealed preset, equal by sha256 (board_search_run.choose_start's forms); an initial vector only",
+     "amp": "brd-model's (the stock-DI pick); one amp",
+     "lag": 0,
+     "output_gain": "as the search leaves it, as in brd-ceil (no loudness step)",
+     "shrink": "none: the deciding entry is the unshrunk answer",
+     "effects": "dry only: time effects stay off",
+     "inputs": "entry_inputs, brd-model's sealed preset and run folder, the folds, the nets and the average; never truth/, a board carrier, draw.json or a board score (a test runs the path with those readers patched to raise)",
+     "equivalence": "a stub-renderer test runs this path with the true DI as carrier, the blanked truth as target, Cen as start and the truth's amp: its COMPARE_FIELDS equal board_ceil's search_row_part call on the same stub (the review's amendment 5); the four differences from brd-ceil (carrier, target, start, amp) are by design",
+     "first": "the first two open built songs in tag order run alone first (--first 2); the rest waits for their start checks and lag estimates",
+     "order": "every shard: the open built songs, then the spares, each in tag order",
+     "evals": 264,
+     "lag_flag_samples": 96,
+     "fallback_reasons": [
+      "the carrier failed its checks",
+      "both start forms change what sounds",
+      "the start check missed"
+     ],
+     "fallback_rule": "a song whose carrier fails its checks or whose start refuses gets brd-model's sealed preset, named in entry.json's fallbacks; it plays on one letter and leaves the read; a technical refusal reruns once; 3 or more open built songs falling back stops before the entry seal (BRDR-stopped)"
+    },
+    "stop": {
+     "code": "BRDR-stopped",
+     "key": "phase_board_rebuild_stop",
+     "record": "rebuild/stop.json, written once by the step that stops, with the reason and the per-song numbers; its sha256 and the code into phase_board_rebuild_stop; every later step refuses while it stands",
+     "next": "a rerun under the same plan only for a technical cause the orchestrator names (stop.json moved aside, the cause recorded); otherwise the DI branch is parked with this result, and option 2 is next",
+     "lag_note": "estimate_lag on one render can lock onto a pitch period (6 ms off on 1 part in 27): look before parking",
+     "reasons": [
+      "the carriers differ from the review's preview",
+      "3 or more open built songs fail their carrier check",
+      "a first-two song's lag estimate is beyond +-96 samples",
+      "3 or more open built songs fall back at the entry"
+     ]
+    },
+    "read": {
+     "page": "brdr-1: the 12 open built songs as first hearings and 2 repeats (one clean, one crunch), 2 letters, blind; the board's declared read unchanged (build_read_page); brd-rebuild over brd-model; no real card",
+     "deciding_row": "all, without the flagged song (FLAGGED_RULE)",
+     "beside": [
+      "clean and crunch",
+      "the fold-0 and fold-2 songs apart",
+      "the flagged song",
+      "by lender session",
+      "the repeats and the listening device",
+      "the score with its halves apart",
+      "the spares, by the score",
+      "whether the picked amp is the truth's",
+      "how many controls moved from the start",
+      "the fallbacks",
+      "the lag estimates",
+      "each song's true-DI and carrier balance offsets (O5)",
+      "the real songs' line"
+     ],
+     "power": "on 12 songs a true 0.80 share reads heard above 0.79 (no ties) to 0.85 (ties 0.2) of the time, 0.75 0.65 to 0.69; on the 11 deciding songs 0.80 reads 0.62 to 0.82, 0.75 0.45 to 0.66 (POWER_11)",
+     "hold": {
+      "half": "B",
+      "mean": 0.1,
+      "rule": "by the score, before the page: on the 12 open built songs, ln(J0 of brd-rebuild / J0 of brd-model) on half B (the BRDS rule unchanged): if its 90% jackknife interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built by default (BRDR-held unless the user asks to hear it). A fallback and the flagged song stay in the hold (a fallback at ln 0). The score never promotes an entry; here it only spares a sitting"
+     },
+     "flagged": "a flagged song (amendment 1: fold 2 where fold 0's carrier failed) is on the page as a first hearing, but its card is read beside, never in the deciding all row: the other open built songs decide (11)",
+     "home_ground": [
+      "The built songs' true presets are exactly reachable in the plugin.",
+      "C′ was trained on this plugin's renders.",
+      "The board's true DIs sit 0.6-4.1 dB rms off the average balance after the levelling step (the +-15 dB measure clip), against 0.35-0.9 dB for the carriers: the search bakes each true DI's residual into its EQ and the board renders through that DI again, which can only hurt brd-rebuild; each song's offset is printed beside (O5).",
+      "The search starts from brd-model's preset.",
+      "The guitar is exposed and alone in the window; about 35-45% of real songs have such a window.",
+      "C′'s training data predates the trusted-data rule.",
+      "The product would ship fold 2's net; the fold-0 songs test a sibling net, read beside."
+     ],
+     "real_line": "real songs: out of scope (O4): no preset, no card, no score on this entry",
+     "power_11": [
+      {
+       "share": 0.5,
+       "tie": 0.0,
+       "songs": 11,
+       "power": 0.033
+      },
+      {
+       "share": 0.75,
+       "tie": 0.0,
+       "songs": 11,
+       "power": 0.454
+      },
+      {
+       "share": 0.75,
+       "tie": 0.2,
+       "songs": 11,
+       "power": 0.656
+      },
+      {
+       "share": 0.8,
+       "tie": 0.0,
+       "songs": 11,
+       "power": 0.616
+      },
+      {
+       "share": 0.8,
+       "tie": 0.2,
+       "songs": 11,
+       "power": 0.823
+      }
+     ],
+     "table": {
+      "order": [
+       "BRDR-held",
+       "BRDR-void",
+       "BRDR-above",
+       "BRDR-split",
+       "BRDR-unknown",
+       "BRDR-below"
+      ],
+      "cells": {
+       "BRDR-held": {
+        "match": {
+         "held": true
+        },
+        "when": "the score holds the page (brd-rebuild decided worse on the held half B: the 90% interval of ln(J0 brd-rebuild / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+        "then": "the effect size by the score; the DI branch is parked again, with a board result; option 2 (a learned measure through the product's path; training needs the user's yes) next. Not an ear result",
+        "best": "brd-model"
+       },
+       "BRDR-void": {
+        "match": {
+         "held": false,
+         "read": false
+        },
+        "when": "the page has under 85% of its first hearings answered",
+        "then": "the page is not read; finish it",
+        "best": "brd-model"
+       },
+       "BRDR-above": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "heard above",
+         "real": [
+          "heard above",
+          "not known by ear",
+          "no real songs"
+         ]
+        },
+        "when": "brd-rebuild heard above brd-model (the all row), the real row not heard below",
+        "then": "brd-rebuild becomes the current best, reported with the home-ground note; 'real-song judging method to be planned' is recorded; then the rebuild retrained on trusted pairs through X-LANCE (the user's yes), with T5 (brd-fx) on top",
+        "best": "brd-rebuild"
+       },
+       "BRDR-split": {
+        "match": [
+         {
+          "held": false,
+          "read": true,
+          "reading": "heard above",
+          "real": "heard below"
+         },
+         {
+          "held": false,
+          "read": true,
+          "reading": "heard below",
+          "real": "heard above"
+         }
+        ],
+        "when": "the all row and the real row are heard in opposite directions (unreachable on brdr-1, which has no real card)",
+        "then": "brd-model stays the current best; to the user with both rows",
+        "best": "brd-model"
+       },
+       "BRDR-unknown": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "not known by ear"
+        },
+        "when": "brd-rebuild over brd-model not known by ear (the all row)",
+        "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; the DI branch is parked; option 2 next. Never 'failed'",
+        "best": "brd-model"
+       },
+       "BRDR-below": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "heard below",
+         "real": [
+          "heard below",
+          "not known by ear",
+          "no real songs"
+         ]
+        },
+        "when": "brd-rebuild heard below brd-model (the all row), the real row not heard above",
+        "then": "dropped with its effect size; where the score said closer, the clips and the score are audited first; the DI branch is parked; option 2 next",
+        "best": "brd-model"
+       }
+      },
+      "bests": [
+       "brd-rebuild",
+       "brd-model"
+      ],
+      "guard": "brdr_table_problems over BRDS's 25 states ({held: True}, and the 24 (page read?, the all row's reading, the real row's reading or 'no real songs') states with held False): each hits exactly one cell, every cell reached, codes unique, every current best brd-rebuild or brd-model; BRDR-split is unreachable on brdr-1; tested to fail on a removed cell or a doubled code"
+     }
+    },
+    "counts": {
+     "songs": 15,
+     "built_open": 12,
+     "built_spare": 3,
+     "real": 0,
+     "deciding": 11,
+     "flagged": 1,
+     "renders_per_song": 270,
+     "renders_per_song_split": {
+      "start_reference": 2,
+      "step1": 201,
+      "step2": 65,
+      "final": 2
+     },
+     "search_renders": 4050,
+     "board_renders": 30,
+     "total_renders": 4080,
+     "rate": "about 38 minutes at the measured 6,407 renders an hour, 3 processes",
+     "rebuilds": "15 forward passes on the CPU, about 0.1 s each; zero separations, MPS jobs, training or downloads",
+     "page": {
+      "cards": 14,
+      "first_hearings": 12,
+      "repeats": 2
+     },
+     "disk": "under 1 GB written"
+    },
+    "schemas": {
+     "folds": "board-rebuild-folds-1",
+     "rebuild": "board-rebuild-di-1",
+     "carriers": "board-rebuild-carriers-1",
+     "plan": "board-rebuild-plan-1",
+     "run": "board-rebuild-run-1",
+     "stop": "board-rebuild-stop-1",
+     "hold": "board-rebuild-hold-1"
+    }
    }
   }
  ],

@@ -505,10 +505,11 @@ FALLBACK_RULE = ("a song that refuses (FALLBACK_REASONS) gets brd-model's sealed
 STAGING_FIELDS = ("step1", "step2", "final_fresh", "fallback", "answer", "renders", "checkpoints")   # per song
 
 
-def fallback_record(reason, start_sha256):
-    """(Pure.) entry.json's fallbacks[tag] for a refused song: brd-model's preset, by its sha256."""
-    if reason not in FALLBACK_REASONS:
-        raise SystemExit(f"{reason!r} is not one of {FALLBACK_REASONS}")
+def fallback_record(reason, start_sha256, reasons=FALLBACK_REASONS):
+    """(Pure.) entry.json's fallbacks[tag] for a refused song: brd-model's preset, by its sha256. `reasons`: the
+    entry's declared reasons (brd-search's by default; brd-rebuild passes its own, `board_rebuild.FALLBACK_REASONS`)."""
+    if reason not in reasons:
+        raise SystemExit(f"{reason!r} is not one of {tuple(reasons)}")
     if not B.SHA.match(str(start_sha256)):
         raise SystemExit("the start's sha256 is not 64 hex")
     return {"fallback": FALLBACK, "reason": reason, "preset_sha256": start_sha256}
@@ -1119,25 +1120,31 @@ def home_ground_note(oof=None, embed=None):
     return {"says": HOME_GROUND_NOTE, "ts_embed": brief(embed), "ts_embed_oof": brief(oof), "oof_note": OOF_NOTE}
 
 
-def brds_outcome(cards, n_first, held=False, hold=None, oof=None, embed=None, sim_draws=B.POWER_DRAWS):
-    """(Pure apart from the interval helpers and the power simulation.) brds-1's coded outcome. held True: BRDS-held,
-    no cards read (the hold record beside). Else `board.entry_outcome` on BRDS_TABLE's read cells (their `held` key
-    dropped), the state given `held` False and re-coded on the full table (the two must agree). Every cell carries the
-    home-ground note."""
-    note = home_ground_note(oof, embed)
+def held_outcome(table, pair, cards, n_first, held=False, hold=None, sim_draws=B.POWER_DRAWS):
+    """(Pure apart from the interval helpers and the power simulation.) A held read's coded outcome on any table with
+    the `held` key (BRDS_TABLE, BRDR_TABLE): held True gives the held cell, no cards read (the hold record beside).
+    Else `board.entry_outcome` on the table's read cells (their `held` key dropped), the state given `held` False and
+    re-coded on the full table (the two must agree). `brds_outcome` is this on BRDS_TABLE plus its home-ground note."""
     if held:
         state = {"held": True}
-        code = table_code(state, BRDS_TABLE)
-        cell = next(c for c in BRDS_TABLE if c["code"] == code)
-        return {"code": code, "then": cell["then"], "best": cell["best"], "state": state, "hold": hold,
-                "home_ground": note}
-    view = tuple({**c, "match": _unheld(c["match"])} for c in BRDS_TABLE if c["match"] != {"held": True})
-    out = B.entry_outcome(cards, n_first, *SEARCH_PAIR, view, sim_draws=sim_draws)
+        code = table_code(state, table)
+        cell = next(c for c in table if c["code"] == code)
+        return {"code": code, "then": cell["then"], "best": cell["best"], "state": state, "hold": hold}
+    view = tuple({**c, "match": _unheld(c["match"])} for c in table if c["match"] != {"held": True})
+    out = B.entry_outcome(cards, n_first, *pair, view, sim_draws=sim_draws)
     out["state"] = {"held": False, **out["state"]}
-    code = table_code(out["state"], BRDS_TABLE)
+    code = table_code(out["state"], table)
     if code != out["code"]:
-        raise SystemExit(f"BRDS_TABLE codes {out['state']} {code}, the read view {out['code']}")
-    out.update({"hold": hold, "home_ground": note})
+        raise SystemExit(f"the table codes {out['state']} {code}, the read view {out['code']}")
+    out["hold"] = hold
+    return out
+
+
+def brds_outcome(cards, n_first, held=False, hold=None, oof=None, embed=None, sim_draws=B.POWER_DRAWS):
+    """(Pure apart from the interval helpers and the power simulation.) brds-1's coded outcome: `held_outcome` on
+    BRDS_TABLE (held True: BRDS-held, no cards read). Every cell carries the home-ground note."""
+    out = held_outcome(BRDS_TABLE, SEARCH_PAIR, cards, n_first, held, hold, sim_draws)
+    out["home_ground"] = home_ground_note(oof, embed)
     return out
 
 

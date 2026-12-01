@@ -1688,8 +1688,46 @@ BRDS_TABLE = (
      "then": ("this objective is dropped with its effect size; where the score said closer, the clips and the score are "
               "audited first; options 2 and 3 next"), "best": MODEL},
 )
+# T4b: brd-rebuild (ledger `phase_board_rebuild`; its pure core and declaration are `learn/board_rebuild.py`). As for
+# brd-search, the name, its pair and bests, and BRDR_TABLE live here so `READ_TABLES` holds the pair's table without an
+# import cycle; `board_rebuild` re-exports them and guards the table over BRDS's 25 states (the review's amendment 3).
+REBUILD = "brd-rebuild"                # T4b: brd-search's staging through a dry guitar rebuilt from the song's own stem
+REBUILD_PAIR = (REBUILD, MODEL)        # first over second: brd-rebuild over brd-model, the current best after model-1
+REBUILD_BESTS = (REBUILD, MODEL)       # every BRDR cell's "current best after" is one of these
+BRDR_TABLE = (
+    {"code": "BRDR-held", "match": {"held": True},
+     "when": "the score holds the page (brd-rebuild decided worse on the held half B: the 90% interval of ln(J0 "
+             "brd-rebuild / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked "
+             "to hear it",
+     "then": ("the effect size by the score; the DI branch is parked again, with a board result; option 2 (a learned "
+              "measure through the product's path; training needs the user's yes) next. Not an ear result"),
+     "best": MODEL},
+    {"code": "BRDR-void", "match": {"held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": MODEL},
+    {"code": "BRDR-above", "match": {"held": False, "read": True, "reading": HEARD_ABOVE,
+                                     "real": (HEARD_ABOVE, NOT_KNOWN, NO_REAL)},
+     "when": "brd-rebuild heard above brd-model (the all row), the real row not heard below",
+     "then": ("brd-rebuild becomes the current best, reported with the home-ground note; 'real-song judging method to "
+              "be planned' is recorded; then the rebuild retrained on trusted pairs through X-LANCE (the user's yes), "
+              "with T5 (brd-fx) on top"), "best": REBUILD},
+    {"code": "BRDR-split", "match": ({"held": False, "read": True, "reading": HEARD_ABOVE, "real": HEARD_BELOW},
+                                     {"held": False, "read": True, "reading": HEARD_BELOW, "real": HEARD_ABOVE}),
+     "when": "the all row and the real row are heard in opposite directions (unreachable on brdr-1, which has no real "
+             "card)",
+     "then": "brd-model stays the current best; to the user with both rows", "best": MODEL},
+    {"code": "BRDR-unknown", "match": {"held": False, "read": True, "reading": NOT_KNOWN},
+     "when": "brd-rebuild over brd-model not known by ear (the all row)",
+     "then": ("report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the "
+              "score beside; the DI branch is parked; option 2 next. Never 'failed'"), "best": MODEL},
+    {"code": "BRDR-below", "match": {"held": False, "read": True, "reading": HEARD_BELOW,
+                                     "real": (HEARD_BELOW, NOT_KNOWN, NO_REAL)},
+     "when": "brd-rebuild heard below brd-model (the all row), the real row not heard above",
+     "then": ("dropped with its effect size; where the score said closer, the clips and the score are audited first; "
+              "the DI branch is parked; option 2 next"), "best": MODEL},
+)
 READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE,   # a read of this pair takes its cell's current best
-               SEARCH_PAIR: BRDS_TABLE}
+               SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE}
 # What T3 does after day one's read, by day one's cell (plan section 5)
 T3_BY_DAY1 = {
     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
