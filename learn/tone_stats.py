@@ -483,6 +483,51 @@ class Evaluator:
         return v, peak, sha, {"objective": obj, "penalty": pen}
 
 
+_CLIENTS = {}
+
+
+def shared_client(threads=FEATURE_THREADS):
+    """One feature process per python process and thread count, reused across songs (closed at exit)."""
+    import atexit
+
+    c = _CLIENTS.get(threads)
+    if c is None or c.proc.poll() is not None:
+        c = _CLIENTS[threads] = EmbedClient(threads=threads)
+        atexit.register(c.close)
+    return c
+
+
+class SongObjective:
+    """U4's objective for one song (`board_search_run.default_objective_for`): `value(segments)` -> the objective of
+    one candidate's carrier segments (`board_carriers.split`'s) against the song's stem, without the band (U4 adds
+    weight * penalty). The stem is levelled by the mix's gain (`stem_mel`). The features read the mel alone
+    (`direct_stems.model_input`'s class and LUFS go to the conditioning vector, which `_feats` does not read), so the
+    class is not needed. ts-hand and ts-both read weights.json; ts-both also needs the screen's scales."""
+
+    def __init__(self, name, stem, mix, client=None, weights=None, scales=None, threads=FEATURE_THREADS, data=None,
+                 cls="clean"):
+        if name not in S.OBJECTIVES:
+            raise SystemExit(f"the search's objective is one of {S.OBJECTIVES}, not {name!r}")
+        if name in (S.TS_HAND, S.TS_BOTH) and weights is None:
+            weights = load_weights(data)
+        if name == S.TS_BOTH and not scales:
+            raise SystemExit("ts-both needs the screen's scales (phase_board_search_plan's)")
+        self.client = client if client is not None else shared_client(threads)   # also the model's input level
+        s8, ls = stem_mel(mix, stem)
+        tgt = {"hand": hand_features(s8)}
+        if name != S.TS_HAND:
+            tgt["embed"] = self.client.feats([(ADOPTED, cls, ls, s8)])[0]
+        self.ev = Evaluator(name, tgt, cls, self.client, self.client.model_lufs, weights, scales)
+
+    def value(self, segments):
+        return self.ev.value(segments, {})[0]
+
+
+def song_objective(name, stem, mix, threads=FEATURE_THREADS, **kw):
+    """U4's entry point (`board_search_run.default_objective_for`): a `SongObjective`."""
+    return SongObjective(name, stem, mix, threads=threads, **kw)
+
+
 # --- the commands --------------------------------------------------------------------------------------------------------------
 
 def reproduce(run_dir, client):

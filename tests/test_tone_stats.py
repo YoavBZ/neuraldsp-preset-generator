@@ -238,6 +238,27 @@ def test_the_evaluator_adds_the_bands_weighted_penalty_and_a_bad_segment_is_inf(
         T.Evaluator("ts-made-up", target, "clean", c, -18.0)
 
 
+def test_the_song_objective_u4_calls_is_the_evaluator_without_the_band():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    pytest.importorskip("pyloudnorm")
+    mix, stem = _song(np)
+    c = _StubClient()
+    c.model_lufs = -18.0
+    obj = T.song_objective(S.TS_EMBED, stem, mix, client=c)
+    tgt8, ls = T.stem_mel(mix, stem)
+    want = T.Evaluator(S.TS_EMBED, {"embed": c.feats([("adopted", "clean", ls, tgt8)])[0]}, "clean", c, -18.0)
+    segs = [stem[:480000], mix[:480000]]
+    assert obj.value(segs) == pytest.approx(want.value(segs, {})[0], abs=0)
+    bad = stem[:480000].copy()
+    bad[0] = np.inf
+    assert obj.value([bad]) == math.inf
+    with pytest.raises(SystemExit):
+        T.song_objective(S.TS_BOTH, stem, mix, client=c, weights={"names": list(T.HAND_NAMES)})
+    with pytest.raises(SystemExit):
+        T.song_objective("ts-made-up", stem, mix, client=c)
+
+
 # --- the feature process ---------------------------------------------------------------------------------------------------------
 
 def test_the_wire_format_round_trips():
