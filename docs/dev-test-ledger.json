@@ -16881,6 +16881,68 @@
      "repeat_renders_bit_exact": "20 of 20",
      "truth_controls_passed": "20 of 20"
     }
+   },
+   "phase_board_search_screen_outcome": {
+    "sealed": "2026-12-01, after the independent audit (CONFIRMED WITH CORRECTIONS; the cell unchanged); zero renders",
+    "code": "BRDS-screen-pass",
+    "carrying_row": "ts-embed|matched-4|stem",
+    "band_weight": 0.04448012804680135,
+    "start_tols": {
+     "ts-embed": 0.005,
+     "ts-hand": 0.005,
+     "ts-both": 0.005
+    },
+    "both_scales": null,
+    "read_sha256": "edc23892090dd2f4688cd15c73f93458beb5616b2d66c57e324709497a062a57",
+    "audit_sha256": "e788d6502f60c2066920953721d0165e5ab195193c3fd494ae02ed33d34edc02",
+    "audit": "handover 2026-12-01 brd-search-screen-audit.md (independent, Opus 5.5): every deciding number recomputed from the sealed records within 1.5e-5",
+    "read_code_commit": "f4e2e0dc4aba45cb8aef4d555f4ec9402f8e47c0",
+    "primary": {
+     "rho": [
+      0.665,
+      0.575,
+      0.756
+     ],
+     "d": [
+      0.457,
+      0.323,
+      0.592
+     ],
+     "d_amp": [
+      0.344,
+      0.207,
+      0.482
+     ],
+     "pick_ln_j0": [
+      -0.58,
+      -0.917,
+      -0.242
+     ],
+     "truth_rank": 2.5,
+     "songs": 20
+    },
+    "song_blind": {
+     "row": "band-prior",
+     "rho": [
+      -0.138,
+      -0.247,
+      -0.029
+     ],
+     "d": [
+      0.005,
+      -0.003,
+      0.014
+     ]
+    },
+    "holm": "all five beside rows reject on d (p 4.7e-9 to 7.1e-5) and read the song",
+    "corrections": [
+     "1. the 20 songs rest on 16 truth sources (three crunch truths from one BKS reamp unit on three amps, two clean truths from one GOAT clip); clustered by truth source d is +0.457 [+0.329, +0.586]: no change",
+     "2. fix 1, as written, also drops a song's own truth in the 8 wrong pairs whose two truths share a cluster; keeping it gives d +0.453 [+0.319, +0.588]: no change",
+     "3. the build ran at e542e26b (03:37), not d6ee384e as the hand-back worded it; the same code: no change",
+     "4. the by-player clustering cannot decide (2 clusters, 1 df: d +0.457 [-0.692, +1.606]); player 2's 4 songs alone d +0.166 [-0.137, +0.469], undecided, not failed: no change"
+    ],
+    "home_ground": "16 of 20 screen songs are GOAT player 1, against 2 of the board's 12 open songs; a pass or a transfer -go says little yet about the board's other players",
+    "next": "the transfer check (BRDS_TRANSFER_TABLE) with this configuration"
    }
   }
  ],
