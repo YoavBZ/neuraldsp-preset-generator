@@ -385,6 +385,65 @@ def test_a_start_check_miss_needs_its_rerun_before_the_answers(world, monkeypatc
     assert full["fallbacks"] == {}
 
 
+def test_the_pre_plan_steps_check_the_code_and_the_plan_refuses_another_commit(world, monkeypatch):
+    """The code review's fix 2: folds, rebuild-di and carriers each call the frozen-code check; the plan refuses a
+    rebuild.json or carriers.json made at another commit than its own."""
+    ctx = world.ctx()
+    calls = []
+    monkeypatch.setattr(ctx, "code_check", lambda plan=None: calls.append(plan))
+    R.do_folds(ctx)
+    R.do_rebuild_di(ctx)
+    R.do_carriers(ctx, offsets=False)
+    assert calls == [None, None, None]
+    cj = json.loads(R.carriers_json(world.data).read_text())
+    R.carriers_json(world.data).write_text(json.dumps({**cj, "commit": "b" * 40}, indent=1) + "\n")
+    with pytest.raises(SystemExit, match="another commit than the plan's"):
+        R.do_plan(ctx)
+    R.carriers_json(world.data).write_text(json.dumps(cj, indent=1) + "\n")
+    rb = json.loads(R.rebuild_json(world.data).read_text())
+    R.rebuild_json(world.data).write_text(json.dumps({**rb, "commit": "c" * 40}, indent=1) + "\n")
+    with pytest.raises(SystemExit, match="another commit|not one chain"):
+        R.do_plan(ctx)
+    assert not R.plan_path(world.data).exists()
+
+
+def test_the_balance_offset_never_levels_again(tmp_path, monkeypatch):
+    """The code review's fix 1: the offset reads the array as given (already levelled); `song_bank.measure` is never
+    called, and the figure is the array's own in-band residual against fold 2's average."""
+    np = pytest.importorskip("numpy")
+    from learn import confirm_run as CR
+    from learn import di_robustness as DR
+    from learn import song_bank as SB
+
+    avg = np.linspace(-3.0, 3.0, DR.N_FFT // 2 + 1)
+    np.save(tmp_path / "avg.npy", avg)
+    monkeypatch.setattr(CR, "AVERAGE", tmp_path / "avg.npy")
+    monkeypatch.setattr(SB, "measure", _raise)
+    x = np.random.default_rng(7).standard_normal(48000 * 3) * 0.1
+    got = R.balance_offset_db(x)
+    own = DR.smoothed_spectrum(x)
+    f = np.fft.rfftfreq(DR.N_FFT, 1 / DR.SR)
+    m = (f >= 80) & (f <= 10000)
+    d = (own[m] - own[m].mean()) - (avg[m] - avg[m].mean())
+    assert got == pytest.approx(float(np.sqrt(np.mean(d ** 2))), rel=1e-12)
+
+
+BOARD_ROOT = B.board_root(None)
+
+
+@pytest.mark.skipif(not (B.board_json(BOARD_ROOT).exists() and (BOARD_ROOT / "truth").exists()),
+                    reason="the board's stored true DIs are not here")
+def test_the_stored_true_di_offsets_reproduce_the_declared_range():
+    """Read only: O5's offsets of the 15 live built songs' stored true DIs (levelled at the build) span the declared
+    0.6 to 4.1 dB (the code review measured 0.62 to 3.95); levelled twice they shrank to 0.47 to 1.48."""
+    np = pytest.importorskip("numpy")
+    board = json.loads(B.board_json(BOARD_ROOT).read_text())
+    tags = B.live_tags(board, "built")
+    assert len(tags) == 15
+    offs = [R.balance_offset_db(np.load(B.truth_dir(t, BOARD_ROOT) / B.TRUTH_FILES["di"])) for t in tags]
+    assert 0.6 <= min(offs) < 0.7 and 3.9 < max(offs) <= 4.1, [round(o, 2) for o in offs]
+
+
 def test_three_open_fallbacks_stop_before_the_entry():
     fb = {f"made-up-{i}": RB.fallback_record(RB.FALLBACK_REASONS[2], "a" * 64) for i in range(3)}
     assert RB.entry_stop(fb, {t: "open" for t in fb})["reason"] == RB.STOP_REASONS[3]

@@ -305,8 +305,9 @@ def d0_file(ctx, record, t, fold):
 # --- folds ------------------------------------------------------------------------------------------------------------------
 
 def do_folds(ctx):
-    """folds.json (zero renders), once. -> (doc, sha256)."""
+    """folds.json (zero renders), once, at a frozen commit (the code review's fix 2). -> (doc, sha256)."""
     require_no_stop(ctx.data)
+    ctx.code_check()
     out = folds_path(ctx.data)
     if out.exists():
         raise SystemExit(f"{out} exists: the folds are written once")
@@ -365,6 +366,7 @@ def do_rebuild_di(ctx):
     from learn import scratch_search as SS
 
     require_no_stop(ctx.data)
+    ctx.code_check()                                       # the code review's fix 2: the run's own frozen commit
     out = rebuild_json(ctx.data)
     if out.exists():
         raise SystemExit(f"{out} exists: the rebuilds are written once")
@@ -410,15 +412,16 @@ def do_rebuild_di(ctx):
 # --- carriers (the gate, amendment 2) -------------------------------------------------------------------------------------------
 
 def balance_offset_db(x):
-    """(numpy.) O5's beside figure: after the board's levelling step (`song_bank.measure`), the in-band (80 Hz to
-    10 kHz) rms in dB of the 1/6-octave smoothed spectrum less fold 2's average, each with its in-band mean removed."""
+    """(numpy.) O5's beside figure on an array the board's levelling step (`song_bank.measure`) has already treated:
+    the carrier out of `carrier_checks`, or a stored true DI (levelled at the build). It is not levelled again (a second
+    pass pulls it back onto the average and hides the residual: the code review's fix 1). The in-band (80 Hz to 10 kHz)
+    rms in dB of the 1/6-octave smoothed spectrum less fold 2's average, each with its in-band mean removed."""
     import numpy as np
 
     from learn import confirm_run as CR
     from learn import di_robustness as DR
-    from learn import song_bank as SB
 
-    y = np.asarray(SB.measure(np.asarray(x, np.float64)), np.float64)
+    y = np.asarray(x, np.float64)                          # already levelled: never measured twice
     own, avg = DR.smoothed_spectrum(y), np.load(CR.AVERAGE)
     f = np.fft.rfftfreq(DR.N_FFT, 1 / DR.SR)
     m = (f >= 80) & (f <= 10000)
@@ -434,6 +437,7 @@ def do_carriers(ctx, offsets=True):
     from learn import scratch_search as SS
 
     require_no_stop(ctx.data)
+    ctx.code_check()                                       # the code review's fix 2: the run's own frozen commit
     out = carriers_json(ctx.data)
     if out.exists():
         raise SystemExit(f"{out} exists: the carriers are written once")
@@ -522,6 +526,8 @@ def do_plan(ctx):
         raise SystemExit("folds.json, rebuild.json and carriers.json are not one chain")
     if cj.get("stop"):
         raise SystemExit(f"the carriers stopped the run: {cj['stop']['reason']}")
+    if rb.get("commit") != ctx.commit() or cj.get("commit") != ctx.commit():   # the code review's fix 2
+        raise SystemExit("rebuild.json or carriers.json was made at another commit than the plan's")
     for name in RB.D0_HASHES:
         d0_checked(ctx, name)
     for f in sorted({r["fold"] for r in folds["songs"].values()}):
