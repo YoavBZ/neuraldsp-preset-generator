@@ -60,7 +60,8 @@ def test_the_module_imports_no_numpy_at_import():
 
 def test_every_guard_passes():
     assert S.screen_table_problems() == [] and S.transfer_table_problems() == [] and S.brds_table_problems() == []
-    assert len(S.screen_states()) == 24 and len(S.transfer_states()) == 2 and len(S.brds_states()) == 25
+    assert len(S.screen_states()) == 48 and len(S.transfer_states()) == 2 and len(S.brds_states()) == 25
+    assert S.guard(S.BRDS_SCREEN_TABLE_V1, S.screen_states_v1()) == [] and len(S.screen_states_v1()) == 24
     assert B.model_table_problems() == [] and B.table_problems() == []     # the earlier tables unchanged
 
 
@@ -115,6 +116,8 @@ def test_the_screen_table_codes_each_state_as_declared():
             want = "BRDS-screen-inverted"
         elif s["carrier"] is None:
             want = "BRDS-screen-chance"
+        elif s["amp"]:                         # the amendment: the amp may carry d
+            want = "BRDS-screen-amp"
         elif s["conflict"]:
             want = "BRDS-screen-conflict"
         else:
@@ -460,11 +463,36 @@ def test_the_declaration_is_in_the_ledger_and_matches_the_code():
     assert set(d["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
     assert "109abb4c8b0e979c4372ffe8a9290de28786a3a060b89613d247ee0a4fcbaa3a" in d["plan"]
     assert d["read"]["table"]["order"] == [c["code"] for c in S.BRDS_TABLE]
-    assert d["screen"]["table"]["order"] == [c["code"] for c in S.BRDS_SCREEN_TABLE]
+    assert d["screen"]["table"]["order"] == [c["code"] for c in S.BRDS_SCREEN_TABLE_V1]   # as declared
     assert d["transfer"]["table"]["order"] == [c["code"] for c in S.BRDS_TRANSFER_TABLE]
     ks = list(e)
     assert ks.index(S.KEY_SEARCH) > ks.index(B.KEY_READ_MODEL_OUT)
     assert all(ks.index(k) > ks.index(S.KEY_SEARCH) for k in S.SEARCH_KEYS[1:] if k in e)   # later seals come after
+
+
+def test_the_amendment_is_in_the_ledger_after_the_declaration_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[S.KEY_AMEND]
+    for k, v in S.amendment_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(S.KEY_AMEND) > ks.index(S.KEY_SEARCH)
+    assert ks.index(S.KEY_AMEND) < min([ks.index(k) for k in (S.KEY_SCREEN_RECORDS, S.KEY_SCREEN_OUT) if k in e] or
+                                       [len(ks)])                           # before the screen's records and read
+    assert d["screen_table"]["declared_v1"] == [c["code"] for c in S.BRDS_SCREEN_TABLE_V1]
+    assert "BRDS-screen-amp" in d["screen_table"]["order"] and S.screen_table_problems() == []
+    assert d["calls"]["screen_draw"]["need"] == {"clean": 12, "crunch": 8}
+    assert B.leaks(json.dumps(d)) == []
+
+
+def test_the_12_8_power_table_recomputes():
+    pytest.importorskip("numpy")
+    for (g, sg), v in S.SCREEN_POWER_FIGURES_12_8.items():
+        got = S.screen_power(20, g, sg, split=(12, 8))
+        assert got[0] == pytest.approx(v[0], abs=S.SCREEN_POWER_TOL) and got[1] == pytest.approx(v[1],
+                                                                                                abs=S.SCREEN_POWER_TOL)
+    with pytest.raises(ValueError):
+        S.screen_power(20, 0.0, 0.0, draws=10, split=(12, 7))
 
 
 def test_the_twin_declares_t4_and_stays_public_safe():

@@ -274,6 +274,85 @@ def test_path_points_and_start_direction():
     assert SC.start_direction(recs) == {"objective_share": 1.0, "j0_share": 1.0, "songs": 1}
 
 
+# --- the amendment: other songs' truths leave the wrong pairs (fix 1); the amp may carry d (fix 2) --------------------------------
+
+def _recs(n=20, seed=11, wrong_of=None, own_of=None, amps=None):
+    """Made-up per-song records: J0 rises with the candidate's index; own and wrong values from the given makers."""
+    rng = random.Random(seed)
+    tags = [f"made-up-{i}" for i in range(n)]
+    cls = {t: B.CLASSES[i % 2] for i, t in enumerate(tags)}
+    amp = {t: (amps[i] if amps else "pr12") for i, t in enumerate(tags)}
+    recs = []
+    for s in tags:
+        j0 = [0.1 + 0.01 * i for i in range(SC.N_CAND)]
+        others = [q for q in tags if q != s and cls[q] == cls[s]]
+        recs.append({"song": s, "cls": cls[s], "j0": j0, "own": own_of(rng, s),
+                     "wrong": {q: wrong_of(rng, s, q, amp) for q in others}, "amp": amp[s],
+                     "wrong_amp": {q: amp[q] for q in others}})
+    return recs
+
+
+def test_a_truth_recogniser_gains_no_d_once_other_songs_truths_leave_the_wrong_pairs():
+    k = S.SCREEN_CANDIDATES.index("label-3")          # in every wrong pair this label is the other song's truth
+
+    base = {}
+
+    def noise(rng, s):                                 # one song-blind ordering a song, no information on J0
+        base[s] = [rng.random() for _ in range(SC.N_CAND)]
+        return list(base[s])
+
+    def wrong(rng, s, q, amp):
+        v = list(base[s])
+        v[k] = -1.0                                    # recognised against that song's stem: ranked first
+        return v
+    recs = _recs(own_of=noise, wrong_of=wrong)
+    kept = S.screen_row(recs)
+    biased = S.screen_row([{**r, "drop": {}} for r in recs])
+    dropped = S.screen_row([{**r, "drop": {q: [k] for q in r["wrong"]}} for r in recs])
+    assert kept["dropped"] == 0 and dropped["dropped"] == sum(len(r["wrong"]) for r in recs)
+    assert S.above(biased["d"])                        # the bias the review found: d above zero from truths alone
+    assert not S.above(dropped["d"])                   # the fix: no song information, no d
+    assert abs(dropped["rho_wrong"]["mean"]) < abs(biased["rho_wrong"]["mean"])
+
+
+def test_wrong_drops_name_the_other_songs_truth_and_its_cluster():
+    s = {"cand_ids": [{"unit": "u-t", "amp": "pr12", "cluster": "f-t"}, None, None, None, None,
+                      {"unit": "u-q", "amp": "pr12", "cluster": "f-q"}, {"unit": "u-x", "amp": "pr12", "cluster": "f-q"},
+                      {"unit": "u-y", "amp": "pr12", "cluster": "f-y"}] + [None] * 5}
+    q = {"truth_id": {"unit": "u-q", "amp": "pr12", "cluster": "f-q"}}
+    assert SC.wrong_drops(s, q) == [5, 6]
+    assert SC.wrong_drops(s, {"truth_id": None}) == []
+    units, labels, board = _world()
+    d = SC.screen_draw(units, board, labels, need={"clean": 12, "crunch": 8}, scope="song")
+    ids = {x["tag"]: SC.candidate_ids(x) for x in d["songs"]}
+    for x in d["songs"]:
+        assert ids[x["tag"]]["cand_ids"][S.TRUTH_AT] == ids[x["tag"]]["truth_id"]
+        assert sum(c is not None for c in ids[x["tag"]]["cand_ids"]) == 1 + S.SCREEN_LABELS
+
+
+def test_an_objective_that_reads_only_the_amp_codes_brds_screen_amp():
+    amps = [B.AMPS[i % 3] for i in range(20)]
+
+    def own(rng, s):
+        return [i + rng.gauss(0, 2) for i in range(SC.N_CAND)]          # orders like J0
+
+    def wrong(rng, s, q, amp):                                            # the same against any stem on its amp
+        return own(rng, s) if amp[q] == amp[s] else [rng.random() for _ in range(SC.N_CAND)]
+    recs = _recs(own_of=own, wrong_of=wrong, amps=amps)
+    row = S.screen_row(recs)
+    assert row["reads_song"] and not S.above(row["d_amp"]) and S.amp_carries(row)
+    picks = [{"song": r["song"], "cls": r["cls"], "values": r["own"], "j0": r["j0"]} for r in recs]
+    out = S.screen_read({S.PRIMARY: recs}, {S.PRIMARY: picks}, 20, {r["song"]: 0.001 for r in recs})
+    assert out["code"] == "BRDS-screen-amp" and not out["proceeds"] and out["carrying_row"] is None
+
+    def reads(rng, s, q, amp):                                            # nothing of the song on any other stem
+        return [rng.random() for _ in range(SC.N_CAND)]
+    recs = _recs(own_of=own, wrong_of=reads, amps=amps)
+    picks = [{"song": r["song"], "cls": r["cls"], "values": r["own"], "j0": r["j0"]} for r in recs]
+    out = S.screen_read({S.PRIMARY: recs}, {S.PRIMARY: picks}, 20, {r["song"]: 0.001 for r in recs})
+    assert out["code"] == "BRDS-screen-pass" and out["state"]["amp"] is False
+
+
 # --- the refusals ---------------------------------------------------------------------------------------------------------------
 
 def test_the_read_refuses_before_the_records_seal_and_a_second_time():

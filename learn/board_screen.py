@@ -527,6 +527,24 @@ def parse_row(row):
     return o, c, t
 
 
+def wrong_drops(s, q):
+    """(Pure.) The amendment's fix 1: song s's candidates (of the 12) that are song q's truth label or a label of q's
+    truth's cluster, dropped from the (s, q) wrong pair. s["cand_ids"]: per candidate {"unit", "amp", "cluster"} or
+    None (Cen, the model's answer, the path points); q["truth_id"]: the same of q's truth."""
+    t = q.get("truth_id")
+    if not t:
+        return []
+    return [i for i, c in enumerate((s.get("cand_ids") or [])[:N_CAND])
+            if c and ((c["unit"], c["amp"]) == (t["unit"], t["amp"]) or c["cluster"] == t["cluster"])]
+
+
+def _pair_fields(s, songs):
+    others = [q for q in songs if q["tag"] != s["tag"] and q["cls"] == s["cls"]]
+    drop = {q["tag"]: wrong_drops(s, q) for q in others}
+    return {"amp": s.get("amp"), "wrong_amp": {q["tag"]: q.get("amp") for q in others},
+            "drop": {k: v for k, v in drop.items() if v}}
+
+
 def row_records(songs, row, weights, scales, half=J0_HALF, slots=None, extra=None):
     """(Pure.) One row's per-song records for `screen_row` and its picks: own values and the wrong values against every
     other song of the class, the 12 candidates' true J0 on `half`. extra: {tag: [13 values]} added to every value
@@ -548,7 +566,8 @@ def row_records(songs, row, weights, scales, half=J0_HALF, slots=None, extra=Non
             if w is not None:
                 wrong[q["tag"]] = [v + a for v, a in zip(w, add)][:N_CAND] if add else w[:N_CAND]
         j0 = s["j0"][half][:N_CAND]
-        recs.append({"song": s["tag"], "cls": s["cls"], "own": own[:N_CAND], "wrong": wrong, "j0": j0})
+        recs.append({"song": s["tag"], "cls": s["cls"], "own": own[:N_CAND], "wrong": wrong, "j0": j0,
+                     **_pair_fields(s, songs)})
         picks.append({"song": s["tag"], "cls": s["cls"], "values": own[:N_CAND], "j0": j0})
     return recs, picks
 
@@ -559,7 +578,8 @@ def blind_records(songs, half=J0_HALF):
     for s in songs:
         p = s["penalty"][:N_CAND]
         wrong = {q["tag"]: p for q in songs if q["tag"] != s["tag"] and q["cls"] == s["cls"]}
-        recs.append({"song": s["tag"], "cls": s["cls"], "own": p, "wrong": wrong, "j0": s["j0"][half][:N_CAND]})
+        recs.append({"song": s["tag"], "cls": s["cls"], "own": p, "wrong": wrong, "j0": s["j0"][half][:N_CAND],
+                     **_pair_fields(s, songs)})
         picks.append({"song": s["tag"], "cls": s["cls"], "values": p, "j0": s["j0"][half][:N_CAND]})
     return recs, picks
 
@@ -586,8 +606,10 @@ PATH_AT = tuple(S.SCREEN_CANDIDATES.index(k) for k in ("model", "path-1/3", "pat
 
 def sub_records(recs, idx):
     """(Pure.) Records cut to the candidates at `idx` (the path points alone)."""
+    pos = {i: n for n, i in enumerate(idx)}
     return [{**r, "own": [r["own"][i] for i in idx], "j0": [r["j0"][i] for i in idx],
-             "wrong": {k: [v[i] for i in idx] for k, v in r["wrong"].items()}} for r in recs]
+             "wrong": {k: [v[i] for i in idx] for k, v in r["wrong"].items()},
+             "drop": {k: [pos[i] for i in v if i in pos] for k, v in (r.get("drop") or {}).items()}} for r in recs]
 
 
 def start_direction(recs):
@@ -672,6 +694,11 @@ def screen_compute(songs, weights, controls, n_built, bands_ok=True):
         recs, pk = row_records(songs, carry, weights, scales, extra=extra)
         beside["with_band_penalty"] = {"row": carry, "weight": weight, "screen_row": S.screen_row(recs),
                                        "pick": S.pick_gain(pk)}
+    beside["d_amp"] = {r: read["rows"][r].get("d_amp") for r in S.DECIDING_ROWS if r in read["rows"]}
+    beside["amp_lines"] = [f"{r}: d reads the song but d_amp's mean is at or below zero: the amp may carry d"
+                           for r in S.DECIDING_ROWS if (read["rows"].get(r) or {}).get("reads_song") and
+                           S.amp_carries(read["rows"][r])]
+    beside["dropped_from_wrong_pairs"] = read["rows"][S.PRIMARY]["dropped"] if S.PRIMARY in read["rows"] else None
     prim = read["rows"].get(S.PRIMARY)
     if prim:
         beside["by_lender_session"] = by_group(prim, {s["tag"]: s["session"] for s in songs})
@@ -723,7 +750,20 @@ def load_song(s, root, weights, band_cells):
     return {"tag": t, "cls": s["cls"], "amp": s["amp"], "session": s["lender"]["session"], "player": s["group"],
             "fold": fold, "embed": embed, "hand": hand, "oof": oof, "target": target, "oof_target": oof_target,
             "j0": {h: [c["j0"][h] for c in rec["candidates"]] for h in ("A", "B")}, "penalty": pen,
-            "settings": [c["settings"] for c in rec["candidates"]]}
+            "settings": [c["settings"] for c in rec["candidates"]], **candidate_ids(s)}
+
+
+def candidate_ids(s):
+    """(Pure.) A drawn song's candidate identities for the amendment's fix 1: {"cand_ids": [13: {"unit", "amp",
+    "cluster"} for the truth and the seven labels, else None], "truth_id": the truth's}."""
+    def ident(lb):
+        return {"unit": lb["unit"], "amp": lb["amp"], "cluster": lb["cluster"]}
+
+    ids = [None] * len(CANDIDATES)
+    ids[S.TRUTH_AT] = ident(s["label"])
+    for k, lb in enumerate(s["label_candidates"]):
+        ids[S.SCREEN_CANDIDATES.index(f"label-{k + 1}")] = ident(lb)
+    return {"cand_ids": ids, "truth_id": ident(s["label"])}
 
 
 # --- the commands: the draw and the build ---------------------------------------------------------------------------------------
@@ -1060,7 +1100,7 @@ def render_one_song(s, root, client, lab, cand_specs=None):
            "control": {h: ctl["truth"][h] / ctl["cen"][h] for h in ("A", "B")}, "model_lufs": model_lufs,
            "path_specs": specs, "renders": renders, "carrier_renders_10s": seg10,
            "seconds": round(time.time() - t0, 1),
-           "arrays_sha256": B.file_sha(arrays_path(t, root)), "j0_half": J0_HALF,
+           "arrays_sha256": B.file_sha(arrays_path(t, root)), "j0_half": J0_HALF, "code_commit": B.head_commit(),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save(record_path(t, root), rec)
     return rec
@@ -1201,17 +1241,20 @@ def cmd_read(args):
              if s["tag"] in recs["songs"]]
     controls = {s["tag"]: max(json.loads(record_path(s["tag"], root).read_text())["control"].values()) for s in songs}
     out = screen_compute(songs, weights, controls, len(songs))
-    out.update({"schema": S.SCHEMAS["screen_read"], "records_sha256": B.file_sha(rp),
+    out.update({"schema": S.SCHEMAS["screen_read"], "records_sha256": B.file_sha(rp), "code_commit": B.head_commit(),
                 "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     save_once(read_path(root), out)
     first = out["first_line"]
     for r in S.DECIDING_ROWS + (S.OOF_ROW, S.BLIND_ROW):
         x = out["rows"].get(r)
         if x:
-            f = {k: (None if x[k] is None else {q: round(x[k][q], 4) for q in ("mean", "lo90", "hi90")})
-                 for k in ("rho_own", "d")}
-            print(f"  {r}: rho {f['rho_own']}; d {f['d']}; reads the song {x['reads_song']}"
-                  f"{'; Holm ' + str(x.get('reads_song_holm')) if 'holm' in x else ''}")
+            f = {k: (None if x.get(k) is None else {q: (None if x[k][q] is None else round(x[k][q], 4))
+                                                    for q in ("mean", "lo90", "hi90")})
+                 for k in ("rho_own", "d", "d_amp")}
+            print(f"  {r}: rho {f['rho_own']}; d {f['d']}; d_amp {f['d_amp']}; reads the song {x['reads_song']}"
+                  f"{'; Holm ' + str(x.get('reads_song_holm')) if 'holm' in x else ''}; dropped {x.get('dropped')}")
+    for line in out["beside"].get("amp_lines") or ():
+        print(f"  {line}")
     print(f"configuration: {json.dumps(out['configuration'], default=str)}")
     print(f"for {S.KEY_SCREEN_OUT} (after the audit; add read_sha256): {json.dumps(out['outcome_fields'])}")
     if first:

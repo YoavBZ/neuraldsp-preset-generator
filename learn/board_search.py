@@ -627,13 +627,25 @@ def holm(ps, alpha=HOLM_ALPHA):
     return out
 
 
-def song_rhos(rec, same_class=None):
+def _kept(values, drop):
+    return [v for i, v in enumerate(values) if i not in drop]
+
+
+def song_rhos(rec, same_class=None, same_amp=False):
     """(Pure.) One song's (rho_own, rho_wrong): rho_own = spearman(own values, J0); rho_wrong = the mean over the other
     songs of its class (rec["wrong"]'s keys, or `same_class` when given) of spearman(this song's candidates against that
-    song's target, J0). Either is None when undefined."""
+    song's target, J0). Either is None when undefined.
+
+    The amendment (`phase_board_search_amendment`, the code review's fix 1): in each wrong pair the candidates listed
+    in rec["drop"][that song] (that song's truth, or a label of its truth's cluster) leave both lists before Spearman.
+    With same_amp (fix 2's `d_amp`) only the wrong songs on this song's amp count (rec["amp"], rec["wrong_amp"])."""
     own = spearman(rec["own"], rec["j0"])
     keys = [k for k in (same_class if same_class is not None else rec.get("wrong") or {}) if k != rec["song"]]
-    w = [spearman(rec["wrong"][k], rec["j0"]) for k in keys if k in (rec.get("wrong") or {})]
+    if same_amp:
+        keys = [k for k in keys if (rec.get("wrong_amp") or {}).get(k) == rec.get("amp")]
+    drops = rec.get("drop") or {}
+    w = [spearman(_kept(rec["wrong"][k], set(drops.get(k, ()))), _kept(rec["j0"], set(drops.get(k, ()))))
+         for k in keys if k in (rec.get("wrong") or {})]
     w = [x for x in w if x is not None]
     return own, (sum(w) / len(w) if w else None)
 
@@ -646,8 +658,12 @@ def screen_row(recs):
     per = []
     for r in recs:
         own, wrong = song_rhos(r)
+        _, wamp = song_rhos(r, same_amp=True)
         per.append({"song": r["song"], "cls": r["cls"], "rho_own": own, "rho_wrong": wrong,   # d to 12 places: a
-                    "d": None if own is None or wrong is None else round(own - wrong, D_PLACES)})  # blind ranker reads 0
+                    "d": None if own is None or wrong is None else round(own - wrong, D_PLACES),   # blind ranker
+                    "rho_wrong_amp": wamp,                                                        # reads 0
+                    "d_amp": None if own is None or wamp is None else round(own - wamp, D_PLACES),
+                    "dropped": sum(len(v) for v in (r.get("drop") or {}).values())})
 
     def rows_of(sub):
         return {k: jk_row([(p["song"], p[k]) for p in sub]) for k in ("rho_own", "rho_wrong", "d")}
@@ -655,6 +671,9 @@ def screen_row(recs):
     out = rows_of(per)
     out["reads_song"] = above(out["d"]) and above(out["rho_own"])
     out["by_class"] = {c: rows_of([p for p in per if p["cls"] == c]) for c in B.CLASSES}
+    out["rho_wrong_amp"] = jk_row([(p["song"], p["rho_wrong_amp"]) for p in per])
+    out["d_amp"] = jk_row([(p["song"], p["d_amp"]) for p in per])      # beside: same-class, same-amp wrongs only
+    out["dropped"] = sum(p["dropped"] for p in per)                     # candidate values dropped from wrong pairs
     out["per_song"] = per
     out["undefined"] = sum(p["rho_own"] is None for p in per)
     return out
@@ -727,7 +746,8 @@ def screen_void(n_built, controls):
     return None
 
 
-BRDS_SCREEN_TABLE = (
+BRDS_SCREEN_TABLE_V1 = (   # as declared in phase_board_search
+
     {"code": "BRDS-screen-void", "match": {"void": True},
      "when": "a control fails: a truth re-rendered through its true DI scores over 1% of Cen's distance, or under 18 "
              "songs build",
@@ -757,13 +777,39 @@ BRDS_SCREEN_TABLE = (
               "if a clean-guitar row reads the song where the stem does not, the stem is named as the limit instead"),
      "proceeds": False},
 )
+# The amended table (phase_board_search_amendment; the orchestrator's binding call on the code review's fix 2): the
+# state gains "amp", True when the row that would carry the board run reads the song but its d_amp (same-class,
+# same-amp wrong stems only) has a mean at or below zero, or none: the amp may carry d. Then BRDS-screen-amp: no transfer
+# check, no board run; the review's option 2 is next. Every other cell is V1's with "amp": False where a row carries.
+AMP_CELL = {"code": "BRDS-screen-amp",
+            "match": {"void": False, "inverted": False, "carrier": ("primary", "other"), "amp": True},
+            "when": "the row that would carry the board run reads the song, but its d_amp (rho_own less the mean rho "
+                    "over same-class, same-amp wrong stems only) has a mean at or below zero (or none): the amp may "
+                    "carry d",
+            "then": "stop: no transfer check and no board run; the review's option 2 is next", "proceeds": False}
+
+
+def _amended(cell):
+    m = cell["match"]
+    if m.get("carrier") in ("primary", "other", ("primary", "other")) and m.get("void") is False:
+        return {**cell, "match": {**m, "amp": False}}
+    return cell
+
+
+BRDS_SCREEN_TABLE = tuple(_amended(c) for c in BRDS_SCREEN_TABLE_V1[:2]) + (AMP_CELL,) + \
+    tuple(_amended(c) for c in BRDS_SCREEN_TABLE_V1[2:])
 CARRIERS_STATE = ("primary", "other", None)
 
 
-def screen_states():
-    """Every (void, inverted, carrier, conflict) state: 24."""
+def screen_states_v1():
+    """Every (void, inverted, carrier, conflict) state of the declared table: 24."""
     return [{"void": v, "inverted": i, "carrier": c, "conflict": f} for v in (True, False) for i in (True, False)
             for c in CARRIERS_STATE for f in (True, False)]
+
+
+def screen_states():
+    """Every (void, inverted, carrier, conflict, amp) state of the amended table: 48."""
+    return [{**st, "amp": a} for st in screen_states_v1() for a in (True, False)]
 
 
 def guard(table, states, bests=None):
@@ -789,15 +835,22 @@ def screen_table_problems(table=BRDS_SCREEN_TABLE):
     return guard(table, screen_states())
 
 
+def amp_carries(row):
+    """(Pure.) The amended table's "amp": a row's d_amp mean at or below zero, or no d_amp at all."""
+    d = (row or {}).get("d_amp")
+    return not d or d.get("mean") is None or d["mean"] <= 0
+
+
 def screen_state(rows, picks, n_built, controls):
     """(Pure.) The screen's state from its rows (`screen_rows`), the picks ({row: `pick_gain`}), the songs built and the
-    truth controls."""
+    truth controls; "amp" on the carrying row (`amp_carries`), False with none."""
     void = screen_void(n_built, controls) is not None
     p = (rows.get(PRIMARY) or {}).get("rho_own")
     inverted = bool(p) and p.get("hi90") is not None and p["hi90"] < 0
     row, carrier = carrying_row(rows)
     conflict = bool(carrier) and bool((picks.get(row) or {}).get("decided_worse"))
-    return {"void": void, "inverted": inverted, "carrier": carrier, "conflict": conflict}
+    return {"void": void, "inverted": inverted, "carrier": carrier, "conflict": conflict,
+            "amp": bool(carrier) and amp_carries(rows.get(row))}
 
 
 def table_code(state, table):
@@ -874,15 +927,18 @@ def _sp_rows(x, y):
 
 
 def screen_power(n, lam_gen, lam_song, draws=SCREEN_POWER_DRAWS, seed=SIM_SEED, k=len(SCREEN_CANDIDATES),
-                 chunk=500):
+                 chunk=500, split=None):
     """(numpy.) -> (P[the plain rho interval wholly above zero], P[reads the song: rho's and d's both]) by the model
-    above, `draws` draws of n songs (classes n // 2 and n - n // 2)."""
+    above, `draws` draws of n songs (classes n // 2 and n - n // 2, or `split` = (first class's songs, second's))."""
     import numpy as np
 
     from learn import pretrain_set as PS
 
     rng = np.random.default_rng(seed)
-    classes = [list(range(n // 2)), list(range(n // 2, n))]
+    a = split[0] if split else n // 2
+    if split and sum(split) != n:
+        raise ValueError(f"split {split} is not {n} songs")
+    classes = [list(range(a)), list(range(a, n))]
     t = PS.t90(n - 1)
     hit_r = hit_d = 0
     done = 0
@@ -1144,8 +1200,8 @@ def search_declaration():
                                "to decide)", "the start-direction concordance"],
                     "oof_first_line": "if ts-embed reads the song and ts-embed-oof does not, the screen hand-back says "
                                       "so in its first line: home ground carries the screen",
-                    "table": {"order": [c["code"] for c in BRDS_SCREEN_TABLE],
-                              "cells": _cells(BRDS_SCREEN_TABLE),
+                    "table": {"order": [c["code"] for c in BRDS_SCREEN_TABLE_V1],
+                              "cells": _cells(BRDS_SCREEN_TABLE_V1),
                               "guard": "screen_table_problems over the 24 (void, inverted, carrier, conflict) states: "
                                        "each hits exactly one cell, every cell reached, codes unique; tested to fail on "
                                        "a removed cell or a doubled code"},
@@ -1173,6 +1229,64 @@ def search_declaration():
                                      "current best brd-search or brd-model; tested to fail on a removed cell or a "
                                      "doubled code"}},
          "machine": MACHINE, "counts": COUNTS, "schemas": SCHEMAS}
+    return json.loads(json.dumps(d))
+
+
+# --- the amendment (phase_board_search_amendment, 2026-12-01; after the code review, before any screen render) -----------------
+
+KEY_AMEND = KEY_SEARCH + "_amendment"
+SCREEN_SPLIT = {"clean": 12, "crunch": 8}            # the orchestrator's call: crunch holds at most 8 songs
+SCREEN_POWER_FIGURES_12_8 = {                         # screen_power(20, g, s, split=(12, 8)), 4,000 draws, SIM_SEED
+    (0.0, 0.0): (0.057, 0.021), (0.5, 0.0): (0.997, 0.059), (0.0, 0.1): (0.226, 0.161), (0.0, 0.2): (0.565, 0.509),
+    (0.0, 0.3): (0.849, 0.838), (0.5, 0.1): (1.0, 0.3), (0.5, 0.2): (1.0, 0.698), (0.5, 0.3): (1.0, 0.931)}
+AMEND_COUNTS = {
+    "screen": {"render_calls": 1560, "carrier_segments_10s": 3640, "plugin_renders_build": 120, "separations": 20,
+               "basis": "20 songs x 13 candidates (the 12 and a repeat of the model's answer) x (true DI, matched-4 "
+                        "joined, fixed-2 joined), each fresh and primed (2 calls); segments count each carrier's 10 s; "
+                        "the declared 1,860 counted neither priming nor the repeat"},
+    "transfer": {"carrier_segments_10s": 8600, "render_calls": 2180,
+                 "basis": "20 songs x (the start's fresh reference, one priming, 100 evaluations through matched-4, 3 "
+                          "true-DI scores) plus the model path's render (12 calls a song)"},
+    "board_run": {"renders": 23000, "basis": "the code review's count (the declared 21,500)"}}
+AMEND_RULE = {
+    "fix_1": ("rho_wrong: in each (song, other song) wrong pair, the song's candidates that are the other song's truth "
+              "label or a label of its truth's cluster leave both lists before Spearman (board_screen.wrong_drops, "
+              "song_rhos' drop); the count dropped is printed and in read.json. Why: with the per-song candidate scope a "
+              "song's label candidates may be another screen song's truth, which an objective that recognises a truth "
+              "ranks first against that song's stem, lowering rho_wrong and lifting d"),
+    "fix_2": ("d_amp, beside every row: rho_own less the mean rho over same-class, same-amp wrong stems only. The "
+              "orchestrator's binding call (before any read): when the row that would carry the board run reads the "
+              "song but its d_amp's mean is at or below zero (or none), the screen codes BRDS-screen-amp: no transfer "
+              "check, no board run; the review's option 2 is next. The state gains the key amp; 48 states"),
+    "fix_3": ("privacy: the reproduction test reads its stored runs from BRDS_REPRO_DIRS, never a song path in the repo; "
+              "the earlier pushed path is not rewritten (the user is told)"),
+}
+AMEND_CALLS = {
+    "screen_draw": {"need": SCREEN_SPLIT, "candidate_scope": "song",
+                    "why": "crunch holds at most 8 songs with one a DI file and no true preset twice (a maximum "
+                           "matching on 2026-12-01's inventory); the screen-wide candidate exclusion left crunch pr12 3 "
+                           "candidates of 7; per song, a song's candidates exclude the board's 16, its own unit, DI file, "
+                           "truth and truth's cluster",
+                    "command": "board_screen draw --need clean=12,crunch=8 --candidate-scope song"},
+    "crunch_carriers": "both classes draw carriers from the clean- and crunch-tagged library sections together "
+                       "(board_carriers.CLASS_TAGS_CALL)",
+    "out_bands_by_path": "Silent Waves and Drowning are out by band or by DI path (the panel keeps the titles in the "
+                         "path, not the band field): board_screen.out_band, board_carriers.names_out_band",
+    "by": "the orchestrator, technical calls, 2026-12-01",
+}
+
+
+def amendment_declaration():
+    """`phase_board_search_amendment`'s code-built part (the ledger holds it; a test holds them equal)."""
+    d = {"key": KEY_AMEND, "amends": KEY_SEARCH, "rule": AMEND_RULE, "calls": AMEND_CALLS,
+         "screen_table": {"order": [c["code"] for c in BRDS_SCREEN_TABLE], "cells": _cells(BRDS_SCREEN_TABLE),
+                          "guard": "screen_table_problems over the 48 (void, inverted, carrier, conflict, amp) states: "
+                                   "each hits exactly one cell, every cell reached, codes unique",
+                          "declared_v1": [c["code"] for c in BRDS_SCREEN_TABLE_V1]},
+         "counts": AMEND_COUNTS,
+         "power_12_8": [{"lam_gen": g, "lam_song": sg, "songs": 20, "split": [12, 8], "rho_above": v[0],
+                         "reads_song": v[1], "declared_10_10": list(SCREEN_POWER_FIGURES[(g, sg, 20)])}
+                        for (g, sg), v in sorted(SCREEN_POWER_FIGURES_12_8.items())]}
     return json.loads(json.dumps(d))
 
 

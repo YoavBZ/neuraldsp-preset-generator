@@ -7,6 +7,7 @@ data are plainly made up."""
 
 import json
 import math
+import os
 import pathlib
 import sys
 
@@ -16,8 +17,9 @@ from learn import board_search as S
 from learn import product_path as PP
 from learn import tone_stats as T
 
-REPRO_RUNS = [pathlib.Path("~/ndsp-presets/learn/trusted-data/pipeline-fix/r1").expanduser() / s / "model"
-              for s in ("autumn-leaves", "how-long")]      # R1 songs that are on no board version (sealed v2)
+# Stored non-board model-path run folders for the primary check, from the environment (no song path in the repo):
+# BRDS_REPRO_DIRS=dir1:dir2 (os.pathsep-separated); the check skips without it.
+REPRO_RUNS = [pathlib.Path(p).expanduser() for p in os.environ.get("BRDS_REPRO_DIRS", "").split(os.pathsep) if p]
 
 
 # --- the distances (pure) ----------------------------------------------------------------------------------------------------
@@ -317,11 +319,13 @@ def test_a2_groups_leave_board_units_and_files_out(tmp_path):
 
 # --- the primary check: ts-embed reproduces the shipped pick's distances -----------------------------------------------------------
 
-@pytest.mark.parametrize("run", REPRO_RUNS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("run", REPRO_RUNS or [None], ids=lambda p: "stored-run")
 def test_ts_embed_reproduces_a_stored_model_path_run_to_1e_6(run):
     pytest.importorskip("numpy")
     pytest.importorskip("scipy")
     pytest.importorskip("pyloudnorm")
+    if run is None:
+        pytest.skip("BRDS_REPRO_DIRS names no stored non-board model-path run")
     if not (T.TORCH_PY.exists() and (run / "renders.npz").exists() and (run / "preset.json").exists()):
         pytest.skip("the model's environment or the stored run is not on this machine")
     with T.EmbedClient(threads=1) as c:

@@ -16506,6 +16506,273 @@
      "plan": "board-search-plan-1",
      "run": "board-search-run-1"
     }
+   },
+   "phase_board_search_amendment": {
+    "declared": "2026-12-01, after the independent code review (PASS WITH AMENDMENTS, three binding) and before any screen render or read; zero renders",
+    "review": "handover 2026-12-01 brd-search-code-review.md (Opus, high, independent)",
+    "key": "phase_board_search_amendment",
+    "amends": "phase_board_search",
+    "rule": {
+     "fix_1": "rho_wrong: in each (song, other song) wrong pair, the song's candidates that are the other song's truth label or a label of its truth's cluster leave both lists before Spearman (board_screen.wrong_drops, song_rhos' drop); the count dropped is printed and in read.json. Why: with the per-song candidate scope a song's label candidates may be another screen song's truth, which an objective that recognises a truth ranks first against that song's stem, lowering rho_wrong and lifting d",
+     "fix_2": "d_amp, beside every row: rho_own less the mean rho over same-class, same-amp wrong stems only. The orchestrator's binding call (before any read): when the row that would carry the board run reads the song but its d_amp's mean is at or below zero (or none), the screen codes BRDS-screen-amp: no transfer check, no board run; the review's option 2 is next. The state gains the key amp; 48 states",
+     "fix_3": "privacy: the reproduction test reads its stored runs from BRDS_REPRO_DIRS, never a song path in the repo; the earlier pushed path is not rewritten (the user is told)"
+    },
+    "calls": {
+     "screen_draw": {
+      "need": {
+       "clean": 12,
+       "crunch": 8
+      },
+      "candidate_scope": "song",
+      "why": "crunch holds at most 8 songs with one a DI file and no true preset twice (a maximum matching on 2026-12-01's inventory); the screen-wide candidate exclusion left crunch pr12 3 candidates of 7; per song, a song's candidates exclude the board's 16, its own unit, DI file, truth and truth's cluster",
+      "command": "board_screen draw --need clean=12,crunch=8 --candidate-scope song"
+     },
+     "crunch_carriers": "both classes draw carriers from the clean- and crunch-tagged library sections together (board_carriers.CLASS_TAGS_CALL)",
+     "out_bands_by_path": "Silent Waves and Drowning are out by band or by DI path (the panel keeps the titles in the path, not the band field): board_screen.out_band, board_carriers.names_out_band",
+     "by": "the orchestrator, technical calls, 2026-12-01"
+    },
+    "screen_table": {
+     "order": [
+      "BRDS-screen-void",
+      "BRDS-screen-inverted",
+      "BRDS-screen-amp",
+      "BRDS-screen-conflict",
+      "BRDS-screen-pass",
+      "BRDS-screen-other",
+      "BRDS-screen-chance"
+     ],
+     "cells": {
+      "BRDS-screen-void": {
+       "match": {
+        "void": true
+       },
+       "when": "a control fails: a truth re-rendered through its true DI scores over 1% of Cen's distance, or under 18 songs build",
+       "then": "fix and rerun the screen; nothing is read",
+       "proceeds": false
+      },
+      "BRDS-screen-inverted": {
+       "match": {
+        "void": false,
+        "inverted": true
+       },
+       "when": "the primary row's plain rho interval lies wholly below zero",
+       "then": "stop; audit the code. Nothing proceeds",
+       "proceeds": false
+      },
+      "BRDS-screen-amp": {
+       "match": {
+        "void": false,
+        "inverted": false,
+        "carrier": [
+         "primary",
+         "other"
+        ],
+        "amp": true
+       },
+       "when": "the row that would carry the board run reads the song, but its d_amp (rho_own less the mean rho over same-class, same-amp wrong stems only) has a mean at or below zero (or none): the amp may carry d",
+       "then": "stop: no transfer check and no board run; the review's option 2 is next",
+       "proceeds": false
+      },
+      "BRDS-screen-conflict": {
+       "match": {
+        "void": false,
+        "inverted": false,
+        "carrier": [
+         "primary",
+         "other"
+        ],
+        "conflict": true,
+        "amp": false
+       },
+       "when": "the row that would carry the board run reads the song, but its pick reads decided worse than the model's answer by the score",
+       "then": "stop, to the orchestrator: the ranking is carried by outliers",
+       "proceeds": false
+      },
+      "BRDS-screen-pass": {
+       "match": {
+        "void": false,
+        "inverted": false,
+        "carrier": "primary",
+        "conflict": false,
+        "amp": false
+       },
+       "when": "the primary row (ts-embed, matched-4, the X-LANCE stem) reads the song: the 90% interval of mean d (rho_own less rho_wrong) and that of plain rho both lie wholly above zero",
+       "then": "the transfer check with that configuration (BRDS_TRANSFER_TABLE); on BRDS-transfer-go the board run",
+       "proceeds": true
+      },
+      "BRDS-screen-other": {
+       "match": {
+        "void": false,
+        "inverted": false,
+        "carrier": "other",
+        "conflict": false,
+        "amp": false
+       },
+       "when": "the primary row does not read the song, and a beside row does after Holm's correction on d over the five beside rows (its plain rho interval also wholly above zero)",
+       "then": "the transfer check with the best such row (the largest mean d), flagged as chosen on the screen; on BRDS-transfer-go the board run",
+       "proceeds": true
+      },
+      "BRDS-screen-chance": {
+       "match": {
+        "void": false,
+        "inverted": false,
+        "carrier": null
+       },
+       "when": "no row reads the song",
+       "then": "no board run. Every row's plain rho and d with their intervals are reported: 'not shown to read the song at this size'. Option 2 is next and reads its learned measure on these stored renders at zero renders; if a clean-guitar row reads the song where the stem does not, the stem is named as the limit instead",
+       "proceeds": false
+      }
+     },
+     "guard": "screen_table_problems over the 48 (void, inverted, carrier, conflict, amp) states: each hits exactly one cell, every cell reached, codes unique",
+     "declared_v1": [
+      "BRDS-screen-void",
+      "BRDS-screen-inverted",
+      "BRDS-screen-conflict",
+      "BRDS-screen-pass",
+      "BRDS-screen-other",
+      "BRDS-screen-chance"
+     ]
+    },
+    "counts": {
+     "screen": {
+      "render_calls": 1560,
+      "carrier_segments_10s": 3640,
+      "plugin_renders_build": 120,
+      "separations": 20,
+      "basis": "20 songs x 13 candidates (the 12 and a repeat of the model's answer) x (true DI, matched-4 joined, fixed-2 joined), each fresh and primed (2 calls); segments count each carrier's 10 s; the declared 1,860 counted neither priming nor the repeat"
+     },
+     "transfer": {
+      "carrier_segments_10s": 8600,
+      "render_calls": 2180,
+      "basis": "20 songs x (the start's fresh reference, one priming, 100 evaluations through matched-4, 3 true-DI scores) plus the model path's render (12 calls a song)"
+     },
+     "board_run": {
+      "renders": 23000,
+      "basis": "the code review's count (the declared 21,500)"
+     }
+    },
+    "power_12_8": [
+     {
+      "lam_gen": 0.0,
+      "lam_song": 0.0,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 0.057,
+      "reads_song": 0.021,
+      "declared_10_10": [
+       0.057,
+       0.021
+      ]
+     },
+     {
+      "lam_gen": 0.0,
+      "lam_song": 0.1,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 0.226,
+      "reads_song": 0.161,
+      "declared_10_10": [
+       0.226,
+       0.161
+      ]
+     },
+     {
+      "lam_gen": 0.0,
+      "lam_song": 0.2,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 0.565,
+      "reads_song": 0.509,
+      "declared_10_10": [
+       0.565,
+       0.511
+      ]
+     },
+     {
+      "lam_gen": 0.0,
+      "lam_song": 0.3,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 0.849,
+      "reads_song": 0.838,
+      "declared_10_10": [
+       0.849,
+       0.838
+      ]
+     },
+     {
+      "lam_gen": 0.5,
+      "lam_song": 0.0,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 0.997,
+      "reads_song": 0.059,
+      "declared_10_10": [
+       0.997,
+       0.059
+      ]
+     },
+     {
+      "lam_gen": 0.5,
+      "lam_song": 0.1,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 1.0,
+      "reads_song": 0.3,
+      "declared_10_10": [
+       1.0,
+       0.295
+      ]
+     },
+     {
+      "lam_gen": 0.5,
+      "lam_song": 0.2,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 1.0,
+      "reads_song": 0.698,
+      "declared_10_10": [
+       1.0,
+       0.699
+      ]
+     },
+     {
+      "lam_gen": 0.5,
+      "lam_song": 0.3,
+      "songs": 20,
+      "split": [
+       12,
+       8
+      ],
+      "rho_above": 1.0,
+      "reads_song": 0.931,
+      "declared_10_10": [
+       1.0,
+       0.93
+      ]
+     }
+    ]
    }
   }
  ],
