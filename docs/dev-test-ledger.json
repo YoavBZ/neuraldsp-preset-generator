@@ -16846,6 +16846,17 @@
      "units_left_out": 50,
      "source": "A2's stored stock-DI half-A mels, the board's drawn units and DI files left out"
     }
+   },
+   "phase_board_disk_guard": {
+    "noted": "2026-12-01, the user: \"30GB is probably too strict\"",
+    "guard_gb": {
+     "from": 31.0,
+     "to": 15.0,
+     "units": "decimal GB (pretrain_set.free_gb: bytes / 1e9)"
+    },
+    "where": "learn/trusted_data.py DISK_GUARD_GB (read by board, board_build, board_e0, board_ceil, board_real, board_model, board_screen, board_search_run) and board_loudar's copy; finished historical modules keep their own values",
+    "effect": "an operational stop only: it decides when a step refuses to start a song, never what a render, a read or a table computes. Sealed declarations that state 31 GB (phase_board_search's machine, the plans) stand as written; no result changes",
+    "why_now": "the brd-search screen stopped after its build at 30.98 GB free (phase_board_search_screen_draw)"
    }
   }
  ],

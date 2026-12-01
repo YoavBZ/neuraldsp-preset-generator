@@ -119,7 +119,9 @@ def test_module_level_is_standard_library_only():
 
 def test_disk_guard_is_trusted_datas():
     src = (REPO / "learn" / "trusted_data.py").read_text()
-    assert float(re.search(r"^DISK_GUARD_GB = ([0-9.]+)", src, re.M).group(1)) == RT.DISK_GUARD_GB == 31.0
+    # 31 GB was the house guard when readerr_tools ran; trusted_data's is 15 GB since 2026-12-01 (the user)
+    assert RT.DISK_GUARD_GB == 31.0
+    assert float(re.search(r"^DISK_GUARD_GB = ([0-9.]+)", src, re.M).group(1)) == 15.0
 
 
 def test_writes_only_under_tools_readerr():

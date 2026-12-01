@@ -308,7 +308,7 @@ recomputed from the planner's (the half-way preset's 24 and page 2's 48 gone; th
 
 ## Dependencies and risks
 
-- **Disk.** The plan writes about 1.5 GB; the per-song disk guard (31 GB) protects the rest. Freeing the idle scratch
+- **Disk.** The plan writes about 1.5 GB; the per-song disk guard (31 GB then; 15 GB since 2026-12-01, the user: an operational stop only) protects the rest. Freeing the idle scratch
   worktrees first is advised, not required (amendment 7).
 - **In-context hearing.** The only earlier in-mix pages were not heard. If page 1 is not heard, the guitar-alone page
   tells masking from "no audible gap", and the user chooses the next change.
@@ -793,7 +793,8 @@ nothing yet about real records. The screen's `ts-embed-oof` row is printed with 
 ### Machine and disk (amendment 8)
 
 The disk guard reads decimal GB: 33.2 GB was free at review time, above the 31-GB guard, so renders are not blocked
-and freeing disk is optional. The margin is small, so pytest's retention flags are mandatory, the board run keeps
+and freeing disk is optional. Since 2026-12-01 the guard is 15 GB (the user: "30GB is probably too strict";
+`phase_board_disk_guard`): an operational stop with no effect on any result. The margin is small, so pytest's retention flags are mandatory, the board run keeps
 per-song records only (no per-evaluation audio or mel), and the screen and the transfer check may keep compact mels.
 Free disk is reported at the first-2 check. Each feature process caps torch at 1 or 2 threads, at most one per
 render shard, on 8 cores; the feature time is measured on the screen and the board run's time re-estimated before

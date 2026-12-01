@@ -18,7 +18,7 @@ then `loudar.json` (written last: the resume marker) with the setting, the check
 seconds, the input's and output's sha256 and whether the output is finite. A non-finite output is kept and recorded:
 `board_build stage-real`'s carrier check drops that candidate (amendment 7); only a code error stops the run.
 
-Before each job: the disk guard (31 GB free) and no render beside (`renders_running`: LOUDAR never runs beside a
+Before each job: the disk guard (15 GB free since 2026-12-01; 31 GB before) and no render beside (`renders_running`: LOUDAR never runs beside a
 render). A `loudar.npy` with no `loudar.json` (a crash inside a job) is never overwritten: it stops, for the
 orchestrator to move aside.
 """
@@ -50,7 +50,7 @@ LOUDAR_CHECKPOINT = "GuitarFx-175000.pt"
 LOUDAR_SETTING = "released"
 LOUDAR_THREADS = 4
 LOUDAR_SEED_SLOT = 0
-DISK_GUARD_GB = 31.0                            # trusted_data.DISK_GUARD_GB
+DISK_GUARD_GB = 15.0                            # trusted_data.DISK_GUARD_GB (15 GB since 2026-12-01)
 REAL_V2 = "real-v2"
 EXCERPTS = "excerpts.json"
 SOURCE = "source.json"
