@@ -679,7 +679,13 @@ def screen_compute(songs, weights, controls, n_built, bands_ok=True):
     config = {"row": read["carrying_row"], "objective": o if read["carrying_row"] else None,
               "carriers": c if read["carrying_row"] else None, "band_weight": weight, "start_tols": tols,
               "scales": scales[c] if read["carrying_row"] else None, "weights_rule": "tone_stats.HAND_RULE"}
-    return {**read, "beside": beside, "configuration": config, "scales": scales, "songs": len(songs),
+    # phase_board_search_screen_outcome's fields as U4 reads them (`board_search_run.SCREEN_FIELDS`, `config_of`); the
+    # orchestrator adds read_sha256 after the audit
+    outcome = {"code": read["code"], "carrying_row": read["carrying_row"], "band_weight": weight,
+               "start_tols": {k: v["tol"] for k, v in tols.items()},
+               "both_scales": scales[c] if read["carrying_row"] and o == S.TS_BOTH else None}
+    return {**read, "beside": beside, "configuration": config, "outcome_fields": outcome, "scales": scales,
+            "songs": len(songs),
             "band_rows": have_band}
 
 
@@ -1207,6 +1213,7 @@ def cmd_read(args):
             print(f"  {r}: rho {f['rho_own']}; d {f['d']}; reads the song {x['reads_song']}"
                   f"{'; Holm ' + str(x.get('reads_song_holm')) if 'holm' in x else ''}")
     print(f"configuration: {json.dumps(out['configuration'], default=str)}")
+    print(f"for {S.KEY_SCREEN_OUT} (after the audit; add read_sha256): {json.dumps(out['outcome_fields'])}")
     if first:
         print(f"FIRST LINE: {first}")
     print(f"SCREEN READ: {out['code']} ({out['then']}); {read_path(root)} sha256 {B.file_sha(read_path(root))}")

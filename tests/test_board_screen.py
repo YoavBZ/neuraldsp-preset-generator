@@ -219,6 +219,12 @@ def test_an_objective_that_reads_the_song_passes_the_screen():
     assert set(out["beside"]["carriers_k"]) == {f"{o}|{k}" for o in S.OBJECTIVES for k in (1, 2, 3)}
     assert out["beside"]["start_direction"][S.PRIMARY]["songs"] == len(songs)
     assert "with_band_penalty" in out["beside"] and out["beside"]["by_lender_session"]
+    from learn import board_search_run as R
+
+    of = out["outcome_fields"]                                                        # what U4's plan reads
+    assert set(R.SCREEN_FIELDS) <= set(of) and of["start_tols"][S.TS_EMBED] == S.START_TOL
+    assert R.config_refusal({S.KEY_SCREEN_OUT: {**of, "read_sha256": "e" * 64},
+                             S.KEY_TRANSFER_OUT: {"code": "BRDS-transfer-go"}}) is None
     json.dumps(out)                                                                   # the read is JSON
 
 
