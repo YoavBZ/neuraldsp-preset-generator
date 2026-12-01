@@ -94,6 +94,19 @@ def test_pool_filter_counts_each_filter_by_name_under_its_first_reason():
     assert counts2[BC.POOL_FILTERS[2]] == 0 and len(rows2) == 3
 
 
+def test_a_tag_given_to_both_classes_makes_a_row_in_each():
+    secs = [_sec(1), _sec(2, tag="crunch"), _sec(3, tag="high-gain")]
+    both = {"clean": ("clean", "crunch"), "crunch": ("clean", "crunch")}
+    rows, counts = BC.pool_filter(secs, lambda s: True, [], [], {"di": set(), "bands": set(), "sessions": set()},
+                                  class_tags=both)
+    assert [(r["id"], r["cls"]) for r in rows] == [(BC.section_id(secs[0]["di"], 0.0), "clean"),
+                                                   (BC.section_id(secs[0]["di"], 0.0), "crunch"),
+                                                   (BC.section_id(secs[1]["di"], 0.0), "clean"),
+                                                   (BC.section_id(secs[1]["di"], 0.0), "crunch")]
+    assert counts[BC.POOL_FILTERS[1]] == 1 and rows[2]["gain_tag"] == "crunch"
+    assert BC.CLASS_TAGS == {"clean": ("clean",), "crunch": ("crunch",)}       # the plan's rule, as declared
+
+
 def test_overlap_report_counts_every_kind_before_any_filter():
     secs = _pool_cases()
     ov = BC.overlap_report(secs, BOARD, SCREEN)

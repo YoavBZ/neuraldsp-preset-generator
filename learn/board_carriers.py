@@ -133,10 +133,14 @@ def pool_filter(sections, trusted, board_songs, screen_songs, sealed, class_tags
     trusted(section) -> True when prior_probe hours' rules count it; board_songs, screen_songs: draw.json-shaped songs
     (the board's: all 16 drawn, and its real songs by artist); sealed: {"di": DI files, "bands", "sessions"} of the
     sealed lists. -> (rows [{id, di_file, session, player, cls, start_s, path, source}], {filter: count} in
-    POOL_FILTERS order; a section counted under its first filter)."""
+    POOL_FILTERS order; a section counted under its first filter). A section whose tag `class_tags` gives to several
+    classes is one row in each."""
     counts = {f: 0 for f in POOL_FILTERS}
     bs, ss = song_sets(board_songs), song_sets(screen_songs)
-    cls_of = {t: c for c, tags in class_tags.items() for t in tags}
+    cls_of = {}
+    for c, tags in class_tags.items():
+        for t in tags:
+            cls_of.setdefault(t, []).append(c)
     bad = set(bad)
     rows = []
     for s in sections:
@@ -154,9 +158,10 @@ def pool_filter(sections, trusted, board_songs, screen_songs, sealed, class_tags
         if why:
             counts[why] += 1
             continue
-        rows.append({"id": section_id(di, s["start_s"]), "di_file": di, "session": ses, "player": s.get("band"),
-                     "cls": cls_of[s["gain_class"]], "start_s": float(s["start_s"]), "path": s.get("path"),
-                     "source": s.get("source")})
+        for c in cls_of[s["gain_class"]]:
+            rows.append({"id": section_id(di, s["start_s"]), "di_file": di, "session": ses, "player": s.get("band"),
+                         "cls": c, "start_s": float(s["start_s"]), "path": s.get("path"), "source": s.get("source"),
+                         "gain_tag": s.get("gain_class")})
     return rows, counts
 
 
@@ -592,8 +597,11 @@ def cmd_pool(args):
         raise SystemExit("BOARD-CARRIERS POOL SHORT (nothing written; for the orchestrator): " + "; ".join(short))
     t0 = time.time()
     onset = {section_id(s["di"], s["start_s"]): s.get("onset_rate") for s in secs}
+    done = {}
     for r in rows:
-        r.update(descriptors(section_body(r), SR, onset=onset[r["id"]]))
+        if r["id"] not in done:
+            done[r["id"]] = descriptors(section_body(r), SR, onset=onset[r["id"]])
+        r.update(done[r["id"]])
     doc = {"schema": POOL_SCHEMA, "rule": S.POOL_RULE, "class_tags": CLASS_TAGS, "filters": counts,
            "overlap": overlap, "sealed": sealed["counts"], "pitch": PITCH, "by_class": cc,
            "inputs": {**shas, "board_draw": draw_sha, "screen_draw": screen_sha},

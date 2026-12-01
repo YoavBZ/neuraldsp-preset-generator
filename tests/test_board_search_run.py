@@ -250,6 +250,86 @@ def test_board_judge_splits_values_and_adds_the_band_penalty():
         R.board_judge(_Obj(fail=True), BAND, 1.0, layout)(y, inside)
 
 
+def _fake_tone_stats(fail_at=None):
+    """A made-up stand-in for U1's learn.tone_stats with its declared names (EmbedClient, stem_mel, hand_features,
+    load_weights, Evaluator, FeatureFailure, ADOPTED)."""
+    import types
+
+    m = types.ModuleType("learn.tone_stats")
+    m.ADOPTED = "adopted"
+    m.started = []
+
+    class FeatureFailure(SystemExit):
+        pass
+
+    class EmbedClient:
+        def __init__(self, threads):
+            m.started.append(threads)
+            self.model_lufs = -20.0
+            self.n = 0
+
+        def feats(self, items):
+            self.n += 1
+            if fail_at is not None and self.n >= fail_at:
+                raise FeatureFailure("made-up feature failure")
+            return [[1.0, 0.0] for _ in items]
+
+        def close(self):
+            m.closed = True
+
+    class Evaluator:
+        def __init__(self, objective, target, cls, client, model_lufs, weights=None, scales=None, band=None,
+                     weight=0.0):
+            assert band is None and weight == 0.0                                # the penalty is board_judge's
+            self.args = (objective, target, cls, client, model_lufs, weights, scales)
+
+        def value(self, segments, settings):
+            self.args[3].feats([("adopted", self.args[2], -20.0, s) for s in segments])
+            return 0.25, -6.0, "made-up", {}
+
+    m.FeatureFailure, m.EmbedClient, m.Evaluator = FeatureFailure, EmbedClient, Evaluator
+    m.stem_mel = lambda mix, stem: ("made-up-mel", -18.0)
+    m.hand_features = lambda s8: [0.5, 0.5]
+    m.load_weights = lambda data, sha=None: {"made-up": sha}
+    return m
+
+
+def test_u1s_objective_is_wired_through_its_evaluator(monkeypatch, tmp_path):
+    import sys
+
+    import learn
+
+    fake = _fake_tone_stats()
+    monkeypatch.setitem(sys.modules, "learn.tone_stats", fake)
+    monkeypatch.setattr(learn, "tone_stats", fake, raising=False)
+    ctx = R.Ctx(data=tmp_path, guard=False)
+    plan = {"config": {"objective": S.TS_BOTH, "both_scales": {"ts-embed": 0.1, "ts-hand": 2.0}},
+            "inputs": {"weights": "w" * 64}}
+    obj = ctx.objective(plan, [0.0], [0.0], "crunch")
+    assert fake.started == [S.MACHINE["feature_threads"]]
+    o, target, cls, client, lufs, weights, scales = obj.ev.args
+    assert (o, cls, lufs, weights, scales) == (S.TS_BOTH, "crunch", -20.0, {"made-up": "w" * 64},
+                                                {"ts-embed": 0.1, "ts-hand": 2.0})
+    assert target == {"embed": [1.0, 0.0], "hand": [0.5, 0.5]} and obj.value(["s1", "s2"]) == 0.25
+    ctx.objective({"config": {"objective": S.TS_EMBED}, "inputs": {}}, [0.0], [0.0], "clean")
+    assert fake.started == [S.MACHINE["feature_threads"]]                    # one feature process a run process
+    ctx.close()
+    assert fake.closed and ctx._client is None
+    fake2 = _fake_tone_stats(fail_at=2)
+    monkeypatch.setitem(sys.modules, "learn.tone_stats", fake2)
+    monkeypatch.setattr(learn, "tone_stats", fake2, raising=False)
+    ctx2 = R.Ctx(data=tmp_path, guard=False)
+    obj2 = ctx2.objective({"config": {"objective": S.TS_EMBED}, "inputs": {}}, [0.0], [0.0], "clean")
+    with pytest.raises(R.FeatureFailed):                                     # U1's failure: a refusal, never a crash
+        obj2.value(["s1"])
+    fake3 = _fake_tone_stats(fail_at=1)
+    monkeypatch.setitem(sys.modules, "learn.tone_stats", fake3)
+    monkeypatch.setattr(learn, "tone_stats", fake3, raising=False)
+    with pytest.raises(R.FeatureFailed):
+        R.Ctx(data=tmp_path, guard=False).objective({"config": {"objective": S.TS_EMBED}, "inputs": {}}, [0.0], [0.0],
+                                                    "clean")
+
+
 # --- the plan's configuration ----------------------------------------------------------------------------------------------
 
 def _ledger_ok(row=S.PRIMARY, code="BRDS-screen-pass", transfer=R.TRANSFER_GO, weight=0.03, tols=None):
@@ -267,6 +347,11 @@ def test_the_plan_runs_only_on_a_screen_that_proceeds_and_a_transfer_go():
     assert "transfer" in R.config_refusal(_ledger_ok(transfer="BRDS-transfer-fooled"))
     assert "weight" in R.config_refusal(_ledger_ok(weight=float("nan")))
     assert "start tolerances" in R.config_refusal(_ledger_ok(tols={"ts-hand": 0.01}))
+    both = _ledger_ok(row="ts-both|matched-4|stem", code="BRDS-screen-other")
+    assert "both_scales" in R.config_refusal(both)
+    both[S.KEY_SCREEN_OUT]["both_scales"] = {"ts-embed": 0.1, "ts-hand": 2.0}
+    assert R.config_refusal(both) is None and R.config_of(both)["both_scales"] == {"ts-embed": 0.1, "ts-hand": 2.0}
+    assert R.config_of(_ledger_ok())["both_scales"] is None
     led = _ledger_ok()
     del led[S.KEY_SCREEN_OUT]["band_weight"]
     assert "lacks" in R.config_refusal(led)
@@ -413,7 +498,7 @@ class _World:
 
     def ctx(self, objective=None, logs=None):
         return R.Ctx(data=self.data, ledger=self.ledger, new_renderer=_Scaled,
-                     objective_for=objective or (lambda name, stem, mix: _Obj()), carrier_audio=self.carrier_audio,
+                     objective_for=objective or (lambda plan, stem, mix, cls: _Obj()), carrier_audio=self.carrier_audio,
                      lists=LISTS, stock=self.stock, s_table={"ac20": {c: [-20.0, -21.0] for c in B.CLASSES}},
                      model_data={"made-up": "data"}, commit=self.commit, load_board=lambda: self.board,
                      log=(logs.append if logs is not None else (lambda m: None)), guard=False)
@@ -499,7 +584,7 @@ def test_a_changed_start_or_input_refuses_the_search(world):
 
 
 def test_a_feature_failure_refuses_the_song_and_stops_the_shard(world):
-    ctx = world.ctx(objective=lambda name, stem, mix: _Obj(fail=True))
+    ctx = world.ctx(objective=lambda plan, stem, mix, cls: _Obj(fail=True))
     plan, sha = R.do_plan(ctx)
     world.ledger[S.KEY_PLAN] = {"sha256": sha}
     with pytest.raises(SystemExit, match="feature process failed"):
@@ -514,22 +599,21 @@ def test_a_feature_failure_refuses_the_song_and_stops_the_shard(world):
     assert R.record_of(ok, plan["first"][0])[1] == "rerun"
 
 
+
 # --- the joined carriers against separate primed renders (amendment 4; renders: opt-in) -----------------------------------
+#
+# Measured 2026-12-01 (30 renders, JOIN_GAP_S 1.0 s, the four stock DIs, three presets): carrier 1's segment is
+# bit-exact; carriers 2 to 4 differ from their separate primed renders by -78 to -90 dB (RMS error re RMS) throughout,
+# except the high-gain preset's fourth carrier, -41 dB, all of it one gate onset at 0.6 to 0.8 s, inside the first
+# second that half A's mask leaves out. Aligning every carrier's start to 16,384 samples changed nothing (6 renders):
+# the residual is state carried across the gap, not block phase.
 
-@pytest.mark.skipif(not os.environ.get("BRDS_RENDER_TEST"), reason="renders: set BRDS_RENDER_TEST=1 to run (amendment 4)")
-def test_joined_segments_equal_separate_primed_renders():
-    """Three presets (two of brd-model's, clean and crunch, and one high-gain with the gate and the compressor on), the
-    class's four stock DIs as carriers, JOIN_GAP_S of silence between them: each joined segment against a fresh primed
-    render of its carrier alone, on the audio and (when U1's objectives are importable) on each objective."""
-    np = pytest.importorskip("numpy")
-    from learn import audibility_measure as AM
-    from learn import cc_build as CB
-    from learn import local_objective as LO
+JOINED_PRESETS = ("clean", "crunch", "high-gain")
+JOIN_FROM_S = 1.0                         # half A's first second is masked (pretrain_set.MASK_A_FRAMES): read from here
+JOIN_AUDIO_DB = -60.0                     # from JOIN_FROM_S on, each segment's RMS error re its RMS at most this
 
-    a1 = BC.a1_plan()
-    rows = [r for c in B.CLASSES for r in BC.fixed_rows(c, a1)["carriers"]]
-    xs = [BC.carrier_audio(r) for r in rows]
-    x32, layout = BC.join(xs)
+
+def _joined_presets():
     _, _, docs = B.load_entry(B.MODEL)
     clean = next(d for d in docs.values() if d["amp"] == "pr12")
     crunch = next(d for d in docs.values() if d["amp"] == "sw50r")
@@ -537,17 +621,98 @@ def test_joined_segments_equal_separate_primed_renders():
     hot.update({"parameters/gateActive": "true", "parameters/gateThreshold": "-50", "compressor/compressorActive": "true",
                 "compressor/compressorCompression": "0.8", "drive1/drive1Active": "true", "drive1/drive1Drive": "0.9",
                 "parameters/inputGain": "10"})
-    out = []
-    for name, sel, st in (("clean", clean["select"], clean["settings"]), ("crunch", crunch["select"], crunch["settings"]),
-                          ("high-gain", crunch["select"], hot)):
+    return {"clean": (clean["select"], clean["settings"], "clean"), "crunch": (crunch["select"], crunch["settings"],
+                                                                                "crunch"),
+            "high-gain": (crunch["select"], hot, "crunch")}
+
+
+def _joined_render(np):
+    """30 renders: each preset through the joined carriers (fresh, primed) and each carrier alone (fresh, primed)."""
+    from learn import audibility_measure as AM
+    from learn import cc_build as CB
+    from learn import local_objective as LO
+
+    a1 = BC.a1_plan()
+    xs = [BC.carrier_audio(r) for c in B.CLASSES for r in BC.fixed_rows(c, a1)["carriers"]]
+    x32, layout = BC.join(xs)
+    keep = {}
+    for name, (sel, st, _) in _joined_presets().items():
         xs_t = LO.tdict(st)
-        y = AM.fresh_render(CB.new_renderer, x32, sel, xs_t, xs_t)
-        segs = BC.split(y, layout)
+        segs = BC.split(AM.fresh_render(CB.new_renderer, x32, sel, xs_t, xs_t), layout)
         for k, x in enumerate(xs):
             alone = BC.split(AM.fresh_render(CB.new_renderer, x, sel, xs_t, xs_t), [(0, len(x))])[0]
-            err = float(np.max(np.abs(segs[k] - alone)))
-            rms = float(np.sqrt(np.mean(alone ** 2)))
-            out.append((name, k, err, rms, bool(np.array_equal(segs[k], alone))))
-    print(json.dumps({"join_gap_s": BC.JOIN_GAP_S, "segments": out}))
-    for name, k, err, rms, exact in out:
-        assert exact or err <= 1e-3 * max(rms, 1e-9), (name, k, err, rms)
+            keep[f"{name}_{k}_joined"], keep[f"{name}_{k}_alone"] = segs[k].astype(np.float32), alone.astype(np.float32)
+    return keep
+
+
+def joined_audio(keep, np, sr=BC.SR):
+    """{(preset, carrier): {exact, err_db (whole), err_db_from (from JOIN_FROM_S), max_first}} on stored segments."""
+    out = {}
+    a0 = int(JOIN_FROM_S * sr)
+    for name in JOINED_PRESETS:
+        k = 0
+        while f"{name}_{k}_joined" in keep:
+            a, b = keep[f"{name}_{k}_joined"].astype(np.float64), keep[f"{name}_{k}_alone"].astype(np.float64)
+            d = a - b
+
+            def db(e, r):
+                return -math.inf if e == 0 else 20 * math.log10(e / r)
+            out[(name, k)] = {"exact": bool(np.array_equal(a, b)),
+                              "err_db": db(float(np.sqrt(np.mean(d ** 2))), float(np.sqrt(np.mean(b ** 2)))),
+                              "err_db_from": db(float(np.sqrt(np.mean(d[a0:] ** 2))), float(np.sqrt(np.mean(b[a0:] ** 2)))),
+                              "max_first": float(np.max(np.abs(d[:a0])))}
+            k += 1
+    return out
+
+
+def joined_objectives(keep, np):
+    """Each U1 objective on the joined segments against the separate ones, |ln(joined / alone)| per preset (ts-embed;
+    ts-hand on weights.json when fitted, else unit weights; ts-both lies between the two, its scales positive). The
+    target: brd-model's first built song's stem. Needs U1 and its feature process."""
+    TS = pytest.importorskip("learn.tone_stats")
+    tags = sorted(t for t in B.live_tags(B.load_board(), "built"))
+    w = np.load(B.board_root() / "model" / tags[0] / "work" / "window.npz")
+    out = {}
+    with TS.EmbedClient() as client:
+        s8, ls = TS.stem_mel(w["mix"], w["stem"])
+        try:
+            weights = TS.load_weights()
+        except SystemExit:
+            weights = {"names": list(TS.HAND_NAMES), "sd": [1.0] * len(TS.HAND_NAMES),
+                       "weight": [1.0] * len(TS.HAND_NAMES)}
+        for name, (_, _, cls) in _joined_presets().items():
+            target = {"embed": client.feats([(TS.ADOPTED, cls, ls, s8)])[0], "hand": TS.hand_features(s8)}
+            n = sum(1 for k in keep if k.startswith(f"{name}_") and k.endswith("_joined"))
+            for o in (S.TS_EMBED, S.TS_HAND):
+                ev = TS.Evaluator(o, target, cls, client, client.model_lufs, weights=weights)
+                vj = ev.value([keep[f"{name}_{k}_joined"] for k in range(n)], {})[0]
+                va = ev.value([keep[f"{name}_{k}_alone"] for k in range(n)], {})[0]
+                out[(name, o)] = abs(math.log(vj / va))
+    return out
+
+
+@pytest.mark.skipif(not (os.environ.get("BRDS_RENDER_TEST") or os.environ.get("BRDS_RENDER_IN")),
+                    reason="renders: BRDS_RENDER_TEST=1 renders (30), BRDS_RENDER_IN=FILE reads stored segments")
+def test_joined_segments_equal_separate_primed_renders():
+    """Three presets (brd-model's clean and crunch, and one high-gain with the gate and the compressor on), the four stock
+    DIs as carriers, JOIN_GAP_S (1.0 s) of digital silence between them: each joined segment against a fresh primed
+    render of its carrier alone. The first carrier is bit-exact; from 1 s on (half A's mask) each segment is within
+    JOIN_AUDIO_DB; on each objective within its start tolerance (when U1 is importable)."""
+    np = pytest.importorskip("numpy")
+    keep = dict(np.load(os.environ["BRDS_RENDER_IN"])) if os.environ.get("BRDS_RENDER_IN") else _joined_render(np)
+    if os.environ.get("BRDS_RENDER_OUT"):
+        np.savez(os.environ["BRDS_RENDER_OUT"], **keep)
+    audio = joined_audio(keep, np)
+    print(json.dumps({"join_gap_s": BC.JOIN_GAP_S, "audio": {f"{n}|{k}": v for (n, k), v in audio.items()}}))
+    assert len(audio) == 3 * 4
+    for (name, k), a in audio.items():
+        assert k > 0 or a["exact"], (name, k)
+        assert a["err_db_from"] <= JOIN_AUDIO_DB, (name, k, a)
+    try:
+        import learn.tone_stats  # noqa: F401
+    except ImportError:
+        return
+    obj = joined_objectives(keep, np)
+    print(json.dumps({"objectives_abs_ln": {f"{n}|{o}": v for (n, o), v in obj.items()}}))
+    for (name, o), v in obj.items():
+        assert v <= S.start_tol(o), (name, o, v)

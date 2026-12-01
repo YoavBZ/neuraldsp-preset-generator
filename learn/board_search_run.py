@@ -155,6 +155,8 @@ def config_refusal(entry):
     tols = so["start_tols"]
     if not isinstance(tols, dict) or not S._pos(tols.get(o)):
         return f"the start tolerances hold no positive value for {o}"
+    if o == S.TS_BOTH and not all(S._pos((so.get("both_scales") or {}).get(k)) for k in (S.TS_EMBED, S.TS_HAND)):
+        return "ts-both carries the run: the screen's outcome must hold both_scales (ts-embed, ts-hand)"
     return None
 
 
@@ -164,6 +166,7 @@ def config_of(entry):
     o, c, t = parse_row(so["carrying_row"])
     return {"row": so["carrying_row"], "objective": o, "carriers": c, "target": t, "screen_code": so["code"],
             "band_weight": float(so["band_weight"]), "start_tols": {k: float(v) for k, v in so["start_tols"].items()},
+            "both_scales": so.get("both_scales") if o == S.TS_BOTH else None,
             "transfer_code": entry[S.KEY_TRANSFER_OUT]["code"]}
 
 
@@ -578,10 +581,18 @@ class Ctx:
     def commit(self):
         return self._commit or B.head_commit()
 
-    def objective(self, name, stem, mix):
-        if self.objective_for is None:
-            self.objective_for = default_objective_for
-        return self.objective_for(name, stem, mix)
+    def objective(self, plan, stem, mix, cls):
+        """The song's objective (`.value(segments)` -> the distance): the injected factory, else U1's
+        (`u1_objective`), its feature process started once for this process and closed by `close`."""
+        if self.objective_for is not None:
+            return self.objective_for(plan, stem, mix, cls)
+        return u1_objective(self, plan, stem, mix, cls)
+
+    def close(self):
+        c = getattr(self, "_client", None)
+        if c is not None:
+            c.close()
+            self._client = None
 
     def machine_check(self):
         """Before renders: no separation beside, a render slot held, the disk guard."""
@@ -603,11 +614,42 @@ class Ctx:
             raise SystemExit(f"DISK GUARD: free disk below {T.DISK_GUARD_GB:.0f} GB")
 
 
-def default_objective_for(name, stem, mix):
-    """U1's objective for one song (learn/tone_stats.py; its feature process for ts-embed at MACHINE's torch threads)."""
+class U1Objective:
+    """U1's `tone_stats.Evaluator` with no band (the band's penalty is `board_judge`'s), as `.value(segments)`; U1's
+    FeatureFailure (a SystemExit) becomes FeatureFailed, a refusal of the song."""
+
+    def __init__(self, ev, failure):
+        self.ev, self.failure = ev, failure
+
+    def value(self, segments):
+        try:
+            return self.ev.value(segments, {})[0]
+        except self.failure as e:
+            raise FeatureFailed(str(e)) from e
+
+
+def u1_objective(ctx, plan, stem, mix, cls):
+    """U1's objective for one song (learn/tone_stats.py): the feature process (`EmbedClient`, torch at
+    MACHINE["feature_threads"]) started once a process; the target from the stem at the mix's gain (`stem_mel`): the
+    adopted model's features (ts-embed, ts-both) and the hand vector (ts-hand, ts-both, with the plan's sealed
+    weights.json); ts-both's scales from the screen's outcome. -> U1Objective."""
     from learn import tone_stats as TS
 
-    return TS.song_objective(name, stem, mix, threads=S.MACHINE["feature_threads"])
+    cfg = plan["config"]
+    o = cfg["objective"]
+    try:
+        if getattr(ctx, "_client", None) is None:
+            ctx._client = TS.EmbedClient(threads=S.MACHINE["feature_threads"])
+        client = ctx._client
+        s8, ls = TS.stem_mel(mix, stem)
+        target = {"embed": client.feats([(TS.ADOPTED, cls, ls, s8)])[0] if o in (S.TS_EMBED, S.TS_BOTH) else None,
+                  "hand": TS.hand_features(s8) if o in (S.TS_HAND, S.TS_BOTH) else None}
+    except TS.FeatureFailure as e:
+        raise FeatureFailed(str(e)) from e
+    weights = TS.load_weights(ctx.data, sha=plan["inputs"]["weights"]) if o in (S.TS_HAND, S.TS_BOTH) else None
+    scales = cfg.get("both_scales") if o == S.TS_BOTH else None
+    ev = TS.Evaluator(o, target, cls, client, client.model_lufs, weights=weights, scales=scales, band=None, weight=0.0)
+    return U1Objective(ev, TS.FeatureFailure)
 
 
 # --- the song's inputs ----------------------------------------------------------------------------------------------------
@@ -753,7 +795,7 @@ def search_song(ctx, t, plan, out):
         return rec
     tol = float(cfg["start_tols"][cfg["objective"]])
     try:
-        obj = ctx.objective(cfg["objective"], stem, mix)
+        obj = ctx.objective(plan, stem, mix, plan["songs"][t]["cls"])
         judge = board_judge(obj, band, cfg["band_weight"], layout)
         sref, used = start_reference(ctx, t, plan, part, x32, judge, start)
         rec = stage(part, x32, judge, ctx.renderer(), ctx.lists(), start, sref, tol, log=ctx.log)
@@ -871,7 +913,7 @@ def do_start(ctx, shard=(0, 1)):
             ctx.log(f"{t}: both start forms change what sounds: the song will refuse (fallback)")
             continue
         cfg = plan["config"]
-        judge = board_judge(ctx.objective(cfg["objective"], stem, mix), band, cfg["band_weight"], layout)
+        judge = board_judge(ctx.objective(plan, stem, mix, plan["songs"][t]["cls"]), band, cfg["band_weight"], layout)
         v, used = start_reference(ctx, t, plan, part, x32, judge, start)
         total += used
         ctx.log(f"{t}: start reference {v:.5f}; renders so far {total}")
@@ -993,13 +1035,20 @@ def cmd_plan(args):
 
 
 def cmd_start(args):
-    n = do_start(_ctx(args), args.shard)
+    ctx = _ctx(args)
+    try:
+        n = do_start(ctx, args.shard)
+    finally:
+        ctx.close()
     print(f"BOARD-SEARCH START DONE {args.shard[0]}/{args.shard[1]}: {n} renders", flush=True)
 
 
 def cmd_search(args):
     ctx = _ctx(args)
-    n, refused = do_search(ctx, args.shard, args.first, args.rerun)
+    try:
+        n, refused = do_search(ctx, args.shard, args.first, args.rerun)
+    finally:
+        ctx.close()
     if args.first:
         from learn import pretrain_set as PS
 
