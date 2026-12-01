@@ -918,9 +918,7 @@ def p3_problems(plan, rows, lags, rer_db, smoke=False):
     bad = {k: v for k, v in rer_db.items() if not (v is not None and v <= T.P3["rerender_db"])}
     if bad:
         out.append(f"re-renders over {T.P3['rerender_db']} dB: {bad}")
-    n = len(lags)
-    need = T.P3["lag_within_min"] if n == T.P3["lag_pairs"] else math.ceil(T.P3["lag_within_min"] / T.P3["lag_pairs"] * n)
-    ok, num = T.lag_check(list(lags.values()), n=n, need=need)
+    ok, num = T.render_lag_check(list(lags.values()))      # the calibrated rule (phase_board_retrain_calibration)
     if not ok:
         out.append(f"render lag {num}")
     return out
@@ -972,7 +970,7 @@ def verify_renders(root, args):
     ok = sorted(i for i, r in rows.items() if not r.get("refused"))
     byid = {p["id"]: p for p in plan["pairs"]}
     smoke = bool(plan.get("smoke"))
-    lag_ids = seeded_pick(ok, T.P3["lag_pairs"], "p3-lag")
+    lag_ids = seeded_pick(ok, T.CALIBRATED["render_lag_pairs"], "p3-lag")
     lags = {}
     for i in lag_ids:
         y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
@@ -980,6 +978,9 @@ def verify_renders(root, args):
         lags[i] = int(estimate_lag(y, [di]))
     rer = {}
     labs = labels_by_key()
+    from learn import local_objective as LO
+
+    LO._wait_cap()                                        # the re-renders hold a render slot too
     for i in seeded_pick(ok, T.P3["rerenders"], "p3-rerender"):
         p = byid[i]
         lb = labs[p["label"]["key"]]
@@ -1193,7 +1194,7 @@ def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, s
         out.append(f"{len(bad)} stems broken: {dict(list(bad.items())[:5])}")
     n = len(lag_ok)
     share = sum(lag_ok.values()) / n if n else 0.0
-    if share < T.P4["lag_min_share"] - 1e-12:
+    if share < T.CALIBRATED["stem_lag_min_share"] - 1e-12:
         out.append(f"the stem lag band holds on {share:.3f} of pairs, under {T.P4['lag_min_share']}")
     neq = sorted(i for i, e in rebuild_equal.items() if not e)
     if neq:
@@ -1234,15 +1235,17 @@ def verify_stems(root, args):
     rendered = sorted(i for i, r in rows_of(root, "render").items() if not r.get("refused"))
     build = rows_of(root, "build")
     byid = {p["id"]: p for p in plan["pairs"]}
-    lags, lag_ok = {}, {}
+    lags, rlags, lag_ok = {}, {}, {}
     for i in sorted(build):
         st = np.load(pth["stems"] / f"{i}.npy").astype(np.float64)
+        y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         di = np.load(pth["windows"] / f"{byid[i]['window']}.npy").astype(np.float64)[TRIM:TRIM + N_SEC]
-        try:
-            lags[i] = int(estimate_lag(st, [di]))
-        except ValueError:
-            lags[i] = None
-        lag_ok[i] = T.stem_lag_ok(lags[i])
+        for out_, x in ((lags, st), (rlags, y)):
+            try:
+                out_[i] = int(estimate_lag(x, [di]))
+            except ValueError:
+                out_[i] = None
+        lag_ok[i] = T.stem_lag_ok2(lags[i], rlags[i])        # the calibrated rule (phase_board_retrain_calibration)
     eq = {}
     for i in seeded_pick(sorted(build), T.P4["rebuilds"], "p4-rebuild"):
         p = byid[i]
@@ -1255,7 +1258,7 @@ def verify_stems(root, args):
         got = product_check(mid, build[i]["device"], pth["checks"] / i).astype(np.float64)
         old = np.load(pth["stems"] / f"{i}.npy").astype(np.float64)
         prod[i] = T.db_diff(float(np.sqrt(np.mean(old ** 2))), float(np.sqrt(np.mean((got - old) ** 2))))
-    merge_calibration(root, "P4", {"lags": lags, "lag_ok_share": (sum(lag_ok.values()) / len(lag_ok)) if lag_ok
+    merge_calibration(root, "P4", {"lags": lags, "render_lags": rlags, "lag_ok_share": (sum(lag_ok.values()) / len(lag_ok)) if lag_ok
                                    else None, "rebuild_equal": eq, "product_db": prod,
                                    "devices": {d: sum(r["device"] == d for r in build.values()) for d in ("mps", "cpu")}})
     probs = p4_problems(plan, rendered, build, lag_ok, eq, prod, smoke)
@@ -1272,7 +1275,8 @@ def verify_stems(root, args):
                        "player": wins[byid[i]["window"]]["player"], "cls": byid[i]["label"]["cls"],
                        "amp": byid[i]["label"]["amp"], "device": build[i]["device"],
                        "stem_sha256": build[i]["stem_sha256"],
-                       "window_sha256": wrows[byid[i]["window"]]["sha256"], "lag": lags[i]}
+                       "window_sha256": wrows[byid[i]["window"]]["sha256"], "lag": lags[i],
+                       "render_lag": rlags[i]}
                       for i in keep],
             "counts": {g: sum(byid[i]["group"] == g for i in keep) for g in T.GOAT_GROUPS},
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}

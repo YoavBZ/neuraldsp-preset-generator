@@ -5,8 +5,16 @@
 #   zsh learn/stem_pairs_chain.zsh pairs [--data D] [--root R] [--smoke N]   # zero renders: pool, plan, P1, windows, bank, P2
 #   (then seal phase_board_retrain_pairs: plan.json's and leak.json's sha256, committed and pushed to origin/board)
 #   zsh learn/stem_pairs_chain.zsh data  [--data D] [--root R]               # renders (3 shards), P3, stems (MPS + CPU), P4
-#   zsh learn/stem_pairs_chain.zsh train [--data D] [--root R]               # U2: the two nets, then nets.json
-#   zsh learn/stem_pairs_chain.zsh board [--data D] [--root R]               # U3: assign and preview (zero renders)
+#   zsh learn/stem_pairs_chain.zsh train [--data D] [--root R] [--train-smoke STEPS]   # U2: the two nets, nets.json
+#   (then seal phase_board_retrain_nets)
+#   zsh learn/stem_pairs_chain.zsh board [--data D]                          # U3 and U4, in four segments
+#
+# The board stage stops at each of its four seals (review C, binding fix 2): after `preview` (seal _preview), after
+#   `plan` (seal _plan), after `answers` (seal the entry, both roots), after `page` (seal the key). At each stop it
+#   writes ROOT/board-seal-<name>.txt holding the sealed file's sha256 and exits 0; the next launch of `board` runs the
+#   next segment (each U3/U4 step refuses on its own until its seal is on origin/board). No script here runs git: the
+#   orchestrator, or the agent running the stage, commits and pushes each seal. A score hold (BRDT-held) ends the stage
+#   before the page with ROOT/board-held.txt.
 #
 # Launch (the plan's section 5): zsh -c 'setopt no_bg_nice; nohup zsh learn/stem_pairs_chain.zsh data --data ~/ndsp-presets
 #   > LOG 2>&1 &'. The chain keeps the Mac awake itself (caffeinate -w on its own pid) and never puts caffeinate in front
@@ -23,12 +31,14 @@ DATA="${HOME}/ndsp-presets"
 ROOT=""
 SMOKE=""
 PIDS=""
+TRAIN_SMOKE=""
 while (( $# > 0 )); do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --root) ROOT="$2"; shift 2 ;;
     --smoke) SMOKE="$2"; shift 2 ;;
     --pids) PIDS="$2"; shift 2 ;;
+    --train-smoke) TRAIN_SMOKE="$2"; shift 2 ;;
     *) print -u2 "unknown argument: $1"; exit 64 ;;
   esac
 done
@@ -37,6 +47,7 @@ done
 REPO="${0:A:h:h}"
 MAIN="${CHAIN_MAIN:-/Users/yoavbz/projects/neuraldsp-preset-generator/.venv/bin/python}"
 MSST="${CHAIN_MSST:-${DATA}/tools/msst-venv/bin/python}"
+TORCH_PY="${CHAIN_TORCH:-${DATA}/tools/demucs-venv/bin/python}"
 LOGS="${ROOT}/logs"
 LAUNCH_GB=30
 mkdir -p "${ROOT}" "${LOGS}"
@@ -141,20 +152,77 @@ case "${STAGE}" in
     ;;
   train)
     [[ -e "${ROOT}/data.DONE" ]] || { say "the data stage is not done"; exit 2; }
-    run train-no1 "${MSST}" -u -m learn.direc_stem --data "${DATA}" --root "${ROOT}" train --net stemfit-no1 --device mps
-    run train-no24 "${MSST}" -u -m learn.direc_stem --data "${DATA}" --root "${ROOT}" train --net stemfit-no24 --device mps
-    run nets "${MSST}" -u -m learn.direc_stem --data "${DATA}" --root "${ROOT}" nets
+    TR=(-m learn.direc_stem)
+    TA=(--data-dir "${DATA}")
+    [[ -n "${TRAIN_SMOKE}" ]] && TA+=(--smoke)
+    TS=()
+    [[ -n "${TRAIN_SMOKE}" ]] && TS=(--steps "${TRAIN_SMOKE}")
+    run train-no1 "${MSST}" -u "${TR[@]}" train --net stemfit-no1 --device mps "${TA[@]}" "${TS[@]}"
+    run train-no24 "${MSST}" -u "${TR[@]}" train --net stemfit-no24 --device mps "${TA[@]}" "${TS[@]}"
+    run nets "${MSST}" -u "${TR[@]}" nets "${TA[@]}"
     touch "${ROOT}/train.DONE"
-    say "TRAIN DONE: seal phase_board_retrain_nets next"
+    say "TRAIN DONE: seal phase_board_retrain_nets next (nets.json)"
     ;;
   board)
     [[ -e "${ROOT}/train.DONE" ]] || { say "the train stage is not done"; exit 2; }
-    run assign "${MAIN}" -u -m learn.board_retrain_run --data "${DATA}" assign
-    run preview "${MSST}" -u -m learn.board_retrain_run --data "${DATA}" preview
-    touch "${ROOT}/board.DONE"
-    say "BOARD (zero renders) DONE: seal phase_board_retrain_preview next; the search follows under U3's own commands"
+    BR=(-m learn.board_retrain_run)
+    BD=(--data-dir "${DATA}")
+    RD=(-m learn.board_retrain_read)
+    PREVIEW="${DATA}/learn/stem-pairs/preview.json"
+    BPLAN="${DATA}/board/retrain/plan.json"
+    ENTRY_B="${DATA}/board/entries/brd-rebuild-2/entry.json"
+    ENTRY_S="${DATA}/board-screen/entries/brd-rebuild-2/entry.json"
+    KEY="${DATA}/board/reads/brdt-1/key.json"
+    HOLD="${DATA}/board/reads/brdt-1/hold.json"
+    sha() { [[ -n "${CHAIN_FAKE:-}" ]] && { print -r -- "fake"; return 0; }; shasum -a 256 "$1" | awk '{print $1}'; }
+    seal_stop() {   # seal_stop NAME KEY FILE...: the marker with each file's sha256, then exit 0 (a planned stop)
+      local name="$1" key="$2"; shift 2
+      { print -r -- "seal ${key} next; commit and push it to origin/board, then relaunch the board stage"
+        for f in "$@"; do print -r -- "$(sha "${f}")  ${f}"; done; } > "${ROOT}/board-seal-${name}.txt"
+      say "SEAL STOP (${name}): ${key}; marker ${ROOT}/board-seal-${name}.txt"
+      exit 0
+    }
+    if [[ ! -e "${ROOT}/board-seal-preview.txt" ]]; then
+      run assign "${MAIN}" -u "${BR[@]}" assign "${BD[@]}"
+      run preview env OMP_NUM_THREADS=2 "${TORCH_PY}" -u "${BR[@]}" preview "${BD[@]}"
+      seal_stop preview phase_board_retrain_preview "${PREVIEW}"
+    elif [[ ! -e "${ROOT}/board-seal-plan.txt" ]]; then
+      run rebuild-di env OMP_NUM_THREADS=2 "${TORCH_PY}" -u "${BR[@]}" rebuild-di "${BD[@]}"
+      run carriers "${MAIN}" -u "${BR[@]}" carriers "${BD[@]}"
+      run board-plan "${MAIN}" -u "${BR[@]}" plan "${BD[@]}"
+      seal_stop plan phase_board_retrain_plan "${BPLAN}"
+    elif [[ ! -e "${ROOT}/board-seal-entry.txt" ]]; then
+      run search-first "${MAIN}" -u "${BR[@]}" search --shard 0/1 --first 2 "${BD[@]}"
+      spids=()
+      for k in 0 1 2; do
+        bg "search-${k}" "${MAIN}" -u "${BR[@]}" search --shard "${k}/3" "${BD[@]}"
+        spids+=("${BG_PID}")
+      done
+      for k in 0 1 2; do wait "${spids[$((k + 1))]}" || chain_stop "search-${k}" $?; done
+      run answers "${MAIN}" -u "${BR[@]}" answers "${BD[@]}"
+      seal_stop entry phase_board_entry_brd-rebuild-2 "${ENTRY_B}" "${ENTRY_S}"
+    elif [[ ! -e "${ROOT}/board-seal-key.txt" ]]; then
+      rpids=()
+      for k in 0 1 2; do
+        bg "board-render-${k}" "${MAIN}" -u "${BR[@]}" render --shard "${k}/3" "${BD[@]}"
+        rpids+=("${BG_PID}")
+      done
+      for k in 0 1 2; do wait "${rpids[$((k + 1))]}" || chain_stop "board-render-${k}" $?; done
+      run score "${MAIN}" -u "${BR[@]}" score "${BD[@]}"
+      run hold "${MAIN}" -u "${RD[@]}" hold "${BD[@]}"
+      if [[ -z "${CHAIN_FAKE:-}" ]] && "${MAIN}" -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))['hold'] else 1)" "${HOLD}"; then
+        print -r -- "BRDT-held by the score: no page unless the user asks (hold --user-yes); hold.json $(sha "${HOLD}")" > "${ROOT}/board-held.txt"
+        say "BRDT-HELD: the score holds the page; see ${ROOT}/board-held.txt"
+        exit 0
+      fi
+      run page "${MAIN}" -u "${RD[@]}" page "${BD[@]}"
+      touch "${ROOT}/board.DONE"
+      seal_stop key phase_board_read_brdt-1 "${KEY}"
+    else
+      say "every board seal stop is passed: the page waits to be published and read"
+    fi
     ;;
   *)
-    print -u2 "usage: zsh learn/stem_pairs_chain.zsh pairs|data|train|board [--data D] [--root R] [--smoke N] [--pids F]"
+    print -u2 "usage: zsh learn/stem_pairs_chain.zsh pairs|data|train|board [--data D] [--root R] [--smoke N] [--pids F] [--train-smoke STEPS]"
     exit 64 ;;
 esac

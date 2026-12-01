@@ -18,7 +18,8 @@ pytestmark = pytest.mark.skipif(ZSH is None, reason="zsh is not installed")
 
 
 def _run(stage, root, fail=None, extra=()):
-    env = dict(os.environ, CHAIN_FAKE="1", CHAIN_MAIN="/made/up/python", CHAIN_MSST="/made/up/msst-python")
+    env = dict(os.environ, CHAIN_FAKE="1", CHAIN_MAIN="/made/up/python", CHAIN_MSST="/made/up/msst-python",
+               CHAIN_TORCH="/made/up/torch-python")
     env.pop("CHAIN_FAIL", None)
     if fail:
         env["CHAIN_FAIL"] = fail
@@ -47,8 +48,48 @@ def test_a_clean_dry_run_walks_every_stage_in_order(tmp_path):
     assert "build-mps" in bp and "build-cpu" in bp
     r = _run("train", tmp_path)
     assert r.returncode == 0 and _steps(r.stdout) == ["train-no1", "train-no24", "nets"]
+    assert "learn.direc_stem train --net stemfit-no1 --device mps --data-dir" in r.stdout and "--smoke" not in r.stdout
+
+
+def test_the_train_smoke_flag_reaches_the_trainer(tmp_path):
+    assert _run("pairs", tmp_path).returncode == 0 and _run("data", tmp_path).returncode == 0
+    r = _run("train", tmp_path, extra=("--train-smoke", "20"))
+    assert r.returncode == 0 and r.stdout.count("--smoke --steps 20") == 2 and "nets --data-dir" in r.stdout
+
+
+def _through_train(root):
+    for st in ("pairs", "data", "train"):
+        assert _run(st, root).returncode == 0, st
+
+
+def test_the_board_stage_stops_at_each_of_its_four_seals(tmp_path):
+    _through_train(tmp_path)
+    pr = tmp_path / "pairs"
+    segments = [("preview", ["assign", "preview"], "phase_board_retrain_preview", 1),
+                ("plan", ["rebuild-di", "carriers", "board-plan"], "phase_board_retrain_plan", 1),
+                ("entry", ["search-first", "search-0", "search-1", "search-2", "answers"],
+                 "phase_board_entry_brd-rebuild-2", 2),
+                ("key", ["board-render-0", "board-render-1", "board-render-2", "score", "hold", "page"],
+                 "phase_board_read_brdt-1", 1)]
+    for name, steps, key, files in segments:
+        r = _run("board", tmp_path)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert _steps(r.stdout) == steps, name
+        marker = (pr / f"board-seal-{name}.txt").read_text().splitlines()
+        assert key in marker[0] and "commit and push" in marker[0] and len(marker) == 1 + files
+        assert f"SEAL STOP ({name})" in r.stdout
     r = _run("board", tmp_path)
-    assert r.returncode == 0 and _steps(r.stdout) == ["assign", "preview"]
+    assert r.returncode == 0 and _steps(r.stdout) == [] and "every board seal stop is passed" in r.stdout
+    assert (pr / "board.DONE").exists() and not (pr / "STOPPED.json").exists()
+
+
+def test_a_failing_board_step_stops_with_stopped_json(tmp_path):
+    _through_train(tmp_path)
+    assert _run("board", tmp_path).returncode == 0                       # the preview segment
+    r = _run("board", tmp_path, fail="carriers")
+    assert r.returncode == 2 and _steps(r.stdout) == ["rebuild-di", "carriers"]
+    assert json.loads((tmp_path / "pairs" / "STOPPED.json").read_text())["step"] == "carriers"
+    assert not (tmp_path / "pairs" / "board-seal-plan.txt").exists()
 
 
 @pytest.mark.parametrize("stage,fail,before", [
@@ -97,3 +138,5 @@ def test_the_launcher_form():
     assert not re.search(r"\$[A-Za-z_]\w*:", text)          # braced variables only (the zsh colon-modifier trap)
     assert not re.search(r"caffeinate[^\n]*python", text)    # no caffeinate in front of a python (amendment 1)
     assert "caffeinate -i -w $$" in text
+    assert not re.search(r"git\s+(-C\s+\S+\s+)?(push|commit|add|reset|checkout)", text)   # no script pushes a seal
+    assert "env OMP_NUM_THREADS=2" in text and "demucs-venv" in text   # preview and rebuild-di in the demucs venv

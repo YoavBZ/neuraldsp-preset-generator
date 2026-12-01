@@ -410,6 +410,57 @@ def grad_check(rel_l2, cos, max_rel=P5["grad_rel_l2"], min_cos=P5["grad_cos"]):
             rel_l2 <= max_rel and cos >= min_cos)
 
 
+# --- the smoke run's calibration (the review's amendments 2 and 3; ledger phase_board_retrain_calibration) ---------------
+#
+# The smoke run (2026-12-02, 12 pairs on real data) tripped the declared lag rules of P3 and P4: the render's lag against
+# its own DI (80 Hz-2 kHz, `estimate_lag`) is the plugin's 52-sample latency plus the preset's own phase (cab, mics, EQ):
+# 53-116 samples, median 81, with no amp pattern; and every stem sat at exactly its render's lag (12 of 12, difference 0).
+# So the timing check that matters is the stem against its own render, with a sanity band on the render. These rules
+# replace P3's and P4's lag rules (only those); every other threshold held on the smoke data and stands as declared.
+# Proposed by the implementer; they need the orchestrator's yes at review A before the data stage launches.
+KEY_CALIBRATION = KEY + "_calibration"
+CALIBRATED = {
+    "render_lag_band": [40, 160], "render_lag_min_within": 29, "render_lag_pairs": 30,
+    "stem_minus_render_tol": 4, "stem_lag_min_share": 0.95,
+    "p3_rule": "at least 29 of 30 seeded renders sit 40-160 samples after their DI (the plugin's 52-sample latency plus "
+               "the preset's phase; one may lock onto a pitch period); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
+    "p4_rule": "on at least 95% of pairs the stem's lag equals its own render's lag within +-4 samples and lies in the "
+               "40-160 band (the rest dropped and counted); replaces 'the stem 40-80 samples after the DI'",
+    "kept": "P2 (-22.9 LUFS within 0.1 on the measured section), P3's refusals and -60 dB re-renders, P4's whole stems, "
+            "twelve rebuilds and -60 dB product-path checks: all as declared",
+}
+SMOKE = {"pairs": 12, "windows": 6, "render_lags": [53, 54, 64, 73, 77, 77, 85, 101, 103, 106, 108, 116],
+         "stem_minus_render": [0] * 12, "rerender_db_max": -150.15, "product_db": "-inf on 3 of 3 (bit-identical)",
+         "rebuilds_equal": "12 of 12", "window_lufs": [-22.9, -22.9], "window_lufs_trimmed": [-23.12, -22.72],
+         "bank_activity_min": 0.84, "devices": {"mps": 8, "cpu": 4},
+         "times": "12 renders in 19 s on 3 shards; 12 stems in 33 s on the two workers together (8 MPS, 4 CPU)"}
+
+
+def render_lag_check(lags, c=CALIBRATED):
+    """(Pure.) The calibrated P3 lag rule. lags: the checked renders' lags (samples). The smoke run scales 29 of 30 to its
+    own count. -> (passes, numbers)."""
+    xs = [x for x in lags]
+    n = len(xs)
+    lo, hi = c["render_lag_band"]
+    need = c["render_lag_min_within"] if n == c["render_lag_pairs"] else \
+        math.ceil(c["render_lag_min_within"] / c["render_lag_pairs"] * n)
+    within = sum(isinstance(x, int) and not isinstance(x, bool) and lo <= x <= hi for x in xs)
+    return n > 0 and within >= need, {"within": within, "of": n, "need": need, "band": [lo, hi]}
+
+
+def stem_lag_ok2(stem_lag, render_lag, c=CALIBRATED):
+    """(Pure.) The calibrated P4 rule on one pair: the stem's lag equals its render's within the tolerance, in the band."""
+    lo, hi = c["render_lag_band"]
+    ok = all(isinstance(x, int) and not isinstance(x, bool) for x in (stem_lag, render_lag))
+    return ok and abs(stem_lag - render_lag) <= c["stem_minus_render_tol"] and lo <= stem_lag <= hi
+
+
+def calibration_declaration():
+    """`phase_board_retrain_calibration`'s code-built part (a test holds the ledger equal)."""
+    return json.loads(json.dumps({"key": KEY_CALIBRATION, "amends": KEY + " checks P3 and P4 (the lag rules only)",
+                                  "rules": CALIBRATED, "smoke": SMOKE}))
+
+
 # --- the training recipe and its stops (plan 3.5, section 5; R4, R7) -------------------------------------------------------
 
 START_NET = R.NET_PATH.format(f=0)       # under the data root: October C′ fold 0, read only

@@ -19010,6 +19010,74 @@
      "hold": "board-retrain-hold-1",
      "board_stop": "board-retrain-stop-1"
     }
+   },
+   "phase_board_retrain_calibration": {
+    "recorded": "2026-12-02, after the smoke run (12 pairs on real data, a scratch root, zero board renders); before any data-stage render",
+    "status": "proposed by the implementer from the smoke run; the declared P3 and P4 lag rules would stop every launch. Needs the orchestrator's yes at review A before the data stage launches; if refused, the declared rules stand and the data stage cannot pass P3",
+    "key": "phase_board_retrain_calibration",
+    "amends": "phase_board_retrain checks P3 and P4 (the lag rules only)",
+    "rules": {
+     "render_lag_band": [
+      40,
+      160
+     ],
+     "render_lag_min_within": 29,
+     "render_lag_pairs": 30,
+     "stem_minus_render_tol": 4,
+     "stem_lag_min_share": 0.95,
+     "p3_rule": "at least 29 of 30 seeded renders sit 40-160 samples after their DI (the plugin's 52-sample latency plus the preset's phase; one may lock onto a pitch period); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
+     "p4_rule": "on at least 95% of pairs the stem's lag equals its own render's lag within +-4 samples and lies in the 40-160 band (the rest dropped and counted); replaces 'the stem 40-80 samples after the DI'",
+     "kept": "P2 (-22.9 LUFS within 0.1 on the measured section), P3's refusals and -60 dB re-renders, P4's whole stems, twelve rebuilds and -60 dB product-path checks: all as declared"
+    },
+    "smoke": {
+     "pairs": 12,
+     "windows": 6,
+     "render_lags": [
+      53,
+      54,
+      64,
+      73,
+      77,
+      77,
+      85,
+      101,
+      103,
+      106,
+      108,
+      116
+     ],
+     "stem_minus_render": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "rerender_db_max": -150.15,
+     "product_db": "-inf on 3 of 3 (bit-identical)",
+     "rebuilds_equal": "12 of 12",
+     "window_lufs": [
+      -22.9,
+      -22.9
+     ],
+     "window_lufs_trimmed": [
+      -23.12,
+      -22.72
+     ],
+     "bank_activity_min": 0.84,
+     "devices": {
+      "mps": 8,
+      "cpu": 4
+     },
+     "times": "12 renders in 19 s on 3 shards; 12 stems in 33 s on the two workers together (8 MPS, 4 CPU)"
+    }
    }
   }
  ],

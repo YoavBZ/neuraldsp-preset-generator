@@ -399,3 +399,29 @@ def test_the_twin_declares_t4d_and_stays_public_safe():
         assert w in t4d, w
     assert "brd-rebuild-2" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
     assert "T4d" in (REPO / "docs" / "ROADMAP.md").read_text()[:9000]
+
+
+# --- the smoke run's calibration (phase_board_retrain_calibration) -----------------------------------------------------
+
+def test_the_calibrated_lag_rules():
+    assert T.render_lag_check(T.SMOKE["render_lags"])[0]                # the smoke's own lags pass
+    assert not T.lag_check(T.SMOKE["render_lags"], n=12, need=11)[0]   # the declared rule tripped on them
+    lags = [53 + 2 * i for i in range(30)]
+    assert T.render_lag_check(lags)[0] and T.render_lag_check(lags[:29] + [400])[0]
+    assert not T.render_lag_check(lags[:28] + [400, 20])[0] and not T.render_lag_check([])[0]
+    assert T.stem_lag_ok2(116, 116) and T.stem_lag_ok2(81, 77) and not T.stem_lag_ok2(81, 76)
+    assert not T.stem_lag_ok2(170, 170) and not T.stem_lag_ok2(None, 60) and not T.stem_lag_ok2(60, True)
+    assert T.SMOKE["stem_minus_render"] == [0] * 12 and T.CALIBRATED["stem_lag_min_share"] == 0.95
+
+
+def test_the_calibration_is_in_the_ledger_after_the_declaration_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[T.KEY_CALIBRATION]
+    for k, v in T.calibration_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(T.KEY_CALIBRATION) > ks.index(T.KEY)
+    assert "orchestrator" in d["status"] and "review A" in d["status"]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    assert T.retrain_declaration() == {k: e[T.KEY][k] for k in T.retrain_declaration()}   # the declaration unchanged

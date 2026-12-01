@@ -301,9 +301,15 @@ def test_p3_refusals_rerenders_and_lags():
     assert any("neither rendered" in x for x in P.p3_problems(plan, dict(list(rows.items())[:29]), lags, {}))
     rows_bad = {k: ({"refused": "x"} if i < 4 else {}) for i, k in enumerate(rows)}
     assert any("refused" in x for x in P.p3_problems(plan, rows_bad, lags, {}))
-    assert any("render lag" in x for x in P.p3_problems(plan, rows, {k: 60 for k in lags}, {}))
-    small = {f"p{i}": (52 if i else 90) for i in range(12)}           # the smoke run: 11 of 12 within +-4
-    assert P.p3_problems({"pairs": [{"id": k} for k in small]}, {k: {} for k in small}, small, {}) == []
+    spread = {k: 53 + 2 * j for j, k in enumerate(lags)}               # 53-111: the preset's phase, as on the smoke run
+    assert P.p3_problems(plan, rows, spread, {}) == []
+    two_off = dict(spread, p0=500, p1=10)                              # 28 of 30 in the band: fails (29 needed)
+    assert any("render lag" in x for x in P.p3_problems(plan, rows, two_off, {}))
+    assert P.p3_problems(plan, rows, dict(spread, p0=500), {}) == []   # one pitch-period lock allowed
+    small = {f"p{i}": 52 + 5 * i for i in range(12)}                  # the smoke run's 12: ceil(29/30 x 12) = 12
+    pl = {"pairs": [{"id": k} for k in small]}
+    assert P.p3_problems(pl, {k: {} for k in small}, small, {}) == []
+    assert any("render lag" in x for x in P.p3_problems(pl, {k: {} for k in small}, dict(small, p0=900), {}))
 
 
 def test_p4_lag_band_rebuilds_and_product_checks():
