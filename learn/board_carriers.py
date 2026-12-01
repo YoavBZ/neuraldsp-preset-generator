@@ -55,7 +55,15 @@ from learn import board_search as S  # noqa: E402
 
 SR = 48000
 SEC_S, LEAD_S = 10.0, 0.25             # `pretrain_set.SEC_S`, `TRIM_S`: a carrier is 10.25 s, its lead-in first
-CLASS_TAGS = {"clean": ("clean",), "crunch": ("crunch",)}   # the library's own gain tag per class (POOL_RULE)
+CLASS_TAGS = {"clean": ("clean", "crunch"), "crunch": ("clean", "crunch")}   # the library's gain tags per class
+CLASS_TAGS_CALL = {
+    "call": "option (a): crunch songs draw carriers from the clean- and crunch-tagged sections together (one pool for "
+            "both classes: 206 sections on 15 DI files, counted dry 2026-12-01)",
+    "by": "the orchestrator, technical call, 2026-12-01",
+    "why": "the library's gain tag describes the source song's amp, not the dry playing; matching is by the stem's onset "
+           "rate and pitch",
+    "instead_of": "the plan's rule, each class by its own tag: crunch was 1 section on 1 DI file, under POOL_MIN",
+}
 BAD_DI = ("lib-7c49adcae77c", "lib-46bffb8cc749", "lib-7e57b8e2aa3b")   # `loudness_step.EXCLUDE_DI` (tested equal)
 POOL_FILTERS = ("not trusted by prior_probe hours' rules", "gain tag not the class's",
                 "a listener's bad-DI section", "a DI file with a unit on a sealed list",
@@ -624,7 +632,8 @@ def cmd_pool(args):
         if r["id"] not in done:
             done[r["id"]] = descriptors(section_body(r), SR, onset=onset[r["id"]])
         r.update(done[r["id"]])
-    doc = {"schema": POOL_SCHEMA, "rule": S.POOL_RULE, "class_tags": CLASS_TAGS, "filters": counts,
+    doc = {"schema": POOL_SCHEMA, "rule": S.POOL_RULE, "class_tags": CLASS_TAGS, "class_tags_call": CLASS_TAGS_CALL,
+           "filters": counts,
            "overlap": overlap, "sealed": sealed["counts"], "pitch": PITCH, "by_class": cc,
            "inputs": {**shas, "board_draw": draw_sha, "screen_draw": screen_sha},
            "unmatched": sum(not all(S._finite(r[k]) for k in S.CARRIER_DESCRIPTORS) for r in rows),

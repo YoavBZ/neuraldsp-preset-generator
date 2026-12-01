@@ -881,6 +881,8 @@ def do_plan(ctx):
     e, docs = model_entry(ctx)
     mplan = json.loads((B._r(ctx.root) / "model" / "plan.json").read_text())
     pool = json.loads(BC.pool_path(ctx.data).read_text())
+    if pool.get("class_tags") is not None and pool["class_tags"] != json.loads(json.dumps(BC.CLASS_TAGS)):
+        raise SystemExit("pool.json was written under another class-to-tag rule than board_carriers.CLASS_TAGS")
     inputs = {"pool": B.file_sha(BC.pool_path(ctx.data)), "band": B.file_sha(BC.band_path(ctx.data)),
               "model_plan": B.file_sha(B._r(ctx.root) / "model" / "plan.json"),
               "model_entry": B.file_sha(B.entry_json(B.MODEL, ctx.root))}
@@ -900,6 +902,8 @@ def do_plan(ctx):
             "search_rule": S.SEARCH_RULE, "budgets": {"step1": S.SEARCH_RULE["step1"], "rooms": S.SEARCH_RULE["rooms"],
                                                       "mics_eq": S.SEARCH_RULE["mics_eq"]},
             "checkpoints": list(S.CHECKPOINTS), "join_gap_s": BC.JOIN_GAP_S, "start_forms": list(START_FORMS),
+            "class_tags": BC.CLASS_TAGS, "class_tags_call": BC.CLASS_TAGS_CALL,
+            "pool_class_tags": pool.get("class_tags"),
             "fallback_rule": S.FALLBACK_RULE, "machine": S.MACHINE, "inputs": inputs,
             "model_data": ctx.model_data(), "first": first_two(board, tags), "songs": songs,
             "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {S.KEY_PLAN}"}

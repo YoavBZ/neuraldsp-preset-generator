@@ -75,10 +75,14 @@ def _pool_cases():
     ]
 
 
+PER_CLASS = {"clean": ("clean",), "crunch": ("crunch",)}   # each class by its own tag (the plan's first rule)
+
+
 def test_pool_filter_counts_each_filter_by_name_under_its_first_reason():
     secs = _pool_cases()
     bad_id = BC.section_id("made-up-set/Made-Up_Bad/01_DI.wav", 0.0)
-    rows, counts = BC.pool_filter(secs, lambda s: s["trusted"], BOARD, SCREEN, SEALED, bad=(bad_id,))
+    rows, counts = BC.pool_filter(secs, lambda s: s["trusted"], BOARD, SCREEN, SEALED, bad=(bad_id,),
+                                  class_tags=PER_CLASS)
     assert [r["id"] for r in rows] == [BC.section_id(secs[0]["di"], 0.0), BC.section_id(secs[1]["di"], 0.0)]
     assert [r["cls"] for r in rows] == ["clean", "crunch"]
     assert list(counts) == list(BC.POOL_FILTERS)
@@ -90,8 +94,10 @@ def test_pool_filter_counts_each_filter_by_name_under_its_first_reason():
         assert k in r
     assert r["session"] == "made-up-set/Made-Up_S1" and r["player"] == "Made-Up Band"
     # the default bad list is loudness_step's: a made-up section is never on it
-    rows2, counts2 = BC.pool_filter(secs, lambda s: s["trusted"], BOARD, SCREEN, SEALED)
+    rows2, counts2 = BC.pool_filter(secs, lambda s: s["trusted"], BOARD, SCREEN, SEALED, class_tags=PER_CLASS)
     assert counts2[BC.POOL_FILTERS[2]] == 0 and len(rows2) == 3
+    rows3, counts3 = BC.pool_filter(secs, lambda s: s["trusted"], BOARD, SCREEN, SEALED)   # the default: option (a)
+    assert counts3 == counts2 and len(rows3) == 2 * len(rows2)
 
 
 def test_a_tag_given_to_both_classes_makes_a_row_in_each():
@@ -104,7 +110,8 @@ def test_a_tag_given_to_both_classes_makes_a_row_in_each():
                                                    (BC.section_id(secs[1]["di"], 0.0), "clean"),
                                                    (BC.section_id(secs[1]["di"], 0.0), "crunch")]
     assert counts[BC.POOL_FILTERS[1]] == 1 and rows[2]["gain_tag"] == "crunch"
-    assert BC.CLASS_TAGS == {"clean": ("clean",), "crunch": ("crunch",)}       # the plan's rule, as declared
+    assert BC.CLASS_TAGS == both                                             # option (a), the orchestrator's call
+    assert "option (a)" in BC.CLASS_TAGS_CALL["call"] and BC.CLASS_TAGS_CALL["why"]
 
 
 def test_overlap_report_counts_every_kind_before_any_filter():
@@ -280,7 +287,8 @@ def test_silent_waves_and_drowning_leave_by_band_or_di_path_any_case():
     assert [r["unit"] for r in rows] == ["panel/made-up-duo/Other@5.0#amp_1"] and left[BC.BAND_ROW_DROPS[3]] == 1
     secs = [_sec(1, di="panel/made-up-duo/Drowning/01_DI.wav", band="Made-Up Duo"),
             _sec(2, di="panel/made-up-duo/Other/01_DI.wav", band="Made-Up Duo")]
-    rows, counts = BC.pool_filter(secs, lambda s: True, [], [], {"di": set(), "bands": set(), "sessions": set()})
+    rows, counts = BC.pool_filter(secs, lambda s: True, [], [], {"di": set(), "bands": set(), "sessions": set()},
+                                  class_tags=PER_CLASS)
     assert [r["di_file"] for r in rows] == ["panel/made-up-duo/Other/01_DI.wav"]
     assert counts[BC.POOL_FILTERS[10]] == 1
 

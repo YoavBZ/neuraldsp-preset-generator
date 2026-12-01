@@ -560,6 +560,7 @@ def test_the_board_path_end_to_end_with_every_truth_reader_raising(world, monkey
     plan, sha = R.do_plan(ctx)
     assert sorted(plan["songs"]) == world.tags and plan["config"]["row"] == S.PRIMARY
     assert plan["first"] == R.first_two(world.board, world.tags) and plan["join_gap_s"] == BC.JOIN_GAP_S
+    assert plan["class_tags_call"] == BC.CLASS_TAGS_CALL and plan["class_tags"] == BC.CLASS_TAGS   # sealed with the plan
     for t, r in plan["songs"].items():
         assert len(r["carriers"]) == 4 and len({c["di_file"] for c in r["carriers"]}) == 4
         assert all(c["cls"] == r["cls"] for c in r["carriers"])
