@@ -18107,6 +18107,37 @@
     ],
     "screen_songs": 20,
     "spares": 3
+   },
+   "phase_board_rebuild_page2_entry": {
+    "rebuild": {
+     "presets_sha256": "7403db7187657238273196d8cb6b3778ba05efa9a76e693fa40c6b229d83283c",
+     "sha256": "479f95c5e9385e54923524a08aa251651309833019fc141faf0f14e1f4f4532d"
+    },
+    "model": {
+     "presets_sha256": "726772d3f0b34246104c6b9200876e408c80b356b85ebb916738ddd94065ebae",
+     "sha256": "7d7c4646195639ba0b304884a5c07660003a34b9e840933fc2ad69f1e1d8176e"
+    },
+    "plan_sha256": "17e44e8a5552fab9790b31fb4e9625cf2584a43da916e260f2eb22365c1f1684",
+    "answers_sha256": "7b990799b42d32561b9d5f2c76c044c47f56f73381ba540b310616700a4faa39",
+    "entries": {
+     "root": "the screen root's entries",
+     "names": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "scope": "built",
+     "songs": 20,
+     "searched": 15,
+     "fallbacks": 5,
+     "flagged": 0,
+     "rebuild_commit": "5f77afe8ec7f5df959c8af7623f176b12222337c",
+     "model_commit": "f4e2e0dc4aba45cb8aef4d555f4ec9402f8e47c0"
+    },
+    "made": "2026-12-01, before any board render of page 2: learn.board_rebuild2_run folds, rebuild-di, carriers (the pinned preview reproduced), plan (phase_board_rebuild_page2_plan), search --first 2 (lag estimates 2 and 8 samples), search k/3 for k = 0, 1, 2, answers; each from a detached worktree at 5f77afe8; none refused, no lag flagged, no stop",
+    "renders": {
+     "search": 3998,
+     "board": "not yet"
+    }
    }
   }
  ],
