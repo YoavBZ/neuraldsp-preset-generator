@@ -1646,7 +1646,45 @@ BRDM_TABLE = (
      "then": "the model path stays off; D5 is closed with the effect size; T4 (brd-search) runs against brd-now",
      "best": NOW},
 )
-READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE}   # a read of this pair takes its cell's current best
+# T4: brd-search (ledger `phase_board_search`; its pure core and declaration are `learn/board_search.py`). The name, its
+# pair and bests, and BRDS_TABLE live here only because `READ_TABLES` must hold the pair's table without an import cycle;
+# `board_search` re-exports them, guards the table (25 states: the `held` key plus BRDM's 24) and codes the read.
+SEARCH = "brd-search"                  # T4: a song-only search over every setting, through stock dry guitars
+SEARCH_PAIR = (SEARCH, MODEL)          # first over second: brd-search over brd-model, the current best after model-1
+SEARCH_BESTS = (SEARCH, MODEL)         # every BRDS cell's "current best after" is one of these
+BRDS_TABLE = (
+    {"code": "BRDS-held", "match": {"held": True},
+     "when": "the score holds the page (brd-search decided worse on the held half B: the 90% interval of ln(J0 "
+             "brd-search / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked "
+             "to hear it",
+     "then": "the effect size by the score; option 2 (a learned measure through the product's path) next. Not an ear "
+             "result", "best": MODEL},
+    {"code": "BRDS-void", "match": {"held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": MODEL},
+    {"code": "BRDS-above", "match": {"held": False, "read": True, "reading": HEARD_ABOVE,
+                                     "real": (HEARD_ABOVE, NOT_KNOWN, NO_REAL)},
+     "when": "brd-search heard above brd-model (the all row), the real row not heard below",
+     "then": ("brd-search becomes the current best; the default question goes to the user with the home-ground note "
+              "(ts-embed-oof's row printed); 'real-path check to be planned' is recorded; T5 (brd-fx) builds on "
+              "brd-search"), "best": SEARCH},
+    {"code": "BRDS-split", "match": ({"held": False, "read": True, "reading": HEARD_ABOVE, "real": HEARD_BELOW},
+                                     {"held": False, "read": True, "reading": HEARD_BELOW, "real": HEARD_ABOVE}),
+     "when": "the all row and the real row are heard in opposite directions (unreachable on brds-1, which has no real "
+             "card)",
+     "then": "brd-model stays the current best; to the user with both rows", "best": MODEL},
+    {"code": "BRDS-unknown", "match": {"held": False, "read": True, "reading": NOT_KNOWN},
+     "when": "brd-search over brd-model not known by ear (the all row)",
+     "then": ("report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the "
+              "score beside; option 2 next. Never 'failed'"), "best": MODEL},
+    {"code": "BRDS-below", "match": {"held": False, "read": True, "reading": HEARD_BELOW,
+                                     "real": (HEARD_BELOW, NOT_KNOWN, NO_REAL)},
+     "when": "brd-search heard below brd-model (the all row), the real row not heard above",
+     "then": ("this objective is dropped with its effect size; where the score said closer, the clips and the score are "
+              "audited first; options 2 and 3 next"), "best": MODEL},
+)
+READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE,   # a read of this pair takes its cell's current best
+               SEARCH_PAIR: BRDS_TABLE}
 # What T3 does after day one's read, by day one's cell (plan section 5)
 T3_BY_DAY1 = {
     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",

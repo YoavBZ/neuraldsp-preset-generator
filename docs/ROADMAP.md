@@ -21,6 +21,9 @@ lives in the linked documents. Last updated 2026-11-30.
   - **T3, brd-model, declared 2026-11-30** ([plan section](board-plan.md#t3-brd-model-on-the-board-declared-2026-11-30);
     ledger `phase_board_model`, `BRDM_TABLE`): read once against brd-now on board version 2 (built and real songs).
     Not run.
+  - **T4, brd-search, declared 2026-12-01** ([plan section](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01);
+    ledger `phase_board_search`): a song-only search through stock dry guitars; a screen and a transfer check on 20
+    new built songs, then one read `brds-1` against brd-model (`BRDS_TABLE`). Not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

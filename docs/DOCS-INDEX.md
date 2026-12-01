@@ -61,6 +61,12 @@ was declared, what was measured, and the research behind it.
   songs and the kept real songs, with re-chosen excerpts and LOUDAR carriers, `loudar-moises` or `loudar-xlance`);
   `BRDM_TABLE` (`BRDM-void`, `-above`, `-split`, `-unknown`, `-below`) on the "all" and real rows together, the
   page-2 trigger on the rows and the D5 note with numbers. Not run.
+  **T4, brd-search** (declared 2026-12-01, its own section of the same plan; code `learn/board_search.py`, ledger
+  `phase_board_search`, then `_screen_draw`, `_screen_records`, `_screen_outcome`, `_transfer`, `_transfer_outcome`,
+  `_plan`, `phase_board_entry_brd-search`, `_read_brds-1`, `_read_brds-1_outcome`): a song-only search over every dry
+  setting through stock dry guitars, scored by `ts-embed` with a real-label band; a no-ears screen on 20 new built
+  songs (`BRDS_SCREEN_TABLE`, deciding on d = rho_own − rho_wrong), a transfer check (`BRDS_TRANSFER_TABLE`), then one
+  read `brds-1` against brd-model (`BRDS_TABLE`, with the score's hold). Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

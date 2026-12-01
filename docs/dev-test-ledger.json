@@ -15759,6 +15759,753 @@
     ],
     "score_beside": "by the score, built songs only (half B held; brd-model reads half A); beside, never deciding",
     "made": "2026-11-30: learn.board_page read --read model-1 and outcome, from a detached worktree at 5534198c; zero renders"
+   },
+   "phase_board_search": {
+    "declared": "2026-12-01, before anything runs: task T4 (brd-search) of the north star, from the planner's plan after an independent review (Opus, high: PASS WITH AMENDMENTS, ten binding, all applied); unit U0 (the pure core, the tables, the declaration); zero renders",
+    "plan": "docs/board-plan.md, section 'T4: brd-search on the board' (the git twin); the planner's plan (handover plans/brd-search-plan.md, sha256 109abb4c8b0e979c4372ffe8a9290de28786a3a060b89613d247ee0a4fcbaa3a, its independent review appended) passed an independent review (Opus, high), PASS WITH AMENDMENTS; amendments 1 to 10 are binding and override the plan's text where they differ",
+    "gate": {
+     "board_entry": "brd-search: a song-only search over every dry setting through stock dry guitars, scored by a note-invariant tone statistic (primary ts-embed) with a real-label band; one preset per live board song (12 open built, 3 spare built, 5 real); its screen, its transfer check and its read brds-1 against the current best, brd-model",
+     "product_change": "if brd-search is heard above brd-model (BRDS-above), generate's model path gains this search stage after the model's answer (dry; effects stay T5); the default question goes to the user with the home-ground note",
+     "cheapest": "this declaration is zero renders; then a no-ears screen (about 1,860 renders, 20 separations) and a transfer check (about 8,400) on 20 new built songs before any board render; the board run (about 21,500) only on BRDS-transfer-go",
+     "next": "BRDS_SCREEN_TABLE, then BRDS_TRANSFER_TABLE, then BRDS_TABLE decide; at chance or fooled, option 2 (a learned measure through the product's path) is next and reuses the stored renders",
+     "end_to_end": "song file to one preset, judged by ear against the song on the 12 open built songs, paired per song (brds-1); the real songs get a preset but no card in this read (a drift signal, named: 'real-path check to be planned')"
+    },
+    "amendments": {
+     "1": "the screen decides on d = rho_own - rho_wrong (rho_wrong: the mean over the other screen songs of the class of Spearman(this song's candidates against that song's stem, this song's J0); zero renders): a row reads the song when the 90% jackknife intervals of mean d and of plain rho both lie wholly above zero; pass and other use it, Holm runs on d over the five beside rows, inverted stays on plain rho, chance is 'no row reads the song' and reports rho and d for every row; the song-blind ranker (band-prior) beside",
+     "2": "a transfer check after BRDS-screen-pass or -other, on the 20 screen songs only: from the product's model path (answers, then the stock-DI pick), step 1 at budget 100 with the configuration that would carry the board run; the start and the 50- and 100-evaluation incumbents scored by J0 through the true DI on half B; BRDS_TRANSFER_TABLE (BRDS-transfer-fooled: the 90% interval of ln(J0 cp100 / J0 start) wholly above zero, no board run; BRDS-transfer-go otherwise); ledger phase_board_search_transfer holds the records' hash before the read",
+     "3": "the invariance contract: unchanged by a gain on the song (mix and stem together) and by a gain on any render (the stem is levelled by the mix's gain); the 1e-6 reproduction of a stored run stays the primary check; ts-hand reads the same model-level log-mel, each signal's own mean level removed",
+     "4": "the screen renders carriers through the same joined one-process path as the search; a real-render test (3 presets, one high-gain with gate and compressor on) holds each joined segment within the start tolerance of a separate fresh primed render, the silence stated; U0 declares each objective's start tolerance (START_TOLS, START_TOL_RULE); the copied step 2 takes it as a parameter (within)",
+     "5": "BRDS_TABLE gains the held key: 25 states ({held: True} hits only BRDS-held; every other cell matches held False); -above, -below and -split copy BRDM_TABLE's real-row tuples; the outcome's state carries held (brds_outcome); the guard covers all 25",
+     "6": "a song that refuses (both start forms change what sounds, a start-check miss, a feature failure) gets brd-model's sealed preset, flagged fallback 'start' in entry.json's fallbacks; it plays on one letter and leaves the read; the staging's own fallbacks recorded per song",
+     "7": "the band's exclusions name all 16 drawn built songs (12 open, 3 spare, 1 dropped): each truth label and its cluster on any amp, each song's units and DI files; the counts per cell printed after them",
+     "8": "the disk guard reads decimal GB (33.2 free at review time, above the 31-GB guard): renders are not blocked and freeing disk is optional; pytest's retention flags mandatory; the board run keeps per-song records only; the screen and the transfer check may keep u8 mels; df reported at the first-2 check; feature processes at 1 or 2 torch threads, at most one per render shard, on 8 cores; the feature time measured on the screen and the board run's time re-estimated before launch",
+     "9": "U5 extends learn/board_page.py and tests/test_board_page.py and keeps model-1's recompute test; the new-files convention's exceptions are learn/board.py (U0, U5), learn/board_page.py (U5), the ledger and the docs (U0)",
+     "10": "ts-embed-oof (C3r-all-k0 to k3, both seeds; only partly out of fold) is reported with d on the screen and printed in every BRDS cell's home-ground note and in the default question; if ts-embed reads the song and the oof row does not, the screen hand-back's first line says home ground carries the screen"
+    },
+    "calls_recorded": {
+     "orchestrator_technical": [
+      "the primary objective is ts-embed, the amp pick's feature, with the hand statistics beside",
+      "the stock pool takes library sections by the library's own tags where the user never heard the file",
+      "the score may hold a page back (never promote)",
+      "the 3 spares are not opened as board version 3 in this plan",
+      "the model-1 audit's three code corrections ride in U5",
+      "the fixed-2 stock DIs sit on files with units on route 3's fresh list: carriers only, as the product already uses them; no amp track is read"
+     ],
+     "user_questions_defaults": {
+      "disk": "optional cleanup, not a precondition (amendment 8)",
+      "real_songs_in_brds-1": "left off (the plan's recommendation; the default overnight)",
+      "on_BRDS-above": "the default question, with the home-ground note",
+      "on_BRDS-held": "hear the page anyway: the user's call"
+     }
+    },
+    "implementer_calls": {
+     "brds_table_in_board": "BRDS_TABLE, SEARCH, SEARCH_PAIR and SEARCH_BESTS are defined in learn/board.py beside READ_TABLES (which must hold the pair's table without an import cycle) and re-exported by learn/board_search.py, which guards it and codes the read",
+     "two_more_keys": "phase_board_search_screen_records (the screen's stored features and scores, hashed before its read: U3's read refuses without it) and phase_board_search_transfer_outcome (the transfer code after its audit), beside the plan's keys",
+     "twin": "the public twin is the T4 section of docs/board-plan.md (the brief), not a new docs/brd-search-plan.md (the plan's U0 file list)",
+     "carrier_distance": "the three z-scored descriptors (onset rate, median pitch, pitch spread) weigh equally, Euclidean, population sd over the class's pool; a pool row with a non-finite descriptor leaves the pool, a descriptor the stem lacks or with no spread leaves the distance, both reported",
+     "band": "in each control's unit space (knob_ceiling.Dim, log for frequencies); percentiles by linear interpolation; the band is median +- half-width; the half-width floored at 0.025; the weight reads 'a penalty of 1 (every control one half-width outside) costs the median IQR'",
+     "path_points": "between(): continuous dims move t of the way in unit space; switches, categorical dims and keys outside the searched space take the nearer end's value (the model's below t 0.5)",
+     "decided_worse": "the screen's conflict cell reads 'decided worse' by the house rule: the pick's interval wholly above zero and not inside +-0.05",
+     "holm_and_other": "Holm at one-sided 0.05 on the jackknife t's p of mean d above zero; the -other row is the Holm row reading the song with the largest mean d (ties: the Holm rows' order)",
+     "screen_states": "the screen's state is (void, inverted, carrier: primary, other or none, conflict): 24 states",
+     "d_rounded": "d is rounded to 12 places so float noise cannot lift a song-blind ranker above zero",
+     "start_tol_factor": "a non-bit-exact objective's start tolerance is the larger of 0.005 and twice the largest |ln(repeat / first)| on the screen's repeat renders",
+     "transfer_r": "row (c)'s r: Pearson over songs between (start value - cp100 value) and ln(J0 start / J0 cp100)",
+     "power_model": "the screen's power: objective of song s's candidates against stem t = lam_gen * y + u + e_t + [t = s] * lam_song * y (standard normals over 12 candidates), 4,000 draws, seed 20262103, a test holds the table",
+     "screen_songs_in_band": "label_exclusions also takes the screen's songs (counted by their own reasons); whether U2 passes them is left open (recommended: yes)"
+    },
+    "keys": {
+     "this": "phase_board_search",
+     "declared_for_later": [
+      "phase_board_search_screen_draw",
+      "phase_board_search_screen_records",
+      "phase_board_search_screen_outcome",
+      "phase_board_search_transfer",
+      "phase_board_search_transfer_outcome",
+      "phase_board_search_plan",
+      "phase_board_entry_brd-search",
+      "phase_board_read_brds-1",
+      "phase_board_read_brds-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-search",
+     "read": "brds-1",
+     "pair": [
+      "brd-search",
+      "brd-model"
+     ],
+     "bests": [
+      "brd-search",
+      "brd-model"
+     ],
+     "letters": 2,
+     "objectives": [
+      "ts-embed",
+      "ts-hand",
+      "ts-both"
+     ],
+     "oof": "ts-embed-oof",
+     "carrier_sets": {
+      "matched-4": 4,
+      "fixed-2": 2
+     },
+     "targets": [
+      "stem",
+      "guitar"
+     ],
+     "blind": "band-prior",
+     "folders": {
+      "search": "<board root>/search",
+      "screen": "<data root>/board-screen"
+     }
+    },
+    "seeds": {
+     "screen": 20262104,
+     "carriers": 20262105,
+     "power": 20262103
+    },
+    "objectives": {
+     "ts-embed": "primary: the shipped amp pick's statistic, unchanged (product_path.cmd_answers, cmd_pick): the adopted model's body features, their time mean and standard deviation, both seeds averaged, on inputs floored at -90 dB, on half A; the stem brought to the model's input level by the mix's gain (inference_gain_db of the mix, then step4_half), each render by its own gain; cosine distance, averaged over the carriers",
+     "ts-hand": "beside: a fixed vector on the same model-level log-mel as ts-embed (60 Hz to 8 kHz, active frames only): the broad spectral envelope (band means, each signal's own mean level removed, first 13 cosine-transform terms); dynamics (10th to 90th percentile spread of frame level in the low, middle and high thirds, and the 95th-less-50th spread overall); clutter (spectral flatness of 1 to 6 kHz, median and 90th percentile); decay (median fall in dB a second after level peaks). Averaged over the carriers, then a weighted Euclidean distance; each weight the feature's share of variance from the preset rather than the carrier, fitted once on A2's stored stock-DI mels (board units left out), else on the screen's label candidates before any truth is read",
+     "ts-both": "beside: ts-embed and ts-hand, each divided by its median spread over a song's candidates, then summed",
+     "ts-embed-oof": "beside, never deciding: ts-embed with the fold models (C3r-all-k0, C3r-all-k1, C3r-all-k2, C3r-all-k3) in place of the adopted model; C3r-all-k0 to k3 each held their own fold's units out of training, both seeds averaged; their initialisation saw every DI in pretraining, so they are only partly out of fold"
+    },
+    "invariance": "every objective is unchanged by a gain on the song (mix and stem together) and by a gain on any render (amendment 3: the stem is levelled by the mix's gain, so a gain on the stem alone may change ts-embed); a non-finite render scores the worst value (inf); the primary check is ts-embed reproducing a stored non-board model-path run's three amp distances to 1e-6",
+    "oof_models": [
+     "C3r-all-k0",
+     "C3r-all-k1",
+     "C3r-all-k2",
+     "C3r-all-k3"
+    ],
+    "carriers": {
+     "source": "the clean-DI library's trusted 10-s sections (its manifest; prior_probe's hours selection, 320 sections counted 2026-11-28)",
+     "filters": [
+      "gain class clean or crunch by the library's own tag",
+      "no file a user DI check marked heavy or dropped",
+      "no DI file with a unit on a sealed list (V-real, the reserve, NS, route 3's fresh draw, sitting 2)",
+      "no DI file, session or player of any board song (drawn, spare or dropped) or screen song: printed, expected zero",
+      "Silent Waves and Drowning out"
+     ],
+     "hash": "the list written once with its sha256, into phase_board_search_screen_draw",
+     "matched": "per song the 4 sections on 4 different DI files nearest the stem by the z-scored onset rate, median pitch and pitch spread (one autocorrelation estimator on the stem and on every section); ties by CARRIER_SEED's order (20262105); the stem alone decides",
+     "fixed": "the shipped pick's two stock DIs for the class (a1/plan.json), as shipped; used as carriers only",
+     "descriptors": [
+      "onset_rate",
+      "pitch_median",
+      "pitch_spread"
+     ],
+     "pool_min": {
+      "sections": 12,
+      "files": 4
+     }
+    },
+    "band": {
+     "source": "every stored search label (C2 and C2r) of the song's class on the searched amp",
+     "out": [
+      "each drawn built song's truth label and every label of that label's cluster (its DI file) on any amp: all 16 drawn (12 open, 3 spare, 1 dropped; amendment 7)",
+      "every label of a drawn song's own unit or DI file",
+      "labels of units on a sealed list; Silent Waves and Drowning"
+     ],
+     "band": "per searched continuous control, in its unit space: the labels' median and the half-width of their 5th to 95th percentile (linear interpolation); under 20 labels the smallest-to-largest range, said so; the half-width floored at 0.025",
+     "penalty": "free inside the band; outside it the squared excess in half-widths, averaged over the controls",
+     "weight": "one number set on the screen and frozen: a penalty of 1 (every control one half-width outside) costs the median, over screen songs, of the interquartile spread of the objective across the seven label candidates",
+     "use": "a soft pull only; never a menu: no whole label is ever a candidate in the board run",
+     "counts": "printed per class and amp after the exclusions",
+     "pct": [
+      0.05,
+      0.95
+     ],
+     "min_labels": 20,
+     "min_half": 0.025,
+     "exclusion_reasons": [
+      "a label of Silent Waves or Drowning",
+      "a label of a unit on a sealed list",
+      "a drawn song's truth label or its cluster",
+      "a label of a drawn song's unit or DI file",
+      "a screen song's truth label or its cluster",
+      "a label of a screen song's unit or DI file"
+     ],
+     "drawn": 16
+    },
+    "search": {
+     "staging": "C2's, as scratch_search.run_part runs it: step 1 (the pinned step1_search and step1_choice over full_controls.c1a_space), then a copy of C1b's rooms stage and mics-and-EQ stage, the final rendered fresh, C2's peak guard; the evaluator injected; a test proves the copy equals run_part's record (step1, step2, final_fresh, fallback, answer, renders) with one carrier and the J0 judge on a stub renderer",
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48,
+     "value": "the objective (stem against the carriers' renders) plus the band's weight times its penalty",
+     "start": "brd-model's sealed preset for the song (equal by hash before the song is searched); the raw form when c1a_start would change what sounds",
+     "amp": "brd-model's (the stock-DI pick); one amp (F73)",
+     "carriers": "matched-4, joined with silence in one render process, each keeping its lead-in (amendment 4: the screen renders the same joined path; the silence length is stated in phase_board_search_plan)",
+     "output_gain": "held during the search (the objective is level-free); then the shipped loudness step on the class's two stock DIs (4 renders)",
+     "effects": "dry only: time effects stay off",
+     "inputs": "entry_inputs and brd-model's sealed run folder for the song only; never truth/, a carrier of the board, or a board score (a test runs the path with truth_dir, song_parts and the carrier readers patched to raise)",
+     "evals": 264,
+     "checkpoints": [
+      50,
+      100
+     ],
+     "start_tols": {
+      "ts-embed": 0.005,
+      "ts-hand": 0.005,
+      "ts-both": 0.005
+     },
+     "start_tol_rule": "each objective's start tolerance, for step 1's start check and step 2's within: START_TOL (0.005 in ln) if the screen's repeat renders are bit-exact on that objective; else the larger of START_TOL and twice the largest |ln(repeat / first)| over the screen's repeat renders of that objective, written into phase_board_search_plan before the board run (implementer call: the factor 2)",
+     "fallback": "start",
+     "fallback_reasons": [
+      "both start forms change what sounds",
+      "the start check missed",
+      "the feature process failed"
+     ],
+     "fallback_rule": "a song that refuses (FALLBACK_REASONS) gets brd-model's sealed preset, flagged fallback 'start' in entry.json's fallbacks; its two clips are identical, so it plays on one letter and leaves the read (same_letter); the report counts it (amendment 6)",
+     "staging_fields": [
+      "step1",
+      "step2",
+      "final_fresh",
+      "fallback",
+      "answer",
+      "renders",
+      "checkpoints"
+     ]
+    },
+    "screen": {
+     "draw": {
+      "root": "its own board root (board-screen under the data root): no board file is read or written",
+      "pool": "the eligible units (the board's draw filters) whose DI file is on no drawn board song: 50 counted 2026-12-01 (30 clean, 20 crunch; 42 DI files); one song a DI file, 10 clean and 10 crunch, the true presets' amps as even as the pool allows; GOAT player 2's files taken first",
+      "truth": "a stored label of another DI file and another player, never a board truth label nor one of a truth label's cluster",
+      "backings": "the board's 3 lender sessions",
+      "not_used": "the board's 3 spares (still promotable); the 47 from-scratch parts; sealed sets",
+      "shortfall": "the crunch side may not fill 10 distinct DI files: the shortfall goes to the orchestrator",
+      "candidates": "per song, on the truth's amp: the truth; Cen; the model's own answer on that amp; the points a third and two thirds of the way from the model's answer to the truth (between); seven leak-free labels of other units, same amp and class (drawn with SCREEN_SEED)",
+      "renders": "each candidate through the song's true DI (the true J0, the board's score) and through matched-4 and fixed-2 by the joined one-process path; the mix separated once by X-LANCE"
+     },
+     "songs": {
+      "clean": 10,
+      "crunch": 10
+     },
+     "min_built": 18,
+     "candidates": [
+      "truth",
+      "cen",
+      "model",
+      "path-1/3",
+      "path-2/3",
+      "label-1",
+      "label-2",
+      "label-3",
+      "label-4",
+      "label-5",
+      "label-6",
+      "label-7"
+     ],
+     "path_points": {
+      "path-1/3": 0.3333333333333333,
+      "path-2/3": 0.6666666666666666
+     },
+     "statistic": "per song Spearman over the 12 candidates between the objective and the true J0 (rho_own); rho_wrong the mean over the other screen songs of its class of Spearman(this song's candidates against that song's stem, this song's J0); d = rho_own - rho_wrong; per row the mean over songs with its 90% delete-one-song jackknife t interval; a row reads the song when both d's and rho's intervals lie wholly above zero (amendment 1)",
+     "rows": {
+      "primary": "ts-embed|matched-4|stem",
+      "holm": [
+       "ts-hand|matched-4|stem",
+       "ts-both|matched-4|stem",
+       "ts-embed|fixed-2|stem",
+       "ts-hand|fixed-2|stem",
+       "ts-both|fixed-2|stem"
+      ],
+      "oof": "ts-embed-oof|matched-4|stem",
+      "blind": "band-prior",
+      "guitar": [
+       "ts-embed|matched-4|guitar",
+       "ts-hand|matched-4|guitar",
+       "ts-both|matched-4|guitar",
+       "ts-embed|fixed-2|guitar",
+       "ts-hand|fixed-2|guitar",
+       "ts-both|fixed-2|guitar"
+      ]
+     },
+     "holm": {
+      "on": "d",
+      "alpha_one_sided": 0.05,
+      "rows": 5
+     },
+     "pick": "the objective's best candidate among the eleven that are not the truth, as ln(its true J0 / the model answer's), the same interval; decided worse when wholly above zero and not inside +-0.05",
+     "other_choice": "the Holm row reading the song with the largest mean d (ties: the Holm rows' order)",
+     "beside": [
+      "the truth's rank by the objective (chance 6.5 of 12)",
+      "the three path points alone",
+      "the ranking with the band's penalty added",
+      "ts-embed-oof with d (amendment 10)",
+      "the song-blind ranker (band-prior) with its rho (amendment 1)",
+      "the same objective against the true guitar",
+      "1 to 4 carriers",
+      "clean and crunch",
+      "halves A and B",
+      "by lender session and by player (2 and 3 clusters: printed, too few to decide)",
+      "the start-direction concordance"
+     ],
+     "oof_first_line": "if ts-embed reads the song and ts-embed-oof does not, the screen hand-back says so in its first line: home ground carries the screen",
+     "table": {
+      "order": [
+       "BRDS-screen-void",
+       "BRDS-screen-inverted",
+       "BRDS-screen-conflict",
+       "BRDS-screen-pass",
+       "BRDS-screen-other",
+       "BRDS-screen-chance"
+      ],
+      "cells": {
+       "BRDS-screen-void": {
+        "match": {
+         "void": true
+        },
+        "when": "a control fails: a truth re-rendered through its true DI scores over 1% of Cen's distance, or under 18 songs build",
+        "then": "fix and rerun the screen; nothing is read",
+        "proceeds": false
+       },
+       "BRDS-screen-inverted": {
+        "match": {
+         "void": false,
+         "inverted": true
+        },
+        "when": "the primary row's plain rho interval lies wholly below zero",
+        "then": "stop; audit the code. Nothing proceeds",
+        "proceeds": false
+       },
+       "BRDS-screen-conflict": {
+        "match": {
+         "void": false,
+         "inverted": false,
+         "carrier": [
+          "primary",
+          "other"
+         ],
+         "conflict": true
+        },
+        "when": "the row that would carry the board run reads the song, but its pick reads decided worse than the model's answer by the score",
+        "then": "stop, to the orchestrator: the ranking is carried by outliers",
+        "proceeds": false
+       },
+       "BRDS-screen-pass": {
+        "match": {
+         "void": false,
+         "inverted": false,
+         "carrier": "primary",
+         "conflict": false
+        },
+        "when": "the primary row (ts-embed, matched-4, the X-LANCE stem) reads the song: the 90% interval of mean d (rho_own less rho_wrong) and that of plain rho both lie wholly above zero",
+        "then": "the transfer check with that configuration (BRDS_TRANSFER_TABLE); on BRDS-transfer-go the board run",
+        "proceeds": true
+       },
+       "BRDS-screen-other": {
+        "match": {
+         "void": false,
+         "inverted": false,
+         "carrier": "other",
+         "conflict": false
+        },
+        "when": "the primary row does not read the song, and a beside row does after Holm's correction on d over the five beside rows (its plain rho interval also wholly above zero)",
+        "then": "the transfer check with the best such row (the largest mean d), flagged as chosen on the screen; on BRDS-transfer-go the board run",
+        "proceeds": true
+       },
+       "BRDS-screen-chance": {
+        "match": {
+         "void": false,
+         "inverted": false,
+         "carrier": null
+        },
+        "when": "no row reads the song",
+        "then": "no board run. Every row's plain rho and d with their intervals are reported: 'not shown to read the song at this size'. Option 2 is next and reads its learned measure on these stored renders at zero renders; if a clean-guitar row reads the song where the stem does not, the stem is named as the limit instead",
+        "proceeds": false
+       }
+      },
+      "guard": "screen_table_problems over the 24 (void, inverted, carrier, conflict) states: each hits exactly one cell, every cell reached, codes unique; tested to fail on a removed cell or a doubled code"
+     },
+     "power": {
+      "model": "objective of song s's candidates against stem t = lam_gen * y + u + e_t + [t = s] * lam_song * y; y, u, e_t standard normal over 12 candidates; classes split evenly; the plain t interval (one value a song)",
+      "draws": 4000,
+      "seed": 20262103,
+      "edge_20": 0.117,
+      "figures": [
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.0,
+        "songs": 18,
+        "latent_own": 0.0,
+        "latent_wrong": 0.0,
+        "rho_above": 0.05,
+        "reads_song": 0.017
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.0,
+        "songs": 20,
+        "latent_own": 0.0,
+        "latent_wrong": 0.0,
+        "rho_above": 0.057,
+        "reads_song": 0.021
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.1,
+        "songs": 18,
+        "latent_own": 0.071,
+        "latent_wrong": 0.0,
+        "rho_above": 0.21,
+        "reads_song": 0.143
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.1,
+        "songs": 20,
+        "latent_own": 0.071,
+        "latent_wrong": 0.0,
+        "rho_above": 0.226,
+        "reads_song": 0.161
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.2,
+        "songs": 18,
+        "latent_own": 0.14,
+        "latent_wrong": 0.0,
+        "rho_above": 0.511,
+        "reads_song": 0.458
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.2,
+        "songs": 20,
+        "latent_own": 0.14,
+        "latent_wrong": 0.0,
+        "rho_above": 0.565,
+        "reads_song": 0.511
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.3,
+        "songs": 18,
+        "latent_own": 0.208,
+        "latent_wrong": 0.0,
+        "rho_above": 0.811,
+        "reads_song": 0.794
+       },
+       {
+        "lam_gen": 0.0,
+        "lam_song": 0.3,
+        "songs": 20,
+        "latent_own": 0.208,
+        "latent_wrong": 0.0,
+        "rho_above": 0.849,
+        "reads_song": 0.838
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.0,
+        "songs": 18,
+        "latent_own": 0.333,
+        "latent_wrong": 0.333,
+        "rho_above": 0.993,
+        "reads_song": 0.056
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.0,
+        "songs": 20,
+        "latent_own": 0.333,
+        "latent_wrong": 0.333,
+        "rho_above": 0.997,
+        "reads_song": 0.059
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.1,
+        "songs": 18,
+        "latent_own": 0.391,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.283
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.1,
+        "songs": 20,
+        "latent_own": 0.391,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.295
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.2,
+        "songs": 18,
+        "latent_own": 0.444,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.635
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.2,
+        "songs": 20,
+        "latent_own": 0.444,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.699
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.3,
+        "songs": 18,
+        "latent_own": 0.492,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.902
+       },
+       {
+        "lam_gen": 0.5,
+        "lam_song": 0.3,
+        "songs": 20,
+        "latent_own": 0.492,
+        "latent_wrong": 0.333,
+        "rho_above": 1.0,
+        "reads_song": 0.93
+       }
+      ]
+     },
+     "does_not_show": "that a search guided by the objective transfers: the transfer check asks that"
+    },
+    "transfer": {
+     "when": "only after BRDS-screen-pass or -other, on the 20 screen songs, never on a board song",
+     "start": "the product's model path as the board run uses it: the answers, then the stock-DI pick (product_path's render and pick, 6 renders a song)",
+     "search": "step 1 only, through the new module, from that start, the configuration that would carry the board run (the objective, the carriers, the band with its frozen weight)",
+     "budget": 100,
+     "checkpoints": [
+      50,
+      100
+     ],
+     "score": "the start and both incumbents through the true DI by the board's score path (judge_truth, root the screen root), J0 on half B, whose notes the stem's half A never showed",
+     "renders": "about 20 x 410 + 120 + 60: about 8,400 (about 1.3 hours at 6,407 an hour); the feature time measured on the screen",
+     "deciding": "the 90% jackknife interval of ln(J0 of the 100-evaluation incumbent / J0 of the start) over songs",
+     "beside": [
+      "the 50-evaluation incumbent",
+      "clean and crunch apart",
+      "row (c)'s r: the per-song Pearson correlation between the fall in search value (start less incumbent) and the fall in J0 (ln start over incumbent)"
+     ],
+     "ledger": "the records' sha256 into phase_board_search_transfer before the read; the code into phase_board_search_transfer_outcome after the audit",
+     "table": {
+      "order": [
+       "BRDS-transfer-fooled",
+       "BRDS-transfer-go"
+      ],
+      "cells": {
+       "BRDS-transfer-fooled": {
+        "match": {
+         "fooled": true
+        },
+        "when": "the 90% jackknife interval of ln(J0 of the 100-evaluation incumbent / J0 of the start), half B, lies wholly above zero",
+        "then": "no board run; the objective is dropped with its effect size; option 2 is next and reuses these records",
+        "proceeds": false
+       },
+       "BRDS-transfer-go": {
+        "match": {
+         "fooled": false
+        },
+        "when": "any other result",
+        "then": "the board run goes ahead, reported with the effect size, both checkpoints, clean and crunch apart, and row (c)'s r",
+        "proceeds": true
+       }
+      },
+      "guard": "transfer_table_problems over the 2 states"
+     }
+    },
+    "read": {
+     "page": "brds-1: the 12 open built songs as first hearings and 2 repeats (one clean, one crunch), 2 letters, blind; the board's declared read unchanged; brd-search over brd-model; no real card (the real row reads 'no real songs')",
+     "deciding_row": "all (on this page, the built songs)",
+     "real": "real songs are searched and sealed, but get no card on this read; BRDS-above records 'real-path check to be planned'",
+     "beside": [
+      "clean and crunch",
+      "by lender session",
+      "the repeats",
+      "the device",
+      "the score on the built songs (ln J0 brd-search over brd-model, halves apart; half A is the half the search matched)",
+      "how far each preset moved from its start and its share outside the band",
+      "the amp against the truth's (built songs split by 'picked amp is the truth's')",
+      "the 50- and 100-evaluation incumbents by the score",
+      "the fallback songs (same letter, out of the read)"
+     ],
+     "power": "on 12 songs a true 0.80 share reads heard above about 0.79 to 0.85 of the time, 0.75 about 0.65 to 0.69",
+     "hold": {
+      "half": "B",
+      "mean": 0.1,
+      "rule": "by the score, before the page: on the 12 open built songs, ln(J0 of brd-search / J0 of brd-model) on half B; if its 90% jackknife interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built by default (BRDS-held unless the user asks to hear it). The score never promotes an entry; here it only spares a sitting"
+     },
+     "home_ground": "brd-search starts from brd-model's preset, ts-embed is the model's own feature, the band's labels are the population the built truths were drawn from, and the screen's songs share the board's players and lender backings: a built-song win says the search adds to the model at home. It says nothing yet about real records",
+     "table": {
+      "order": [
+       "BRDS-held",
+       "BRDS-void",
+       "BRDS-above",
+       "BRDS-split",
+       "BRDS-unknown",
+       "BRDS-below"
+      ],
+      "cells": {
+       "BRDS-held": {
+        "match": {
+         "held": true
+        },
+        "when": "the score holds the page (brd-search decided worse on the held half B: the 90% interval of ln(J0 brd-search / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+        "then": "the effect size by the score; option 2 (a learned measure through the product's path) next. Not an ear result",
+        "best": "brd-model"
+       },
+       "BRDS-void": {
+        "match": {
+         "held": false,
+         "read": false
+        },
+        "when": "the page has under 85% of its first hearings answered",
+        "then": "the page is not read; finish it",
+        "best": "brd-model"
+       },
+       "BRDS-above": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "heard above",
+         "real": [
+          "heard above",
+          "not known by ear",
+          "no real songs"
+         ]
+        },
+        "when": "brd-search heard above brd-model (the all row), the real row not heard below",
+        "then": "brd-search becomes the current best; the default question goes to the user with the home-ground note (ts-embed-oof's row printed); 'real-path check to be planned' is recorded; T5 (brd-fx) builds on brd-search",
+        "best": "brd-search"
+       },
+       "BRDS-split": {
+        "match": [
+         {
+          "held": false,
+          "read": true,
+          "reading": "heard above",
+          "real": "heard below"
+         },
+         {
+          "held": false,
+          "read": true,
+          "reading": "heard below",
+          "real": "heard above"
+         }
+        ],
+        "when": "the all row and the real row are heard in opposite directions (unreachable on brds-1, which has no real card)",
+        "then": "brd-model stays the current best; to the user with both rows",
+        "best": "brd-model"
+       },
+       "BRDS-unknown": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "not known by ear"
+        },
+        "when": "brd-search over brd-model not known by ear (the all row)",
+        "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; option 2 next. Never 'failed'",
+        "best": "brd-model"
+       },
+       "BRDS-below": {
+        "match": {
+         "held": false,
+         "read": true,
+         "reading": "heard below",
+         "real": [
+          "heard below",
+          "not known by ear",
+          "no real songs"
+         ]
+        },
+        "when": "brd-search heard below brd-model (the all row), the real row not heard above",
+        "then": "this objective is dropped with its effect size; where the score said closer, the clips and the score are audited first; options 2 and 3 next",
+        "best": "brd-model"
+       }
+      },
+      "bests": [
+       "brd-search",
+       "brd-model"
+      ],
+      "guard": "brds_table_problems over 25 states ({held: True}, and the 24 (page read?, the all row's reading, the real row's reading or 'no real songs') states with held False): each hits exactly one cell, every cell reached, codes unique, every current best brd-search or brd-model; tested to fail on a removed cell or a doubled code"
+     }
+    },
+    "machine": {
+     "disk_guard_gb": 31.0,
+     "disk_units": "decimal GB: pretrain_set.free_gb is bytes / 1e9",
+     "free_at_review_gb": 33.2,
+     "blocked": false,
+     "pytest": "-o tmp_path_retention_count=1 -o tmp_path_retention_policy=failed (mandatory)",
+     "records": {
+      "board_run": "per-song records only: no per-evaluation audio or mel",
+      "screen_and_transfer": "u8 mels may be kept (well under 1 GB)"
+     },
+     "df_reported": "at the first-2 check",
+     "cores": 8,
+     "feature_threads": 2,
+     "feature_processes": "at most one per render shard, torch at 1 or 2 threads",
+     "render_processes": 3,
+     "separations": "never beside renders; one MPS job at a time",
+     "feature_time": "measured on the screen's roughly 1,820 feature calls; the board run's time re-estimated from it before launch"
+    },
+    "counts": {
+     "screen": {
+      "songs": 20,
+      "classes": {
+       "clean": 10,
+       "crunch": 10
+      },
+      "renders": 1860,
+      "renders_split": {
+       "truth_builds": 40,
+       "true_di": 260,
+       "matched_4": 1040,
+       "fixed_2": 520
+      },
+      "separations": 20,
+      "rate": "about 18 minutes at the measured 6,407 renders an hour"
+     },
+     "transfer": {
+      "songs": 20,
+      "renders": 8400,
+      "rate": "about 1.3 hours at 6,407 an hour"
+     },
+     "board_run": {
+      "songs": 20,
+      "built_open": 12,
+      "built_spare": 3,
+      "real": 5,
+      "renders_per_song": 1076,
+      "renders": 21500,
+      "rate": "about 3.4 hours at the measured rate; the feature time measured on the screen first"
+     },
+     "board_clips": 30,
+     "page": {
+      "cards": 14,
+      "first_hearings": 12,
+      "repeats": 2
+     },
+     "total_renders": {
+      "on_go": 31790,
+      "on_screen_stop": 1860
+     },
+     "training_downloads_agent_credits": 0
+    },
+    "schemas": {
+     "pool": "board-search-pool-1",
+     "band": "board-search-band-1",
+     "weights": "board-search-weights-1",
+     "screen_draw": "board-screen-draw-1",
+     "screen_read": "board-screen-read-1",
+     "transfer": "board-search-transfer-1",
+     "plan": "board-search-plan-1",
+     "run": "board-search-run-1"
+    }
    }
   }
  ],
