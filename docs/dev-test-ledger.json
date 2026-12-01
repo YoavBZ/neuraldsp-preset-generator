@@ -18185,6 +18185,135 @@
     "page_sha256": "d13e64c52e077247f20d7364cb252f600079225e3f15e402dbb0bccf758504d4",
     "made": "2026-12-01: learn.board_rebuild2_run page, from the detached run tree at 5f77afe8, after phase_board_rebuild_page2_entry and the hold (no hold: by the score -0.231 [-0.452, -0.010] on the 23 songs, -0.295 [-0.577, -0.013] on the 18 deciding); before publishing",
     "answers_doc": "answers/fc9cb0ea5b11"
+   },
+   "phase_board_read_brdr-2_outcome": {
+    "code": "BRDR-unknown",
+    "read_sha256": "cbe12f7545e7cf46fd282ecdf15e62368bc67d11362e9b80fa72f3ba13d6383a",
+    "best_after": "brd-model",
+    "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; the DI branch is parked; option 2 next. Never 'failed'",
+    "state": {
+     "held": false,
+     "read": true,
+     "reading": "not known by ear",
+     "real": "no real songs"
+    },
+    "answered": 23,
+    "first_hearings": 23,
+    "min_read": 20,
+    "cant_judge_first_hearings": 0,
+    "unanswered": 0,
+    "deciding_row": {
+     "cards": 18,
+     "above": 11,
+     "ties": 2,
+     "below": 5,
+     "untied": 16,
+     "share": 0.6666666666666666,
+     "lo90": 0.4805768717699397,
+     "hi90": 0.8527564615633936,
+     "reading": "not known by ear",
+     "sign_p_above": 0.1050567626953125,
+     "closeness_gap": 0.4444444444444444,
+     "closeness_lo90": -0.12213224968160008,
+     "closeness_hi90": 1.0110211385704888,
+     "j0_mean": -0.2953850866776133,
+     "j0_lo90": -0.5774504993429599,
+     "j0_hi90": -0.013319674012266747,
+     "j0_first_closer": 11,
+     "j0_agrees_untied": 12
+    },
+    "clean": {
+     "cards": 10,
+     "above": 8,
+     "ties": 1,
+     "below": 1,
+     "share": 0.85,
+     "lo90": 0.6543845545464266,
+     "hi90": 1.0456154454535733,
+     "reading": "heard above"
+    },
+    "crunch": {
+     "cards": 8,
+     "above": 3,
+     "ties": 1,
+     "below": 4,
+     "share": 0.4375,
+     "lo90": 0.10551263420258422,
+     "hi90": 0.7694873657974157,
+     "reading": "not known by ear"
+    },
+    "pooled_brdr1_brdr2_95": {
+     "cards": 29,
+     "above": 18,
+     "ties": 3,
+     "below": 8,
+     "share": 0.6724137931034483,
+     "lo95": 0.5017616222678407,
+     "hi95": 0.8430659639390559,
+     "reading": "heard above"
+    },
+    "clustered": {
+     "lender session": {
+      "cards": 18,
+      "above": 11,
+      "ties": 2,
+      "below": 5,
+      "share": 0.6666666666666666,
+      "lo90": 0.16827689658793382,
+      "hi90": 1.1650564367453995,
+      "reading": "not known by ear"
+     },
+     "truth source": {
+      "cards": 18,
+      "above": 11,
+      "ties": 2,
+      "below": 5,
+      "share": 0.6666666666666666,
+      "lo90": 0.4975766317165193,
+      "hi90": 0.8357567016168139,
+      "reading": "not known by ear"
+     }
+    },
+    "fallbacks_one_letter": 5,
+    "device": "earbuds",
+    "repeats": [
+     {
+      "card": 16,
+      "of": 6,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     },
+     {
+      "card": 25,
+      "of": 5,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     }
+    ],
+    "audit": {
+     "file": "handover 2026-12-01 brdr-2-audit.md (independent, Opus 5.5, 2026-12-02)",
+     "sha256": "3bf82de3bbdb7e8ddb7ce15458003f7bc57d81a92f737001e2321b2dfe7673e9",
+     "verdict": "CONFIRMED WITH CORRECTIONS; the cell stays BRDR-unknown"
+    },
+    "corrections": [
+     "1. Class is confounded with the backing session: the pooled deciding songs fall on three sessions; all 15 clean songs on two of them and 13 of the 14 crunch songs on the third. By session the pooled rows read 7/1/0 (the all-clean session), 6/0/2 (the mostly-clean session) and 5/2/6 (the crunch session); clustered by session the pooled clean row has 2 clusters and cannot be read; the pooled all row reads 95% [-0.03, 1.37]",
+     "2. Letters unbalanced within class on page 2: brd-rebuild on letter A on 8 of 10 clean cards and 2 of 8 crunch cards (Fisher p 0.054); untied choices to A 11 of 16 (p 0.21), 16 of 26 over both pages (p 0.33). A caveat, not grounds to void: both repeats swapped letters and held, the pooled clean cards with brd-rebuild on B read 3/1/1, and the score agrees independently on page 2's clean songs",
+     "3. 'Ear and score both put the gain on clean' holds on page 2 only: page 1's 5 deciding clean songs read +0.048 by the score (not readable); pooled clean by the score is -0.424 [-0.812, -0.036] at 95%",
+     "4. The pooled row's 'heard above, by 0.002' with its multiplicity: page 2 ran because page 1 leaned; under a null share of 0.5 the pooled 95% row's false 'above' given page 1's lean is 5.8% (nominal 2.5%), and either page at 90% 10.3%; at 97.5% it reads [0.475, 0.870], sign p 0.038; it holds clustered by truth source ([0.522, 0.823], 23 clusters) but not by session: at the edge and not robust",
+     "5. Two of page 2's eight group rows read 'heard above' at 90% (clean, and 'picked amp is not the truth's' [0.503, 0.951]); at about 5% each under the null the amp row is the kind of hit eight rows produce, and is not a finding"
+    ],
+    "pooled_by_class_95": {
+     "clean": "12/1/2, 0.833 [0.633, 1.034]; 99% [0.555, 1.111]; sign p 0.0065; closeness gap +1.000 [+0.306, +1.694]; score -0.424 [-0.812, -0.036]",
+     "crunch": "6/2/6, 0.500 [0.223, 0.777]; score +0.064 [-0.161, +0.289]"
+    },
+    "decision": "-> confirmatory page 3 on fresh clean songs (audit option c); decided by the orchestrator under the user's delegation of 2026-12-01",
+    "sealed": "2026-12-02, after the independent audit; zero renders"
    }
   }
  ],
