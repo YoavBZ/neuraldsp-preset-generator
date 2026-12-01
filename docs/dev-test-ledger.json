@@ -16970,6 +16970,45 @@
      "shards": 3
     },
     "feature_time_s_per_item": 0.0137
+   },
+   "phase_board_search_transfer_outcome": {
+    "sealed": "2026-12-01, after the independent transfer audit (CONFIRMED WITH CORRECTIONS; the cell unchanged); zero renders",
+    "code": "BRDS-transfer-go",
+    "read_sha256": "1cf995a569d4262dee67bf957cff0143afc3e4b397e59ef722a9d76be007d196",
+    "audit_sha256": "b463e4214873961b1e3e785ff52f9a2c2c0ed4445389feef1fd6811d7d0791dc",
+    "audit": "handover 2026-12-01 brd-search-transfer-audit.md (independent, Opus 5.5)",
+    "records_sha256": "23e62106ccea4d7cacb4f3a793a13a7b9bf85fd42e5f5b3f543cb2e09044c8de",
+    "by_the_score": {
+     "cp100": [
+      0.138,
+      -0.064,
+      0.34
+     ],
+     "cp50": [
+      0.08,
+      -0.115,
+      0.275
+     ],
+     "clean_cp100": [
+      0.037,
+      -0.289,
+      0.363
+     ],
+     "crunch_cp100": [
+      0.289,
+      0.109,
+      0.47
+     ],
+     "unit": "ln(J0 of the incumbent / J0 of the start), half B, 20 songs, mean [90% jackknife]",
+     "r_value_j0": 0.275
+    },
+    "corrections": [
+     "1. 8 songs improved and 12 got worse (not 9 and 11)",
+     "2. row (c)'s r +0.28 rests on one song; its Spearman is -0.08",
+     "3. about 8,600 carrier segments; the start step is 12 renders a song",
+     "4. the transfer records do not carry the code commit; the tie to f4e2e0dc is via the ledger, the PIDs file and the clean frozen tree"
+    ],
+    "note": "Board run not launched on 2026-12-01: the effect is adverse by the score (cp100 +0.138, crunch +0.289 decided worse); the next route is chosen by a delegated decision agent under the user's instruction of 2026-12-01."
    }
   }
  ],
