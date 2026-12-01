@@ -334,6 +334,42 @@ def test_band_cells_cover_every_class_and_amp():
     assert BC.band_of_song({"cells": cells}, "clean", "pr12") is cells["clean|pr12"]
 
 
+def test_cmd_band_writes_band_json_at_its_path(tmp_path, monkeypatch):
+    """Regression (2026-12-01, found running the screen): cmd_band's out-band list shadowed band.json's path, so
+    save_once got a list. Every input is made up and patched; band.json must be written once at band_path."""
+    import argparse
+    import json
+    import sys
+    import types
+
+    lab = {("made-up/u1@1#x", "pr12"): {"select": 1, "settings": {}}}
+    CELL = {"labels": 1, "rule": "range", "controls": {}, "missing": []}
+    rows = [{"unit": "made-up/u1@1#x", "amp": "pr12", "cls": "clean", "cluster": "made-up/u1", "band": "Made-Up",
+             "key": "made-up-key-1", "settings": {}}]
+    monkeypatch.setattr(BC, "require_declared", lambda: {})
+    monkeypatch.setattr(BC, "board_songs", lambda d=None: ([], None, "0" * 64))
+    monkeypatch.setattr(BC, "screen_songs", lambda d=None: ([], "1" * 64))
+    monkeypatch.setattr(BC, "c3r_units", lambda: ({"sha256": "2" * 64}, {}))
+    monkeypatch.setattr(BC, "with_status", lambda u, lists, scope: u)
+    monkeypatch.setattr(BC, "sealed_lists", lambda: {})
+    monkeypatch.setattr(BC, "scope_verdicts", lambda: ({}, [], {}))
+    monkeypatch.setattr(BC, "band_label_rows", lambda lab_, units: (rows, {}))
+    monkeypatch.setattr(S, "label_exclusions", lambda r, drawn, sealed, screen: (r, {}))
+    monkeypatch.setattr(BC, "band_leaks", lambda kept, drawn, screen: [])
+    monkeypatch.setattr(BC, "band_specs", lambda amp: [])
+    monkeypatch.setattr(BC, "band_cells", lambda kept, specs: {"clean|pr12": CELL})
+    monkeypatch.setattr(BC, "band_path", lambda d=None: tmp_path / "band.json")
+    monkeypatch.setitem(sys.modules, "learn.ladder_ear", types.SimpleNamespace(labels=lambda st: lab))
+    import learn
+
+    monkeypatch.setattr(learn, "ladder_ear", sys.modules["learn.ladder_ear"], raising=False)
+    BC.cmd_band(argparse.Namespace(data_dir=str(tmp_path)))
+    doc = json.loads((tmp_path / "band.json").read_text())
+    assert doc["kept"] == 1 and doc["cells"] == {"clean|pr12": CELL}
+    with pytest.raises(SystemExit):
+        BC.cmd_band(argparse.Namespace(data_dir=str(tmp_path)))     # written once
+
+
 def test_the_screens_draw_is_required_and_files_are_written_once(tmp_path):
     with pytest.raises(SystemExit, match="board_screen draw"):
         BC.screen_songs(tmp_path)
