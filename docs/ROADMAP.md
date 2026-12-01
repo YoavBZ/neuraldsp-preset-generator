@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-11-30.
+lives in the linked documents. Last updated 2026-12-02.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -32,10 +32,11 @@ lives in the linked documents. Last updated 2026-11-30.
     `BRDR-stopped`). Run 2026-12-01: no stop; the score did not hold the page. brdr-1 read **BRDR-unknown**: 7 / 1 / 3
     on 11 songs, share 0.682 [0.429, 0.934], underpowered (0.37 at that share). brd-model stays the current best.
   - **T4b, brdr-2, declared 2026-12-01** ([plan section](board-plan.md#t4b-brdr-2-brd-rebuilds-second-page-declared-2026-12-01);
-    ledger `phase_board_rebuild_page2`): a second deciding page in place of parking (the orchestrator, under the user's
-    delegation). 23 built songs with true DIs (20 screen songs and the 3 spares), 18 deciding, with the carrier gate
-    pinned to its zero-render preview (5 fallbacks); about 4,000 renders. It decides alone at 90%, with the pooled
-    brdr-1 + brdr-2 row at 95% beside. Code in place; not run.
+    `phase_board_rebuild_page2`): a second page on 23 built songs, 18 deciding. Read **BRDR-unknown**, 11 / 2 / 5,
+    share 0.667 [0.481, 0.853]. The user, 2026-12-02: convinced; retrain the rebuild net (T4d).
+  - **T4d, brd-rebuild-2, declared 2026-12-02** ([plan section](board-plan.md#t4d-brd-rebuild-2-on-the-board-declared-2026-12-02);
+    `phase_board_retrain`): the rebuild net fine-tuned on X-LANCE stems (two nets), one three-letter read `brdt-1`
+    on 35 built songs against brd-model (`BRDT_TABLE`). Not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

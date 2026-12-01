@@ -18314,6 +18314,702 @@
     },
     "decision": "-> confirmatory page 3 on fresh clean songs (audit option c); decided by the orchestrator under the user's delegation of 2026-12-01",
     "sealed": "2026-12-02, after the independent audit; zero renders"
+   },
+   "phase_board_retrain": {
+    "declared": "2026-12-02 (T4d); nothing run, rendered, separated, trained or heard; this declaration is zero renders (N2's window count, zero renders, ran before it)",
+    "plan": "docs/board-plan.md, section 'T4d: brd-rebuild-2 on the board' (the git twin); the planner's plan (handover plans/rebuild-retrain-plan.md, with the orchestrator's calls O1 to O4) passed an independent review (Opus 5.5, handover rebuild-retrain-plan-review.md), PASS WITH AMENDMENTS; R1 to R8, N2 and N3 are binding and, with O1 to O4, override the plan's body. The user's route decision of 2026-12-02 approved the training (retrain the rebuild net with X-LANCE in the loop, overnight)",
+    "plan_sha256": "48f09b7acb1350acd7a461d0dd7f1505232e0a6defad99365c2dd195dcd99f36",
+    "review_sha256": "bb60bb4c9ad90c6481c2ae09fe480ae713eb48620b0f38d43f00c3036fcdadc2",
+    "keys": {
+     "this": "phase_board_retrain",
+     "declared_for_later": [
+      "phase_board_retrain_pairs",
+      "phase_board_retrain_nets",
+      "phase_board_retrain_preview",
+      "phase_board_retrain_plan",
+      "phase_board_retrain_stop",
+      "phase_board_entry_brd-rebuild-2",
+      "phase_board_read_brdt-1",
+      "phase_board_read_brdt-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-rebuild-2",
+     "read": "brdt-1",
+     "pair": [
+      "brd-rebuild-2",
+      "brd-model"
+     ],
+     "bests": [
+      "brd-rebuild-2",
+      "brd-model"
+     ],
+     "entries_on_page": [
+      "brd-rebuild-2",
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "letters": 3,
+     "recipe": "stemfit-xlance",
+     "nets": [
+      "stemfit-no1",
+      "stemfit-no24"
+     ],
+     "scope": "built",
+     "pairs_folder": "<data>/learn/stem-pairs",
+     "smoke_folder": "<data>/learn/stem-pairs-smoke",
+     "run_folder": "<each board root>/retrain",
+     "taken": [
+      "board_rebuild2",
+      "board_rebuild3",
+      "brdr-2",
+      "brdr-3",
+      "phase_board_rebuild_page3",
+      "board-clean3",
+      "cstem",
+      "sfit"
+     ],
+     "code": [
+      "learn/board_retrain.py",
+      "learn/stem_pairs.py",
+      "learn/direc_stem.py",
+      "learn/board_retrain_run.py",
+      "learn/board_retrain_read.py",
+      "learn/stem_pairs_chain.zsh"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild-2 (T4d): brd-rebuild's pipeline with a rebuild net retrained on X-LANCE stems; one preset per built song of the board and the screen (35), from the song alone",
+     "product_change": "if heard above brd-model (BRDT-above, provisional), generate gains rebuild-then-search with the new net; the product would ship one net trained on all players, a third fit run only after a heard win; shipping weights stays the user's D4 call; dry only, effects stay T5",
+     "cheapest": "a fine-tune from October fold 0 on about 3,000 pairs (N2's windows), two nets split by GOAT player; no from-scratch run",
+     "next": "page brdt-1 decides (BRDT_TABLE); the fallbacks are section 7's, branched on the coded cell and the ear only (amendment 4)",
+     "end_to_end": "page brdt-1 by ear against brd-model, with brd-rebuild beside on one three-letter page; J0 on half B beside; the nets' losses are diagnostics only"
+    },
+    "orchestrator": {
+     "O1": "two nets, split by GOAT player; each song is rebuilt by the net that never trained on its player; each song's net never trained on its player; its stopping step was chosen on that player's other recordings, never on board, screen or fresh files (restated by the review's amendment 5)",
+     "O2": "fine-tune from October fold 0; no from-scratch run tonight",
+     "O3": "three letters: brd-rebuild-2, brd-rebuild and brd-model; brd-rebuild-2 over brd-model decides",
+     "O4": "a song where brd-rebuild-2 falls back is left off the page and counted"
+    },
+    "amendments": {
+     "R1": "the separation workers: only the first waits on MPS jobs (board_model.wait_renders); the sibling CPU worker waits on renders only (render_blockers, the stage's recorded worker PIDs as its own); no caffeinate parent around python inside the chain (python ... & caffeinate -i -w $pid &); a test shows both progress together",
+     "R2": "checks that can't false-stop: P4's product-path check on the pair's own device from a float32 WAV; P3's lag rule as a median and 27 of 30; P5's gradient as relative L2 and cosine; all calibrated on the smoke run",
+     "R3": "a real-data smoke run of the chain as launched, into a scratch root, before review A; the data-dependent tests run and never skip",
+     "R4": "a kept step 0 on either net is BRDT-stopped; section 7 branches on the coded cells and the ear only",
+     "R5": "the selection leak stated: O1 restated, a 'selection' row in leak.json, a home-ground line",
+     "R6": "no window mixed into a backing of its own session or band; in leak.json, with a planted-leak test",
+     "R7": "the trainer refuses outputs under learn/direc-sep/ and learn/rebuild-gap/, and checks fold0.pt's sha256 before and after training",
+     "R8": "the page: (a) the recognition check beside; (b) BRDT-above provisional, brd-model restored if the fresh-song confirmation fails; (c) a product row with the fallbacks as ties; (d) the user told before the sitting",
+     "N2": "the group-two windows counted at zero renders first: 343 on the grid (183 disjoint), above the 100 minimum",
+     "N3": "the disk estimate restated at float32 (DISK); launch only with at least 30 GB free"
+    },
+    "implementer_calls": [
+     "the windows: every passing window of the 5-s grid, overlapping (WINDOW_RULE's 'overlap'); the disjoint reading would give 183 group-two and 252 group-one windows (cap 8 an item); review A may switch it",
+     "BRDT-held takes section 7 item 1 (no page, so no ear row against brd-rebuild exists); BRDT-below with the beside row heard above takes item 3, as section 7's own text ('heard above brd-rebuild but not above brd-model')",
+     "the heavy bands (cc_build.HEAVY_BANDS) are out as training DIs, by the user's DI-scope rule (no metal); with the other exclusions this leaves the plan's five non-GOAT DI files",
+     "the mixes are not stored, only their sha256 (N3: disk); the P4 rebuild check rebuilds twelve from their parts",
+     "the training interpreter is the msst venv (TRAINER)"
+    ],
+    "layout": {
+     "pool.json": "the pool: every candidate DI and window by group, every exclusion counted by reason, the labels, the backing sections",
+     "plan.json": "every pair's recipe (window, label, backing section, mix draw), seeded; its sha256 into phase_board_retrain_pairs",
+     "leak.json": "the leak table (LEAK_KINDS); its sha256 into phase_board_retrain_pairs",
+     "windows/": "each window's DI section as cut (float32 at 48 kHz, 10.25 s) and its target (song_bank.measure, trimmed to the render's 10 s), one record a window",
+     "bank/": "each backing section's summed non-guitar stems (float32 stereo, 10 s), one record a section",
+     "renders/": "each pair's plugin render (float32 mono, 10 s), written by `render --shard k/3`",
+     "stems/": "each pair's X-LANCE stem (float32 mono, 10 s), written by `build`; the mix is rebuilt from its parts and kept only by its sha256 (N3: disk)",
+     "rows/": "one JSON line per finished step and item (resumable: an item with a row is done)",
+     "data.json": "the pairs that passed P3 and P4 with their files' sha256: the trainer's only input",
+     "calibration.json": "the smoke run's measured spreads behind the P3, P4 and P5 thresholds (the review's amendment 2)",
+     "train/<net>/": "the trainer's checkpoints (last, numbered, best) and its log (U2)",
+     "nets.json": "the two kept nets' sha256 and their steps; its sha256 into phase_board_retrain_nets",
+     "assign.json": "song -> net (ASSIGN_RULE), written by the board run before the preview",
+     "preview.json": "the zero-render carrier check of the 35 songs through the new nets; its sha256 into phase_board_retrain_preview",
+     "STOPPED.json, DONE, FAILED": "the chain's markers: a failed check writes STOPPED.json and exits non-zero"
+    },
+    "disk": {
+     "guard_gb": 15.0,
+     "launch_gb": 30.0,
+     "estimate": "float32 at 48 kHz, 1.92 MB a 10-s mono array: renders and stems for about 3,000 pairs, the windows and the bank come to about 13-15 GB; checkpoints about 0.2 GB a net (N3: launch only with at least 30 GB free)"
+    },
+    "pool": {
+     "goat_groups": {
+      "one": [
+       "player1"
+      ],
+      "two": [
+       "player2",
+       "player4"
+      ]
+     },
+     "nets": {
+      "stemfit-no1": {
+       "trains_on": "two",
+       "validates_on": "one"
+      },
+      "stemfit-no24": {
+       "trains_on": "one",
+       "validates_on": "two"
+      }
+     },
+     "windows": {
+      "grid": "clean_di.measure_di's 10-s grid (5-s hop) on the DI's own mains vote, as pipeline_fix.cmd_goat_sections measures a GOAT item",
+      "passes": "pipeline_fix.goat_window's filter, every passing window (not one drawn): the pool's activity rule (clean_di.passes), no clip run, drop-out or hard cut, no section flag (hum, hiss, clipping, bleed), from 1.0 s on",
+      "item": "GOAT standard tuning only, the DI not near full scale (clean_di.NEAR_FS)",
+      "cut": "the native DI from start - 0.25 s to start + 10 s, resampled to 48 kHz, as cmd_goat_sections cuts a section: the board's DI section form (pretrain_set.section_audio at 0.25 s)",
+      "overlap": "the grid's windows overlap by 5 s; each window is its own pair source (the implementer's reading of 'every passing 10-s grid window'; the disjoint count is printed beside: N2 found 343 grid and 183 disjoint windows in group two)"
+     },
+     "group_one_cap": {
+      "per_item": 8,
+      "total": 400
+     },
+     "cc": "group two's non-GOAT DIs: D_CC's verdicts (cc_build, trains True: heard clean, measures pass, in time with its amp track), less every exclusion below; their windows are cc_build.candidates' sections (why None: part A's screen, the section rule, not high gain, not where the DI plays over its own silent amp track)",
+     "minimum_windows": {
+      "one": 250,
+      "two": 100
+     },
+     "n2": {
+      "one": {
+       "items": 53,
+       "grid": 654,
+       "grid_capped": 305,
+       "disjoint": 362
+      },
+      "two": {
+       "items": 19,
+       "goat_grid": 335,
+       "cc_sections": 8,
+       "grid": 343,
+       "disjoint": 183
+      },
+      "note": "counted at zero renders before the pair code (the review's N2), 2026-12-02"
+     },
+     "exclusions": {
+      "eligible pool": "a DI file of the board's eligible pool (board.draw_pool on board.inventory: 58 files), a superset of the board's 16 drawn, the screen's 20 and the 12 fresh clean songs (checked)",
+      "board band": "a DI of BKS, The Laminar Flow or Aimee Norwich (whole bands)",
+      "lender": "a DI of a board or screen lender session or its band",
+      "sealed": "a DI, unit, band or session on a sealed list (board.SEALED_LISTS: ladder-ear sitting 2, the route-3 fresh draw, V-real, the reserve, NS)",
+      "out band": "Silent Waves or Drowning (board.OUT_BANDS), by band or path",
+      "heavy band": "a heavy band's DI (cc_build.HEAVY_BANDS: the DI scope, no metal)",
+      "own player": "the net's own songs' GOAT players, whole (O1)"
+     },
+     "board_whole": 3,
+     "lender_bands": 4,
+     "backing_bands": {
+      "one": 5,
+      "two": 4
+     },
+     "labels": {
+      "source": "stored C2 and C2r labels (ladder_ear.labels on C3r's state) that the board's draw can never use as a truth: the capture sets' labels (board.label_rows' 'outside GOAT, BKS and the panel', 319) and the crunch labels above their set's median drive (85)",
+      "out": "the 227 labels the board can draw as truths; a label of no class or high gain; any label with a time effect on (board.time_effects_on: the board's truths have none; an amp's own spring reverb is not a time effect and stays, as on the truths)",
+      "draw": "60% crunch and 40% clean, amps a third each, seeded per pair; a label of the window's own DI file never"
+     },
+     "label_shares": {
+      "crunch": 0.6,
+      "clean": 0.4
+     },
+     "min_labels": 150,
+     "backings": {
+      "stems": "a backing section is the sum of a session's non-guitar, no-vocal tracks that passed the stem scan, at their session gains, 10 s on the song's grid, active (no silent half)",
+      "sessions": "group one's from BACKING_BANDS['one'], group two's from BACKING_BANDS['two']: sessions the board can't lend from and no October net trained on (K3's bands, checked against D0's k3.json)",
+      "own_session": "a window is never mixed into a backing of its own session or band (the review's amendment 6)"
+     },
+     "min_backing_sessions": 3
+    },
+    "leak": {
+     "kinds": [
+      "di_file",
+      "session",
+      "player",
+      "lender_session",
+      "label",
+      "own_session",
+      "selection"
+     ],
+     "rule": "leak.json: every board, screen and eligible-pool song against its net's training rows by DI file, session, player, lender session and label; every pair against its own session (own_session); and one row of kind 'selection' per net (the review's amendment 5: its kept step was chosen on the other group, the players it rebuilds). Any hit but 'selection' stops the run before any render",
+     "selection": "each song's net never trained on its player; its stopping step was chosen on that player's other recordings, never on board, screen or fresh files"
+    },
+    "pairs": {
+     "seed": 20262107,
+     "per_window": {
+      "one": 3,
+      "two": 6
+     },
+     "mix": {
+      "g2r_db": [
+       -6.0,
+       4.0
+      ],
+      "mid_lufs": [
+       -17.0,
+       -10.0
+      ],
+      "master_p": 0.4,
+      "pan": [
+       -0.15,
+       0.15
+      ]
+     },
+     "mix_rule": "the render levelled (pipeline_fix.dfix_level) and panned (preset_ladder.place) into the backing at a guitar-to-rest ratio drawn uniform in g2r_db (board place.json's target_to_rest_db), the mix scaled so its mid sits at mid_lufs, mastered with probability master_p (preset_ladder.master with direct_stems.master_draw's chain on the pair's own seeded id), the mono mid (L+R)/2 taken: preset_ladder.mixdown and master, as the board builds its songs",
+     "target": "song_bank.measure(the window's DI section) (the board's DI form: 492,000 samples, average-fold2, -22.9 LUFS, the +-15 dB clip), trimmed as the render is (0.25 s to 10.25 s): 480,000 samples on the DI's own timeline (the stem sits about 52 samples later: the plugin's latency, kept on both sides)",
+     "input": "the X-LANCE stem of the mix's mid as float32, by the product's own call (direct_stems.stem_separator(trusted_data.SEP, device)), as product_path separate reads a 10-s window",
+     "render": "board.render_preset(the window's DI section as song_bank.measure levels it, the label's preset): fresh and primed in its own process, trimmed to 10 s, mono; a label with a time effect on refuses; each render process holds a board render slot (board_model.render_blockers sees it)",
+     "counts": {
+      "windows": {
+       "one": 305,
+       "two": 343
+      },
+      "pairs": {
+       "one": 915,
+       "two": 2058,
+       "all": 2973
+      },
+      "renders": 2979,
+      "renders_split": {
+       "pairs": 2973,
+       "p3_rerenders": 6
+      },
+      "separations": 2973,
+      "product_checks": 3,
+      "rates": "renders 6,400 an hour on 3 processes (about 28 min); separations 4.6 s a stem on MPS, about 1,350 an hour with the CPU worker (about 2 h 12 min)",
+      "note": "N4: one render per pair, plus P3's six fresh re-renders; one separation per pair, plus P4's three product-path checks. The counts follow N2's grid windows (the plan's sizing assumed fewer)"
+     }
+    },
+    "checks": {
+     "P1": {
+      "min_windows": {
+       "one": 250,
+       "two": 100
+      },
+      "min_labels": 150,
+      "crunch_share": 0.6,
+      "min_backing_sessions": 3,
+      "leak": "all clear (selection rows aside)",
+      "replan": "plan.json re-derives to the same sha256"
+     },
+     "P2": {
+      "lufs": -22.9,
+      "lufs_tol": 0.1,
+      "finite": true,
+      "backing": "no guitar or vocal track in any backing section; none silent"
+     },
+     "P3": {
+      "refused_max_share": 0.1,
+      "rerenders": 6,
+      "rerender_db": -60.0,
+      "lag_pairs": 30,
+      "lag_median": 52,
+      "lag_median_tol": 2,
+      "lag_within": 4,
+      "lag_within_min": 27,
+      "rule": "every render done or refused with a reason, refusals at most 10%; six seeded fresh re-renders through board.render_preset agree to -60 dB; on 30 seeded pairs the render sits after its DI by a median of 52 +- 2 samples and at least 27 of 30 lags are within +-4 of 52 (amendment 2)"
+     },
+     "P4": {
+      "lag_band_hz": 2000.0,
+      "lag_lo": 40,
+      "lag_hi": 80,
+      "lag_min_share": 0.95,
+      "rebuilds": 12,
+      "product_checks": 3,
+      "product_db": -60.0,
+      "rule": "stems finite, full length, not silent; the stem sits 40-80 samples after the DI below 2 kHz on at least 95% of pairs (the rest dropped and counted); twelve seeded mixes rebuild to the same sha256; three seeded pairs through `product_path separate --start 0` on the pair's own separator device, from a float32 WAV of the mix, match the stored stem to -60 dB (amendment 2); then data.json"
+     },
+     "P5": {
+      "mps_cpu_val_rel": 0.005,
+      "grad_rel_l2": 0.01,
+      "grad_cos": 0.999,
+      "rule": "before training: step-0 validation on MPS within 0.5% of the CPU's; the first batch's whole flattened gradient on MPS against the CPU's at relative L2 error at most 1% and cosine at least 0.999 (amendment 2); step 0 beats the input-as-DI baseline. During: loss finite and falling, validation moving. After: the kept step is not 0 (a kept step 0 on either net is BRDT-stopped: amendment 4)"
+     },
+     "calibration": "the smoke run (amendment 3) measures each threshold's quantity on real data (P3's lags and re-render differences, P4's lags and product-path differences, P5's MPS-CPU errors) and records them in calibration.json beside the declared thresholds; a threshold the smoke data would trip goes to the orchestrator before review A, never silently widened"
+    },
+    "training": {
+     "trainer": {
+      "interpreter": "the msst venv (tools/msst-venv under the data root): torch and pytest in one place; every msst-venv python is an MPS job to real_song_exam.mps_jobs, so the trainer is seen by every waiter (the review's amendment 3: one training interpreter; the MPS gradient test runs with it)",
+      "device": "mps",
+      "loss_device": "cpu (direc.mrstft moves MPS tensors: the MPS stft gradient bug)"
+     },
+     "recipe": {
+      "arch": "direc.build_model() defaults, 9,783,105 parameters, unchanged; direc.py is not edited",
+      "start": "learn/direc-sep/models-ctl-f0/fold0.pt",
+      "start_sha256": "103f9a304a237c9bf85b53750e6d0dbb606dd6f22a3e4753a57d3b3bafaf668e",
+      "loss": "100 L1 plus the multi-resolution STFT (direc.training_loss), on the CPU",
+      "batch": 12,
+      "crop_s": 3.0,
+      "optimiser": "AdamW",
+      "lr_peak": 0.0001,
+      "warmup_steps": 200,
+      "lr_end": 2e-05,
+      "max_steps": 4500,
+      "schedule": "linear warm-up to lr_peak over warmup_steps, then cosine to lr_end at max_steps",
+      "augment": "C′'s tilt and bell on the input, noise on half the batches; no imitated bleed",
+      "val_every": 250,
+      "val_crops": 192,
+      "val_seed": 20262108,
+      "validation": "192 fixed seeded crops from the other group's pairs (GROUP_OF_NET), at step 0 and every 250",
+      "keep": "the best validation step, step 0 included: a later step replaces it only when it is lower by more than 0.2% (KEEP_REL); declared before training, never chosen on board songs",
+      "early_stop": "no gain under the 0.2% rule for 1,500 steps, after at least 1,500 steps",
+      "checkpoints": "last.pt every 250 steps, a numbered copy every 500, best.pt on each gain, all written atomically (temp then rename); SIGTERM saves last.pt and exits cleanly",
+      "seed": 0
+     },
+     "keep_rel": 0.002,
+     "early": {
+      "patience": 1500,
+      "min_steps": 1500
+     },
+     "stops": {
+      "nonfinite": {
+       "skip": true,
+       "run": 25,
+       "share": 0.2,
+       "window": 200,
+       "max_reloads": 5,
+       "rule": "a non-finite gradient skips the step; after 25 in a row, or more than 20% of the last 200, reload the last good checkpoint with a fresh optimiser; after 5 reloads stop and keep best.pt"
+      },
+      "divergence": {
+       "factor": 1.15,
+       "checks": 2,
+       "after_step": 500,
+       "rule": "validation above 1.15 x its step-0 value at two checks in a row after step 500 stops, keeping best.pt"
+      },
+      "disk": {
+       "guard_gb": 15.0,
+       "rule": "under the guard at a checkpoint write: a clean stop, logged as DISK GUARD"
+      },
+      "cap": {
+       "steps": 4500
+      },
+      "protect": {
+       "paths": [
+        "learn/direc-sep/",
+        "learn/rebuild-gap/"
+       ],
+       "rule": "the trainer refuses an output path under learn/direc-sep/ or learn/rebuild-gap/; it reads fold0.pt read only and checks its sha256 before and after training (amendment 7)"
+      },
+      "morning": "killing the trainer's recorded PID leaves best.pt and last.pt usable; nets.json may then be written from best.pt, flagged 'stopped early'"
+     }
+    },
+    "board": {
+     "assign": {
+      "rule": "a song whose true DI is GOAT player 1's takes stemfit-no1 (it never trained on player 1); every other song (GOAT players 2 and 4, BKS, the panel) takes stemfit-no24",
+      "reads": "the song's DI player only, as D0's fold choice read the backing session: leak avoidance, no answer information; `assign` is the only step that reads it, and says so; sealed before any carrier",
+      "expected": {
+       "stemfit-no1": 19,
+       "stemfit-no24": 16
+      }
+     },
+     "roots": {
+      "board": "the board root (15 live built songs: 12 open and 3 spares)",
+      "screen": "the screen root (20 songs, board_search.screen_root)"
+     },
+     "songs": {
+      "board": 15,
+      "screen": 20,
+      "all": 35
+     },
+     "preview": {
+      "when": "after nets.json is sealed, zero renders: each song's stem through its net (direc.rebuild, the recipe of board_rebuild with no re-EQ), levelled, and the board's carrier rule plus D0's broken-output list",
+      "broken": [
+       "finite",
+       "length and rate kept",
+       "-22.9 LUFS",
+       "not silent",
+       "not a copy of the stem",
+       "onsets within 10 ms of the stem's",
+       "the rebuild 40-80 samples early against the stem below 2 kHz"
+      ],
+      "seal": "preview.json's sha256 into phase_board_retrain_preview before the plan; rebuild-di and carriers must reproduce it (any difference stops)"
+     },
+     "re_eq": null,
+     "carrier_stop": 11,
+     "search": {
+      "staging": "brd-ceil's: board_search_run.stage (C2's staging, a test-proven copy of scratch_search.run_part) with the J0 judge (board_search_run.j0_judge), step 1 at 200 evaluations (the pinned search, START_TOL), then rooms (16) and mics and EQ (48), the final rendered fresh, C2's peak guard",
+      "step1": 200,
+      "rooms": 16,
+      "mics_eq": 48,
+      "carrier": "the song's carrier rebuilt by its assigned net (assign.json), levelled and checked",
+      "target": "the song's X-LANCE stem (brd-model's sealed run window, key 'stem', the whole 10 s) blanked outside half A (board_ceil.blank_truth, checked by blank_refusal)",
+      "start": "brd-model's sealed preset, equal by sha256 (board_search_run.choose_start's forms); an initial vector only",
+      "amp": "brd-model's (the stock-DI pick); one amp",
+      "lag": "0 for every song; estimate_lag of the stem against the start reference's render recorded beside; a song beyond +-96 samples flagged, its lag unchanged; a first-two song beyond stops the rest (BRDR-stopped; one render can lock onto a pitch period: look before parking)",
+      "output_gain": "as the search leaves it, as in brd-ceil (no loudness step)",
+      "shrink": "none: the deciding entry is the unshrunk answer",
+      "effects": "dry only: time effects stay off",
+      "inputs": "entry_inputs, brd-model's sealed preset and run folder, assign.json, nets.json; never truth/, a board carrier, draw.json or a board score (a test runs the path with those readers patched to raise)",
+      "equivalence": "a stub-renderer test runs this path with the true DI as carrier, the blanked truth as target, Cen as start and the truth's amp: its COMPARE_FIELDS equal board_ceil's search_row_part call on the same stub (the review's amendment 5); the four differences from brd-ceil (carrier, target, start, amp) are by design",
+      "first": "the first two songs in tag order, board root first, run alone first (--first 2)",
+      "order": "every shard: the open built songs, then the spares, each in tag order"
+     },
+     "evals": 264,
+     "fallbacks": "a song whose carrier fails or whose start refuses gets brd-model's sealed preset, named in entry.json's fallbacks; it is left off the page and counted (O4), and counted as a tie in the product row beside (the review's amendment 8c)",
+     "lag_flag_samples": 96
+    },
+    "stop": {
+     "code": "BRDT-stopped",
+     "key": "phase_board_retrain_stop",
+     "record": "STOPPED.json (the pairs and training stages) or <root>/retrain/stop.json (the board stage), written once by the step that stops, with the reason and its numbers; its sha256 and the code into phase_board_retrain_stop; every later step refuses while it stands",
+     "next": "section 7 item 1, unless the orchestrator names a technical cause and a rerun under the same plan",
+     "reasons": [
+      "the pairs: a P1-P4 check failed",
+      "training: a kept step 0 on either net (the review's amendment 4)",
+      "training: a P5 check failed",
+      "the preview: 11 or more of the 35 carriers fail",
+      "rebuild-di or carriers differ from the sealed preview",
+      "a first-two song's lag estimate is beyond +-96 samples",
+      "refusals left after one rerun"
+     ]
+    },
+    "read": {
+     "page": "brdt-1: every song where brd-rebuild-2 has a searched preset as a first hearing, plus 2 repeats (one clean, one crunch); three letters (brd-rebuild-2, brd-rebuild, brd-model), blind, the regular layout, ranks with ties; identical clips share a letter; letters balanced within class and, where it can, within class x session (N5); answers saved as you go",
+     "deciding_row": "brd-rebuild-2 over brd-model, the all row of the first pair only, at 90%, coded by BRDT_TABLE",
+     "beside": [
+      "brd-rebuild-2 over brd-rebuild (section 7's branch)",
+      "the recognition check: brd-rebuild over brd-model on brdt-1 against the same songs on brdr-1 and brdr-2 (amendment 8a)",
+      "the product row: the fallback songs counted as ties (amendment 8c)",
+      "clean and crunch",
+      "by net, by session and by root",
+      "the score with its halves",
+      "the fallbacks, lags and offsets",
+      "the repeats and the listening device"
+     ],
+     "tell_user": "before the sitting: the songs were heard before (brdr-1, brdr-2), and two of the three clips (brd-rebuild and brd-model) are the same as there (amendment 8d)",
+     "fallbacks": "a fallback song is left off the page and counted (O4)",
+     "hold": {
+      "half": "B",
+      "mean": 0.1,
+      "rule": "by the score, before the page: on every searched song, ln(J0 of brd-rebuild-2 / J0 of brd-model) on half B: if its 90% jackknife interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built unless the user asks (BRDT-held). The score never promotes an entry"
+     },
+     "power": [
+      {
+       "songs": 24,
+       "share": 0.5,
+       "tie": 0.0909,
+       "power": 0.05
+      },
+      {
+       "songs": 24,
+       "share": 0.6,
+       "tie": 0.0909,
+       "power": 0.269
+      },
+      {
+       "songs": 24,
+       "share": 0.667,
+       "tie": 0.0909,
+       "power": 0.541
+      },
+      {
+       "songs": 24,
+       "share": 0.7,
+       "tie": 0.0909,
+       "power": 0.683
+      },
+      {
+       "songs": 24,
+       "share": 0.75,
+       "tie": 0.0909,
+       "power": 0.86
+      },
+      {
+       "songs": 24,
+       "share": 0.8,
+       "tie": 0.0909,
+       "power": 0.961
+      },
+      {
+       "songs": 29,
+       "share": 0.5,
+       "tie": 0.0909,
+       "power": 0.049
+      },
+      {
+       "songs": 29,
+       "share": 0.6,
+       "tie": 0.0909,
+       "power": 0.302
+      },
+      {
+       "songs": 29,
+       "share": 0.667,
+       "tie": 0.0909,
+       "power": 0.607
+      },
+      {
+       "songs": 29,
+       "share": 0.7,
+       "tie": 0.0909,
+       "power": 0.753
+      },
+      {
+       "songs": 29,
+       "share": 0.75,
+       "tie": 0.0909,
+       "power": 0.911
+      },
+      {
+       "songs": 29,
+       "share": 0.8,
+       "tie": 0.0909,
+       "power": 0.982
+      },
+      {
+       "songs": 35,
+       "share": 0.5,
+       "tie": 0.0909,
+       "power": 0.048
+      },
+      {
+       "songs": 35,
+       "share": 0.6,
+       "tie": 0.0909,
+       "power": 0.338
+      },
+      {
+       "songs": 35,
+       "share": 0.667,
+       "tie": 0.0909,
+       "power": 0.677
+      },
+      {
+       "songs": 35,
+       "share": 0.7,
+       "tie": 0.0909,
+       "power": 0.82
+      },
+      {
+       "songs": 35,
+       "share": 0.75,
+       "tie": 0.0909,
+       "power": 0.951
+      },
+      {
+       "songs": 35,
+       "share": 0.8,
+       "tie": 0.0909,
+       "power": 0.994
+      }
+     ],
+     "section7": {
+      "1": "keep October C′; the confirmation page on the 12 fresh clean songs (about 4,500 renders, no training); if it does not confirm, the DI branch is parked and option 2 (a learned tone measure) is next",
+      "3": "one more round: more GOAT windows and a crunch-led preset draw (the data scaled once)"
+     },
+     "section7_rule": "the branch follows the coded cell and the ear only (amendment 4): item 1 for BRDT-stopped and BRDT-held, and for BRDT-unknown or BRDT-below when the beside row brd-rebuild-2 over brd-rebuild is not heard above; item 3 for BRDT-unknown or BRDT-below when it is heard above; BRDT-above and BRDT-void have no section-7 branch. P6's losses never pick a branch, and the board is never skipped on a loss comparison",
+     "recognition": "beside only: brd-rebuild over brd-model on brdt-1's songs that brdr-1 or brdr-2 played, against those songs' earlier answers (the same clips); printed with the cell: the brdt-1 share, the earlier share on the same songs, the songs whose preference flipped sign, and a flag when the brdt-1 share lies above the pooled earlier 95% interval's upper end (0.843) or a third or more of the untied songs flip",
+     "pooled_earlier": {
+      "share": 0.672,
+      "lo95": 0.502,
+      "hi95": 0.843,
+      "counts": "18/3/8"
+     },
+     "home_ground": [
+      "Built songs only, with truths reachable in the plugin and the guitar alone in the window.",
+      "The nets start from October weights trained on this plugin's renders, before the trusted-data rule.",
+      "Training guitars come from the same dataset as most board songs, though never the same player for a given song.",
+      "Each net's stopping step was chosen on the other group: the players it rebuilds, on their other recordings, never on board, screen or fresh files (the review's amendment 5).",
+      "The target is the board's own levelled DI form.",
+      "These songs were heard twice before and leaned toward this approach, so a win here repeats on used songs; the fresh clean songs and the real songs are the confirmation (provisional, the review's amendment 8b).",
+      "Class and session are confounded."
+     ],
+     "table": {
+      "order": [
+       "BRDT-stopped",
+       "BRDT-held",
+       "BRDT-void",
+       "BRDT-above",
+       "BRDT-unknown",
+       "BRDT-below"
+      ],
+      "cells": {
+       "BRDT-stopped": {
+        "match": {
+         "stopped": true
+        },
+        "when": "a coded stop (phase_board_retrain_stop): a pairs, training, preview, search or entry stop, a kept step 0 on either net included (the review's amendment 4)",
+        "then": "section 7 item 1: October C′ is kept and the confirmation page runs on the 12 fresh clean songs (about 4,500 renders, no training); if that page does not confirm, the DI branch is parked and option 2 (a learned tone measure) is next",
+        "best": "brd-model"
+       },
+       "BRDT-held": {
+        "match": {
+         "stopped": false,
+         "held": true
+        },
+        "when": "the score holds the page (brd-rebuild-2 decided worse on the held half B: the 90% interval of ln(J0 brd-rebuild-2 / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+        "then": "the effect size by the score; section 7 item 1 (no page, so no ear row against brd-rebuild exists). Not an ear result",
+        "best": "brd-model"
+       },
+       "BRDT-void": {
+        "match": {
+         "stopped": false,
+         "held": false,
+         "read": false
+        },
+        "when": "the page has under 85% of its first hearings answered",
+        "then": "the page is not read; finish it",
+        "best": "brd-model"
+       },
+       "BRDT-above": {
+        "match": {
+         "stopped": false,
+         "held": false,
+         "read": true,
+         "reading": "heard above"
+        },
+        "when": "brd-rebuild-2 heard above brd-model (the all row of brdt-1's first pair)",
+        "then": "brd-rebuild-2 becomes the current best on used built songs (provisional, the review's amendment 8b), reported with the home-ground note and the recognition check; then real songs (the real-song entry and a Keep/Drop page through the new carriers), then the 12 fresh clean songs as the confirmation, then the product net (one net on all players, a third fit run). If the fresh-song confirmation is not heard above brd-model, brd-model is restored as the current best",
+        "best": "brd-rebuild-2"
+       },
+       "BRDT-unknown": {
+        "match": {
+         "stopped": false,
+         "held": false,
+         "read": true,
+         "reading": "not known by ear"
+        },
+        "when": "brd-rebuild-2 over brd-model not known by ear (the all row)",
+        "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside. Section 7 by the beside row brd-rebuild-2 over brd-rebuild: heard above, item 3 (one more round: the data scaled once, crunch-led); otherwise item 1. Never 'failed'",
+        "best": "brd-model"
+       },
+       "BRDT-below": {
+        "match": {
+         "stopped": false,
+         "held": false,
+         "read": true,
+         "reading": "heard below"
+        },
+        "when": "brd-rebuild-2 heard below brd-model (the all row)",
+        "then": "dropped with its effect size; where the score said closer, the clips and the score are audited first. Section 7 by the beside row brd-rebuild-2 over brd-rebuild: heard above, item 3; otherwise item 1",
+        "best": "brd-model"
+       }
+      },
+      "bests": [
+       "brd-rebuild-2",
+       "brd-model"
+      ],
+      "guard": "brdt_table_problems over 8 states ({stopped: True}, {stopped: False, held: True}, and the 6 (page read?, the all row's reading) states with no real card): each hits exactly one cell, every cell reached, codes unique, every current best brd-rebuild-2 or brd-model; tested to fail on a removed cell or a doubled code"
+     }
+    },
+    "schemas": {
+     "pool": "stem-pairs-pool-1",
+     "plan": "stem-pairs-plan-1",
+     "leak": "stem-pairs-leak-1",
+     "windows": "stem-pairs-windows-1",
+     "bank": "stem-pairs-bank-1",
+     "render": "stem-pairs-render-1",
+     "build": "stem-pairs-build-1",
+     "data": "stem-pairs-data-1",
+     "stop": "stem-pairs-stop-1",
+     "calibration": "stem-pairs-calibration-1",
+     "train": "stemfit-train-1",
+     "nets": "stemfit-nets-1",
+     "assign": "board-retrain-assign-1",
+     "preview": "board-retrain-preview-1",
+     "rebuild": "board-retrain-di-1",
+     "carriers": "board-retrain-carriers-1",
+     "run_plan": "board-retrain-plan-1",
+     "run": "board-retrain-run-1",
+     "hold": "board-retrain-hold-1",
+     "board_stop": "board-retrain-stop-1"
+    }
    }
   }
  ],

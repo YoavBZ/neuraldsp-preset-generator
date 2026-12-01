@@ -1078,3 +1078,111 @@ Then the read:
 - brd-model's screen entry carries the screen's transfer commit.
 - The pooled row's 95% t quantiles are tabled.
 - Beside, by ear: clustered by lender session and by truth source.
+
+## T4d: brd-rebuild-2 on the board (declared 2026-12-02)
+
+**Declared 2026-12-02** (ledger `board` `phase_board_retrain`). Nothing in it is rendered, separated, trained or heard
+yet; only N2's zero-render window count ran before it. The user's route decision of 2026-12-02 approved the training:
+retrain the rebuild net with X-LANCE in the loop, overnight. Code: `learn/board_retrain.py` (the pure core and the
+declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` (the trainer),
+`learn/board_retrain_run.py` (the board run), `learn/board_retrain_read.py` (hold, page, read) and
+`learn/stem_pairs_chain.zsh` (the launcher). Tests: `tests/test_board_retrain.py` and one file per unit.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild-2: brd-rebuild's pipeline with a rebuild net retrained on X-LANCE stems, one preset per
+   built song of the board and the screen (35).
+2. **Product change.** If heard above brd-model, `generate` gains rebuild-then-search with the new net (one net on all
+   players, a third fit run only after a heard win; shipping weights stays the user's call).
+3. **Cheapest.** A fine-tune from October fold 0 on about 3,000 pairs, two nets split by GOAT player; no from-scratch run.
+4. **Next.** Page brdt-1 decides (`BRDT_TABLE`); otherwise section 7, branched on the coded cell and the ear only.
+5. **End to end.** Page brdt-1 by ear against brd-model, with brd-rebuild beside on one three-letter page. The nets'
+   losses are diagnostics only.
+
+### What changes from brd-rebuild
+
+- **The nets.** October C′ fold 0 (recipe `cprime-xlance`) is fine-tuned twice (recipe `stemfit-xlance`). Each pair's
+  input is the X-LANCE stem of a self-built mix (the product's own separator call on the 10-s mono mid), and its
+  target is the levelled DI window (the board's DI form). October trained on renders with imitated bleed and never
+  met X-LANCE.
+- **Two nets, split by GOAT player (O1).** stemfit-no1 trains on group two (GOAT players 2 and 4 and five non-GOAT DI
+  files) and rebuilds the 19 songs whose DI is GOAT player 1's. stemfit-no24 trains on group one (GOAT player 1) and
+  rebuilds the other 16. Each song's net never trained on its player; its stopping step was chosen on that player's
+  other recordings, never on board, screen or fresh files (the selection row, the review's amendment 5).
+- **No re-EQ.** The target already has the average-fold2 form.
+- **A sealed preview.** After the nets are sealed, a zero-render carrier check of the 35 songs through the new nets
+  (the board's carrier rule plus D0's broken-output list). 11 or more failing carriers stop the run. The board run
+  must reproduce it.
+
+### The training pairs (N2 counted first)
+
+| Group | DIs | Windows (5-s grid, every passing one) | Pairs a window | Pairs |
+|---|---|---|---|---|
+| one | GOAT player 1, 53 items (at most 8 windows an item, 400 in all) | 305 | 3 | 915 |
+| two | GOAT players 2 and 4, 19 items, and 5 non-GOAT DI files | 343 | 6 | 2,058 |
+
+- The disjoint count is 183 windows in group two (minimum 100) and 252 in group one with the cap (minimum 250). The
+  implementer read "every passing grid window" as the overlapping grid; review A may switch it.
+- **Exclusions, both nets.** Every DI file of the board's eligible pool (58 files, a superset of the board's, the
+  screen's and the fresh clean songs); the board's DI bands whole; the board's lender sessions and bands; every sealed
+  list; Silent Waves and Drowning; heavy bands; the 227 labels the board can draw as truths; as backings, any session
+  an October net trained on. No window goes into a backing of its own session or band (amendment 6).
+- **Presets.** Stored labels the board can never draw as truths (the capture sets' and the crunch labels above their
+  set's median drive), none with a time effect on; 60% crunch, 40% clean, amps a third each.
+- **The mix.** Guitar-to-rest uniform −6 to +4 dB, mid level −17 to −10 LUFS, mastered with probability 0.4, pan within
+  ±0.15, built with the board's own mixdown and mastering.
+- **Checks.** P1 (minimums, the leak table clear but for the selection rows, the plan re-derives), P2 (finite, −22.9
+  LUFS within 0.1, no guitar or vocal in a backing), P3 (refusals at most 10%, six fresh re-renders to −60 dB, the
+  render's lag a median of 52 ± 2 samples with 27 of 30 within ± 4), P4 (stems whole, the stem 40–80 samples after the
+  DI on 95%, twelve mixes rebuild to the same hash, three product-path checks on the pair's own device to −60 dB).
+  Every threshold is calibrated on the smoke run before review A (the review's amendments 2 and 3).
+- **Disk.** Float32 throughout, about 13–15 GB; the mixes are kept only by their hash. Launch only with at least 30 GB
+  free (N3); the guard is the board's 15 GB.
+
+### The training (U2)
+
+C′'s architecture from October fold 0 (its hash checked before and after), batch 12, 3-s crops, AdamW warm-up to 1e-4
+then cosine to 2e-5 at step 4,500, the loss on the CPU, validation on 192 fixed crops of the other group at step 0 and
+every 250 steps, the best step kept (0.2% rule, step 0 included), early stop after 1,500 steps without gain. Stop
+rules: non-finite gradients (skip; reload after 25 in a row or over 20% of 200; stop after 5 reloads), divergence (1.15
+× step 0 at two checks after step 500), the disk guard and the cap. The trainer refuses any output under C′'s folders.
+**A kept step 0 on either net is BRDT-stopped** (the review's amendment 4). One training interpreter: the msst venv.
+
+### The read
+
+- **Page brdt-1.** Every searched song as a first hearing, plus 2 repeats; three letters (brd-rebuild-2, brd-rebuild,
+  brd-model), blind; identical clips share a letter; letters balanced within class (and class × session where it
+  can). A fallback song is left off the page and counted (O4). The user is told before the sitting that the songs and
+  two of the three clips were heard before (amendment 8d).
+- **Deciding row.** brd-rebuild-2 over brd-model at 90%. Power with a tie rate of 1/11: at a true share of 0.667, 0.541
+  on 24 songs, 0.607 on 29 and 0.677 on 35.
+- **Beside, never deciding.** brd-rebuild-2 over brd-rebuild (section 7's branch); the recognition check, brd-rebuild
+  over brd-model against the same clips on brdr-1 and brdr-2 (amendment 8a); the product row, the fallbacks counted as
+  ties (amendment 8c); clean and crunch; by net, session and root; the score with its halves.
+- **The hold**, unchanged: the score's 90% interval wholly above 0 with a mean of +0.10 or beyond means no page.
+
+| Cell | When | Then | Current best |
+|---|---|---|---|
+| BRDT-stopped | A coded stop, a kept step 0 included | Section 7 item 1 | brd-model |
+| BRDT-held | The score holds | Effect by the score; section 7 item 1 | brd-model |
+| BRDT-void | Under 85% answered | Finish the page | brd-model |
+| BRDT-above | Heard above brd-model | Current best on used built songs, provisional; real songs, then the fresh clean confirmation (brd-model restored if it fails), then the product net | brd-rebuild-2 |
+| BRDT-unknown | Not known by ear | Report; section 7 item 3 if heard above brd-rebuild, else item 1 | brd-model |
+| BRDT-below | Heard below | Dropped; section 7 item 3 if heard above brd-rebuild, else item 1 | brd-model |
+
+**Section 7.** Item 1: keep October C′ and run the confirmation page on the 12 fresh clean songs (no training); if it
+does not confirm, park the DI branch, option 2 next. Item 3: one more round with more GOAT windows and a crunch-led
+draw. The branch follows the coded cell and the ear only; the nets' losses never pick it.
+
+**The home-ground note** (printed with every cell): built songs only; the nets start from October weights; training
+guitars from the same dataset as most board songs, never the same player for a song; the selection row; the board's
+own DI form as the target; these songs heard twice before (a win here is provisional until the fresh clean songs and
+the real songs confirm it); class and session confounded.
+
+### Ledger phases
+
+`phase_board_retrain` (this declaration), `phase_board_retrain_pairs` (plan and leak hashes, before any render),
+`phase_board_retrain_nets` (before any board step), `phase_board_retrain_preview` (before the plan),
+`phase_board_retrain_plan` (before any search render), `phase_board_retrain_stop` (BRDT-stopped),
+`phase_board_entry_brd-rebuild-2`, `phase_board_read_brdt-1` and `phase_board_read_brdt-1_outcome`. The data folder `learn/stem-pairs` under
+the data root joins the cleanup protection list.

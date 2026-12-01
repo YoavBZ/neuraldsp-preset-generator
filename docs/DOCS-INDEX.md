@@ -78,7 +78,13 @@ was declared, what was measured, and the research behind it.
   `learn/board_rebuild2_run.py`; ledger `phase_board_rebuild_page2`, then `_plan`, `_stop`, `_entry`,
   `phase_board_read_brdr-2`, `_outcome`): brd-rebuild's second deciding page, on the 20 screen songs and the 3 spares,
   with the carrier gate pinned to its zero-render preview; the deciding row is brdr-2 alone at 90%, and the pooled row at
-  95% sits beside. Not run.
+  95% sits beside. Read 2026-12-01: BRDR-unknown.
+  **T4d, brd-rebuild-2** (declared 2026-12-02, its own section of the same plan; code `learn/board_retrain.py`,
+  `learn/stem_pairs.py`, `learn/direc_stem.py`, `learn/board_retrain_run.py`, `learn/board_retrain_read.py` and
+  `learn/stem_pairs_chain.zsh`; ledger `phase_board_retrain`, then `_pairs`, `_nets`, `_preview`, `_plan`, `_stop`,
+  `phase_board_entry_brd-rebuild-2`, `_read_brdt-1`, `_read_brdt-1_outcome`): the rebuild net fine-tuned from October
+  fold 0 on X-LANCE stems of self-built mixes (recipe `stemfit-xlance`, nets `stemfit-no1` and `stemfit-no24`), then
+  brd-rebuild's search on the 35 built songs; one three-letter read `brdt-1` against brd-model (`BRDT_TABLE`). Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

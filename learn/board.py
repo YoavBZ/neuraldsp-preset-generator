@@ -1731,8 +1731,49 @@ BRDR_TABLE = (
      "then": ("dropped with its effect size; where the score said closer, the clips and the score are audited first; "
               "the DI branch is parked; option 2 next"), "best": MODEL},
 )
+# T4d: brd-rebuild-2 (ledger `phase_board_retrain`; its pure core and declaration are `learn/board_retrain.py`). As for
+# brd-rebuild, the name, its pair and bests, and BRDT_TABLE live here so `READ_TABLES` holds the pair's table without an
+# import cycle; `board_retrain` re-exports them, guards the table over its 8 states (a coded stop, the hold, and the
+# page's read states with no real card: brdt-1 holds built songs only) and codes the read and section 7's branch.
+REBUILD2 = "brd-rebuild-2"             # T4d: brd-rebuild's pipeline with the rebuild nets retrained on X-LANCE stems
+REBUILD2_PAIR = (REBUILD2, MODEL)      # first over second: the deciding pair of the three-letter page brdt-1
+REBUILD2_BESTS = (REBUILD2, MODEL)     # every BRDT cell's "current best after" is one of these
+BRDT_TABLE = (
+    {"code": "BRDT-stopped", "match": {"stopped": True},
+     "when": "a coded stop (phase_board_retrain_stop): a pairs, training, preview, search or entry stop, a kept step 0 "
+             "on either net included (the review's amendment 4)",
+     "then": ("section 7 item 1: October C′ is kept and the confirmation page runs on the 12 fresh clean songs (about "
+              "4,500 renders, no training); if that page does not confirm, the DI branch is parked and option 2 (a "
+              "learned tone measure) is next"), "best": MODEL},
+    {"code": "BRDT-held", "match": {"stopped": False, "held": True},
+     "when": "the score holds the page (brd-rebuild-2 decided worse on the held half B: the 90% interval of ln(J0 "
+             "brd-rebuild-2 / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not "
+             "asked to hear it",
+     "then": ("the effect size by the score; section 7 item 1 (no page, so no ear row against brd-rebuild exists). Not "
+              "an ear result"), "best": MODEL},
+    {"code": "BRDT-void", "match": {"stopped": False, "held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": MODEL},
+    {"code": "BRDT-above", "match": {"stopped": False, "held": False, "read": True, "reading": HEARD_ABOVE},
+     "when": "brd-rebuild-2 heard above brd-model (the all row of brdt-1's first pair)",
+     "then": ("brd-rebuild-2 becomes the current best on used built songs (provisional, the review's amendment 8b), "
+              "reported with the home-ground note and the recognition check; then real songs (the real-song entry and "
+              "a Keep/Drop page through the new carriers), then the 12 fresh clean songs as the confirmation, then the "
+              "product net (one net on all players, a third fit run). If the fresh-song confirmation is not heard "
+              "above brd-model, brd-model is restored as the current best"), "best": REBUILD2},
+    {"code": "BRDT-unknown", "match": {"stopped": False, "held": False, "read": True, "reading": NOT_KNOWN},
+     "when": "brd-rebuild-2 over brd-model not known by ear (the all row)",
+     "then": ("report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the "
+              "score beside. Section 7 by the beside row brd-rebuild-2 over brd-rebuild: heard above, item 3 (one more "
+              "round: the data scaled once, crunch-led); otherwise item 1. Never 'failed'"), "best": MODEL},
+    {"code": "BRDT-below", "match": {"stopped": False, "held": False, "read": True, "reading": HEARD_BELOW},
+     "when": "brd-rebuild-2 heard below brd-model (the all row)",
+     "then": ("dropped with its effect size; where the score said closer, the clips and the score are audited first. "
+              "Section 7 by the beside row brd-rebuild-2 over brd-rebuild: heard above, item 3; otherwise item 1"),
+     "best": MODEL},
+)
 READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE,   # a read of this pair takes its cell's current best
-               SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE}
+               SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE, REBUILD2_PAIR: BRDT_TABLE}
 # What T3 does after day one's read, by day one's cell (plan section 5)
 T3_BY_DAY1 = {
     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
