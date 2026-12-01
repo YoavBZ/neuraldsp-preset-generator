@@ -29,7 +29,13 @@ lives in the linked documents. Last updated 2026-11-30.
     ledger `phase_board_rebuild`): brd-ceil's search through a dry guitar rebuilt from the song's own X-LANCE stem by a
     stored C′ net, from brd-model's preset; built songs only (12 open, 3 spare), about 4,080 renders after a carrier gate
     at zero renders; one read `brdr-1` against brd-model (`BRDR_TABLE`, with the score's hold; stops coded
-    `BRDR-stopped`). Code in place; not run.
+    `BRDR-stopped`). Run 2026-12-01: no stop; the score did not hold the page. brdr-1 read **BRDR-unknown**: 7 / 1 / 3
+    on 11 songs, share 0.682 [0.429, 0.934], underpowered (0.37 at that share). brd-model stays the current best.
+  - **T4b, brdr-2, declared 2026-12-01** ([plan section](board-plan.md#t4b-brdr-2-brd-rebuilds-second-page-declared-2026-12-01);
+    ledger `phase_board_rebuild_page2`): a second deciding page in place of parking (the orchestrator, under the user's
+    delegation). 23 built songs with true DIs (20 screen songs and the 3 spares), 18 deciding, with the carrier gate
+    pinned to its zero-render preview (5 fallbacks); about 4,000 renders. It decides alone at 90%, with the pooled
+    brdr-1 + brdr-2 row at 95% beside. Code in place; not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

@@ -957,3 +957,124 @@ from D0's leak table and saved rebuilds, not listed; the preview is pinned in th
 the 11-song power is recomputed by a test; O5's offset is the in-band rms of the smoothed spectrum against fold 2's
 average; entry.json carries the fallbacks, the flagged song, the folds and the lag estimates; a record's renders are
 the staging's, the start reference's apart.
+
+### What brdr-1 found (2026-12-01)
+
+The score did not hold the page: +0.071 over the 12 open songs, with a 90% interval of −0.197 to +0.339. brdr-1 read
+**BRDR-unknown**. On the 11 deciding songs brd-rebuild was heard closer on 7, tied on 1 and further on 3: share 0.682
+(90% 0.429 to 0.934), closeness gap +0.636 (−0.147 to +1.420). The flagged song was heard below.
+
+The audit confirmed the cell with corrections. The read could detect only very large effects: 0.37 at its own share and
+0.74 at a true share of 0.80. So "not known" here is not evidence of no effect.
+
+The orchestrator, under the user's delegation, chose a second page over parking (`phase_board_read_brdr-1_outcome`).
+
+## T4b: brdr-2, brd-rebuild's second page (declared 2026-12-01)
+
+**Declared 2026-12-01** (ledger `board` `phase_board_rebuild_page2`). Nothing in it is run, rebuilt, rendered or heard
+yet. Code: `learn/board_rebuild2.py` (the pure core: the pinned gate, the stops, the outcome with the pooled row, the
+declaration) and `learn/board_rebuild2_run.py` (the run, the page over two roots, the read). Tests:
+`tests/test_board_rebuild2.py` and `tests/test_board_rebuild2_run.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild, read a second time on built songs with true DIs: the 20 songs of brd-search's screen
+   and the board's 3 spares.
+2. **Product change.** If heard above brd-model, `generate` gains rebuild-then-search.
+3. **Cheapest.** About 4,000 renders (15 searches of about 261, then 80 board renders), with no separation or training.
+   That is 3 to 6 times cheaper than option 2.
+4. **Next.** If brdr-2 is heard above, brd-rebuild becomes the current best. If not known or below, the DI branch is
+   parked and option 2 is next (it needs the user's yes for training).
+5. **End to end.** Page `brdr-2` against brd-model, heard against the song.
+
+### The songs and their sources
+
+- **The 20 screen songs.**
+  - The draw is sealed (`phase_board_search_screen_draw`).
+  - Each song's Song, backing, true DI, true guitar and true preset follow the board's layout under the screen's root.
+    They are checked against the song's build record, and that record's hash is sealed with the plan.
+  - The stem is the product's X-LANCE window, its hash equal to D0's record of the song.
+  - brd-model's preset is the product's model path at 0.7.130 (`product_path` render, then pick). It is the screen's
+    transfer start, equal to the start in each sealed transfer record (`phase_board_search_transfer`).
+  - `product_path.py` and `model_preset.py` are unchanged since d0f6f87b, brd-model's recipe. The plan checks this.
+- **The 3 spares.** Their brd-rebuild and brd-model presets, clips and scores are the sealed entries' from the first
+  run. No new search or render.
+- **The screen entries.** brd-rebuild and brd-model live under the screen root's entries and are sealed together
+  (`phase_board_rebuild_page2_entry`).
+
+### Unchanged from brdr-1
+
+brd-rebuild's search, start, amp and lag are unchanged, and so are the nets, the recipe, the fold rule with amendment
+1, the carrier rule, the hold rule, `BRDR_TABLE` and the home-ground note.
+
+The folds from D0's leak table: 6 songs on fold 0 (the backing session that fold 0 holds) and 14 on fold 2, with none
+flagged.
+
+### The carrier gate, pinned (the orchestrator's call)
+
+Page 2's carrier gate is its own zero-render preview: the board's carrier rule on D0's saved rebuilds, pinned in the
+code with the 5 songs that fail. In the preview:
+
+| Songs | Result |
+|---|---|
+| 15 | pass |
+| 1 | fails: the song is sparse (its own true DI is under 0.8 active on half A) |
+| 1 | fails: the rebuild loses half B's activity, on both folds |
+| 3 | fail: placed −3, −3 and −47 ms |
+
+- Any difference from the pinned preview stops the run before the plan (`BRDR-stopped`, `phase_board_rebuild_page2_stop`).
+- The 5 songs fall back to brd-model's preset, play on one letter and stay out of the read.
+- The count rule is dropped for page 2 only. With it unchanged, 5 failing open songs would stop page 2 at zero renders.
+- The entry stops if 3 or more songs fall back beyond the pinned five.
+
+### The read
+
+**The page `brdr-2`.**
+- 23 first hearings (20 screen songs and the 3 spares; the 5 fallbacks on one letter) and 2 repeats (one clean, one
+  crunch), 2 letters, blind, in the regular layout. No real card.
+- The cards come from two roots; the key and the reads live with the board.
+
+**The hold**, by the score, uses the unchanged rule over the 23 page songs (a fallback at ln 0).
+
+**The deciding row** is brdr-2 alone, at the 90% interval, on the 18 songs heard on two letters, coded by `BRDR_TABLE`.
+
+**The pooled row.** Beside it, and never deciding: brdr-1's 11 deciding songs and brdr-2's 18 pooled, one song one
+cluster, at a 95% interval. A 90% pooled row would lift a false "above" to 13 to 15% given brdr-1's lean; at 95% it is
+about 7%.
+
+**Power on 18 songs** (tie rate 1/11): the chance of reading "heard above" by true share.
+
+| True share | 0.50 | 0.60 | 0.682 | 0.75 | 0.80 | 0.85 |
+|---|---|---|---|---|---|---|
+| Heard above | 0.05 | 0.24 | 0.52 | 0.77 | 0.91 | 0.98 |
+
+brdr-2 is underpowered for shares under about 0.75, so "not known" is not evidence of no effect.
+
+**Beside rows:** clean and crunch; the screen songs and the spares; fold 0 and fold 2; clustered by lender session and
+by truth source; the repeats and the device; the score with its halves; the fallbacks; the lag estimates; the balance
+offsets; the real songs' line.
+
+### What runs when
+
+The code and a short review come first. Then, from a frozen tree, these zero-render steps:
+1. `folds`
+2. `rebuild-di` (demucs venv, CPU, 2 threads)
+3. `carriers` (the pinned gate)
+4. `plan`, then the seal `phase_board_rebuild_page2_plan`
+
+Then the renders:
+5. `search --shard 0/1 --first 2`, then `search --shard k/3`
+6. `answers`, then the seal `phase_board_rebuild_page2_entry`
+7. `render --shard k/3`, then `score`
+
+Then the read:
+8. `hold`
+9. unless held, `page`, then the key seal `phase_board_read_brdr-2`
+10. the sitting, `read`, the audit, and `phase_board_read_brdr-2_outcome`
+
+**Recorded calls** (the implementer's):
+- The entry stop counts only fallbacks beyond the pinned five.
+- The hold reads all 23 page songs.
+- brd-model's screen entry carries the screen's transfer commit.
+- The pooled row's 95% t quantiles are tabled.
+- Beside, by ear: clustered by lender session and by truth source.

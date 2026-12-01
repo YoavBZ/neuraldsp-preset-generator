@@ -17661,6 +17661,418 @@
     ],
     "decision": "BRDR-unknown -> a second page (brdr-2) instead of parking; decided by the orchestrator under the user's delegation of 2026-12-01, after the user's question (\"why should we ignore the improvement?\")",
     "sealed": "2026-12-01, after the independent audit; zero renders"
+   },
+   "phase_board_rebuild_page2": {
+    "declared": "2026-12-01 (T4b, page 2); nothing run, rebuilt, rendered or heard for page 2; zero renders",
+    "after": "phase_board_read_brdr-1_outcome (BRDR-unknown; the orchestrator's decision: a second page instead of parking) and the brdr-1 audit (sha256 768bf5befca17e4bcf3437cdacde07fb28764b4bbb82899d85cb2430472388fd), its section 5 (b)",
+    "orchestrator_calls": [
+     "page 2's carrier gate: option (b), the orchestrator's technical call: the zero-render preview of the 20 screen songs pinned with its 5 failures; any difference stops the run; the 5 named songs fall back, play on one letter and stay out of the read; the count rule dropped for page 2 only; 18 songs decide",
+     "the deciding row: brdr-2 alone at the 90% interval, BRDR_TABLE; beside it, never deciding, the pooled brdr-1 + brdr-2 row at a 95% interval",
+     "the screen entries under board-screen/entries, sealed under phase_board_rebuild_page2_entry; the page draws its cards from the two roots",
+     "the privacy rule for seals stands: counts only, no session or DI names"
+    ],
+    "implementer_calls": [
+     "the entry stop of page 2 counts only fallbacks beyond the pinned five (start refusals): 3 or more stop before the seal",
+     "the hold reads all 23 page songs (a fallback at ln 0), as page 1's read all its open songs",
+     "brd-model's screen entry carries the screen's transfer commit; its presets are the sealed transfer starts",
+     "the pooled row clusters by song (one song one cluster); its 95% t quantiles are tabled (T95), exact to 30 df",
+     "beside, by ear: clustered by lender session and by truth source (the label's cluster), 90%"
+    ],
+    "keys": {
+     "this": "phase_board_rebuild_page2",
+     "declared_for_later": [
+      "phase_board_rebuild_page2_plan",
+      "phase_board_rebuild_page2_stop",
+      "phase_board_rebuild_page2_entry",
+      "phase_board_read_brdr-2",
+      "phase_board_read_brdr-2_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "read": "brdr-2",
+     "entries": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "recipe": "cprime-xlance",
+     "folder": "<screen root>/rebuild",
+     "entries_root": "<screen root>/entries",
+     "page_root": "<board root>/reads/brdr-2",
+     "code": [
+      "learn/board_rebuild2.py",
+      "learn/board_rebuild2_run.py"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild (T4b): a second deciding read, brdr-2, on 23 built songs with true DIs (20 screen songs and the 3 spares); one preset per song from the song alone",
+     "product_change": "if heard above brd-model (BRDR-above), generate gains rebuild-then-search",
+     "cheapest": "about 4,000 renders, no separation, MPS job or training: 3 to 6 times cheaper than option 2",
+     "next": "brdr-2 heard above: brd-rebuild becomes the current best; not known or below: the DI branch is parked and option 2 is next (the user's yes for training)",
+     "end_to_end": "page brdr-2 against brd-model, heard against the song, on built songs with true DIs"
+    },
+    "decision": "BRDR-unknown on brdr-1 -> a second page (brdr-2) instead of parking; decided by the orchestrator under the user's delegation of 2026-12-01, after the user's question; option (b) for page 2's gate, the orchestrator's technical call",
+    "sources": {
+     "songs": "the 20 screen songs of board-screen/draw.json (sealed: phase_board_search_screen_draw, draw_sha256), their Song, backing, true DI, true guitar and true preset in the board's layout under the screen root, checked against each song's place.json (board_build.song_files_refusal) and place.json's sha256 sealed with the plan; plus the board's 3 spares (board version 2, sealed)",
+     "stem": "the product's X-LANCE stem of each screen song: its model folder's window under the screen root, key 'stem' (product_path separate --start 0, version stem), the window's sha256 equal to D0's record of the same song",
+     "start": "brd-model's preset for each screen song: screen/<tag>/model/preset.json (product_path render then pick, the stock-DI amp pick and the shipped loudness step), equal to the start_preset of that song's transfer record, whose sha256 is in transfer/records.json, sealed as phase_board_search_transfer; product_path.py and model_preset.py unchanged since d0f6f87b (0.7.130, brd-model's recipe), checked at the plan",
+     "spares": "the 3 spares' brd-rebuild and brd-model presets, clips and scores are the sealed entries' (phase_board_entry_brd-rebuild, phase_board_entry_brd-model): no new search or render",
+     "entries": "board-screen/entries/brd-rebuild and board-screen/entries/brd-model (scope built, the 20 screen songs), sealed together under phase_board_rebuild_page2_entry"
+    },
+    "product": {
+     "files": [
+      "learn/product_path.py",
+      "scripts/model_preset.py"
+     ],
+     "unchanged_since": "d0f6f87b49f79b6b207340d4ec165997c890960f",
+     "screen_model_commit": "f4e2e0dc4aba45cb8aef4d555f4ec9402f8e47c0"
+    },
+    "unchanged": [
+     "brd-rebuild's search (board_search_run.stage, the J0 judge, half A, START_TOL, 200 / 16 / 48)",
+     "the start (brd-model's preset by sha256) and the amp (brd-model's)",
+     "lag 0, the estimate beside, the first-two lag stop",
+     "the nets, the average, the recipe, the fold rule with amendment 1, the carrier rule",
+     "the hold rule",
+     "BRDR_TABLE",
+     "the home-ground note"
+    ],
+    "folds": {
+     "rule": {
+      "prefer": "fold 2 where fold 2 saw neither the song's DI nor its backing session (D0's leak table); else fold 0 where fold 0 saw neither (the songs on the backing session that K3 fold 0 holds); a song no fold of 0 and 2 left clean refuses",
+      "amendment_1": "where the preferred fold is 0, fold 0's carrier fails the board's carrier rule and fold 2's passes (both on D0's saved rebuilds, zero renders), the song takes fold 2 and is flagged: the backing session was seen by fold 2 as bleed, with that session's other DIs; the song's own DI and player were never seen; it is read beside, never deciding. Fold 2 must not have seen the song's DI",
+      "written": "folds.json once, before rebuild-di, from D0's leak table and saved rebuilds (their sha256 pinned); {tag: {fold, flag, why}} for every live built song; its sha256 into phase_board_rebuild_plan",
+      "public": "D0's leak table (DI files, sessions, players) and folds.json stay private: the ledger holds their hashes and the counts",
+      "uses": "truth-side metadata (the backing session) only to pick a net that never saw that session: leak avoidance, no answer information"
+     },
+     "counts": {
+      "fold_0": 6,
+      "fold_2": 14,
+      "flagged": 0,
+      "songs": 20
+     }
+    },
+    "carrier_gate": {
+     "preview": {
+      "0567c3a50db0": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "05728b2ef667": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.933,
+        "B": 0.977
+       },
+       "passes": true
+      },
+      "0d8bbb12c495": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 0.978,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "1496a4f2551f": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.911,
+        "B": 0.955
+       },
+       "passes": true
+      },
+      "3655ef445521": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "38a3d1c749bd": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.644,
+        "B": 0.682
+       },
+       "passes": false
+      },
+      "6737345d3ca9": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "70c066999ea8": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "730de6fd6f94": {
+       "placement_ms": -3,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": false
+      },
+      "7a42850427c8": {
+       "placement_ms": -3,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": false
+      },
+      "878b54d03c0f": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "9fe09f263627": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 0.977
+       },
+       "passes": true
+      },
+      "a5a72934cf6a": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "c0dfa577cc55": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 1.0,
+        "B": 0.977
+       },
+       "passes": true
+      },
+      "c3153ca58465": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 0.886
+       },
+       "passes": true
+      },
+      "c73ef48dde62": {
+       "placement_ms": -47,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": false
+      },
+      "c968d675c0be": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 1.0
+       },
+       "passes": true
+      },
+      "cdd66ea39847": {
+       "placement_ms": -1,
+       "activity": {
+        "A": 0.867,
+        "B": 0.977
+       },
+       "passes": true
+      },
+      "e09ec4fa1d34": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 1.0,
+        "B": 0.977
+       },
+       "passes": true
+      },
+      "e53a31eca5e1": {
+       "placement_ms": -2,
+       "activity": {
+        "A": 0.889,
+        "B": 0.727
+       },
+       "passes": false
+      }
+     },
+     "fallbacks": [
+      "38a3d1c749bd",
+      "730de6fd6f94",
+      "7a42850427c8",
+      "c73ef48dde62",
+      "e53a31eca5e1"
+     ],
+     "count_rule": "dropped for page 2 only (the orchestrator's call: page 2 is a new declaration made before any render, so its exact gate is pinned); the entry's stop counts only fallbacks beyond the pinned five",
+     "why": "with the count rule unchanged, 5 failing open songs would stop page 2 at zero renders",
+     "activity_tol": 0.01,
+     "entry_stop_beyond_pinned": 3
+    },
+    "stop": {
+     "code": "BRDR-stopped",
+     "key": "phase_board_rebuild_page2_stop",
+     "reasons": [
+      "the carriers differ from page 2's pinned preview",
+      "a first-two song's lag estimate is beyond +-96 samples",
+      "3 or more songs beyond the pinned fallbacks fall back at the entry"
+     ],
+     "next": "a rerun under the same plan only for a technical cause the orchestrator names (stop.json moved aside, the cause recorded); otherwise the DI branch is parked with this result, and option 2 is next"
+    },
+    "read": {
+     "page": "brdr-2: the 23 songs as first hearings (20 screen songs and the 3 spares; the 5 fallbacks on one letter) and 2 repeats (one clean, one crunch), 2 letters, blind, the regular layout; no real card",
+     "deciding_row": "brdr-2's all row alone (the one-letter cards leave it): 18 songs, 90% interval, BRDR_TABLE",
+     "void": "under 85% of the page's 23 first hearings answered (board.min_read)",
+     "pooled": "beside, never deciding: brdr-1's 11 deciding songs and brdr-2's 18, one song one cluster, the share's 95% delete-one-song jackknife t interval (a 90% pooled row would lift a false 'above' to 13-15% given brdr-1's lean; at 95% about 7%)",
+     "beside": [
+      "clean and crunch",
+      "the screen songs and the spares",
+      "fold 0 and fold 2",
+      "clustered by lender session (3 clusters)",
+      "clustered by truth source",
+      "the repeats and the device",
+      "the score with its halves",
+      "the fallbacks",
+      "the lag estimates",
+      "each song's balance offsets (O5)",
+      "the real songs' line"
+     ],
+     "power": "brdr-2 decides on its 18 songs alone at the 90% interval. Its chance of reading heard above (tie rate 1/11): 0.05 at a true share of 0.5, 0.24 at 0.60, 0.52 at 0.682 (brdr-1's observed share), 0.77 at 0.75, 0.91 at 0.80, 0.98 at 0.85. It is underpowered for shares under about 0.75; not known is not evidence of no effect. brdr-1 alone had 0.37 at 0.682 (its audit's correction 1)",
+     "hold": "by the score, before the page, the BRDS rule unchanged: ln(J0 brd-rebuild / J0 brd-model) on half B over the 23 page songs (a fallback at ln 0); if the 90% interval lies wholly above zero and the mean is +0.10 or beyond, the page is not built by default (BRDR-held unless the user asks to hear it)",
+     "table": [
+      "BRDR-held",
+      "BRDR-void",
+      "BRDR-above",
+      "BRDR-split",
+      "BRDR-unknown",
+      "BRDR-below"
+     ],
+     "power_18": [
+      {
+       "share": 0.5,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.053
+      },
+      {
+       "share": 0.6,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.235
+      },
+      {
+       "share": 0.682,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.517
+      },
+      {
+       "share": 0.75,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.769
+      },
+      {
+       "share": 0.8,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.906
+      },
+      {
+       "share": 0.85,
+       "tie": 0.0909,
+       "songs": 18,
+       "power": 0.978
+      }
+     ],
+     "pooled_t95": {
+      "1": 12.706,
+      "2": 4.303,
+      "3": 3.182,
+      "4": 2.776,
+      "5": 2.571,
+      "6": 2.447,
+      "7": 2.365,
+      "8": 2.306,
+      "9": 2.262,
+      "10": 2.228,
+      "11": 2.201,
+      "12": 2.179,
+      "13": 2.16,
+      "14": 2.145,
+      "15": 2.131,
+      "16": 2.12,
+      "17": 2.11,
+      "18": 2.101,
+      "19": 2.093,
+      "20": 2.086,
+      "21": 2.08,
+      "22": 2.074,
+      "23": 2.069,
+      "24": 2.064,
+      "25": 2.06,
+      "26": 2.056,
+      "27": 2.052,
+      "28": 2.048,
+      "29": 2.045,
+      "30": 2.042,
+      "40": 2.021,
+      "60": 2.0,
+      "120": 1.98
+     }
+    },
+    "counts": {
+     "page_songs": 23,
+     "screen": 20,
+     "spares": 3,
+     "deciding": 18,
+     "fallbacks": 5,
+     "folds": {
+      "fold_0": 6,
+      "fold_2": 14,
+      "flagged": 0,
+      "songs": 20
+     },
+     "renders": {
+      "search": "about 15 x 261 = about 3,900 (the 5 fallbacks are not searched)",
+      "board": "80 (the 20 screen songs through both entries, 2 each; truth controls exist)",
+      "total": "about 4,000",
+      "rate": "about 30 to 40 minutes on 3 processes, at brdr-1's measured 2,300 to 2,750 renders an hour a process"
+     },
+     "rebuilds": "20 CPU forward passes",
+     "separations_training_downloads": 0,
+     "page": {
+      "cards": 25,
+      "first_hearings": 23,
+      "repeats": 2
+     }
+    },
+    "schemas": {
+     "folds": "board-rebuild2-folds-1",
+     "rebuild": "board-rebuild2-di-1",
+     "carriers": "board-rebuild2-carriers-1",
+     "plan": "board-rebuild2-plan-1",
+     "run": "board-rebuild2-run-1",
+     "stop": "board-rebuild2-stop-1",
+     "hold": "board-rebuild2-hold-1"
+    }
    }
   }
  ],

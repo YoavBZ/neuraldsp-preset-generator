@@ -635,10 +635,13 @@ def load_group(tag, first, second, broot, alone):
     return np.load(ref), np.load(ca), np.load(cb)
 
 
-def build_read_page(args, rid, first, second, songs, board, broot, alone=False, one_letter=(), extra=None):
+def build_read_page(args, rid, first, second, songs, board, broot, alone=False, one_letter=(), extra=None, roots=None,
+                    words=()):
     """The read page and its key. one_letter: tags whose two entries share one preset (brd-search's fallbacks,
     amendment 6): they play on one letter (the first entry's clip) even where the two renders differ by a sample.
-    extra: fields added to the key (brds-1: the fallbacks and hold.json's sha256)."""
+    extra: fields added to the key (brds-1: the fallbacks and hold.json's sha256). roots: {tag: the board root that
+    holds the song's Song and clips} where it is not `broot` (brdr-2: the screen songs' root); words: more words no page
+    may show. The key, the page and reads.jsonl are written under `broot`."""
     import numpy as np
 
     kp = B.key_path(rid, broot)
@@ -646,7 +649,7 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
         raise SystemExit(f"{kp} exists: a page is built once")
     groups, same = {}, {}
     for s in songs:
-        ref, ya, yb = load_group(s["tag"], first, second, broot, alone)
+        ref, ya, yb = load_group(s["tag"], first, second, (roots or {}).get(s["tag"], broot), alone)
         groups[s["tag"]] = (ref, ya, yb)
         same[s["tag"]] = bool(np.array_equal(ya, yb)) or s["tag"] in set(one_letter)
     sitting = sitting_of(rid)
@@ -667,7 +670,7 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
     js = read_js()
     cards = cards_html([{**it, "n": it["card"]} for it in items], len(items))
     got = write_pages(B.page_dir(rid, broot), head, cards, [{**it, "n": it["card"]} for it in items], audio, js,
-                      "Song Tone Check", leak_words(board, broot, (first, second)))
+                      "Song Tone Check", leak_words(board, broot, (first, second)) | {w for w in words if len(w) > 2})
     key = key_doc(rid, first, second, items, got["build"], B.PAGE_SEED, sitting)
     key["levels"] = levels
     key["alone"] = alone

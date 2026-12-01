@@ -73,7 +73,12 @@ was declared, what was measured, and the research behind it.
   `phase_board_entry_brd-rebuild`, `_read_brdr-1`, `_read_brdr-1_outcome`): brd-ceil's search through a dry guitar
   rebuilt from the song's own X-LANCE stem by a stored C′ net (recipe `cprime-xlance`), from brd-model's preset, on
   the 15 built songs; a carrier gate at zero renders; one read `brdr-1` against brd-model (`BRDR_TABLE`, with the
-  score's hold). Not run.
+  score's hold). Read 2026-12-01: BRDR-unknown (underpowered).
+  **T4b, brdr-2** (declared 2026-12-01, its own section of the same plan; code `learn/board_rebuild2.py` and
+  `learn/board_rebuild2_run.py`; ledger `phase_board_rebuild_page2`, then `_plan`, `_stop`, `_entry`,
+  `phase_board_read_brdr-2`, `_outcome`): brd-rebuild's second deciding page, on the 20 screen songs and the 3 spares,
+  with the carrier gate pinned to its zero-render preview; the deciding row is brdr-2 alone at 90%, and the pooled row at
+  95% sits beside. Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
