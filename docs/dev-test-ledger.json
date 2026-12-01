@@ -17488,6 +17488,33 @@
     "where": "board runs read learn/board.py DISK_GUARD_GB = 15.0 (board, board_build, board_ceil, board_model, board_e0, board_real, board_screen, board_search_run, and board_rebuild_run through board_search_run.Ctx.disk_guard; board_loudar keeps an equal copy, tested equal). learn/trusted_data.py DISK_GUARD_GB is back at 31.0 (f4e2e0dc's hunks to it and to its two tests reverted): it is one of route 3's pinned files (test_fresh_world), and the finished historical modules keep 31 GB",
     "effect": "operational only: it decides when a step refuses to start, never what a render, a read or a table computes. phase_board_disk_guard's 15 GB for the board stands; no result changes",
     "why": "test_fresh_world.py::test_the_pinned_files_are_unchanged_against_the_base failed on origin/board since f4e2e0dc changed a pinned file; the board's guard now lives in an unpinned board file"
+   },
+   "phase_board_rebuild_plan": {
+    "sealed": "2026-12-01, before any search render; zero renders so far (folds, rebuild-di, carriers, plan)",
+    "sha256": "c390868bc22c7c5c1dedf5c6472e6f8abb90fe612d5ff2347470c6d83030f7f7",
+    "commit": "52a0ace7334f3ec359479e07a02bec1d607d6049",
+    "folds_sha256": "00e3f96aa01a46252ab6d352eda22f257d6bf0fbe3c051994a515e6bcca6f241",
+    "rebuild_sha256": "bff4b23cb255436dfdbb4a7841c43a68b0905397484b82f7ca4e66959431ee52",
+    "carriers_sha256": "4072167728be18fed3b5a423c7f5e5f1bf8a995c5807c618ede5f897665fe7f5",
+    "folds": {
+     "fold_0": 3,
+     "fold_2": 12,
+     "flagged": 1,
+     "songs": 15
+    },
+    "carrier_gate": "all 15 carriers match the review's preview (pass, placement in whole ms, activity within 0.01); no stop; no carrier fallback",
+    "rebuild_di": {
+     "torch": "2.14.0",
+     "threads": 2,
+     "device": "cpu",
+     "max_abs_diff_d0": 0.0
+    },
+    "first": [
+     "0dbfb3c087b9",
+     "0efcece68e89"
+    ],
+    "songs": 15,
+    "scope": "built (12 open, 3 spare)"
    }
   }
  ],
