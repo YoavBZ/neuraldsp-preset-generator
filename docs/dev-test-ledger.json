@@ -18138,6 +18138,53 @@
      "search": 3998,
      "board": "not yet"
     }
+   },
+   "phase_board_read_brdr-2": {
+    "sha256": "4c0e6669d6cf1813a11a59b7ec3b2c3665cd3ab0b63ecfb134961048c095b2de",
+    "read": "brdr-2",
+    "first": "brd-rebuild",
+    "second": "brd-model",
+    "build": "fc9cb0ea5b11",
+    "seed": 20262102,
+    "sitting": 12253921,
+    "letters": 2,
+    "cards": 25,
+    "first_hearings": 23,
+    "repeats": [
+     {
+      "card": 16,
+      "of": 6,
+      "cls": "clean",
+      "kind": "built"
+     },
+     {
+      "card": 25,
+      "of": 5,
+      "cls": "crunch",
+      "kind": "built"
+     }
+    ],
+    "shared_letter_cards": 5,
+    "first_hearings_split": {
+     "built": {
+      "crunch": 10,
+      "clean": 13
+     }
+    },
+    "screen_songs": 20,
+    "spares": 3,
+    "fallbacks": [
+     "38a3d1c749bd",
+     "730de6fd6f94",
+     "7a42850427c8",
+     "c73ef48dde62",
+     "e53a31eca5e1"
+    ],
+    "deciding": 18,
+    "hold_sha256": "3917233336dc67ff94a641ad87f4b95f94385ad42e71ae3e4c5e4f76c778bbb8",
+    "page_sha256": "d13e64c52e077247f20d7364cb252f600079225e3f15e402dbb0bccf758504d4",
+    "made": "2026-12-01: learn.board_rebuild2_run page, from the detached run tree at 5f77afe8, after phase_board_rebuild_page2_entry and the hold (no hold: by the score -0.231 [-0.452, -0.010] on the 23 songs, -0.295 [-0.577, -0.013] on the 18 deciding); before publishing",
+    "answers_doc": "answers/fc9cb0ea5b11"
    }
   }
  ],
