@@ -1114,6 +1114,32 @@ declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` 
   (the board's carrier rule plus D0's broken-output list). 11 or more failing carriers stop the run. The board run
   must reproduce it.
 
+### The board run and the read, coded (U3, U4; 2026-12-02, zero renders)
+
+- **The board stage, in order.** `board_retrain_run assign` (main venv; the only step that reads a song's player, from
+  D0's pinned leak table; the real songs split 19 / 16) → `preview` (the demucs venv, CPU, 2 threads; then seal
+  `_preview`) → `rebuild-di` (the demucs venv; bit-exact with the preview) → `carriers` (main venv; the preview's pass
+  or fail, placement in whole ms, activity within 0.01) → `plan` (then seal `_plan`) → `search --shard 0/1 --first 2`,
+  then `search --shard k/3` for k = 0, 1, 2 (`--rerun` once for a technical refusal) → `answers` (then seal
+  `phase_board_entry_brd-rebuild-2` with both roots' hashes) → `render --shard k/3` (70 renders) → `score`. Then
+  `board_retrain_read hold` → `page` (then seal `phase_board_read_brdt-1`, tell the user the songs were heard before,
+  publish) → `read --answers FILE` → `outcome`. With a stop or a hold standing, `read` (no answers) codes BRDT-stopped
+  or BRDT-held with no page.
+- **The search is brd-rebuild's.** A stub-renderer test holds this run's records equal to brd-rebuild's run on a board
+  song and to brdr-2's on a screen song (COMPARE_FIELDS), at the declared budgets for the board song.
+- **The rebuild path is October's when given October's nets.** On real data, this run's rebuild call with C′ folds 0
+  and 2 (fold 2 with brd-rebuild's re-EQ) rebuilds all 35 of brd-rebuild's stored DIs bit-exact (the demucs venv, torch
+  2.14.0, 2 threads; `board_retrain_run reproduce`, a test that does not skip where numpy is).
+- **D0's broken-output list as coded:** finite; 480,000 samples; −22.9 LUFS within 0.1; not silent; |r| with its own
+  stem under 0.9 (not a copy); the 10-ms onset envelopes' best lag 0 frames; GCC-PHAT below 2 kHz 40 to 80 samples
+  early. October's 35 stored DIs all pass (−73 to −52 samples, |r| at most 0.36).
+- **Implementer calls (for review C):** assign.json and preview.json sit beside nets.json in the pairs folder (LAYOUT);
+  the run-wide records under the board root's retrain/, each song's files under its own root's retrain/. The hold
+  covers the searched songs (HOLD_RULE). A start that changes what sounds falls back; a technical refusal still standing
+  after its one rerun is BRDT-stopped (P8). Letters are balanced within class for cards with the same letter groups (a
+  card with two identical clips has one letter fewer) by Latin rotations, the cards of a class ordered by lender session
+  first (N5); a repeat moves every group one letter on. Identical presets (by hash) share a letter like identical clips.
+
 ### The training pairs (N2 counted first)
 
 | Group | DIs | Windows (5-s grid, every passing one) | Pairs a window | Pairs |

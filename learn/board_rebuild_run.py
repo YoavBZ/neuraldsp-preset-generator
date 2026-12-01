@@ -627,10 +627,11 @@ def song_inputs(ctx, t, plan):
     return {"pkey": t, "amp": sr["amp"], "select": sr["select"]}, x32, ref, docs[t], stem
 
 
-def start_reference(ctx, t, plan, part, x32, judge, start, stem):
+def start_reference(ctx, t, plan, part, x32, judge, start, stem, path=None):
     """The song's start reference (2 renders), written once: the first evaluation step 1 asks for, rendered in its own
     fresh primed process through the carrier and judged as the search judges; beside it the lag estimate of the stem
-    against that render (`estimate_lag`; recorded, never used). -> (value, renders used, lag estimate or None)."""
+    against that render (`estimate_lag`; recorded, never used). path: start.json's place (default this run's
+    `start_path`; brd-rebuild-2's run passes its own). -> (value, renders used, lag estimate or None)."""
     import numpy as np
 
     from learn import audibility_measure as AM
@@ -638,7 +639,7 @@ def start_reference(ctx, t, plan, part, x32, judge, start, stem):
     from learn import pretrain_set as PS
     from learn import scratch_search as SS
 
-    path = start_path(t, ctx.data)
+    path = start_path(t, ctx.data) if path is None else pathlib.Path(path)
     sha = SS.npy_sha(x32)
     if path.exists():
         rec = json.loads(path.read_text())

@@ -110,6 +110,14 @@ the spares, whether the picked amp is the truth's, per song the lag, the control
 the page but read beside, the other open built songs decide; the void is the whole page's. Every BRDR cell carries
 the home-ground note with the offsets, the hold and its groups, and the real songs' line (out of scope, O4). No screen
 read is needed.
+
+**T4d: page brdt-1** (`build_read_page_n`, run by `learn/board_retrain_read.py`): the same regular layout with n
+entries (three: brd-rebuild-2, brd-rebuild, brd-model). Each song's entries whose clips (or presets) are identical share
+one letter (`clip_groups`); the seeded order and repeats are `ladder_ear.page_order`'s; then the letters are balanced
+within class over the cards with the same letter groups (`balance_letters_n`: Latin rotations, a class's cards ordered
+by lender session first), and a repeat moves every group one letter on. The key names the entries and the deciding pair
+(`first` over `second`), records the groups, the clips' sha256 and the balance, and re-derives from its seed
+(`key_problems_n`). `j0_of_n` reads every entry's score under each song's root. The two-entry page is unchanged.
 """
 
 from __future__ import annotations
@@ -684,6 +692,203 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
     print(f"BOARD PAGE DONE: read {rid}, {len(items)} cards ({n_first} first hearings), build {got['build']}, "
           f"{got['bytes'] / 1e6:.1f} MB of clips (inline page {got['inline_bytes'] / 1e6:.1f} MB) -> "
           f"{B.page_dir(rid, broot)}\nfor the ledger's {seal_key(rid)}, before publishing: key.json sha256 {ks}")
+
+
+# --- the n-entry page (brdt-1: three letters; `learn/board_retrain_read.py`) ----------------------------------------------
+# The two-entry page above is unchanged. A page of n entries (brdt-1: brd-rebuild-2, brd-model and brd-rebuild) keeps the
+# regular layout and the seeded order (`ladder_ear.page_order`, two repeats); identical clips share one letter; the
+# letters are balanced within each class (`balance_letters_n`); the key names the entries and the deciding pair.
+
+def clip_groups(names, same):
+    """(Pure.) One song's letter groups over `names`: entries whose clips are identical share a group (`same(a, b)`,
+    closed over transitively). -> [tuple of names], each group in `names` order, the groups by their first name."""
+    names = list(names)
+    root = {n: n for n in names}
+
+    def find(x):
+        while root[x] != x:
+            x = root[x]
+        return x
+
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if find(a) != find(b) and same(a, b):
+                root[find(b)] = find(a)
+    out = {}
+    for n in names:
+        out.setdefault(find(n), []).append(n)
+    return sorted((tuple(g) for g in out.values()), key=lambda g: names.index(g[0]))
+
+
+def latin_orders(groups):
+    """(Pure.) The orders a card's groups take on its letters, in turn: the rotations of the groups, then those of the
+    groups reversed. Every run of len(groups) cards in turn puts each group on each letter exactly once."""
+    g = list(groups)
+    rev = g[::-1]
+    return [g[i:] + g[:i] for i in range(len(g))] + [rev[i:] + rev[:i] for i in range(len(g))]
+
+
+def _shape(it):
+    return tuple(sorted(tuple(v) for v in it["letters"].values()))
+
+
+def balance_letters_n(items, seed=B.PAGE_SEED, strata=None):
+    """(Pure apart from `random`.) The letters balanced within each class: the first hearings of one class that hold the
+    same letter groups (most cards hold one entry a letter; a card where two clips are identical has one letter fewer,
+    so its balance is its own), in a seeded order (sorted by `strata` first where given, {tag: stratum}: the review's
+    note N5, class x session), take `latin_orders` of their groups in turn: each entry sits on each letter floor(n/k)
+    or ceil(n/k) times over those n cards of k letters. A repeat takes its first hearing's letters moved one letter on
+    (every group on another letter). -> new items (order, ids and cards kept)."""
+    import random
+
+    from learn import ladder_ear as LE
+
+    rng = random.Random(f"{seed}|balance-n")
+    out = [{**it, "letters": {k: list(v) for k, v in it["letters"].items()}} for it in items]
+    firsts = [it for it in out if not it["repeat_of"]]
+    for cls, shape in sorted({(it["cls"], _shape(it)) for it in firsts}):
+        mine = sorted((it for it in firsts if (it["cls"], _shape(it)) == (cls, shape)), key=lambda it: it["card"])
+        rng.shuffle(mine)
+        if strata:
+            mine.sort(key=lambda it: str(strata.get(it["tag"]) or ""))     # stable: seeded within a stratum
+        orders = latin_orders([list(g) for g in shape])
+        for i, it in enumerate(mine):
+            it["letters"] = {LE.LETTERS[j]: list(g) for j, g in enumerate(orders[i % len(orders)])}
+    by_card = {it["card"]: it for it in out}
+    for it in out:
+        if it["repeat_of"]:
+            orig = by_card[it["repeat_of"]]["letters"]
+            ks = sorted(orig)
+            it["letters"] = dict(sorted((ks[(j + 1) % len(ks)], list(orig[k])) for j, k in enumerate(ks)))
+    return out
+
+
+def letter_balance(items, names):
+    """(Pure.) Per class and letter count, per entry, how many first hearings put it on each letter (the key's record of
+    the balance): {"<class>/<k> letters": {name: {letter: n}}}."""
+    out = {}
+    for it in items:
+        if it["repeat_of"]:
+            continue
+        row = out.setdefault(f"{it['cls']}/{len(it['letters'])} letters", {n: {} for n in names})
+        for L, g in sorted(it["letters"].items()):
+            for n in g:
+                row[n][L] = row[n].get(L, 0) + 1
+    return out
+
+
+def order_items_n(songs, names, groups, seed=B.PAGE_SEED, sitting=0, strata=None):
+    """The n-entry page's items (pure apart from `random`): `order_items` with each song's letter groups (`groups`:
+    {tag: [tuple of names]}, `clip_groups`), then `balance_letters_n`."""
+    from learn import ladder_ear as LE
+
+    cards = [{"key": s["tag"], "cls": s["class"], "groups": [tuple(g) for g in groups[s["tag"]]]} for s in songs]
+    by = {s["tag"]: s for s in songs}
+    got = LE.page_order(cards, sitting, seed=seed, gap=LE.GAP)
+    num = {it["id"]: it["n"] for it in got}
+    out = [{"card": it["n"], "id": it["id"], "tag": it["key"], "kind": by[it["key"]]["kind"],
+            "cls": by[it["key"]]["class"], "letters": {k: list(v) for k, v in sorted(it["letters"].items())},
+            "repeat_of": num[it["repeat_of"]] if it["repeat_of"] else None} for it in got]
+    return balance_letters_n(out, seed, strata)
+
+
+def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0):
+    """An n-entry page's key: the entries (`names`), the deciding pair as `first` over `second` (what `read_cards`,
+    `repeats_agree` and `board.read_rows` read), the seed, the sitting, the letters, the build and the items."""
+    a, b = deciding
+    if a not in names or b not in names or a == b:
+        raise SystemExit(f"the deciding pair {deciding} is not two of {names}")
+    return {"schema": B.SCHEMAS["key"], "read": rid, "names": list(names), "first": a, "second": b,
+            "others": [n for n in names if n not in (a, b)], "seed": seed, "sitting": sitting, "letters": len(names),
+            "build": build, "items": items}
+
+
+def key_problems_n(key, songs, groups, strata=None):
+    """(Pure.) An n-entry key re-derived from its seed: [] when its letters and order are the seed's."""
+    again = order_items_n(songs, key["names"], groups, key["seed"], key["sitting"], strata)
+    return [] if again == key["items"] else ["the key's letters or order are not its seed's"]
+
+
+def build_read_page_n(rid, names, deciding, songs, board, broot, roots=None, shared=None, extra=None, words=(),
+                      strata=None):
+    """An n-entry read page and its key (zero renders). names: the entries; deciding: (first, second); songs: [board
+    song]; roots: {tag: the root holding the song's Song and clips} where not `broot`; shared: {tag: [names that hold one
+    preset]} (identical presets play on one letter even where two renders differ by a sample); words: more words no page
+    may show; strata: `balance_letters_n`'s. The clips of a group play the group's first entry's render. The key, the
+    page and reads.jsonl are written under `broot`. -> the key."""
+    import numpy as np
+
+    kp = B.key_path(rid, broot)
+    if kp.exists():
+        raise SystemExit(f"{kp} exists: a page is built once")
+    clips, refs, groups, csha = {}, {}, {}, {}
+    for s in songs:
+        t = s["tag"]
+        root = (roots or {}).get(t, broot)
+        clips[t], csha[t] = {}, {}
+        for n in names:
+            ref, cp = clip_paths(t, n, root)
+            for p in (ref, cp):
+                if not p.exists():
+                    raise SystemExit(f"{t}: {p.name} is not written: render first")
+            refs[t] = np.load(ref)
+            clips[t][n] = np.load(cp)
+            csha[t][n] = B.file_sha(cp)
+        tied = [set(g) for g in (shared or {}).get(t) or ()]
+        groups[t] = clip_groups(names, lambda a, b, t=t, tied=tied: bool(np.array_equal(clips[t][a], clips[t][b]))
+                                or any(a in g and b in g for g in tied))
+    sitting = sitting_of(rid)
+    items = order_items_n(songs, names, groups, B.PAGE_SEED, sitting, strata)
+    audio, levels = {}, {}
+    for it in items:
+        card = {"ref": refs[it["tag"]], **{L: clips[it["tag"]][grp[0]] for L, grp in it["letters"].items()}}
+        lev, info, lufs, off = level_group(card)
+        if off:
+            raise SystemExit(f"{it['tag']}: letters {off} are off the Song's loudness after levelling: stop and audit")
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        for k, y in lev.items():
+            audio[f"{it['id']}-{k}"] = y
+    n_first = first_hearings(items)
+    shown = [{**it, "n": it["card"]} for it in items]
+    got = write_pages(B.page_dir(rid, broot), intro("read", len(items)), cards_html(shown, len(items)), shown, audio,
+                      read_js(), "Song Tone Check", leak_words(board, broot, tuple(names)) | {w for w in words if len(w) > 2})
+    key = key_doc_n(rid, names, deciding, items, got["build"], B.PAGE_SEED, sitting)
+    key.update({"levels": levels, "alone": False, "groups": {t: [list(g) for g in v] for t, v in sorted(groups.items())},
+                "clip_sha256": csha, "strata": strata, "balance": letter_balance(items, names)})
+    key.update(extra or {})
+    kp.parent.mkdir(parents=True, exist_ok=True)
+    kp.write_text(json.dumps(key, indent=1) + "\n")
+    ks = B.file_sha(kp)
+    B.append_read({"read": rid, "event": "page", "first": key["first"], "second": key["second"], "names": list(names),
+                   "key_sha256": ks, "page_sha256": got["page_sha256"], "cards": len(items), "first_hearings": n_first,
+                   "alone": False}, broot)
+    print(f"BOARD PAGE DONE: read {rid}, {len(names)} letters, {len(items)} cards ({n_first} first hearings), build "
+          f"{got['build']}, {got['bytes'] / 1e6:.1f} MB of clips (inline page {got['inline_bytes'] / 1e6:.1f} MB) -> "
+          f"{B.page_dir(rid, broot)}\nfor the ledger's {seal_key(rid)}, before publishing: key.json sha256 {ks}")
+    return key
+
+
+def j0_of_n(key, roots, broot):
+    """{tag: {"j0": {name: J0}, "by_half": {h: {name: J0}}}} from every entry's score.json under each song's root
+    (`roots`: {tag: root}, else `broot`): an n-entry page's `j0_of`. A song missing any entry's score is left out."""
+    docs = {}
+    out = {}
+    for it in key["items"]:
+        t = it["tag"]
+        root = (roots or {}).get(t, broot)
+        rows = []
+        for n in key["names"]:
+            if (n, str(root)) not in docs:
+                p = B.score_json(n, root)
+                docs[(n, str(root))] = json.loads(p.read_text()).get("songs", {}) if p.exists() else {}
+            rows.append(docs[(n, str(root))].get(t))
+        if it["kind"] != "built" or None in rows:
+            continue
+        out[t] = {"j0": {n: r["j0"] for n, r in zip(key["names"], rows)}}
+        halves = sorted(set.intersection(*[set(r.get("j0_by_half") or {}) for r in rows]))
+        if halves:
+            out[t]["by_half"] = {h: {n: r["j0_by_half"][h] for n, r in zip(key["names"], rows)} for h in halves}
+    return out
 
 
 def day1_code(broot):
