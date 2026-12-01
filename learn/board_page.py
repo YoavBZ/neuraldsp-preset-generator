@@ -15,6 +15,13 @@ clips the render side wrote.
     $MAIN -m learn.board_page page --read model-1 [--data-dir D]             # brd-model over brd-now, built and real
     $MAIN -m learn.board_page read --read model-1 --answers FILE [--data-dir D]   # BRDM_TABLE's cell, once
     $MAIN -m learn.board_page outcome --read model-1 [--data-dir D]          # the cell, rows, D5 note, confounds
+    # T4 (brd-search over brd-model, board version 2, the open built songs only):
+    $MAIN -m learn.board_page hold [--data-dir D]                            # the score's hold check -> reads/brds-1/hold.json
+    $MAIN -m learn.board_page hold --user-yes "WORDS" [--data-dir D]        # on a hold, the user's ask to hear it, recorded
+    $MAIN -m learn.board_page page --read brds-1 [--data-dir D]              # refused before the entry's seal, the hold
+    $MAIN -m learn.board_page read --read brds-1 --answers FILE [--screen F] [--data-dir D]   # BRDS_TABLE's cell, once
+    $MAIN -m learn.board_page read --read brds-1 [--screen F] [--data-dir D]                  # held: BRDS-held, no page
+    $MAIN -m learn.board_page outcome --read brds-1 [--data-dir D]           # the cell, the home-ground note, the hold
 
 **The regular layout only** (`ladder_ear`, `ear_vreal`, `c1a_ear`): one card a song with its own play buttons (the
 Song and the lettered versions, looping together, switching instantly) and its own answer buttons; ranks with ties
@@ -71,7 +78,23 @@ both entries cover, built and real, once, and 2 repeats (one clean, one crunch).
 `seen_by.carrier_recipe`; model-1 is coded by `board.entry_outcome(..., BRDM_TABLE)` (its void cell BRDM-void below 85%
 answered), with the rows by recipe, the page-2 trigger, the D5 note and, with real rows, `board.REAL_CONFOUNDS`.
 `outcome` prints the cell, the rows apart, the page-2 trigger, the D5 note, the confounds and the ledger's record
-(phase_board_read_model-1_outcome: the code and read.json's sha256).
+(phase_board_read_model-1_outcome: the code and read.json's sha256). The model-1 audit's three corrections
+(`board.real_cards`): the real songs on the page are counted with their can't-judge cards, apart from the judged ones,
+so "no real songs" is claimed only when no real card was shown; the page-2 trigger fires on real cards shown whose row
+is not known by ear; the D5 note's home-ground chance simulates the real songs on the page at 0.5. They change no cell.
+
+**T4: page brds-1** (`learn/board_search.py`'s declaration, plan section 3.7, amendments 5, 6 and 10): brd-search over
+brd-model on board version 2's open built songs (12 first hearings and 2 repeats, 14 cards, 2 letters, no real card;
+every open built song must be in both entries). Before the page, `hold` (zero renders) runs `board_search.hold_rule` on
+both entries' score.json (half B, the page's built songs) and writes reads/brds-1/hold.json once; if it holds, the page
+is not built unless the user's ask to hear it is recorded (`hold --user-yes`). `page` refuses unless model-1's cell made
+brd-model the current best, brd-search's entry is sealed on origin/board (`board.entry_seal_refusal`), and hold.json
+is written and does not hold (or the user asked). A song the search fell back on (entry.json's `fallbacks`: brd-model's
+preset) plays on one letter and leaves the read (`same_letter`); the key lists them. `read` codes `BRDS_TABLE` by
+`board_search.brds_outcome` (25 states: `held`, then BRDM's 24), its void cell BRDS-void (`board_search.void_code_of`);
+with no page and a hold not overridden, `read` (no answers) records BRDS-held. Every BRDS cell carries the home-ground
+note with the screen's ts-embed and ts-embed-oof rows (`--screen`: the screen read's JSON, default
+<data>/board-screen/screen/read.json).
 """
 
 from __future__ import annotations
@@ -91,6 +114,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from learn import board as B  # noqa: E402  (stdlib at import)
+from learn import board_search as S  # noqa: E402  (stdlib at import)
 
 SR = 48000
 KBPS = 96
@@ -595,7 +619,10 @@ def load_group(tag, first, second, broot, alone):
     return np.load(ref), np.load(ca), np.load(cb)
 
 
-def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
+def build_read_page(args, rid, first, second, songs, board, broot, alone=False, one_letter=(), extra=None):
+    """The read page and its key. one_letter: tags whose two entries share one preset (brd-search's fallbacks,
+    amendment 6): they play on one letter (the first entry's clip) even where the two renders differ by a sample.
+    extra: fields added to the key (brds-1: the fallbacks and hold.json's sha256)."""
     import numpy as np
 
     kp = B.key_path(rid, broot)
@@ -605,7 +632,7 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
     for s in songs:
         ref, ya, yb = load_group(s["tag"], first, second, broot, alone)
         groups[s["tag"]] = (ref, ya, yb)
-        same[s["tag"]] = bool(np.array_equal(ya, yb))
+        same[s["tag"]] = bool(np.array_equal(ya, yb)) or s["tag"] in set(one_letter)
     sitting = sitting_of(rid)
     items = order_items(songs, first, second, same, B.PAGE_SEED, sitting)
     audio, levels = {}, {}
@@ -628,6 +655,7 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False):
     key = key_doc(rid, first, second, items, got["build"], B.PAGE_SEED, sitting)
     key["levels"] = levels
     key["alone"] = alone
+    key.update(extra or {})
     kp.parent.mkdir(parents=True, exist_ok=True)
     kp.write_text(json.dumps(key, indent=1) + "\n")
     ks = B.file_sha(kp)
@@ -645,9 +673,63 @@ def day1_code(broot):
     return json.loads(p.read_text()).get("code") if p.exists() else None
 
 
-def page_refusal(rid, first, second, version, day1):
+SEARCH_BOARD_VERSION = B.MODEL_BOARD_VERSION   # brds-1 plays board version 2's open built songs
+HOLD_SCHEMA = "board-search-hold-1"
+HOLD_FILE = "hold.json"
+NOT_CHECKED = "not checked"                    # page_refusal's default for brds-1's entry seal: it refuses
+
+
+def hold_path(root=None):
+    return B.read_dir(S.READ_SEARCH, root) / HOLD_FILE
+
+
+def model1_code(broot):
+    """model-1's code from reads/model-1/read.json, or None (not read yet)."""
+    p = B.read_json(B.READ_MODEL, broot)
+    return json.loads(p.read_text()).get("code") if p.exists() else None
+
+
+def _iv(row, fmt="{:+.3f}"):
+    """(Pure.) A row's mean and 90% interval as text (or "none")."""
+    if not row or row.get("mean") is None:
+        return "none"
+    lo, hi = row.get("lo90"), row.get("hi90")
+    return (fmt.format(row["mean"]) + " (90% " + ("?" if lo is None else fmt.format(lo)) + " to "
+            + ("?" if hi is None else fmt.format(hi)) + f", {row.get('songs')} songs)")
+
+
+def held_why(hold):
+    """(Pure.) The refusal's text when the score holds the page: the effect size, and what the user may do."""
+    return (f"BRDS-held: by the score brd-search reads decided worse than brd-model on half {hold.get('half')}: ln(J0 "
+            f"brd-search / J0 brd-model) {_iv(hold.get('row'))}. The page is not built unless the user asks to hear it "
+            "(`hold --user-yes \"WORDS\"`); else `read --read brds-1` records BRDS-held")
+
+
+def search_page_refusal(first, second, version, model1, seal=NOT_CHECKED, hold=None):
+    """(Pure.) Why page brds-1 may not be built, or None: brd-search over brd-model on board version 2; model-1's cell
+    made brd-model the current best; brd-search's entry sealed on origin/board (`seal`: `board.entry_seal_refusal`'s
+    answer, None when sealed); the hold checked (`hold`: hold.json) and not holding, or the user's ask recorded."""
+    rid = S.READ_SEARCH
+    if (first, second) != S.SEARCH_PAIR:
+        return f"{rid} reads {S.SEARCH_PAIR[0]} over {S.SEARCH_PAIR[1]}"
+    if version != SEARCH_BOARD_VERSION:
+        return f"{rid} reads the board's version {SEARCH_BOARD_VERSION}; board.json is version {version}"
+    cell = B.coded_cell(*B.MODEL_PAIR, model1)
+    if not cell or cell["best"] != B.MODEL:
+        return f"{rid} reads against brd-model as the current best; model-1 read {model1!r}"
+    if seal:
+        return f"{rid}: {S.SEARCH}'s entry is not sealed: {seal}"
+    if hold is None:
+        return f"{rid}: the hold is not checked: run `learn.board_page hold` first (zero renders)"
+    if S.held_state(hold, bool(hold.get("user_yes"))):
+        return held_why(hold)
+    return None
+
+
+def page_refusal(rid, first, second, version, day1, model1=None, seal=NOT_CHECKED, hold=None):
     """(Pure.) Why a read page may not be built, or None. Day one: brd-ceil over brd-now on version 1. Any later read:
-    day one's read.json holds BRD-heard (`board.model_page_refusal`); model-1: brd-model over brd-now on version 2."""
+    day one's read.json holds BRD-heard (`board.model_page_refusal`); model-1: brd-model over brd-now on version 2;
+    brds-1: `search_page_refusal` (model1, seal and hold are its inputs)."""
     if first == second:
         return "a read is two entries"
     if rid == B.DAY1:
@@ -664,10 +746,100 @@ def page_refusal(rid, first, second, version, day1):
             return f"{B.READ_MODEL} reads {B.MODEL_PAIR[0]} over {B.MODEL_PAIR[1]}"
         if version != B.MODEL_BOARD_VERSION:
             return f"{B.READ_MODEL} reads the board's version {B.MODEL_BOARD_VERSION}; board.json is version {version}"
+    if rid == S.READ_SEARCH:
+        return search_page_refusal(first, second, version, model1, seal, hold)
     return None
 
 
+def search_entry_seal(broot, ledger=None):
+    """brd-search's entry seal on origin/board: None when sealed, else why (`board.entry_seal_refusal`)."""
+    p = B.entry_json(S.SEARCH, broot)
+    if not p.exists():
+        return f"{p.name}: no entry.json"
+    e = json.loads(p.read_text())
+    return B.entry_seal_refusal(B.branch_entry() if ledger is None else ledger, e, B.file_sha(p))
+
+
+def search_songs(board, broot):
+    """brds-1's songs: the board's open built songs, every one in both entries (else it refuses); no real card."""
+    a, b = entry_doc(S.SEARCH, broot), entry_doc(B.MODEL, broot)
+    songs = [s for s in board["songs"] if s["status"] == "open" and s["kind"] == "built"]
+    miss = [s["tag"] for s in songs if s["tag"] not in a["presets"] or s["tag"] not in b["presets"]]
+    if miss:
+        raise SystemExit(f"{S.READ_SEARCH}: open built songs not in both entries: {miss}")
+    if not songs:
+        raise SystemExit(f"{S.READ_SEARCH}: no open built song")
+    return songs
+
+
+def fallback_tags(broot):
+    """brd-search's songs that fell back on brd-model's preset (entry.json's `fallbacks`, amendment 6)."""
+    return sorted(entry_doc(S.SEARCH, broot).get("fallbacks") or {})
+
+
+def hold_doc(search_scores, model_scores, tags, fallbacks=()):
+    """(Pure apart from the interval helpers.) hold.json's body: `board_search.hold_rule` on the two entries' score.json
+    songs over the page's built songs (half B), the fallback songs named. They stay in the hold: the declared rule reads
+    the open built songs, and a fallback's ln ratio is about zero, so keeping it can only make a hold less likely."""
+    h = S.hold_rule(search_scores, model_scores, tags)
+    return {"schema": HOLD_SCHEMA, "read": S.READ_SEARCH, "first": S.SEARCH_PAIR[0], "second": S.SEARCH_PAIR[1],
+            "tags": sorted(tags), "fallbacks": sorted(fallbacks), **h, "user_yes": None}
+
+
+def cmd_hold(args):
+    """The score's hold check before page brds-1 (zero renders): -> reads/brds-1/hold.json, once. With --user-yes, on a
+    hold, the user's ask to hear the page anyway is recorded in it (before the page, and never after BRDS-held is
+    read)."""
+    broot, board = ctx(args.data_dir)
+    rid, hp = S.READ_SEARCH, hold_path(broot)
+    if getattr(args, "user_yes", None):
+        if not hp.exists():
+            raise SystemExit(f"{hp}: no hold check yet: run `hold` first")
+        doc = json.loads(hp.read_text())
+        if not doc.get("hold"):
+            raise SystemExit("the score does not hold the page: there is nothing to override")
+        if doc.get("user_yes"):
+            raise SystemExit(f"the user's ask is recorded already: {doc['user_yes']}")
+        if B.read_json(rid, broot).exists() or B.key_path(rid, broot).exists():
+            raise SystemExit(f"{rid} has a page or a read already: the ask comes before either")
+        doc["user_yes"] = {"said": args.user_yes, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        hp.write_text(json.dumps(doc, indent=1) + "\n")
+        B.append_read({"read": rid, "event": "hold-yes", "hold_sha256": B.file_sha(hp)}, broot)
+        print(f"BOARD HOLD: the user's ask recorded; the page may be built (hold.json sha256 {B.file_sha(hp)})")
+        return
+    if hp.exists():
+        raise SystemExit(f"{hp} exists: the hold is checked once")
+    if B.board_version(broot) != SEARCH_BOARD_VERSION:
+        raise SystemExit(f"{rid} reads the board's version {SEARCH_BOARD_VERSION}")
+    why = search_entry_seal(broot)
+    if why:
+        raise SystemExit(f"{S.SEARCH}: {why}")
+    sealed_board(broot)
+    tags = [s["tag"] for s in search_songs(board, broot)]
+    docs = {}
+    for name in S.SEARCH_PAIR:
+        p = B.score_json(name, broot)
+        if not p.exists():
+            raise SystemExit(f"{name}: no score.json: `learn.board score {name}` first")
+        docs[name] = json.loads(p.read_text()).get("songs") or {}
+    doc = hold_doc(docs[S.SEARCH], docs[B.MODEL], tags, fallback_tags(broot))
+    if doc["missing"]:
+        raise SystemExit(f"no half-{doc['half']} score for {doc['missing']}: score both entries first")
+    doc["scores_sha256"] = {n: B.file_sha(B.score_json(n, broot)) for n in S.SEARCH_PAIR}
+    doc["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    hp.parent.mkdir(parents=True, exist_ok=True)
+    hp.write_text(json.dumps(doc, indent=1) + "\n")
+    B.append_read({"read": rid, "event": "hold", "hold": doc["hold"], "row": doc["row"], "songs": doc["songs"],
+                   "hold_sha256": B.file_sha(hp)}, broot)
+    print(f"BOARD HOLD {rid}: ln(J0 {S.SEARCH} / J0 {B.MODEL}) on half {doc['half']}, by the score: {_iv(doc['row'])}; "
+          f"fallback songs {len(doc['fallbacks'])}")
+    print(held_why(doc) if doc["hold"] else "the score does not hold the page: `page --read brds-1` may be built")
+    print(f"hold.json sha256 {B.file_sha(hp)}")
+
+
 def cmd_page(args):
+    if args.read == S.READ_SEARCH:
+        return cmd_page_search(args)
     broot, board = ctx(args.data_dir)
     pair = B.MODEL_PAIR if args.read == B.READ_MODEL else B.DAY1_PAIR
     first, second = args.first or pair[0], args.second or pair[1]
@@ -682,6 +854,28 @@ def cmd_page(args):
     if len({s["class"] for s in songs}) < 2:
         raise SystemExit("a page needs clean and crunch songs (its repeats)")
     build_read_page(args, args.read, first, second, songs, board, broot)
+
+
+def cmd_page_search(args):
+    """Page brds-1: brd-search over brd-model, the open built songs once and 2 repeats, the fallbacks on one letter."""
+    broot, board = ctx(args.data_dir)
+    rid = S.READ_SEARCH
+    first, second = args.first or S.SEARCH_PAIR[0], args.second or S.SEARCH_PAIR[1]
+    hp = hold_path(broot)
+    hold = json.loads(hp.read_text()) if hp.exists() else None
+    seal = search_entry_seal(broot) if (first, second) == S.SEARCH_PAIR else NOT_CHECKED
+    why = page_refusal(rid, first, second, B.board_version(broot), day1_code(broot), model1_code(broot), seal, hold)
+    if why:
+        raise SystemExit(why)
+    sealed_board(broot)
+    songs = search_songs(board, broot)
+    if sorted(s["tag"] for s in songs) != hold.get("tags"):
+        raise SystemExit("hold.json was checked on other songs than the page's: stop and audit")
+    if len({s["class"] for s in songs}) < 2:
+        raise SystemExit("a page needs clean and crunch songs (its repeats)")
+    fb = fallback_tags(broot)
+    build_read_page(args, rid, first, second, songs, board, broot, one_letter=fb,
+                    extra={"fallbacks": fb, "hold_sha256": B.file_sha(hp), "board_version": SEARCH_BOARD_VERSION})
 
 
 def sealed_board(broot):
@@ -731,13 +925,61 @@ def j0_of(key, broot):
 
 def read_table(rid, first, second):
     """The outcome table a read is coded by: day one's BRD_TABLE, a coded pair's (`board.READ_TABLES`: model-1's
-    BRDM_TABLE), else None (an uncoded read: its rows only)."""
+    BRDM_TABLE, brds-1's BRDS_TABLE), else None (an uncoded read: its rows only)."""
     return B.BRD_TABLE if rid == B.DAY1 else B.READ_TABLES.get((first, second))
 
 
 def void_code(table):
-    """The table's code for a page under 85% answered (its `read: False` cell), else "void"."""
-    return next((c["code"] for c in table or () if c["match"] == {"read": False}), "void")
+    """The table's code for a page under 85% answered (the cell whose match holds read False: BRD-void, BRDM-void,
+    BRDS-void, whose match also holds held False), else "void" (`board_search.void_code_of`)."""
+    return S.void_code_of(table or ())
+
+
+SCREEN_READ = ("screen", "read.json")          # the screen read's default place under board_search.screen_root
+
+
+def screen_rows_of(args):
+    """The screen's ts-embed and ts-embed-oof rows for the home-ground note (amendment 10): --screen FILE, else
+    <data>/board-screen/screen/read.json; its "rows" keyed by `board_search` row ids. -> (embed, oof, sha256, path).
+    Refuses when the file is missing or holds no primary row: every BRDS cell prints the note with them."""
+    p = pathlib.Path(args.screen).expanduser() if getattr(args, "screen", None) else \
+        S.screen_root(args.data_dir).joinpath(*SCREEN_READ)
+    if not p.exists():
+        raise SystemExit(f"{p}: no screen read: every BRDS cell prints the screen's ts-embed and ts-embed-oof rows "
+                         "(pass --screen FILE)")
+    rows = json.loads(p.read_text()).get("rows") or {}
+    if S.PRIMARY not in rows:
+        raise SystemExit(f"{p}: no {S.PRIMARY} row: not the screen's read")
+    return rows[S.PRIMARY], rows.get(S.OOF_ROW), B.file_sha(p), str(p)
+
+
+def read_held(args, broot):
+    """brds-1 with no page: the score held it (hold.json) and the user did not ask to hear it -> BRDS-held, once."""
+    rid = S.READ_SEARCH
+    hp = hold_path(broot)
+    if not hp.exists():
+        raise SystemExit(f"{rid}: no key and no hold check: run `hold`, then `page --read {rid}`")
+    hold = json.loads(hp.read_text())
+    if not S.held_state(hold, bool(hold.get("user_yes"))):
+        raise SystemExit(f"{rid}: no key, and the score does not hold the page (or the user asked to hear it): build "
+                         "the page first")
+    if getattr(args, "answers", None):
+        raise SystemExit("BRDS-held reads no answers: the page was never built")
+    if B.read_json(rid, broot).exists() or any(r.get("read") == rid and r.get("event") == "read"
+                                               for r in B.read_log(broot)):
+        raise SystemExit(f"read {rid} was read already: a page is read once")
+    emb, oof, ssha, spath = screen_rows_of(args)
+    out = S.brds_outcome([], len(hold.get("tags") or ()), held=True, hold=hold, oof=oof, embed=emb)
+    out.update({"read": rid, "first": hold["first"], "second": hold["second"], "hold_sha256": B.file_sha(hp),
+                "screen_sha256": ssha, "screen": spath, "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    B.read_dir(rid, broot).mkdir(parents=True, exist_ok=True)
+    B.read_json(rid, broot).write_text(json.dumps(out, indent=1, default=str) + "\n")
+    B.append_read({"read": rid, "event": "read", "first": out["first"], "second": out["second"], "code": out["code"],
+                   "held": True, "hold_sha256": out["hold_sha256"],
+                   "rows": {"reading": "held by the score (no ear read)", "cards": 0}}, broot)
+    print(held_why(hold))
+    print(f"BOARD READ DONE: {rid} {out['code']} -> {B.read_json(rid, broot)} (sha256 "
+          f"{B.file_sha(B.read_json(rid, broot))})")
 
 
 def cmd_read(args):
@@ -746,8 +988,12 @@ def cmd_read(args):
     broot, board = ctx(args.data_dir)
     rid = args.read
     kp = B.key_path(rid, broot)
+    if rid == S.READ_SEARCH and not kp.exists():
+        return read_held(args, broot)
     if not kp.exists():
         raise SystemExit(f"{rid}: no key")
+    if not getattr(args, "answers", None):
+        raise SystemExit(f"{rid}: --answers FILE is required")
     if B.read_json(rid, broot).exists():
         raise SystemExit(f"{rid}: read.json exists: a page is read once")
     why = B.read_once_refusal(B.read_log(broot), rid)
@@ -773,13 +1019,27 @@ def cmd_read(args):
                        "unanswered": un}, broot)
         raise SystemExit(f"{void_code(table)}: {got} of {n_first} first hearings answered ({cj} of them can't-judge "
                          f"marks), under {need}: the page is not read; finish its {un} unanswered songs")
+    search = (key["first"], key["second"]) == S.SEARCH_PAIR
+    if search:
+        hp = hold_path(broot)
+        hold = json.loads(hp.read_text()) if hp.exists() else None
+        if hold is None or B.file_sha(hp) != key.get("hold_sha256"):
+            raise SystemExit(f"{rid}: hold.json is not the one the page was built on: stop and audit")
+        if S.held_state(hold, bool(hold.get("user_yes"))):
+            raise SystemExit(f"{rid}: the hold holds and no ask is recorded, yet a page exists: stop and audit")
+        emb, oof, ssha, spath = screen_rows_of(args)
     B.answers_path(rid, broot).write_text(raw)
     if rid == B.DAY1:
         out = B.day1_outcome(cards, n_first)
+    elif search:
+        out = S.brds_outcome(cards, n_first, held=False, hold=hold, oof=oof, embed=emb,
+                             sim_draws=getattr(args, "sim_draws", B.POWER_DRAWS))
+        out.update({"fallbacks": key.get("fallbacks") or [], "hold_sha256": key.get("hold_sha256"),
+                    "screen_sha256": ssha, "screen": spath})
     elif table is not None:
         out = B.entry_outcome(cards, n_first, key["first"], key["second"], table,
                               sim_draws=getattr(args, "sim_draws", B.POWER_DRAWS))
-        if out["rows"].get("real"):
+        if out["rows"].get("real") or (out.get("real_cards") or {}).get("on_page"):
             out["real_confounds"] = list(B.REAL_CONFOUNDS)
     else:
         rows = B.read_rows(cards, key["first"], key["second"])
@@ -810,28 +1070,72 @@ def _row_line(name, row):
             f"{row.get('cards')} songs; above/ties/below {row.get('above')}/{row.get('ties')}/{row.get('below')}")
 
 
+def _screen_line(name, row):
+    if not row:
+        return f"  {name} on the screen: not given"
+    return (f"  {name} on the screen: plain rho {_iv(row.get('rho_own'))}; d {_iv(row.get('d'))}; reads the song: "
+            f"{row.get('reads_song')}")
+
+
+def home_ground_lines(hg):
+    """(Pure.) The home-ground note, printed with every BRDS cell (amendment 10)."""
+    return [f"home ground (printed with every BRDS cell): {hg.get('says')}",
+            _screen_line("ts-embed", hg.get("ts_embed")), _screen_line("ts-embed-oof", hg.get("ts_embed_oof")),
+            f"  ({hg.get('oof_note')})"]
+
+
+def hold_line(hold):
+    """(Pure.) The hold, by the score, beside every BRDS cell."""
+    if not hold:
+        return "the hold: not recorded"
+    ask = hold.get("user_yes")
+    return (f"the hold, by the score (half {hold.get('half')}, ln(J0 brd-search / J0 brd-model)): {_iv(hold.get('row'))}; "
+            f"holds: {'yes' if hold.get('hold') else 'no'}" + (f"; the user asked to hear it: {ask.get('said')!r}"
+                                                               if ask else "")
+            + f"; fallback songs {len(hold.get('fallbacks') or [])}")
+
+
 def outcome_text(r, cell, read_sha, ledger_key):
-    """(Pure.) A coded read's outcome (model-1's BRDM cell): the cell, the report, the rows apart (the all row decides;
-    the built, real and real-by-recipe rows beside), the page-2 trigger, the D5 note and, with the real rows, the real
-    card's confounds; then the ledger's record."""
+    """(Pure.) A coded read's outcome (model-1's BRDM cell, brds-1's BRDS cell): the cell, the report, the rows apart
+    (the all row decides; the built, real and real-by-recipe rows beside), the real songs on the page (judged and
+    can't-judge apart), the page-2 trigger, the D5 note and, with real cards on the page, the real card's confounds;
+    a BRDS cell also the home-ground note and the hold (BRDS-held: those only, no ear read); then the ledger's record."""
     rows = r.get("rows") or {}
-    out = [f"{r['code']}: {cell['when']}", f"  -> {cell['then']} (current best: {cell['best']})",
-           "report: " + json.dumps(r.get("report"), default=str), "rows (the all row decides; the rest beside):",
-           _row_line("all", rows.get("all")), _row_line("built", rows.get("built")), _row_line("real", rows.get("real"))]
+    out = [f"{r['code']}: {cell['when']}", f"  -> {cell['then']} (current best: {cell['best']})"]
+    if r.get("home_ground"):
+        out += home_ground_lines(r["home_ground"])
+    if "hold" in r:
+        out.append(hold_line(r.get("hold")))
+    if (r.get("state") or {}).get("held"):
+        out.append("not an ear result: no page was built")
+        out.append(f"for the ledger's {ledger_key}: {json.dumps({'code': r['code'], 'read_sha256': read_sha})}")
+        return "\n".join(out)
+    out += ["report: " + json.dumps(r.get("report"), default=str), "rows (the all row decides; the rest beside):",
+            _row_line("all", rows.get("all")), _row_line("built", rows.get("built")), _row_line("real", rows.get("real"))]
     for rec, row in sorted((rows.get("real_by_recipe") or {}).items()):
         out.append(_row_line(f"real, {rec}", row))
+    rc = r.get("real_cards")
+    if rc:
+        out.append(f"real songs on the page: {rc.get('label')} (judged {rc.get('judged')}, can't-judge "
+                   f"{rc.get('cant_judge')}, unanswered {rc.get('unanswered')})")
+    if "fallbacks" in r:
+        out.append(f"fallback songs (brd-model's preset, one letter, out of the read): {len(r['fallbacks'] or [])}; "
+                   f"same-letter cards left out of the all row: {(rows.get('all') or {}).get('same_letter')}")
     p2 = r.get("page2") or {}
     out.append(f"page-2 trigger: {'YES: ' + str(p2.get('records')) if p2.get('trigger') else 'no'} ({p2.get('why')})")
     d5 = r.get("d5_note")
     if d5:
         hg = d5.get("home_ground") or {}
         ear = d5.get("exam_ear_prior") or {}
+        by_tie = hg.get("chance_by_real_tie")
         out += [f"D5 note (descriptive, changes no cell): {d5.get('says')}",
                 f"  contamination: {d5.get('contamination')}",
-                f"  home ground alone reads heard above: {hg.get('chance')} ({hg.get('note') or str(hg.get('draws')) + ' draws'})",
+                f"  home ground alone reads heard above: {hg.get('chance')} ({hg.get('note') or str(hg.get('draws')) + ' draws'}"
+                f"; {hg.get('n_built')} built, {hg.get('n_real')} real songs on the page at 0.5)"
+                + (f"; across real tie rates {by_tie}" if by_tie else ""),
                 f"  the exam's ear prior: {ear.get('pair')} {ear.get('share')} [{ear.get('lo90')}, {ear.get('hi90')}], "
                 f"{ear.get('reading')}"]
-    if rows.get("real"):
+    if rows.get("real") or (rc or {}).get("on_page"):
         out.append("the real cards' confounds (printed with every real-song read):")
         out += [f"  {i}. {c}" for i, c in enumerate(r.get("real_confounds") or B.REAL_CONFOUNDS, 1)]
     out.append(f"for the ledger's {ledger_key}: {json.dumps({'code': r['code'], 'read_sha256': read_sha})}")
@@ -1054,7 +1358,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_page", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("smoke", cmd_smoke), ("scope", cmd_scope), ("scope-answers", cmd_scope_answers),
-                     ("page", cmd_page), ("read", cmd_read), ("outcome", cmd_outcome), ("alone", cmd_alone)):
+                     ("page", cmd_page), ("read", cmd_read), ("outcome", cmd_outcome), ("alone", cmd_alone),
+                     ("hold", cmd_hold)):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=None)
         if name in ("page", "read", "outcome", "alone"):
@@ -1062,8 +1367,14 @@ def main(argv=None):
         if name == "page":
             p.add_argument("--first", default=None)
             p.add_argument("--second", default=None)
-        if name in ("read", "scope-answers"):
+        if name == "scope-answers":
             p.add_argument("--answers", required=True)
+        if name == "read":
+            p.add_argument("--answers", default=None, help="the exported answers (required unless brds-1 is held)")
+            p.add_argument("--screen", default=None, help="brds-1: the screen read's JSON (default "
+                                                          "<data>/board-screen/screen/read.json)")
+        if name == "hold":
+            p.add_argument("--user-yes", default=None, help="on a hold: the user's words asking to hear the page")
         if name in ("scope", "scope-answers"):
             p.add_argument("--real", action="store_true", help="the real songs' scope page (board version 2, scope-v2/)")
         if name == "read":

@@ -1230,6 +1230,93 @@ def test_the_home_ground_chance_is_the_reviews_simulation():
     assert h["real_tie"] == pytest.approx(1 / 7) and h["seed"] == B.SIM_SEED and 0.0 < h["chance"] < 1.0
 
 
+# --- the model-1 audit's three corrections (2026-11-30): real cards shown are counted, can't-judge included ------------
+
+def _cant(i, kind="real"):
+    """A made-up first hearing marked "Can't judge this one" (heard None)."""
+    return dict(_mcard(100 + i, None, None, kind=kind, cls="crunch"), cant_judge=True)
+
+
+def _model1_like(real_marks=5, draws=0):
+    """model-1's shape: 12 built songs heard 8 above, 3 tied, 1 below, and `real_marks` real cards all can't-judge."""
+    built = _mcards(["above"] * 8 + ["tie"] * 3 + ["below"])
+    cards = built + [_cant(i) for i in range(real_marks)]
+    return B.entry_outcome(cards, len(cards), *B.MODEL_PAIR, B.BRDM_TABLE, sim_draws=draws)
+
+
+def test_real_cards_count_the_cant_judge_apart_and_never_claim_no_real_songs():
+    out = _model1_like()
+    assert out["rows"]["real"] is None                                         # no real card judged: no real row
+    assert out["real_cards"] == {"on_page": 5, "judged": 0, "cant_judge": 5, "unanswered": 0,
+                                 "label": "5 real songs on the page, all can't-judge"}
+    assert out["state"]["real"] == B.NOT_KNOWN and out["state"]["real"] != B.NO_REAL
+    assert out["code"] == "BRDM-above" and out["cant_judge"] == 5               # the cell is unchanged (the audit)
+    mixed = _mcards(["above"] * 12, ["above", None]) + [_cant(7)]
+    rc = B.real_cards(mixed)
+    assert (rc["on_page"], rc["judged"], rc["cant_judge"], rc["unanswered"]) == (3, 1, 1, 1)
+    assert "3 real songs on the page" in rc["label"]
+    reps = _mcards([], ["above"]) + [dict(_mcard(300, 1, 2, kind="real"), repeat=True)]
+    assert B.real_cards(reps)["on_page"] == 1                                  # a repeat is not a song
+    none = B.entry_outcome(_mcards(["above"] * 12), 12, *B.MODEL_PAIR, B.BRDM_TABLE, sim_draws=0)
+    assert none["real_cards"]["on_page"] == 0 and none["real_cards"]["label"] == B.NO_REAL
+    assert none["state"]["real"] == B.NO_REAL and not none["d5_note"]["real_on_page"]
+    assert B.real_state({"real": None}) == B.NO_REAL                           # an older caller: the rows alone
+
+
+def test_no_real_songs_and_not_known_code_the_same_cell_in_every_table():
+    """Correction 1 moves a page whose real cards were all can't-judge from NO_REAL to NOT_KNOWN: no table codes them
+    apart, so no cell moves."""
+    views = [(B.BRDM_TABLE, {}), (B.BRDS_TABLE, {"held": False})]
+    for table, extra in views:
+        for read in (False, True):
+            for reading in B.READINGS:
+                got = {B.table_code({**extra, "read": read, "reading": reading, "real": r}, table)
+                       for r in (B.NO_REAL, B.NOT_KNOWN)}
+                assert len(got) == 1, (reading, got)
+
+
+def test_page2_fires_when_every_real_card_on_the_page_is_cant_judge():
+    out = _model1_like()
+    p2 = out["page2"]
+    assert p2["trigger"] and p2["records"] == "real-path check to be re-planned" == B.PAGE2["records"]
+    assert "5 real songs on the page, all can't-judge" in p2["why"] and "no real song" not in p2["why"]
+    assert not _model1_like(real_marks=0)["page2"]["trigger"]                  # truly no real song: no trigger
+    assert "no real song" in _model1_like(real_marks=0)["page2"]["why"]
+    rows = out["rows"]
+    assert not B.page2_trigger(rows, True)["trigger"]                         # the rows alone cannot see them
+    assert B.page2_trigger(rows, True, out["real_cards"])["trigger"]
+    assert not B.page2_trigger(rows, False, out["real_cards"])["trigger"]      # a page not read
+    un = B.entry_outcome(_mcards(["above"] * 12, [None] * 2), 14, *B.MODEL_PAIR, B.BRDM_TABLE, sim_draws=0)
+    assert un["real_cards"]["unanswered"] == 2 and un["page2"]["trigger"]       # unanswered real cards are shown too
+
+
+def test_the_d5_note_counts_the_real_songs_on_the_page():
+    d5 = _model1_like()["d5_note"]
+    assert d5["real_on_page"] is True and d5["real_case"] == B.NOT_KNOWN and d5["real"] is None
+    assert d5["says"].startswith("5 real songs were on the page and none was judged (5 can't-judge")
+    assert "no real-song evidence either way" in d5["says"] and "at home" in d5["says"]
+    assert d5["real_cards"]["on_page"] == 5 and d5["home_ground"]["n_real"] == 5 and d5["home_ground"]["real_tie"] == 0
+    judged = B.entry_outcome(_mcards(["above"] * 12, ["above", "below"]) + [_cant(9)], 15, *B.MODEL_PAIR,
+                             B.BRDM_TABLE, sim_draws=0)["d5_note"]
+    assert judged["home_ground"]["n_real"] == 3 and judged["real"]["cards"] == 2   # the real songs on the page
+    assert judged["says"] == B.D5_SAYS[B.NOT_KNOWN] and "chance_by_real_tie" not in judged["home_ground"]
+
+
+def test_the_d5_home_ground_chance_simulates_the_declared_case():
+    """Correction 3: built at its observed share and tie rate, real at 0.5 with n the real songs on the page. On
+    model-1's counts (12 built: 8 above, 3 tied, 1 below; 5 real, all can't-judge) the audit's figure is 0.60, and 0.60
+    to 0.73 across real tie rates 0 to 0.5."""
+    pytest.importorskip("numpy")
+    hg = _model1_like(draws=B.POWER_DRAWS)["d5_note"]["home_ground"]
+    assert hg["n_built"] == 12 and hg["n_real"] == 5 and hg["built_tie"] == 0.25
+    assert hg["chance"] == B.two_group_power(12, 19 / 24, 0.25, 5, 0.5, 0.0, B.POWER_DRAWS, B.SIM_SEED)
+    assert abs(hg["chance"] - 0.602) <= 0.002                                  # the audit: 0.60193
+    ties = hg["chance_by_real_tie"]
+    assert set(ties) == {"0.0", "0.25", "0.5"} and ties["0.0"] == hg["chance"]
+    assert abs(ties["0.25"] - 0.662) <= 0.002 and abs(ties["0.5"] - 0.728) <= 0.002
+    old = B.home_ground_chance(_model1_like()["rows"]["built"], None, B.POWER_DRAWS)
+    assert old["n_real"] == 0 and abs(old["chance"] - 0.858) <= 0.002           # what model-1's note ran
+
 def test_t3_after_day_one_and_the_page_refusal():
     assert set(B.T3_BY_DAY1) == {c["code"] for c in B.BRD_TABLE}
     assert B.model_page_refusal("BRD-heard") is None

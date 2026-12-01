@@ -1,6 +1,7 @@
 """The board's pages and read (`learn/board_page.py`): the regular layout, the clip loader, the seeded key, the leaks,
 and the read's refusals and code on a made-up board (no audio is encoded: the mp4 writer is stubbed)."""
 import json
+import math
 import pathlib
 import re
 
@@ -8,6 +9,7 @@ import pytest
 
 from learn import board as B
 from learn import board_page as P
+from learn import board_search as S
 
 ITEMS = [{"card": 1, "n": 1, "id": "i1", "letters": {"A": ["one"], "B": ["two"]}, "repeat_of": None},
          {"card": 2, "n": 2, "id": "i2", "letters": {"A": ["one", "two"]}, "repeat_of": None}]
@@ -511,8 +513,8 @@ def model_board(tmp_path, monkeypatch, day1="BRD-heard", version=2):
 
 
 def model_answers(tmp_path, key, built, real, n=None):
-    """built, real: 'above' (brd-model ranked 1), 'below', 'tie', or a list cycled per song (first hearings and repeats
-    alike); n: answer only the first n items."""
+    """built, real: 'above' (brd-model ranked 1), 'below', 'tie', 'cant' (marked can't-judge), or a list cycled per
+    song (first hearings and repeats alike); n: answer only the first n items."""
     ans = {"device": "headphones"}
     seen = {"built": 0, "real": 0}
     for it in key["items"][:n]:
@@ -520,6 +522,9 @@ def model_answers(tmp_path, key, built, real, n=None):
         if isinstance(how, list):
             how = how[seen[it["kind"]] % len(how)]
         seen[it["kind"]] += 1
+        if how == "cant":
+            ans[it["id"]] = {"scope": True}
+            continue
         r = {}
         for L, names in it["letters"].items():
             mine = B.MODEL in names
@@ -595,3 +600,352 @@ def test_model_one_under_85_percent_answered_is_brdm_void_and_not_read(tmp_path,
     full = model_answers(tmp_path, key, "above", "above")
     P.cmd_read(A(data_dir=data, read=B.READ_MODEL, answers=str(full), sim_draws=0))
     assert json.loads(B.read_json(B.READ_MODEL, root).read_text())["code"] == "BRDM-above"
+
+
+# --- the model-1 audit's corrections through the read (2026-11-30) ---------------------------------------------------------
+
+def test_model_one_with_every_real_card_cant_judge_counts_them_and_fires_page_two(tmp_path, monkeypatch, capsys):
+    root = model_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_page(A(data_dir=data, read=B.READ_MODEL, first=None, second=None))
+    key = json.loads(B.key_path(B.READ_MODEL, root).read_text())
+    P.cmd_read(A(data_dir=data, read=B.READ_MODEL, answers=str(model_answers(tmp_path, key, "above", "cant")),
+                 sim_draws=0))
+    r = json.loads(B.read_json(B.READ_MODEL, root).read_text())
+    assert r["code"] == "BRDM-above" and r["rows"]["real"] is None and r["cant_judge"] == 4
+    assert r["real_cards"]["on_page"] == 4 and r["real_cards"]["judged"] == 0
+    assert r["state"]["real"] == B.NOT_KNOWN and r["page2"]["trigger"]
+    assert r["d5_note"]["real_on_page"] and r["d5_note"]["home_ground"]["n_real"] == 4
+    assert r["real_confounds"] == list(B.REAL_CONFOUNDS)                        # real cards were shown
+    capsys.readouterr()
+    P.cmd_outcome(A(data_dir=data, read=B.READ_MODEL))
+    out = capsys.readouterr().out
+    assert "real songs on the page: 4 real songs on the page, all can't-judge" in out
+    assert "page-2 trigger: YES" in out and "confounds" in out and "no real songs" not in out
+
+
+MODEL1_ROOT = B.board_root(None)
+
+
+@pytest.mark.skipif(not (B.read_json(B.READ_MODEL, MODEL1_ROOT).exists() and B.key_path(B.READ_MODEL, MODEL1_ROOT).exists()
+                         and B.answers_path(B.READ_MODEL, MODEL1_ROOT).exists()), reason="model-1's read is not here")
+def test_model_ones_stored_read_recomputes_apart_from_the_three_corrected_fields():
+    """Read only: model-1's sealed read.json recomputed from its key, answers and both entries' scores. Every field
+    entry_outcome writes is the sealed one except the three the audit corrected (the real state, the page-2 trigger,
+    the D5 note's real case and home-ground chance) and the new real_cards count. The stored file is not rewritten."""
+    pytest.importorskip("numpy")
+    from learn import ear_eat as EE
+
+    root = MODEL1_ROOT
+    key = json.loads(B.key_path(B.READ_MODEL, root).read_text())
+    stored = json.loads(B.read_json(B.READ_MODEL, root).read_text())
+    ex = EE.stored_answers(B.answers_path(B.READ_MODEL, root).read_text())
+    board = json.loads(B.board_json(root).read_text())
+    recipes = {s["tag"]: (s.get("seen_by") or {}).get("carrier_recipe") for s in board["songs"] if s["kind"] == "real"}
+    cards = P.read_cards(key, ex["answers"], P.j0_of(key, root), recipes)
+    out = json.loads(json.dumps(B.entry_outcome(cards, P.first_hearings(key["items"]), key["first"], key["second"],
+                                                B.BRDM_TABLE), default=str))
+    for k in ("code", "then", "best", "answered", "min_read", "first_hearings", "cant_judge", "unanswered", "report"):
+        assert out[k] == stored[k], k
+    assert out["rows"] == {k: v for k, v in stored["rows"].items() if k != "by_lender_session"}
+    assert {k: v for k, v in out["state"].items() if k != "real"} == {
+        k: v for k, v in stored["state"].items() if k != "real"}
+    fixed = ("real_on_page", "real_case", "says", "home_ground", "real_cards")
+    assert {k: v for k, v in out["d5_note"].items() if k not in fixed} == {
+        k: v for k, v in stored["d5_note"].items() if k not in fixed}
+    # the corrections (the audit's numbers)
+    assert stored["state"]["real"] == B.NO_REAL and out["state"]["real"] == B.NOT_KNOWN
+    assert out["real_cards"] == {"on_page": 5, "judged": 0, "cant_judge": 5, "unanswered": 0,
+                                 "label": "5 real songs on the page, all can't-judge"}
+    assert not stored["page2"]["trigger"] and out["page2"]["trigger"]
+    assert out["page2"]["records"] == "real-path check to be re-planned"
+    d5 = out["d5_note"]
+    assert d5["real_on_page"] and not stored["d5_note"]["real_on_page"]
+    assert abs(stored["d5_note"]["home_ground"]["chance"] - 0.858) <= 0.001 and d5["home_ground"]["n_real"] == 5
+    assert abs(d5["home_ground"]["chance"] - 0.602) <= 0.001
+    assert abs(d5["home_ground"]["chance_by_real_tie"]["0.5"] - 0.728) <= 0.001
+
+
+# --- T4: page brds-1, the hold, and its read (BRDS_TABLE) ----------------------------------------------------------------
+
+SEARCH_FB = BUILT12[2]["tag"]                     # the made-up song brd-search fell back on (brd-model's preset)
+
+
+def search_board(tmp_path, monkeypatch, factor=0.9, sealed=True, model1="BRDM-above", fallback=True):
+    """A made-up sealed board version 2 (12 built, 4 real), brd-search's and brd-model's clips and score.json (brd-search's
+    J0 `factor` times brd-model's on both halves), entry.json for both (brd-search's sealed on the made-up origin/board
+    when `sealed`, with one fallback song whose clip differs from brd-model's by a sample), day one's and model-1's
+    read.json, the screen's read; the mp4 writer and the board's seals stubbed."""
+    np = pytest.importorskip("numpy")
+    root = tmp_path / "board"
+    songs = BUILT12 + REAL4
+    root.mkdir()
+    B.board_json(root).write_text(json.dumps({"schema": "board-1", "version": 2, "sealed": True, "seeds": {
+        "draw": B.BOARD_SEED, "pages": B.PAGE_SEED, "sim": B.SIM_SEED}, "songs": songs}))
+    rng = np.random.default_rng(29)
+    for s in songs:
+        d = B.song_dir(s["tag"], root)
+        d.mkdir(parents=True)
+        np.save(d / "ref.npy", 0.1 * rng.standard_normal(48000 * 2))
+    clips = {}
+    for name in S.SEARCH_PAIR:
+        B.clips_dir(name, root).mkdir(parents=True)
+        for s in songs:
+            y = 0.1 * rng.standard_normal(48000 * 2)
+            if name == B.MODEL and fallback and s["tag"] == SEARCH_FB:
+                y = clips[s["tag"]].copy()
+                y[100] += 1e-6                                                     # the same preset, a sample apart
+            clips.setdefault(s["tag"], y)
+            np.save(B.clips_dir(name, root) / f"{s['tag']}.npy", y)
+        presets = {s["tag"]: ("2" if name == S.SEARCH else "1") * 64 for s in songs}
+        doc = {"name": name, "presets": presets, "presets_sha256": B.presets_sha(presets)}
+        if name == S.SEARCH and fallback:
+            doc["fallbacks"] = {SEARCH_FB: S.fallback_record(S.FALLBACK_REASONS[1], "1" * 64)}
+        B.entry_json(name, root).write_text(json.dumps(doc))
+        f = factor if name == S.SEARCH else 1.0
+        B.score_json(name, root).write_text(json.dumps({"songs": {s["tag"]: {
+            "j0": f * (1.0 + 0.01 * i), "j0_by_half": {"A": f * (1.0 + 0.01 * i), "B": f * (1.1 + 0.01 * i)}}
+            for i, s in enumerate(BUILT12)}}))
+    for rid, code in ((B.DAY1, "BRD-heard"), (B.READ_MODEL, model1)):
+        B.read_dir(rid, root).mkdir(parents=True)
+        B.read_json(rid, root).write_text(json.dumps({"code": code}))
+    screen = S.screen_root(str(tmp_path)).joinpath(*P.SCREEN_READ)
+    screen.parent.mkdir(parents=True)
+    row = {"rho_own": {"mean": 0.21, "lo90": 0.12, "hi90": 0.30, "songs": 20},
+           "d": {"mean": 0.08, "lo90": 0.02, "hi90": 0.14, "songs": 20}, "reads_song": True}
+    screen.write_text(json.dumps({"code": "BRDS-screen-pass", "rows": {S.PRIMARY: row, S.OOF_ROW: dict(
+        row, reads_song=False)}}))
+
+    def fake_mp4(y, out, cache):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"made-up-clip")
+        return B.file_sha(out)
+    monkeypatch.setattr(P, "write_mp4", fake_mp4)
+    monkeypatch.setattr(B, "verify", lambda root=None: [])
+    monkeypatch.setattr(B, "require_seal", lambda *a, **k: None)
+    monkeypatch.setattr(B, "require_board_seal", lambda *a, **k: None)
+
+    def ledger(*a, **k):
+        if not sealed:
+            return {}
+        e = json.loads(B.entry_json(S.SEARCH, root).read_text())
+        return {B.entry_key(S.SEARCH): {"presets_sha256": e["presets_sha256"],
+                                        "sha256": B.file_sha(B.entry_json(S.SEARCH, root))}}
+    monkeypatch.setattr(B, "branch_entry", ledger)
+    return root
+
+
+def search_answers(tmp_path, key, how="above", n=None, marks=()):
+    """how: 'above' (brd-search ranked 1), 'below', or a list cycled per item; a one-letter card ranks its letter 1;
+    marks: item ids marked can't-judge; n: answer only the first n items."""
+    ans = {"device": "headphones"}
+    for i, it in enumerate(key["items"][:n]):
+        if it["id"] in marks:
+            ans[it["id"]] = {"scope": True}
+            continue
+        h = how[i % len(how)] if isinstance(how, list) else how
+        ans[it["id"]] = {"rank": {L: 1 if len(it["letters"]) == 1 or (h == "above") == (S.SEARCH in names) else 2
+                                  for L, names in it["letters"].items()}}
+    p = tmp_path / f"search-answers-{len(list(tmp_path.iterdir()))}.json"
+    p.write_text(json.dumps({"build": key["build"], "answers": ans}))
+    return p
+
+
+HOLDING = {"hold": True, "row": {"mean": 0.18, "lo90": 0.11, "hi90": 0.25, "songs": 12}, "half": "B", "user_yes": None}
+
+
+def test_brds_page_refusal_in_order():
+    pr = P.search_page_refusal
+    clear = {"hold": False, "row": {"mean": 0.0}, "half": "B", "user_yes": None}
+    assert pr(B.SEARCH, B.MODEL, 2, "BRDM-above", None, clear) is None
+    assert "reads brd-search over brd-model" in pr(B.MODEL, B.SEARCH, 2, "BRDM-above", None, clear)
+    assert "version 2" in pr(B.SEARCH, B.MODEL, 1, "BRDM-above", None, clear)
+    for m1 in ("BRDM-unknown", "BRDM-split", "BRDM-below", "BRDM-void", None):         # brd-now still the current best
+        assert "current best" in pr(B.SEARCH, B.MODEL, 2, m1, None, clear)
+    assert "not sealed" in pr(B.SEARCH, B.MODEL, 2, "BRDM-above", "no presets_sha256", clear)
+    assert "not sealed" in pr(B.SEARCH, B.MODEL, 2, "BRDM-above", hold=clear)       # the seal is never assumed
+    assert "hold is not checked" in pr(B.SEARCH, B.MODEL, 2, "BRDM-above", None, None)
+    held = pr(B.SEARCH, B.MODEL, 2, "BRDM-above", None, HOLDING)
+    assert held.startswith("BRDS-held") and "+0.180" in held and "--user-yes" in held
+    asked = dict(HOLDING, user_yes={"said": "made-up: play it anyway"})
+    assert pr(B.SEARCH, B.MODEL, 2, "BRDM-above", None, asked) is None
+    assert "not BRD-heard" in P.page_refusal(S.READ_SEARCH, B.SEARCH, B.MODEL, 2, "BRD-void", "BRDM-above", None, clear)
+    assert P.page_refusal(S.READ_SEARCH, B.SEARCH, B.MODEL, 2, "BRD-heard", "BRDM-above", None, clear) is None
+    assert P.read_table(S.READ_SEARCH, B.SEARCH, B.MODEL) is B.BRDS_TABLE
+    assert P.void_code(B.BRDS_TABLE) == "BRDS-void" == S.void_code_of(B.BRDS_TABLE)
+
+
+def test_brds_page_refuses_before_the_entrys_seal(tmp_path, monkeypatch):
+    root = search_board(tmp_path, monkeypatch, sealed=False)
+    with pytest.raises(SystemExit, match="not sealed|presets_sha256"):
+        P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    with pytest.raises(SystemExit, match="not sealed"):
+        P.cmd_page(A(data_dir=str(tmp_path), read=S.READ_SEARCH, first=None, second=None))
+    assert not B.key_path(S.READ_SEARCH, root).exists() and not P.hold_path(root).exists()
+
+
+def test_brds_page_refuses_until_model_one_made_brd_model_the_current_best(tmp_path, monkeypatch):
+    root = search_board(tmp_path, monkeypatch, model1="BRDM-unknown")
+    P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    with pytest.raises(SystemExit, match="current best"):
+        P.cmd_page(A(data_dir=str(tmp_path), read=S.READ_SEARCH, first=None, second=None))
+    assert not B.key_path(S.READ_SEARCH, root).exists()
+
+
+def test_brds_page_plays_the_built_songs_once_two_repeats_no_real_card_and_names_nothing(tmp_path, monkeypatch, capsys):
+    root = search_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    with pytest.raises(SystemExit, match="hold is not checked"):
+        P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    P.cmd_hold(A(data_dir=data, user_yes=None))
+    hold = json.loads(P.hold_path(root).read_text())
+    assert not hold["hold"] and hold["songs"] == 12 and hold["half"] == "B" and hold["fallbacks"] == [SEARCH_FB]
+    assert hold["row"]["mean"] == pytest.approx(math.log(0.9))
+    with pytest.raises(SystemExit, match="checked once"):
+        P.cmd_hold(A(data_dir=data, user_yes=None))
+    capsys.readouterr()
+    P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    printed = capsys.readouterr().out
+    kp = B.key_path(S.READ_SEARCH, root)
+    assert f"for the ledger's {S.KEY_READ}, before publishing: key.json sha256 {B.file_sha(kp)}" in printed
+    key = json.loads(kp.read_text())
+    assert (key["first"], key["second"], key["letters"]) == (B.SEARCH, B.MODEL, S.SEARCH_LETTERS)
+    assert len(key["items"]) == 14 and P.first_hearings(key["items"]) == 12
+    assert {it["kind"] for it in key["items"]} == {"built"}                       # no real card
+    assert sorted(it["cls"] for it in key["items"] if it["repeat_of"]) == ["clean", "crunch"]
+    assert key["fallbacks"] == [SEARCH_FB] and key["hold_sha256"] == B.file_sha(P.hold_path(root))
+    for it in key["items"]:
+        if it["tag"] == SEARCH_FB:
+            assert it["letters"] == {"A": [B.SEARCH, B.MODEL]}                     # the fallback: one letter
+        else:
+            assert sorted(n for v in it["letters"].values() for n in v) == sorted(S.SEARCH_PAIR)
+    assert P.key_problems(key, BUILT12, {s["tag"]: s["tag"] == SEARCH_FB for s in BUILT12}) == []
+    text = P.text_part((B.page_dir(S.READ_SEARCH, root) / "index.html").read_text())
+    assert B.leaks(text, {B.SEARCH, B.MODEL, "search", *[s["tag"] for s in BUILT12 + REAL4],
+                          *[s["title"] for s in REAL4]}) == []
+    assert not re.search(r"/Users/|ndsp-presets|\.npy", text)
+    log = B.read_log(root)
+    assert [r["event"] for r in log if r["read"] == S.READ_SEARCH] == ["hold", "page"]
+
+
+def test_the_score_holds_the_page_until_the_user_asks(tmp_path, monkeypatch):
+    root = search_board(tmp_path, monkeypatch, factor=1.25)
+    data = str(tmp_path)
+    with pytest.raises(SystemExit, match="no hold check"):
+        P.cmd_hold(A(data_dir=data, user_yes="made-up: play it"))
+    P.cmd_hold(A(data_dir=data, user_yes=None))
+    hold = json.loads(P.hold_path(root).read_text())
+    assert hold["hold"] and hold["row"]["mean"] >= S.HOLD_MEAN and hold["user_yes"] is None
+    with pytest.raises(SystemExit, match="BRDS-held"):
+        P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    assert not B.key_path(S.READ_SEARCH, root).exists()
+    P.cmd_hold(A(data_dir=data, user_yes="made-up: the user asks to hear it"))
+    assert json.loads(P.hold_path(root).read_text())["user_yes"]["said"] == "made-up: the user asks to hear it"
+    with pytest.raises(SystemExit, match="recorded already"):
+        P.cmd_hold(A(data_dir=data, user_yes="again"))
+    P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    key = json.loads(B.key_path(S.READ_SEARCH, root).read_text())
+    assert key["hold_sha256"] == B.file_sha(P.hold_path(root))
+    P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(search_answers(tmp_path, key, "below")), screen=None,
+                 sim_draws=0))
+    r = json.loads(B.read_json(S.READ_SEARCH, root).read_text())
+    assert r["code"] == "BRDS-below" and r["state"]["held"] is False and r["hold"]["user_yes"]
+
+
+def test_a_hold_that_does_not_hold_has_nothing_to_override(tmp_path, monkeypatch):
+    search_board(tmp_path, monkeypatch)
+    P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    with pytest.raises(SystemExit, match="nothing to override"):
+        P.cmd_hold(A(data_dir=str(tmp_path), user_yes="made-up: play it"))
+
+
+def test_brds_held_is_coded_without_a_page_and_read_once(tmp_path, monkeypatch, capsys):
+    root = search_board(tmp_path, monkeypatch, factor=1.25)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, user_yes=None))
+    with pytest.raises(SystemExit, match="no answers"):
+        P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers="made-up.json", screen=None))
+    P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=None, screen=None))
+    r = json.loads(B.read_json(S.READ_SEARCH, root).read_text())
+    assert r["code"] == "BRDS-held" and r["best"] == B.MODEL and r["state"] == {"held": True}
+    assert r["home_ground"]["says"] == S.HOME_GROUND_NOTE and r["home_ground"]["ts_embed_oof"]["reads_song"] is False
+    assert r["hold"]["hold"] and r["hold_sha256"] == B.file_sha(P.hold_path(root))
+    reads = [x for x in B.read_log(root) if x["event"] == "read"]
+    assert reads[-1]["code"] == "BRDS-held" and B.current_best(reads, {B.SEARCH, B.MODEL}, start=B.MODEL) == B.MODEL
+    with pytest.raises(SystemExit, match="read already"):
+        P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=None, screen=None))
+    with pytest.raises(SystemExit, match="page or a read already"):
+        P.cmd_hold(A(data_dir=data, user_yes="made-up: too late"))
+    capsys.readouterr()
+    P.cmd_outcome(A(data_dir=data, read=S.READ_SEARCH))
+    out = capsys.readouterr().out
+    assert out.startswith("BRDS-held") and "home ground (printed with every BRDS cell)" in out
+    assert "not an ear result" in out and "holds: yes" in out and f"{S.KEY_READ_OUT}: " in out
+
+
+def test_brds_read_without_a_hold_and_no_page_refuses(tmp_path, monkeypatch):
+    search_board(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit, match="no hold check"):
+        P.cmd_read(A(data_dir=str(tmp_path), read=S.READ_SEARCH, answers=None, screen=None))
+    P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    with pytest.raises(SystemExit, match="build the page first"):
+        P.cmd_read(A(data_dir=str(tmp_path), read=S.READ_SEARCH, answers=None, screen=None))
+
+
+@pytest.mark.parametrize("how,code", [("above", "BRDS-above"), ("below", "BRDS-below"),
+                                      (["above", "below"], "BRDS-unknown")])
+def test_brds_read_reaches_each_cell_with_the_home_ground_note(tmp_path, monkeypatch, capsys, how, code):
+    root = search_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, user_yes=None))
+    P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    key = json.loads(B.key_path(S.READ_SEARCH, root).read_text())
+    p = search_answers(tmp_path, key, how)
+    P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(p), screen=None, sim_draws=0))
+    r = json.loads(B.read_json(S.READ_SEARCH, root).read_text())
+    cell = B.coded_cell(B.SEARCH, B.MODEL, code)
+    assert r["code"] == code and r["best"] == cell["best"] and r["then"] == cell["then"]
+    assert r["state"]["held"] is False and r["state"]["real"] == B.NO_REAL and r["real_cards"]["on_page"] == 0
+    assert r["rows"]["all"]["cards"] == 11 and r["rows"]["all"]["same_letter"] == 1     # the fallback leaves the read
+    assert r["fallbacks"] == [SEARCH_FB] and "d5_note" not in r and not r["page2"]["trigger"]
+    assert r["home_ground"]["ts_embed"]["reads_song"] is True and r["home_ground"]["ts_embed_oof"]["reads_song"] is False
+    assert r["rows"]["half_A"] and r["rows"]["half_B"] and r["hold"]["hold"] is False
+    assert B.read_log(root)[-1]["code"] == code
+    with pytest.raises(SystemExit):
+        P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(p), screen=None, sim_draws=0))    # read once
+    capsys.readouterr()
+    P.cmd_outcome(A(data_dir=data, read=S.READ_SEARCH))
+    out = capsys.readouterr().out
+    assert out.startswith(code) and "home ground (printed with every BRDS cell)" in out and "ts-embed-oof" in out
+    assert "the hold, by the score" in out and "fallback songs" in out
+    assert f"{S.KEY_READ_OUT}: " in out and B.file_sha(B.read_json(S.READ_SEARCH, root)) in out
+
+
+def test_brds_under_85_percent_answered_is_brds_void_and_the_screen_is_needed(tmp_path, monkeypatch):
+    root = search_board(tmp_path, monkeypatch)
+    data = str(tmp_path)
+    P.cmd_hold(A(data_dir=data, user_yes=None))
+    P.cmd_page(A(data_dir=data, read=S.READ_SEARCH, first=None, second=None))
+    key = json.loads(B.key_path(S.READ_SEARCH, root).read_text())
+    with pytest.raises(SystemExit, match="BRDS-void"):
+        P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(search_answers(tmp_path, key, n=7)), screen=None,
+                     sim_draws=0))
+    assert B.read_log(root)[-1]["event"] == "void" and not B.read_json(S.READ_SEARCH, root).exists()
+    full = search_answers(tmp_path, key)
+    with pytest.raises(SystemExit, match="no screen read"):
+        P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(full), screen=str(tmp_path / "none.json"),
+                     sim_draws=0))
+    assert not B.answers_path(S.READ_SEARCH, root).exists()                         # refused before anything is kept
+    P.cmd_read(A(data_dir=data, read=S.READ_SEARCH, answers=str(full), screen=None, sim_draws=0))
+    assert json.loads(B.read_json(S.READ_SEARCH, root).read_text())["code"] == "BRDS-above"
+
+
+def test_hold_refuses_without_both_scores(tmp_path, monkeypatch):
+    root = search_board(tmp_path, monkeypatch)
+    B.score_json(S.SEARCH, root).write_text(json.dumps({"songs": {}}))
+    with pytest.raises(SystemExit, match="no half-B score"):
+        P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    B.score_json(S.SEARCH, root).unlink()
+    with pytest.raises(SystemExit, match="no score.json"):
+        P.cmd_hold(A(data_dir=str(tmp_path), user_yes=None))
+    assert not P.hold_path(root).exists()

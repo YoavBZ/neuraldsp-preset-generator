@@ -1309,7 +1309,7 @@ KEY_SEAL_V2 = seal_key_of(MODEL_BOARD_VERSION)       # board_json_sha256 and man
 KEY_READ_MODEL = READ_KEY_PREFIX + READ_MODEL        # model-1's key.json sha256, before publishing
 KEY_READ_MODEL_OUT = KEY_READ_MODEL + "_outcome"     # the BRDM code and read.json's sha256
 MODEL_KEYS = (KEY_MODEL, KEY_ENTRY_MODEL, KEY_REAL_EXCERPTS, KEY_SEAL_V2, KEY_READ_MODEL, KEY_READ_MODEL_OUT)
-NO_REAL = "no real songs"              # the real row's state when no real song is on the page
+NO_REAL = "no real songs"              # the real row's state when no real card at all is on the page
 MODEL_SCHEMAS = {"model_plan": "board-model-plan-1", "model_run": "board-model-run-1", "excerpts": "board-excerpts-1",
                  "moises": "board-moises-1", "moises_check": "board-moises-check-1", "real_place": "board-real-place-1",
                  "real_v2": "board-real-1"}
@@ -1620,6 +1620,11 @@ D5_SAYS = {
     HEARD_ABOVE: "The real row is heard above brd-now on its own.",
     HEARD_BELOW: "The real row is heard below brd-now on its own.",
 }
+# The model-1 audit's correction 1 (2026-11-30): real cards shown but none judged (every one can't-judge or unanswered).
+# The real row's state is then NOT_KNOWN (never NO_REAL), which every coded table reads exactly as NO_REAL.
+D5_NONE_JUDGED = ("{n} real songs were on the page and none was judged ({cj} can't-judge, {un} unanswered): there is no "
+                  "real-song evidence either way; the case for the flip rests wholly on songs the model plays at home.")
+D5_REAL_TIES = (0.0, 0.25, 0.5)        # the home-ground chance across real tie rates when no real card was judged
 D5_XLANCE_ONLY = ("The real row's 'heard above' is not carried by Moises cards: songs whose card uses X-LANCE, the stem "
                   "brd-model read, carry it (confound 6). Flagged.")
 
@@ -1736,17 +1741,55 @@ def recipe_rows(cards, first, second):
             for r in sorted({c.get("recipe") or "none recorded" for c in use})}
 
 
-def page2_trigger(rows, read):
+def real_cards(cards):
+    """(Pure.) The real songs on the page (the model-1 audit's correction 1): first hearings of real songs, every card
+    shown, counted apart from the judged ones (`heard`), the can't-judge marks and the unanswered. -> {"on_page",
+    "judged", "cant_judge", "unanswered", "label"}; "label" is NO_REAL only when no real card was on the page."""
+    fh = [c for c in cards if not c.get("repeat") and c.get("kind") == "real"]
+    judged = sum(1 for c in fh if c.get("heard"))
+    cj = sum(1 for c in fh if not c.get("heard") and c.get("cant_judge"))
+    un = len(fh) - judged - cj
+    if not fh:
+        label = NO_REAL
+    elif cj == len(fh):
+        label = f"{len(fh)} real songs on the page, all can't-judge"
+    else:
+        label = f"{len(fh)} real songs on the page: {judged} judged, {cj} can't-judge, {un} unanswered"
+    return {"on_page": len(fh), "judged": judged, "cant_judge": cj, "unanswered": un, "label": label}
+
+
+def _real_count(rows, real):
+    """The real songs on the page: `real_cards`' count when given, else (an older caller) the real row's cards."""
+    if real is not None:
+        return real["on_page"]
+    return (rows.get("real") or {}).get("cards") or 0
+
+
+def real_state(rows, real=None):
+    """(Pure.) The real row's state: its reading when a real card was judged; NOT_KNOWN when real cards were on the
+    page but none was judged (correction 1: never NO_REAL then); NO_REAL only when no real card was on the page.
+    real: `real_cards(cards)` (None: an older caller, the rows alone)."""
+    if rows.get("real"):
+        return rows["real"]["reading"]
+    return NOT_KNOWN if _real_count(rows, real) else NO_REAL
+
+
+def page2_trigger(rows, read, real=None):
     """(Pure.) The board's page-2 trigger, on the rows (amendment 2): the page read, the built row heard above and the
-    real row (real songs on the page) not known by ear. -> {"trigger", "why", "records"}."""
-    b, r = (rows.get("built") or {}).get("reading"), (rows.get("real") or {}).get("reading")
+    real row (real songs on the page) not known by ear. The model-1 audit's correction 2: "real songs on the page"
+    counts every real card shown, can't-judge and unanswered included (`real_cards`), so a page whose real cards were
+    all can't-judge fires it. real: `real_cards(cards)` (None: an older caller, the rows alone).
+    -> {"trigger", "why", "records"}."""
+    b = (rows.get("built") or {}).get("reading")
+    n = _real_count(rows, real)
+    r = real_state(rows, real)
     if not read:
         why = "the page is not read"
-    elif rows.get("real") is None:
+    elif not n:
         why = "no real song on the page: there is no real row to check"
     else:
-        why = f"built row {b or 'not on the page'}, real row {r}"
-    hit = bool(read) and b == HEARD_ABOVE and rows.get("real") is not None and r == NOT_KNOWN
+        why = f"built row {b or 'not on the page'}, real row {r}" + (f" ({real['label']})" if real else "")
+    hit = bool(read) and b == HEARD_ABOVE and n > 0 and r == NOT_KNOWN
     return {"trigger": hit, "why": why, "records": PAGE2["records"] if hit else None}
 
 
@@ -1767,16 +1810,21 @@ def _fit(share, tie):
     return min(max(share, tie / 2), 1.0 - tie / 2)
 
 
-def home_ground_chance(built, real, draws=POWER_DRAWS, seed=SIM_SEED):
+def home_ground_chance(built, real, draws=POWER_DRAWS, seed=SIM_SEED, n_real=None, real_tie=None):
     """The D5 note's number (amendment 3): the simulated chance that the all row reads "heard above" from the home
     ground alone, with the built share at its observed value (and tie rate) and the real share at 0.5 (at the real
-    row's tie rate), on the page's own song counts. draws 0: not simulated."""
+    row's tie rate, 0 where no real card was judged), on the page's own song counts. n_real (the model-1 audit's
+    correction 3): the real songs on the page, can't-judge included (`real_cards`' on_page); None: the real row's
+    judged count (an older caller). real_tie: a given real tie rate in place of the observed one. draws 0: not
+    simulated."""
     nb = (built or {}).get("cards") or 0
-    nr = (real or {}).get("cards") or 0
+    judged = (real or {}).get("cards") or 0
+    nr = judged if n_real is None else n_real
     out = {"chance": None, "n_built": nb, "n_real": nr, "real_share": 0.5, "draws": draws, "seed": seed}
     if not nb or (built or {}).get("share") is None:
         return {**out, "note": "no built song heard"}
-    tb, tr = built["ties"] / nb, (real["ties"] / nr if nr else 0.0)
+    tb = built["ties"] / nb
+    tr = real_tie if real_tie is not None else (real["ties"] / judged if judged else 0.0)
     sb = _fit(built["share"], tb)
     out.update({"built_share": sb, "built_tie": tb, "real_tie": tr})
     if not draws:
@@ -1791,19 +1839,36 @@ def _brief(r):
                                                          "below")}
 
 
-def d5_note(rows, sim_draws=POWER_DRAWS, seed=SIM_SEED):
+def d5_note(rows, sim_draws=POWER_DRAWS, seed=SIM_SEED, real=None):
     """(Pure apart from the simulation.) The D5 note, in the report of every BRDM cell, descriptive, changing no cell
     (amendment 3): the contamination; the built and real rows' shares and intervals; the real row by recipe; the
-    simulated chance of a false "heard above" from the home ground alone; the exam's ear prior (and the score's)."""
-    built, real = rows.get("built"), rows.get("real")
-    case = real["reading"] if real else NO_REAL
+    simulated chance of a false "heard above" from the home ground alone; the exam's ear prior (and the score's).
+    real: `real_cards(cards)` (the model-1 audit's corrections 1 and 3): the real songs on the page are counted with
+    their can't-judge cards, so `real_on_page` is true whenever a real card was shown, the case is never NO_REAL then,
+    and the home-ground chance simulates the real songs on the page at 0.5 (where none was judged, so no real tie rate
+    is seen: at tie 0, with the chance at each of D5_REAL_TIES beside). None: an older caller, the rows alone."""
+    built, rrow = rows.get("built"), rows.get("real")
+    case = real_state(rows, real)
+    n = _real_count(rows, real)
     byr = rows.get("real_by_recipe") or {}
     xl_only = case == HEARD_ABOVE and (byr.get(CARRIER_MOISES) or {}).get("reading") != HEARD_ABOVE
-    says = D5_SAYS[case] + (" " + D5_XLANCE_ONLY if xl_only else "")
-    return {"contamination": MODEL_CONTAMINATION, "real_on_page": real is not None, "real_case": case, "says": says,
-            "built": _brief(built), "real": _brief(real), "real_by_recipe": {k: _brief(v) for k, v in byr.items()},
-            "home_ground": home_ground_chance(built, real, sim_draws, seed), "xlance_only": xl_only,
-            "exam_ear_prior": EXAM_EAR_PRIOR, "exam_score_prior": EXAM_SCORE_PRIOR, "changes_no_cell": True}
+    if n and not rrow and real is not None:
+        says = D5_NONE_JUDGED.format(n=n, cj=real["cant_judge"], un=real["unanswered"])
+    else:
+        says = D5_SAYS[case]
+    if xl_only:
+        says += " " + D5_XLANCE_ONLY
+    hg = home_ground_chance(built, rrow, sim_draws, seed, n_real=None if real is None else n)
+    if real is not None and n and not rrow and hg.get("chance") is not None:
+        hg["chance_by_real_tie"] = {str(t): home_ground_chance(built, None, sim_draws, seed, n, t)["chance"]
+                                    for t in D5_REAL_TIES}
+    out = {"contamination": MODEL_CONTAMINATION, "real_on_page": n > 0, "real_case": case, "says": says,
+           "built": _brief(built), "real": _brief(rrow), "real_by_recipe": {k: _brief(v) for k, v in byr.items()},
+           "home_ground": hg, "xlance_only": xl_only,
+           "exam_ear_prior": EXAM_EAR_PRIOR, "exam_score_prior": EXAM_SCORE_PRIOR, "changes_no_cell": True}
+    if real is not None:
+        out["real_cards"] = real
+    return out
 
 
 def entry_outcome(cards, n_first, first, second, table, sim_draws=POWER_DRAWS):
@@ -1812,13 +1877,14 @@ def entry_outcome(cards, n_first, first, second, table, sim_draws=POWER_DRAWS):
     (page read?, the all row's reading, the real row's reading or NO_REAL); a table's cells match on their keys only, so
     `BRD_TABLE` reads here exactly as in `day1_outcome`. Beside the rows: the real songs by carrier recipe, the page-2
     trigger (every read cell), the power at the interval's upper end where the all row is not known by ear, and for a
-    BRDM table the D5 note. sim_draws 0 skips every simulation (reported so)."""
+    BRDM table the D5 note. The real state is `real_state` on `real_cards` (the model-1 audit's corrections): NO_REAL
+    only when no real card was shown, NOT_KNOWN when real cards were shown but none judged; the count goes in
+    "real_cards". sim_draws 0 skips every simulation (reported so)."""
     got, need = answered(cards), min_read(n_first)
     rows = read_rows(cards, first, second)
     rows["real_by_recipe"] = recipe_rows(cards, first, second)
-    row, real = rows["all"], rows["real"]
-    state = {"read": got >= need, "reading": row["reading"] if row else NOT_KNOWN,
-             "real": real["reading"] if real else NO_REAL}
+    row, real = rows["all"], real_cards(cards)
+    state = {"read": got >= need, "reading": row["reading"] if row else NOT_KNOWN, "real": real_state(rows, real)}
     code = table_code(state, table)
     cell = next(c for c in table if c["code"] == code)
     report = {k: (row or {}).get(k) for k in ("share", "lo90", "hi90", "closeness_gap", "j0_mean")}
@@ -1828,9 +1894,9 @@ def entry_outcome(cards, n_first, first, second, table, sim_draws=POWER_DRAWS):
                        "power_note": "not simulated (sim_draws 0)"})
     out = {"code": code, "then": cell["then"], "best": cell["best"], "answered": got, "min_read": need,
            "first_hearings": n_first, "cant_judge": cant_judge(cards), "unanswered": unanswered(cards), "rows": rows,
-           "report": report, "state": state, "page2": page2_trigger(rows, state["read"])}
+           "report": report, "state": state, "real_cards": real, "page2": page2_trigger(rows, state["read"], real)}
     if all(c["code"].startswith("BRDM-") for c in table):
-        out["d5_note"] = d5_note(rows, sim_draws)
+        out["d5_note"] = d5_note(rows, sim_draws, real=real)
     return out
 
 
