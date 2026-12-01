@@ -72,6 +72,7 @@ NET_PATH = "learn/direc-sep/models-ctl-f{f}/fold{f}.pt"     # under the data roo
 NETS = {0: "103f9a304a237c9bf85b53750e6d0dbb606dd6f22a3e4753a57d3b3bafaf668e",
         2: "7b8b83f2349f287dcbd987eb77c0b089f9f88acf8a713c6087d650b1f8f81a92"}   # any other hash refuses
 AVERAGE_SHA = "9aa3c3bfefc2bc5ba21394be29876b5ef5e0120ad2f55f0b890e599ec3bee9a8"   # `confirm_run.AVERAGE` (fold 2's)
+AVERAGE_PATH = "learn/direc/cache/average-fold2.npy"   # under the data root (protected: read, never moved)
 D0_HASHES = {"record.json": "ab2669dd8a77bb7a0b66e36adf22065a668f2d893bfe8892c31c5f153e90522e",
              "record-real.json": "203618c9b6497603847fe4f0bf3a23475ed5eeb383d9fe3bebf3a8616b21677d",
              "leak.json": "257c72716399fdc6cf9d34082e2f5c4581be310d4dda4c0c9763a5c76e37ffb8"}
@@ -195,9 +196,10 @@ PREVIEW = {
 PREVIEW_FOLD0_FAIL = {"0dbfb3c087b9": 0.64}       # amendment 1: fold 0's carrier, half A's activity (fails at 0.8)
 
 
-def preview_problems(t, rec, preview=PREVIEW, tol=ACTIVITY_TOL):
+def preview_problems(t, rec, preview=None, tol=ACTIVITY_TOL):
     """(Pure.) How one song's carrier check differs from the review's preview, or []. rec: `carrier_checks`' record
-    ({"why", "placement_ms", "activity": {"A", "B"}}). Every preview song passes."""
+    ({"why", "placement_ms", "activity": {"A", "B"}}); preview: PREVIEW unless given. Every preview song passes."""
+    preview = PREVIEW if preview is None else preview
     if t not in preview:
         return [f"{t}: not in the review's preview"]
     pl, a, b = preview[t]
@@ -215,10 +217,12 @@ def preview_problems(t, rec, preview=PREVIEW, tol=ACTIVITY_TOL):
     return out
 
 
-def carrier_stop(checks, status, preview=PREVIEW):
+def carrier_stop(checks, status, preview=None):
     """(Pure.) The carriers step's stop (amendment 2), or None. checks: {tag: carrier_checks' record}; status: {tag:
     "open" | "spare"}. -> {"reason", "numbers"}: FALLBACK_STOP or more open built songs failing (named first: the
-    preview passes every song, so it differs too), else any difference from the preview; the numbers hold both."""
+    preview passes every song, so it differs too), else any difference from the preview; the numbers hold both.
+    preview: PREVIEW unless given."""
+    preview = PREVIEW if preview is None else preview
     diff = [p for t in sorted(checks) for p in preview_problems(t, checks[t], preview)]
     missing = sorted(set(preview) - set(checks))
     failed = sorted(t for t, r in checks.items() if r.get("why") is not None and status.get(t) == "open")
