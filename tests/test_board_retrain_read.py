@@ -261,6 +261,7 @@ def test_hold_page_read_outcome_over_two_roots(tmp_path, monkeypatch, capsys):
     assert text.startswith("BRDT-above") and "provisional" in text and "recognition check" in text
     assert "product row" in text and "home ground (printed with every BRDT cell)" in text
     assert f"{BT.KEY_READ_OUT}: " in text and "FLAGGED" in text
+    assert RD.HOLD_SCOPE in text                                                 # the hold's scope, unlike BRDR's
 
 
 def test_the_deciding_row_is_the_first_pair_alone(tmp_path, monkeypatch):
@@ -292,8 +293,27 @@ def test_a_fallback_is_off_the_page_out_of_the_hold_and_a_tie_in_the_product_row
     r = RD.do_read(ctx, rw.answers(key, {A: 1, R: 2, MO: 3}, tmp_path / "a.json"), sim_draws=0)
     assert r["rows"]["all"]["cards"] == 5 and r["fallbacks"] == [fb]
     p = r["beside"]["product"]
-    assert p["fallback_ties"] == 1 and p["cards"] == 6 and p["ties"] == 1 and p["above"] == 5
+    assert p["fallback_ties"] == 1 and p["same_preset_ties"] == 0 and p["cards"] == 6 and p["ties"] == 1
+    assert p["above"] == 5
     assert "fallbacks (brd-model's preset, off the page, O4): 1" in RD.do_outcome(ctx)
+
+
+def test_a_searched_song_with_brd_models_preset_is_a_tie_in_the_product_row(tmp_path, monkeypatch):
+    """Review C's note: a searched song whose brd-rebuild-2 clip is brd-model's shares their letter, leaves the deciding
+    row, and counts as a tie in the product row beside the O4 fallbacks."""
+    rw = ReadWorld(tmp_path, monkeypatch, fail_screen0=True)
+    w, ctx = rw.w, rw.ctx
+    same = w.btags[0]
+    rw.same_clip(same, MO, A)
+    RD.do_hold(ctx)
+    key = RD.do_page(ctx)
+    r = RD.do_read(ctx, rw.answers(key, {A: 1, R: 2, MO: 3}, tmp_path / "a.json"), sim_draws=0)
+    assert r["rows"]["all"]["cards"] == 4 and r["rows"]["all"]["same_letter"] == 1
+    p = r["beside"]["product"]
+    assert p["fallback_ties"] == 1 and p["same_preset_ties"] == 1 and p["same_preset_tags"] == [same]
+    assert p["cards"] == 6 and p["ties"] == 2 and p["above"] == 4
+    assert "the 1 searched songs whose preset equals brd-model's" in RD.do_outcome(ctx)
+    assert RD.product_row([], ()) is None
 
 
 def test_page_refuses_before_every_seal(tmp_path, monkeypatch):

@@ -6,6 +6,7 @@ built songs with true DIs in one run over two roots: the board's 15 live built s
 screen songs (screen root).
 
     $MAIN -m learn.board_retrain_run assign --data-dir ~/ndsp-presets                       # zero renders, once
+    OMP_NUM_THREADS=2 $TORCH_PY -m learn.board_retrain_run preview --smoke --data-dir ~/ndsp-presets   # R3, unsealed
     OMP_NUM_THREADS=2 $TORCH_PY -m learn.board_retrain_run preview --data-dir ~/ndsp-presets   # then seal _preview
     OMP_NUM_THREADS=2 $TORCH_PY -m learn.board_retrain_run rebuild-di --data-dir ~/ndsp-presets
     $MAIN -m learn.board_retrain_run carriers --data-dir ~/ndsp-presets                     # zero renders
@@ -32,6 +33,8 @@ live built songs; the screen's 20 songs).
   list (`broken_checks`) and the board's carrier rule (`board_build.carrier_checks`). A song failing either falls back
   (O4: brd-model's preset, off the page, counted); CARRIER_STOP or more failing writes stop.json (BRDT-stopped).
   -> preview.json; its sha256 goes into `phase_board_retrain_preview` before the plan.
+- **preview --smoke [--limit 2]** (R3, review C's fix 1): the smoke root's nets.json, unsealed, no assignment; the first
+  songs through both smoke nets by the same recipe and checks; writes only <smoke root>/smoke-preview.json.
 - **rebuild-di** (the demucs venv): refuses unless the preview is sealed; every rebuild again, each must have the
   preview's sha256 (any difference writes stop.json and nothing else); then di/<tag>.npy and rebuild.json.
 - **carriers** (main venv, zero renders): `carrier_checks(silence + rebuild, silence + stem)` on the stored DIs; each
@@ -423,6 +426,11 @@ def nets_of(doc):
     return out
 
 
+def kept_step_ok(k):
+    """(Pure.) A kept step is a positive integer (review C's note: a missing field must not pass)."""
+    return isinstance(k, int) and not isinstance(k, bool) and k > 0
+
+
 def nets_checked(ctx):
     """nets.json, refused unless its sha256 is `phase_board_retrain_nets`' on origin/board, both nets named and neither
     kept step 0 (R4: that is BRDT-stopped). -> (nets, sha256)."""
@@ -440,6 +448,9 @@ def nets_checked(ctx):
     zero = sorted(n for n in ASSIGN_COUNTS if nets[n]["kept_step"] == 0)
     if zero:
         raise SystemExit(f"{zero} kept step 0: BRDT-stopped (R4), recorded in {BT.KEY_STOP}; no board run follows")
+    bad = sorted(n for n in ASSIGN_COUNTS if not kept_step_ok(nets[n]["kept_step"]))
+    if bad:
+        raise SystemExit(f"nets.json: {bad} hold no kept step (a positive integer): to the orchestrator")
     return nets, sha
 
 
@@ -559,6 +570,53 @@ def do_preview(ctx):
     if stop:
         write_stop(ctx, None, None, "preview", rec=stop)
     save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+SMOKE_LIMIT = 2
+
+
+def smoke_preview_path(data=None):
+    return BT.pairs_root(data, smoke=True) / "smoke-preview.json"
+
+
+def do_preview_smoke(ctx, limit=SMOKE_LIMIT):
+    """R3's smoke preview (review C's binding fix 1; zero renders): the smoke root's nets.json (no `_nets` seal, no
+    assign.json, no 19 / 16 count; a kept step 0 is flagged, not refused), the first `limit` songs of `songs()` through
+    BOTH smoke nets (so no player is read), by the same recipe and preview row as `preview`. Writes only
+    <smoke root>/smoke-preview.json: never under the board or screen root, never preview.json or stop.json.
+    -> (doc, sha256)."""
+    import numpy as np
+
+    p = BT.pairs_root(ctx.data, smoke=True) / "nets.json"
+    if not p.exists():
+        raise SystemExit(f"{p}: no smoke nets.json (the trainer's `nets --smoke` first)")
+    nets = nets_of(json.loads(p.read_text()))
+    miss = sorted(set(ASSIGN_COUNTS) - set(nets))
+    if miss:
+        raise SystemExit(f"the smoke nets.json names no {miss}")
+    order = songs(ctx)[:limit]
+    for n in sorted(nets):
+        net_file(nets[n], ctx.data)                             # every refusal before the first forward pass
+    rows = {}
+    for s in order:
+        stem, wsha = stem_of(ctx, s)
+        for n in sorted(nets):
+            t0 = time.time()
+            x = np.asarray(ctx.recipe(nets[n], stem), np.float64)
+            r = {**preview_row(ctx, s, nets[n], x, stem, wsha), "seconds": round(time.time() - t0, 3)}
+            rows[f"{s['tag']}|{n}"] = r
+            ctx.log(f"SMOKE {s['tag']} {s['root']} {n}: {'FAILS ' + str(r['why']) if r['fails'] else 'passes'}")
+    doc = {"schema": SCHEMAS["preview"] + "-smoke", "smoke": True, "nets_sha256": B.file_sha(p), "limit": limit,
+           "flags": {n: "kept step 0 (smoke: flagged; a real run is BRDT-stopped)" for n in sorted(nets)
+                     if nets[n]["kept_step"] == 0},
+           "broken_rule": BROKEN_RULE, "versions": getattr(ctx._recipe, "versions", None), "songs": rows,
+           "failing": sorted(k for k, r in rows.items() if r["fails"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    out = smoke_preview_path(ctx.data)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(doc, indent=1, default=str) + "\n")
+    tmp.replace(out)
     return doc, B.file_sha(out)
 
 
@@ -1163,11 +1221,18 @@ def main(argv=None):
             p.add_argument("--rerun", action="store_true")
         if name == "reproduce":
             p.add_argument("--json", default=None, help="write the record here too")
+        if name == "preview":
+            p.add_argument("--smoke", action="store_true", help="R3: the smoke nets on the first songs, no seal")
+            p.add_argument("--limit", type=int, default=SMOKE_LIMIT, help="--smoke only: songs through both nets")
     a = ap.parse_args(argv)
     ctx = _ctx(a)
     if a.cmd == "assign":
         doc, sha = do_assign(ctx)
         print(f"BRD-REBUILD-2 ASSIGN DONE: {doc['counts']}; assign.json sha256 {sha}")
+    elif a.cmd == "preview" and a.smoke:
+        doc, sha = do_preview_smoke(ctx, a.limit)
+        print(f"BRD-REBUILD-2 SMOKE PREVIEW DONE: {len(doc['songs'])} rebuilds ({doc['limit']} songs x both nets); "
+              f"failing {doc['failing']}; flags {doc['flags']}; smoke-preview.json sha256 {sha} (never sealed)")
     elif a.cmd == "preview":
         doc, sha = do_preview(ctx)
         print(f"BRD-REBUILD-2 PREVIEW DONE: {doc['counts']}; fallbacks {doc['fallbacks']}; for {BT.KEY_PREVIEW}: "

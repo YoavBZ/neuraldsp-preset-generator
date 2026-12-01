@@ -1117,7 +1117,7 @@ declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` 
 ### The board run and the read, coded (U3, U4; 2026-12-02, zero renders)
 
 - **The board stage, in order.** `board_retrain_run assign` (main venv; the only step that reads a song's player, from
-  D0's pinned leak table; the real songs split 19 / 16) → `preview` (the demucs venv, CPU, 2 threads; then seal
+  D0's pinned leak table; the built songs split 19 / 16) → `preview` (the demucs venv, CPU, 2 threads; then seal
   `_preview`) → `rebuild-di` (the demucs venv; bit-exact with the preview) → `carriers` (main venv; the preview's pass
   or fail, placement in whole ms, activity within 0.01) → `plan` (then seal `_plan`) → `search --shard 0/1 --first 2`,
   then `search --shard k/3` for k = 0, 1, 2 (`--rerun` once for a technical refusal) → `answers` (then seal
@@ -1125,6 +1125,10 @@ declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` 
   `board_retrain_read hold` → `page` (then seal `phase_board_read_brdt-1`, tell the user the songs were heard before,
   publish) → `read --answers FILE` → `outcome`. With a stop or a hold standing, `read` (no answers) codes BRDT-stopped
   or BRDT-held with no page.
+- **The smoke preview (R3, review C's fix 1).** `preview --smoke [--limit 2]` runs the smoke root's nets.json
+  (unsealed, no assignment) on the first two songs through both nets, by the same recipe and checks, and writes only
+  the smoke root's smoke-preview.json. It runs before the board stage. The orchestrator pushes every seal; no script
+  does (review C's fix 2).
 - **The search is brd-rebuild's.** A stub-renderer test holds this run's records equal to brd-rebuild's run on a board
   song and to brdr-2's on a screen song (COMPARE_FIELDS), at the declared budgets for the board song.
 - **The rebuild path is October's when given October's nets.** On real data, this run's rebuild call with C′ folds 0

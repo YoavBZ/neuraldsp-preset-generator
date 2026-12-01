@@ -60,7 +60,9 @@ SCHEMAS = {"hold": BT.SCHEMAS["hold"]}
 RE_HEARING = "tell the user (R8 d), " + BT.PAGE_RULE["tell_user"]
 PROVISIONAL = ("BRDT-above is provisional (R8 b): the current best on used built songs. If the fresh-song confirmation "
                "is not heard above brd-model, brd-model is restored as the current best")
-HOLD_RULE = BT.HOLD_RULE                  # on every searched song (the page's songs); the BRDR rule otherwise unchanged
+HOLD_SCOPE = ("the hold covers the searched songs only (the fallbacks are out), unlike brd-rebuild's BRDR hold, which "
+              "kept its fallbacks at ln 0")
+HOLD_RULE = BT.HOLD_RULE                 # on every searched song (the page's songs); the BRDR rule otherwise unchanged
 
 
 # --- paths -------------------------------------------------------------------------------------------------------------------
@@ -379,6 +381,20 @@ def beside_rows(cards, key, hold, sessions):
                          for t, r in (((hold or {}).get("beside") or {}).get("per_song") or {}).items()}}
 
 
+def product_row(cards, fallbacks):
+    """(Pure apart from the interval helpers.) R8 c, beside: `board_retrain.product_row` with, besides O4's fallbacks,
+    every searched song whose brd-rebuild-2 clip shares a letter with brd-model's (its preset is brd-model's, e.g. a
+    staging fallback to the start) counted as a tie (review C's note); both counts printed."""
+    from learn import ladder_ear as LE
+
+    same = sorted({c["tag"] for c in cards if not c.get("repeat") and LE.same_letter(c["item"], *DECIDING)}
+                  - set(fallbacks))
+    row = BT.product_row(cards, list(fallbacks) + same)
+    if row is not None:
+        row.update({"fallback_ties": len(set(fallbacks)), "same_preset_ties": len(same), "same_preset_tags": same})
+    return row
+
+
 def stop_standing(ctx):
     """A coded stop of this entry, or None: the board stage's stop.json (`board_retrain_run.stop_path`) or the pairs and
     training stages' STOPPED.json (`board_retrain.pairs_root`). -> (record, path) or None."""
@@ -481,6 +497,7 @@ def do_read(ctx, answers_file=None, sim_draws=B.POWER_DRAWS):
     out = BT.brdt_outcome(cards, n_first, held=False, hold=hold, fallbacks=key.get("fallbacks") or (),
                           earlier=earlier, sim_draws=sim_draws)
     out["beside"].update(beside_rows(cards, key, hold, sessions_of(ctx)))
+    out["beside"]["product"] = product_row(cards, key.get("fallbacks") or ())
     out.update({"read": READ, "build": key["build"], "names": key["names"], "first": key["first"],
                 "second": key["second"], "fallbacks": key.get("fallbacks") or [], "hold_sha256": key.get("hold_sha256"),
                 "key_sha256": B.file_sha(kp), "answers_sha256": B.file_sha(B.answers_path(READ, broot)),
@@ -527,8 +544,10 @@ def outcome_lines(r):
                    f"{rec.get('songs')} songs (pooled earlier {BT.POOLED_EARLIER['share']} [{BT.POOLED_EARLIER['lo95']}, "
                    f"{BT.POOLED_EARLIER['hi95']}]); flipped {len(rec.get('flips') or [])} of {rec.get('untied')} untied"
                    f"{'; FLAGGED: re-hearing bias' if rec.get('flag') else ''}")
-        out.append(P._row_line(f"product row (beside; the {(bs.get('product') or {}).get('fallback_ties')} fallbacks "
-                               "as ties)", bs.get("product")))
+        pr = bs.get("product") or {}
+        out.append(P._row_line(f"product row (beside; ties: the {pr.get('fallback_ties')} fallbacks and the "
+                               f"{pr.get('same_preset_ties')} searched songs whose preset equals brd-model's)",
+                               bs.get("product")))
         for name, row in (bs.get("groups") or {}).items():
             out.append(P._row_line(name, row))
         sr = bs.get("by_session")
@@ -555,7 +574,7 @@ def do_outcome(ctx):
         raise SystemExit(f"{r['code']} is not a cell of the ({r['first']}, {r['second']}) table")
     head = [f"{r['code']}: {cell['when']}", f"  -> {cell['then']} (current best: {cell['best']})"]
     if not (r.get("state") or {}).get("stopped"):
-        head.append(P.hold_line(r.get("hold")))
+        head += [P.hold_line(r.get("hold")), HOLD_SCOPE]
     return "\n".join(head + outcome_lines(r) + [f"for the ledger's {BT.KEY_READ_OUT}: "
                                                  f"{json.dumps({'code': r['code'], 'read_sha256': B.file_sha(rj)})}"])
 

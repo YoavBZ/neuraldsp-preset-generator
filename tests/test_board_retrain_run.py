@@ -472,6 +472,77 @@ def test_a_kept_step_0_or_other_counts_refuse(world, monkeypatch):
         M.do_assign(ctx)
 
 
+@pytest.mark.parametrize("kept", [None, -250, "500", True, 2.5])
+def test_a_kept_step_that_is_not_a_positive_integer_refuses(world, kept):
+    ctx = world.ctx()
+    doc = json.loads(M.nets_json(world.data).read_text())
+    doc["nets"][BT.NET_NO24]["kept_step"] = kept
+    if kept is None:
+        del doc["nets"][BT.NET_NO24]["kept_step"]
+    M.nets_json(world.data).write_text(json.dumps(doc))
+    world.ledger[BT.KEY_NETS] = {"sha256": B.file_sha(M.nets_json(world.data))}
+    with pytest.raises(SystemExit, match="positive integer"):
+        M.do_assign(ctx)
+    assert M.kept_step_ok(500) and not M.kept_step_ok(0)
+
+
+def _smoke_nets(w, kept=(500, 0)):
+    """The smoke root's nets.json (unsealed) naming the world's two made-up net files."""
+    real = json.loads(M.nets_json(w.data).read_text())["nets"]
+    nets = {n: {**real[n], "kept_step": k} for n, k in zip((BT.NET_NO1, BT.NET_NO24), kept)}
+    p = BT.pairs_root(w.data, smoke=True) / "nets.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"nets": nets, "smoke": True}))
+    return p
+
+
+def _tree(root):
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*")) if root.exists() else []
+
+
+def test_the_smoke_preview_needs_no_seal_and_touches_no_real_root(world, monkeypatch):
+    """Review C's binding fix 1 (R3): the smoke nets on the first 2 songs through both nets; no `_nets` seal, no
+    assign.json, no player read; only <smoke root>/smoke-preview.json is written; a kept step 0 is flagged."""
+    np = world.np
+    del world.ledger[BT.KEY_NETS]                                                # no seal at all
+    monkeypatch.setattr(R, "d0_checked", _raise)                                 # no player read
+    before = {r: _tree(r) for r in (world.root, world.sroot)}
+    pairs_before = _tree(BT.pairs_root(world.data))
+    _smoke_nets(world)
+    seen = []
+    real_recipe = world.recipe
+    world.recipe = lambda net, stem: (seen.append(net["name"]), real_recipe(net, stem))[1]
+    ctx = world.ctx()
+    doc, sha = M.do_preview_smoke(ctx)
+    assert doc["smoke"] and doc["limit"] == 2 and len(doc["songs"]) == 4
+    assert sorted(doc["songs"]) == sorted(f"{t}|{n}" for t in world.btags[:2] for n in (BT.NET_NO1, BT.NET_NO24))
+    assert sorted(seen) == sorted([BT.NET_NO1, BT.NET_NO24] * 2) and doc["failing"] == []
+    assert list(doc["flags"]) == [BT.NET_NO24]
+    assert sha == B.file_sha(M.smoke_preview_path(world.data))
+    assert M.smoke_preview_path(world.data).parent == BT.pairs_root(world.data, smoke=True)
+    assert {r: _tree(r) for r in (world.root, world.sroot)} == before          # the real roots untouched
+    assert _tree(BT.pairs_root(world.data)) == pairs_before                    # no assign, preview or stop.json
+    assert not M.preview_path(world.data).exists() and not M.assign_path(world.data).exists()
+    assert not M.stop_path(world.data).exists()
+    one, _ = M.do_preview_smoke(ctx, limit=1)                                    # a rerun rewrites the smoke file only
+    assert len(one["songs"]) == 2
+    p = BT.pairs_root(world.data, smoke=True) / "nets.json"
+    doc2 = json.loads(p.read_text())
+    (world.data / doc2["nets"][BT.NET_NO1]["path"]).write_bytes(b"changed")
+    with pytest.raises(SystemExit, match="not the sealed one"):
+        M.do_preview_smoke(ctx)                                                  # the file's sha256 still checked
+    assert np is not None
+
+
+def test_the_smoke_preview_from_the_command_line(world, monkeypatch, capsys):
+    _smoke_nets(world, kept=(250, 500))
+    monkeypatch.setattr(M, "_ctx", lambda args: world.ctx())
+    M.main(["preview", "--smoke", "--limit", "1", "--data-dir", str(world.data)])
+    out = capsys.readouterr().out
+    assert "SMOKE PREVIEW DONE: 2 rebuilds" in out and "never sealed" in out
+    assert not M.preview_path(world.data).exists()
+
+
 def test_the_player_rule():
     assert M.net_for_player("GOAT player1") == BT.NET_NO1
     for p in ("GOAT player2", "GOAT player4", "BKS", "The Laminar Flow", "Aimee Norwich"):
