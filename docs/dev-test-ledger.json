@@ -16773,6 +16773,79 @@
       ]
      }
     ]
+   },
+   "phase_board_search_screen_draw": {
+    "sealed": "2026-12-01, before any screen render: the screen's draw.json, U2's pool and band, U1's ts-hand weights; zero renders",
+    "draw_sha256": "51c5846b328ee66c5135082a2533f44b08c92f941c8a94d11618308e99acea53",
+    "pool_sha256": "d84603a9699b00d5056e5caae4d511cf68b3133d21a80d0d4aaa96e51b6e8bd3",
+    "band_sha256": "ec2d5c6ff3bedba1369e3600f51d2d51be1a0e5c3aa5cb0bad3f3291645aedb7",
+    "weights_sha256": "98912c95556a0dae88dca86f520673f6e1a9ec7087aa451be164a9fef75b1ffc",
+    "code": {
+     "draw_and_pool": "5f2ce41fcf72f25d88374cdbb1dc7f15c7d90bad",
+     "band_and_weights": "d6ee384e43472035b345c0869abe3dbf2c5dc84d",
+     "why_two": "band failed at 5f2ce41f (an out-band list shadowed band.json's path); fixed in d6ee384e (regression test 169e48e4); draw, pool and weights code unchanged between them"
+    },
+    "draw": {
+     "songs": 20,
+     "need": {
+      "clean": 12,
+      "crunch": 8
+     },
+     "candidate_scope": "song",
+     "attempts": 10,
+     "seed": "SCREEN_SEED",
+     "amps": {
+      "clean|ac20": 4,
+      "clean|pr12": 4,
+      "clean|sw50r": 4,
+      "crunch|ac20": 3,
+      "crunch|pr12": 3,
+      "crunch|sw50r": 2
+     },
+     "groups": {
+      "GOAT player1": 16,
+      "GOAT player2": 4
+     },
+     "lender_sessions": 3,
+     "shared_with_the_board": 0,
+     "on_sealed_lists": 0,
+     "label_candidates_available": "7 to 34 a song (three songs at 7)",
+     "departures": "phase_board_search_amendment's calls (12 + 8, per-song candidates)"
+    },
+    "pool": {
+     "sections": 412,
+     "by_class": {
+      "clean": {
+       "sections": 206,
+       "files": 15
+      },
+      "crunch": {
+       "sections": 206,
+       "files": 15
+      }
+     },
+     "overlap_with_board_and_screen_songs": 0,
+     "class_tags": "clean and crunch together (the orchestrator's call)"
+    },
+    "band": {
+     "labels_kept": 235,
+     "cells": {
+      "clean|pr12": 29,
+      "clean|sw50r": 34,
+      "clean|ac20": 32,
+      "crunch|pr12": 41,
+      "crunch|sw50r": 47,
+      "crunch|ac20": 52
+     },
+     "rule": "p5-p95 in every cell",
+     "leaks": 0
+    },
+    "weights": {
+     "presets": 2028,
+     "units_used": 338,
+     "units_left_out": 50,
+     "source": "A2's stored stock-DI half-A mels, the board's drawn units and DI files left out"
+    }
    }
   }
  ],
