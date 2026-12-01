@@ -18073,6 +18073,40 @@
      "stop": "board-rebuild2-stop-1",
      "hold": "board-rebuild2-hold-1"
     }
+   },
+   "phase_board_rebuild_page2_plan": {
+    "sealed": "2026-12-01, before any page-2 search render; zero renders so far (folds, rebuild-di, carriers, plan)",
+    "sha256": "17e44e8a5552fab9790b31fb4e9625cf2584a43da916e260f2eb22365c1f1684",
+    "commit": "5f77afe8ec7f5df959c8af7623f176b12222337c",
+    "folds_sha256": "b024a7d6708c06e54bf3e919067f173c2ec2d25fee03d105b2e1de2f1a4bb5f8",
+    "rebuild_sha256": "21793489a802c14421aab6e07aaa969b28568f720e05b31cbe496bacb21bb0b7",
+    "carriers_sha256": "2e9c39177ff54029584f4236cb1150541cb00b990b8ca4b78bf2375b25dd8a97",
+    "folds": {
+     "fold_0": 6,
+     "fold_2": 14,
+     "flagged": 0,
+     "songs": 20
+    },
+    "carrier_gate": "the pinned preview reproduced on all 20 (15 pass, the 5 pinned fail); no stop",
+    "fallbacks": [
+     "38a3d1c749bd",
+     "730de6fd6f94",
+     "7a42850427c8",
+     "c73ef48dde62",
+     "e53a31eca5e1"
+    ],
+    "rebuild_di": {
+     "torch": "2.14.0",
+     "threads": 2,
+     "device": "cpu",
+     "max_abs_diff_d0": 0.0
+    },
+    "first": [
+     "0567c3a50db0",
+     "05728b2ef667"
+    ],
+    "screen_songs": 20,
+    "spares": 3
    }
   }
  ],
