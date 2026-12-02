@@ -197,7 +197,8 @@ def paths(root):
     return {"pool": r / "pool.json", "plan": r / "plan.json", "leak": r / "leak.json", "measures": r / "measures.json",
             "windows": r / "windows", "bank": r / "bank", "renders": r / "renders", "stems": r / "stems",
             "claims": r / "claims", "checks": r / "checks", "data": r / "data.json",
-            "calibration": r / "calibration.json", "windows_rec": r / "windows.json", "bank_rec": r / "bank.json"}
+            "calibration": r / "calibration.json", "windows_rec": r / "windows.json", "bank_rec": r / "bank.json",
+            "p3_drops": r / "p3-drops.json"}
 
 
 def merge_calibration(root, stage, numbers):
@@ -975,14 +976,11 @@ def seeded_pick(items, n, tag, seed=T.PAIR_SEED):
 
 
 def p3_problems(plan, rows, lags, rer_db, smoke=False):
-    """(Pure.) P3 (amendment 2): every pair rendered or refused with a reason, refusals at most 10%; the re-renders at
-    -60 dB or below; the lag rule on the checked pairs (the smoke run scales 27 of 30 to its own count)."""
+    """(Pure.) P3's checks as reports (amendment 2's thresholds; the user's rule, the orchestrator's call: no stop on a
+    count or a tolerance): refusals over 10%, re-renders over -60 dB, the lag rule's ratio. -> [report]."""
     out = []
-    miss = [p["id"] for p in plan["pairs"] if p["id"] not in rows]
-    if miss:
-        out.append(f"{len(miss)} pairs neither rendered nor refused")
     refused = sum(1 for r in rows.values() if r.get("refused"))
-    if not T.refused_ok(len(rows) - refused, refused):
+    if rows and not T.refused_ok(len(rows) - refused, refused):
         out.append(f"{refused} of {len(rows)} refused, over 10%")
     bad = {k: v for k, v in rer_db.items() if not (v is not None and v <= T.P3["rerender_db"])}
     if bad:
@@ -991,6 +989,25 @@ def p3_problems(plan, rows, lags, rer_db, smoke=False):
     if not ok:
         out.append(f"render lag {num}")
     return out
+
+
+def p3_faults(plan, rows):
+    """(Pure.) P3's stops (real faults only): a planned pair neither rendered nor refused (a crashed shard)."""
+    miss = [p["id"] for p in plan["pairs"] if p["id"] not in rows]
+    return [f"{len(miss)} pairs neither rendered nor refused"] if miss else []
+
+
+def render_lag_drops(lags, band=None):
+    """(Pure.) P3's per-item screen: a render whose GCC-PHAT lag against its DI is outside the band (or unmeasured) is
+    dropped and counted. -> sorted ids."""
+    lo, hi = band or T.CALIBRATED["render_lag_band"]
+    return sorted(i for i, x in lags.items() if not (isinstance(x, int) and not isinstance(x, bool) and lo <= x <= hi))
+
+
+def p3_dropped(root):
+    """The ids P3 dropped (p3-drops.json), or an empty set before P3."""
+    p = pathlib.Path(root) / "p3-drops.json"
+    return set(load(p)["dropped"]) if p.exists() else set()
 
 
 def cmd_verify(args):
@@ -1039,14 +1056,28 @@ def verify_renders(root, args):
     ok = sorted(i for i, r in rows.items() if not r.get("refused"))
     byid = {p["id"]: p for p in plan["pairs"]}
     smoke = bool(plan.get("smoke"))
-    lag_ids = seeded_pick(ok, T.CALIBRATED["render_lag_pairs"], "p3-lag")
+    faults = p3_faults(plan, rows)
+    if faults:
+        stop(root, "P3", "; ".join(faults), {"rows": len(rows)})
+    lag_ids = set(seeded_pick(ok, T.CALIBRATED["render_lag_pairs"], "p3-lag"))
     from learn import rank_margin as RM
 
-    lags, xlags = {}, {}
-    for i in lag_ids:
+    all_lags, xlags = {}, {}
+    for i in ok:                                          # every render: a render outside the band is dropped
         y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         di = np.load(pth["windows"] / f"{byid[i]['window']}.npy").astype(np.float64)[TRIM:TRIM + N_SEC]
-        lags[i], xlags[i] = di_lags(y, di, RM, estimate_lag)
+        if i in lag_ids:
+            all_lags[i], xlags[i] = di_lags(y, di, RM, estimate_lag)
+        else:
+            try:
+                all_lags[i] = int(RM.gcc_lag(y, di, below_hz=2000))
+            except ValueError:
+                all_lags[i] = None
+    lags = {i: all_lags[i] for i in sorted(lag_ids)}
+    dropped = render_lag_drops(all_lags)
+    write_atomic(pth["p3_drops"], dumps({"dropped": dropped, "lags": {i: all_lags[i] for i in dropped},
+                                         "band": T.CALIBRATED["render_lag_band"], "measured": len(all_lags),
+                                         "refused": sorted(i for i, r in rows.items() if r.get("refused"))}))
     rer = {}
     labs = labels_by_key()
     from learn import local_objective as LO
@@ -1059,14 +1090,17 @@ def verify_renders(root, args):
         y, _ = B.render_preset(di32, B.preset_doc(lb["select"], lb["settings"]))
         old = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         rer[i] = T.db_diff(float(np.sqrt(np.mean(old ** 2))), float(np.sqrt(np.mean((np.asarray(y) - old) ** 2))))
-    merge_calibration(root, "P3", {"lags_gcc_phat": lags, "lags_xcorr": xlags, "rerender_db": rer, "refused": sum(bool(r.get("refused"))
-                                                                                    for r in rows.values()),
-                                   "rendered": len(ok)})
-    probs = p3_problems(plan, rows, lags, rer, smoke)
-    if probs:
-        stop(root, "P3", "; ".join(probs), {"lags": lags, "rerender_db": rer})
-    print(f"P3 PASSES: {len(ok)} rendered; lags {sorted(lags.values())}; re-renders "
-          f"{ {k: round(v, 1) for k, v in rer.items()} }", flush=True)
+    vals = sorted(x for x in all_lags.values() if x is not None)
+    reports = p3_problems(plan, rows, lags, rer, smoke)
+    merge_calibration(root, "P3", {"lags_gcc_phat": lags, "lags_xcorr": xlags, "rerender_db": rer,
+                                   "refused": sum(bool(r.get("refused")) for r in rows.values()), "rendered": len(ok),
+                                   "all_gcc_phat": {"n": len(all_lags), "min": vals[0] if vals else None,
+                                                    "max": vals[-1] if vals else None,
+                                                    "median": vals[len(vals) // 2] if vals else None},
+                                   "dropped_lag": len(dropped), "reports": reports})
+    print(f"P3 DONE: {len(ok)} rendered, {len(rows) - len(ok)} refused, {len(dropped)} dropped by the lag band "
+          f"(GCC-PHAT {vals[0] if vals else None}-{vals[-1] if vals else None}); re-renders "
+          f"{ {k: round(v, 1) for k, v in rer.items()} }; reports (never a stop): {reports or 'none'}", flush=True)
 
 
 # --- the mixes and the stems (MPS and CPU workers) ---------------------------------------------------------------------
@@ -1204,7 +1238,7 @@ def cmd_build(args):
     refuse_if_stopped(root)
     pth = paths(root)
     plan = load(pth["plan"])
-    rendered = {i for i, r in rows_of(root, "render").items() if not r.get("refused")}
+    rendered = {i for i, r in rows_of(root, "render").items() if not r.get("refused")} - p3_dropped(root)
     me = os.getpid()
     own = {me, os.getppid()} | sibling_pids(args.siblings)
     if args.ready:
@@ -1253,9 +1287,9 @@ def worker_loop(ids, is_done, claims_dir, me, one, before=lambda: None, report=l
     return k
 
 
-def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, smoke=False):
-    """(Pure.) P4 (amendment 2): every rendered pair built, its stem whole; the lag band on at least 95% of pairs (the rest
-    dropped and counted); the twelve rebuilds equal; the product-path checks at -60 dB or below."""
+def p4_faults(rendered, build_rows):
+    """(Pure.) P4's stops (real faults only): a kept rendered pair never built (a crashed worker); a broken stem
+    (non-finite, silent, wrong length)."""
     out = []
     miss = sorted(set(rendered) - set(build_rows))
     if miss:
@@ -1263,6 +1297,14 @@ def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, s
     bad = {i: r["problems"] for i, r in build_rows.items() if r["problems"]}
     if bad:
         out.append(f"{len(bad)} stems broken: {dict(list(bad.items())[:5])}")
+    return out
+
+
+def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, smoke=False):
+    """(Pure.) P4's faults (`p4_faults`) and its reports (the user's rule, the orchestrator's call: never a stop): the
+    stem-vs-render share under 95% (each misaligned pair is dropped and counted, A1), mixes that do not rebuild to their
+    sha256, product-path checks over -60 dB. -> (faults, reports)."""
+    out = []
     n = len(lag_ok)
     share = sum(lag_ok.values()) / n if n else 0.0
     if share < T.CALIBRATED["stem_lag_min_share"] - 1e-12:
@@ -1273,7 +1315,7 @@ def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, s
     far = {i: v for i, v in product_db.items() if not (v is not None and v <= T.P4["product_db"])}
     if far:
         out.append(f"product-path checks over {T.P4['product_db']} dB: {far}")
-    return out
+    return p4_faults(rendered, build_rows), out
 
 
 def product_check(mid32, device, work):
@@ -1303,8 +1345,12 @@ def verify_stems(root, args):
     pth = paths(root)
     plan = load(pth["plan"])
     smoke = bool(plan.get("smoke"))
-    rendered = sorted(i for i, r in rows_of(root, "render").items() if not r.get("refused"))
+    p3d = p3_dropped(root)
+    rendered = sorted(i for i, r in rows_of(root, "render").items() if not r.get("refused") and i not in p3d)
     build = rows_of(root, "build")
+    faults = p4_faults(rendered, build)
+    if faults:
+        stop(root, "P4", "; ".join(faults), {"built": len(build)})
     byid = {p["id"]: p for p in plan["pairs"]}
     from learn import rank_margin as RM
 
@@ -1335,15 +1381,19 @@ def verify_stems(root, args):
     merge_calibration(root, "P4", {"stem_vs_render": lags, "stem_di_lags": dl, "lag_ok_share": (sum(lag_ok.values()) / len(lag_ok)) if lag_ok
                                    else None, "rebuild_equal": eq, "product_db": prod,
                                    "devices": {d: sum(r["device"] == d for r in build.values()) for d in ("mps", "cpu")}})
-    probs = p4_problems(plan, rendered, build, lag_ok, eq, prod, smoke)
-    if probs:
-        stop(root, "P4", "; ".join(probs), {"lags": lags, "product_db": prod})
+    faults, reports = p4_problems(plan, rendered, build, lag_ok, eq, prod, smoke)
+    if faults:
+        stop(root, "P4", "; ".join(faults), {"lags": lags, "product_db": prod})
+    merge_calibration(root, "P4-reports", {"reports": reports})
     wins = {w["id"]: w for w in plan["windows"]}
     wrows = rows_of(root, "windows")
     keep = [i for i in sorted(build) if lag_ok[i]]
     data = {"schema": T.SCHEMAS["data"], "plan_sha256": B.file_sha(pth["plan"]),
             "leak_sha256": B.file_sha(pth["leak"]), "smoke": plan.get("smoke"),
             "dropped_lag": sorted(set(build) - set(keep)),
+            "dropped": {"refused": sum(bool(r.get("refused")) for r in rows_of(root, "render").values()),
+                        "p3_render_lag": len(p3d), "p4_stem_vs_render": len(set(build) - set(keep))},
+            "reports": reports,
             "target": {"from": "windows/<window id> (the measured DI section)", "slice": [TRIM, TRIM + N_SEC]},
             "pairs": [{"id": i, "group": byid[i]["group"], "net": byid[i]["net"], "window": byid[i]["window"],
                        "player": wins[byid[i]["window"]]["player"], "cls": byid[i]["label"]["cls"],
@@ -1355,7 +1405,8 @@ def verify_stems(root, args):
             "counts": {g: sum(byid[i]["group"] == g for i in keep) for g in T.GOAT_GROUPS},
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     write_atomic(pth["data"], dumps(data))
-    print(f"P4 PASSES: {len(keep)} pairs ({data['counts']}), {len(data['dropped_lag'])} dropped by the lag band; "
+    print(f"P4 DONE: {len(keep)} pairs ({data['counts']}), dropped {data['dropped']}; reports (never a stop): "
+          f"{reports or 'none'}; "
           f"product {({k: round(v, 1) for k, v in prod.items()})}; data.json {B.file_sha(pth['data'])[:12]}",
           flush=True)
 

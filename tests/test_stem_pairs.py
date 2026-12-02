@@ -298,7 +298,8 @@ def test_p3_refusals_rerenders_and_lags():
     lags = {f"p{i}": 52 for i in range(30)}
     assert P.p3_problems(plan, rows, lags, {"p1": -80.0}) == []
     assert any("re-renders" in x for x in P.p3_problems(plan, rows, lags, {"p1": -50.0}))
-    assert any("neither rendered" in x for x in P.p3_problems(plan, dict(list(rows.items())[:29]), lags, {}))
+    assert any("neither rendered" in x for x in P.p3_faults(plan, dict(list(rows.items())[:29])))   # a stop
+    assert P.p3_faults(plan, rows) == [] and not any("neither" in x for x in P.p3_problems(plan, rows, lags, {}))
     rows_bad = {k: ({"refused": "x"} if i < 4 else {}) for i, k in enumerate(rows)}
     assert any("refused" in x for x in P.p3_problems(plan, rows_bad, lags, {}))
     spread = {k: 53 + 2 * j for j, k in enumerate(lags)}               # 53-111: the preset's phase, as on the smoke run
@@ -316,16 +317,18 @@ def test_p4_lag_band_rebuilds_and_product_checks():
     rendered = [f"p{i}" for i in range(20)]
     build = {k: {"problems": []} for k in rendered}
     lag_ok = {k: True for k in rendered}
-    assert P.p4_problems({}, rendered, build, lag_ok, {"p1": True}, {"p2": -90.0}) == []
+    assert P.p4_problems({}, rendered, build, lag_ok, {"p1": True}, {"p2": -90.0}) == ([], [])
     lag19 = dict(lag_ok, p0=False)                                   # 19 of 20 = 0.95: holds
-    assert P.p4_problems({}, rendered, build, lag19, {}, {}) == []
-    lag18 = dict(lag19, p1=False)
-    assert any("stem-vs-render lag" in x for x in P.p4_problems({}, rendered, build, lag18, {}, {}))
-    assert any("not built" in x for x in P.p4_problems({}, rendered + ["px"], build, lag_ok, {}, {}))
-    assert any("rebuild" in x for x in P.p4_problems({}, rendered, build, lag_ok, {"p1": False}, {}))
-    assert any("product-path" in x for x in P.p4_problems({}, rendered, build, lag_ok, {}, {"p2": -40.0}))
+    assert P.p4_problems({}, rendered, build, lag19, {}, {}) == ([], [])
+    lag18 = dict(lag19, p1=False)                                    # reports only, never a stop (the user's rule)
+    f, r = P.p4_problems({}, rendered, build, lag18, {}, {})
+    assert f == [] and any("stem-vs-render lag" in x for x in r)
+    f, r = P.p4_problems({}, rendered, build, lag_ok, {"p1": False}, {"p2": -40.0})
+    assert f == [] and any("rebuild" in x for x in r) and any("product-path" in x for x in r)
+    f, r = P.p4_problems({}, rendered + ["px"], build, lag_ok, {}, {})
+    assert any("not built" in x for x in f)                          # a crash: a stop
     broken = dict(build, p3={"problems": ["silent"]})
-    assert any("broken" in x for x in P.p4_problems({}, rendered, broken, lag_ok, {}, {}))
+    assert any("broken" in x for x in P.p4_problems({}, rendered, broken, lag_ok, {}, {})[0])   # broken audio: a stop
 
 
 def test_stem_problems():
@@ -595,3 +598,16 @@ def test_the_pools_backing_screen_reads_the_banks_own_panned_mix(monkeypatch):
     sk = P.session_key(CP.RELEASED[key][0], key)
     assert out[sk]["sections"] == [0.0] and [c["start_s"] for c in calls[:2]] == [0.0, 10.0]
     assert calls[0]["sid"] == P.h12(f"{sk}@0.0")        # the same section id the plan and the bank use
+
+
+def test_render_lag_drops_take_each_render_outside_the_band(tmp_path):
+    lags = {"made-up-a": 55, "made-up-b": 39, "made-up-c": 121, "made-up-d": None, "made-up-e": 120, "made-up-f": 40}
+    assert P.render_lag_drops(lags) == ["made-up-b", "made-up-c", "made-up-d"]
+    assert P.p3_dropped(tmp_path) == set()
+    (tmp_path / "p3-drops.json").write_text(json.dumps({"dropped": ["made-up-b"]}))
+    assert P.p3_dropped(tmp_path) == {"made-up-b"}
+
+
+def test_the_no_limits_rule_is_recorded():
+    d = T.calibration_declaration()["no_limits"]
+    assert "user's standing rule" in d["by"] and "real faults only" in d["stops"] and "never a stop" in d["reports"]

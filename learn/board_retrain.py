@@ -479,11 +479,23 @@ P2_POOL = {
 }
 
 
+NO_LIMITS = {
+    "by": "the orchestrator (2026-12-02), applying the user's standing rule (no arbitrary predefined limits: each step "
+          "goes as far as the evidence allows) to the data steps still to run (P3, P4); nothing sealed changes",
+    "stops": "real faults only: a leak hit; broken audio (non-finite, silent, wrong length); a pair neither rendered nor "
+             "refused, or rendered and kept but never built (a crash); disk",
+    "drops": "items failing a quality check are dropped and counted: refused renders; renders whose GCC-PHAT lag is "
+             "outside 40-120 samples (every render measured); stems off their own render by more than +-4 samples",
+    "reports": "never a stop: the refusal share, the re-render difference, the 29-of-30 ratio, the 95% stem share, the "
+               "mix rebuild check, the product-path difference",
+}
+
+
 def calibration_declaration():
     """`phase_board_retrain_calibration`'s code-built part (a test holds the ledger equal)."""
     return json.loads(json.dumps({"key": KEY_CALIBRATION, "amends": KEY + " checks P3 and P4 (the lag rules only)",
                                   "rules": CALIBRATED, "smoke": SMOKE, "a2_scope": A2_SCOPE,
-                                  "p2_pool": P2_POOL}))
+                                  "p2_pool": P2_POOL, "no_limits": NO_LIMITS}))
 
 
 # --- the trainer on the CPU (ledger phase_board_retrain_trainer_cpu; decided by the orchestrator, 2026-12-02) ----------
