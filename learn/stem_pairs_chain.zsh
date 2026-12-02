@@ -161,11 +161,23 @@ case "${STAGE}" in
     # trainer itself waits until no render and no separation runs (direc_stem.wait_clear): never beside them.
     export OMP_NUM_THREADS=6
     say "the trainer on the CPU (OMP_NUM_THREADS=${OMP_NUM_THREADS}); it waits for renders and separations to end"
-    run train-no1 "${MSST}" -u "${TR[@]}" train --net stemfit-no1 --device cpu "${TA[@]}" "${TS[@]}"
-    run train-no24 "${MSST}" -u "${TR[@]}" train --net stemfit-no24 --device cpu "${TA[@]}" "${TS[@]}"
+    # Each trainer in the background, its pid in the PID file (--pids; the launch passes the night's retrain-pids.txt),
+    # then waited on: a non-zero exit stops the chain as `run` does.
+    for net in stemfit-no1 stemfit-no24; do
+      bg "train-${net#stemfit-}" "${MSST}" -u "${TR[@]}" train --net "${net}" --device cpu "${TA[@]}" "${TS[@]}"
+      tpid="${BG_PID}"
+      wait "${tpid}" || chain_stop "train-${net#stemfit-}" $?
+      say "train-${net#stemfit-} (pid ${tpid}) exited 0"
+    done
     run nets "${MSST}" -u "${TR[@]}" nets "${TA[@]}"
     touch "${ROOT}/train.DONE"
     say "TRAIN DONE: seal phase_board_retrain_nets next (nets.json)"
+    # P6, diagnostic only (never a stop, never a branch: R4): the kept nets against October folds 0 and 2 by class.
+    say "step p6: ${MSST} -u ${TR[*]} eval --device cpu ${TA[*]}"
+    if [[ -z "${CHAIN_FAKE:-}" ]]; then
+      "${MSST}" -u "${TR[@]}" eval --device cpu "${TA[@]}" >> "${LOGS}/p6.log" 2>&1 \
+        && say "P6 done: train/<net>/eval.json" || say "P6 failed (diagnostic only; see ${LOGS}/p6.log)"
+    fi
     ;;
   board)
     [[ -e "${ROOT}/train.DONE" ]] || { say "the train stage is not done"; exit 2; }

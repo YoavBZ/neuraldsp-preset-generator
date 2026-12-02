@@ -47,11 +47,22 @@ def test_a_clean_dry_run_walks_every_stage_in_order(tmp_path):
     bp = (tmp_path / "pairs" / "build-pids.txt").read_text().split()
     assert "build-mps" in bp and "build-cpu" in bp
     r = _run("train", tmp_path)
-    assert r.returncode == 0 and _steps(r.stdout) == ["train-no1", "train-no24", "nets"]
+    assert r.returncode == 0 and _steps(r.stdout) == ["train-no1", "train-no24", "nets", "p6"]
+    pids = (tmp_path / "pairs" / "pids.txt").read_text()               # each trainer's pid in the PID file
+    assert " train-no1 (stage train" in pids and " train-no24 (stage train" in pids
+    assert "eval --device cpu --data-dir" in r.stdout                   # P6 after nets, diagnostic only
     assert "learn.direc_stem train --net stemfit-no1 --device cpu --data-dir" in r.stdout and "--smoke" not in r.stdout
     assert "learn.direc_stem train --net stemfit-no24 --device cpu --data-dir" in r.stdout and "--device mps" not in \
         r.stdout.split("train-no1")[-1]                                     # phase_board_retrain_trainer_cpu
     assert "OMP_NUM_THREADS=6" in r.stdout
+
+
+def test_a_failing_trainer_stops_the_train_stage(tmp_path):
+    assert _run("pairs", tmp_path).returncode == 0 and _run("data", tmp_path).returncode == 0
+    r = _run("train", tmp_path, fail="train-no1")
+    assert r.returncode == 2 and _steps(r.stdout) == ["train-no1"]
+    stop = json.loads((tmp_path / "pairs" / "STOPPED.json").read_text())
+    assert stop["step"] == "train-no1" and not (tmp_path / "pairs" / "train.DONE").exists()
 
 
 def test_the_train_smoke_flag_reaches_the_trainer(tmp_path):

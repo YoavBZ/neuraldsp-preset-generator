@@ -465,6 +465,49 @@ def test_kept_step_zero_is_brdt_stopped(tiny, monkeypatch):
         S.write_nets(root, data=data, ledger_entry={}, log=lambda *_: None)
 
 
+def test_a_run_cut_short_before_any_gain_is_not_r4(tiny, monkeypatch):
+    """Review B's A2: a stop that is not a finished run (here DISK GUARD at step 2, no gain yet) exits 2, writes no R4
+    record and no STOPPED.json, and `nets` refuses it as stopped early before any gain."""
+    from learn import board_retrain as T
+
+    tmp, start, _ = tiny
+    data, root = make_root(tmp, start)
+    vals = iter([10.0, 9.0, 9.5, 9.6])                     # stemfit-no1 gains at step 2 and finishes
+    monkeypatch.setattr(S, "validate", lambda *a, **k: {"val": next(vals), "base": 50.0, "gate": 1.0})
+    S.main(["train", "--net", "stemfit-no1", "--device", "cpu", "--data-dir", str(data)])
+    monkeypatch.setattr(S, "validate", lambda *a, **k: {"val": 10.0, "base": 50.0, "gate": 1.0})
+    monkeypatch.setattr(S, "free_gb", lambda p: 14.0 if "train" in str(p) else 100.0)
+    with pytest.raises(SystemExit) as e:
+        S.main(["train", "--net", "stemfit-no24", "--device", "cpu", "--data-dir", str(data)])
+    assert e.value.code == S.EXIT_STOPPED
+    rec = json.loads((root / "train/stemfit-no24/train.json").read_text())
+    assert rec["status"] == "stopped" and rec["reason"] == "DISK GUARD" and rec["kept_step"] == 0
+    assert "r4" not in rec and "before any gain" in rec["note"] and not (root / "STOPPED.json").exists()
+    entry = {T.KEY_PAIRS: {"leak_sha256": S.sha256_file(root / "leak.json")}}
+    with pytest.raises(SystemExit, match="before any gain"):
+        S.write_nets(root, data=data, ledger_entry=entry, log=lambda *_: None)
+    assert not (root / "STOPPED.json").exists() and not (root / "nets.json").exists()
+
+
+def test_a_signal_before_any_gain_exits_2_without_r4(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    data, root = make_root(tmp, start)
+    monkeypatch.setattr(S, "validate", lambda *a, **k: {"val": 10.0, "base": 50.0, "gate": 1.0})
+    real = S.run_train
+
+    def with_kill(*a, **k):
+        return real(*a, **k, hook=lambda step: os.kill(os.getpid(), signal.SIGTERM) if step == 1 else None)
+
+    monkeypatch.setattr(S, "run_train", with_kill)
+    with pytest.raises(SystemExit) as e:
+        S.main(["train", "--net", "stemfit-no1", "--device", "cpu", "--data-dir", str(data)])
+    assert e.value.code == S.EXIT_STOPPED and not (root / "STOPPED.json").exists()
+    rec = json.loads((root / "train/stemfit-no1/train.json").read_text())
+    assert rec["reason"] == "signal" and rec["kept_step"] == 0 and "r4" not in rec
+    assert S.net_refusal("stemfit-no1", rec, rec["files"]["best"]["sha256"], S.pair_hashes(root),
+                         smoke=True).endswith("not R4)")
+
+
 def test_p5_failure_writes_the_stop(tiny, monkeypatch):
     tmp, start, real = tiny
     data, root = make_root(tmp, start)
@@ -578,6 +621,15 @@ def test_beside_busy_sees_renders_and_separations_but_not_its_launchers(monkeypa
                         if argv[:2] == ["ps", "-axo"] and argv[2] == "pid=,ppid=" else real_run(argv, **k))
     got = {pid for pid, _ in S.beside_busy()}
     assert got == {21, 22, 31}
+    # Review B's A1: a watcher shell that is not an ancestor and names the msst python in its text never blocks; a real
+    # msst python program does.
+    ps += [(41, "/bin/zsh -c while pgrep -f 'msst-venv/bin/python -m learn.direc_stem'; do sleep 60; done"),
+           (42, "/bin/zsh -c source snap.sh && msst-venv/bin/python -m learn.direc_stem train --net x | grep step"),
+           (43, "grep msst-venv/bin/python"), (44, "/x/tools/msst-venv/bin/python -m learn.stem_pairs build --device mps")]
+    got = {pid for pid, _ in S.beside_busy()}
+    assert got == {21, 22, 31, 44}
+    monkeypatch.setattr(BM, "held_slots", lambda *a, **k: [])
+    assert {pid for pid, _ in S.mps_busy()} == {21, 44}
 
 
 @pytest.mark.skipif(not (os.environ.get("RUN_MPS_TESTS") and torch.backends.mps.is_available()),

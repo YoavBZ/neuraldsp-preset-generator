@@ -26,7 +26,9 @@ and target with their sha256, each checked on load) and leak.json; writes train/
 step-NNNN.pt, eval.json, DONE), nets.json, and STOPPED.json on a coded stop (a P5 failure; a kept step 0 = BRDT-stopped,
 R4). Output under learn/direc-sep/ or learn/rebuild-gap/ refuses, and fold0.pt's sha256 is checked before and after
 (R7). On MPS (smoke root only), `train` and `eval` refuse while another MPS job runs (real_song_exam.mps_jobs, which
-also sees this trainer, an msst venv python, so separations wait for it). Exit codes: 0 done; 2 a coded stop or an early stop (non-finite, DISK GUARD, a signal); 3 kept step 0.
+also sees this trainer, an msst venv python, so separations wait for it). Exit codes: 0 done; 2 a P5 stop or an early
+stop (non-finite, DISK GUARD, a signal; with kept step 0 that is "stopped early before any gain", never R4, and `nets`
+refuses it); 3 a finished run (cap, early stop, divergence) that kept step 0 (R4; review B's A2).
 
 The smoke run (the review's amendment 3): `--smoke` reads and writes learn/stem-pairs-smoke; `--steps` and
 `--val-every` exist there only; a kept step 0 there is flagged, not stopped, so the smoke can write nets.json.
@@ -540,8 +542,10 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
                last_train_loss=float(loss.detach()) if loss is not None else None)
     best_state = torch.load(out / "best.pt", map_location="cpu")
     rec["files"]["best"] = {"step": best_step, "sha256": sha256_file(out / "best.pt"), "state_sha256": state_sha(best_state)}
-    if best_step == 0:
+    if best_step == 0 and rec["status"] == "done":
         rec["r4"] = "kept step 0: BRDT-stopped (R4); record it in phase_board_retrain_stop; no board run follows"
+    elif best_step == 0:
+        rec["note"] = f"stopped early ({reason}) before any gain: not the R4 stop (review B, A2); nets refuses it"
     atomic_json(rp, rec)
     if sha_after != sha_before:
         raise SystemExit(f"fold0.pt changed during training: {sha_before} -> {sha_after} (R7)")
@@ -575,6 +579,8 @@ def net_refusal(name, rec, best_sha, hashes, smoke=False):
     st = rec.get("start") or {}
     if not (st.get("sha256_before") == st.get("sha256_after") == START_SHA):
         return f"{name}: the start file's sha256 was not October fold 0's before and after ({st})"
+    if rec.get("kept_step") == 0 and rec.get("status") == "stopped":
+        return f"{name}: stopped early ({rec.get('reason')}) before any gain (kept step 0 of a run cut short: not R4)"
     if rec.get("kept_step") == 0 and not smoke:
         return f"{name}: kept step 0: BRDT-stopped (R4); record it in phase_board_retrain_stop; no board run follows"
     return None
@@ -611,7 +617,7 @@ def write_nets(root, data=None, ledger_entry=None, smoke=False, log=print):
         d = root / TRAIN_DIR / name
         rec = json.loads((d / "train.json").read_text()) if (d / "train.json").exists() else None
         best = sha256_file(d / "best.pt") if (d / "best.pt").exists() else None
-        if rec is not None and rec.get("kept_step") is not None and rec.get("status") in ("done", "stopped"):
+        if rec is not None and rec.get("kept_step") is not None and rec.get("status") == "done":
             kept_steps[name] = rec["kept_step"]
         recs[name] = (rec, best)
     stop = T.kept_step_stop(kept_steps) if kept_steps else None
@@ -828,13 +834,14 @@ def mps_busy():
 
     s = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
     parent_of = {int(a): int(b) for a, b in (ln.split() for ln in s.splitlines() if len(ln.split()) == 2)}
-    return X.mps_jobs(KS._ps(), ancestors(parent_of, os.getpid()))
+    return X.mps_jobs([(p, c) for p, c in KS._ps() if KS._is_python(c)], ancestors(parent_of, os.getpid()))
 
 
 def beside_busy():
     """What the CPU trainer never runs beside (phase_board_retrain_trainer_cpu): every render (a render slot holder, a
-    render server, a board render: board_model.render_blockers) and every separation (an msst venv python, the CPU
-    worker included: real_song_exam.mps_jobs), this process and its launcher shells aside. -> [(pid, why)]."""
+    render server, a board render: board_model.render_blockers) and every separation (an msst venv python program, the
+    CPU worker included: real_song_exam.mps_jobs on python programs only, review B's A1: a watcher shell whose command
+    text names the msst python is not a separation), this process and its launcher shells aside. -> [(pid, why)]."""
     import subprocess
 
     from learn import board_model as BM
@@ -845,7 +852,8 @@ def beside_busy():
     s = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
     parent_of = {int(a): int(b) for a, b in (ln.split() for ln in s.splitlines() if len(ln.split()) == 2)}
     own, ps = ancestors(parent_of, os.getpid()), KS._ps()
-    return BM.render_blockers(ps, BM.held_slots(), own, tuple(LO.RENDERS) + BM.BOARD_RENDERS) + X.mps_jobs(ps, own)
+    py = [(p, c) for p, c in ps if KS._is_python(c)]
+    return BM.render_blockers(ps, BM.held_slots(), own, tuple(LO.RENDERS) + BM.BOARD_RENDERS) + X.mps_jobs(py, own)
 
 
 WAIT_POLL_S, WAIT_LOG_S = 30, 600
@@ -902,14 +910,16 @@ def cmd_train(args):
     if rec["reason"] == "P5":
         write_stop(root, T.stop_record(T.STOP_REASONS[2], {"net": args.net, "p5": rec["p5"]}, "train"))
         raise SystemExit(EXIT_STOPPED)
+    if rec["status"] == "stopped":       # cut short (non-finite, DISK GUARD, a signal): never the R4 stop (review B, A2)
+        if rec["kept_step"] == 0:
+            print(f"{args.net}: stopped early ({rec['reason']}) before any gain; not R4", flush=True)
+        raise SystemExit(EXIT_STOPPED)
     if rec["kept_step"] == 0 and args.smoke:
         print(f"{args.net}: kept step 0 (smoke root: recorded, no STOPPED.json; a real run stops here, R4)", flush=True)
-    elif rec["kept_step"] == 0:
+    elif rec["kept_step"] == 0:          # a finished run (cap, early stop, divergence) kept step 0: R4
         write_stop(root, T.kept_step_stop({args.net: 0}))
         print(f"{args.net}: kept step 0: BRDT-stopped (R4); STOPPED.json written", flush=True)
         raise SystemExit(EXIT_STEP0)
-    if rec["status"] == "stopped":
-        raise SystemExit(EXIT_STOPPED)
     (out / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))
 
 
