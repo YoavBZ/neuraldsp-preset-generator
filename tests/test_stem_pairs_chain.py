@@ -48,7 +48,10 @@ def test_a_clean_dry_run_walks_every_stage_in_order(tmp_path):
     assert "build-mps" in bp and "build-cpu" in bp
     r = _run("train", tmp_path)
     assert r.returncode == 0 and _steps(r.stdout) == ["train-no1", "train-no24", "nets"]
-    assert "learn.direc_stem train --net stemfit-no1 --device mps --data-dir" in r.stdout and "--smoke" not in r.stdout
+    assert "learn.direc_stem train --net stemfit-no1 --device cpu --data-dir" in r.stdout and "--smoke" not in r.stdout
+    assert "learn.direc_stem train --net stemfit-no24 --device cpu --data-dir" in r.stdout and "--device mps" not in \
+        r.stdout.split("train-no1")[-1]                                     # phase_board_retrain_trainer_cpu
+    assert "OMP_NUM_THREADS=6" in r.stdout
 
 
 def test_the_train_smoke_flag_reaches_the_trainer(tmp_path):

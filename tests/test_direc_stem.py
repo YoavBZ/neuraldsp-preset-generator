@@ -21,6 +21,7 @@ from learn import direc_stem as S  # noqa: E402
 
 DIREC_SHA = "d9b1119922b182ef3fbaaa4fcef6df985992d47644db9b9dd8eda9fc122b08e5"   # learn/direc.py, never edited
 N = 16384                                                                       # a tiny pair's length
+REAL_WAIT = S.wait_clear                                                        # before the fixture patches it
 
 
 class Tiny:
@@ -62,6 +63,7 @@ def tiny(monkeypatch, tmp_path):
     torch.save(D.build_model().state_dict(), start)
     monkeypatch.setattr(S, "START_SHA", S.sha256_file(start))
     monkeypatch.setattr(S, "free_gb", lambda p: 100.0)
+    monkeypatch.setattr(S, "wait_clear", lambda log: 0)    # the machine's own renders never hold a unit test
     real = S.p5_refusal
     monkeypatch.setattr(S, "p5_refusal", lambda p5: None)  # an untrained start can't beat the input; tested below
     return tmp_path, start, real
@@ -511,12 +513,71 @@ def test_eval_compares_with_october_folds_by_class(tiny, monkeypatch):
 
 def test_mps_commands_refuse_beside_another_mps_job(tiny, monkeypatch):
     tmp, start, _ = tiny
-    data, _ = make_root(tmp, start)
+    data, _ = make_root(tmp, start, smoke=True)
     monkeypatch.setattr(S, "mps_busy", lambda: [(99, "msst-venv/bin/python -m learn.stem_pairs build --device mps")])
     with pytest.raises(SystemExit, match="another MPS job"):
-        S.main(["train", "--net", "stemfit-no1", "--device", "mps", "--data-dir", str(data)])
+        S.main(["train", "--net", "stemfit-no1", "--device", "mps", "--data-dir", str(data), "--smoke"])
     with pytest.raises(SystemExit, match="another MPS job"):
-        S.main(["eval", "--net", "stemfit-no1", "--device", "mps", "--data-dir", str(data)])
+        S.main(["eval", "--net", "stemfit-no1", "--device", "mps", "--data-dir", str(data), "--smoke"])
+
+
+# --- the amendment phase_board_retrain_trainer_cpu --------------------------------------------------------------------------
+
+def test_the_trainer_runs_on_the_cpu_with_six_threads(tiny, monkeypatch):
+    from learn import board_retrain as T
+
+    assert S.TRAIN_DEVICE == T.TRAINER_CPU["device"] == "cpu" and S.THREADS == T.TRAINER_CPU["threads"] == 6
+    tmp, start, _ = tiny
+    data, root = make_root(tmp, start)
+    with pytest.raises(SystemExit, match="phase_board_retrain_trainer_cpu"):
+        S.main(["train", "--net", "stemfit-no1", "--device", "mps", "--data-dir", str(data)])
+    assert not (root / "train").exists()
+    threads = []
+    monkeypatch.setattr(torch, "set_num_threads", lambda n: threads.append(n))
+    S.main(["train", "--net", "stemfit-no1", "--data-dir", str(data)])          # the default device: the CPU
+    rec = json.loads((root / "train/stemfit-no1/train.json").read_text())
+    assert threads == [6] and rec["device"] == "cpu" and rec["threads"] == 6
+    assert rec["amendment"] == "phase_board_retrain_trainer_cpu"
+    assert rec["p5"]["mps_checks"] == S.P5_CPU_NOTE and "val0" not in rec["p5"] and "grad" not in rec["p5"]
+    assert rec["p5"]["beats_input"]["val"] == rec["curve"][0]["val"]           # still measured (the refusal is patched)
+
+
+def test_the_cpu_trainer_waits_for_renders_and_separations(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    monkeypatch.setattr(S, "wait_clear", REAL_WAIT)
+    seq = iter([[(7, "holds a render slot")], [(8, "msst-venv/bin/python -m learn.stem_pairs build --device cpu")], []])
+    monkeypatch.setattr(S, "beside_busy", lambda: next(seq))
+    monkeypatch.setattr(S, "WAIT_POLL_S", 0)
+    said = []
+    assert S.wait_clear(said.append) == 0 and len(said) == 1 and "render" in said[0]
+    data, root = make_root(tmp, start)
+    order = []
+    monkeypatch.setattr(S, "wait_clear", lambda log: order.append("wait") or 0)
+    real = S.Pairs
+    monkeypatch.setattr(S, "Pairs", lambda *a, **k: order.append("pairs") or real(*a, **k))
+    S.main(["train", "--net", "stemfit-no24", "--device", "cpu", "--data-dir", str(data)])
+    assert order[:2] == ["wait", "pairs"]
+
+
+def test_beside_busy_sees_renders_and_separations_but_not_its_launchers(monkeypatch):
+    from learn import board_model as BM
+    from learn import ks_extend as KS
+
+    me = os.getpid()
+    ps = [(me, "msst-venv/bin/python -m learn.direc_stem train --net stemfit-no1 --device cpu"),
+          (11, "/bin/zsh -c 'setopt no_bg_nice; nohup msst-venv/bin/python -m learn.direc_stem train ...'"),
+          (21, "/x/msst-venv/bin/python -u -m learn.stem_pairs build --device cpu --order desc"),
+          (22, "/x/.venv/bin/python -m learn.board render --name brd-x"),
+          (23, "/usr/bin/vim notes")]
+    monkeypatch.setattr(KS, "_ps", lambda: ps)
+    monkeypatch.setattr(BM, "held_slots", lambda *a, **k: [31])
+    import subprocess
+
+    real_run = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda argv, **k: type("R", (), {"stdout": f"{me} 11\n11 1\n"})()
+                        if argv[:2] == ["ps", "-axo"] and argv[2] == "pid=,ppid=" else real_run(argv, **k))
+    got = {pid for pid, _ in S.beside_busy()}
+    assert got == {21, 22, 31}
 
 
 @pytest.mark.skipif(not (os.environ.get("RUN_MPS_TESTS") and torch.backends.mps.is_available()),

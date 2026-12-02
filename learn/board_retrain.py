@@ -467,6 +467,45 @@ def calibration_declaration():
                                   "rules": CALIBRATED, "smoke": SMOKE}))
 
 
+# --- the trainer on the CPU (ledger phase_board_retrain_trainer_cpu; decided by the orchestrator, 2026-12-02) ----------
+#
+# The smoke run's MPS training stopped at P5: the first batch's whole gradient on MPS was 1.31% off the CPU's (limit 1%;
+# cosine 0.99995). Calibrated on 8 real smoke batches with fold 0 against a CPU float64 reference: the CPU float32
+# gradient itself is 0.2-1.6% off it, and MPS carries a repeatable error in the last decoder biases' gradients (one batch
+# 6.1% off, cosine 0.998). A CPU training step measured about as fast as October's MPS rate. So the trainer runs on the
+# CPU; the MPS-against-CPU checks of P5 do not apply there; every other rule of TRAIN, STOPS and P5 stands.
+KEY_TRAINER_CPU = KEY + "_trainer_cpu"
+TRAINER_CPU = {
+    "device": "cpu", "was": "mps", "threads": 6,
+    "threads_why": "the Mac's 6 performance cores (8 cores: 6 performance, 2 efficiency); torch.set_num_threads and "
+                   "OMP_NUM_THREADS",
+    "p5": "the two MPS-against-CPU checks (step 0's validation, the first batch's gradient) do not apply on the CPU and "
+          "are recorded as not run; step 0 must still beat the input-as-DI baseline; a kept step 0 is still the R4 stop",
+    "beside": "training never runs beside a render or a separation (the CPU worker included): the chain's train stage "
+              "needs data.DONE, and the trainer waits until no render slot holder, render server, board render or msst "
+              "venv python (a separation) runs, its own launcher shells aside",
+    "kept": "every other number and rule of TRAIN, KEEP_REL, EARLY, STOPS and P5, the interpreter (the msst venv) and "
+            "the budget (at most 4,500 steps a net)",
+}
+TRAINER_CPU_SMOKE = {
+    "mps_run": {"val0_mps": 6.2436, "val0_cpu": 6.2436, "val0_rel": 9.5e-08, "input_as_di": 14.6378,
+                "grad_rel_l2": 0.01308, "grad_cos": 0.99995, "stopped": "P5 (the declared gradient limit 1%)"},
+    "calibration_8_batches": {"cpu32_vs_cpu64_rel_l2": [0.0023, 0.0159], "mps_vs_cpu64_rel_l2": [0.0005, 0.0606],
+                              "mps_vs_cpu32_rel_l2": [0.0021, 0.0662], "worst_mps_cos": 0.99817,
+                              "worst_where": "the last decoder biases' gradients (dec.4.2.bias, dec.4.0.bias), repeatable"},
+    "cpu_rate": {"step_s": [0.99, 1.03], "threads": 6, "validation_192_crops_s": 9,
+                 "october_mps_steps_per_s": 1.08},
+    "cpu_smoke": {"steps": 20, "val_every": 10, "net_1_val": [6.244, 6.207, 6.139], "net_24_val": [8.647, 8.612, 8.515]},
+}
+
+
+def trainer_cpu_declaration():
+    """`phase_board_retrain_trainer_cpu`'s code-built part (a test holds the ledger equal)."""
+    return json.loads(json.dumps({"key": KEY_TRAINER_CPU, "amends": KEY + " training: the trainer's device and P5's MPS "
+                                  "checks", "decided_by": "the orchestrator (technical), 2026-12-02",
+                                  "rules": TRAINER_CPU, "smoke": TRAINER_CPU_SMOKE}))
+
+
 # --- the training recipe and its stops (plan 3.5, section 5; R4, R7) -------------------------------------------------------
 
 START_NET = R.NET_PATH.format(f=0)       # under the data root: October C′ fold 0, read only

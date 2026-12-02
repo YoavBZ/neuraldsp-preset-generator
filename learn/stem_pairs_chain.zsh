@@ -157,8 +157,12 @@ case "${STAGE}" in
     [[ -n "${TRAIN_SMOKE}" ]] && TA+=(--smoke)
     TS=()
     [[ -n "${TRAIN_SMOKE}" ]] && TS=(--steps "${TRAIN_SMOKE}")
-    run train-no1 "${MSST}" -u "${TR[@]}" train --net stemfit-no1 --device mps "${TA[@]}" "${TS[@]}"
-    run train-no24 "${MSST}" -u "${TR[@]}" train --net stemfit-no24 --device mps "${TA[@]}" "${TS[@]}"
+    # The CPU, 6 threads (ledger phase_board_retrain_trainer_cpu, the orchestrator's call after the smoke run). The
+    # trainer itself waits until no render and no separation runs (direc_stem.wait_clear): never beside them.
+    export OMP_NUM_THREADS=6
+    say "the trainer on the CPU (OMP_NUM_THREADS=${OMP_NUM_THREADS}); it waits for renders and separations to end"
+    run train-no1 "${MSST}" -u "${TR[@]}" train --net stemfit-no1 --device cpu "${TA[@]}" "${TS[@]}"
+    run train-no24 "${MSST}" -u "${TR[@]}" train --net stemfit-no24 --device cpu "${TA[@]}" "${TS[@]}"
     run nets "${MSST}" -u "${TR[@]}" nets "${TA[@]}"
     touch "${ROOT}/train.DONE"
     say "TRAIN DONE: seal phase_board_retrain_nets next (nets.json)"

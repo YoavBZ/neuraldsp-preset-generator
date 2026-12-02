@@ -415,6 +415,22 @@ def test_the_calibrated_lag_rules_are_review_as():
     assert T.SMOKE["stem_minus_render"] == [0] * 12 and T.CALIBRATED["stem_lag_min_share"] == 0.95
 
 
+def test_the_trainer_cpu_amendment_is_in_the_ledger_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[T.KEY_TRAINER_CPU]
+    for k, v in T.trainer_cpu_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(T.KEY_TRAINER_CPU) > ks.index(T.KEY_CALIBRATION) > ks.index(T.KEY)
+    assert T.KEY_TRAINER_CPU == "phase_board_retrain_trainer_cpu" and "orchestrator" in d["decided_by"]
+    assert d["rules"]["device"] == "cpu" and d["rules"]["was"] == T.TRAINER["device"] == "mps"
+    assert 6 <= d["rules"]["threads"] <= 8
+    assert T.TRAINER_CPU_SMOKE["mps_run"]["grad_rel_l2"] > T.P5["grad_rel_l2"]     # why: the declared limit tripped
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    assert T.retrain_declaration() == {k: e[T.KEY][k] for k in T.retrain_declaration()}   # the declaration unchanged
+
+
 def test_the_calibration_is_in_the_ledger_after_the_declaration_and_matches_the_code():
     e = _ledger_entry()
     d = e[T.KEY_CALIBRATION]

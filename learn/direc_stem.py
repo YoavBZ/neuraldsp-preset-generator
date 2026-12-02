@@ -2,10 +2,16 @@
 fine-tune C′ (October fold 0) on X-LANCE stem pairs, one net per held-out player group, then seal both nets.
 
     MSST=~/ndsp-presets/tools/msst-venv/bin/python          # the one training interpreter (torch 2.14)
-    $MSST -m learn.direc_stem train --net stemfit-no1 --device mps --data-dir ~/ndsp-presets
-    $MSST -m learn.direc_stem train --net stemfit-no24 --device mps --data-dir ~/ndsp-presets
-    $MSST -m learn.direc_stem eval --net stemfit-no1 --device mps --data-dir ~/ndsp-presets   # P6, diagnostic only
+    $MSST -m learn.direc_stem train --net stemfit-no1 --device cpu --data-dir ~/ndsp-presets
+    $MSST -m learn.direc_stem train --net stemfit-no24 --device cpu --data-dir ~/ndsp-presets
+    $MSST -m learn.direc_stem eval --net stemfit-no1 --device cpu --data-dir ~/ndsp-presets   # P6, diagnostic only
     $MSST -m learn.direc_stem nets --data-dir ~/ndsp-presets                                   # nets.json
+
+The device is the CPU (ledger phase_board_retrain_trainer_cpu, the orchestrator's call after the smoke run: on real
+batches the MPS gradient was off the CPU's beyond P5's limit; a CPU step measured as fast as October's MPS rate), with
+6 torch threads. P5's two MPS-against-CPU checks are then recorded as not run; step 0 must still beat the input-as-DI
+baseline. The CPU trainer waits until no render and no separation runs (it never trains beside them). `--device mps`
+remains for the smoke root only, where P5's MPS checks run as declared.
 
 The recipe is C′'s (`learn/direc.py`, imported, never edited): `direc.build_model()`'s architecture loaded from fold 0,
 the loss `direc.training_loss` (100·L1 + MR-STFT, the STFT on the CPU whatever the device: the MPS gradient bug), the
@@ -19,8 +25,8 @@ Files (board_retrain.LAYOUT, under <data>/learn/stem-pairs or the smoke root): r
 and target with their sha256, each checked on load) and leak.json; writes train/<net>/ (train.json, best.pt, last.pt,
 step-NNNN.pt, eval.json, DONE), nets.json, and STOPPED.json on a coded stop (a P5 failure; a kept step 0 = BRDT-stopped,
 R4). Output under learn/direc-sep/ or learn/rebuild-gap/ refuses, and fold0.pt's sha256 is checked before and after
-(R7). One MPS job at a time: `train` and `eval` on MPS refuse while another runs (real_song_exam.mps_jobs, which also
-sees this trainer). Exit codes: 0 done; 2 a coded stop or an early stop (non-finite, DISK GUARD, a signal); 3 kept step 0.
+(R7). On MPS (smoke root only), `train` and `eval` refuse while another MPS job runs (real_song_exam.mps_jobs, which
+also sees this trainer, an msst venv python, so separations wait for it). Exit codes: 0 done; 2 a coded stop or an early stop (non-finite, DISK GUARD, a signal); 3 kept step 0.
 
 The smoke run (the review's amendment 3): `--smoke` reads and writes learn/stem-pairs-smoke; `--steps` and
 `--val-every` exist there only; a kept step 0 there is flagged, not stopped, so the smoke can write nets.json.
@@ -71,6 +77,10 @@ GRAD_REL_L2, GRAD_COS = T.P5["grad_rel_l2"], T.P5["grad_cos"]  # R2: the first b
 KEPT_RULE = T.TRAIN["keep"]
 SCHEMAS = {"train": T.SCHEMAS["train"], "nets": T.SCHEMAS["nets"], "eval": "stemfit-eval-1"}
 TRAIN_DIR = "train"                                            # <pairs root>/train/<net>/ (board_retrain.LAYOUT)
+TRAIN_DEVICE = T.TRAINER_CPU["device"]                         # the amendment phase_board_retrain_trainer_cpu: the CPU
+THREADS = T.TRAINER_CPU["threads"]
+P5_CPU_NOTE = ("not run: the trainer runs on the CPU (phase_board_retrain_trainer_cpu); the MPS-against-CPU checks do "
+               "not apply there")
 EXIT_STOPPED, EXIT_STEP0 = 2, 3                                # a coded stop; a kept step 0 (R4: BRDT-stopped)
 
 
@@ -398,6 +408,8 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
     if dev.type != "cpu":                                   # P5: the step-0 validation, the device against the CPU
         twin = D.load_model(start, "cpu").train()
         rec["p5"]["val0"] = val_check(validate(twin, pairs, crops, torch.device("cpu"))["val"], v["val"])
+    else:
+        rec["p5"]["mps_checks"] = P5_CPU_NOTE
     rec["p5"]["beats_input"] = {"val": v["val"], "base": v["base"], "pass": v["val"] < v["base"]}
     atomic_save(net.state_dict(), out / "best.pt")
     best_step, best = 0, v["val"]
@@ -819,13 +831,55 @@ def mps_busy():
     return X.mps_jobs(KS._ps(), ancestors(parent_of, os.getpid()))
 
 
+def beside_busy():
+    """What the CPU trainer never runs beside (phase_board_retrain_trainer_cpu): every render (a render slot holder, a
+    render server, a board render: board_model.render_blockers) and every separation (an msst venv python, the CPU
+    worker included: real_song_exam.mps_jobs), this process and its launcher shells aside. -> [(pid, why)]."""
+    import subprocess
+
+    from learn import board_model as BM
+    from learn import ks_extend as KS
+    from learn import local_objective as LO
+    from learn import real_song_exam as X
+
+    s = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
+    parent_of = {int(a): int(b) for a, b in (ln.split() for ln in s.splitlines() if len(ln.split()) == 2)}
+    own, ps = ancestors(parent_of, os.getpid()), KS._ps()
+    return BM.render_blockers(ps, BM.held_slots(), own, tuple(LO.RENDERS) + BM.BOARD_RENDERS) + X.mps_jobs(ps, own)
+
+
+WAIT_POLL_S, WAIT_LOG_S = 30, 600
+
+
+def wait_clear(log=print):
+    """Wait until nothing in beside_busy runs (a line every WAIT_LOG_S). -> seconds waited."""
+    t0, said = time.time(), -math.inf
+    while True:
+        busy = beside_busy()
+        if not busy:
+            return round(time.time() - t0)
+        if time.time() - said > WAIT_LOG_S:
+            log(f"waiting: the CPU trainer never runs beside a render or a separation: {busy[:4]}")
+            said = time.time()
+        time.sleep(WAIT_POLL_S)
+
+
 def cmd_train(args):
     root = T.pairs_root(args.data_dir, args.smoke)
     stop_refusal(root)
+    if args.device != TRAIN_DEVICE and not args.smoke:
+        raise SystemExit(f"refused: the trainer runs on the {TRAIN_DEVICE} ({T.KEY_TRAINER_CPU}); --device "
+                         f"{args.device} only in the smoke root")
+    waited = 0
     if args.device == "mps":
         busy = mps_busy()
         if busy:
             raise SystemExit(f"refused: another MPS job runs (one at a time): {busy[:3]}")
+    else:
+        import torch
+
+        torch.set_num_threads(THREADS)
+        waited = wait_clear(lambda m: print(m, flush=True))
     if free_gb(root) < DISK_GUARD_GB:
         raise SystemExit(f"DISK GUARD: free disk below {DISK_GUARD_GB:.0f} GB")
     if (args.steps is not None or args.val_every is not None) and not args.smoke:
@@ -842,7 +896,9 @@ def cmd_train(args):
         raise SystemExit(why)
     pairs = Pairs(root, args.net)
     rec = run_train(pairs, out, args.device, data / START_PATH, data=data,
-                    extra={"smoke": bool(args.smoke), "cap": CAP, "val_every": VAL_EVERY, "argv": sys.argv})
+                    extra={"smoke": bool(args.smoke), "cap": CAP, "val_every": VAL_EVERY, "argv": sys.argv,
+                           "amendment": T.KEY_TRAINER_CPU, "waited_s": waited,
+                           "threads": THREADS if args.device == "cpu" else None})
     if rec["reason"] == "P5":
         write_stop(root, T.stop_record(T.STOP_REASONS[2], {"net": args.net, "p5": rec["p5"]}, "train"))
         raise SystemExit(EXIT_STOPPED)
@@ -880,7 +936,7 @@ def main(argv=None):
         p.add_argument("--smoke", action="store_true", help="the smoke run's scratch root (learn/stem-pairs-smoke)")
         if name in ("train", "eval"):
             p.add_argument("--net", choices=NETS, required=name == "train")
-            p.add_argument("--device", choices=("mps", "cpu"), default="mps")
+            p.add_argument("--device", choices=("mps", "cpu"), default=TRAIN_DEVICE)
         if name == "train":
             p.add_argument("--steps", type=int, help="the smoke run's step cap (--smoke only)")
             p.add_argument("--val-every", type=int, help="the smoke run's validation and last.pt period (--smoke only)")

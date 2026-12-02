@@ -1180,15 +1180,25 @@ rules: non-finite gradients (skip; reload after 25 in a row or over 20% of 200; 
 × step 0 at two checks after step 500), the disk guard and the cap. The trainer refuses any output under C′'s folders.
 **A kept step 0 on either net is BRDT-stopped** (the review's amendment 4). One training interpreter: the msst venv.
 
-The trainer, `learn/direc_stem.py` (`train --net stemfit-no1|stemfit-no24 --device mps`, `eval`, `nets`; tests in
+**On the CPU** (ledger `phase_board_retrain_trainer_cpu`, the orchestrator's technical call of 2026-12-02; the base
+declaration is unchanged). The smoke run's MPS training stopped at P5: the first batch's gradient on MPS was 1.31% off
+the CPU's (limit 1%, cosine 0.99995). On 8 real smoke batches against a CPU float64 reference, the CPU float32 gradient
+itself was 0.2-1.6% off, and MPS showed a repeatable error in the last decoder biases (one batch 6.1% off, cosine
+0.998). A CPU training step measured 1.0 s at batch 12 with 6 threads, about October's MPS rate. So the trainer runs on
+the CPU with 6 threads; P5's two MPS-against-CPU checks are recorded as not run; step 0 must still beat the input-as-DI
+baseline, and a kept step 0 still stops. Training never runs beside a render or a separation: the chain's train stage
+needs data.DONE, and the trainer waits until none runs. The budget is unchanged (at most 4,500 steps a net, about 80
+minutes a net with its validations).
+
+The trainer, `learn/direc_stem.py` (`train --net stemfit-no1|stemfit-no24 --device cpu`, `eval`, `nets`; tests in
 `tests/test_direc_stem.py`):
 - **Input.** data.json only (the pairs step's output): each row's `id`, `group` (one, two), `net`, `cls`, the stem
   under stems/ (`stem_sha256`) and its window under windows/ (`window_sha256`), cut to data.json's target slice; every
   file is hash-checked on load, and data.json's leak hash must be leak.json's. A net trains on its `trains_on` group
   (each row naming that net) and validates on its `validates_on` group (no row in both).
-- **Records.** `train/<net>/train.json` holds the declared recipe and kept rule before step 0, the P5 numbers (the
-  step-0 validation on MPS against the CPU, the first batch's gradient against the CPU's, step 0 against the
-  input-as-DI baseline), the validation curve and the kept step. best.pt (step 0's weights first), last.pt, step-NNNN.pt
+- **Records.** `train/<net>/train.json` holds the declared recipe and kept rule before step 0, the P5 numbers (step 0
+  against the input-as-DI baseline; on MPS, smoke root only, also the step-0 validation and the first batch's gradient
+  against the CPU's), the threads, the wait, the validation curve and the kept step. best.pt (step 0's weights first), last.pt, step-NNNN.pt
   are plain state dicts `direc.load_model` reads, written atomically; SIGTERM saves last.pt and stops.
 - **Stops.** A P5 failure or a kept step 0 writes STOPPED.json (exit 2 or 3); non-finite, DISK GUARD and a signal stop
   early (exit 2), keeping best.pt; the cap, the early stop and divergence end normally (exit 0, DONE).
