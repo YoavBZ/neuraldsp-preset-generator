@@ -537,6 +537,34 @@ def trainer_cpu_declaration():
                                   "rules": TRAINER_CPU, "smoke": TRAINER_CPU_SMOKE}))
 
 
+# --- the step cap is not a hard stop (ledger phase_board_retrain_soft_cap; the orchestrator's call, 2026-12-02) ----------
+#
+# The user's standing rule, restated 2026-12-02: no arbitrary predefined limits; follow the evidence (memory notes
+# learn-from-improvements and no-fixed-render-limit). So the 4,500-step cap no longer ends a run that still improves: at
+# 4,500 the run goes on, at the cosine's end rate, for as long as the early-stop rule allows (a 0.2% gain within the last
+# 1,500 steps); it ends by that rule or by a real fault.
+KEY_SOFT_CAP = KEY + "_soft_cap"
+SOFT_CAP = {
+    "steps": 4500,                       # TRAIN["max_steps"] (defined below; a test holds them equal)
+    "rule": "at the step cap a run ends only if the early-stop rule holds there (no 0.2% gain for 1,500 steps); "
+            "otherwise it goes on while it improves and ends at the early stop; the learning rate stays at lr_end after "
+            "the cap (the cosine's end)",
+    "faults": "the real-fault stops stay as declared: non-finite gradients past the reload limit, divergence, the disk "
+              "guard, a crash or a signal",
+    "kept_step_0": "a finished run that keeps step 0 is reported with its validation curve, not read as the route's end; "
+                   "it still means no new net for the board stage (the R4 stop record carries the curve)",
+    "smoke": "the smoke root's --steps stays a hard stop (a scratch run's budget, never a result)",
+    "why": "the user's standing rule (no arbitrary predefined limits; follow the evidence), restated 2026-12-02",
+}
+
+
+def soft_cap_declaration():
+    """`phase_board_retrain_soft_cap`'s code-built part (a test holds the ledger equal)."""
+    return json.loads(json.dumps({"key": KEY_SOFT_CAP, "amends": KEY + " training: the step cap (max_steps)",
+                                  "decided_by": "the orchestrator, applying the user's standing rule, 2026-12-02",
+                                  "rules": SOFT_CAP}))
+
+
 # --- the training recipe and its stops (plan 3.5, section 5; R4, R7) -------------------------------------------------------
 
 START_NET = R.NET_PATH.format(f=0)       # under the data root: October C′ fold 0, read only

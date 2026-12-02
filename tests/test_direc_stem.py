@@ -56,7 +56,7 @@ def tiny(monkeypatch, tmp_path):
     torch.set_num_threads(1)
     for k, v in {"CROP": 8192, "BATCH": 2, "VAL_CROPS": 4, "VAL_EVERY": 2, "LAST_EVERY": 2, "NUMBERED_EVERY": 4,
                  "CAP": 6, "WARMUP": 2, "MIN_STEPS": 4, "PATIENCE": 4, "DIVERGE_AFTER": 2, "STREAK": 3,
-                 "WINDOW": 10, "MAX_RELOADS": 2, "DATA": tmp_path / "data"}.items():
+                 "WINDOW": 10, "MAX_RELOADS": 2, "CAP_HARD": True, "DATA": tmp_path / "data"}.items():
         monkeypatch.setattr(S, k, v)
     torch.manual_seed(7)
     start = tmp_path / "start.pt"
@@ -663,3 +663,53 @@ def test_the_mps_guard_ignores_its_own_launcher_shells():
     assert S.ancestors({10: 5, 5: 2, 2: 1, 1: 0}, 10) == {10, 5, 2, 1}
     assert S.ancestors({10: 10}, 10) == {10}
     assert S.mps_busy() == [] or all(pid != os.getpid() for pid, _ in S.mps_busy())
+
+
+# --- the amendment phase_board_retrain_soft_cap (the user's rule: no arbitrary predefined limits) ---------------------------
+
+def scripted(monkeypatch, vals):
+    it = iter(vals)
+    monkeypatch.setattr(S, "validate", lambda *a, **k: {"val": next(it), "base": 50.0, "gate": 1.0})
+
+
+def test_the_cap_is_soft_a_run_still_improving_goes_on(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    monkeypatch.setattr(S, "CAP_HARD", False)
+    scripted(monkeypatch, [10.0, 9.0, 8.0, 7.0, 6.0, 6.0, 6.0, 6.0])  # gains at 2, 4, 6 (the cap) and 8; flat after
+    lrs = []
+    rec = run(tmp, start, hook=lambda step: lrs.append(S.lr_at(step - 1)))
+    assert rec["status"] == "done" and rec["reason"] == "early stop"
+    assert rec["kept_step"] == 8 and rec["steps"] == 12 > S.CAP              # past the cap while it improved
+    assert lrs[S.CAP:] == [S.LR_END] * (12 - S.CAP)                          # the cosine's end rate after the cap
+    assert rec["declared"]["cap_rule"].startswith("soft (phase_board_retrain_soft_cap)")
+
+
+def test_the_soft_cap_ends_a_run_that_stopped_improving(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    monkeypatch.setattr(S, "CAP_HARD", False)
+    scripted(monkeypatch, [10.0, 9.0, 9.0, 9.0, 9.0])                   # one gain at 2: the early stop holds at 6
+    rec = run(tmp, start)
+    assert rec["reason"] == "early stop" and rec["steps"] == 6 and rec["kept_step"] == 2
+
+
+def test_the_smoke_steps_stay_a_hard_stop(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    data, root = make_root(tmp, start, smoke=True)
+    monkeypatch.setattr(S, "CAP_HARD", False)
+    scripted(monkeypatch, [10.0, 9.0, 8.0, 7.0])
+    S.main(["train", "--net", "stemfit-no1", "--device", "cpu", "--data-dir", str(data), "--smoke", "--steps", "6",
+            "--val-every", "2"])
+    rec = json.loads((root / "train/stemfit-no1/train.json").read_text())
+    assert rec["reason"] == "cap" and rec["steps"] == 6 and rec["declared"]["cap_rule"].startswith("hard")
+
+
+def test_a_kept_step_zero_stop_carries_its_curve(tiny, monkeypatch):
+    tmp, start, _ = tiny
+    data, root = make_root(tmp, start)
+    scripted(monkeypatch, [10.0, 10.5, 10.1])                          # no gain: the early stop at 4 (a finished run)
+    with pytest.raises(SystemExit) as e:
+        S.main(["train", "--net", "stemfit-no24", "--device", "cpu", "--data-dir", str(data)])
+    assert e.value.code == S.EXIT_STEP0
+    stop = json.loads((root / "STOPPED.json").read_text())
+    assert stop["numbers"]["curve"] == [[0, 10.0], [2, 10.5], [4, 10.1]]
+    assert "not read as the route's end" in stop["numbers"]["note"]

@@ -1203,7 +1203,11 @@ The trainer, `learn/direc_stem.py` (`train --net stemfit-no1|stemfit-no24 --devi
 - **Stops.** A P5 failure writes STOPPED.json (exit 2). A finished run (the cap, the early stop, divergence) that kept
   step 0 is the R4 stop: STOPPED.json, exit 3. Non-finite, DISK GUARD and a signal stop early (exit 2), keeping best.pt;
   if no gain came first, that is "stopped early before any gain", never R4, and `nets` refuses it (review B's A2).
-  Otherwise a finished run exits 0 with DONE. The CPU trainer's wait counts python programs only, so a watcher shell
+  Otherwise a finished run exits 0 with DONE. **The step cap is soft** (ledger `phase_board_retrain_soft_cap`, the
+  orchestrator applying the user's rule "no arbitrary predefined limits; follow the evidence"): at 4,500 a run that
+  still improves goes on, at the cosine's end rate, until the early-stop rule ends it; real faults still stop it; a
+  kept step 0 is reported with its curve in the stop record (still no new net for the board stage). The smoke's
+  `--steps` stays a hard stop. The CPU trainer's wait counts python programs only, so a watcher shell
   naming the trainer never blocks it (review B's A1). The chain records each trainer's pid and runs P6 after `nets`.
 - **nets.json** refuses unless each net's data.json and leak.json hashes are today's and leak.json's is origin/board's
   `phase_board_retrain_pairs` `leak_sha256`; a run that stopped early is flagged. `eval` (P6) compares the kept net with

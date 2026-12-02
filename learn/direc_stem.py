@@ -84,6 +84,11 @@ THREADS = T.TRAINER_CPU["threads"]
 P5_CPU_NOTE = ("not run: the trainer runs on the CPU (phase_board_retrain_trainer_cpu); the MPS-against-CPU checks do "
                "not apply there")
 EXIT_STOPPED, EXIT_STEP0 = 2, 3                                # a coded stop; a kept step 0 (R4: BRDT-stopped)
+# The cap is soft (ledger phase_board_retrain_soft_cap, the orchestrator applying the user's rule "no arbitrary predefined
+# limits; follow the evidence"): past CAP a run goes on, at LR_END, until the early-stop rule ends it (or a real fault).
+# CAP_HARD is the smoke root's --steps only.
+CAP_HARD = False
+CAP_RULE = T.SOFT_CAP["rule"]
 
 
 # --- pure rules -----------------------------------------------------------------------------------------------------------
@@ -386,6 +391,8 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
     crops = val_crops(pairs)
     rec = {"schema": SCHEMAS["train"], "net": pairs.net, "status": "running", "reason": None,
            "declared": {"kept": KEPT_RULE, "batch": BATCH, "lr": LR, "lr_end": LR_END, "warmup": WARMUP, "cap": CAP,
+                        "cap_rule": "hard (the smoke root's --steps)" if CAP_HARD else
+                        f"soft ({T.KEY_SOFT_CAP}): {CAP_RULE}",
                         "val_every": VAL_EVERY, "val_crops": VAL_CROPS, "gain": GAIN, "patience": PATIENCE,
                         "min_steps": MIN_STEPS, "seed": SEED, "val_seed": VAL_SEED, "clip": CLIP_NORM,
                         "weight_decay": WEIGHT_DECAY, "streak": STREAK, "window": [WINDOW, WINDOW_SHARE],
@@ -446,7 +453,7 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
             if flag["sig"] is not None:
                 reason = "signal"
                 break
-            if step >= CAP:
+            if step >= CAP and CAP_HARD:          # the smoke's --steps only; the real cap is soft (SOFT_CAP)
                 reason = "cap"
                 break
             for g in opt.param_groups:
@@ -892,9 +899,9 @@ def cmd_train(args):
         raise SystemExit(f"DISK GUARD: free disk below {DISK_GUARD_GB:.0f} GB")
     if (args.steps is not None or args.val_every is not None) and not args.smoke:
         raise SystemExit("--steps and --val-every are for the smoke root only (the recipe is the declaration's)")
-    global CAP, VAL_EVERY, LAST_EVERY, NUMBERED_EVERY
+    global CAP, CAP_HARD, VAL_EVERY, LAST_EVERY, NUMBERED_EVERY
     if args.steps is not None:
-        CAP = args.steps
+        CAP, CAP_HARD = args.steps, True
     if args.val_every is not None:
         VAL_EVERY, LAST_EVERY, NUMBERED_EVERY = args.val_every, args.val_every, 2 * args.val_every
     data = pathlib.Path(args.data_dir).expanduser()
@@ -917,7 +924,11 @@ def cmd_train(args):
     if rec["kept_step"] == 0 and args.smoke:
         print(f"{args.net}: kept step 0 (smoke root: recorded, no STOPPED.json; a real run stops here, R4)", flush=True)
     elif rec["kept_step"] == 0:          # a finished run (cap, early stop, divergence) kept step 0: R4
-        write_stop(root, T.kept_step_stop({args.net: 0}))
+        stop = T.kept_step_stop({args.net: 0})
+        stop["numbers"]["curve"] = [[c["step"], round(c["val"], 4)] for c in rec["curve"]]   # reported with its curve
+        stop["numbers"]["note"] = T.SOFT_CAP["kept_step_0"]
+        write_stop(root, stop)
+        print(f"{args.net}: curve " + ", ".join(f"{c['step']}: {c['val']:.3f}" for c in rec["curve"]), flush=True)
         print(f"{args.net}: kept step 0: BRDT-stopped (R4); STOPPED.json written", flush=True)
         raise SystemExit(EXIT_STEP0)
     (out / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))

@@ -442,3 +442,17 @@ def test_the_calibration_is_in_the_ledger_after_the_declaration_and_matches_the_
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(d), patterns=hexless) == []
     assert T.retrain_declaration() == {k: e[T.KEY][k] for k in T.retrain_declaration()}   # the declaration unchanged
+
+
+def test_the_soft_cap_amendment_is_in_the_ledger_and_matches_the_code():
+    e = _ledger_entry()
+    d = e[T.KEY_SOFT_CAP]
+    for k, v in T.soft_cap_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(T.KEY_SOFT_CAP) > ks.index(T.KEY_TRAINER_CPU) > ks.index(T.KEY)
+    assert T.KEY_SOFT_CAP == "phase_board_retrain_soft_cap" and "user" in d["decided_by"]
+    assert T.SOFT_CAP["steps"] == T.TRAIN["max_steps"] == T.STOPS["cap"]["steps"]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    assert T.retrain_declaration() == {k: e[T.KEY][k] for k in T.retrain_declaration()}   # the declaration unchanged
