@@ -551,7 +551,7 @@ def test_a_stem_with_no_build_row_is_built_again(tmp_path, monkeypatch):
                       built.append)
     assert built == ["made-up-2", "made-up-3"] and k == 2
     src = pathlib.Path(P.__file__).read_text()
-    assert 'lambda i: i in done, pth["claims"]' in src and 'f"{i}.npy").exists(), pth["claims"]' not in src
+    assert "lambda i: i in done or done_marker(" in src and 'f"{i}.npy").exists(), pth["claims"]' not in src
 
 
 def test_the_pools_level_screen_drops_and_counts_the_misses():
@@ -611,3 +611,51 @@ def test_render_lag_drops_take_each_render_outside_the_band(tmp_path):
 def test_the_no_limits_rule_is_recorded():
     d = T.calibration_declaration()["no_limits"]
     assert "user's standing rule" in d["by"] and "real faults only" in d["stops"] and "never a stop" in d["reports"]
+
+
+def test_a_finished_workers_pairs_are_never_rebuilt_by_its_sibling(tmp_path, monkeypatch):
+    """2026-12-02: the MPS worker finished and exited; its claims looked stale and the CPU worker rebuilt 384 finished
+    pairs. A done marker, written after the row, keeps every finished pair from every worker."""
+    alive = {101: True, 102: True}
+    monkeypatch.setattr(P, "pid_alive", lambda pid: alive[pid])
+    ids = [f"made-up-{i:02d}" for i in range(20)]
+    a = []
+    P.worker_loop(ids, lambda i: False, tmp_path / "claims", 101, a.append)       # worker A builds everything ...
+    alive[101] = False                                                            # ... and exits
+    b = []
+    P.worker_loop(list(reversed(ids)), lambda i: False, tmp_path / "claims", 102, b.append)   # B's start-time set is
+    assert a == ids and b == []                                                    # empty: it must still build none
+    (tmp_path / "claims" / "made-up-xx").write_text("101")                         # a dead worker's unfinished claim
+    assert P.claim(tmp_path / "claims", "made-up-xx", 102)                         # is still taken over
+
+
+def test_reconcile_keeps_the_row_that_matches_the_file():
+    rows = [{"id": "x", "device": "mps", "stem_sha256": "a" * 64}, {"id": "x", "device": "cpu", "stem_sha256": "b" * 64}]
+    assert P.reconcile_choice("b" * 64, rows)["device"] == "cpu"
+    assert P.reconcile_choice("a" * 64, rows)["device"] == "mps"
+    assert P.reconcile_choice("c" * 64, rows) is None and P.reconcile_choice("a" * 64, []) is None
+
+
+def test_reconcile_writes_one_row_a_pair_that_stands_over_the_workers_rows(tmp_path):
+    np = pytest.importorskip("numpy")
+    import argparse as AP
+
+    (tmp_path / "rows").mkdir()
+    (tmp_path / "stems").mkdir()
+    plan = {"pairs": [{"id": "made-up-a"}, {"id": "made-up-b"}]}
+    (tmp_path / "plan.json").write_text(json.dumps(plan))
+    (tmp_path / "rows" / "render-0of1.jsonl").write_text("".join(json.dumps({"id": i}) + "\n" for i in ("made-up-a",
+                                                                                                         "made-up-b")))
+    for i, v in (("made-up-a", 1.0), ("made-up-b", 2.0)):
+        P.save_array(tmp_path / "stems" / f"{i}.npy", np.full(10, v, np.float32))
+    sha = {i: B.file_sha(tmp_path / "stems" / f"{i}.npy") for i in ("made-up-a", "made-up-b")}
+    mps = [{"id": "made-up-a", "device": "mps", "stem_sha256": sha["made-up-a"], "problems": []},
+           {"id": "made-up-b", "device": "mps", "stem_sha256": "0" * 64, "problems": []}]
+    cpu = [{"id": "made-up-b", "device": "cpu", "stem_sha256": sha["made-up-b"], "problems": []}]
+    (tmp_path / "rows" / "build-mps.jsonl").write_text("".join(json.dumps(r) + "\n" for r in mps))
+    (tmp_path / "rows" / "build-cpu.jsonl").write_text("".join(json.dumps(r) + "\n" for r in cpu))
+    P.cmd_reconcile(AP.Namespace(root=str(tmp_path), device="cpu"))
+    rows = P.rows_of(tmp_path, "build")
+    assert rows["made-up-a"]["device"] == "mps" and rows["made-up-b"]["device"] == "cpu"   # the file's own row stands
+    assert all(rows[i]["reconciled"] for i in rows)
+    assert P.done_marker(tmp_path / "claims", "made-up-b").exists()

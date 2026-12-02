@@ -1151,10 +1151,19 @@ def stem_problems(stem):
     return out
 
 
+def done_marker(claims_dir, pid):
+    """The pair's done marker (claims/<pid>.done), written after its build row: no worker claims it again."""
+    return pathlib.Path(claims_dir) / f"{pid}.done"
+
+
 def claim(claims_dir, pid, me):
-    """Claim one pair for this worker (an exclusive create); a stale claim (its worker gone) is taken over. -> bool."""
+    """Claim one pair for this worker (an exclusive create). A pair with a done marker is never claimed (2026-12-02: a
+    finished worker's claims looked stale once it exited, and the sibling rebuilt 384 finished pairs); a stale claim
+    (its worker gone, no done marker) is taken over. -> bool."""
     d = pathlib.Path(claims_dir)
     d.mkdir(parents=True, exist_ok=True)
+    if done_marker(d, pid).exists():
+        return False
     f = d / pid
     try:
         fd = os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -1267,7 +1276,8 @@ def cmd_build(args):
                                                   "problems": stem_problems(stem), **gains})
 
     ids = build_order([p for p in plan["pairs"] if p["id"] in rendered], args.order)
-    k = worker_loop(ids, lambda i: i in done, pth["claims"], me, one, before,   # done = its build row (A3)
+    k = worker_loop(ids, lambda i: i in done or done_marker(pth["claims"], i).exists(), pth["claims"], me, one,
+                    before,   # done = its build row (A3) or a sibling's done marker (live)
                     lambda n: print(f"build {args.device}: {n} stems ({time.time() - t0:.0f} s)", flush=True))
     print(f"BUILD {args.device} DONE: {k} stems in {time.time() - t0:.0f} s", flush=True)
 
@@ -1281,10 +1291,80 @@ def worker_loop(ids, is_done, claims_dir, me, one, before=lambda: None, report=l
             continue
         before()
         one(pid)
+        done_marker(claims_dir, pid).write_text(str(me))       # after the row: the pair is finished for every worker
         k += 1
         if k % every == 1:
             report(k)
     return k
+
+
+def reconcile_choice(file_sha, candidates):
+    """(Pure.) The build row that describes the stem on disk: among a pair's rows (every worker's), the one whose
+    stem_sha256 equals the file's (the last such, if the same stem was written twice); None when no row matches (the
+    stem must be rebuilt)."""
+    match = [r for r in candidates if r.get("stem_sha256") == file_sha]
+    return match[-1] if match else None
+
+
+def build_row_lines(root):
+    """{pair id: [every build row, in file order]} over rows/build-<device>.jsonl (the reconciled file left out)."""
+    out = {}
+    for p in sorted((pathlib.Path(root) / "rows").glob("build-*.jsonl")):
+        if p.name == "build-reconciled.jsonl":
+            continue
+        for line in p.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                out.setdefault(r["id"], []).append(r)
+    return out
+
+
+def cmd_reconcile(args):
+    """One consistent build record a pair (2026-12-02, after two workers both built 384 pairs): for every kept rendered
+    pair, the row whose stem_sha256 equals the stem file on disk goes to rows/build-reconciled.jsonl (read last, so it
+    stands); a pair whose file is missing or matches no row is rebuilt on `--device` (one worker, the build's own
+    path). Every pair then holds a done marker. Zero renders."""
+    import numpy as np
+
+    root = pathlib.Path(args.root)
+    pth = paths(root)
+    plan = load(pth["plan"])
+    keep = sorted(i for i, r in rows_of(root, "render").items() if not r.get("refused"))
+    keep = [i for i in keep if i not in p3_dropped(root)]
+    lines = build_row_lines(root)
+    chosen, rebuild, twice = {}, [], 0
+    for i in keep:
+        f = pth["stems"] / f"{i}.npy"
+        rs = lines.get(i, [])
+        twice += len({r["device"] for r in rs}) > 1
+        r = reconcile_choice(B.file_sha(f), rs) if f.exists() else None
+        if r is None:
+            rebuild.append(i)
+        else:
+            chosen[i] = r
+    if rebuild:
+        from learn import direct_stems as DS
+        from learn import trusted_data as TD
+
+        sep = DS.stem_separator(TD.SEP, args.device)
+        byid = {p["id"]: p for p in plan["pairs"]}
+        for i in rebuild:
+            p = byid[i]
+            mid, gains = mix_of(np.load(pth["renders"] / f"{i}.npy"), np.load(pth["bank"] / f"{p['backing']['sid']}.npy"),
+                                p)
+            stem = np.asarray(sep(np.asarray(mid, np.float64)), np.float32)
+            save_array(pth["stems"] / f"{i}.npy", stem)
+            chosen[i] = {"id": i, "device": args.device, "mix_sha256": mid_sha(mid),
+                         "stem_sha256": B.file_sha(pth["stems"] / f"{i}.npy"), "problems": stem_problems(stem), **gains}
+    out = pathlib.Path(root) / "rows" / "build-reconciled.jsonl"
+    write_atomic(out, "".join(json.dumps({**chosen[i], "reconciled": True}, sort_keys=True, default=float) + "\n"
+                              for i in keep))
+    pth["claims"].mkdir(parents=True, exist_ok=True)
+    for i in keep:
+        done_marker(pth["claims"], i).write_text("reconciled")
+    devs = {d: sum(r["device"] == d for r in chosen.values()) for d in ("mps", "cpu")}
+    print(f"RECONCILED: {len(keep)} pairs, one row each ({devs}); built on both devices {twice}; rebuilt {len(rebuild)}",
+          flush=True)
 
 
 def p4_faults(rendered, build_rows):
@@ -1482,6 +1562,9 @@ def main(argv=None):
     p.add_argument("--ready", default=None, help="the first worker: write this file after waiting (R1)")
     p.add_argument("--siblings", default=None, help="the stage's worker PID file (R1)")
     p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("reconcile")
+    p.add_argument("--device", choices=("mps", "cpu"), default="mps")
+    p.set_defaults(fn=cmd_reconcile)
     p = sub.add_parser("seal")
     p.add_argument("--write", action="store_true")
     p.set_defaults(fn=cmd_seal)
