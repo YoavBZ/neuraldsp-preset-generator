@@ -461,10 +461,17 @@ def stem_lag_ok2(stem_vs_render, c=CALIBRATED):
     return isinstance(x, int) and not isinstance(x, bool) and abs(x) <= c["stem_minus_render_tol"]
 
 
+A2_SCOPE = ("review A's A2, scoped by a delegated decision agent (2026-12-02, handover p1-labels-decision.md; the "
+            "user's standing instruction of 2026-11-23 on technical calls): a label of a BOARD_WHOLE band is refused "
+            "whatever its set; a GOAT, BKS or panel label on a board DI file (the eligible pool or a drawn song's DI) "
+            "is refused; a capture-set label on a board DI file is kept (its fit target is an amp capture, never a "
+            "truth's tone). P1's minimum stays 150 labels; the count review A measured is 163")
+
+
 def calibration_declaration():
     """`phase_board_retrain_calibration`'s code-built part (a test holds the ledger equal)."""
     return json.loads(json.dumps({"key": KEY_CALIBRATION, "amends": KEY + " checks P3 and P4 (the lag rules only)",
-                                  "rules": CALIBRATED, "smoke": SMOKE}))
+                                  "rules": CALIBRATED, "smoke": SMOKE, "a2_scope": A2_SCOPE}))
 
 
 # --- the trainer on the CPU (ledger phase_board_retrain_trainer_cpu; decided by the orchestrator, 2026-12-02) ----------

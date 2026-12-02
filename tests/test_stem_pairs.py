@@ -522,9 +522,19 @@ def test_labels_of_a_board_di_file_or_a_board_band_are_refused():
                               "who": "GOAT player1", "set": "goat"},
             "made-up-panel": {"cls": "crunch", "cluster": "made-up/panel-di", "band": "The Laminar Flow",
                               "who": "The Laminar Flow", "set": "cap1"}}
-    out, left = P.label_pool(lab, info, set(), set(), {"goat/made-up-elig", "goat/made-up-drawn"})
-    assert [x["unit"] for x in out] == ["made-up-cap"]
-    assert left == {"a label of a board DI file or a board band (review A, A2)": 4}
+    lab[("made-up-cap-on-board", "pr12")] = {"settings": {}, "output_key": "made-up-cap-on-board|pr12",
+                                              "sha": "b" * 64, "which": False}
+    info["made-up-cap-on-board"] = {"cls": "clean", "cluster": "goat/made-up-drawn", "band": "GOAT player1",
+                                    "who": "GOAT player1", "set": "cap1"}
+    lab[("made-up-panel-unit", "pr12")] = {"settings": {}, "output_key": "made-up-panel-unit|pr12", "sha": "c" * 64,
+                                           "which": False}
+    info["made-up-panel-unit"] = {"cls": "crunch", "cluster": "panel/made-up/elig", "band": "Panel Band",
+                                  "who": "Panel Band", "set": "panel", "mild": False}
+    out, left = P.label_pool(lab, info, set(), set(), {"goat/made-up-elig", "goat/made-up-drawn",
+                                                       "panel/made-up/elig"})
+    assert [x["unit"] for x in out] == ["made-up-cap", "made-up-cap-on-board"]   # a capture label on a board DI stays
+    assert left == {"a GOAT, BKS or panel label on a board DI file (review A, A2, as scoped)": 3,
+                    "a label of a board band (review A, A2)": 2}
 
 
 def test_a_stem_with_no_build_row_is_built_again(tmp_path, monkeypatch):

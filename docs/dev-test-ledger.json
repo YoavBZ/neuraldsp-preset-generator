@@ -19013,7 +19013,7 @@
    },
    "phase_board_retrain_calibration": {
     "recorded": "2026-12-02, after the smoke run (12 pairs on real data, a scratch root, zero board renders); before any data-stage render",
-    "status": "decided at review A (2026-12-02, A1: modified from the implementer's proposal); the declared P3 and P4 lag rules would stop every launch on the smoke data. GCC-PHAT for the render, the stem against its own render, both DI lags kept beside as diagnostics",
+    "status": "decided at review A (2026-12-02, A1: modified from the implementer's proposal); A2 scoped by a delegated decision agent (a2_scope)",
     "key": "phase_board_retrain_calibration",
     "amends": "phase_board_retrain checks P3 and P4 (the lag rules only)",
     "rules": {
@@ -19082,7 +19082,8 @@
       "cpu": 4
      },
      "times": "12 renders in 19 s on 3 shards; 12 stems in 33 s on the two workers together (8 MPS, 4 CPU)"
-    }
+    },
+    "a2_scope": "review A's A2, scoped by a delegated decision agent (2026-12-02, handover p1-labels-decision.md; the user's standing instruction of 2026-11-23 on technical calls): a label of a BOARD_WHOLE band is refused whatever its set; a GOAT, BKS or panel label on a board DI file (the eligible pool or a drawn song's DI) is refused; a capture-set label on a board DI file is kept (its fit target is an amp capture, never a truth's tone). P1's minimum stays 150 labels; the count review A measured is 163"
    },
    "phase_board_retrain_trainer_cpu": {
     "recorded": "2026-12-02, after the smoke run (zero renders, no training launched)",

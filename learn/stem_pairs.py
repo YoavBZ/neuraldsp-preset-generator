@@ -390,9 +390,11 @@ def label_pool(lab, info, board_keys, sealed_units, board_dis=frozenset()):
             why = "neither a capture set's label nor a crunch label above its set's median drive"
         if why is None and u in sealed_units:
             why = "a label of a unit on a sealed list"
-        if why is None and ((i or {}).get("cluster") in board_dis or unit_di(u) in board_dis or
-                            (i or {}).get("band") in T.BOARD_WHOLE or (i or {}).get("who") in T.BOARD_WHOLE):
-            why = "a label of a board DI file or a board band (review A, A2)"
+        if why is None and ((i or {}).get("band") in T.BOARD_WHOLE or (i or {}).get("who") in T.BOARD_WHOLE):
+            why = "a label of a board band (review A, A2)"
+        if why is None and (i or {}).get("set") in B.SETS and ((i or {}).get("cluster") in board_dis or
+                                                               unit_di(u) in board_dis):
+            why = "a GOAT, BKS or panel label on a board DI file (review A, A2, as scoped)"   # capture labels stay
         if why is None and (i or {}).get("cluster") is None:
             why = "no DI file recorded"
         if why:
