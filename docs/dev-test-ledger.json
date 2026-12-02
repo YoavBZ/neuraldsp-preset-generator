@@ -19247,6 +19247,33 @@
      "smoke": "the smoke root's --steps stays a hard stop (a scratch run's budget, never a result)",
      "why": "the user's standing rule (no arbitrary predefined limits; follow the evidence), restated 2026-12-02"
     }
+   },
+   "phase_board_retrain_nets": {
+    "sealed": "2026-12-02, before any board step (zero board renders); nets.json written 2026-12-02 08:13:57 by learn.direc_stem nets",
+    "sha256": "b4778659245aa2044a25363988e1f6df2c01b879a3b909acd57a77f23d9a263d",
+    "file": "learn/stem-pairs/nets.json under the data root",
+    "data_sha256": "8d48d1fdafbc550120dda07a1d1f81bec00b5c765ec02af908563b1fa4b237d1",
+    "leak_sha256": "85d724f0829190efa1174b8a214d22e843ade984c0c61a829c1d5509c5dcc846",
+    "start_sha256": "103f9a304a237c9bf85b53750e6d0dbb606dd6f22a3e4753a57d3b3bafaf668e",
+    "nets": {
+     "stemfit-no1": {
+      "sha256": "35b030c39157e6d59ec5fb5f91e9c7f1751868def730f1adea593f72b954cfbf",
+      "kept_step": 250,
+      "kept_val": 7.0275,
+      "val_step0": 7.4781,
+      "status": "done"
+     },
+     "stemfit-no24": {
+      "sha256": "3a40d4b5146b76c961b3feb55af01c32bf5224077f9578eeab1e6180a2b6ecc9",
+      "kept_step": 250,
+      "kept_val": 6.716,
+      "val_step0": 7.0882,
+      "status": "done"
+     }
+    },
+    "kept_step_0": false,
+    "checked": "the implementer recomputed nets.json's sha256 and each best.pt's, data.json's and leak.json's against the file (equal; leak_sha256 equals phase_board_retrain_pairs')",
+    "losses": "validation losses are diagnostics only: they never pick a branch (R4)"
    }
   }
  ],
