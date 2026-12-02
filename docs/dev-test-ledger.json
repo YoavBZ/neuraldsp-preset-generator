@@ -19155,6 +19155,77 @@
       ]
      }
     }
+   },
+   "phase_board_retrain_pairs": {
+    "sealed": "2026-12-02, before any render (P1 passed)",
+    "plan_sha256": "12843b8b6c5a08c0832955459df26ca40124b4eba83388a4724a95189c1741c2",
+    "leak_sha256": "85d724f0829190efa1174b8a214d22e843ade984c0c61a829c1d5509c5dcc846",
+    "commit": "07dce0c41126434a9183fb508b67dd21c8f5ae9e",
+    "pool_sha256": "f199b61dac03570d907341c3513ef9d86058c740ba38213c69a6ae647e476420",
+    "smoke": null,
+    "windows": {
+     "one": 304,
+     "two": 339
+    },
+    "windows_uncapped": {
+     "one": 654,
+     "two": 343
+    },
+    "pairs": {
+     "one": 912,
+     "two": 2034
+    },
+    "labels": 163,
+    "backing_sessions": {
+     "one": 4,
+     "two": 3
+    },
+    "backing_sections": {
+     "one": 59,
+     "two": 38
+    },
+    "leak": {
+     "hits": 0,
+     "selection_rows": 2,
+     "songs": {
+      "board": 16,
+      "eligible pool": 77,
+      "screen": 20
+     },
+     "nets_by_song": {
+      "stemfit-no1": 19,
+      "stemfit-no24": 17
+     }
+    },
+    "left_out": {
+     "cc": {
+      "board band": 4,
+      "eligible pool": 5,
+      "lender": 27,
+      "no candidate section": 3,
+      "sealed": 9
+     },
+     "goat": {
+      "eligible pool": 43,
+      "near full scale": 4,
+      "no passing window": 23,
+      "not standard tuning": 19,
+      "player 3 (one item, near full scale)": 1,
+      "sealed": 10
+     },
+     "labels": {
+      "a GOAT, BKS or panel label on a board DI file (review A, A2, as scoped)": 7,
+      "a label of a board band (review A, A2)": 33,
+      "a label of a unit on a sealed list": 15,
+      "a label the board can draw as a truth": 227,
+      "neither a capture set's label nor a crunch label above its set's median drive": 34,
+      "no class, or high gain": 186
+     },
+     "window_level": {
+      "one": 1,
+      "two": 4
+     }
+    }
    }
   }
  ],
