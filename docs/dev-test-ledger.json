@@ -19308,6 +19308,42 @@
     "stop": "none: 6 of 35 fail, under the 11 that stop (CARRIER_STOP)",
     "broken_output": "all 35 pass (timing -72 to -52 samples below 2 kHz, |r| at most 0.37)",
     "searched_expected": 29
+   },
+   "phase_board_retrain_plan": {
+    "sealed": "2026-12-02, before any search render; zero renders so far (assign, preview, rebuild-di, carriers, plan)",
+    "sha256": "9331fdc6e4f572d936853ff59e5e9ef85724a1ae9e5eb9e3a516bdce442ac21e",
+    "file": "<board root>/retrain/plan.json",
+    "commit": "7a7264cee856c9ac122917a38afb46f8035a3b6e",
+    "assign_sha256": "63d6a17ae68c00159253243636441086be63a393057892133f0fb178bca089e6",
+    "preview_sha256": "833e782178b8a21f6a0a8c8d0779104975fa0849ffbe0b7578e188b131504dcc",
+    "rebuild_sha256": "bd27a3ada39fb7a0fb0cfc8d04f5e0e9c03cd2c382f86433bc1ac0d979bfde41",
+    "carriers_sha256": "a66118f3be37e3d3af27ad44a55a682d0c0c8ee1ac831e10ce88175a89285ddf",
+    "rebuild_di": "35 of 35 bit-exact with the sealed preview",
+    "carriers": "the sealed preview matched on all 35 (29 pass, the 6 the preview failed fail the same way)",
+    "songs": 35,
+    "roots": {
+     "board": 15,
+     "screen": 20
+    },
+    "searched": 29,
+    "fallbacks": [
+     "0dbfb3c087b9",
+     "38a3d1c749bd",
+     "4292aaf3e98d",
+     "7a42850427c8",
+     "81b3cc94b58f",
+     "c73ef48dde62"
+    ],
+    "first": [
+     "0efcece68e89",
+     "1c2732ed5ed9"
+    ],
+    "budgets": {
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48
+    },
+    "lag": 0
    }
   }
  ],
