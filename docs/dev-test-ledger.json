@@ -19274,6 +19274,40 @@
     "kept_step_0": false,
     "checked": "the implementer recomputed nets.json's sha256 and each best.pt's, data.json's and leak.json's against the file (equal; leak_sha256 equals phase_board_retrain_pairs')",
     "losses": "validation losses are diagnostics only: they never pick a branch (R4)"
+   },
+   "phase_board_retrain_preview": {
+    "sealed": "2026-12-02, before the plan; zero renders (35 CPU forward passes in the demucs venv, torch 2.14.0, 2 threads)",
+    "sha256": "833e782178b8a21f6a0a8c8d0779104975fa0849ffbe0b7578e188b131504dcc",
+    "file": "learn/stem-pairs/preview.json under the data root",
+    "commit": "7a7264cee856c9ac122917a38afb46f8035a3b6e",
+    "assign_sha256": "63d6a17ae68c00159253243636441086be63a393057892133f0fb178bca089e6",
+    "nets_sha256": "b4778659245aa2044a25363988e1f6df2c01b879a3b909acd57a77f23d9a263d",
+    "assign": {
+     "stemfit-no1": 19,
+     "stemfit-no24": 16
+    },
+    "songs": 35,
+    "failing": 6,
+    "failing_split": {
+     "board": 3,
+     "screen": 3
+    },
+    "failing_reasons": {
+     "carrier placement beyond +-2 ms": 4,
+     "carrier activity under 0.8": 2,
+     "broken-output list": 0
+    },
+    "fallbacks": [
+     "0dbfb3c087b9",
+     "38a3d1c749bd",
+     "4292aaf3e98d",
+     "7a42850427c8",
+     "81b3cc94b58f",
+     "c73ef48dde62"
+    ],
+    "stop": "none: 6 of 35 fail, under the 11 that stop (CARRIER_STOP)",
+    "broken_output": "all 35 pass (timing -72 to -52 samples below 2 kHz, |r| at most 0.37)",
+    "searched_expected": 29
    }
   }
  ],
