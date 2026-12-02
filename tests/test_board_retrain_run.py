@@ -734,6 +734,23 @@ def test_the_broken_output_checks_flag_each_kind():
     assert "level" in quiet["why"]
 
 
+@pytest.mark.parametrize("early,ok", [(30, False), (86, True), (100, True), (120, True), (140, False)])
+def test_the_timing_band_is_40_to_120_samples_early(early, ok):
+    """Review A's note: the band widened from 40-80 to 40-120 (a truth measured 86); the preview and the smoke preview
+    share `broken_checks`."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn.direc_check import to_lufs
+
+    assert M.TIMING_SAMPLES == (-120, -40)
+    rng = np.random.default_rng(11)
+    stem = np.convolve(rng.standard_normal(M.SAMPLES + 400), np.ones(8) / 8, mode="same")[:M.SAMPLES] * 0.1
+    src = np.concatenate([stem, np.zeros(400)])
+    x = to_lufs(src[early:early + M.SAMPLES])                                    # the rebuild `early` samples ahead
+    rec = M.broken_checks(x, stem)
+    assert rec["timing_samples"] == -early and ("timing" not in rec["why"]) == ok
+
+
 def _need_data(*paths):
     """Real-data checks run wherever numpy is (the plan's R3: a skip counts as a failure); CI has no numpy."""
     missing = [str(p) for p in paths if not pathlib.Path(p).exists()]

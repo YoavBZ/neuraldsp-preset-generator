@@ -107,7 +107,7 @@ SR = 48000
 SAMPLES = 480000
 LUFS_TARGET, LUFS_TOL = -22.9, 0.1
 TIMING_BELOW_HZ = 2000
-TIMING_SAMPLES = (-80, -40)                # the rebuild 40 to 80 samples early against the stem below 2 kHz (D0: -51 to -73)
+TIMING_SAMPLES = (-120, -40)               # the rebuild 40 to 120 samples early below 2 kHz (D0: -51 to -73; review A: truths to 86)
 ONSET_FRAMES = 0                           # onsets within 10 ms: the 10-ms onset envelopes' best lag is 0 frames
 COPY_R = 0.9                               # |r| of the rebuild with its own stem at lag 0 at or over this: a copy
 CARRIER_STOP = BT.CARRIER_STOP              # songs failing the preview: stop (BRDT-stopped)
@@ -120,6 +120,8 @@ BROKEN_RULE = {
               f"{-TIMING_SAMPLES[0]} samples early against the stem",
     "calibration": "October's 35 stored brd-rebuild DIs all pass (2026-12-02: -22.9 LUFS; -73 to -52 samples; onset lag "
                    "0; |r| at most 0.36)",
+    "timing_band": "widened from 40-80 to 40-120 samples early (review A's note for review C, 2026-12-02): GCC-PHAT "
+                   "measured the board truths' delay at 46-86 samples, so 80 would fail a truth at 86",
 }
 STOP_PREVIEW, STOP_DIFFERS, STOP_LAG, STOP_REFUSALS = BT.STOP_REASONS[3:7]   # the board stage's coded stops
 FALLBACK_REASONS = ("the rebuild or its carrier failed the preview", RB.FALLBACK_REASONS[1], RB.FALLBACK_REASONS[2])

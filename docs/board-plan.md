@@ -1135,8 +1135,10 @@ declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` 
   and 2 (fold 2 with brd-rebuild's re-EQ) rebuilds all 35 of brd-rebuild's stored DIs bit-exact (the demucs venv, torch
   2.14.0, 2 threads; `board_retrain_run reproduce`, a test that does not skip where numpy is).
 - **D0's broken-output list as coded:** finite; 480,000 samples; −22.9 LUFS within 0.1; not silent; |r| with its own
-  stem under 0.9 (not a copy); the 10-ms onset envelopes' best lag 0 frames; GCC-PHAT below 2 kHz 40 to 80 samples
-  early. October's 35 stored DIs all pass (−73 to −52 samples, |r| at most 0.36).
+  stem under 0.9 (not a copy); the 10-ms onset envelopes' best lag 0 frames; GCC-PHAT below 2 kHz 40 to 120 samples
+  early, in the preview and the smoke preview alike. October's 35 stored DIs all pass (−73 to −52 samples, |r| at most
+  0.36). The timing band was 40 to 80 until review A's note (2026-12-02): GCC-PHAT put the board truths' delay at 46 to
+  86 samples, so 80 would fail a truth at 86.
 - **Implementer calls (for review C):** assign.json and preview.json sit beside nets.json in the pairs folder (LAYOUT);
   the run-wide records under the board root's retrain/, each song's files under its own root's retrain/. The hold
   covers the searched songs (HOLD_RULE). A start that changes what sounds falls back; a technical refusal still standing
