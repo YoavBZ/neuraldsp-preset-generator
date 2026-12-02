@@ -19344,6 +19344,47 @@
      "mics_eq": 48
     },
     "lag": 0
+   },
+   "phase_board_entry_brd-rebuild-2": {
+    "board": {
+     "presets_sha256": "c0ba0b64e7edb4a60514e87b41b01f1ab084fe5b65af1d26b3096026c3ee2609",
+     "sha256": "c3b74f31110294e7bc0e2e9e153e3b4ff858dcb3b9aa75ae17496a92c106ffcd"
+    },
+    "screen": {
+     "presets_sha256": "80d37c0f4fb4b4aa74ec4b357c52a2bd4b9f99636a273e258fa0bcceb13f5dc6",
+     "sha256": "1de4a746a072bf6e43173c7e91dcbd1a345424617f127273cee6489abe9d4db4"
+    },
+    "plan_sha256": "9331fdc6e4f572d936853ff59e5e9ef85724a1ae9e5eb9e3a516bdce442ac21e",
+    "answers_sha256": "74b203fab962b11d20a2d38d8b386fe22e72eff8c639c34942cea3d31082bd34",
+    "entry": {
+     "name": "brd-rebuild-2",
+     "scope": "built",
+     "product_candidate": true,
+     "rebuilds_di": "stemfit-xlance",
+     "commit": "7a7264cee856c9ac122917a38afb46f8035a3b6e",
+     "date": "2026-12-02",
+     "songs": 35,
+     "roots": {
+      "board": 15,
+      "screen": 20
+     },
+     "searched": 29,
+     "fallbacks": 6,
+     "declaration": "phase_board_retrain"
+    },
+    "fallbacks": [
+     "0dbfb3c087b9",
+     "38a3d1c749bd",
+     "4292aaf3e98d",
+     "7a42850427c8",
+     "81b3cc94b58f",
+     "c73ef48dde62"
+    ],
+    "search_renders": 7644,
+    "refusals": 0,
+    "first_two_lag_stop": "not fired",
+    "lag_estimates_samples": "-8 to +42 on the 29 searched songs, none flagged (+-96)",
+    "made": "2026-12-02, before any board render of brd-rebuild-2: the search ran beside P6 (a CPU diagnostic) on the orchestrator's call, at most 3 render processes"
    }
   }
  ],
