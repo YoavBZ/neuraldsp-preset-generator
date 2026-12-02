@@ -313,8 +313,9 @@ def test_p5_refuses_a_start_that_does_not_beat_the_input(tiny, monkeypatch):
 # --- the pair files, the commands, nets.json -------------------------------------------------------------------------------
 
 def make_root(tmp, start, smoke=False):
-    """A data root holding fold 0's stand-in at its real path and a pairs root (data.json, leak.json, .npy files): 8
-    group-one and 8 group-two pairs, two windows' targets shared by four pairs each per group."""
+    """A data root holding fold 0's stand-in at its real path and a pairs root in the pairs step's layout (data.json,
+    leak.json, stems/<id>.npy, windows/<window>.npy cut by data.json's target slice): 8 group-one and 8 group-two
+    pairs, two windows shared by four pairs each per group."""
     from learn import board_retrain as T
 
     data = tmp / "data"
@@ -322,23 +323,28 @@ def make_root(tmp, start, smoke=False):
     f0.parent.mkdir(parents=True, exist_ok=True)
     f0.write_bytes(start.read_bytes())
     root = T.pairs_root(data, smoke)
+    (root / "leak.json").parent.mkdir(parents=True, exist_ok=True)
+    (root / "leak.json").write_text(json.dumps({"schema": T.SCHEMAS["leak"], "rows": []}))
     t = Tiny()
     rows = []
-    for g, base in (("one", 0), ("two", 6)):
+    for g, base, net in (("one", 0, "stemfit-no24"), ("two", 6, "stemfit-no1")):
         for j in range(8):
             w = base + j // 4
-            tgt = root / f"windows/w{w}/target.npy"
+            win = root / f"windows/w{w}.npy"
             stem = root / f"stems/{g}{j}.npy"
-            for p, a in ((tgt, t.Y[w]), (stem, t.X[w] * (1 + 0.1 * j))):
+            for p, a in ((win, np.r_[np.zeros(OFF), t.Y[w], np.zeros(OFF)]), (stem, t.X[w] * (1 + 0.1 * j))):
                 p.parent.mkdir(parents=True, exist_ok=True)
                 if not p.exists():
                     np.save(p, a.astype(np.float32))
-            rows.append({"pair": f"{g}{j}", "group": g, "cls": "clean" if j % 2 else "crunch",
-                         "stem": str(stem.relative_to(root)), "stem_sha256": S.sha256_file(stem),
-                         "target": str(tgt.relative_to(root)), "target_sha256": S.sha256_file(tgt)})
-    (root / "data.json").write_text(json.dumps({"schema": T.SCHEMAS["data"], "pairs": rows}))
-    (root / "leak.json").write_text(json.dumps({"schema": T.SCHEMAS["leak"], "rows": []}))
+            rows.append({"id": f"{g}{j}", "group": g, "net": net, "cls": "clean" if j % 2 else "crunch",
+                         "stem_sha256": S.sha256_file(stem), "window": f"w{w}", "window_sha256": S.sha256_file(win)})
+    (root / "data.json").write_text(json.dumps({"schema": T.SCHEMAS["data"], "pairs": rows,
+                                                "leak_sha256": S.sha256_file(root / "leak.json"),
+                                                "target": {"slice": [OFF, OFF + N]}}))
     return data, root
+
+
+OFF = 300                                                    # the windows' lead-in before the target slice
 
 
 def test_pairs_split_by_group_and_hash_checked(tiny):
@@ -351,11 +357,23 @@ def test_pairs_split_by_group_and_hash_checked(tiny):
     q = S.Pairs(root, "stemfit-no24")
     assert q.train == p.val and q.val == p.train
     assert p.length(0) == N and p.cls(1) == "clean" and p.x(0).dtype == np.float32
+    assert np.array_equal(p.y(0), Tiny().Y[0])                # the window cut to the target slice
+    assert p.rows[0]["id"] == "one0" and p.info["data_sha256"] == S.sha256_file(root / "data.json")
+    with pytest.raises(SystemExit, match="--net"):
+        S.Pairs(root, "stemfit-no3")
+    doc = json.loads((root / "data.json").read_text())
+    bad = json.loads(json.dumps(doc))
+    bad["pairs"][8]["net"] = "stemfit-no24"                   # a group-two row naming the other net
+    (root / "data.json").write_text(json.dumps(bad))
+    with pytest.raises(SystemExit, match="another net"):
+        S.Pairs(root, "stemfit-no1")
+    (root / "data.json").write_text(json.dumps({**doc, "leak_sha256": "0" * 64}))
+    with pytest.raises(SystemExit, match="leak.json"):
+        S.Pairs(root, "stemfit-no1")
+    (root / "data.json").write_text(json.dumps(doc))
     np.save(root / "stems/two3.npy", np.zeros(N, np.float32))
     with pytest.raises(SystemExit, match="not data.json's"):
         S.Pairs(root, "stemfit-no1")
-    with pytest.raises(SystemExit, match="--net"):
-        S.Pairs(root, "stemfit-no3")
 
 
 def test_commands_train_both_nets_then_seal(tiny, monkeypatch):
@@ -512,3 +530,23 @@ def test_tiny_mps_run_records_p5_against_the_cpu(tiny, monkeypatch):
     assert rec["device"] == "mps" and rec["status"] == "done"
     assert rec["p5"]["val0"]["pass"], rec["p5"]
     assert rec["p5"]["grad"]["pass"], rec["p5"]
+
+
+SMOKE = pathlib.Path("~/ndsp-presets/learn/stem-pairs-smoke").expanduser()
+
+
+@pytest.mark.skipif(not (SMOKE / "data.json").exists(), reason="no smoke pairs on this machine")
+def test_the_smoke_pairs_load_as_the_trainer_reads_them():
+    """The review's amendment 3: the trainer's reader on the real smoke data (every file hash-checked)."""
+    for net in S.NETS:
+        p = S.Pairs(SMOKE, net)
+        assert p.train and p.val and not set(p.train) & set(p.val)
+        for i in (p.train[0], p.val[0]):
+            assert len(p.x(i)) == 480000 and len(p.y(i)) == 480000 and p.cls(i) in ("clean", "crunch")
+            assert np.isfinite(p.x(i)).all() and np.isfinite(p.y(i)).all()
+
+
+def test_the_mps_guard_ignores_its_own_launcher_shells():
+    assert S.ancestors({10: 5, 5: 2, 2: 1, 1: 0}, 10) == {10, 5, 2, 1}
+    assert S.ancestors({10: 10}, 10) == {10}
+    assert S.mps_busy() == [] or all(pid != os.getpid() for pid, _ in S.mps_busy())

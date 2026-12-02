@@ -359,8 +359,9 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
     overlap = set(map(int, pairs.train)) & set(map(int, pairs.val))
     if overlap:
         raise SystemExit(f"refused: {len(overlap)} validation rows are also training rows")
-    if len(pairs.train) < BATCH or not len(pairs.val):
+    if not len(pairs.train) or not len(pairs.val):
         raise SystemExit(f"refused: {len(pairs.train)} training rows, {len(pairs.val)} validation rows")
+    small = len(pairs.train) < BATCH          # the smoke root's few pairs only: batches drawn with replacement
 
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
@@ -381,7 +382,8 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
                         "augment": "C′'s tilt and bell on every input; noise on half the batches (one draw a batch, "
                                    "C′'s level draw per input); no imitated bleed"},
            "start": {"path": str(start), "sha256_before": sha_before, "sha256_after": None},
-           "data": dict(pairs.info), "rows": {"train": len(pairs.train), "val": len(pairs.val)},
+           "data": dict(pairs.info), "rows": {"train": len(pairs.train), "val": len(pairs.val),
+                                               "batches_with_replacement": small},
            "val_crops_sha256": hashlib.sha256(json.dumps(crops).encode()).hexdigest(),
            "device": str(dev), "torch": torch.__version__, "python": sys.executable, "pid": os.getpid(),
            "started": time.strftime("%Y-%m-%d %H:%M:%S"), "p5": {}, "curve": [], "kept_step": None,
@@ -435,7 +437,7 @@ def run_train(pairs, out, device, start, data=None, extra=None, log=print, hook=
                 break
             for g in opt.param_groups:
                 g["lr"] = lr_at(step)
-            idx = rng.choice(np.asarray(pairs.train), BATCH, replace=False)
+            idx = rng.choice(np.asarray(pairs.train), BATCH, replace=small)
             x, y = make_batch(pairs, idx, dev, rng=rng)
             p = net(x)
             loss = D.training_loss(p, y)
@@ -655,34 +657,22 @@ def pair_hashes(root):
     return out
 
 
-def _field(row, *names):
-    for n in names:
-        if row.get(n) is not None:
-            return row[n]
-    raise SystemExit(f"data.json row {row.get('pair') or row.get('id')} has none of {names}")
-
-
-def read_audio(path):
-    """A float32 mono array from .npy (memory-mapped) or an audio file (soundfile)."""
+def read_array(path):
+    """A float32 mono array, memory-mapped."""
     import numpy as np
 
-    path = pathlib.Path(path)
-    if path.suffix == ".npy":
-        a = np.load(path, mmap_mode="r")
-    else:
-        import soundfile as sf
-
-        a, sr = sf.read(str(path), dtype="float32", always_2d=False)
-        if sr != SR:
-            raise SystemExit(f"{path}: {sr} Hz, not {SR}")
-    if a.ndim != 1:
-        raise SystemExit(f"{path}: shape {a.shape}, not mono")
+    a = np.load(path, mmap_mode="r")
+    if a.ndim != 1 or a.dtype != np.float32:
+        raise SystemExit(f"{path}: {a.dtype} {a.shape}, not float32 mono")
     return a
 
 
 class Pairs:
-    """One net's view of data.json: its training rows (GROUP_OF_NET's trains_on group) and validation rows (validates_on).
-    Every file is read through its row's recorded sha256 when `check` (once a file), so a changed pair refuses."""
+    """One net's view of data.json (U1's `stem_pairs` output, schema stem-pairs-data-1): its training rows (GROUP_OF_NET's
+    trains_on group, each row's `net` this net's) and validation rows (validates_on). A row's input is stems/<id>.npy
+    (`stem_sha256`); its target is windows/<window>.npy (`window_sha256`: the measured DI section, 492,000 samples) cut to
+    data.json's `target.slice` (12,000 to 492,000: the render's 10 s on the DI's own timeline). Every file is
+    hash-checked once on load (`check`), and data.json's leak_sha256 must be leak.json's."""
 
     def __init__(self, root, net, check=True):
         if net not in NETS:
@@ -691,43 +681,49 @@ class Pairs:
         doc = json.loads((self.root / "data.json").read_text())
         if doc.get("schema") != T.SCHEMAS["data"]:
             raise SystemExit(f"data.json schema {doc.get('schema')!r}, not {T.SCHEMAS['data']!r}")
-        rows = doc["pairs"]
-        rows = [dict(v, pair=k) for k, v in sorted(rows.items())] if isinstance(rows, dict) else list(rows)
-        self.rows = rows
+        hashes = pair_hashes(self.root)
+        if doc.get("leak_sha256") != hashes["leak_sha256"]:
+            raise SystemExit(f"refused: data.json names leak.json {str(doc.get('leak_sha256'))[:12]}, but leak.json "
+                             f"hashes {hashes['leak_sha256'][:12]}")
+        a, b = doc["target"]["slice"]
+        self.slice = (int(a), int(b))
+        self.rows = sorted(doc["pairs"], key=lambda r: r["id"])
         g = T.GROUP_OF_NET[net]
-        self.train = [i for i, r in enumerate(rows) if r["group"] == g["trains_on"]]
-        self.val = [i for i, r in enumerate(rows) if r["group"] == g["validates_on"]]
-        self.info = {**pair_hashes(self.root), "pairs": len(rows), "trains_on": g["trains_on"],
-                     "validates_on": g["validates_on"]}
-        self._paths = [(self.root / _field(r, "stem", "stem_path", "input"),
-                        self.root / _field(r, "target", "target_path")) for r in rows]
-        self._shas = [(r.get("stem_sha256"), r.get("target_sha256")) for r in rows]
-        self._seen = {}
+        self.train = [i for i, r in enumerate(self.rows) if r["group"] == g["trains_on"]]
+        self.val = [i for i, r in enumerate(self.rows) if r["group"] == g["validates_on"]]
+        wrong = [self.rows[i]["id"] for i in self.train if self.rows[i].get("net", net) != net]
+        if wrong:
+            raise SystemExit(f"refused: training rows of another net: {wrong[:5]}")
+        self.info = {**hashes, "pairs": len(self.rows), "trains_on": g["trains_on"], "validates_on": g["validates_on"],
+                     "plan_sha256": doc.get("plan_sha256")}
+        self._paths = [(self.root / "stems" / f"{r['id']}.npy", self.root / "windows" / f"{r['window']}.npy")
+                       for r in self.rows]
+        self._shas = [(r["stem_sha256"], r["window_sha256"]) for r in self.rows]
+        self._seen = set()
         if check:
-            for i in range(len(rows)):
+            for i in range(len(self.rows)):
                 for p, s in zip(self._paths[i], self._shas[i]):
                     self._verify(p, s)
 
     def _verify(self, path, sha):
         if path not in self._seen:
-            if not sha:
-                raise SystemExit(f"data.json has no sha256 for {path}")
             got = sha256_file(path)
             if got != sha:
-                raise SystemExit(f"refused: {path} sha256 {got[:12]}, not data.json's {sha[:12]}")
-            self._seen[path] = True
+                raise SystemExit(f"refused: {path} sha256 {got[:12]}, not data.json's {str(sha)[:12]}")
+            self._seen.add(path)
 
     def x(self, i):
-        return read_audio(self._paths[i][0])
+        return read_array(self._paths[i][0])
 
     def y(self, i):
-        return read_audio(self._paths[i][1])
+        a, b = self.slice
+        return read_array(self._paths[i][1])[a:b]
 
     def length(self, i):
-        return min(len(self.x(i)), len(self.y(i)))
+        return min(len(self.x(i)), self.slice[1] - self.slice[0])
 
     def cls(self, i):
-        return self.rows[i].get("cls") or self.rows[i].get("class")
+        return self.rows[i].get("cls")
 
 
 # --- P6: the diagnostic comparison (never picks a branch: R4) ------------------------------------------------------------------
@@ -801,12 +797,26 @@ def run_eval(root, net_name, device, data=None, log=print):
 
 # --- the commands -----------------------------------------------------------------------------------------------------------
 
+def ancestors(parent_of, pid):
+    """(Pure.) `pid` and every ancestor of it. parent_of: {pid: ppid}."""
+    out, p = set(), pid
+    while p and p not in out:
+        out.add(p)
+        p = parent_of.get(p)
+    return out
+
+
 def mps_busy():
-    """Other MPS jobs (real_song_exam.mps_jobs), this process and its parent aside."""
+    """Other MPS jobs (real_song_exam.mps_jobs), this process and its ancestors aside: a launcher shell whose command
+    line names the msst venv's python (`zsh -c '... msst-venv/bin/python -m learn.direc_stem train ...'`) is this job."""
+    import subprocess
+
     from learn import ks_extend as KS
     from learn import real_song_exam as X
 
-    return X.mps_jobs(KS._ps(), {os.getpid(), os.getppid()})
+    s = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
+    parent_of = {int(a): int(b) for a, b in (ln.split() for ln in s.splitlines() if len(ln.split()) == 2)}
+    return X.mps_jobs(KS._ps(), ancestors(parent_of, os.getpid()))
 
 
 def cmd_train(args):

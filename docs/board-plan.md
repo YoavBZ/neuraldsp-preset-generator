@@ -1180,9 +1180,10 @@ rules: non-finite gradients (skip; reload after 25 in a row or over 20% of 200; 
 
 The trainer, `learn/direc_stem.py` (`train --net stemfit-no1|stemfit-no24 --device mps`, `eval`, `nets`; tests in
 `tests/test_direc_stem.py`):
-- **Input.** data.json only: each row names its `group` (one, two), `cls`, `stem` and `target` (paths under the pairs
-  root, float32 mono at 48 kHz, numpy arrays or audio files) with `stem_sha256` and `target_sha256`; every file is hash-checked on
-  load. A net trains on its `trains_on` group and validates on its `validates_on` group (no row in both).
+- **Input.** data.json only (the pairs step's output): each row's `id`, `group` (one, two), `net`, `cls`, the stem
+  under stems/ (`stem_sha256`) and its window under windows/ (`window_sha256`), cut to data.json's target slice; every
+  file is hash-checked on load, and data.json's leak hash must be leak.json's. A net trains on its `trains_on` group
+  (each row naming that net) and validates on its `validates_on` group (no row in both).
 - **Records.** `train/<net>/train.json` holds the declared recipe and kept rule before step 0, the P5 numbers (the
   step-0 validation on MPS against the CPU, the first batch's gradient against the CPU's, step 0 against the
   input-as-DI baseline), the validation curve and the kept step. best.pt (step 0's weights first), last.pt, step-NNNN.pt
