@@ -19013,26 +19013,29 @@
    },
    "phase_board_retrain_calibration": {
     "recorded": "2026-12-02, after the smoke run (12 pairs on real data, a scratch root, zero board renders); before any data-stage render",
-    "status": "proposed by the implementer from the smoke run; the declared P3 and P4 lag rules would stop every launch. Needs the orchestrator's yes at review A before the data stage launches; if refused, the declared rules stand and the data stage cannot pass P3",
+    "status": "decided at review A (2026-12-02, A1: modified from the implementer's proposal); the declared P3 and P4 lag rules would stop every launch on the smoke data. GCC-PHAT for the render, the stem against its own render, both DI lags kept beside as diagnostics",
     "key": "phase_board_retrain_calibration",
     "amends": "phase_board_retrain checks P3 and P4 (the lag rules only)",
     "rules": {
+     "render_lag_estimator": "rank_margin.gcc_lag(render, di[TRIM:TRIM + N_SEC], below_hz=2000) (GCC-PHAT, P7's)",
      "render_lag_band": [
       40,
-      160
+      120
      ],
      "render_lag_min_within": 29,
      "render_lag_pairs": 30,
+     "stem_lag_estimator": "analysis.aligned.estimate_lag(stem, [the pair's own render])",
      "stem_minus_render_tol": 4,
      "stem_lag_min_share": 0.95,
-     "p3_rule": "at least 29 of 30 seeded renders sit 40-160 samples after their DI (the plugin's 52-sample latency plus the preset's phase; one may lock onto a pitch period); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
-     "p4_rule": "on at least 95% of pairs the stem's lag equals its own render's lag within +-4 samples and lies in the 40-160 band (the rest dropped and counted); replaces 'the stem 40-80 samples after the DI'",
+     "p3_rule": "at least 29 of 30 seeded renders have a GCC-PHAT lag below 2 kHz against their DI of 40-120 samples (a ValueError counts as out); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
+     "p4_rule": "a pair passes when its stem's lag against its own render is within +-4 of 0; at least 95% of pairs pass, the rest dropped and counted; no band on the DI lag; replaces 'the stem 40-80 samples after the DI'",
+     "diagnostics": "both DI lags (cross-correlation and GCC-PHAT) of every checked render and stem, in calibration.json and data.json; never a check",
      "kept": "P2 (-22.9 LUFS within 0.1 on the measured section), P3's refusals and -60 dB re-renders, P4's whole stems, twelve rebuilds and -60 dB product-path checks: all as declared"
     },
     "smoke": {
      "pairs": 12,
      "windows": 6,
-     "render_lags": [
+     "render_lags_xcorr": [
       53,
       54,
       64,
@@ -19046,6 +19049,8 @@
       108,
       116
      ],
+     "render_lags_gcc_phat": "55-73 (12 of 12; review A's re-measure)",
+     "board_truth_lags": "cross-correlation 45-311, GCC-PHAT 46-86 on the 36 board and screen truths (review A)",
      "stem_minus_render": [
       0,
       0,

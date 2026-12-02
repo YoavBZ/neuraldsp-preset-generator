@@ -403,14 +403,15 @@ def test_the_twin_declares_t4d_and_stays_public_safe():
 
 # --- the smoke run's calibration (phase_board_retrain_calibration) -----------------------------------------------------
 
-def test_the_calibrated_lag_rules():
-    assert T.render_lag_check(T.SMOKE["render_lags"])[0]                # the smoke's own lags pass
-    assert not T.lag_check(T.SMOKE["render_lags"], n=12, need=11)[0]   # the declared rule tripped on them
-    lags = [53 + 2 * i for i in range(30)]
-    assert T.render_lag_check(lags)[0] and T.render_lag_check(lags[:29] + [400])[0]
-    assert not T.render_lag_check(lags[:28] + [400, 20])[0] and not T.render_lag_check([])[0]
-    assert T.stem_lag_ok2(116, 116) and T.stem_lag_ok2(81, 77) and not T.stem_lag_ok2(81, 76)
-    assert not T.stem_lag_ok2(170, 170) and not T.stem_lag_ok2(None, 60) and not T.stem_lag_ok2(60, True)
+def test_the_calibrated_lag_rules_are_review_as():
+    assert not T.lag_check(T.SMOKE["render_lags_xcorr"], n=12, need=11)[0]   # the declared rule tripped on the smoke
+    assert T.CALIBRATED["render_lag_band"] == [40, 120] and "gcc_lag" in T.CALIBRATED["render_lag_estimator"]
+    lags = [46 + i for i in range(30)]                                       # GCC-PHAT on the board truths: 46-86
+    assert T.render_lag_check(lags)[0] and T.render_lag_check(lags[:29] + [None])[0]   # one ValueError allowed
+    assert not T.render_lag_check(lags[:28] + [None, 121])[0] and not T.render_lag_check([])[0]
+    assert T.render_lag_check([40] * 29 + [500])[0] and not T.render_lag_check([39] * 2 + [60] * 28)[0]
+    assert T.stem_lag_ok2(0) and T.stem_lag_ok2(4) and T.stem_lag_ok2(-4) and not T.stem_lag_ok2(5)
+    assert not T.stem_lag_ok2(None) and not T.stem_lag_ok2(True) and not T.stem_lag_ok2(0.0)
     assert T.SMOKE["stem_minus_render"] == [0] * 12 and T.CALIBRATED["stem_lag_min_share"] == 0.95
 
 
@@ -421,7 +422,7 @@ def test_the_calibration_is_in_the_ledger_after_the_declaration_and_matches_the_
         assert d[k] == v, k
     ks = list(e)
     assert ks.index(T.KEY_CALIBRATION) > ks.index(T.KEY)
-    assert "orchestrator" in d["status"] and "review A" in d["status"]
+    assert d["status"].startswith("decided at review A")
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(d), patterns=hexless) == []
     assert T.retrain_declaration() == {k: e[T.KEY][k] for k in T.retrain_declaration()}   # the declaration unchanged

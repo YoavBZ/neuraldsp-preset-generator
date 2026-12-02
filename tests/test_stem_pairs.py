@@ -320,7 +320,7 @@ def test_p4_lag_band_rebuilds_and_product_checks():
     lag19 = dict(lag_ok, p0=False)                                   # 19 of 20 = 0.95: holds
     assert P.p4_problems({}, rendered, build, lag19, {}, {}) == []
     lag18 = dict(lag19, p1=False)
-    assert any("lag band" in x for x in P.p4_problems({}, rendered, build, lag18, {}, {}))
+    assert any("stem-vs-render lag" in x for x in P.p4_problems({}, rendered, build, lag18, {}, {}))
     assert any("not built" in x for x in P.p4_problems({}, rendered + ["px"], build, lag_ok, {}, {}))
     assert any("rebuild" in x for x in P.p4_problems({}, rendered, build, lag_ok, {"p1": False}, {}))
     assert any("product-path" in x for x in P.p4_problems({}, rendered, build, lag_ok, {}, {"p2": -40.0}))
@@ -507,3 +507,35 @@ def test_a_sealed_units_di_file_is_sealed_whole():
         assert T.goat_item_out({"tuning_class": "standard", "player": "player2"}, {"near_fs": False}, di, excl) == \
             "sealed"
     assert P.unit_di("set5/made-up/x.wav@225.0#y.wav") == "set5/made-up/x.wav"
+
+
+def test_labels_of_a_board_di_file_or_a_board_band_are_refused():
+    lab = {(u, "pr12"): {"settings": {}, "output_key": f"{u}|pr12", "sha": "a" * 64, "which": False}
+           for u in ("made-up-cap", "made-up-bks", "made-up-elig", "made-up-drawn", "made-up-panel")}
+    info = {"made-up-cap": {"cls": "crunch", "cluster": "made-up/cap-di", "band": "Cap Band", "who": "Cap Band",
+                            "set": "cap1"},
+            "made-up-bks": {"cls": "crunch", "mild": False, "cluster": "made-up/bks-di", "band": "BKS", "who": "BKS",
+                            "set": "bks"},
+            "made-up-elig": {"cls": "crunch", "mild": False, "cluster": "goat/made-up-elig", "band": "GOAT player2",
+                             "who": "GOAT player2", "set": "goat"},
+            "made-up-drawn": {"cls": "crunch", "mild": False, "cluster": "goat/made-up-drawn", "band": "GOAT player1",
+                              "who": "GOAT player1", "set": "goat"},
+            "made-up-panel": {"cls": "crunch", "cluster": "made-up/panel-di", "band": "The Laminar Flow",
+                              "who": "The Laminar Flow", "set": "cap1"}}
+    out, left = P.label_pool(lab, info, set(), set(), {"goat/made-up-elig", "goat/made-up-drawn"})
+    assert [x["unit"] for x in out] == ["made-up-cap"]
+    assert left == {"a label of a board DI file or a board band (review A, A2)": 4}
+
+
+def test_a_stem_with_no_build_row_is_built_again(tmp_path, monkeypatch):
+    """Review A, A3: done means the build row exists; a stem left by a kill before its row is rebuilt."""
+    monkeypatch.setattr(P, "pid_alive", lambda pid: False)
+    built = []
+    rows = {"made-up-1"}
+    (tmp_path / "stems").mkdir()
+    (tmp_path / "stems" / "made-up-2.npy").write_text("left by a kill")        # a stem with no row
+    k = P.worker_loop(["made-up-1", "made-up-2", "made-up-3"], lambda i: i in rows, tmp_path / "claims", 7,
+                      built.append)
+    assert built == ["made-up-2", "made-up-3"] and k == 2
+    src = pathlib.Path(P.__file__).read_text()
+    assert 'lambda i: i in done, pth["claims"]' in src and 'f"{i}.npy").exists(), pth["claims"]' not in src

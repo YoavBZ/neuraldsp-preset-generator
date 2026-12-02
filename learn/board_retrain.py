@@ -412,24 +412,31 @@ def grad_check(rel_l2, cos, max_rel=P5["grad_rel_l2"], min_cos=P5["grad_cos"]):
 
 # --- the smoke run's calibration (the review's amendments 2 and 3; ledger phase_board_retrain_calibration) ---------------
 #
-# The smoke run (2026-12-02, 12 pairs on real data) tripped the declared lag rules of P3 and P4: the render's lag against
-# its own DI (80 Hz-2 kHz, `estimate_lag`) is the plugin's 52-sample latency plus the preset's own phase (cab, mics, EQ):
-# 53-116 samples, median 81, with no amp pattern; and every stem sat at exactly its render's lag (12 of 12, difference 0).
-# So the timing check that matters is the stem against its own render, with a sanity band on the render. These rules
-# replace P3's and P4's lag rules (only those); every other threshold held on the smoke data and stands as declared.
-# Proposed by the implementer; they need the orchestrator's yes at review A before the data stage launches.
+# The smoke run (2026-12-02, 12 pairs on real data) tripped the declared lag rules of P3 and P4. Review A (2026-12-02,
+# A1) decided the rules below: `estimate_lag` (a plain cross-correlation, 80 Hz-2 kHz) follows the cab and EQ's
+# low-frequency group delay (45-311 samples on the 36 board and screen truths), while GCC-PHAT below 2 kHz
+# (`rank_margin.gcc_lag`, P7's estimator) measures the delay itself (46-86 on the truths). P3 reads the render's delay
+# by GCC-PHAT; P4 reads each stem against its own render (0 on every smoke pair), with no band on the DI lag. Both DI
+# lags (cross-correlation and GCC-PHAT) are kept beside as diagnostics. Every other threshold stands as declared.
 KEY_CALIBRATION = KEY + "_calibration"
 CALIBRATED = {
-    "render_lag_band": [40, 160], "render_lag_min_within": 29, "render_lag_pairs": 30,
+    "render_lag_estimator": "rank_margin.gcc_lag(render, di[TRIM:TRIM + N_SEC], below_hz=2000) (GCC-PHAT, P7's)",
+    "render_lag_band": [40, 120], "render_lag_min_within": 29, "render_lag_pairs": 30,
+    "stem_lag_estimator": "analysis.aligned.estimate_lag(stem, [the pair's own render])",
     "stem_minus_render_tol": 4, "stem_lag_min_share": 0.95,
-    "p3_rule": "at least 29 of 30 seeded renders sit 40-160 samples after their DI (the plugin's 52-sample latency plus "
-               "the preset's phase; one may lock onto a pitch period); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
-    "p4_rule": "on at least 95% of pairs the stem's lag equals its own render's lag within +-4 samples and lies in the "
-               "40-160 band (the rest dropped and counted); replaces 'the stem 40-80 samples after the DI'",
+    "p3_rule": "at least 29 of 30 seeded renders have a GCC-PHAT lag below 2 kHz against their DI of 40-120 samples (a "
+               "ValueError counts as out); replaces 'median 52 +- 2, 27 of 30 within +- 4'",
+    "p4_rule": "a pair passes when its stem's lag against its own render is within +-4 of 0; at least 95% of pairs pass, "
+               "the rest dropped and counted; no band on the DI lag; replaces 'the stem 40-80 samples after the DI'",
+    "diagnostics": "both DI lags (cross-correlation and GCC-PHAT) of every checked render and stem, in calibration.json "
+                   "and data.json; never a check",
     "kept": "P2 (-22.9 LUFS within 0.1 on the measured section), P3's refusals and -60 dB re-renders, P4's whole stems, "
             "twelve rebuilds and -60 dB product-path checks: all as declared",
 }
-SMOKE = {"pairs": 12, "windows": 6, "render_lags": [53, 54, 64, 73, 77, 77, 85, 101, 103, 106, 108, 116],
+SMOKE = {"pairs": 12, "windows": 6,
+         "render_lags_xcorr": [53, 54, 64, 73, 77, 77, 85, 101, 103, 106, 108, 116],
+         "render_lags_gcc_phat": "55-73 (12 of 12; review A's re-measure)",
+         "board_truth_lags": "cross-correlation 45-311, GCC-PHAT 46-86 on the 36 board and screen truths (review A)",
          "stem_minus_render": [0] * 12, "rerender_db_max": -150.15, "product_db": "-inf on 3 of 3 (bit-identical)",
          "rebuilds_equal": "12 of 12", "window_lufs": [-22.9, -22.9], "window_lufs_trimmed": [-23.12, -22.72],
          "bank_activity_min": 0.84, "devices": {"mps": 8, "cpu": 4},
@@ -437,9 +444,9 @@ SMOKE = {"pairs": 12, "windows": 6, "render_lags": [53, 54, 64, 73, 77, 77, 85, 
 
 
 def render_lag_check(lags, c=CALIBRATED):
-    """(Pure.) The calibrated P3 lag rule. lags: the checked renders' lags (samples). The smoke run scales 29 of 30 to its
-    own count. -> (passes, numbers)."""
-    xs = [x for x in lags]
+    """(Pure.) The calibrated P3 lag rule on the GCC-PHAT lags (None: a ValueError, counted as out). The smoke run scales
+    29 of 30 to its own count. -> (passes, numbers)."""
+    xs = list(lags)
     n = len(xs)
     lo, hi = c["render_lag_band"]
     need = c["render_lag_min_within"] if n == c["render_lag_pairs"] else \
@@ -448,11 +455,10 @@ def render_lag_check(lags, c=CALIBRATED):
     return n > 0 and within >= need, {"within": within, "of": n, "need": need, "band": [lo, hi]}
 
 
-def stem_lag_ok2(stem_lag, render_lag, c=CALIBRATED):
-    """(Pure.) The calibrated P4 rule on one pair: the stem's lag equals its render's within the tolerance, in the band."""
-    lo, hi = c["render_lag_band"]
-    ok = all(isinstance(x, int) and not isinstance(x, bool) for x in (stem_lag, render_lag))
-    return ok and abs(stem_lag - render_lag) <= c["stem_minus_render_tol"] and lo <= stem_lag <= hi
+def stem_lag_ok2(stem_vs_render, c=CALIBRATED):
+    """(Pure.) The calibrated P4 rule on one pair: the stem's lag against its own render within +-tol of 0."""
+    x = stem_vs_render
+    return isinstance(x, int) and not isinstance(x, bool) and abs(x) <= c["stem_minus_render_tol"]
 
 
 def calibration_declaration():

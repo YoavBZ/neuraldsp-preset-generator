@@ -376,7 +376,7 @@ def window_list(groups, seed=T.PAIR_SEED, smoke=None):
     return out
 
 
-def label_pool(lab, info, board_keys, sealed_units):
+def label_pool(lab, info, board_keys, sealed_units, board_dis=frozenset()):
     """(Pure apart from `board.time_effects_on`.) The training presets (LABEL_RULE): stored labels the board can never
     draw as truths, of a known class, on the board's amps, no time effect, not of a unit on a sealed list. lab:
     `ladder_ear.labels`; info: {unit: pool record}; board_keys: the board's drawable (unit, amp) keys. -> ([label], left)."""
@@ -390,6 +390,9 @@ def label_pool(lab, info, board_keys, sealed_units):
             why = "neither a capture set's label nor a crunch label above its set's median drive"
         if why is None and u in sealed_units:
             why = "a label of a unit on a sealed list"
+        if why is None and ((i or {}).get("cluster") in board_dis or unit_di(u) in board_dis or
+                            (i or {}).get("band") in T.BOARD_WHOLE or (i or {}).get("who") in T.BOARD_WHOLE):
+            why = "a label of a board DI file or a board band (review A, A2)"
         if why is None and (i or {}).get("cluster") is None:
             why = "no DI file recorded"
         if why:
@@ -498,7 +501,7 @@ def cmd_pool(args):
     pinfo = {u["unit"]: u for u in pool}
     board_keys = {(lb["unit"], lb["amp"]) for lb in labels}
     sealed_units = {u["unit"] for u in pool if u["sealed"]}
-    labs, lab_left = label_pool(lab, pinfo, board_keys, sealed_units)
+    labs, lab_left = label_pool(lab, pinfo, board_keys, sealed_units, excl["eligible"] | songs_di)
     scan = CB.scan_rows_raw()
     k3 = k3_bands(args.data)
     backs, back_left = {}, {}
@@ -899,6 +902,18 @@ def cmd_render(args):
     print(f"RENDER {k}/{n} DONE: {len(todo)} in {time.time() - t0:.0f} s", flush=True)
 
 
+def di_lags(x, di, rm, estimate_lag):
+    """A signal's two lags against its DI: (GCC-PHAT below 2 kHz, the checked one; the cross-correlation, beside).
+    A ValueError gives None (out)."""
+    out = []
+    for f in (lambda: rm.gcc_lag(x, di, below_hz=2000), lambda: estimate_lag(x, [di])):
+        try:
+            out.append(int(f()))
+        except ValueError:
+            out.append(None)
+    return tuple(out)
+
+
 def seeded_pick(items, n, tag, seed=T.PAIR_SEED):
     """(Pure.) A seeded pick of n items (all when fewer), in id order."""
     xs = sorted(items)
@@ -971,11 +986,13 @@ def verify_renders(root, args):
     byid = {p["id"]: p for p in plan["pairs"]}
     smoke = bool(plan.get("smoke"))
     lag_ids = seeded_pick(ok, T.CALIBRATED["render_lag_pairs"], "p3-lag")
-    lags = {}
+    from learn import rank_margin as RM
+
+    lags, xlags = {}, {}
     for i in lag_ids:
         y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         di = np.load(pth["windows"] / f"{byid[i]['window']}.npy").astype(np.float64)[TRIM:TRIM + N_SEC]
-        lags[i] = int(estimate_lag(y, [di]))
+        lags[i], xlags[i] = di_lags(y, di, RM, estimate_lag)
     rer = {}
     labs = labels_by_key()
     from learn import local_objective as LO
@@ -988,7 +1005,7 @@ def verify_renders(root, args):
         y, _ = B.render_preset(di32, B.preset_doc(lb["select"], lb["settings"]))
         old = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         rer[i] = T.db_diff(float(np.sqrt(np.mean(old ** 2))), float(np.sqrt(np.mean((np.asarray(y) - old) ** 2))))
-    merge_calibration(root, "P3", {"lags": lags, "rerender_db": rer, "refused": sum(bool(r.get("refused"))
+    merge_calibration(root, "P3", {"lags_gcc_phat": lags, "lags_xcorr": xlags, "rerender_db": rer, "refused": sum(bool(r.get("refused"))
                                                                                     for r in rows.values()),
                                    "rendered": len(ok)})
     probs = p3_problems(plan, rows, lags, rer, smoke)
@@ -1162,7 +1179,7 @@ def cmd_build(args):
                                                   "problems": stem_problems(stem), **gains})
 
     ids = build_order([p for p in plan["pairs"] if p["id"] in rendered], args.order)
-    k = worker_loop(ids, lambda i: i in done or (pth["stems"] / f"{i}.npy").exists(), pth["claims"], me, one, before,
+    k = worker_loop(ids, lambda i: i in done, pth["claims"], me, one, before,   # done = its build row (A3)
                     lambda n: print(f"build {args.device}: {n} stems ({time.time() - t0:.0f} s)", flush=True))
     print(f"BUILD {args.device} DONE: {k} stems in {time.time() - t0:.0f} s", flush=True)
 
@@ -1195,7 +1212,7 @@ def p4_problems(plan, rendered, build_rows, lag_ok, rebuild_equal, product_db, s
     n = len(lag_ok)
     share = sum(lag_ok.values()) / n if n else 0.0
     if share < T.CALIBRATED["stem_lag_min_share"] - 1e-12:
-        out.append(f"the stem lag band holds on {share:.3f} of pairs, under {T.P4['lag_min_share']}")
+        out.append(f"the stem-vs-render lag holds on {share:.3f} of pairs, under {T.CALIBRATED['stem_lag_min_share']}")
     neq = sorted(i for i, e in rebuild_equal.items() if not e)
     if neq:
         out.append(f"mixes that do not rebuild to their sha256: {neq}")
@@ -1235,17 +1252,20 @@ def verify_stems(root, args):
     rendered = sorted(i for i, r in rows_of(root, "render").items() if not r.get("refused"))
     build = rows_of(root, "build")
     byid = {p["id"]: p for p in plan["pairs"]}
-    lags, rlags, lag_ok = {}, {}, {}
+    from learn import rank_margin as RM
+
+    lags, dl, lag_ok = {}, {}, {}
     for i in sorted(build):
         st = np.load(pth["stems"] / f"{i}.npy").astype(np.float64)
         y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
         di = np.load(pth["windows"] / f"{byid[i]['window']}.npy").astype(np.float64)[TRIM:TRIM + N_SEC]
-        for out_, x in ((lags, st), (rlags, y)):
-            try:
-                out_[i] = int(estimate_lag(x, [di]))
-            except ValueError:
-                out_[i] = None
-        lag_ok[i] = T.stem_lag_ok2(lags[i], rlags[i])        # the calibrated rule (phase_board_retrain_calibration)
+        try:
+            lags[i] = int(estimate_lag(st, [y]))              # the stem against its own render: the checked lag
+        except ValueError:
+            lags[i] = None
+        g, x = di_lags(st, di, RM, estimate_lag)              # beside: the stem's DI lags (diagnostics)
+        dl[i] = {"gcc_phat": g, "xcorr": x}
+        lag_ok[i] = T.stem_lag_ok2(lags[i])                   # the calibrated rule (review A, A1)
     eq = {}
     for i in seeded_pick(sorted(build), T.P4["rebuilds"], "p4-rebuild"):
         p = byid[i]
@@ -1258,7 +1278,7 @@ def verify_stems(root, args):
         got = product_check(mid, build[i]["device"], pth["checks"] / i).astype(np.float64)
         old = np.load(pth["stems"] / f"{i}.npy").astype(np.float64)
         prod[i] = T.db_diff(float(np.sqrt(np.mean(old ** 2))), float(np.sqrt(np.mean((got - old) ** 2))))
-    merge_calibration(root, "P4", {"lags": lags, "render_lags": rlags, "lag_ok_share": (sum(lag_ok.values()) / len(lag_ok)) if lag_ok
+    merge_calibration(root, "P4", {"stem_vs_render": lags, "stem_di_lags": dl, "lag_ok_share": (sum(lag_ok.values()) / len(lag_ok)) if lag_ok
                                    else None, "rebuild_equal": eq, "product_db": prod,
                                    "devices": {d: sum(r["device"] == d for r in build.values()) for d in ("mps", "cpu")}})
     probs = p4_problems(plan, rendered, build, lag_ok, eq, prod, smoke)
@@ -1275,8 +1295,8 @@ def verify_stems(root, args):
                        "player": wins[byid[i]["window"]]["player"], "cls": byid[i]["label"]["cls"],
                        "amp": byid[i]["label"]["amp"], "device": build[i]["device"],
                        "stem_sha256": build[i]["stem_sha256"],
-                       "window_sha256": wrows[byid[i]["window"]]["sha256"], "lag": lags[i],
-                       "render_lag": rlags[i]}
+                       "window_sha256": wrows[byid[i]["window"]]["sha256"], "stem_vs_render": lags[i],
+                       "di_lags": dl[i]}
                       for i in keep],
             "counts": {g: sum(byid[i]["group"] == g for i in keep) for g in T.GOAT_GROUPS},
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
