@@ -443,8 +443,10 @@ def backing_sections(group, sessions, scan_rows, non_musical, k3_bands):
             dur = min(sf.info(str(sd / f)).duration for f in stems)
             secs = []
             s = 0.0
+            sk = session_key(src, k)
             while s + SEC_S <= dur:
-                act = section_activity([S0.load_track(sd / f, s, SR)[0].mean(1) for f in stems])
+                arr, _ = bank_section({"sid": h12(f"{sk}@{s:.1f}"), "dir": str(sd), "stems": stems, "start_s": s})
+                act = bank_activity(arr)                  # the bank's own panned mix (the orchestrator's call)
                 if min(act["A"], act["B"]) >= BANK_ACTIVE:
                     secs.append(s)
                 s += SECTION_HOP_S
@@ -510,6 +512,8 @@ def cmd_pool(args):
     for g in T.GOAT_GROUPS:
         backs[g], back_left[g] = backing_sections(g, None, scan, V.NON_MUSICAL, k3)
     wins = window_list(groups, smoke=args.smoke)
+    measure_windows(root, wins)                                 # the level screen at the pool step
+    wins, level_dropped = level_drops(wins, rows_of(root, "windows"))
     doc = {"schema": T.SCHEMAS["pool"], "seed": T.PAIR_SEED, "smoke": args.smoke,
            "counts": {"windows": {g: sum(w["group"] == g for w in wins) for g in T.GOAT_GROUPS},
                       "windows_uncapped": {g: sum(len(r["starts"]) for r in groups[g].values()) for g in groups},
@@ -518,7 +522,9 @@ def cmd_pool(args):
                                     for c in B.CLASSES for amp in B.AMPS},
                       "backing_sessions": {g: len(backs[g]) for g in backs},
                       "backing_sections": {g: sum(len(v["sections"]) for v in backs[g].values()) for g in backs}},
-           "left_out": {"goat": goat_left, "cc": cc_left, "labels": lab_left, "backings": back_left},
+           "left_out": {"goat": goat_left, "cc": cc_left, "labels": lab_left, "backings": back_left,
+                        "window_level": {g: sum(d["group"] == g for d in level_dropped) for g in T.GOAT_GROUPS}},
+           "dropped_windows": level_dropped,
            "exclusions": {k: sorted(v) for k, v in excl.items()}, "k3_bands": sorted(k3),
            "windows": wins, "labels": labs, "backings": backs, "inventory_c3r_sha256": info["c3r_sha256"],
            "measures_sha256": B.file_sha(pth["measures"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -718,8 +724,31 @@ def cmd_windows(args):
     refuse_if_stopped(root)
     pth = paths(root)
     plan = load(pth["plan"])
+    measure_windows(root, plan["windows"])
+    rows = rows_of(root, "windows")
+    write_atomic(pth["windows_rec"], dumps({"schema": T.SCHEMAS["windows"], "rows": rows,
+                                            "time": time.strftime("%Y-%m-%d %H:%M:%S")}))
+    print(f"WINDOWS DONE: {len(rows)} of {len(plan['windows'])}", flush=True)
+
+
+def measure_windows(root, wins):
+    """Each window's DI section cut and levelled (song_bank.measure, the board's DI form) -> windows/<id> arrays and
+    rows (resumable: a window with a row is done). The pool step runs it on its windows so the level misses leave the
+    pool before the plan (the orchestrator's call, 2026-12-02); `windows` then finds every row done."""
+    import io
+    import zipfile
+
+    import numpy as np
+    import soundfile as sf
+
+    from learn import pipeline_fix as P
+    from learn import pretrain_set as PS
+    from learn import song_aug as SA
+    from learn import song_bank as SB
+
+    pth = paths(root)
     done = rows_of(root, "windows")
-    todo = [w for w in plan["windows"] if w["id"] not in done]
+    todo = [w for w in wins if w["id"] not in done]
     zf = zipfile.ZipFile(P.GOAT_ZIP) if any(w["kind"] == "goat" for w in todo) else None
     meta = {m["item"]: m for m in P.goat_items_from(zf)} if zf else {}
     cache = {}
@@ -745,10 +774,33 @@ def cmd_windows(args):
         append_row(root, "windows", {"id": w["id"], "lufs": lufs, "lufs_trimmed": float(SA.lufs(
             np.asarray(di32[TRIM:TRIM + N_SEC], np.float64))), "sha256": B.file_sha(pth["windows"] / f"{w['id']}.npy"),
             "problems": window_target_problems(di32, lufs)})
-    rows = rows_of(root, "windows")
-    write_atomic(pth["windows_rec"], dumps({"schema": T.SCHEMAS["windows"], "rows": rows,
-                                            "time": time.strftime("%Y-%m-%d %H:%M:%S")}))
-    print(f"WINDOWS DONE: {len(rows)} of {len(plan['windows'])}", flush=True)
+
+
+def level_drops(wins, rows):
+    """(Pure.) The pool's level screen (the orchestrator's call, 2026-12-02): a window whose measured section misses
+    P2's -22.9 LUFS +- 0.1 (`window_target_problems`, the rule as declared) leaves the pool and is counted; the likely
+    cause is song_bank.measure's +-15 dB clip (the measure-step clip fault). rows: {id: windows row}.
+    -> (kept windows, [{"id", "group", "lufs", "problems"}])."""
+    kept, dropped = [], []
+    for w in wins:
+        r = rows.get(w["id"])
+        if r is None:
+            raise SystemExit(f"window {w['id']} has no measured row: the pool's level screen is incomplete")
+        if r["problems"]:
+            dropped.append({"id": w["id"], "group": w["group"], "lufs": r["lufs"], "problems": r["problems"]})
+        else:
+            kept.append(w)
+    return kept, dropped
+
+
+def bank_activity(arr):
+    """A backing section's half activity on its mid, exactly as `bank` checks it (`ear_vreal.activity`)."""
+    import numpy as np
+
+    from learn import ear_vreal as E
+
+    a = np.asarray(arr, np.float64)
+    return E.activity((a[:, 0] + a[:, 1]) / 2)
 
 
 def bank_problems(arr, stems, act):
@@ -801,7 +853,7 @@ def cmd_bank(args):
         disk_guard(root, "bank")
         sec = plan["sections"][sid]
         arr, pans = bank_section(sec)
-        act = E.activity((arr[:, 0] + arr[:, 1]) / 2)
+        act = bank_activity(arr)
         save_array(pth["bank"] / f"{sid}.npy", arr.astype(np.float32))
         append_row(root, "bank", {"id": sid, "activity": act, "pans": pans,
                                   "sha256": B.file_sha(pth["bank"] / f"{sid}.npy"),

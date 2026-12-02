@@ -19013,7 +19013,7 @@
    },
    "phase_board_retrain_calibration": {
     "recorded": "2026-12-02, after the smoke run (12 pairs on real data, a scratch root, zero board renders); before any data-stage render",
-    "status": "decided at review A (2026-12-02, A1: modified from the implementer's proposal); A2 scoped by a delegated decision agent (a2_scope)",
+    "status": "decided at review A (2026-12-02, A1: modified from the implementer's proposal); A2 scoped by a delegated decision agent (a2_scope); P2's pool screens are the orchestrator's technical calls (p2_pool)",
     "key": "phase_board_retrain_calibration",
     "amends": "phase_board_retrain checks P3 and P4 (the lag rules only)",
     "rules": {
@@ -19083,7 +19083,12 @@
      },
      "times": "12 renders in 19 s on 3 shards; 12 stems in 33 s on the two workers together (8 MPS, 4 CPU)"
     },
-    "a2_scope": "review A's A2, scoped by a delegated decision agent (2026-12-02, handover p1-labels-decision.md; the user's standing instruction of 2026-11-23 on technical calls): a label of a BOARD_WHOLE band is refused whatever its set; a GOAT, BKS or panel label on a board DI file (the eligible pool or a drawn song's DI) is refused; a capture-set label on a board DI file is kept (its fit target is an amp capture, never a truth's tone). P1's minimum stays 150 labels; the count review A measured is 163"
+    "a2_scope": "review A's A2, scoped by a delegated decision agent (2026-12-02, handover p1-labels-decision.md; the user's standing instruction of 2026-11-23 on technical calls): a label of a BOARD_WHOLE band is refused whatever its set; a GOAT, BKS or panel label on a board DI file (the eligible pool or a drawn song's DI) is refused; a capture-set label on a board DI file is kept (its fit target is an amp capture, never a truth's tone). P1's minimum stays 150 labels; the count review A measured is 163",
+    "p2_pool": {
+     "by": "the orchestrator (technical, 2026-12-02), after the real pairs stage stopped at P2 (5 of 648 windows at -23.00 to -23.10 LUFS; 1 of 94 backing sections at 0.778 active on half A); P2's thresholds unchanged",
+     "windows": "the pool measures every capped window's section (song_bank.measure, the board's DI form) and drops a window that misses -22.9 LUFS +- 0.1, counted in pool.json; likely cause: song_bank.measure's +-15 dB clip (the measure-step clip fault), which the board's own DIs carry too",
+     "backings": "the pool's activity screen reads the bank's own panned mix (preset_ladder.assemble with the section's seeded pans), so the plan never draws a section that P2 would fail; a fix, before the plan's seal"
+    }
    },
    "phase_board_retrain_trainer_cpu": {
     "recorded": "2026-12-02, after the smoke run (zero renders, no training launched)",

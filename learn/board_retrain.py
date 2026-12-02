@@ -468,10 +468,22 @@ A2_SCOPE = ("review A's A2, scoped by a delegated decision agent (2026-12-02, ha
             "truth's tone). P1's minimum stays 150 labels; the count review A measured is 163")
 
 
+P2_POOL = {
+    "by": "the orchestrator (technical, 2026-12-02), after the real pairs stage stopped at P2 (5 of 648 windows at -23.00 "
+          "to -23.10 LUFS; 1 of 94 backing sections at 0.778 active on half A); P2's thresholds unchanged",
+    "windows": "the pool measures every capped window's section (song_bank.measure, the board's DI form) and drops a "
+               "window that misses -22.9 LUFS +- 0.1, counted in pool.json; likely cause: song_bank.measure's +-15 dB "
+               "clip (the measure-step clip fault), which the board's own DIs carry too",
+    "backings": "the pool's activity screen reads the bank's own panned mix (preset_ladder.assemble with the section's "
+                "seeded pans), so the plan never draws a section that P2 would fail; a fix, before the plan's seal",
+}
+
+
 def calibration_declaration():
     """`phase_board_retrain_calibration`'s code-built part (a test holds the ledger equal)."""
     return json.loads(json.dumps({"key": KEY_CALIBRATION, "amends": KEY + " checks P3 and P4 (the lag rules only)",
-                                  "rules": CALIBRATED, "smoke": SMOKE, "a2_scope": A2_SCOPE}))
+                                  "rules": CALIBRATED, "smoke": SMOKE, "a2_scope": A2_SCOPE,
+                                  "p2_pool": P2_POOL}))
 
 
 # --- the trainer on the CPU (ledger phase_board_retrain_trainer_cpu; decided by the orchestrator, 2026-12-02) ----------

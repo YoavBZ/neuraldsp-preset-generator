@@ -549,3 +549,49 @@ def test_a_stem_with_no_build_row_is_built_again(tmp_path, monkeypatch):
     assert built == ["made-up-2", "made-up-3"] and k == 2
     src = pathlib.Path(P.__file__).read_text()
     assert 'lambda i: i in done, pth["claims"]' in src and 'f"{i}.npy").exists(), pth["claims"]' not in src
+
+
+def test_the_pools_level_screen_drops_and_counts_the_misses():
+    wins = [{"id": f"made-up-{i}", "group": "one" if i < 3 else "two"} for i in range(5)]
+    rows = {f"made-up-{i}": {"lufs": -22.9, "problems": []} for i in range(5)}
+    rows["made-up-1"] = {"lufs": -23.1, "problems": ["-23.1 LUFS, not -22.9 +- 0.1"]}
+    rows["made-up-4"] = {"lufs": -23.01, "problems": ["-23.01 LUFS, not -22.9 +- 0.1"]}
+    kept, dropped = P.level_drops(wins, rows)
+    assert [w["id"] for w in kept] == ["made-up-0", "made-up-2", "made-up-3"]
+    assert [(d["id"], d["group"]) for d in dropped] == [("made-up-1", "one"), ("made-up-4", "two")]
+    with pytest.raises(SystemExit, match="no measured row"):
+        P.level_drops(wins + [{"id": "made-up-x", "group": "one"}], rows)
+    np = pytest.importorskip("numpy")
+    assert P.window_target_problems(np.zeros(P.N_DI, np.float32), -23.0) == []            # the rule: within 0.1
+    assert P.window_target_problems(np.zeros(P.N_DI, np.float32), -23.001)                 # misses by 0.001
+
+
+def test_the_pools_backing_screen_reads_the_banks_own_panned_mix(monkeypatch):
+    np = pytest.importorskip("numpy")
+    import soundfile as sf_mod
+
+    calls = []
+
+    def fake_bank(sec):
+        calls.append(sec)
+        arr = np.zeros((P.N_SEC, 2))
+        if sec["start_s"] == 0.0:                        # active on both halves
+            arr[:] = 0.1
+        else:                                            # half A silent in the mix the bank builds
+            arr[P.N_SEC // 2:] = 0.1
+        return arr, {}
+
+    monkeypatch.setattr(P, "bank_section", fake_bank)
+
+    class Info:
+        duration = 25.0
+
+    monkeypatch.setattr(sf_mod, "info", lambda path: Info())
+    from learn import cc_pool as CP
+
+    key = next(k for k, v in CP.RELEASED.items() if v[1] == T.BACKING_BANDS["one"][0])
+    scan = {str(CP.REFS / CP.RELEASED[key][3]): {"stems": {"01_Kick.wav": {"pass": True, "class": "drums"}}}}
+    out, _ = P.backing_sections("one", None, scan, re.compile("click"), set())
+    sk = P.session_key(CP.RELEASED[key][0], key)
+    assert out[sk]["sections"] == [0.0] and [c["start_s"] for c in calls[:2]] == [0.0, 10.0]
+    assert calls[0]["sid"] == P.h12(f"{sk}@0.0")        # the same section id the plan and the bank use
