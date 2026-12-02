@@ -19385,6 +19385,72 @@
     "first_two_lag_stop": "not fired",
     "lag_estimates_samples": "-8 to +42 on the 29 searched songs, none flagged (+-96)",
     "made": "2026-12-02, before any board render of brd-rebuild-2: the search ran beside P6 (a CPU diagnostic) on the orchestrator's call, at most 3 render processes"
+   },
+   "phase_board_read_brdt-1": {
+    "sha256": "b1b79167b57fbe9b22aa91fac1eadb1a42f38726ccadcf66a68862825cd17c46",
+    "sealed": "2026-12-02, before publishing; zero renders (the page plays stored clips)",
+    "read": "brdt-1",
+    "names": [
+     "brd-rebuild-2",
+     "brd-rebuild",
+     "brd-model"
+    ],
+    "first": "brd-rebuild-2",
+    "second": "brd-model",
+    "build": "2112a35dd5f7",
+    "letters": 3,
+    "cards": 31,
+    "first_hearings": 29,
+    "first_hearings_split": {
+     "clean": 17,
+     "crunch": 12,
+     "board": 12,
+     "screen": 17,
+     "stemfit-no1": 15,
+     "stemfit-no24": 14
+    },
+    "repeats": [
+     {
+      "card": 18,
+      "of": 12,
+      "cls": "crunch"
+     },
+     {
+      "card": 20,
+      "of": 7,
+      "cls": "clean"
+     }
+    ],
+    "two_letter_cards": {
+     "count": 2,
+     "why": "brd-rebuild's own fallbacks on the screen root (its preset is brd-model's): brd-rebuild and brd-model share one letter; the deciding pair stays on two letters"
+    },
+    "fallbacks_off_the_page": [
+     "0dbfb3c087b9",
+     "38a3d1c749bd",
+     "4292aaf3e98d",
+     "7a42850427c8",
+     "81b3cc94b58f",
+     "c73ef48dde62"
+    ],
+    "balance": "every entry on each letter 4 / 4 / 4 (crunch) and 5 / 5 / 5 (clean) on the three-letter cards; the two two-letter cards 1 / 1",
+    "hold_sha256": "89aa8d6b0132af891247f9490c92e26cc66639ad5d7ea8e6df6e5a0412b0ac05",
+    "hold": {
+     "holds": false,
+     "half": "B",
+     "ln_rebuild2_over_model": {
+      "mean": -0.121,
+      "lo90": -0.301,
+      "hi90": 0.059,
+      "songs": 29
+     }
+    },
+    "entry_sha256": {
+     "board": "c3b74f31110294e7bc0e2e9e153e3b4ff858dcb3b9aa75ae17496a92c106ffcd",
+     "screen": "1de4a746a072bf6e43173c7e91dcbd1a345424617f127273cee6489abe9d4db4"
+    },
+    "seed": 20262102,
+    "re_hearing": "the user is told before the sitting that the songs were heard before (brdr-1, brdr-2) and two of the three clips are the same as there (R8 d)"
    }
   }
  ],
