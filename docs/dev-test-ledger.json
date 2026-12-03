@@ -19902,6 +19902,32 @@
      "truth_controls_failed": 0,
      "separations": 12
     }
+   },
+   "phase_board_rebuild_page3_preview": {
+    "sealed": "2026-12-03, before the plan: page 3's zero-render preview (both C' folds rebuilt for every song, D0's leak rule made general, the fold rule with amendment 1, the board's carrier rule on the chosen fold): the gate folds, rebuild-di and carriers must reproduce",
+    "sha256": "033a13a76df9504c019db39639c6ffa56801664b2943d4ccbd63e0ca68d8edc6",
+    "preview_record_sha256": "0abaf94c9c7334e62e62b0def2ed7ebb6ef3c97b86c0b536056b0d53e458b2c9",
+    "models_sha256": "8269c3863fc924762c7aeb898acf91654ff7c9f2bea0655c40c2f839a4bc7071",
+    "k3_sha256": "0a434685b8272a0606c65e79e4618e8a9df917b0c961aac182e8ccc1409bda99",
+    "code": "2c84d2e18d20153925122aeeb05ba67d17cd92b6",
+    "torch": "2.14.0",
+    "counts": {
+     "songs": 12,
+     "preferred": {
+      "fold_0": 7,
+      "fold_2": 5
+     },
+     "chosen": {
+      "fold_0": 5,
+      "fold_2": 7
+     },
+     "flagged_amendment_1": 2,
+     "flagged_why": "fold 0's carrier under 0.8 active on one half, fold 2's passes: moved to fold 2, read beside, never deciding (the amendment)",
+     "fallbacks": 1,
+     "fallback_why": "placement outside +-2 ms (-3 ms) on fold 2, the preferred fold: brd-model's preset, one letter, out of the read",
+     "leak_flagged": 0,
+     "deciding_songs_expected": 9
+    }
    }
   }
  ],
