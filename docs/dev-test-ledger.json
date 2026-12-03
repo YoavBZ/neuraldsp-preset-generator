@@ -19850,6 +19850,41 @@
      "model": "do_model checks the frozen code (ctx.code_check) before the product path, so brd-model's presets are made at the commit models.json records",
      "hold": "a hold (by the score) spares the sitting only with the user's word: a hold is taken to the user, it is not a result"
     }
+   },
+   "phase_board_rebuild_page3_draw": {
+    "sealed": "2026-12-03, before any build render: page 3's draw.json; zero renders",
+    "draw_sha256": "94fb500648f8d88df75e7393750e330e8cd0cd0878cf5f98d2458336ac3b8cb0",
+    "code": "2c84d2e18d20153925122aeeb05ba67d17cd92b6",
+    "counts": {
+     "songs": 12,
+     "class": "clean",
+     "session_counts": [
+      7,
+      5
+     ],
+     "shared_sections": 2,
+     "amps": {
+      "clean|ac20": 4,
+      "clean|pr12": 4,
+      "clean|sw50r": 4
+     },
+     "screen_label_overlap": 9,
+     "attempts": 1,
+     "pool": {
+      "eligible": 77,
+      "page3_pool": 12,
+      "di_files": 12,
+      "units_per_file": [
+       1
+      ]
+     },
+     "screen_overlap": {
+      "di_files": 0,
+      "units": 0
+     },
+     "drawn_on_sealed_lists": 0
+    },
+    "confound_3": "9 of the 12 true presets are also a screen song's (by unit and amp), as the review counted"
    }
   }
  ],
