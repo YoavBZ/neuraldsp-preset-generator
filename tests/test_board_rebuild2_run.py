@@ -308,7 +308,7 @@ def test_the_plan_refuses_without_brdr1s_outcome_or_on_a_changed_start(world):
 def test_the_screen_draw_must_be_the_sealed_one(world):
     ctx = world.ctx()
     world.ledger[R2.KEY_SCREEN_DRAW] = {"draw_sha256": "e" * 64}
-    with pytest.raises(SystemExit, match="the screen's draw"):
+    with pytest.raises(SystemExit, match="the page's draw"):
         P2.do_folds(ctx)
 
 

@@ -604,11 +604,17 @@ def floor_refusal(cards, drawn, subs):
 
 def page_order(cards, sitting, seed=PAGE_SEED, gap=GAP):
     """Every card once and two repeats, one clean and one crunch, each at least `gap` items after its first hearing,
-    the order and each card's letters seeded; in a repeat every preset group sits on another letter (pure).
-    cards: [{key, cls, groups, ...}] -> [{**card, id, n, letters: {letter: group}, repeat_of}]."""
+    the order and each card's letters seeded; in a repeat every preset group sits on another letter (pure). A page of
+    one class (brdr-3, all clean) takes its two repeats as two different songs of that class; with both classes present
+    the seeded draws are unchanged. cards: [{key, cls, groups, ...}] -> [{**card, id, n, letters: {letter: group},
+    repeat_of}]."""
     rng = random.Random(seed + sitting)
     by = {c["key"]: c for c in cards}
-    twice = [rng.choice(sorted(k for k, c in by.items() if c["cls"] == cl)) for cl in CLASSES]
+    present = [cl for cl in CLASSES if any(c["cls"] == cl for c in by.values())]
+    if len(present) == len(CLASSES):
+        twice = [rng.choice(sorted(k for k, c in by.items() if c["cls"] == cl)) for cl in CLASSES]
+    else:
+        twice = rng.sample(sorted(by), min(len(CLASSES), len(by)))
     seq = sorted(by) + twice
     for _ in range(10000):
         rng.shuffle(seq)

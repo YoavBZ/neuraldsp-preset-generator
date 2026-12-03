@@ -52,7 +52,9 @@ def test_no_name_clashes_with_earlier_tables_keys_or_taken_names():
              "board_retrain_read", "stem-pairs"}
     assert not names & set(T.TAKEN_NAMES)
     e = _ledger_entry()
-    others = json.dumps({k: v for k, v in e.items() if k not in T.RETRAIN_KEYS})
+    ks = list(e)
+    first = min(ks.index(k) for k in T.RETRAIN_KEYS if k in e)            # the phases declared before ours (later ones,
+    others = json.dumps({k: e[k] for k in ks[:first] if k not in T.RETRAIN_KEYS})   # brdr-3's, may name brdt-1)
     for w in ("brdt-1", "stemfit", "BRDT-", "brd-rebuild-2"):   # no earlier ledger phase uses our names
         assert w not in others, w
 

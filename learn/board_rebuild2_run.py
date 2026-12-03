@@ -53,52 +53,52 @@ save_once, read_json = R.save_once, R.read_json
 
 # --- paths -----------------------------------------------------------------------------------------------------------------
 
-def wroot(data=None):
-    return R2.work_root(data)
+def wroot(data=None, pg=None):
+    return (pg or PAGE2).work_root(data)
 
 
-def folds_path(data=None):
-    return wroot(data) / "folds.json"
+def folds_path(data=None, pg=None):
+    return wroot(data, pg) / "folds.json"
 
 
-def rebuild_json(data=None):
-    return wroot(data) / "rebuild.json"
+def rebuild_json(data=None, pg=None):
+    return wroot(data, pg) / "rebuild.json"
 
 
-def di_path(t, data=None):
-    return wroot(data) / "di" / f"{t}.npy"
+def di_path(t, data=None, pg=None):
+    return wroot(data, pg) / "di" / f"{t}.npy"
 
 
-def carriers_json(data=None):
-    return wroot(data) / "carriers.json"
+def carriers_json(data=None, pg=None):
+    return wroot(data, pg) / "carriers.json"
 
 
-def carrier_path(t, data=None):
-    return wroot(data) / "carriers" / f"{t}.npy"
+def carrier_path(t, data=None, pg=None):
+    return wroot(data, pg) / "carriers" / f"{t}.npy"
 
 
-def plan_path(data=None):
-    return wroot(data) / "plan.json"
+def plan_path(data=None, pg=None):
+    return wroot(data, pg) / "plan.json"
 
 
-def start_path(t, data=None):
-    return wroot(data) / "runs" / t / "start.json"
+def start_path(t, data=None, pg=None):
+    return wroot(data, pg) / "runs" / t / "start.json"
 
 
-def search_path(t, data=None):
-    return wroot(data) / "runs" / t / "search.json"
+def search_path(t, data=None, pg=None):
+    return wroot(data, pg) / "runs" / t / "search.json"
 
 
-def rerun_path(t, data=None):
-    return wroot(data) / "runs" / t / "search-rerun.json"
+def rerun_path(t, data=None, pg=None):
+    return wroot(data, pg) / "runs" / t / "search-rerun.json"
 
 
-def answers_path(data=None):
-    return wroot(data) / "answers.json"
+def answers_path(data=None, pg=None):
+    return wroot(data, pg) / "answers.json"
 
 
-def stop_path(data=None):
-    return wroot(data) / "stop.json"
+def stop_path(data=None, pg=None):
+    return wroot(data, pg) / "stop.json"
 
 
 def window_path(t, sroot):
@@ -109,18 +109,26 @@ def preset_path(t, sroot):
     return pathlib.Path(sroot) / "screen" / t / "model" / "preset.json"
 
 
-def hold_path(broot):
-    return B.read_dir(R2.READ2, broot) / "hold.json"
+def hold_path(broot, pg=None):
+    return B.read_dir((pg or PAGE2).READ, broot) / "hold.json"
 
 
 # --- the context --------------------------------------------------------------------------------------------------------------
 
 class Ctx(R.Ctx):
-    """brd-rebuild's run context plus the screen root (`sroot`)."""
+    """brd-rebuild's run context plus the page (`pg`, a page adapter: page 2's `Page2` by default) and its songs' root
+    (`sroot`)."""
 
-    def __init__(self, *a, **k):
+    def __init__(self, *a, pg=None, **k):
         super().__init__(*a, **k)
-        self.sroot = R2.screen_root(self.data)
+        self.pg = pg or PAGE2
+        self.sroot = self.pg.screen_root(self.data)
+
+
+def _pg(ctx):
+    """The context's page adapter: `ctx.pg` where it has one (this module's Ctx), else page 2's (a context of another
+    module calling these helpers, as board_retrain_run's)."""
+    return getattr(ctx, "pg", None) or PAGE2
 
 
 def _ctx(args):
@@ -129,37 +137,43 @@ def _ctx(args):
 
 # --- the stop ---------------------------------------------------------------------------------------------------------------
 
-def require_no_stop(data=None):
-    s = read_json(stop_path(data))
+def require_no_stop(ctx):
+    p = stop_path(ctx.data, _pg(ctx))
+    s = read_json(p)
     if s is not None:
-        raise SystemExit(f"{s.get('code')} (page 2) at {s.get('step')}: {s.get('reason')}; seal it under {R2.KEY2_STOP} "
-                         f"(sha256 {B.file_sha(stop_path(data))}). {s.get('next')}")
+        raise SystemExit(f"{s.get('code')} ({_pg(ctx).READ}) at {s.get('step')}: {s.get('reason')}; seal it under "
+                         f"{_pg(ctx).KEY_STOP} (sha256 {B.file_sha(p)}). {s.get('next')}")
 
 
 def write_stop(ctx, reason, numbers, step):
-    rec = {**R2.stop_record2(reason, numbers, step), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-    save_once(stop_path(ctx.data), rec)
-    raise SystemExit(f"{RB.STOP_CODE} (page 2): {reason} ({step}); for the ledger's {R2.KEY2_STOP}: "
-                     f"{json.dumps({'code': RB.STOP_CODE, 'reason': reason, 'sha256': B.file_sha(stop_path(ctx.data))})}")
+    rec = {**_pg(ctx).stop_record(reason, numbers, step), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(stop_path(ctx.data, _pg(ctx)), rec)
+    raise SystemExit(f"{RB.STOP_CODE} ({_pg(ctx).READ}): {reason} ({step}); for the ledger's {_pg(ctx).KEY_STOP}: "
+                     f"{json.dumps({'code': RB.STOP_CODE, 'reason': reason, 'sha256': B.file_sha(stop_path(ctx.data, _pg(ctx)))})}")
 
 
 # --- the songs and their sources -----------------------------------------------------------------------------------------------
 
 def screen_draw(ctx):
-    """The screen's draw.json, refused unless its sha256 is phase_board_search_screen_draw's draw_sha256 on origin/board.
-    -> {tag: draw row}, in tag order."""
+    """The page's draw.json (the screen's for page 2), refused unless its sha256 is the page's draw seal's draw_sha256
+    on origin/board. -> {tag: draw row}, in tag order."""
     p = pathlib.Path(ctx.sroot) / "draw.json"
-    why = B.seal_refusal(ctx.ledger(), R2.KEY_SCREEN_DRAW, B.file_sha(p), "draw_sha256")
+    why = B.seal_refusal(ctx.ledger(), _pg(ctx).KEY_DRAW, B.file_sha(p), "draw_sha256")
     if why:
-        raise SystemExit(f"the screen's draw: {why}")
+        raise SystemExit(f"the page's draw: {why}")
     return {s["tag"]: s for s in sorted(json.loads(p.read_text())["songs"], key=lambda s: s["tag"])}
 
 
 def start_presets(ctx, tags):
-    """brd-model's preset for each screen song: model/preset.json, equal to the start_preset of the song's transfer
+    """brd-model's preset for each song: the page's (`_pg(ctx).start_presets`)."""
+    return _pg(ctx).start_presets(ctx, tags)
+
+
+def transfer_start_presets(ctx, tags):
+    """Page 2: brd-model's preset for each screen song: model/preset.json, equal to the start_preset of the song's transfer
     record, whose sha256 transfer/records.json names, itself sealed as phase_board_search_transfer. -> {tag: preset}."""
     rp = pathlib.Path(ctx.sroot) / "transfer" / "records.json"
-    why = B.seal_refusal(ctx.ledger(), R2.KEY_TRANSFER, B.file_sha(rp), "sha256")
+    why = B.seal_refusal(ctx.ledger(), R2.KEY_TRANSFER, B.file_sha(rp), "sha256")   # page 2's own source
     if why:
         raise SystemExit(f"the transfer records: {why}")
     recs = json.loads(rp.read_text())["songs"]
@@ -188,6 +202,7 @@ def stem_of(t, ctx):
 
 
 def d0_screen_file(ctx, record, t, fold):
+    """Page 2: D0's saved rebuild of a screen song and fold, checked against D0's record."""
     import numpy as np
 
     p = R.d0_dir(ctx.data) / "screen" / t / RB.D0_FILES[fold]
@@ -212,14 +227,14 @@ def spare_songs(board):
 def do_folds(ctx):
     """folds.json for the 20 screen songs (zero renders), once: brd-rebuild's fold rule on D0's leak table and saved
     rebuilds; refused (a stop) unless the counts are the declared ones."""
-    require_no_stop(ctx.data)
+    require_no_stop(ctx)
     ctx.code_check()
-    out = folds_path(ctx.data)
+    out = folds_path(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: the folds are written once")
     draw = screen_draw(ctx)
-    leak = {r["tag"]: r for r in R.d0_checked(ctx, "leak.json") if r.get("which") == "screen"}
-    rec = {s["tag"]: s for s in R.d0_checked(ctx, "record.json")["songs"] if s.get("which") == "screen"}
+    leak = _pg(ctx).leak_rows(ctx)
+    rec = _pg(ctx).d0_record(ctx)
     songs = {}
     for t in draw:
         if t not in leak or t not in rec:
@@ -231,34 +246,35 @@ def do_folds(ctx):
             if wsha != rec[t].get("stem_npz_sha256"):
                 raise SystemExit(f"{t}: the window is not the one D0 rebuilt")
             for f in (0, 2):
-                _, chk = ctx.carrier_checks(R.silence_plus(d0_screen_file(ctx, rec, t, f)), R.silence_plus(stem))
+                _, chk = ctx.carrier_checks(R.silence_plus(_pg(ctx).d0_file(ctx, rec, t, f)), R.silence_plus(stem))
                 checks[str(f)] = {k: chk.get(k) for k in ("why", "activity", "placement_ms")}
             f0, f2 = checks["0"]["why"], checks["2"]["why"]
         r = RB.fold_choice(clean, clean_di, f0, f2)
         if checks:
             r["d0_checks"] = checks
         songs[t] = r
-    doc = {"schema": R2.SCHEMAS2["folds"], "rule": RB.FOLD_RULE, "leak_sha256": RB.D0_HASHES["leak.json"],
-           "d0_record_sha256": RB.D0_HASHES["record.json"], "songs": songs}
+    doc = {"schema": _pg(ctx).SCHEMAS["folds"], "rule": RB.FOLD_RULE, "sources": _pg(ctx).fold_sources(ctx),
+           "songs": songs}
     doc["counts"] = RB.fold_counts(doc)
     why = RB.folds_refusal(doc, list(draw))
     if why:
         raise SystemExit(why)
-    if doc["counts"] != R2.FOLD_COUNTS2:
-        write_stop(ctx, R2.STOP_REASONS2[0], {"folds": f"counts {doc['counts']}; declared {R2.FOLD_COUNTS2}"}, "folds")
+    if doc["counts"] != _pg(ctx).fold_counts(ctx):
+        write_stop(ctx, _pg(ctx).STOP_REASONS[0], {"folds": f"counts {doc['counts']}; declared "
+                                                         f"{_pg(ctx).fold_counts(ctx)}"}, "folds")
     doc["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_once(out, doc)
     return doc, B.file_sha(out)
 
 
 def folds_checked(ctx, tags):
-    doc = read_json(folds_path(ctx.data))
+    doc = read_json(folds_path(ctx.data, _pg(ctx)))
     if doc is None:
-        raise SystemExit(f"{folds_path(ctx.data)}: no folds (`folds` first)")
+        raise SystemExit(f"{folds_path(ctx.data, _pg(ctx))}: no folds (`folds` first)")
     why = RB.folds_refusal(doc, tags)
     if why:
         raise SystemExit(why)
-    return doc, B.file_sha(folds_path(ctx.data))
+    return doc, B.file_sha(folds_path(ctx.data, _pg(ctx)))
 
 
 def do_rebuild_di(ctx):
@@ -268,40 +284,40 @@ def do_rebuild_di(ctx):
 
     from learn import scratch_search as SS
 
-    require_no_stop(ctx.data)
+    require_no_stop(ctx)
     ctx.code_check()
-    out = rebuild_json(ctx.data)
+    out = rebuild_json(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: the rebuilds are written once")
     draw = screen_draw(ctx)
     folds, fsha = folds_checked(ctx, list(draw))
-    rec = {s["tag"]: s for s in R.d0_checked(ctx, "record.json")["songs"] if s.get("which") == "screen"}
-    if any(di_path(t, ctx.data).exists() for t in draw):
+    rec = _pg(ctx).d0_record(ctx)
+    if any(di_path(t, ctx.data, _pg(ctx)).exists() for t in draw):
         raise SystemExit("a rebuilt DI exists already: they are written once")
     for f in sorted({folds["songs"][t]["fold"] for t in draw}):
         R.net_checked(f, ctx.data)
     R.average_checked(ctx.data)
-    d0s = {t: d0_screen_file(ctx, rec, t, folds["songs"][t]["fold"]) for t in draw}
+    d0s = {t: _pg(ctx).d0_file(ctx, rec, t, folds["songs"][t]["fold"]) for t in draw}
     songs = {}
     for t in draw:
         ctx.disk_guard()
         f = folds["songs"][t]["fold"]
         stem, wsha = stem_of(t, ctx)
         if wsha != rec[t].get("stem_npz_sha256"):
-            raise SystemExit(f"{t}: the window is not the one D0 rebuilt")
+            raise SystemExit(f"{t}: the window is not the one the preview rebuilt")
         t0 = time.time()
         x = np.asarray(ctx.recipe(f, stem), np.float64)
         secs = time.time() - t0
         if len(x) != len(stem) or not np.isfinite(x).all():
             raise SystemExit(f"{t}: the rebuild is not finite or not the stem's length")
-        p = di_path(t, ctx.data)
+        p = di_path(t, ctx.data, _pg(ctx))
         p.parent.mkdir(parents=True, exist_ok=True)
         np.save(p, x)
         songs[t] = {"fold": f, "net_sha256": RB.NETS[f], "window_sha256": wsha, "stem_sha256": SS.npy_sha(stem),
                     "di_sha256": B.file_sha(p), "samples": int(len(x)), "seconds": round(secs, 3),
                     "max_abs_diff_d0": float(np.max(np.abs(x - np.asarray(d0s[t], np.float64))))}
         ctx.log(f"{t}: fold {f}; {secs:.3f} s; largest difference from D0's file {songs[t]['max_abs_diff_d0']:.3g}")
-    doc = {"schema": R2.SCHEMAS2["rebuild"], "commit": ctx.commit(), "folds_sha256": fsha, "recipe": RB.RECIPE_RULE,
+    doc = {"schema": _pg(ctx).SCHEMAS["rebuild"], "commit": ctx.commit(), "folds_sha256": fsha, "recipe": RB.RECIPE_RULE,
            "nets": {str(k): v for k, v in RB.NETS.items()}, "average_sha256": RB.AVERAGE_SHA,
            "versions": getattr(ctx._recipe, "versions", None), "songs": songs,
            "max_abs_diff_d0": max(s["max_abs_diff_d0"] for s in songs.values()),
@@ -317,46 +333,46 @@ def do_carriers(ctx, offsets=True):
 
     from learn import scratch_search as SS
 
-    require_no_stop(ctx.data)
+    require_no_stop(ctx)
     ctx.code_check()
-    out = carriers_json(ctx.data)
+    out = carriers_json(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: the carriers are written once")
     draw = screen_draw(ctx)
     folds, fsha = folds_checked(ctx, list(draw))
-    rb = read_json(rebuild_json(ctx.data))
+    rb = read_json(rebuild_json(ctx.data, _pg(ctx)))
     if rb is None or rb.get("folds_sha256") != fsha or sorted(rb["songs"]) != sorted(draw):
         raise SystemExit("rebuild.json is missing, or not made from these folds and songs (`rebuild-di` first)")
     cars, rows = {}, {}
     for t in draw:
         r = rb["songs"][t]
-        if B.file_sha(di_path(t, ctx.data)) != r["di_sha256"]:
+        if B.file_sha(di_path(t, ctx.data, _pg(ctx))) != r["di_sha256"]:
             raise SystemExit(f"{t}: the rebuilt DI is not the one rebuild.json names")
         stem, wsha = stem_of(t, ctx)
         if wsha != r["window_sha256"]:
             raise SystemExit(f"{t}: the window is not the one rebuilt")
-        car, chk = ctx.carrier_checks(R.silence_plus(np.load(di_path(t, ctx.data))), R.silence_plus(stem))
+        car, chk = ctx.carrier_checks(R.silence_plus(np.load(di_path(t, ctx.data, _pg(ctx)))), R.silence_plus(stem))
         cars[t] = car
         rows[t] = {"fold": r["fold"], "flag": folds["songs"][t]["flag"], "cls": draw[t]["cls"],
                    "check": {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")},
-                   "preview": R2.preview2_problems(t, chk),
+                   "preview": _pg(ctx).preview_problems(t, chk, _pg(ctx).preview(ctx)),
                    "carrier_sha256": None if car is None else SS.npy_sha(car),
                    "carrier_offset_db": R.balance_offset_db(car) if (offsets and car is not None) else None}
-    stop = R2.carrier_stop2({t: r["check"] for t, r in rows.items()})
+    stop = _pg(ctx).carrier_stop({t: r["check"] for t, r in rows.items()}, _pg(ctx).preview(ctx))
     if stop:
         write_stop(ctx, stop["reason"], {**stop["numbers"], "checks": {t: r["check"] for t, r in rows.items()}},
                    "carriers")
     for t, car in cars.items():
         if car is not None:
-            p = carrier_path(t, ctx.data)
+            p = carrier_path(t, ctx.data, _pg(ctx))
             if p.exists():
                 raise SystemExit(f"{p} exists: never overwritten")
             p.parent.mkdir(parents=True, exist_ok=True)
             np.save(p, np.asarray(car, np.float32))
             if SS.npy_sha(np.load(p)) != rows[t]["carrier_sha256"]:
                 raise SystemExit(f"{t}: the stored carrier is not the checked one")
-    doc = {"schema": R2.SCHEMAS2["carriers"], "commit": ctx.commit(), "folds_sha256": fsha,
-           "rebuild_sha256": B.file_sha(rebuild_json(ctx.data)), "songs": rows,
+    doc = {"schema": _pg(ctx).SCHEMAS["carriers"], "commit": ctx.commit(), "folds_sha256": fsha,
+           "rebuild_sha256": B.file_sha(rebuild_json(ctx.data, _pg(ctx))), "songs": rows,
            "fallbacks": sorted(t for t, c in cars.items() if c is None), "stop": None,
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
@@ -365,29 +381,27 @@ def do_carriers(ctx, offsets=True):
 
 # --- the plan -------------------------------------------------------------------------------------------------------------------
 
-def declaration_refusal(led):
-    """(Pure.) Why page 2 may not be planned, or None: origin/board's phase_board_rebuild_page2 is the code's
-    declaration, and brdr-1's outcome is sealed as BRDR-unknown."""
-    d = (led or {}).get(R2.KEY2)
+def declaration_refusal(led, pg=None):
+    """(Pure.) Why the page may not be planned, or None: origin/board holds the page's declaration equal to the code's,
+    and the earlier read's sealed outcome the page follows (`pg.prior_refusal`)."""
+    pg = pg or PAGE2
+    d = (led or {}).get(pg.KEY)
     if not isinstance(d, dict):
-        return f"{B.BOARD_REF} has no {R2.KEY2}: the declaration first"
-    diff = sorted(k for k, v in R2.declaration2().items() if d.get(k) != v)
+        return f"{B.BOARD_REF} has no {pg.KEY}: the declaration first"
+    diff = sorted(k for k, v in pg.declaration().items() if d.get(k) != v)
     if diff:
-        return f"{R2.KEY2} on {B.BOARD_REF} is not the code's declaration ({diff})"
-    o = (led or {}).get(RB.KEY_READ_OUT) or {}
-    if o.get("code") != "BRDR-unknown":
-        return f"page 2 follows brdr-1's sealed BRDR-unknown; {RB.KEY_READ_OUT} holds {o.get('code')!r}"
-    return None
+        return f"{pg.KEY} on {B.BOARD_REF} is not the code's declaration ({diff})"
+    return pg.prior_refusal(led)
 
 
 def product_refusal(ctx):
-    """Why brd-model's screen presets may not stand for brd-model, or None: product_path.py and model_preset.py
-    unchanged between d0f6f87b (0.7.130) and the screen's transfer commit (git diff)."""
+    """Why the page's brd-model presets may not stand for brd-model, or None: product_path.py and model_preset.py
+    unchanged between d0f6f87b (0.7.130) and the commit the presets were made at (git diff)."""
     if not ctx.guard:
         return None
-    r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, R2.SCREEN_MODEL_COMMIT, "--", *R2.PRODUCT_FILES)
-    return None if r.returncode == 0 else (f"{R2.PRODUCT_FILES} differ between {R2.PRODUCT_COMMIT[:12]} and "
-                                           f"{R2.SCREEN_MODEL_COMMIT[:12]}")
+    mc = _pg(ctx).model_commit(ctx)
+    r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, mc, "--", *R2.PRODUCT_FILES)
+    return None if r.returncode == 0 else f"{R2.PRODUCT_FILES} differ between {R2.PRODUCT_COMMIT[:12]} and {mc[:12]}"
 
 
 def do_plan(ctx):
@@ -396,11 +410,11 @@ def do_plan(ctx):
 
     from learn import scratch_search as SS
 
-    require_no_stop(ctx.data)
-    out = plan_path(ctx.data)
+    require_no_stop(ctx)
+    out = plan_path(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: the run plan is written once")
-    why = declaration_refusal(ctx.ledger()) or product_refusal(ctx)
+    why = declaration_refusal(ctx.ledger(), _pg(ctx)) or product_refusal(ctx)
     if why:
         raise SystemExit(why)
     ctx.code_check()
@@ -410,18 +424,17 @@ def do_plan(ctx):
     draw = screen_draw(ctx)
     tags = list(draw)
     folds, fsha = folds_checked(ctx, tags)
-    rb, cj = read_json(rebuild_json(ctx.data)), read_json(carriers_json(ctx.data))
+    rb, cj = read_json(rebuild_json(ctx.data, _pg(ctx))), read_json(carriers_json(ctx.data, _pg(ctx)))
     if rb is None or cj is None:
         raise SystemExit("rebuild.json or carriers.json is missing (`rebuild-di`, then `carriers`)")
-    rsha, csha = B.file_sha(rebuild_json(ctx.data)), B.file_sha(carriers_json(ctx.data))
+    rsha, csha = B.file_sha(rebuild_json(ctx.data, _pg(ctx))), B.file_sha(carriers_json(ctx.data, _pg(ctx)))
     if rb.get("folds_sha256") != fsha or cj.get("folds_sha256") != fsha or cj.get("rebuild_sha256") != rsha:
         raise SystemExit("folds.json, rebuild.json and carriers.json are not one chain")
     if rb.get("commit") != ctx.commit() or cj.get("commit") != ctx.commit():
         raise SystemExit("rebuild.json or carriers.json was made at another commit than the plan's")
-    if cj["fallbacks"] != list(R2.FALLBACKS2):
-        raise SystemExit(f"the carriers' fallbacks {cj['fallbacks']} are not the pinned {list(R2.FALLBACKS2)}")
-    for name in RB.D0_HASHES:
-        R.d0_checked(ctx, name)
+    if cj["fallbacks"] != list(_pg(ctx).fallbacks(ctx)):
+        raise SystemExit(f"the carriers' fallbacks {cj['fallbacks']} are not the pinned {list(_pg(ctx).fallbacks(ctx))}")
+    _pg(ctx).check_sources(ctx)
     for f in sorted({r["fold"] for r in folds["songs"].values()}):
         R.net_checked(f, ctx.data)
     R.average_checked(ctx.data)
@@ -430,11 +443,11 @@ def do_plan(ctx):
     for t in tags:                                   # the song-side hashes only: truth/ is checked at the page
         stem, wsha = stem_of(t, ctx)
         r, c = rb["songs"][t], cj["songs"][t]
-        if B.file_sha(di_path(t, ctx.data)) != r["di_sha256"] or wsha != r["window_sha256"]:
+        if B.file_sha(di_path(t, ctx.data, _pg(ctx))) != r["di_sha256"] or wsha != r["window_sha256"]:
             raise SystemExit(f"{t}: the rebuilt DI or the window changed since rebuild-di")
         car = None
         if c["carrier_sha256"] is not None:
-            if SS.npy_sha(np.load(carrier_path(t, ctx.data))) != c["carrier_sha256"]:
+            if SS.npy_sha(np.load(carrier_path(t, ctx.data, _pg(ctx)))) != c["carrier_sha256"]:
                 raise SystemExit(f"{t}: the stored carrier is not the checked one")
             car = {"sha256": c["carrier_sha256"], "check": c["check"]}
         doc = model_doc(pres[t])
@@ -447,34 +460,36 @@ def do_plan(ctx):
                     "stem_sha256": SS.npy_sha(stem), "fold": r["fold"], "flag": folds["songs"][t]["flag"],
                     "why": folds["songs"][t].get("why"), "di_sha256": r["di_sha256"], "carrier": car,
                     "fallback": None if car else RB.FALLBACK_REASONS[0]}
-    board = ctx.load_board()
-    spares = sorted(s["tag"] for s in spare_songs(board))
-    e1, _ = BSR.model_entry(ctx)                                        # brd-model's sealed board entry
-    er, ersha, _ = B.load_entry(RB.REBUILD, ctx.root)
-    why = B.entry_seal_refusal(ctx.ledger(), er, ersha)
-    if why or len(spares) != R2.SPARES or any(t not in er["presets"] or t not in e1["presets"] for t in spares):
-        raise SystemExit(f"the spares are not in both sealed board entries ({why or spares})")
+    spare_presets = {}
+    if _pg(ctx).SPARES:
+        board = ctx.load_board()
+        spares = sorted(s["tag"] for s in spare_songs(board))
+        e1, _ = BSR.model_entry(ctx)                                    # brd-model's sealed board entry
+        er, ersha, _ = B.load_entry(RB.REBUILD, ctx.root)
+        why = B.entry_seal_refusal(ctx.ledger(), er, ersha)
+        if why or len(spares) != _pg(ctx).SPARES or any(t not in er["presets"] or t not in e1["presets"] for t in spares):
+            raise SystemExit(f"the spares are not in both sealed board entries ({why or spares})")
+        spare_presets = {t: {"rebuild": er["presets"][t], "model": e1["presets"][t]} for t in spares}
     first = [t for t in tags if songs[t]["carrier"]][:FIRST]
-    plan = {"schema": R2.SCHEMAS2["plan"], "plan": "brdr-2 (docs/board-plan.md, T4b: brdr-2)", "commit": ctx.commit(),
+    plan = {"schema": _pg(ctx).SCHEMAS["plan"], "plan": f"{_pg(ctx).READ} (docs/board-plan.md, T4b)", "commit": ctx.commit(),
             "search_rule": RB.SEARCH_RULE, "budgets": {"step1": 200, "rooms": 16, "mics_eq": 48},
             "tolerance": SS.START_TOL, "lag": RB.LAG, "half": B.SEARCH_HALF, "order": tags, "first": first,
-            "songs": songs, "spares": {t: {"rebuild": er["presets"][t], "model": e1["presets"][t]} for t in spares},
-            "inputs": {"folds": fsha, "rebuild": rsha, "carriers": csha, "d0": RB.D0_HASHES,
+            "songs": songs, "spares": spare_presets,
+            "inputs": {"folds": fsha, "rebuild": rsha, "carriers": csha,
                        "nets": {str(k): v for k, v in RB.NETS.items()}, "average": RB.AVERAGE_SHA,
-                       "draw": B.file_sha(pathlib.Path(ctx.sroot) / "draw.json"),
-                       "transfer": B.file_sha(pathlib.Path(ctx.sroot) / "transfer" / "records.json")},
-            "fallbacks": list(R2.FALLBACKS2), "versions": rb.get("versions"),
-            "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {R2.KEY2_PLAN}"}
+                       "draw": B.file_sha(pathlib.Path(ctx.sroot) / "draw.json"), **_pg(ctx).plan_inputs(ctx)},
+            "fallbacks": list(_pg(ctx).fallbacks(ctx)), "versions": rb.get("versions"),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {_pg(ctx).KEY_PLAN}"}
     save_once(out, plan)
     return plan, B.file_sha(out)
 
 
 def require_plan_seal(ctx):
-    p = plan_path(ctx.data)
+    p = plan_path(ctx.data, _pg(ctx))
     if not p.exists():
         raise SystemExit(f"{p}: no run plan (`plan` first)")
     sha = B.file_sha(p)
-    why = B.seal_refusal(ctx.ledger(), R2.KEY2_PLAN, sha)
+    why = B.seal_refusal(ctx.ledger(), _pg(ctx).KEY_PLAN, sha)
     if why:
         raise SystemExit(why)
     plan = json.loads(p.read_text())
@@ -502,7 +517,7 @@ def song_inputs(ctx, t, plan):
     stem, _ = stem_of(t, ctx)
     if SS.npy_sha(stem) != sr["stem_sha256"]:
         raise SystemExit(f"{t}: the stem is not the plan's")
-    x32 = np.load(carrier_path(t, ctx.data)).astype(np.float32)
+    x32 = np.load(carrier_path(t, ctx.data, _pg(ctx))).astype(np.float32)
     if SS.npy_sha(x32) != sr["carrier"]["sha256"]:
         raise SystemExit(f"{t}: the carrier is not the plan's")
     ref = BCE.blank_truth(stem)                              # the stem, blanked outside half A
@@ -522,7 +537,7 @@ def start_reference(ctx, t, plan, part, x32, judge, start, stem):
     from learn import pretrain_set as PS
     from learn import scratch_search as SS
 
-    path = start_path(t, ctx.data)
+    path = start_path(t, ctx.data, _pg(ctx))
     sha = SS.npy_sha(x32)
     if path.exists():
         rec = json.loads(path.read_text())
@@ -555,7 +570,7 @@ def search_song(ctx, t, plan, out):
 
     part, x32, ref, start_doc, stem = song_inputs(ctx, t, plan)
     sr = plan["songs"][t]
-    base = {"schema": R2.SCHEMAS2["run"], "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": SS.npy_sha(x32),
+    base = {"schema": _pg(ctx).SCHEMAS["run"], "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": SS.npy_sha(x32),
             "fold": sr["fold"], "flag": sr["flag"], "lag": RB.LAG}
     form, start, bad = BSR.choose_start(start_doc["settings"], part["amp"])
     if form is None:
@@ -573,24 +588,24 @@ def search_song(ctx, t, plan, out):
 
 
 def record_of(ctx, t):
-    return BSR.chosen_record(read_json(search_path(t, ctx.data)), read_json(rerun_path(t, ctx.data)))
+    return BSR.chosen_record(read_json(search_path(t, ctx.data, _pg(ctx))), read_json(rerun_path(t, ctx.data, _pg(ctx))))
 
 
 def first_lag_stop(ctx, plan):
     bad = {}
     for t in plan["first"]:
-        s = read_json(start_path(t, ctx.data))
+        s = read_json(start_path(t, ctx.data, _pg(ctx)))
         if s is not None and RB.lag_flag(s.get("lag_estimate")):
             bad[t] = {"lag_estimate": s.get("lag_estimate"), "lag_error": s.get("lag_error")}
     if bad:
-        write_stop(ctx, R2.STOP_REASONS2[1], bad, "search --first 2")
+        write_stop(ctx, _pg(ctx).STOP_REASONS[1], bad, "search --first 2")
 
 
 def do_search(ctx, shard=(0, 1), first=0, rerun=False):
     """One shard of page 2's searches (renders). -> (renders, refused tags)."""
     plan, _ = require_plan_seal(ctx)
     ctx.code_check(plan)
-    require_no_stop(ctx.data)
+    require_no_stop(ctx)
     todo = R.mine(plan["order"], shard)
     if first:
         todo = [t for t in plan["first"] if t in todo][:first]
@@ -605,12 +620,12 @@ def do_search(ctx, shard=(0, 1), first=0, rerun=False):
     for t in todo:
         if not plan["songs"][t].get("carrier"):
             continue
-        out = search_path(t, ctx.data)
+        out = search_path(t, ctx.data, _pg(ctx))
         if rerun:
             main = read_json(out)
-            if main is None or not main.get("refused") or rerun_path(t, ctx.data).exists():
+            if main is None or not main.get("refused") or rerun_path(t, ctx.data, _pg(ctx)).exists():
                 continue
-            out = rerun_path(t, ctx.data)
+            out = rerun_path(t, ctx.data, _pg(ctx))
         if out.exists():
             continue
         ctx.disk_guard()
@@ -635,9 +650,9 @@ def do_answers(ctx):
     preset for a fallback) and brd-model (the transfer starts), both scope built under the screen root."""
     plan, plan_sha = require_plan_seal(ctx)
     ctx.code_check(plan)
-    require_no_stop(ctx.data)
-    if answers_path(ctx.data).exists():
-        raise SystemExit(f"{answers_path(ctx.data)} exists: the answers are written once")
+    require_no_stop(ctx)
+    if answers_path(ctx.data, _pg(ctx)).exists():
+        raise SystemExit(f"{answers_path(ctx.data, _pg(ctx))} exists: the answers are written once")
     draw = screen_draw(ctx)
     if list(draw) != plan["order"]:
         raise SystemExit("the screen draw's songs are not the plan's")
@@ -674,12 +689,13 @@ def do_answers(ctx):
             "final": ((rec or {}).get("final_fresh") or {}).get("value"),
             "lag_estimate": (rec or {}).get("lag_estimate"), "lag_flagged": (rec or {}).get("lag_flagged"),
             "moved": R.moved(rdocs[t]["settings"], mdocs[t]["settings"])}
-    stop = R2.entry_stop2(fallbacks)
+    stop = _pg(ctx).entry_stop(fallbacks, _pg(ctx).fallbacks(ctx))
     if stop:
         write_stop(ctx, stop["reason"], stop["numbers"], "answers")
-    em, _ = B.write_entry(B.MODEL, mdocs, ABOUT_MODEL, R2.SCREEN_MODEL_COMMIT, "built", True, board2, ctx.sroot)
+    em, _ = B.write_entry(B.MODEL, mdocs, _pg(ctx).ABOUT_MODEL, _pg(ctx).model_commit(ctx), "built", True, board2,
+                          ctx.sroot)
     msha = B.file_sha(B.entry_json(B.MODEL, ctx.sroot))
-    er, _ = B.write_entry(RB.REBUILD, rdocs, ABOUT_REBUILD, plan["commit"], "built", True, board2, ctx.sroot,
+    er, _ = B.write_entry(RB.REBUILD, rdocs, _pg(ctx).ABOUT_REBUILD, plan["commit"], "built", True, board2, ctx.sroot,
                           rebuilds_di=RB.RECIPE)
     full = {**er, "fallbacks": {t: fallbacks[t] for t in sorted(fallbacks)},
             "flagged": {t: plan["songs"][t]["why"] for t in draw if plan["songs"][t]["flag"]},
@@ -690,22 +706,23 @@ def do_answers(ctx):
         raise SystemExit(f"the entry with its beside fields: {why}")
     B.entry_json(RB.REBUILD, ctx.sroot).write_text(json.dumps(full, indent=1) + "\n")
     rsha = B.file_sha(B.entry_json(RB.REBUILD, ctx.sroot))
-    rep = {"schema": R2.SCHEMAS2["run"], "plan_sha256": plan_sha, "songs": report,
+    rep = {"schema": _pg(ctx).SCHEMAS["run"], "plan_sha256": plan_sha, "songs": report,
            "renders": sum(r["renders"] for r in report.values()), "fallbacks": sorted(fallbacks),
            "searched": len(draw) - len(fallbacks),
            "rebuild": {"presets_sha256": full["presets_sha256"], "sha256": rsha},
            "model": {"presets_sha256": em["presets_sha256"], "sha256": msha},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-    save_once(answers_path(ctx.data), rep)
+    save_once(answers_path(ctx.data, _pg(ctx)), rep)
     return rep
 
 
-def entries_seal_refusal(led, sroot):
+def entries_seal_refusal(led, sroot, pg=None):
     """(Pure apart from reading the two entry.json files.) Why the screen entries may not be rendered or read, or
     None: phase_board_rebuild_page2_entry holds both entries' presets_sha256 and entry.json sha256."""
-    rec = (led or {}).get(R2.KEY2_ENTRY)
+    key = (pg or PAGE2).KEY_ENTRY
+    rec = (led or {}).get(key)
     if not isinstance(rec, dict):
-        return f"{B.BOARD_REF} has no {R2.KEY2_ENTRY}: seal the screen entries first"
+        return f"{B.BOARD_REF} has no {key}: seal the page's entries first"
     for name, field in ((RB.REBUILD, "rebuild"), (B.MODEL, "model")):
         p = B.entry_json(name, sroot)
         if not p.exists():
@@ -713,7 +730,7 @@ def entries_seal_refusal(led, sroot):
         e = json.loads(p.read_text())
         want = rec.get(field) or {}
         if want.get("presets_sha256") != e.get("presets_sha256") or want.get("sha256") != B.file_sha(p):
-            return f"{name} under the screen root is not the one {R2.KEY2_ENTRY} seals"
+            return f"{name} under the page's root is not the one {key} seals"
     return None
 
 
@@ -722,8 +739,8 @@ def entries_seal_refusal(led, sroot):
 def do_render(ctx, shard=(0, 1)):
     """One shard of the screen entries' clips (renders): both entries' presets through each song's true DI
     (`board.render_song`, 2 renders each; the truth controls exist). -> renders."""
-    require_no_stop(ctx.data)
-    why = entries_seal_refusal(ctx.ledger(), ctx.sroot)
+    require_no_stop(ctx)
+    why = entries_seal_refusal(ctx.ledger(), ctx.sroot, _pg(ctx))
     if why:
         raise SystemExit(why)
     draw = screen_draw(ctx)
@@ -738,13 +755,13 @@ def do_render(ctx, shard=(0, 1)):
             rec = B.render_song(name, t, docs[name][t], ctx.sroot)
             total += rec["renders"]
             ctx.log(f"{name} {t}: J0 A {rec['j0']['A']:.4f} B {rec['j0']['B']:.4f}; renders so far {total}")
-    ctx.log(f"PAGE-2 RENDER DONE {shard[0]}/{shard[1]}: {total} renders in {time.time() - t0:.0f} s")
+    ctx.log(f"{_pg(ctx).READ} RENDER DONE {shard[0]}/{shard[1]}: {total} renders in {time.time() - t0:.0f} s")
     return total
 
 
 def do_score(ctx):
     """Both screen entries' score.json (zero renders), each written once. -> {name: sha256}."""
-    why = entries_seal_refusal(ctx.ledger(), ctx.sroot)
+    why = entries_seal_refusal(ctx.ledger(), ctx.sroot, _pg(ctx))
     if why:
         raise SystemExit(why)
     board2 = screen_board(screen_draw(ctx))
@@ -769,7 +786,8 @@ def page_songs(ctx):
     board = ctx.load_board()
     draw = screen_draw(ctx)
     songs = [{"tag": t, "kind": "built", "class": s["cls"], "status": "open"} for t, s in draw.items()]
-    songs += [dict(s) for s in spare_songs(board)]
+    if _pg(ctx).SPARES:
+        songs += [dict(s) for s in spare_songs(board)]
     roots = {t: ctx.sroot for t in draw}
     return songs, roots, board, draw
 
@@ -791,8 +809,8 @@ def scores_of(ctx, roots, tags):
 def entries_sealed(ctx):
     """Both screen entries and both board entries (the spares) sealed on origin/board, or refuse."""
     led = ctx.ledger()
-    why = entries_seal_refusal(led, ctx.sroot)
-    for name in RB.REBUILD_PAIR:
+    why = entries_seal_refusal(led, ctx.sroot, _pg(ctx))
+    for name in RB.REBUILD_PAIR if _pg(ctx).SPARES else ():
         e, sha, _ = B.load_entry(name, ctx.root)
         why = why or B.entry_seal_refusal(led, e, sha)
     if why:
@@ -806,10 +824,11 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
     import numpy as np
 
     a, b = RB.REBUILD_PAIR
-    ent = {root: B.entry_json(RB.REBUILD, root) for root in {ctx.root, ctx.sroot}}
-    ent = {root: json.loads(p.read_text()) for root, p in ent.items()}
+    roots_used = {ctx.sroot, *((ctx.root,) if _pg(ctx).SPARES else ())}
+    ent = {root: json.loads(B.entry_json(RB.REBUILD, root).read_text()) for root in roots_used}
+    ent.setdefault(ctx.root, {})
     car = {ctx.root: read_json(B._r(ctx.root) / RB.REBUILD_DIR / "carriers.json"), ctx.sroot: read_json(
-        carriers_json(ctx.data))}
+        carriers_json(ctx.data, _pg(ctx)))}
     cls = {s["tag"]: s["class"] for s in songs}
     tags = [s["tag"] for s in songs]
     fb = {**(ent[ctx.root].get("fallbacks") or {}), **(ent[ctx.sroot].get("fallbacks") or {})}
@@ -821,6 +840,9 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
               "deciding": [t for t in tags if t not in fb], "fallbacks": [t for t in tags if t in fb]}
     docs = {}
     for root in {ctx.root, ctx.sroot}:
+        if root not in roots_used:
+            docs[root] = {n: {} for n in RB.REBUILD_PAIR}
+            continue
         try:
             docs[root] = {n: B.load_entry(n, root)[2] for n in RB.REBUILD_PAIR}
         except (SystemExit, OSError, KeyError, ValueError):
@@ -847,6 +869,10 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
                   "carrier_offset_db": (((car[root] or {}).get("songs") or {}).get(t) or {}).get("carrier_offset_db")}
     groups.update({"picked amp is the truth's": [t for t in tags if per[t]["amp_is_truth"] is True],
                    "picked amp is not the truth's": [t for t in tags if per[t]["amp_is_truth"] is False]})
+    if _pg(ctx).SESSION_GROUPS:                               # beside, by the score: class x session (names stay private)
+        for t in tags:
+            ses = (draw.get(t) or {}).get("lender", {}).get("session") or "spare"
+            groups.setdefault(f"session {ses} | {cls[t]}", []).append(t)
     return {"groups": RB.hold_groups(scores[a], scores[b], groups), "group_tags": groups, "spares": None,
             "per_song": per, "real_line": RB.REAL_LINE}
 
@@ -854,8 +880,8 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
 def do_hold(ctx, user_yes=None):
     """The score's hold before page brdr-2 (zero renders): reads/brdr-2/hold.json, once; with user_yes, on a hold, the
     user's ask recorded."""
-    hp = hold_path(ctx.root)
-    rid = R2.READ2
+    hp = hold_path(ctx.root, _pg(ctx))
+    rid = _pg(ctx).READ
     if user_yes:
         if not hp.exists():
             raise SystemExit(f"{hp}: no hold check yet: run `hold` first")
@@ -879,12 +905,13 @@ def do_hold(ctx, user_yes=None):
     h = S_hold(scores, tags)
     if h["missing"]:
         raise SystemExit(f"no half-{h['half']} score for {h['missing']}: score both entries first")
-    doc = {"schema": R2.SCHEMAS2["hold"], "read": rid, "first": RB.REBUILD, "second": B.MODEL, "tags": sorted(tags),
+    doc = {"schema": _pg(ctx).SCHEMAS["hold"], "read": rid, "first": RB.REBUILD, "second": B.MODEL, "tags": sorted(tags),
            "fallbacks": sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("fallbacks") or {}),
-           **h, "rule": R2.HOLD_RULE2, "user_yes": None,
+           **h, "rule": _pg(ctx).HOLD_RULE, "user_yes": None,
            "beside": hold_beside(ctx, songs, roots, scores, draw, board),
            "scores_sha256": {f"{name}|{root.name}": B.file_sha(B.score_json(name, root))
-                             for name in RB.REBUILD_PAIR for root in (ctx.root, ctx.sroot)},
+                             for name in RB.REBUILD_PAIR for root in sorted({ctx.sroot, *(
+                                 (ctx.root,) if _pg(ctx).SPARES else ())})},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     hp.parent.mkdir(parents=True, exist_ok=True)
     hp.write_text(json.dumps(doc, indent=1, default=str) + "\n")
@@ -908,17 +935,17 @@ def page_refusal(ctx, hold):
 
     why = B.model_page_refusal(P.day1_code(ctx.root))
     if why:
-        return f"page {R2.READ2}: {why}"
+        return f"page {_pg(ctx).READ}: {why}"
     cell = B.coded_cell(*B.MODEL_PAIR, P.model1_code(ctx.root))
     if not cell or cell["best"] != B.MODEL:
-        return f"{R2.READ2} reads against brd-model as the current best"
-    o = (ctx.ledger() or {}).get(RB.KEY_READ_OUT) or {}
-    if o.get("code") != "BRDR-unknown" or "brdr-2" not in str(o.get("decision")):
-        return f"{R2.READ2} follows brdr-1's sealed BRDR-unknown and its decision"
+        return f"{_pg(ctx).READ} reads against brd-model as the current best"
+    why = _pg(ctx).prior_refusal(ctx.ledger())
+    if why:
+        return why
     if hold is None:
-        return f"{R2.READ2}: the hold is not checked: run `hold` first (zero renders)"
+        return f"{_pg(ctx).READ}: the hold is not checked: run `hold` first (zero renders)"
     if S.held_state(hold, bool(hold.get("user_yes"))):
-        return (f"BRDR-held (brdr-2): by the score brd-rebuild reads decided worse than brd-model on half "
+        return (f"BRDR-held ({_pg(ctx).READ}): by the score brd-rebuild reads decided worse than brd-model on half "
                 f"{hold.get('half')}: ln(J0 brd-rebuild / J0 brd-model) {P._iv(hold.get('row'))}. The page is not built "
                 "unless the user asks to hear it (`hold --user-yes \"WORDS\"`)")
     return None
@@ -940,7 +967,7 @@ def do_page(ctx):
     from learn import board_build as BB
     from learn import board_page as P
 
-    hp = hold_path(ctx.root)
+    hp = hold_path(ctx.root, _pg(ctx))
     hold = json.loads(hp.read_text()) if hp.exists() else None
     entries_sealed(ctx)
     why = page_refusal(ctx, hold)
@@ -958,12 +985,18 @@ def do_page(ctx):
     if sorted(s["tag"] for s in songs) != hold.get("tags"):
         raise SystemExit("hold.json was checked on other songs than the page's: stop and audit")
     fb = sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("fallbacks") or {})
-    fb += sorted(json.loads(B.entry_json(RB.REBUILD, ctx.root).read_text()).get("fallbacks") or {})
-    P.build_read_page(None, R2.READ2, RB.REBUILD, B.MODEL, songs, board, ctx.root, one_letter=fb,
-                      extra={"fallbacks": fb, "hold_sha256": B.file_sha(hp), "board_version": P.SEARCH_BOARD_VERSION,
-                             "roots": {t: "screen" for t in roots}, "page": "brdr-2"},
+    if _pg(ctx).SPARES:
+        fb += sorted(json.loads(B.entry_json(RB.REBUILD, ctx.root).read_text()).get("fallbacks") or {})
+    extra = {"fallbacks": fb, "hold_sha256": B.file_sha(hp), "board_version": P.SEARCH_BOARD_VERSION,
+             "roots": {t: "screen" for t in roots}, "page": _pg(ctx).READ}
+    if _pg(ctx).BALANCE_LETTERS:                  # brdr-3: the letters balanced within class x session (build_read_page_n)
+        strata = {t: (draw.get(t) or {}).get("lender", {}).get("session") or "spare" for t in roots}
+        return P.build_read_page_n(_pg(ctx).READ, RB.REBUILD_PAIR, RB.REBUILD_PAIR, songs, board, ctx.root, roots=roots,
+                                   shared={t: [list(RB.REBUILD_PAIR)] for t in fb}, extra=extra, words=leak_words2(draw),
+                                   strata=strata)
+    P.build_read_page(None, _pg(ctx).READ, RB.REBUILD, B.MODEL, songs, board, ctx.root, one_letter=fb, extra=extra,
                       roots=roots, words=leak_words2(draw))
-    return json.loads(B.key_path(R2.READ2, ctx.root).read_text())
+    return json.loads(B.key_path(_pg(ctx).READ, ctx.root).read_text())
 
 
 def brdr1_deciding_cards(ctx):
@@ -983,7 +1016,7 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
     from learn import board_page as P
     from learn import ear_eat as EE
 
-    rid, broot = R2.READ2, ctx.root
+    rid, broot = _pg(ctx).READ, ctx.root
     kp = B.key_path(rid, broot)
     if not kp.exists():
         raise SystemExit(f"{rid}: no key")
@@ -992,7 +1025,7 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
     why = B.read_once_refusal(B.read_log(broot), rid)
     if why:
         raise SystemExit(why)
-    B.require_seal(R2.KEY2_READ, kp)
+    B.require_seal(_pg(ctx).KEY_READ, kp)
     key = json.loads(kp.read_text())
     raw = pathlib.Path(answers_file).read_text()
     ex = EE.stored_answers(raw)
@@ -1007,9 +1040,9 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
         B.append_read({"read": rid, "event": "void", "first": key["first"], "second": key["second"],
                        "key_sha256": B.file_sha(kp), "first_hearings": n_first, "answered": got,
                        "cant_judge": B.cant_judge(cards), "unanswered": B.unanswered(cards)}, broot)
-        raise SystemExit(f"BRDR-void (brdr-2): {got} of {n_first} first hearings answered, under {need}: finish the "
+        raise SystemExit(f"BRDR-void ({rid}): {got} of {n_first} first hearings answered, under {need}: finish the "
                          "page")
-    hp = hold_path(broot)
+    hp = hold_path(broot, _pg(ctx))
     hold = json.loads(hp.read_text()) if hp.exists() else None
     if hold is None or B.file_sha(hp) != key.get("hold_sha256"):
         raise SystemExit(f"{rid}: hold.json is not the one the page was built on: stop and audit")
@@ -1027,7 +1060,7 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
               for k, v in (hold.get("beside") or {}).get("group_tags", {}).items()
               if k not in ("deciding", "fallbacks")}             # the fallbacks play on one letter: no ear row
     B.answers_path(rid, broot).write_text(raw)
-    out = R2.brdr2_outcome(cards, n_first, held=False, hold=hold, cards1=brdr1_deciding_cards(ctx),
+    out = _pg(ctx).outcome(cards, n_first, held=False, hold=hold, cards1=_pg(ctx).pooled_cards(ctx),
                            clusters={"lender session": session, "truth source": truth}, groups=groups,
                            offsets={t: {"true_di_db": r.get("true_di_offset_db"), "carrier_db": r.get(
                                "carrier_offset_db")} for t, r in ((hold.get("beside") or {}).get("per_song") or
@@ -1051,9 +1084,9 @@ def outcome_lines(r):
     """(Pure.) brdr-2's lines beside the board's outcome text: the pooled row at 95%, the clustered rows, the power."""
     out = []
     bs = r.get("beside") or {}
-    p = bs.get("pooled_brdr1_brdr2")
+    p = bs.get("pooled_brdr1_brdr2") or bs.get("pooled_clean")
     if p:
-        out.append(f"pooled brdr-1 + brdr-2, beside, never deciding (95%): share {p['share']:.3f} [{p['lo95']}, "
+        out.append(f"{p.get('label', 'pooled brdr-1 + brdr-2')}, beside, never deciding (95%): share {p['share']:.3f} [{p['lo95']}, "
                    f"{p['hi95']}] on {p['cards']} songs; above/ties/below {p['above']}/{p['ties']}/{p['below']}; "
                    f"{p['reading']}")
     for name, row in (bs.get("clustered") or {}).items():
@@ -1067,23 +1100,98 @@ def outcome_lines(r):
 def do_outcome(ctx):
     from learn import board_page as P
 
-    rj = B.read_json(R2.READ2, ctx.root)
+    rj = B.read_json(_pg(ctx).READ, ctx.root)
     if not rj.exists():
-        raise SystemExit(f"{R2.READ2} is not read yet")
+        raise SystemExit(f"{_pg(ctx).READ} is not read yet")
     r = json.loads(rj.read_text())
     cell = B.coded_cell(r["first"], r["second"], r["code"])
-    return P.outcome_text(r, cell, B.file_sha(rj), R2.KEY2_READ_OUT) + "\n" + "\n".join(outcome_lines(r))
+    return P.outcome_text(r, cell, B.file_sha(rj), _pg(ctx).KEY_READ_OUT) + "\n" + "\n".join(outcome_lines(r))
 
 
 # --- the command line -----------------------------------------------------------------------------------------------------------
 
-def main(argv=None):
+class Page2:
+    """Page 2's adapter (brdr-2): its keys, root, pinned preview, stops, sources and outcome, read by every step through
+    `_pg(ctx)`. A later page (brdr-3, `learn/board_rebuild3_run.py`) passes its own adapter with the same names."""
+    READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = R2.READ2, R2.KEY2, R2.KEY2_PLAN, R2.KEY2_STOP, R2.KEY2_ENTRY
+    KEY_READ, KEY_READ_OUT, KEY_DRAW = R2.KEY2_READ, R2.KEY2_READ_OUT, R2.KEY_SCREEN_DRAW
+    SCHEMAS, SPARES, HOLD_RULE, STOP_REASONS = R2.SCHEMAS2, R2.SPARES, R2.HOLD_RULE2, R2.STOP_REASONS2
+    BALANCE_LETTERS, SESSION_GROUPS = False, False
+    ABOUT_REBUILD, ABOUT_MODEL = ABOUT_REBUILD, ABOUT_MODEL
+    screen_root, work_root = staticmethod(R2.screen_root), staticmethod(R2.work_root)
+
+    def preview(self, ctx):
+        return R2.PREVIEW2
+
+    def fallbacks(self, ctx):
+        return R2.FALLBACKS2
+
+    def fold_counts(self, ctx):
+        return R2.FOLD_COUNTS2
+
+    def preview_problems(self, t, rec, preview):
+        return R2.preview2_problems(t, rec, preview)
+
+    def carrier_stop(self, checks, preview):
+        return R2.carrier_stop2(checks, preview)
+
+    def entry_stop(self, fallbacks, pinned):
+        return R2.entry_stop2(fallbacks, pinned)
+
+    def stop_record(self, reason, numbers, step):
+        return R2.stop_record2(reason, numbers, step)
+
+    def declaration(self):
+        return R2.declaration2()
+
+    def prior_refusal(self, led):
+        o = (led or {}).get(RB.KEY_READ_OUT) or {}
+        if o.get("code") != "BRDR-unknown" or "brdr-2" not in str(o.get("decision")):
+            return f"page 2 follows brdr-1's sealed BRDR-unknown and its decision; {RB.KEY_READ_OUT} holds {o.get('code')!r}"
+        return None
+
+    def model_commit(self, ctx):
+        return R2.SCREEN_MODEL_COMMIT
+
+    def start_presets(self, ctx, tags):
+        return transfer_start_presets(ctx, tags)
+
+    def leak_rows(self, ctx):
+        return {r["tag"]: r for r in R.d0_checked(ctx, "leak.json") if r.get("which") == "screen"}
+
+    def d0_record(self, ctx):
+        return {s["tag"]: s for s in R.d0_checked(ctx, "record.json")["songs"] if s.get("which") == "screen"}
+
+    def d0_file(self, ctx, record, t, fold):
+        return d0_screen_file(ctx, record, t, fold)
+
+    def fold_sources(self, ctx):
+        return {"leak_sha256": RB.D0_HASHES["leak.json"], "d0_record_sha256": RB.D0_HASHES["record.json"]}
+
+    def check_sources(self, ctx):
+        for name in RB.D0_HASHES:
+            R.d0_checked(ctx, name)
+
+    def plan_inputs(self, ctx):
+        return {"d0": RB.D0_HASHES, "transfer": B.file_sha(pathlib.Path(ctx.sroot) / "transfer" / "records.json")}
+
+    def pooled_cards(self, ctx):
+        return brdr1_deciding_cards(ctx)
+
+    def outcome(self, cards, n_first, **kw):
+        return R2.brdr2_outcome(cards, n_first, **kw)
+
+
+PAGE2 = Page2()
+STEPS = ("folds", "rebuild-di", "carriers", "plan", "search", "answers", "render", "score", "hold", "page", "read",
+         "outcome")
+
+
+def add_step_args(sub, names=STEPS):
+    """The shared steps' subcommands and their flags."""
     from learn import board_build as BB
 
-    ap = argparse.ArgumentParser(prog="learn.board_rebuild2_run", description=__doc__.split("\n\n")[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("folds", "rebuild-di", "carriers", "plan", "search", "answers", "render", "score", "hold", "page",
-                 "read", "outcome"):
+    for name in names:
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=str(B.DATA))
         if name in ("search", "render"):
@@ -1095,51 +1203,61 @@ def main(argv=None):
             p.add_argument("--user-yes", default=None)
         if name == "read":
             p.add_argument("--answers", required=True)
-    a = ap.parse_args(argv)
-    ctx = _ctx(a)
+
+
+def run_step(a, pg):
+    """One shared step on the page `pg` (`_pg(ctx)`)."""
+    from learn import board_page as P
+
+    ctx = Ctx(data=a.data_dir, log=lambda m: print(m, flush=True), pg=pg)
+    tag = pg.READ.upper()
     if a.cmd == "folds":
         doc, sha = do_folds(ctx)
-        print(f"PAGE-2 FOLDS DONE: {doc['counts']}; folds.json sha256 {sha}")
+        print(f"{tag} FOLDS DONE: {doc['counts']}; folds.json sha256 {sha}")
     elif a.cmd == "rebuild-di":
         doc, sha = do_rebuild_di(ctx)
-        print(f"PAGE-2 REBUILD-DI DONE: {len(doc['songs'])} songs, torch {(doc['versions'] or {}).get('torch')}, "
-              f"largest difference from D0's files {doc['max_abs_diff_d0']:.3g}; rebuild.json sha256 {sha}")
+        print(f"{tag} REBUILD-DI DONE: {len(doc['songs'])} songs, torch {(doc['versions'] or {}).get('torch')}, "
+              f"largest difference from the preview's files {doc['max_abs_diff_d0']:.3g}; rebuild.json sha256 {sha}")
     elif a.cmd == "carriers":
         doc, sha = do_carriers(ctx)
-        print(f"PAGE-2 CARRIERS DONE: the pinned preview matched; fallbacks {doc['fallbacks']}; carriers.json sha256 {sha}")
+        print(f"{tag} CARRIERS DONE: the pinned preview matched; fallbacks {doc['fallbacks']}; carriers.json sha256 {sha}")
     elif a.cmd == "plan":
         plan, sha = do_plan(ctx)
-        print(f"PAGE-2 PLAN DONE: {len(plan['songs'])} screen songs ({len(plan['fallbacks'])} fallbacks), first "
-              f"{plan['first']}; for {R2.KEY2_PLAN}: sha256 {sha}, commit {plan['commit']}")
+        print(f"{tag} PLAN DONE: {len(plan['songs'])} songs ({len(plan['fallbacks'])} fallbacks), first {plan['first']}; "
+              f"for {pg.KEY_PLAN}: sha256 {sha}, commit {plan['commit']}")
     elif a.cmd == "search":
         n, refused = do_search(ctx, a.shard, a.first, a.rerun)
-        print(f"PAGE-2 SEARCH DONE {a.shard[0]}/{a.shard[1]}: {n} renders; refused {refused}", flush=True)
+        print(f"{tag} SEARCH DONE {a.shard[0]}/{a.shard[1]}: {n} renders; refused {refused}", flush=True)
     elif a.cmd == "answers":
         rep = do_answers(ctx)
-        print(f"PAGE-2 ANSWERS: {rep['searched']} searched, fallbacks {rep['fallbacks']}, {rep['renders']} renders; for "
-              f"{R2.KEY2_ENTRY}: {json.dumps({'rebuild': rep['rebuild'], 'model': rep['model'], 'plan_sha256': rep['plan_sha256']})}")
+        print(f"{tag} ANSWERS: {rep['searched']} searched, fallbacks {rep['fallbacks']}, {rep['renders']} renders; for "
+              f"{pg.KEY_ENTRY}: {json.dumps({'rebuild': rep['rebuild'], 'model': rep['model'], 'plan_sha256': rep['plan_sha256']})}")
     elif a.cmd == "render":
         do_render(ctx, a.shard)
     elif a.cmd == "score":
-        print(f"PAGE-2 SCORE DONE: {do_score(ctx)}")
+        print(f"{tag} SCORE DONE: {do_score(ctx)}")
     elif a.cmd == "hold":
-        from learn import board_page as P
-
         doc = do_hold(ctx, a.user_yes)
-        print(f"PAGE-2 HOLD: ln(J0 brd-rebuild / J0 brd-model), half B, by the score: {P._iv(doc['row'])}; holds: "
+        print(f"{tag} HOLD: ln(J0 brd-rebuild / J0 brd-model), half B, by the score: {P._iv(doc['row'])}; holds: "
               f"{doc['hold']}")
         for line in P.beside_hold_lines(doc.get("beside")):
             print(line)
-        print(f"hold.json sha256 {B.file_sha(hold_path(ctx.root))}")
+        print(f"hold.json sha256 {B.file_sha(hold_path(ctx.root, _pg(ctx)))}")
     elif a.cmd == "page":
         key = do_page(ctx)
-        print(f"PAGE-2 PAGE DONE: build {key['build']}, {len(key['items'])} cards; for {R2.KEY2_READ}: key.json sha256 "
-              f"{B.file_sha(B.key_path(R2.READ2, ctx.root))}")
+        print(f"{tag} PAGE DONE: build {key['build']}, {len(key['items'])} cards; for {pg.KEY_READ}: key.json sha256 "
+              f"{B.file_sha(B.key_path(pg.READ, ctx.root))}")
     elif a.cmd == "read":
         out = do_read(ctx, a.answers)
-        print(f"PAGE-2 READ DONE: {out['code']}; read.json sha256 {B.file_sha(B.read_json(R2.READ2, ctx.root))}")
+        print(f"{tag} READ DONE: {out['code']}; read.json sha256 {B.file_sha(B.read_json(pg.READ, ctx.root))}")
     elif a.cmd == "outcome":
         print(do_outcome(ctx))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="learn.board_rebuild2_run", description=__doc__.split("\n\n")[0])
+    add_step_args(ap.add_subparsers(dest="cmd", required=True))
+    run_step(ap.parse_args(argv), PAGE2)
 
 
 if __name__ == "__main__":
