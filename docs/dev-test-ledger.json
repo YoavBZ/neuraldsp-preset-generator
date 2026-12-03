@@ -19885,6 +19885,23 @@
      "drawn_on_sealed_lists": 0
     },
     "confound_3": "9 of the 12 true presets are also a screen song's (by unit and amp), as the review counted"
+   },
+   "phase_board_rebuild_page3_models": {
+    "sealed": "2026-12-03, before the preview: brd-model's presets on page 3's 12 songs by the product's model path at 0.7.130 (answers, render, pick), product_path.py and model_preset.py unchanged since d0f6f87b (checked)",
+    "sha256": "8269c3863fc924762c7aeb898acf91654ff7c9f2bea0655c40c2f839a4bc7071",
+    "code": "2c84d2e18d20153925122aeeb05ba67d17cd92b6",
+    "counts": {
+     "songs": 12,
+     "amps_picked": {
+      "pr12": 7,
+      "ac20": 4,
+      "sw50r": 1
+     },
+     "picked_amp_is_the_truths": 4,
+     "build_renders": 72,
+     "truth_controls_failed": 0,
+     "separations": 12
+    }
    }
   }
  ],
