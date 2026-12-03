@@ -19989,6 +19989,58 @@
      "build": 72,
      "board": "not yet"
     }
+   },
+   "phase_board_read_brdr-3": {
+    "sha256": "f9c8fddd659f3ff95cfd9c340cfcb3ac3e8aafdad962ba66b37d805020536019",
+    "read": "brdr-3",
+    "first": "brd-rebuild",
+    "second": "brd-model",
+    "build": "1410499edefd",
+    "seed": 20262102,
+    "sitting": 16096238,
+    "letters": 2,
+    "cards": 14,
+    "first_hearings": 12,
+    "repeats": [
+     {
+      "card": 12,
+      "of": 7,
+      "cls": "clean",
+      "kind": "built"
+     },
+     {
+      "card": 13,
+      "of": 4,
+      "cls": "clean",
+      "kind": "built",
+      "note": "a flagged song's repeat: out of the read like every repeat"
+     }
+    ],
+    "shared_letter_cards": 1,
+    "first_hearings_split": {
+     "built": {
+      "clean": 12
+     }
+    },
+    "letter_balance": "brd-rebuild on letter A on 6 of the 11 two-letter first hearings (balanced within class x session)",
+    "songs": 12,
+    "fallbacks": [
+     "135c131bd235"
+    ],
+    "flagged": [
+     "484bd24d385b",
+     "77cdebba6b5d"
+    ],
+    "deciding": 9,
+    "hold_sha256": "b7f9fc8789d53e3c8d445db66370b59ef82514abbfd85678169981b9d8910601",
+    "page_sha256": "544cffbb387429136d2eba072a92dfe02928c4a4b414edf1fb5a4a279726965f",
+    "made": "2026-12-03: learn.board_rebuild3_run page, from the detached run tree at 2c84d2e1, after phase_board_rebuild_page3_entry and the hold (no hold: by the score -0.321 [-0.590, -0.052] on the 12 songs, -0.433 [-0.771, -0.095] on the 9 deciding); before publishing",
+    "renders": {
+     "build": 72,
+     "search": 2896,
+     "board": 48
+    },
+    "answers_doc": "answers/1410499edefd"
    }
   }
  ],
