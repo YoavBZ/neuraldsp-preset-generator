@@ -84,7 +84,14 @@ was declared, what was measured, and the research behind it.
   `learn/stem_pairs_chain.zsh`; ledger `phase_board_retrain`, then `_pairs`, `_nets`, `_preview`, `_plan`, `_stop`,
   `phase_board_entry_brd-rebuild-2`, `_read_brdt-1`, `_read_brdt-1_outcome`): the rebuild net fine-tuned from October
   fold 0 on X-LANCE stems of self-built mixes (recipe `stemfit-xlance`, nets `stemfit-no1` and `stemfit-no24`), then
-  brd-rebuild's search on the 35 built songs; one three-letter read `brdt-1` against brd-model (`BRDT_TABLE`). Not run.
+  brd-rebuild's search on the 35 built songs; one three-letter read `brdt-1` against brd-model (`BRDT_TABLE`). Read
+  2026-12-03: BRDT-unknown.
+  **T4b, brdr-3** (declared 2026-12-03, its own section of the same plan; code `learn/board_rebuild3.py` and
+  `learn/board_rebuild3_run.py`, with the shared steps of `learn/board_rebuild2_run.py`; ledger
+  `phase_board_rebuild_page3`, then `_draw`, `_models`, `_preview`, `_plan`, `_stop`, `_entry`, `_read_brdr-3`,
+  `_read_brdr-3_outcome`): brd-rebuild's confirmation page on 12 fresh clean songs. Their own draw, build, separation
+  and model path are sealed, and a zero-render preview is the gate. It decides alone at 90%, with the pooled clean row
+  of the four pages at 95% beside. Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

@@ -19570,6 +19570,252 @@
      "5_last_letter_lean": "on the 27 three-letter cards letter C was ranked best (ties included) 18 times, B 11, A 8; balanced by design (each entry on each letter equally within class), so it adds noise, not bias"
     },
     "next_step": "the user's call (orchestrator recommends the fresh clean confirmation page)"
+   },
+   "phase_board_rebuild_page3": {
+    "declared": "2026-12-03 (T4b, page 3); nothing drawn, built, separated, rendered or heard for page 3; zero renders",
+    "after": "phase_board_read_brdr-2_outcome (BRDR-unknown) and phase_board_read_brdt-1_outcome (BRDT-unknown); the user's choice of 2026-12-03 (the confirmation page on fresh clean songs); the orchestrator's option a on the pool",
+    "standing_rule": "the user's (memory learn-from-improvements, restated 2026-12-02): no arbitrary predefined limits; stop only on real faults (a leak, broken or misaligned audio, a crash, the disk); count and threshold checks are reported; a song failing a quality check falls back to brd-model's preset and is counted; the only declared decision rule is the read's 90% cell",
+    "orchestrator_calls": [
+     "the pool: option a, all 12 fresh clean songs as they are (sessions 7/5, folds 7 on fold 0 and 5 on fold 2), both confounds named up front, read beside by session and by fold",
+     "the deciding row: the 12 at 90%; beside it the pooled clean row across the four pages at 95%",
+     "the letters balanced within class; 2 repeats",
+     "the gate: a zero-render carrier preview pinned before the plan, as on page 2"
+    ],
+    "implementer_calls": [
+     "the draw keeps all 12: two pairs of the 12 units share a lender section, so the board's 'no section twice' would cap the page at 10 (sessions 6/4); relaxed for page 3 only, counted (shared_sections 2)",
+     "the truth labels take the board's exclusions only (as the screen's draw): leaving out the screen's truth labels and their clusters too would leave 3 fitting labels for 12 songs",
+     "the preview is computed after the build, separation and model path, and sealed in the ledger (phase_board_rebuild_page3_preview) before the plan: the gate the run must reproduce",
+     "D0's leak rule ported unchanged (board_rebuild3.leak_row on D0's k3.json, sha256 pinned); a test reproduces D0's own leak rows for the board's and the screen's 36 songs",
+     "the letters balanced by board_page.build_read_page_n (brdt-1's), stratified by class x session",
+     "ladder_ear.page_order: a page of one class takes its two repeats as two songs of that class; unchanged with both classes present",
+     "the shared steps are board_rebuild2_run's through a page adapter (ctx.pg): page 2's adapter is the default and its tests are unchanged in substance",
+     "no entry count stop (the standing rule): the fallbacks are counted"
+    ],
+    "keys": {
+     "this": "phase_board_rebuild_page3",
+     "declared_for_later": [
+      "phase_board_rebuild_page3_draw",
+      "phase_board_rebuild_page3_models",
+      "phase_board_rebuild_page3_preview",
+      "phase_board_rebuild_page3_plan",
+      "phase_board_rebuild_page3_stop",
+      "phase_board_rebuild_page3_entry",
+      "phase_board_read_brdr-3",
+      "phase_board_read_brdr-3_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "read": "brdr-3",
+     "entries": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "recipe": "cprime-xlance",
+     "root": "<data>/board-clean3",
+     "folder": "<data>/board-clean3/rebuild",
+     "page_root": "<board root>/reads/brdr-3",
+     "code": [
+      "learn/board_rebuild3.py",
+      "learn/board_rebuild3_run.py",
+      "learn/board_rebuild2_run.py (the shared steps, through page 3's adapter)"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild (T4b): a confirmatory read brdr-3 on 12 fresh clean built songs with true DIs; one preset per song from the song alone",
+     "product_change": "if confirmed, clean songs' presets come from rebuild-then-search (the scope is the user's call)",
+     "cheapest": "about 3,400 to 3,600 renders and 12 separations, no training: the cheapest fresh test of the clean claim",
+     "next": "heard above: the clean claim confirmed, then a confound-breaking page or retraining aimed at crunch; otherwise the DI branch is parked and option 2 is next",
+     "end_to_end": "page brdr-3 against brd-model, heard against the song, on the board"
+    },
+    "decision": "the user (2026-12-03), after brdt-1 read BRDT-unknown: the confirmation page on fresh clean songs (brdr-2's audit, option c); on the pool, the orchestrator's option a: the 12 fresh clean songs as they are (sessions 7/5, folds 7 on fold 0 and 5 on fold 2), both confounds declared",
+    "seed": {
+     "draw": 20262106
+    },
+    "draw": {
+     "pool": "the board's eligible units (board.draw_pool on board.inventory: its activity, scope, sealed-list, lender and out-band filters), clean only, less every unit on a DI file of the board's 16 drawn songs or the screen's 20 songs, and Silent Waves and Drowning by path: 12 clean DI files counted 2026-12-02, one eligible unit each",
+     "draw": "every unit of the pool, one song a DI file; each true preset a stored label of the class from another DI file and player (board.label_fits), kept by the board's truth-label exclusions (board_screen.truth_labels), no label twice, the amps as even as the pool allows, in board_screen._order's seeded order (DRAW_SEED)",
+     "departure": "two songs may share a lender section: the 12 units sit on 10 sections, and the board's 'no section twice' would cap the page at 10 (sessions 6/4); the orchestrator's spec is all 12, and the user's standing rule keeps no limit that is not a fault. Two pairs share their backing audio; counted",
+     "backing": "each unit's backing is its stored lender mix (board.draw_pool's lends): fixed by the board's build rules",
+     "sessions": "7 songs on one lender session, 5 on another, none on the crunch session (a 58/42 split; the brief's 40% cap cannot be met by two sessions): declared, read beside",
+     "root": "<data>/board-clean3: draw.json, songs/, truth/, controls/ (the board's layout) and screen/<tag>/model/",
+     "need": {
+      "clean": 12,
+      "crunch": 0
+     }
+    },
+    "confounds": {
+     "session": "class against backing session: all 12 fresh songs are clean and sit on two of the three lender sessions (7 and 5), none on the crunch session; brdr-3 cannot tell 'clean' from 'those backings' (brdr-2's audit, correction 1). Read beside: by session",
+     "fold": "7 of the 12 sit on the backing session K3 fold 0 holds, so only fold 0's net is clean for them (the product would ship fold 2's); 5 use fold 2. Read beside: fold 0 against fold 2",
+     "home_ground": "built songs on this plugin, C′ trained on its renders, the guitar exposed and alone: a win says nothing yet about real records"
+    },
+    "next": {
+     "above": "the clean claim is confirmed on fresh songs on a declared row: brd-rebuild becomes the current best for clean songs (the product's scope is the user's call); then the real-song step; a confound-breaking page (clean DIs on other backings, a declared departure from the board's draw) may come before any product routing",
+     "otherwise": "the DI branch is parked with this result; review option 2 is next (training needs the user's yes)"
+    },
+    "sources": {
+     "build": "board_build.build_song and board.truth_control on the draw (2 renders a song, and 4 for its control), under the draw's seal",
+     "separation": "the product's X-LANCE stem: product_path separate --start 0 under the MSST venv, one at a time, never beside renders (board_model.wait_renders): 12 separations",
+     "model": "brd-model's preset: the product's model path at 0.7.130: product_path answers (the demucs venv), render, then pick (the stock-DI amp pick and the shipped loudness step); product_path.py and model_preset.py unchanged since d0f6f87b (checked); models.json (each preset's, window's and answers' sha256, the code commit) sealed as phase_board_rebuild_page3_models before the preview",
+     "leak": "D0's leak rule extended to the fresh songs (`leak_row` on D0's k3.json, sha256 pinned): the folds that saw neither the song's DI nor its backing session",
+     "preview": "both folds rebuilt for every song (demucs venv, CPU, 2 threads), then the fold rule with amendment 1 and the board's carrier rule on the chosen fold: preview.json, written once and sealed as phase_board_rebuild_page3_preview: the gate. folds, rebuild-di and carriers must reproduce it"
+    },
+    "k3_sha256": "0a434685b8272a0606c65e79e4618e8a9df917b0c961aac182e8ccc1409bda99",
+    "unchanged": [
+     "brd-rebuild's search (board_search_run.stage, the J0 judge, half A, START_TOL, 200 / 16 / 48)",
+     "the start (brd-model's preset by sha256) and the amp (brd-model's)",
+     "lag 0, the estimate beside, the first-two lag stop",
+     "the nets, the average, the recipe, the fold rule with amendment 1, the carrier rule",
+     "the hold rule",
+     "BRDR_TABLE",
+     "the home-ground note"
+    ],
+    "gate_rule": {
+     "preview": "the carriers step must reproduce the sealed preview exactly: the same pass or fail, placement in whole ms, activity within 0.01; a difference is a fault and stops before the plan",
+     "fallbacks": "a song the preview fails falls back to brd-model's preset, on one letter, out of the read, counted; no count rule",
+     "standing_rule": "the user's: stop only on real faults (FAULT_STOPS); count and threshold checks are reported (REPORTED); the only declared decision rule is the read's 90% cell",
+     "fault_stops": [
+      "the carriers differ from the sealed preview (the rebuild or the carrier rule is not reproducible: a code or data fault)",
+      "a first-two song's lag estimate beyond +-96 samples (misaligned audio)",
+      "a leak (a truth, score or clip reader on the search's path: tests patch them to raise)",
+      "broken audio (non-finite, wrong length), a crash, the disk guard (board.DISK_GUARD_GB)"
+     ],
+     "reported": [
+      "the fallbacks (the preview's and any start refusal), counted",
+      "the session and fold split, counted",
+      "the lag estimates, the balance offsets and the letters' balance"
+     ]
+    },
+    "stop": {
+     "code": "BRDR-stopped",
+     "key": "phase_board_rebuild_page3_stop",
+     "reasons": [
+      "the carriers differ from page 3's sealed preview",
+      "a first-two song's lag estimate is beyond +-96 samples",
+      "3 or more songs beyond the sealed preview's fallbacks fall back at the entry"
+     ],
+     "next": "a rerun under the same plan only for a technical cause the orchestrator names (stop.json moved aside, the cause recorded); otherwise the DI branch is parked with this result, and option 2 is next"
+    },
+    "read": {
+     "page": "brdr-3: the 12 fresh clean songs as first hearings and 2 repeats, 2 letters, blind, the regular layout; the letters balanced within class (brd-rebuild on letter A for half the two-letter cards, each repeat on the letters swapped from its original's: board_page.balance_letters); a fallback on one letter, out of the read",
+     "deciding_row": "brdr-3's all row alone: the 12 fresh clean songs heard on two letters, 90% interval, BRDR_TABLE",
+     "void": "under 85% of the page's first hearings answered (board.min_read)",
+     "pooled": "beside, never deciding: brd-rebuild over brd-model on the clean songs of all four pages: brdr-1's deciding (5), brdr-2's deciding (10), brdt-1's brd-rebuild-over-brd-model cards (its beside pair; the same songs heard again) and brdr-3's; one song one cluster (a song heard on several pages is one cluster, its hearings averaged), the share's 95% delete-one-song jackknife t interval",
+     "beside": [
+      "by lender session (class x session: all clean, two sessions)",
+      "fold 0 against fold 2",
+      "clustered by lender session and by truth source",
+      "the repeats and the device",
+      "the score with its halves",
+      "the fallbacks",
+      "the lag estimates",
+      "each song's balance offsets (O5)",
+      "the letters: brd-rebuild on A against B",
+      "the real songs' line"
+     ],
+     "power": "brdr-3 decides on its 12 fresh clean songs alone at the 90% interval. Its chance of reading heard above (tie rate 1/11): 0.05 at a true share of 0.5, 0.19 at 0.60, 0.39 at 0.682, 0.45 at 0.70, 0.62 at 0.75, 0.78 at 0.80, 0.87 at 0.833 (brdr-1 and brdr-2's pooled clean share), 0.91 at 0.85. It is underpowered for shares under about 0.8; not known is not evidence of no effect",
+     "hold": "by the score, before the page, the BRDS rule unchanged: ln(J0 brd-rebuild / J0 brd-model) on half B over the 12 page songs (a fallback at ln 0); a hold (the 90% interval wholly above zero, the mean +0.10 or beyond) spares the sitting unless the user asks to hear it",
+     "table": [
+      "BRDR-held",
+      "BRDR-void",
+      "BRDR-above",
+      "BRDR-split",
+      "BRDR-unknown",
+      "BRDR-below"
+     ],
+     "power_12": [
+      {
+       "share": 0.5,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.054
+      },
+      {
+       "share": 0.6,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.187
+      },
+      {
+       "share": 0.682,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.394
+      },
+      {
+       "share": 0.7,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.45
+      },
+      {
+       "share": 0.75,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.616
+      },
+      {
+       "share": 0.8,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.778
+      },
+      {
+       "share": 0.833,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.87
+      },
+      {
+       "share": 0.85,
+       "tie": 0.0909,
+       "songs": 12,
+       "power": 0.909
+      }
+     ]
+    },
+    "counts": {
+     "songs": 12,
+     "class": "clean",
+     "sessions": [
+      7,
+      5
+     ],
+     "shared_sections": 2,
+     "folds_expected": {
+      "fold_0": 7,
+      "fold_2": 5
+     },
+     "renders": {
+      "build": "12 x 2 = 24, and 12 x 4 = 48 for the truth controls",
+      "model_path": "about 12 x 6 = 72 (render, then pick)",
+      "search": "about 12 x 265 = about 3,200 (a preview fallback is not searched)",
+      "board": "48 (both entries, 2 each)",
+      "total": "about 3,400 to 3,600",
+      "rate": "about 30 minutes on 3 processes"
+     },
+     "separations": 12,
+     "rebuilds": "24 preview forward passes and 12 at rebuild-di (CPU)",
+     "training_downloads": 0,
+     "page": {
+      "cards": 14,
+      "first_hearings": 12,
+      "repeats": 2
+     }
+    },
+    "schemas": {
+     "folds": "board-rebuild3-folds-1",
+     "rebuild": "board-rebuild3-di-1",
+     "carriers": "board-rebuild3-carriers-1",
+     "plan": "board-rebuild3-plan-1",
+     "run": "board-rebuild3-run-1",
+     "stop": "board-rebuild3-stop-1",
+     "hold": "board-rebuild3-hold-1",
+     "draw": "board-rebuild3-draw-1",
+     "models": "board-rebuild3-models-1",
+     "preview_record": "board-rebuild3-preview-record-1",
+     "preview": "board-rebuild3-preview-1"
+    }
    }
   }
  ],

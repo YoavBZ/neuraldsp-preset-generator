@@ -21,22 +21,15 @@ lives in the linked documents. Last updated 2026-12-02.
   - **T3, brd-model, declared 2026-11-30** ([plan section](board-plan.md#t3-brd-model-on-the-board-declared-2026-11-30);
     ledger `phase_board_model`, `BRDM_TABLE`): read once against brd-now on board version 2 (built and real songs).
     Not run.
-  - **T4, brd-search, declared 2026-12-01** ([plan section](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01);
-    ledger `phase_board_search`): a song-only search through stock dry guitars; a screen and a transfer check on 20
-    new built songs, then one read `brds-1` against brd-model (`BRDS_TABLE`). The screen passed and the transfer check
-    read go (2026-12-01), but the board run was not launched: the transfer effect was adverse by the score.
-  - **T4b, brd-rebuild, declared 2026-12-01** ([plan section](board-plan.md#t4b-brd-rebuild-on-the-board-declared-2026-12-01);
-    ledger `phase_board_rebuild`): brd-ceil's search through a dry guitar rebuilt from the song's own X-LANCE stem by a
-    stored C′ net, from brd-model's preset; built songs only (12 open, 3 spare), about 4,080 renders after a carrier gate
-    at zero renders; one read `brdr-1` against brd-model (`BRDR_TABLE`, with the score's hold; stops coded
-    `BRDR-stopped`). Run 2026-12-01: no stop; the score did not hold the page. brdr-1 read **BRDR-unknown**: 7 / 1 / 3
-    on 11 songs, share 0.682 [0.429, 0.934], underpowered (0.37 at that share). brd-model stays the current best.
-  - **T4b, brdr-2, declared 2026-12-01** ([plan section](board-plan.md#t4b-brdr-2-brd-rebuilds-second-page-declared-2026-12-01);
-    `phase_board_rebuild_page2`): a second page on 23 built songs, 18 deciding. Read **BRDR-unknown**, 11 / 2 / 5,
-    share 0.667 [0.481, 0.853]. The user, 2026-12-02: convinced; retrain the rebuild net (T4d).
-  - **T4d, brd-rebuild-2, declared 2026-12-02** ([plan section](board-plan.md#t4d-brd-rebuild-2-on-the-board-declared-2026-12-02);
-    `phase_board_retrain`): the rebuild net fine-tuned on X-LANCE stems (two nets), one three-letter read `brdt-1`
-    on 35 built songs against brd-model (`BRDT_TABLE`). Not run.
+  - **T4, brd-search** ([plan](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01)): stock-guitar search;
+    not launched (the transfer effect adverse by the score).
+  - **T4b, brd-rebuild** ([plan](board-plan.md#t4b-brd-rebuild-on-the-board-declared-2026-12-01)): brd-ceil's search
+    through a dry guitar rebuilt from the song's X-LANCE stem by C′. **BRDR-unknown** on brdr-1 (7 / 1 / 3) and
+    brdr-2 (11 / 2 / 5). The clean songs lean its way.
+  - **T4d, brd-rebuild-2** ([plan](board-plan.md#t4d-brd-rebuild-2-on-the-board-declared-2026-12-02)): the rebuild net
+    retrained on X-LANCE stems; **BRDT-unknown** on brdt-1 (14 / 1 / 14).
+  - **T4b, brdr-3** ([plan](board-plan.md#t4b-brdr-3-a-confirmation-page-on-fresh-clean-songs-declared-2026-12-03)):
+    the user's confirmation page on 12 fresh clean songs (confounds: sessions 7 / 5, folds 7 / 5); declared, not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

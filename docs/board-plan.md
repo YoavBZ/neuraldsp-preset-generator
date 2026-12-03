@@ -1253,3 +1253,112 @@ the real songs confirm it); class and session confounded.
 `phase_board_retrain_plan` (before any search render), `phase_board_retrain_stop` (BRDT-stopped),
 `phase_board_entry_brd-rebuild-2`, `phase_board_read_brdt-1` and `phase_board_read_brdt-1_outcome`. The data folder `learn/stem-pairs` under
 the data root joins the cleanup protection list.
+
+## T4b: brdr-3, a confirmation page on fresh clean songs (declared 2026-12-03)
+
+**Declared 2026-12-03** (ledger `board` `phase_board_rebuild_page3`). Nothing is drawn, built, rendered or heard yet.
+- **Why.** brdr-1 and brdr-2 read BRDR-unknown, and brdt-1 (the retrained nets) read BRDT-unknown. Pooled, the clean
+  songs leaned toward brd-rebuild (12 / 1 / 2 at 95%), but that row was beside, and class was confounded with the
+  backing session.
+- **The decision.** The user (2026-12-03) chose a confirmation page for brd-rebuild (October C′) on fresh clean songs.
+- **Code.** `learn/board_rebuild3.py` (the core: the leak rule, the gate's form, the outcome, the declaration) and
+  `learn/board_rebuild3_run.py` (the draw, build, separation, model path, preview and gate, and page 3's adapter). The
+  steps from `folds` on are `learn/board_rebuild2_run.py`'s, unchanged, through that adapter.
+- **Tests.** `tests/test_board_rebuild3.py` and `tests/test_board_rebuild3_run.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild (October C′), read `brdr-3` on fresh clean built songs with true DIs; one preset per
+   song from the song alone.
+2. **Product change.** If heard above brd-model, clean songs' presets come from rebuild-then-search. The scope is the
+   user's call.
+3. **Cheapest.** The 12 fresh clean songs: about 3,600 renders and 12 separations, with no training.
+4. **Next, declared up front.**
+   - Heard above: brd-rebuild becomes the current best for clean songs, then the real-song step. A confound-breaking
+     page may come before any product routing.
+   - Not known or below: the DI branch is parked, and review option 2 is next.
+5. **End to end.** Page `brdr-3` by ear against brd-model, heard against the song.
+
+### The songs, and the confounds named up front
+
+**The songs.** Every eligible clean unit not on a DI file of the board's or the screen's songs: 12 songs, one DI file
+each. They follow the board's draw rules: the true preset is a stored label from another DI file and player, no label
+twice, and the amps as even as the pool allows.
+- **Departure (counted).** Two pairs share a lender section. The board's "no section twice" would cap the page at 10,
+  and the spec is all 12.
+- **The truth labels** take the board's own exclusions.
+
+**Confound 1, session.** All 12 songs are clean and sit on two of the three backing sessions, **7 / 5**. None is on the
+crunch session, so "clean" cannot be told apart from "those backings". It is read beside, by session.
+
+**Confound 2, fold.** The 7 songs on the session K3 fold 0 holds can use only **fold 0**, the sibling net; the other 5
+use fold 2, the net the product would ship. It is read beside, fold 0 against fold 2.
+
+**Home ground.** These are built songs on this plugin, with C′ trained on its renders. A win says nothing yet about
+real records.
+
+### How the songs are made, and the gate
+
+Each step is sealed before the next:
+1. **The draw.** Sealed as `phase_board_rebuild_page3_draw`.
+2. **The build.** The song and its truth control, by the board's own code.
+3. **The separation.** The product's X-LANCE stem, one at a time, never beside renders.
+4. **brd-model's preset.** The product's model path at 0.7.130 (answers, render, pick), with `product_path.py` and
+   `model_preset.py` checked unchanged. Sealed as `phase_board_rebuild_page3_models`.
+5. **The preview, at zero renders.** Both C′ folds are rebuilt for every song. D0's leak rule, extended to these songs,
+   picks the fold (a test reproduces D0's own leak table for the 36 board and screen songs), with amendment 1 applied.
+   Then the board's carrier rule runs on the chosen fold.
+6. **The gate.** The preview is sealed as `phase_board_rebuild_page3_preview`. `folds`, `rebuild-di` and `carriers` must
+   reproduce it.
+
+**What stops the run, and what is only reported.** The user's standing rule: there are no made-up limits.
+- **The run stops only on real faults:**
+  - a carrier differing from the sealed preview;
+  - a first-two lag beyond ±96 samples (misaligned audio);
+  - a leak;
+  - broken audio, a crash, or the disk guard.
+- **Counts are reported.** A song the preview fails falls back to brd-model's preset, plays on one letter, stays out of
+  the read and is counted. There is no count stop.
+- **The only decision rule** is the read's 90% cell.
+
+brd-rebuild's search, start, amp, lag 0, nets, recipe, the hold rule, `BRDR_TABLE` and the home-ground note are
+unchanged.
+
+### The read
+
+**The page `brdr-3`.**
+- The 12 songs as first hearings and 2 repeats (both clean, two different songs), 2 letters, blind.
+- **The letters are balanced** within class × session: brd-rebuild is on letter A for half the two-letter cards. This
+  uses `build_read_page_n`, brdt-1's.
+
+**The deciding row** is the 12 alone, at 90%, coded by `BRDR_TABLE`.
+
+**Beside, never deciding:**
+- by session;
+- fold 0 against fold 2;
+- clustered by session and by truth source;
+- **the pooled clean row across the four pages at 95%:** brdr-1, brdr-2, brdt-1's brd-rebuild-over-brd-model cards,
+  and brdr-3. A song heard on several pages is one cluster.
+
+**Power on 12 songs** (tie rate 1/11): the chance of reading "heard above" by true share.
+
+| True share | 0.50 | 0.60 | 0.682 | 0.70 | 0.75 | 0.80 | 0.833 | 0.85 |
+|---|---|---|---|---|---|---|---|---|
+| Heard above | 0.05 | 0.19 | 0.39 | **0.45** | 0.62 | 0.78 | 0.87 | 0.91 |
+
+brdr-3 is underpowered for shares under about 0.8, so "not known" is not evidence of no effect.
+
+### What runs when
+
+The code and a short review come first. Then, from a frozen tree:
+1. `draw`, then seal `phase_board_rebuild_page3_draw`.
+2. `build --shard k/3` (the songs and their controls).
+3. `separate` (12 runs; MPS; never beside renders).
+4. `model`, then `models`, then seal `phase_board_rebuild_page3_models`.
+5. `preview` (demucs venv, CPU), then `preview-gate`, then seal `phase_board_rebuild_page3_preview`.
+6. `folds`, `rebuild-di`, `carriers`, `plan`, then seal `phase_board_rebuild_page3_plan`.
+7. `search --shard 0/1 --first 2`, then `search --shard k/3`.
+8. `answers`, then seal `phase_board_rebuild_page3_entry`.
+9. `render --shard k/3`, `score`, `hold`.
+10. `page`, then seal `phase_board_read_brdr-3`.
+11. The sitting, `read`, the audit, and `phase_board_read_brdr-3_outcome`.
