@@ -19928,6 +19928,35 @@
      "leak_flagged": 0,
      "deciding_songs_expected": 9
     }
+   },
+   "phase_board_rebuild_page3_plan": {
+    "sealed": "2026-12-03, before any page-3 search render; zero renders since the model path (preview, preview-gate, folds, rebuild-di, carriers, plan)",
+    "sha256": "9c93113a7c686d62d63ff1dd914e96ddf3a586679597bd6ee37cbcb30ddec482",
+    "commit": "2c84d2e18d20153925122aeeb05ba67d17cd92b6",
+    "folds_sha256": "3356db3fc04e459bbf1f8af8381393f0875f6afd46c841492d2fd8edf4e30df2",
+    "rebuild_sha256": "4cf63d104015e831ada085d850cc4640695ba4c4c59dfad9a936c7d263085614",
+    "carriers_sha256": "7e88ff43617c62bafc07a6c57cdd891e234fa572f415509c76f25d4c0f5a3252",
+    "folds": {
+     "fold_0": 5,
+     "fold_2": 7,
+     "flagged": 2,
+     "songs": 12
+    },
+    "carrier_gate": "the sealed preview reproduced on all 12 (11 pass, the 1 pinned fails); no stop",
+    "fallbacks": [
+     "135c131bd235"
+    ],
+    "rebuild_di": {
+     "torch": "2.14.0",
+     "threads": 2,
+     "device": "cpu",
+     "max_abs_diff_preview": 0.0
+    },
+    "first": [
+     "376f8a8e3c36",
+     "484bd24d385b"
+    ],
+    "songs": 12
    }
   }
  ],
