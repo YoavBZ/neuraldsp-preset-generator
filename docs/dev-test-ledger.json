@@ -19816,6 +19816,40 @@
      "preview_record": "board-rebuild3-preview-record-1",
      "preview": "board-rebuild3-preview-1"
     }
+   },
+   "phase_board_rebuild_page3_amend": {
+    "amended": "2026-12-03, before the draw; nothing drawn, built, separated, rendered or heard for page 3; zero renders",
+    "applied": [
+     "binding 1: amendment-1 songs (moved from fold 0 to fold 2) out of the deciding row, in the key, read beside, out of brdr-3's part of the pooled clean row (a test covers it)",
+     "binding 2: the session and fold rows beside at 95% (groups_95)",
+     "binding 3: draw.json counts the true presets also a screen song's (screen_label_overlap): confound 3, carried into the outcome",
+     "binding 4: STOP_REASONS3[2] (a count stop) never used",
+     "non-binding, applied: leak_row's wording; the pooled rule's wording; one-class repeats from two-letter cards; do_model checks the frozen code"
+    ],
+    "keys": {
+     "this": "phase_board_rebuild_page3_amend",
+     "amends": "phase_board_rebuild_page3",
+     "before": "phase_board_rebuild_page3_draw"
+    },
+    "review": "the brdr-3 code review (2026-12-03): PASS WITH AMENDMENTS; binding amendments 1 to 4 applied here, before the draw; the declaration (phase_board_rebuild_page3) is not edited",
+    "flagged": "a song amendment 1 moves from fold 0 to fold 2 (fold 0's carrier fails, fold 2's passes; fold 2 saw its backing session) is read beside, never deciding: its tag in the page's key (field flagged, from the entry); its cards out of the deciding row, the first hearings counted less it (brdr-1's FLAGGED_RULE; the void on the whole page); beside as 'flagged (amendment 1)' and the page with it; out of brdr-3's part of the pooled clean row, the clustered rows and the 95% session and fold rows; in the hold (its rule unchanged) and the 90% groups by ear",
+    "groups_95": "beside, never deciding: the rows by lender session (class x session) and by fold (fold 0, fold 2) also at 95% (board_rebuild2.pooled_row: one song one cluster, the delete-one-song jackknife t interval) over the deciding cards; the 90% group rows stay beside as declared",
+    "confound_3": "true presets: the DIs and backings are fresh, but most true presets are not: draw.json counts the songs whose true preset (its stored label's unit, on its amp) is also a screen song's true preset, heard on brdr-2 and brdt-1 (screen_label_overlap; 9 of 12 in the review's in-memory draw). Read beside: the count in the outcome.",
+    "stop_reasons": {
+     "never_used": [
+      2
+     ],
+     "text": "3 or more songs beyond the sealed preview's fallbacks fall back at the entry",
+     "why": "never used (the user's standing rule: stop only on real faults); entry_stop3 returns None"
+    },
+    "deciding_row": "brdr-3's all row over its 12 fresh clean songs less any flagged song, 90%, BRDR_TABLE: the only declared decision rule",
+    "wording": {
+     "leak_row": "D0's leak rule made general (the band match drops spaces on both sides), not unchanged: equal to D0's own rows on all 48 songs (D0's 36 and page 3's 12)",
+     "pooled": "a song heard on several pages is one cluster: the point is the card mean, the interval clustered by song (score_ear.interval), not its hearings averaged",
+     "repeats": "on a one-class page the two repeats are drawn from the two-letter cards where two exist (a fallback on one letter is never a repeat)",
+     "model": "do_model checks the frozen code (ctx.code_check) before the product path, so brd-model's presets are made at the commit models.json records",
+     "hold": "a hold (by the score) spares the sitting only with the user's word: a hold is taken to the user, it is not a result"
+    }
    }
   }
  ],

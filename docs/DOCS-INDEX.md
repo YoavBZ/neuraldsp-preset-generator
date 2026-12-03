@@ -88,7 +88,7 @@ was declared, what was measured, and the research behind it.
   2026-12-03: BRDT-unknown.
   **T4b, brdr-3** (declared 2026-12-03, its own section of the same plan; code `learn/board_rebuild3.py` and
   `learn/board_rebuild3_run.py`, with the shared steps of `learn/board_rebuild2_run.py`; ledger
-  `phase_board_rebuild_page3`, then `_draw`, `_models`, `_preview`, `_plan`, `_stop`, `_entry`, `_read_brdr-3`,
+  `phase_board_rebuild_page3` and its amendment `_amend`, then `_draw`, `_models`, `_preview`, `_plan`, `_stop`, `_entry`, `_read_brdr-3`,
   `_read_brdr-3_outcome`): brd-rebuild's confirmation page on 12 fresh clean songs. Their own draw, build, separation
   and model path are sealed, and a zero-render preview is the gate. It decides alone at 90%, with the pooled clean row
   of the four pages at 95% beside. Not run.

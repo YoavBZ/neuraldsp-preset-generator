@@ -126,6 +126,8 @@ def draw3(units, board_songs, screen_songs, labels, sealed_units=(), tries=DRAW_
     else:
         raise SystemExit(f"page 3's draw: no draw of {len(byfile)} songs in {tries} attempts (labels {len(keep)})")
     songs = sorted(songs, key=lambda s: s["tag"])
+    shown = {((s.get("label") or {}).get("unit"), (s.get("label") or {}).get("amp") or s.get("amp")) for s in
+             screen_songs}                       # confound 3 (the amendment): true presets also a screen song's
     count = {}
     for s in songs:
         count[s["lender"]["session"]] = count.get(s["lender"]["session"], 0) + 1
@@ -139,6 +141,7 @@ def draw3(units, board_songs, screen_songs, labels, sealed_units=(), tries=DRAW_
             "left_out": left, "truth_label_exclusions": {"a label of Silent Waves or Drowning (by path)": n_out,
                                                          **tcounts},
             "songs": songs, "session_counts": sorted(count.values(), reverse=True),
+            "screen_label_overlap": sum((s["label"]["unit"], s["label"]["amp"]) in shown for s in songs),
             "shared_sections": sum(1 for v in secs.values() if v > 1),
             "spread": {"amps": dict(sorted(((f"clean|{a}", n) for a, n in amps.items() if n))),
                        "lender_sessions": dict(sorted(count.items()))},
@@ -183,8 +186,9 @@ def do_draw(ctx):
     if p.exists():
         raise SystemExit(f"{p} exists: the draw is written once")
     led = ctx.ledger()
-    if R3.KEY3 not in (led or {}):
-        raise SystemExit(f"{B.BOARD_REF} has no {R3.KEY3}: the declaration first")
+    for k in (R3.KEY3, R3.KEY3_AMEND):
+        if k not in (led or {}):
+            raise SystemExit(f"{B.BOARD_REF} has no {k}: the declaration and its amendment first")
     board_songs, screen_songs = sealed_draws(ctx.data)
     pool, labels, lends, info = B.inventory()
     units, left, _ = B.draw_pool(pool, labels, lends)
@@ -276,6 +280,7 @@ def do_model(ctx):
     from learn import board_screen as SC
 
     draw = draw_doc(ctx)
+    ctx.code_check()                               # the amendment: the presets made at the commit models.json records
     done = 0
     for s in sorted(draw["songs"], key=lambda x: x["tag"]):
         md = model_dir(s["tag"], ctx.data)
@@ -451,7 +456,7 @@ class Page3(P2.Page2):
     READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = R3.READ3, R3.KEY3, R3.KEY3_PLAN, R3.KEY3_STOP, R3.KEY3_ENTRY
     KEY_READ, KEY_READ_OUT, KEY_DRAW = R3.KEY3_READ, R3.KEY3_READ_OUT, R3.KEY3_DRAW
     SCHEMAS, SPARES, HOLD_RULE, STOP_REASONS = R3.SCHEMAS3, 0, R3.HOLD_RULE3, R3.STOP_REASONS3
-    BALANCE_LETTERS, SESSION_GROUPS = True, True
+    BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = True, True, True
     ABOUT_REBUILD = R.ABOUT + "; page 3 (brdr-3): fresh clean songs, under their own root"
     ABOUT_MODEL = ("brd-model on page 3's fresh clean songs: the product's model path at 0.7.130 (product_path answers, "
                    "render, pick), sealed in models.json (phase_board_rebuild_page3_models)")
@@ -530,6 +535,12 @@ class Page3(P2.Page2):
 
     def outcome(self, cards, n_first, **kw):
         return R3.brdr3_outcome(cards, n_first, **kw)
+
+    def outcome_kw(self, ctx, key):
+        """The amendment: the flagged songs (the key's, from the entry) out of the deciding row, and confound 3's
+        count from the sealed draw."""
+        return {"flagged": sorted(key.get("flagged") or []),
+                "label_overlap": draw_doc(ctx).get("screen_label_overlap")}
 
 
 PAGE3 = Page3()

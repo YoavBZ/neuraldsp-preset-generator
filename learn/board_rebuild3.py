@@ -146,7 +146,8 @@ def _band_of_session(sess, k3):
 
 
 def leak_row(song, k3):
-    """(Pure.) D0's leak rule for one drawn song (`d0.py`'s leak_table, unchanged): the K3 band of its DI (by DI file,
+    """(Pure.) D0's leak rule for one drawn song (`d0.py`'s leak_table, its band match made general: equal to D0's own
+    rows on all 48 songs, its 36 and page 3's 12): the K3 band of its DI (by DI file,
     DI session, player or group), Guitar-TECHS P1, the K3 band of its lender session; per fold whether it saw the DI and
     the session. -> {"tag", "folds_clean_di_and_session", "folds_clean_di", "flag"}."""
     fo = k3["fold_of_band"]
@@ -246,30 +247,100 @@ READ_RULE3 = {
 }
 
 
+def true_presets_line(label_overlap):
+    """(Pure.) Confound 3 with draw.json's count (the amendment)."""
+    n = "not counted" if label_overlap is None else f"{label_overlap} of {SONGS3}"
+    return f"{CONFOUND_TRUE_PRESETS} Counted: {n}"
+
+
 def brdr3_outcome(cards, n_first, held=False, hold=None, cards1=None, clusters=None, groups=None, offsets=None,
-                  sim_draws=B.POWER_DRAWS):
+                  flagged=(), label_overlap=None, sim_draws=B.POWER_DRAWS):
     """(Pure apart from the interval helpers and the power simulation.) brdr-3's coded outcome: `board_search.
-    held_outcome` on BRDR_TABLE over its own cards; beside it, never deciding: the pooled clean row of the three pages at
-    95% (`cards1`: brdr-1's and brdr-2's clean deciding cards), the clustered rows, the groups, the power statement,
-    the confounds and the home-ground note."""
+    held_outcome` on BRDR_TABLE over its own deciding cards (`flagged`, the amendment-1 songs, out: FLAGGED_RULE3; the
+    void on the whole page, as brdr-1's); beside it, never deciding: the flagged songs and the page with them, the pooled
+    clean row of the four pages at 95% (`cards1`: the earlier pages' clean cards; brdr-3's deciding cards), the
+    clustered rows, the groups at 90% and the session and fold rows at 95% (GROUPS95_RULE), the power statement, the
+    three confounds (the third with draw.json's count, `label_overlap`) and the home-ground note."""
     out = S.held_outcome(RB.BRDR_TABLE, RB.REBUILD_PAIR, [] if held else cards, n_first, held, hold, sim_draws)
     out["home_ground"] = RB.home_ground_note(offsets)
     out["power_statement"] = POWER_STATEMENT3
     out["power_12"] = {str(k): v for k, v in POWER_12.items()}
-    out["confounds"] = CONFOUNDS
+    out["confounds"] = {**CONFOUNDS, "true_presets": true_presets_line(label_overlap)}
     out["next"] = NEXT
-    if held:
+    if held or not out["state"].get("read"):
         return out
+    fl = set(flagged)
+    dec = [c for c in cards if c["tag"] not in fl]
+    if fl:
+        n_dec = n_first - len({c["tag"] for c in cards if c["tag"] in fl and not c.get("repeat")})
+        out = {**S.held_outcome(RB.BRDR_TABLE, RB.REBUILD_PAIR, dec, n_dec, False, hold, sim_draws),
+               **{k: out[k] for k in ("home_ground", "power_statement", "power_12", "confounds", "next")}}
+        if not out["state"].get("read"):
+            raise SystemExit(f"the page is read but its deciding songs are not ({n_dec} first hearings): stop and audit")
     beside = {}
+    if fl:
+        beside["flagged"] = B.read_rows([c for c in cards if c["tag"] in fl], *RB.REBUILD_PAIR)["all"]
+        beside["with_flagged"] = B.read_rows(cards, *RB.REBUILD_PAIR)["all"]
+    if label_overlap is not None:
+        beside["true_presets_shared_with_screen"] = label_overlap
     if cards1 is not None:
-        p = R2.pooled_row(list(cards1) + list(cards))
+        p = R2.pooled_row(list(cards1) + dec)
         beside["pooled_clean"] = None if p is None else {**p, "label": "pooled clean, brdr-1 + brdr-2 + brdt-1 + brdr-3"}
     if clusters:
-        beside["clustered"] = {name: R2.cluster_row(cards, key) for name, key in clusters.items()}
+        beside["clustered"] = {name: R2.cluster_row(dec, key) for name, key in clusters.items()}
     if groups:
         beside["groups"] = RB.group_rows(cards, groups)
+        beside["groups_95"] = {name: R2.pooled_row([c for c in dec if c["tag"] in set(tags)])
+                               for name, tags in groups.items() if name.startswith("session ") or name in GROUPS95}
     out["beside"] = beside
     return out
+
+
+# --- the amendment (phase_board_rebuild_page3_amend: the code review of 2026-12-03, before the draw) -----------------------
+
+KEY3_AMEND = KEY3 + "_amend"
+GROUPS95 = ("fold 0", "fold 2")
+FLAGGED_RULE3 = (
+    "a song amendment 1 moves from fold 0 to fold 2 (fold 0's carrier fails, fold 2's passes; fold 2 saw its backing "
+    "session) is read beside, never deciding: its tag in the page's key (field flagged, from the entry); its cards out "
+    "of the deciding row, the first hearings counted less it (brdr-1's FLAGGED_RULE; the void on the whole page); beside "
+    "as 'flagged (amendment 1)' and the page with it; out of brdr-3's part of the pooled clean row, the clustered rows "
+    "and the 95% session and fold rows; in the hold (its rule unchanged) and the 90% groups by ear")
+GROUPS95_RULE = (
+    "beside, never deciding: the rows by lender session (class x session) and by fold (fold 0, fold 2) also at 95% "
+    "(board_rebuild2.pooled_row: one song one cluster, the delete-one-song jackknife t interval) over the deciding "
+    "cards; the 90% group rows stay beside as declared")
+CONFOUND_TRUE_PRESETS = (
+    "true presets: the DIs and backings are fresh, but most true presets are not: draw.json counts the songs whose true "
+    "preset (its stored label's unit, on its amp) is also a screen song's true preset, heard on brdr-2 and brdt-1 "
+    "(screen_label_overlap; 9 of 12 in the review's in-memory draw). Read beside: the count in the outcome.")
+AMEND3 = {
+    "review": "the brdr-3 code review (2026-12-03): PASS WITH AMENDMENTS; binding amendments 1 to 4 applied here, before "
+              "the draw; the declaration (phase_board_rebuild_page3) is not edited",
+    "flagged": FLAGGED_RULE3,
+    "groups_95": GROUPS95_RULE,
+    "confound_3": CONFOUND_TRUE_PRESETS,
+    "stop_reasons": {"never_used": [2], "text": STOP_REASONS3[2],
+                     "why": "never used (the user's standing rule: stop only on real faults); entry_stop3 returns None"},
+    "deciding_row": "brdr-3's all row over its 12 fresh clean songs less any flagged song, 90%, BRDR_TABLE: the only "
+                    "declared decision rule",
+    "wording": {
+        "leak_row": "D0's leak rule made general (the band match drops spaces on both sides), not unchanged: equal to "
+                    "D0's own rows on all 48 songs (D0's 36 and page 3's 12)",
+        "pooled": "a song heard on several pages is one cluster: the point is the card mean, the interval clustered by "
+                  "song (score_ear.interval), not its hearings averaged",
+        "repeats": "on a one-class page the two repeats are drawn from the two-letter cards where two exist (a fallback "
+                   "on one letter is never a repeat)",
+        "model": "do_model checks the frozen code (ctx.code_check) before the product path, so brd-model's presets are "
+                 "made at the commit models.json records",
+        "hold": "a hold (by the score) spares the sitting only with the user's word: a hold is taken to the user, it is "
+                "not a result"},
+}
+
+
+def amendment3():
+    """`phase_board_rebuild_page3_amend`'s code-built part (the ledger holds it; a test holds them equal)."""
+    return json.loads(json.dumps({"keys": {"this": KEY3_AMEND, "amends": KEY3, "before": KEY3_DRAW}, **AMEND3}))
 
 
 # --- the declaration -----------------------------------------------------------------------------------------------------
@@ -332,10 +403,15 @@ def cmd_declare(_args):
     print(json.dumps(declaration3(), indent=1))
 
 
+def cmd_amend(_args):
+    print(json.dumps(amendment3(), indent=1))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_rebuild3", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("declare").set_defaults(fn=cmd_declare)
+    sub.add_parser("amend").set_defaults(fn=cmd_amend)
     a = ap.parse_args(argv)
     a.fn(a)
 

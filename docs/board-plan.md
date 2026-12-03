@@ -1348,6 +1348,32 @@ unchanged.
 
 brdr-3 is underpowered for shares under about 0.8, so "not known" is not evidence of no effect.
 
+### The amendment, before the draw (2026-12-03)
+
+The code review passed with amendments. They sit in an append-only phase, `phase_board_rebuild_page3_amend`; the
+declaration is not edited.
+1. **Amendment-1 songs leave the deciding row.** A song that amendment 1 moves from fold 0 to fold 2 (fold 2 saw its
+   backing session) is read beside, never deciding:
+   - its tag goes in the page's key;
+   - its cards leave the deciding row, and the first hearings are counted without it;
+   - it is shown beside as "flagged (amendment 1)", and the page is also shown with it;
+   - it is out of brdr-3's part of the pooled clean row and out of the 95% rows.
+
+   The deciding row is the 12 less any such song.
+2. **The session and fold rows are also given at 95%,** beside, over the deciding cards.
+3. **Confound 3, true presets.** The DIs and backings are fresh, but most true presets are not. In the review's draw,
+   9 of the 12 are also true presets of screen songs, which brdr-2 and brdt-1 heard. `draw.json` counts them, and the
+   outcome carries the count.
+4. **The count stop is never used.** The third declared stop reason (a count stop) never fires, under the user's
+   standing rule.
+
+**Smaller fixes:**
+- the leak rule is "made general", not "unchanged": its rows equal D0's on all 48 songs;
+- in the pooled row the point is the card mean, with the interval clustered by song;
+- on a one-class page the repeats come from two-letter cards;
+- `model` checks the frozen code first;
+- a hold by the score goes to the user, and is not a result.
+
 ### What runs when
 
 The code and a short review come first. Then, from a frozen tree:

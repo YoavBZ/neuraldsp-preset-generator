@@ -72,6 +72,7 @@ class _World:
         # page 3's root: 6 clean songs, 3 on the session K3 fold 0 holds, 3 elsewhere; one fails its carrier
         self.tags = sorted(B.tag(f"made-up-clean3-{i}") for i in range(6))
         self.fail = self.tags[4]
+        self.fail0 = None                        # a song whose fold-0 carrier alone fails (amendment 1 moves it)
         draw = {"songs": [{"tag": t, "cls": "clean", "set": "goat", "unit": f"made-up-unit-{i}",
                            "cluster": f"goat/made_up_{i}", "who": "Made-Up Player", "group": "Made-Up Player",
                            "label": {"key": f"made-up-label-{i}", "cluster": f"made-up/l{i % 3}", "unit": "u"},
@@ -132,7 +133,8 @@ class _World:
     def carrier_checks(self, x, gin):
         np = self.np
         x = np.asarray(x, np.float64)
-        bad = any(np.allclose(x[RB.LEAD:], self.recipe(f, self.stems[self.fail])) for f in (0, 2))
+        bad = any(np.allclose(x[RB.LEAD:], self.recipe(f, self.stems[self.fail])) for f in (0, 2)) or (
+            self.fail0 is not None and np.allclose(x[RB.LEAD:], self.recipe(0, self.stems[self.fail0])))
         rec = {"why": "half A under 0.8 active" if bad else None, "finite": True, "samples": len(x),
                "activity": {"A": 0.5 if bad else 1.0, "B": 1.0}, "placement_ms": -1.0}
         return (None if bad else x.astype(np.float32)), rec
@@ -235,9 +237,53 @@ def test_the_whole_page_with_every_truth_reader_raising_on_the_search(world, mon
     assert out["code"] == "BRDR-above" and out["rows"]["all"]["cards"] == 5 and out["rows"]["all"]["same_letter"] == 1
     p = out["beside"]["pooled_clean"]
     assert p["label"].endswith("brdt-1 + brdr-3") and p["cards"] == 5 + 6 and p["above"] == 11 and p["deciding"] is False
-    assert out["power_12"]["0.7"] == 0.45 and out["confounds"] == R3.CONFOUNDS
+    assert out["power_12"]["0.7"] == 0.45 and out["confounds"]["session"] == R3.CONFOUNDS["session"]
+    assert out["beside"]["flagged_tags"] == [] and "true_presets" in out["confounds"]
     text = P2.do_outcome(ctx)
     assert text.startswith("BRDR-above") and "pooled clean" in text and f"{R3.KEY3_READ_OUT}: " in text
+
+
+def test_an_amendment_1_song_is_in_the_key_read_beside_and_out_of_the_pool(world, monkeypatch):
+    """Binding 1: a fold-0 song whose fold-0 carrier fails and fold 2's passes moves to fold 2, flagged; its tag is in
+    the key, its cards leave the deciding row and brdr-3's part of the pooled clean row, and it is read beside."""
+    np = world.np
+    world.fail0 = world.tags[0]                                    # on the session fold 0 holds: fold 0 preferred
+    ctx = world.ctx()
+    _, _, gate = _through_gate(world, ctx)
+    assert gate["songs"][world.fail0]["flag"] is True and gate["songs"][world.fail0]["fold"] == 2
+    assert gate["counts"]["flagged"] == 1 and world.fail0 not in gate["fallbacks"]
+    plan, rep = _through_answers(world, ctx)
+    world.ledger[R3.KEY3_ENTRY] = {"rebuild": rep["rebuild"], "model": rep["model"]}
+    er = json.loads(B.entry_json(RB.REBUILD, world.r3).read_text())
+    assert list(er["flagged"]) == [world.fail0]
+    monkeypatch.setattr(B, "render_song", _render_stub(np))
+    P2.do_render(ctx)
+    P2.do_score(ctx)
+    for name, v in (("verify", lambda root=None: []), ("require_board_seal", lambda *a, **k: None),
+                    ("require_seal", lambda *a, **k: None)):
+        monkeypatch.setattr(B, name, v)
+    monkeypatch.setattr(P, "write_mp4", lambda y, out, cache: (out.parent.mkdir(parents=True, exist_ok=True),
+                                                               out.write_bytes(b"x"), B.file_sha(out))[2])
+    hold = P2.do_hold(ctx)
+    bs = hold["beside"]
+    assert bs["per_song"][world.fail0]["flagged"] is True and bs["group_tags"][P2.FLAGGED_GROUP] == [world.fail0]
+    assert world.fail0 not in bs["group_tags"]["deciding"]
+    key = P2.do_page(ctx)
+    assert key["flagged"] == [world.fail0]
+    ans = {"device": "headphones"}
+    for it in key["items"]:                                        # brd-rebuild heard above, the flagged song below
+        up = it["tag"] != world.fail0
+        ans[it["id"]] = {"rank": {L: 1 if len(it["letters"]) == 1 or (RB.REBUILD in names) == up else 2
+                                  for L, names in it["letters"].items()}}
+    af = world.data / "answers-3f.json"
+    af.write_text(json.dumps({"build": key["build"], "answers": ans}))
+    out = P2.do_read(ctx, af, sim_draws=0)
+    assert out["rows"]["all"]["cards"] == 4 and out["rows"]["all"]["below"] == 0      # 6 less the fallback and flagged
+    assert out["beside"]["flagged_tags"] == [world.fail0] and out["beside"]["flagged"]["below"] == 1
+    assert out["beside"]["pooled_clean"]["cards"] == 4 + 6 and out["beside"]["pooled_clean"]["below"] == 0
+    assert out["beside"]["groups_95"] and all(k.startswith("session ") or k in ("fold 0", "fold 2")
+                                              for k in out["beside"]["groups_95"])
+    assert "flagged (amendment 1)" in P2.do_outcome(ctx)
 
 
 def test_a_carrier_that_differs_from_the_sealed_preview_is_a_fault_stop(world):

@@ -817,6 +817,9 @@ def entries_sealed(ctx):
         raise SystemExit(why)
 
 
+FLAGGED_GROUP = "flagged (amendment 1)"
+
+
 def hold_beside(ctx, songs, roots, scores, draw, board):
     """The hold's beside groups by the score and per song (`board_page.beside_hold_lines`' form)."""
     import math
@@ -834,10 +837,14 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
     fb = {**(ent[ctx.root].get("fallbacks") or {}), **(ent[ctx.sroot].get("fallbacks") or {})}
     folds = {**(ent[ctx.root].get("folds") or {}), **(ent[ctx.sroot].get("folds") or {})}
     lags = {**(ent[ctx.root].get("lag_samples") or {}), **(ent[ctx.sroot].get("lag_samples") or {})}
+    flg = {**(ent[ctx.root].get("flagged") or {}), **(ent[ctx.sroot].get("flagged") or {})} if _pg(ctx).FLAGGED_OUT \
+        else {}
     groups = {"screen": [t for t in tags if t in draw], "spares": [t for t in tags if t not in draw],
               "clean": [t for t in tags if cls[t] == "clean"], "crunch": [t for t in tags if cls[t] == "crunch"],
               "fold 0": [t for t in tags if folds.get(t) == 0], "fold 2": [t for t in tags if folds.get(t) == 2],
-              "deciding": [t for t in tags if t not in fb], "fallbacks": [t for t in tags if t in fb]}
+              "deciding": [t for t in tags if t not in fb and t not in flg], "fallbacks": [t for t in tags if t in fb]}
+    if flg:                                                   # amendment 1's songs: beside, never deciding (page 3)
+        groups[FLAGGED_GROUP] = [t for t in tags if t in flg]
     docs = {}
     for root in {ctx.root, ctx.sroot}:
         if root not in roots_used:
@@ -862,7 +869,7 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
         rd, md = docs[root][a].get(t), docs[root][b].get(t)
         di = B.truth_dir(t, root) / B.TRUTH_FILES["di"]
         per[t] = {"status": "screen" if t in draw else "spare", "cls": cls[t], "ln_A": ln(t, "A"), "ln_B": ln(t, "B"),
-                  "fold": folds.get(t), "flagged": False, "fallback": (fb.get(t) or {}).get("reason"),
+                  "fold": folds.get(t), "flagged": t in flg, "fallback": (fb.get(t) or {}).get("reason"),
                   "lag_samples": lags.get(t), "moved": R.moved(rd["settings"], md["settings"]) if rd and md else None,
                   "amp_is_truth": (md.get("amp") == truth_amp) if (md and truth_amp) else None,
                   "true_di_offset_db": R.balance_offset_db(np.load(di)) if di.exists() else None,
@@ -989,6 +996,8 @@ def do_page(ctx):
         fb += sorted(json.loads(B.entry_json(RB.REBUILD, ctx.root).read_text()).get("fallbacks") or {})
     extra = {"fallbacks": fb, "hold_sha256": B.file_sha(hp), "board_version": P.SEARCH_BOARD_VERSION,
              "roots": {t: "screen" for t in roots}, "page": _pg(ctx).READ}
+    if _pg(ctx).FLAGGED_OUT:                      # brdr-3's amendment 1: the moved songs' tags in the key, read beside
+        extra["flagged"] = sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("flagged") or {})
     if _pg(ctx).BALANCE_LETTERS:                  # brdr-3: the letters balanced within class x session (build_read_page_n)
         strata = {t: (draw.get(t) or {}).get("lender", {}).get("session") or "spare" for t in roots}
         return P.build_read_page_n(_pg(ctx).READ, RB.REBUILD_PAIR, RB.REBUILD_PAIR, songs, board, ctx.root, roots=roots,
@@ -1064,9 +1073,10 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
                            clusters={"lender session": session, "truth source": truth}, groups=groups,
                            offsets={t: {"true_di_db": r.get("true_di_offset_db"), "carrier_db": r.get(
                                "carrier_offset_db")} for t, r in ((hold.get("beside") or {}).get("per_song") or
-                                                                    {}).items()}, sim_draws=sim_draws)
-    out["beside"].update({"deciding_songs": out["rows"]["all"]["cards"] if out["rows"].get("all") else 0,
-                          "flagged_tags": []})
+                                                                    {}).items()}, sim_draws=sim_draws,
+                           **_pg(ctx).outcome_kw(ctx, key))
+    out.setdefault("beside", {}).update({"deciding_songs": out["rows"]["all"]["cards"] if out["rows"].get("all") else 0,
+                                         "flagged_tags": sorted(key.get("flagged") or [])})
     out.update({"read": rid, "build": key["build"], "first": key["first"], "second": key["second"],
                 "fallbacks": key.get("fallbacks") or [], "hold_sha256": key.get("hold_sha256"),
                 "real_line": RB.REAL_LINE, "key_sha256": B.file_sha(kp),
@@ -1093,6 +1103,17 @@ def outcome_lines(r):
         if row:
             out.append(f"clustered by {name} (beside, 90%): share {row.get('share')} [{row.get('lo90')}, "
                        f"{row.get('hi90')}]; {row.get('reading')}")
+    if bs.get("flagged"):
+        f = bs["flagged"]
+        out.append(f"flagged (amendment 1), beside, never deciding: {len(bs.get('flagged_tags') or [])} songs, "
+                   f"share {f.get('share')} [{f.get('lo90')}, {f.get('hi90')}]; the page with them: share "
+                   f"{(bs.get('with_flagged') or {}).get('share')}")
+    for name, row in (bs.get("groups_95") or {}).items():
+        if row:
+            out.append(f"{name} (beside, 95%): share {row['share']:.3f} [{row['lo95']}, {row['hi95']}] on {row['cards']} "
+                       f"songs; {row['reading']}")
+    if "true_presets_shared_with_screen" in bs:
+        out.append(f"confound 3, true presets also a screen song's: {bs['true_presets_shared_with_screen']} songs")
     out.append(f"power (declared): {r.get('power_statement')}")
     return out
 
@@ -1116,7 +1137,7 @@ class Page2:
     READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = R2.READ2, R2.KEY2, R2.KEY2_PLAN, R2.KEY2_STOP, R2.KEY2_ENTRY
     KEY_READ, KEY_READ_OUT, KEY_DRAW = R2.KEY2_READ, R2.KEY2_READ_OUT, R2.KEY_SCREEN_DRAW
     SCHEMAS, SPARES, HOLD_RULE, STOP_REASONS = R2.SCHEMAS2, R2.SPARES, R2.HOLD_RULE2, R2.STOP_REASONS2
-    BALANCE_LETTERS, SESSION_GROUPS = False, False
+    BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = False, False, False
     ABOUT_REBUILD, ABOUT_MODEL = ABOUT_REBUILD, ABOUT_MODEL
     screen_root, work_root = staticmethod(R2.screen_root), staticmethod(R2.work_root)
 
@@ -1180,6 +1201,12 @@ class Page2:
 
     def outcome(self, cards, n_first, **kw):
         return R2.brdr2_outcome(cards, n_first, **kw)
+
+    def outcome_kw(self, ctx, key):
+        """The page's own arguments to `outcome` beyond the shared ones (page 2: none; its key holds no flagged song)."""
+        if key.get("flagged"):
+            raise SystemExit(f"{self.READ}'s key holds flagged songs: page 2 reads none")
+        return {}
 
 
 PAGE2 = Page2()

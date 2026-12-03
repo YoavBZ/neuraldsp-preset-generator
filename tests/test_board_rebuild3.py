@@ -112,7 +112,8 @@ def test_brdr3_decides_alone_and_pools_the_clean_rows_beside():
     cards = [_card(i, 1, 2) for i in range(12)]
     out = R3.brdr3_outcome(cards, 12, sim_draws=0)
     assert out["code"] == "BRDR-above" and out["rows"]["all"]["cards"] == 12 and out["beside"] == {}
-    assert out["power_12"]["0.7"] == 0.45 and out["confounds"] == R3.CONFOUNDS and out["next"] == R3.NEXT
+    assert out["power_12"]["0.7"] == 0.45 and out["next"] == R3.NEXT
+    assert out["confounds"] == {**R3.CONFOUNDS, "true_presets": R3.true_presets_line(None)}
     earlier = [_card(100 + i, 1 + i % 2, 2 - i % 2) for i in range(10)] + [_card(100, 1, 2)]   # one song heard twice
     split = [_card(i, 1 + i % 2, 2 - i % 2) for i in range(12)]
     o = R3.brdr3_outcome(split, 12, cards1=earlier, sim_draws=0)
@@ -120,6 +121,43 @@ def test_brdr3_decides_alone_and_pools_the_clean_rows_beside():
     assert o["code"] == "BRDR-unknown" and p["label"].endswith("brdt-1 + brdr-3") and p["deciding"] is False
     assert p["cards"] == 23 and p["interval"] == "95%"
     assert R3.brdr3_outcome([], 12, held=True, hold={"hold": True})["code"] == "BRDR-held"
+
+
+def test_the_amendment_flagged_songs_leave_the_deciding_row_and_the_pool():
+    """Binding 1: an amendment-1 song is read beside, never deciding, and is out of brdr-3's part of the pooled row;
+    binding 2: the session and fold rows at 95%; binding 3: the true-preset count in the confounds and beside."""
+    cards = [_card(i, 1, 2) for i in range(10)] + [_card(10, 2, 1), _card(11, 2, 1)]
+    fl = [cards[10]["tag"], cards[11]["tag"]]
+    groups = {"session made-up-a | clean": [c["tag"] for c in cards[:6]],
+              "session made-up-b | clean": [c["tag"] for c in cards[6:]], "fold 0": [c["tag"] for c in cards[:5]],
+              "fold 2": [c["tag"] for c in cards[5:]], "clean": [c["tag"] for c in cards]}
+    o = R3.brdr3_outcome(cards, 12, cards1=[], groups=groups, flagged=fl, label_overlap=9, sim_draws=0)
+    assert o["rows"]["all"]["cards"] == 10 and o["rows"]["all"]["above"] == 10 and o["code"] == "BRDR-above"
+    bs = o["beside"]
+    assert bs["flagged"]["cards"] == 2 and bs["flagged"]["below"] == 2 and bs["with_flagged"]["cards"] == 12
+    assert bs["pooled_clean"]["cards"] == 10 and bs["pooled_clean"]["below"] == 0                   # flagged out
+    assert set(bs["groups_95"]) == {"session made-up-a | clean", "session made-up-b | clean", "fold 0", "fold 2"}
+    assert bs["groups_95"]["fold 2"]["cards"] == 5 and bs["groups_95"]["fold 2"]["interval"] == "95%"
+    assert bs["groups"]["fold 2"]["cards"] == 7                                                     # 90%, all cards
+    assert bs["true_presets_shared_with_screen"] == 9 and "9 of 12" in o["confounds"]["true_presets"]
+    plain = R3.brdr3_outcome(cards, 12, sim_draws=0)
+    assert plain["rows"]["all"]["cards"] == 12 and plain["beside"] == {}
+    void = R3.brdr3_outcome([dict(c, heard=None) for c in cards], 12, flagged=fl, sim_draws=0)
+    assert void["code"] == "BRDR-void"                                                              # the whole page's
+
+
+def test_the_amendment_is_in_the_ledger_before_the_draw():
+    e = _ledger_entry()
+    a = e[R3.KEY3_AMEND]
+    for k, v in R3.amendment3().items():
+        assert a[k] == v, k
+    ks = list(e)
+    assert ks.index(R3.KEY3_AMEND) > ks.index(R3.KEY3)
+    assert R3.KEY3_DRAW not in e or ks.index(R3.KEY3_DRAW) > ks.index(R3.KEY3_AMEND)
+    assert a["stop_reasons"]["text"] == R3.STOP_REASONS3[2] and "never used" in a["stop_reasons"]["why"]
+    assert R3.KEY3_AMEND not in R3.KEYS3 and R3.declaration3() == {k: e[R3.KEY3][k] for k in R3.declaration3()}
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(a), _private_words(), patterns=hexless) == []
 
 
 def test_the_12_song_power_recomputes():
@@ -144,6 +182,7 @@ def test_the_draw_on_the_real_pool_gives_12_clean_songs_on_two_sessions():
     assert P3.draw3_refusal(d, board_songs, screen_songs) is None
     assert len(d["songs"]) == 12 and d["session_counts"] == list(R3.SESSION_COUNTS)
     assert d["screen_overlap"] == {"di_files": [], "units": []} and d["shared_sections"] == R3.SHARED_SECTIONS
+    assert d["screen_label_overlap"] == 9                                      # confound 3 (the review's count)
 
 
 # --- the declaration and the docs ----------------------------------------------------------------------------------------------
