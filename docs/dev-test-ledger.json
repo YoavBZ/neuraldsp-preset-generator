@@ -19451,6 +19451,125 @@
     },
     "seed": 20262102,
     "re_hearing": "the user is told before the sitting that the songs were heard before (brdr-1, brdr-2) and two of the three clips are the same as there (R8 d)"
+   },
+   "phase_board_read_brdt-1_outcome": {
+    "code": "BRDT-unknown",
+    "read_sha256": "4db8adba8012dea17c97b8a51512592f3e7ca41ded1d8346ebd3a16820304316",
+    "audit_sha256": "784ec0b4e19f2df087ab6b69074f6d5d851609b11af0363726907b15f9eca9a1",
+    "audit": "CONFIRMED WITH CORRECTIONS (2026-12-03); the corrections change no number, no cell and no route",
+    "sealed": "2026-12-03, after the audit; zero renders",
+    "current_best": "brd-model",
+    "deciding_row": {
+     "pair": "brd-rebuild-2 over brd-model",
+     "songs": 29,
+     "above_ties_below": [
+      14,
+      1,
+      14
+     ],
+     "share": 0.5,
+     "lo90": 0.342,
+     "hi90": 0.658,
+     "closeness_gap": 0.143,
+     "closeness_lo90": -0.318,
+     "closeness_hi90": 0.604,
+     "reading": "not known by ear",
+     "power_at_hi90": 0.565
+    },
+    "beside": {
+     "rebuild2_over_rebuild": {
+      "songs": 29,
+      "above_ties_below": [
+       7,
+       14,
+       8
+      ],
+      "share": 0.483,
+      "lo90": 0.367,
+      "hi90": 0.598,
+      "reading": "not known by ear"
+     },
+     "rebuild_over_model": {
+      "songs": 27,
+      "above_ties_below": [
+       14,
+       2,
+       11
+      ],
+      "share": 0.556,
+      "lo90": 0.396,
+      "hi90": 0.715,
+      "reading": "not known by ear"
+     },
+     "clean": {
+      "songs": 17,
+      "above_ties_below": [
+       10,
+       1,
+       6
+      ],
+      "share": 0.618,
+      "lo90": 0.412,
+      "hi90": 0.823
+     },
+     "crunch": {
+      "songs": 12,
+      "above_ties_below": [
+       4,
+       0,
+       8
+      ],
+      "share": 0.333,
+      "lo90": 0.078,
+      "hi90": 0.589
+     },
+     "product_row": {
+      "songs": 35,
+      "fallback_ties": 6,
+      "above_ties_below": [
+       14,
+       7,
+       14
+      ],
+      "share": 0.5,
+      "lo90": 0.37,
+      "hi90": 0.63
+     },
+     "score_half_B": {
+      "mean": -0.121,
+      "lo90": -0.301,
+      "hi90": 0.059,
+      "songs": 29,
+      "by": "the score (J0)"
+     }
+    },
+    "section7": {
+     "item": 1,
+     "why": "BRDT-unknown, and the beside row brd-rebuild-2 over brd-rebuild is not heard above"
+    },
+    "corrections": {
+     "1_ear_score_wording": "the ear and the score agree on the sign card by card (27 of 28 untied); the score's mean lean is size, not count (larger gains where brd-rebuild-2 wins), not more wins",
+     "2_per_session_split": {
+      "note": "brd-rebuild-2 over brd-model by backing session, names kept private; class and session are confounded on these songs",
+      "session_1_clean": {
+       "songs": 9,
+       "share": 0.833
+      },
+      "session_2_clean_with_1_crunch_song": {
+       "songs": 9,
+       "share": 0.444,
+       "share_on_its_8_clean": 0.375
+      },
+      "session_3_crunch": {
+       "songs": 11,
+       "share": 0.273
+      }
+     },
+     "3_recognition_flips": "the 3 sign flips of brd-rebuild over brd-model against brdr-1/2 (of 24 untied) are all clean songs; the clean lead shrank on this third look (12/1/2 to 9/1/5 on the same clips); no re-hearing flag",
+     "4_sitting_in_two_parts": "5 cards in a first part, then 26 cards about eight hours later (2026-12-03); both repeats fell in the second part; device earbuds; 29 of 29 first hearings answered, 0 can't-judge, no notes",
+     "5_last_letter_lean": "on the 27 three-letter cards letter C was ranked best (ties included) 18 times, B 11, A 8; balanced by design (each entry on each letter equally within class), so it adds noise, not bias"
+    },
+    "next_step": "the user's call (orchestrator recommends the fresh clean confirmation page)"
    }
   }
  ],
