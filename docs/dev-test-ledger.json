@@ -22105,6 +22105,27 @@
     "product_unchanged_since": "d0f6f87b49f7",
     "renders": "6 kept renders a song (each fresh and primed), 114 in all; 19 X-LANCE separations before them",
     "sealed": "2026-12-06; the product path at 0.7.130 (answers, render, pick), every renderer under the render-path gate"
+   },
+   "phase_board_realamp_plan": {
+    "sha256": "ab82fe0c3dc67a08deee7abf294e17ec70ad50ae4c747edabfdbb20dee7a9128",
+    "commit": "8658f5d98f4e",
+    "songs": 19,
+    "fallbacks": 0,
+    "first": 2,
+    "folds": {
+     "0": 1,
+     "1": 6,
+     "2": 8,
+     "3": 4
+    },
+    "rows": {
+     "clean": true,
+     "crunch": false
+    },
+    "rebuild_sha256": "42a7da933be8d29b176b7f27e9ea3752a00f7e082a54485d8d8a62c2da226e24",
+    "carriers_sha256": "d8c5616a4f03185e067d90a353bce59850503fe9e81dc49d1fe1eea72455654f",
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "sealed": "2026-12-06; zero renders; 19 CPU rebuilds (folds by their pins), every carrier passes the board rule"
    }
   }
  ],
