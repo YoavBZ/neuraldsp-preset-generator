@@ -112,6 +112,11 @@ was declared, what was measured, and the research behind it.
   measured lag) and the read per class row. brd-split's space (B1, `learn/board_split.py`; its runs not built: the
   scope change of 2026-12-06); brdr-4's backing builder (A1, `learn/board_backing.py`) and page (A2,
   `learn/board_rebuild4.py`, `learn/board_rebuild4_run.py`; declared `phase_board_rebuild_page4_code`).
+  **brd-dyn** (declared 2026-12-06, its own section of the same plan; code `learn/board_dyn.py`,
+  `learn/board_dyn_check.py`, `learn/board_dyn_chain.zsh`; ledger `phase_board_dyn`, `_premise`,
+  `_premise_outcome`): a level stage learned on a frozen C′ for crunch dynamics; reads brdd-1 and brdd-2
+  (`BRDD1_TABLE`, `BRDD2_TABLE`, keyed by read id). Its premise check P1 (`DYNP_TABLE`) runs first and can drop the
+  route before any training.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

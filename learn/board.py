@@ -1891,6 +1891,84 @@ READ_SLOTS = {DAY1: SLOTS, READ_MODEL: SLOTS,
               "brds-1": SLOTS[:2], "brdr-1": SLOTS[:2], "brdr-2": SLOTS[:2], "brdt-1": SLOTS[:2],   # built pages
               "brdr-3": (("built", "clean"),), READ_REBUILD4: (("built", "clean"),),
               READ_SPLIT: (("built", "crunch"),)}                   # brda-1: per class row, ("real", class)
+# brd-dyn (2026-12-06; ledger `phase_board_dyn`; its pure core and declaration are `learn/board_dyn.py`): brd-rebuild's
+# pipeline with a level stage learned on trusted pairs on top of a frozen C′. Two reads, one a class, each keyed by its
+# read id with its own table (the review's amendment 7): brdd-1 (built crunch) against the crunch slot's current best,
+# brdd-2 (built clean) against the clean slot's current best when the page is made (brd-rebuild or brd-model). A cell's
+# best is the read's first or second entry (ROW_FIRST, ROW_SECOND), resolved per read by `current_bests`.
+DYN = "brd-dyn"
+READ_DYN_CRUNCH, READ_DYN_CLEAN = "brdd-1", "brdd-2"
+DYN_READS = {"crunch": READ_DYN_CRUNCH, "clean": READ_DYN_CLEAN}
+DYN_PAIRS = {"crunch": (DYN, MODEL), "clean": (DYN, REBUILD)}     # first over second, as declared (2026-12-06); the
+#                                                                   second is the slot's current best at the page (A7)
+DYN_SECONDS = {"crunch": (MODEL, SPLIT), "clean": (REBUILD, MODEL)}   # every second a page may meet, per class
+
+
+def _brdd_table(cls, above_then, unknown_then):
+    """One class row's BRDD cells (the plan's BRDD_TABLE, one row a class); bests ROW_FIRST (brd-dyn) or ROW_SECOND
+    (the slot's best on the page: unchanged)."""
+    return (
+        {"code": "BRDD-stopped", "match": {"stopped": True},
+         "when": "a coded stop of phase_board_dyn (P1 to P3's tables, or a run stop)",
+         "then": "by P1 to P3's tables (DYNP, DYNF, DYNS); no page", "best": ROW_SECOND},
+        {"code": "BRDD-held", "match": {"stopped": False, "held": True},
+         "when": f"the score holds the {cls} page (brd-dyn decided worse on the held half B: the 90% interval of ln(J0 "
+                 "brd-dyn / J0 of the second) wholly above zero and the mean at +0.10 or beyond) and the user has not "
+                 "asked to hear it",
+         "then": "the effect size by the score goes to the user; no page unless asked. Not an ear result",
+         "best": ROW_SECOND},
+        {"code": "BRDD-void", "match": {"stopped": False, "held": False, "read": False},
+         "when": "the page has under 85% of its first hearings answered",
+         "then": "the page is not read; finish it", "best": ROW_SECOND},
+        {"code": "BRDD-above", "match": {"stopped": False, "held": False, "read": True, "reading": HEARD_ABOVE},
+         "when": f"brd-dyn heard above the {cls} slot's best on the page (the all row, 90%)",
+         "then": above_then, "best": ROW_FIRST},
+        {"code": "BRDD-unknown", "match": {"stopped": False, "held": False, "read": True, "reading": NOT_KNOWN},
+         "when": f"brd-dyn over the {cls} slot's best not known by ear (the all row)",
+         "then": unknown_then, "best": ROW_SECOND},
+        {"code": "BRDD-below", "match": {"stopped": False, "held": False, "read": True, "reading": HEARD_BELOW},
+         "when": f"brd-dyn heard below the {cls} slot's best (the all row)",
+         "then": f"dropped for {cls} with its effect size; where the score said closer, the clips and the score are "
+                 f"audited first. The {cls} slot is unchanged", "best": ROW_SECOND},
+    )
+
+
+BRDD1_TABLE = _brdd_table(
+    "crunch",
+    "brd-dyn becomes the current best for crunch built songs (with the home-ground note); brda-1's crunch real-amp row "
+    "plays brd-dyn; then one net fitted on all players for the product (the user's D4 call), then T5 (brd-fx)",
+    "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside. "
+    "If the share is over 0.5, brda-1's crunch row still plays brd-dyn (a point-estimate routing rule, for a beside "
+    "venue only); otherwise crunch keeps its best and route 2 (a learned tone measure) is next. Never 'failed'")
+BRDD2_TABLE = _brdd_table(
+    "clean",
+    "brd-dyn becomes the current best for clean built songs (with the home-ground note); clean routing stays the user's "
+    "scope call",
+    "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; "
+    "clean keeps its best (brd-rebuild or brd-model, whichever the page played). Never 'failed'")
+BRDD_TABLES = {READ_DYN_CRUNCH: BRDD1_TABLE, READ_DYN_CLEAN: BRDD2_TABLE}
+READ_TABLES.update(BRDD_TABLES)                                    # keyed by read id: the second varies by slot (A7)
+READ_ID_TABLES = tuple(k for k in READ_TABLES if isinstance(k, str))
+READ_SLOTS.update({READ_DYN_CRUNCH: (("built", "crunch"),), READ_DYN_CLEAN: (("built", "clean"),)})
+
+
+def brdd_states():
+    """Every reachable state of one BRDD class row: a stop; the hold; the page's read states (built songs only)."""
+    return [{"stopped": True}, {"stopped": False, "held": True}] + [
+        {"stopped": False, "held": False, "read": r, "reading": x} for r in (False, True) for x in READINGS]
+
+
+def brdd_table_problems(table):
+    """(Pure.) A BRDD table's guard over its 8 states; a cell's best is the read's first or second entry."""
+    return table_problems(table, (ROW_FIRST, ROW_SECOND), brdd_states())
+
+
+def row_best(cell_best, first, second):
+    """(Pure.) A cell's "current best after" on a read: ROW_FIRST and ROW_SECOND resolve to the read's first and second
+    entries (the BRDD tables); any other value is itself."""
+    return first if cell_best == ROW_FIRST else second if cell_best == ROW_SECOND else cell_best
+
+
 # What T3 does after day one's read, by day one's cell (plan section 5)
 T3_BY_DAY1 = {
     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
@@ -3479,8 +3557,9 @@ def current_bests(reads, candidates, start=NOW):
         for s in read_slots(r):
             cur = best[s]
             if cell is not None:
-                if cur in (first, second) and (cell["best"] in candidates or cell["best"] == cur):
-                    best[s] = cell["best"]
+                after = row_best(cell["best"], first, second)            # brd-dyn's BRDD tables: the read's own pair
+                if cur in (first, second) and (after in candidates or after == cur):
+                    best[s] = after
             elif cur == second and first in candidates and heard:
                 best[s] = first
     return best

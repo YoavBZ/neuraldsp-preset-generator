@@ -65,6 +65,11 @@ lives in the linked documents. Last updated 2026-12-05.
   on crunch; the user does not want heuristic composites). brdr-4's code is written and tested (the backing builder,
   the sessions and their scope page, the draw, the page); it waits for the orchestrator's go once brda-1's clean count
   is in hand. Nothing run.
+- **brd-dyn, declared 2026-12-06** ([plan section](board-plan.md#brd-dyn-crunch-dynamics-the-premise-check-first-declared-2026-12-06)):
+  the user's route 1 for crunch: a level stage learned on a frozen C′ so the rebuilt DI's crunch dynamics come out
+  right, reads brdd-1 (crunch) and brdd-2 (clean). First the premise check P1 (two oracle rows on the 14 stored
+  crunch songs, `DYNP_TABLE`), which can drop the route before any training; its code is written and tested, nothing
+  run (`phase_board_dyn`).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

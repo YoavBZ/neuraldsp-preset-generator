@@ -1,0 +1,347 @@
+"""brd-dyn's premise check P1 (`learn/board_dyn_check.py`, unit U1): on brd-rebuild's made-up world (its run test's
+board of 3 built songs, stub renderer, brd-rebuild searched and its entry sealed), with the truth reader, the carrier
+rule's levelling and the judge's distance injected: the rows (the zero-render carrier reproduction, Q2's placement
+exemption, Q1's level oracle and its check, the drops), the plan and its seals, A6's start-reference reproduction, the
+searches (the first two and the lag stop, the level row only on DYNP's call), the scores, need-level and the coded
+cell; the equivalence with brd-rebuild's own search on COMPARE_FIELDS when handed brd-rebuild's carrier; and that no
+module on the entry's path imports this one. Test keys are plainly made up; numpy behind importorskip."""
+
+import json
+import math
+import pathlib
+import re
+
+import pytest
+
+from learn import board as B
+from learn import board_dyn as D
+from learn import board_dyn_check as C
+from learn import board_rebuild as RB
+from learn import board_rebuild_run as R
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_the_module_imports_no_numpy_or_torch_at_import():
+    import subprocess
+    import sys
+
+    code = "import sys; import learn.board_dyn_check; print('numpy' in sys.modules, 'torch' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=REPO)
+    assert out.stdout.strip() == "False False", out.stderr
+
+
+def test_no_module_imports_the_truth_reader():
+    pat = re.compile(r"import\s+board_dyn_check|from\s+learn\.board_dyn_check|learn\.board_dyn_check\s+import|"
+                     r"board_dyn_check\s+as\s")
+    hits = [p.name for p in (REPO / "learn").glob("*.py") if p.name != "board_dyn_check.py" and pat.search(p.read_text())]
+    assert hits == []
+
+
+# --- the made-up world ---------------------------------------------------------------------------------------------------------
+
+class _Dyn:
+    """brd-rebuild's run-test world, searched and sealed, plus what P1 reads: the draw (every song crunch; the flagged
+    one out by the stored rule), brd-model's and brd-rebuild's stored scores (half-B J0 2.0), the truth controls, and
+    the truth (made-up true DIs: the stem under a rising envelope with a lead-in)."""
+
+    def __init__(self, tmp, monkeypatch, judge=1.0):
+        from tests.test_board_rebuild_run import _World
+
+        np = pytest.importorskip("numpy")
+        import analysis.aligned as AL
+
+        from learn import full_controls_c1b as FC
+        from learn import note_replay as NR
+        from learn import scratch_search as SS
+
+        monkeypatch.setattr(NR, "half_distance", lambda ref, y, di, lag, half: 1.0 + float(np.mean(np.abs(y))))
+        monkeypatch.setattr(AL, "estimate_lag", lambda rec, renders, **k: 7)
+        monkeypatch.setattr(SS, "BUDGET", 12)
+        monkeypatch.setattr(FC, "BUDGET_ROOMS", 4)
+        monkeypatch.setattr(FC, "BUDGET_MICS_EQ", 6)
+        self.np, self.data = np, tmp
+        self.w = w = _World(tmp, monkeypatch)
+        rctx = w.ctx()
+        w.through_plan(rctx)
+        R.do_search(rctx, first=2)
+        R.do_search(rctx)
+        _, esha, _ = R.do_answers(rctx)
+        w.ledger[RB.KEY_ENTRY] = {"sha256": esha}
+        self.tags, root = w.tags, w.root
+        (root / "draw.json").write_text(json.dumps({"songs": [
+            {"tag": t, "cls": "crunch", "lender": {"session": f"made/up/Session{i % 2}"}} for i, t in enumerate(w.tags)]}))
+        for name in (B.MODEL, B.REBUILD):
+            B.score_json(name, root).write_text(json.dumps({"songs": {t: {"j0_by_half": {"A": 2.0, "B": 2.0}}
+                                                                      for t in w.tags}}))
+        for t in w.tags:
+            B.control_path(t, root).parent.mkdir(parents=True, exist_ok=True)
+            B.control_path(t, root).write_text(json.dumps({"passed": True}))
+        rng = np.random.default_rng(5)
+        self.truth = {}
+        for i, t in enumerate(w.tags):
+            body = w.stems[t] * np.linspace(0.2, 1.0, len(w.stems[t]))
+            self.truth[t] = {"di": np.concatenate([0.01 * rng.standard_normal(D.LEAD), body]).astype(np.float32),
+                             "truth": w.stems[t], "truth_preset": {"amp": "ac20" if i == 0 else "pr12"}}
+        self.used = [w.tags[0], w.tags[2]]                     # tags[1] is flagged: out by the stored rule
+        self.judge = judge
+        monkeypatch.setattr(B, "render_preset", lambda di, doc: (np.asarray(di, np.float64)[D.LEAD:] * 0.3, 0.0))
+        monkeypatch.setattr(B, "judge_truth", lambda truth, y, di: {"A": self.judge, "B": self.judge})
+        monkeypatch.setattr(B, "knob_record", lambda doc, tp: {"same_amp": True})
+        self.checks = w.carrier_checks
+
+    def ctx(self, logs=None, carrier_checks=None):
+        w = self.w
+        return C.Ctx(data=self.data, ledger=w.ledger, new_renderer=w.ctx().new_renderer, lists=w.ctx()._lists,
+                     commit=w.commit, load_board=lambda: w.board, log=(logs.append if logs is not None else lambda m: None),
+                     guard=False, roots=("board",), carrier_checks=carrier_checks or self.checks,
+                     measure=lambda x: x, parts=lambda t, which: self.truth[t])
+
+    def declare(self):
+        self.w.ledger[D.KEY] = D.declaration()
+
+    def seal(self, ctx):
+        self.w.ledger[D.KEY_PREMISE] = {"sha256": B.file_sha(C.plan_path(self.data)),
+                                        "rows_sha256": B.file_sha(C.rows_path(self.data))}
+        return C.require_plan_seal(ctx)
+
+
+@pytest.fixture
+def dyn(tmp_path, monkeypatch):
+    return _Dyn(tmp_path, monkeypatch)
+
+
+# --- the whole premise path ---------------------------------------------------------------------------------------------------
+
+def test_the_whole_premise_path_to_dynp_level(dyn):
+    np = dyn.np
+    ctx = dyn.ctx()
+    rows, rsha = C.do_rows(ctx)
+    assert rows["order"] == dyn.used and rows["dropped"] == [] and rows["counts"]["right_amp"] == 1
+    for t in dyn.used:
+        r = rows["songs"][t]
+        assert r["level_check"]["median"] <= D.LEVEL_TOL_DB and len(r["level_check"]["refinements"]) == D.REFINE + 1
+        assert r["checks"][D.ROW_TRUE_DI]["why"] is None and not r["checks"][D.ROW_TRUE_DI]["placement_exempt"]
+        for w in D.ROWS:
+            x = np.load(C.carrier_path(w, t, dyn.data))
+            assert len(x) == 492000 and x.dtype == np.float32 and C.npy_sha(x) == r["carriers"][w]
+        assert np.array_equal(np.load(C.carrier_path(D.ROW_TRUE_DI, t, dyn.data)), dyn.truth[t]["di"])
+        lv = np.load(C.carrier_path(D.ROW_TRUE_LEVEL, t, dyn.data))
+        assert not np.any(lv[:D.LEAD]) and "level" in r["beside"] and "long_term_db" in r["beside"]
+    with pytest.raises(SystemExit, match="written once"):
+        C.do_rows(ctx)
+    with pytest.raises(SystemExit, match=D.KEY):
+        C.do_plan(ctx)                                                      # the declaration not on origin/board
+    dyn.declare()
+    plan, psha = C.do_plan(ctx)
+    assert plan["order"] == dyn.used and plan["first"] == dyn.used and plan["rows_sha256"] == rsha
+    assert plan["songs"][dyn.used[0]]["model_j0"] == {"A": 2.0, "B": 2.0} and plan["budgets"]["step1"] == 200
+    for step in (lambda: C.do_repro(ctx), lambda: C.do_search(ctx, D.ROW_TRUE_DI, first=2)):
+        with pytest.raises(SystemExit, match=D.KEY_PREMISE):
+            step()                                                          # the premise seal not on origin/board
+    dyn.seal(ctx)
+    with pytest.raises(SystemExit, match="reproduction"):
+        C.do_search(ctx, D.ROW_TRUE_DI, first=2)                           # A6 first
+    rep = C.do_repro(ctx)
+    assert rep["passed"] and all(s["abs_ln"] == 0.0 for s in rep["songs"].values())
+    with pytest.raises(SystemExit, match="first"):
+        C.do_search(ctx, D.ROW_TRUE_DI)                                     # the rest waits for --first 2
+    with pytest.raises(SystemExit, match="not scored"):
+        C.do_search(ctx, D.ROW_TRUE_LEVEL, first=2)                         # the level row waits for DYNP's call
+    n, refused = C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    assert n > 0 and refused == []
+    assert C.do_search(ctx, D.ROW_TRUE_DI) == (0, [])                       # both songs were the first two
+    rec = json.loads(C.search_path(D.ROW_TRUE_DI, dyn.used[0], dyn.data).read_text())
+    assert rec["row"] == D.ROW_TRUE_DI and rec["lag"] == 0 and rec["carrier_sha256"] == plan["songs"][dyn.used[0]][
+        "carriers"][D.ROW_TRUE_DI]
+    assert C.do_score(ctx, D.ROW_TRUE_DI) == 4
+    sc = json.loads(C.score_path(D.ROW_TRUE_DI, dyn.used[0], dyn.data).read_text())
+    assert sc["ln_B"] == pytest.approx(math.log(0.5)) and sc["renders"] == 2 and sc["render_path"] == B.RENDER_PATH
+    runs, row = C.do_need_level(ctx)
+    assert runs and row["mean"] == pytest.approx(math.log(0.5))
+    with pytest.raises(SystemExit, match="dyn-true-level is not scored"):
+        C.do_outcome(ctx, "premise")
+    C.do_search(ctx, D.ROW_TRUE_LEVEL, first=2)
+    C.do_score(ctx, D.ROW_TRUE_LEVEL)
+    out, osha = C.do_outcome(ctx, "premise")
+    assert out["cell"]["code"] == "DYNP-level" and set(out["rows"]) == set(D.ROWS)
+    v = out["rows"][D.ROW_TRUE_DI]
+    assert v["by_amp"]["right"]["songs"] == 1 and set(v["by_session"]) == {"Session0"}
+    assert v["rebuild_stored"]["mean"] == 0.0 and v["fallbacks"] == [] and v["search_view"] is not None
+    with pytest.raises(SystemExit, match="written once"):
+        C.do_outcome(ctx, "premise")
+    with pytest.raises(SystemExit, match="U3"):
+        C.do_outcome(ctx, "stored")
+
+
+def test_a_true_di_row_above_the_bar_ends_without_the_level_row(tmp_path, monkeypatch):
+    dyn = _Dyn(tmp_path, monkeypatch, judge=2.0)                            # ln 0: brd-model's size
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    dyn.seal(ctx)
+    C.do_repro(ctx)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    C.do_score(ctx, D.ROW_TRUE_DI)
+    runs, _ = C.do_need_level(ctx)
+    assert not runs
+    with pytest.raises(SystemExit, match="does not call"):
+        C.do_search(ctx, D.ROW_TRUE_LEVEL, first=2)
+    out, _ = C.do_outcome(ctx, "premise")
+    assert out["cell"]["code"] == "DYNP-no-carrier" and out["cell"]["state"]["true_level"] == D.NOT_RUN
+
+
+# --- the equivalence ------------------------------------------------------------------------------------------------------------
+
+def test_a_row_search_equals_brd_rebuilds_when_handed_its_own_carrier(dyn, tmp_path):
+    np = dyn.np
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    plan = dyn.seal(ctx)
+    t = dyn.used[0]
+    x32 = np.load(R.carrier_path(t, dyn.data)).astype(np.float32)          # brd-rebuild's own carrier
+    rec = C.run_song(ctx, t, plan, x32, tmp_path / "eq" / "search.json", tmp_path / "eq" / "start.json", {})
+    want = json.loads(R.search_path(t, dyn.data).read_text())
+    for f in C.COMPARE_FIELDS:
+        assert rec.get(f) == want.get(f), f
+    st = json.loads((tmp_path / "eq" / "start.json").read_text())
+    assert st["value"] == json.loads(R.start_path(t, dyn.data).read_text())["value"]
+
+
+# --- the stops ------------------------------------------------------------------------------------------------------------------
+
+def test_a_level_check_miss_stops_before_any_carrier_is_kept(dyn, monkeypatch):
+    monkeypatch.setattr(D, "LEVEL_TOL_DB", -1.0)
+    ctx = dyn.ctx()
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_rows(ctx)
+    stop = json.loads(C.stop_path(dyn.data).read_text())
+    assert stop["reason"] == D.STOP_REASONS[2] and set(stop["numbers"]) == set(dyn.used)
+    assert not C.rows_path(dyn.data).exists() and not (C.proot(dyn.data) / "carriers").exists()
+    with pytest.raises(SystemExit, match=D.KEY_PREMISE_STOP):
+        C.do_rows(ctx)
+
+
+def test_a_carrier_that_does_not_reproduce_stops(dyn):
+    np = dyn.np
+
+    def checks(x, gin):
+        car, rec = dyn.checks(x, gin)
+        return (None if car is None else np.asarray(car, np.float32) * np.float32(1.0001)), rec
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_rows(dyn.ctx(carrier_checks=checks))
+    assert json.loads(C.stop_path(dyn.data).read_text())["reason"] == D.STOP_REASONS[0]
+
+
+def _level_fails(dyn):
+    """A carrier check that fails every level carrier (silence in front, not brd-rebuild's own rebuild) on activity."""
+    np = dyn.np
+    rebuilt = [0.5 * dyn.w.stems[t] + 2e-3 for t in dyn.tags]
+
+    def checks(x, gin):
+        x = np.asarray(x)
+        if not np.any(x[:D.LEAD]) and not any(np.array_equal(np.asarray(x, np.float64)[D.LEAD:], r) for r in rebuilt):
+            return None, {"why": "half B under 0.8 active", "finite": True, "samples": len(x),
+                          "activity": {"A": 0.9, "B": 0.7}, "placement_ms": -1.0}
+        return dyn.checks(x, gin)
+    return checks
+
+
+def test_dropped_songs_are_counted_and_dropped_from_both_rows(dyn, monkeypatch):
+    monkeypatch.setattr(D, "FALLBACK_STOP", 3)
+    rows, _ = C.do_rows(dyn.ctx(carrier_checks=_level_fails(dyn)))
+    assert rows["dropped"] == dyn.used and rows["counts"]["used"] == 0
+    assert all(rows["songs"][t]["dropped"] == [D.ROW_TRUE_LEVEL] for t in dyn.used)
+    assert not any(C.carrier_path(w, t, dyn.data).exists() for w in D.ROWS for t in dyn.used)
+
+
+def test_dropped_songs_stop_at_the_fallback_stop(dyn, monkeypatch):
+    monkeypatch.setattr(D, "FALLBACK_STOP", 2)
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_rows(dyn.ctx(carrier_checks=_level_fails(dyn)))
+    assert json.loads(C.stop_path(dyn.data).read_text())["reason"] == D.STOP_REASONS[1]
+
+
+def test_the_true_di_is_exempt_from_placement_only():
+    np = pytest.importorskip("numpy")
+    di = np.ones(492000, np.float32)
+
+    def placed(x, gin):
+        return None, {"why": "placed -4.0 ms off, outside +-2 ms", "finite": True, "samples": 492000,
+                      "activity": {"A": 1.0, "B": 1.0}, "placement_ms": -4.0}
+
+    def quiet(x, gin):
+        return None, {"why": "half A under 0.8 active", "finite": True, "samples": 492000,
+                      "activity": {"A": 0.5, "B": 1.0}, "placement_ms": -4.0}
+    ctx = C.Ctx(data="/made/up", guard=False, carrier_checks=placed, measure=lambda x: 2 * np.asarray(x))
+    car, chk, ex = C.true_di_carrier(ctx, di, di)
+    assert ex and car is not None and float(car[0]) == 2.0 and chk["placement_ms"] == -4.0
+    ctx = C.Ctx(data="/made/up", guard=False, carrier_checks=quiet, measure=lambda x: x)
+    car, chk, ex = C.true_di_carrier(ctx, di, di)
+    assert car is None and not ex
+
+
+def test_a_start_reference_that_does_not_reproduce_stops(dyn):
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    dyn.seal(ctx)
+    p = R.start_path(dyn.used[0], dyn.data)
+    rec = json.loads(p.read_text())
+    p.write_text(json.dumps({**rec, "value": rec["value"] * 1.05}))       # beyond the 0.0194 floor
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_repro(ctx)
+    stop = json.loads(C.stop_path(dyn.data).read_text())
+    assert stop["reason"] == D.STOP_REASONS[3] and dyn.used[0] in stop["numbers"]["bad"]
+    with pytest.raises(SystemExit, match=D.KEY_PREMISE_STOP):
+        C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    out, _ = C.do_outcome(ctx, "premise")
+    assert out["cell"]["code"] == "DYNP-stopped"
+
+
+def test_a_missing_stored_start_is_a_failed_reproduction(dyn):
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    dyn.seal(ctx)
+    p = R.start_path(dyn.used[1], dyn.data)
+    p.rename(p.with_suffix(".aside"))
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_repro(ctx)
+    assert "skipped" in json.loads(C.stop_path(dyn.data).read_text())["numbers"]["bad"][dyn.used[1]]
+
+
+def test_a_first_two_lag_beyond_96_samples_stops(dyn, monkeypatch):
+    import analysis.aligned as AL
+
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    dyn.seal(ctx)
+    C.do_repro(ctx)
+    monkeypatch.setattr(AL, "estimate_lag", lambda rec, renders, **k: 120)
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    assert json.loads(C.stop_path(dyn.data).read_text())["reason"] == D.STOP_REASONS[4]
+
+
+def test_a_refused_song_scores_ln_zero_with_no_render(dyn, monkeypatch):
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    plan = dyn.seal(ctx)
+    C.do_repro(ctx)
+    from learn import board_search_run as BSR
+
+    monkeypatch.setattr(BSR, "choose_start", lambda settings, amp: (None, None, ["made-up change"]))
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    assert C.do_score(ctx, D.ROW_TRUE_DI) == 0
+    sc = json.loads(C.score_path(D.ROW_TRUE_DI, plan["first"][0], dyn.data).read_text())
+    assert sc["ln_B"] == 0.0 and sc["fallback"] == RB.FALLBACK_REASONS[1] and sc["renders"] == 0

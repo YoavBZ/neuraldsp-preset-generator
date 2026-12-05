@@ -1643,3 +1643,73 @@ built, separated, searched, rendered or heard yet.
   renders.
 - *Decisions (the orchestrator).* The clean row runs now, crunch BRDA-none until brdp-1 calls it; brd-split wired after
   B1; the Song's calls accepted; sets 4 and 5 in (the user's yes), the released bands out.
+
+## brd-dyn: crunch dynamics, the premise check first (declared 2026-12-06)
+
+Ledger `board` `phase_board_dyn` (U0 of the brd-dyn plan, after its independent review: PASS WITH AMENDMENTS, A1 to
+A13 binding; the orchestrator's calls O1 to O4, Q1 and Q2). Code `learn/board_dyn.py` (the names, the four tables, the
+level rules, the declaration), `learn/board_dyn_check.py` (P1, the only brd-dyn module that reads the truth) and
+`learn/board_dyn_chain.zsh` (the launcher's `premise` stage). Nothing rendered yet.
+
+### The gate, answered
+| # | Answer |
+|---|---|
+| 1 Board entry | **brd-dyn**: brd-rebuild's pipeline with a level stage learned on a frozen C′. Reads **brdd-1** (built crunch, against the crunch slot's best) and **brdd-2** (built clean, against the clean slot's best when the page is made) |
+| 2 Product change | Heard above on crunch: crunch songs get brd-dyn's preset. Clean changes only on a heard win; otherwise it keeps its best |
+| 3 Cheapest | P1: two oracle rows on the 14 stored crunch songs (at most about 7.5k renders) before any trainer code (O1) |
+| 4 Next | `DYNP_TABLE`: no-carrier drops the route for crunch (to the user); carrier-only goes to the user; level runs P2 (`DYNF_TABLE`), then P3 (`DYNS_TABLE`), then the pages (`BRDD1_TABLE`, `BRDD2_TABLE`) |
+| 5 End to end | P1's rows read the true DI: they are drift-signal diagnostics that gate the training, never results. The entry is judged by ear on fresh songs |
+
+### The entry
+brd-dyn's rebuilt DI is C′(stem) × 10^(g(t)/20): C′ frozen, g in dB on 5-ms frames interpolated to samples, predicted
+by a small net (three 1-D convolutions and a two-layer bidirectional GRU) from the whole 10-s stem, before the board's
+carrier rule. Two nets split by GOAT player (`dynfit-no1`, `dynfit-no24`). The recipe name is `cprime-dynfit`. Nothing
+in it is set by hand on a board song; its kept step is chosen on a selection half of held-out players (A3).
+
+### P1, the premise check (`phase_board_dyn_premise`)
+On the 14 stored searched crunch songs (13 on one backing session, 1 on another; board and screen roots), brd-rebuild's
+search, unchanged, through two oracle carriers. Each answer is then scored through the true DI against the true guitar
+on half B (2 renders a song), against brd-model's stored half-B J0:
+- **dyn-true-di**: the stored true DI, levelled as every carrier, exempt from the placement check only (Q2: it is aligned
+  by construction; brd-ceil searches it at lag 0). It must still pass finite, length and activity.
+- **dyn-true-level**: C′'s stored output times the gain that makes it carry the stored true DI's 5-ms level (Q1, a′: the
+  stage's own loss optimum, refined before the carrier rule; the check is within 0.5 dB, median over active frames),
+  then the full carrier rule. It runs only on DYNP's call (dyn-true-di at -0.10 or beyond).
+- Before any search: the carrier rule on brd-rebuild's stored rebuilt DI reproduces its stored carrier bit-exact (zero
+  renders), and brd-rebuild's start reference on the first two songs is reproduced on X within the X carry's per-song
+  floor, 0.0194 ln (A6; 4 renders). A song whose carrier fails is dropped from both rows; 3 or more dropped stops P1.
+- Beside, never deciding: the split by amp (brd-model's amp is the truth's on 5 songs) and by session, half A, the
+  search's own view through its carrier, brd-rebuild's stored row, the carriers' level figures (quiet, loud, crest,
+  1-ms spread, the 5-ms error against the stored DI and against the true-DI row's carrier).
+
+Measured before any render (zero renders, on the stored files): the oracle gain lands within 0.006 to 0.06 dB of the
+target before the carrier rule. The carrier rule's levelling step (a static EQ toward the average guitar) then moves
+the 5-ms envelope again: the level row's carrier sits 0.3 to 1.2 dB (median) from the true-DI row's carrier. Both rows
+pass through the same levelling, so their gap stays readable. Two true DIs are placed 3 to 4 ms off by the placement
+measure (exempt, Q2). One level carrier fails the activity check (half B 0.795 against 0.8), so that song is dropped
+from both rows: P1 runs on 13 songs.
+
+### DYNP_TABLE (the mean alone, -0.10: a lenient premise gate, A5)
+| Cell | When | Then |
+|---|---|---|
+| DYNP-stopped | a coded P1 stop | nothing proceeds; to the orchestrator |
+| DYNP-no-carrier | dyn-true-di above -0.10, also on the right-amp songs | route 1 dropped for crunch; to the user: route 2, and the true-amp row as the amp lever's test |
+| DYNP-no-carrier-amp | dyn-true-di above -0.10, but at -0.10 or beyond on the right-amp songs (A4) | to the user: a faithful carrier may need a song-only amp choice through it (priced), or route 2 |
+| DYNP-carrier-only | dyn-true-di at -0.10 or beyond, dyn-true-level above it (also on the right-amp songs) | no level stage; to the user: a crunch-led whole-net fine-tune or route 2 |
+| DYNP-carrier-only-amp | as above, the level row at -0.10 or beyond on the right-amp songs | to the user: the amp choice through the carrier, the fine-tune, or route 2 |
+| DYNP-level | both at -0.10 or beyond | P2 (A13: the user told first) |
+
+### Later phases, declared now (built only after DYNP-level: O1)
+- **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
+  their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.
+- **P3, `DYNS_TABLE`** (the stored songs, by the score): crunch DYNS-crunch-page (passes: decided better, the mean at
+  -0.10 or beyond), DYNS-crunch-lean (the user's yes), DYNS-crunch-round (A10's data-round trigger: the top lift bin's
+  residual quiet error decided worse than the rest), DYNS-crunch-none; clean DYNS-clean-page, DYNS-clean-lean,
+  DYNS-clean-worse (reported as the routing cost) and DYNS-clean-none, against the clean slot's best.
+- **The pages:** brdd-1 (fresh crunch DIs first, then reused DIs with new truths and backings, up to 24 songs, at
+  least three sessions) and brdd-2 (the clean slot's best as the second, A7). `BRDD1_TABLE` and `BRDD2_TABLE` are keyed by
+  read id; a cell's best is the read's first or second entry (`board.row_best`, used by `current_bests`).
+
+Home ground: built songs only; truths reachable in the plugin; C′'s weights predate the trusted-data rule; training
+guitars come from the same dataset as most songs, never the same player for a song; P1 and P3 used the 14 stored crunch
+songs, the page uses others; reused DIs are counted.
