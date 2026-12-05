@@ -122,7 +122,7 @@ def render(shard):
 
     import render_preset_panel as RP
     from learn import direc as D
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     nets = {k: D.load_model(MODELS / f"fold{k}.pt").eval() for k in range(4)}

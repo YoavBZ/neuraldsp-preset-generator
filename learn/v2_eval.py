@@ -56,7 +56,7 @@ def render(model, name, shard, folds, lowpass=None, trim_db=0.0):
     import render_preset_panel as RP
     from learn import direc as D
     from learn.direc_check import to_lufs
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     if lowpass is None:

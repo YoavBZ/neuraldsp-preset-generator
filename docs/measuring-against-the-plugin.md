@@ -552,10 +552,17 @@ loop, so neither ever turns it. Evidence:
 only (its MAIN-LOOP-PRIME block): one block of silence, then the main run loop
 for 50 ms, before the first command. The original plugins skip the block, so
 their renders are unchanged (checked bit-identical on Morgan through the
-board's render path). `learn/knob_ceiling.Renderer` renders through X when
-`NDSP_MORGAN_EDITION=x` (or `Renderer("x")`) and stops if X's first render is
-exact silence. The shipped `scripts/au_render_server.swift` is not changed, so
-the product's `AudioUnitRenderer` still cannot render X.
+board's render path). Learn renders through X by default
+(`learn/morgan_edition.py`: `knob_ceiling.Renderer` and every learn renderer
+built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` renders through the
+original while it is installed), and stops if X's first render is exact
+silence. The shipped `scripts/au_render_server.swift` is not changed, so the
+product's `AudioUnitRenderer` still cannot render X.
+
+Learn reads presets from Morgan Amps Suite X's folder. Its 108 factory presets
+have the original's names; read through learn's reader (an X file's `cabStereo`
+read back as both per-side switches), 106 are identical to the original's and
+two artist presets have cab stereo off where the original had both sides on.
 
 X keeps the original's state document with one difference that matters for
 rendering: the per-side `leftCabStereo` and `rightCabStereo` switches are one
@@ -602,8 +609,14 @@ reproducible. A reused instance does not repeat itself on X either, but the
 carry-over after a state change lasts longer: on a 4 s section, a second preset
 in the same process differed from its fresh-and-primed render by -16.5 dB in
 the first 0.5 s, -41 dB in the next 0.5 s and -71 dB in the next, against
--53 dB then the floor on the original. One second of `warmup` brings X to the
-original's floor after the first 0.5 s.
+-53 dB then the floor on the original. So on X a render whose state differs
+from the one before it in its process first renders and discards 1 s of its own
+input (`X_CHANGE_WARMUP_S`); a repeat of the same state, like the board's kept
+render after its priming render, is not warmed. Measured on the board's 10 s
+sections, 0.25 s trimmed, three pairs of brd-model presets: the first 0.5 s went
+from -20 to -33 dB without the warmup to -70 to -77 dB with it (the original,
+unwarmed: -74 to -88 dB), and every later 0.5 s sat at the original's floor.
+J0 did not move either way: its halves start at 1.0 s.
 
 ## Method limits
 

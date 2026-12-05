@@ -20936,6 +20936,31 @@
      "factory_differing": "2: cab stereo off in X where the original had both sides on"
     },
     "by_the_score": "every J0 shift is under 0.011 (2% of the song's J0), below what the score reads (0.05); the board's sealed scores and reads stand on X"
+   },
+   "phase_board_x_recipe": {
+    "declared": "2026-12-05, a re-seal of part C's render recipe for Morgan Amps Suite X (the orchestrator's technical call), citing phase_board_x_parity",
+    "recipe_sha256": "2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894",
+    "plugin_version": "1.0.0",
+    "carried_from": {
+     "recipe_sha256": "83970355dd60823396f3b44cfc268d6b51fb94f699e1c4644aaa5a4bf75c41b9",
+     "plugin_version": "1.1.1"
+    },
+    "x_parity_sha256": "9e20280757f313cd8336dfa9b536c2580cf33a208d437cc0069c1a5e79a05288",
+    "unchanged": [
+     "isolate",
+     "latency_samples (52: X reports 1.0833 ms; every parity render at lag 0)",
+     "latency_trimmed",
+     "sr",
+     "lead_in_s",
+     "average",
+     "average_sha256"
+    ],
+    "added": {
+     "edition": "x",
+     "change_warmup_s": 1.0
+    },
+    "check": "learn/direct_stems.check_recipe: on X it reads recipe-x.json and refuses unless its sha256 is this phase's recipe_sha256; the original keeps recipe.json",
+    "code": "learn/board_x_parity.py recipe"
    }
   }
  ],

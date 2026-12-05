@@ -106,7 +106,7 @@ def render(kinds, models):
     import render_preset_panel as RP
     from learn import direc as D
     from learn import train as TR
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     ps, band, lags = parts()
