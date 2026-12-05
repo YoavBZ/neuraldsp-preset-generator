@@ -3356,7 +3356,8 @@ def score_doc(entry, recs, board):
     for h in ("A", "B"):
         v = [per[t]["ln_vs_cen"][h] for t in want if per[t]["ln_vs_cen"][h] is not None]
         out[h] = {"songs": len(v), "mean_ln_vs_cen": sum(v) / len(v) if v else None}
-    paths = sorted({render_path_of(recs[t]) for t in want} | {render_path_of(entry)})
+    carry = path_carry()                 # sealed 'original' records carried to X (phase_board_x_carry) count as X
+    paths = sorted({carry.get(p, p) for p in {render_path_of(recs[t]) for t in want} | {render_path_of(entry)}})
     if len(paths) > 1:
         raise SystemExit(f"{entry['name']}: its records and entry.json sit on more than one render path ({paths})")
     return {"entry": entry["name"], "presets_sha256": entry["presets_sha256"], "held": HELD_HALF,
