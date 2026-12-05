@@ -742,8 +742,10 @@ class ToneKingRenderer:
 
         from format.parser import parse
         from format.structured import build
+        from learn.morgan_edition import require_original_tone_king
         from match.renderer_au import AudioUnitRenderer
 
+        require_original_tone_king()          # retired once the original Tone King is uninstalled (2026-12-05)
         blob = pathlib.Path(dry_path).read_bytes()
         self.state = {p.key: p.value for p in build(parse(blob)).parameters if not p.module_path}
 

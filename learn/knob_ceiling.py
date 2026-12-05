@@ -430,11 +430,25 @@ def build_bounded_server(directory):
     return output
 
 
-def renderer_class():
-    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files."""
-    from match.renderer_au import AudioUnitRenderer
+# Which Morgan plugin learn renders through, and how X is reached: learn/morgan_edition.py. X is the default since
+# 2026-12-05; NDSP_MORGAN_EDITION=original renders through the original while it is installed.
+from learn.morgan_edition import (EDITION_ENV, EDITIONS, X_AUDIO_UNIT, X_CAB_STEREO,  # noqa: E402,F401
+                                  edition, x_edits)
 
-    class _R(AudioUnitRenderer):
+
+def renderer_class(edition_name=None):
+    """Morgan's renderer with the select/edits state command and bounded DI files, on `edition(edition_name)`:
+    `morgan_edition.EditionRenderer`, which on X loads Morgan Amps Suite X, writes the edits in X's layout and
+    warms a render after a setting change."""
+    from learn.morgan_edition import EditionRenderer
+
+    fixed = edition(edition_name)
+
+    class _R(EditionRenderer):
+        def __init__(self, *args, **kw):
+            kw.setdefault("edition_name", fixed)
+            super().__init__(*args, **kw)
+
         def _state_command(self, settings):
             return {"selectAmp": settings["select"],
                     "edits": [{"module": m, "key": k, "value": v} for m, k, v in settings["edits"]]}
@@ -450,10 +464,11 @@ def renderer_class():
 class Renderer:
     """A reused plugin process; `render(di, select, edits)` with edits {(module, key): stored}."""
 
-    def __init__(self):
+    def __init__(self, edition_name=None):
         from packs.loader import load_pack
 
         self.pack = load_pack("morgan")
+        self.edition = edition(edition_name)
         # `isolate`: render resources are freed and rebuilt around every state write. Morgan's
         # `reset` (which the server calls before every render) leaves some state from the
         # previous render audible for 2-3 s, at the amp's hiss level (plan, amendment 3);
@@ -462,11 +477,16 @@ class Renderer:
         self._bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-"))
         try:
             binary = build_bounded_server(self._bin_dir)
-            self.r = renderer_class()("morgan", process_policy="reuse", isolate=True, binary=binary)
+            self.r = renderer_class(self.edition)("morgan", process_policy="reuse", isolate=True, binary=binary)
         except BaseException:
             shutil.rmtree(self._bin_dir, ignore_errors=True)
             raise
         self.count = 0
+
+    @property
+    def render_path(self):
+        """What a record rendered here carries as `render_path` (`morgan_edition.render_path`)."""
+        return self.r.render_path
 
     def menu(self):
         """amp -> {name: (select, {(module, key): stored})}."""
@@ -482,6 +502,11 @@ class Renderer:
         pre = int(PREROLL_S * P.SR)
         x = np.concatenate([np.zeros(pre, np.float32), di32])
         y = np.asarray(self.r.render(x, {"select": select, "edits": edits}).audio, np.float64)
+        if self.edition == "x" and self.count == 1 and np.any(x) and not np.any(y):
+            # X renders exact zeros when its engine was not primed (the bounded server's
+            # MAIN-LOOP-PRIME block). Stop rather than score silence as a preset.
+            raise SystemExit("Morgan Amps Suite X rendered exact silence on its first render: its engine did not "
+                             "start (see MAIN-LOOP-PRIME in learn/au_render_server_bounded.swift)")
         return y[pre:pre + len(di32)]
 
     def close(self):

@@ -122,7 +122,7 @@ def work(job):
     import soundfile as sf
 
     from analysis import io
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
 
     from learn import render_pairs as RPR
 

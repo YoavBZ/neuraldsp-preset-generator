@@ -32,6 +32,8 @@ from learn import phase2_set3 as P  # noqa: E402
 from learn import set3_gap_split as G  # noqa: E402
 from learn import songs_check as SC  # noqa: E402
 
+# The original Tone King's presets. This module is retired once the original Tone King is uninstalled (2026-12-05):
+# its renders and menu refuse then (learn/morgan_edition.require_original_tone_king).
 TK_ROOT = pathlib.Path("/Library/Audio/Presets/Neural DSP/Tone King Imperial MKII")
 OUT = CR.HOME / "learn/tk-baseline"
 PINNED = PLUGIN_ROOT / "docs/sound-desc-test-parts.json"
@@ -68,6 +70,9 @@ def _state(path):
 
 def menu():
     """name -> {source, channel}: complete Factory/ and Artists/ presets; incomplete ones listed apart."""
+    from learn.morgan_edition import require_original_tone_king
+
+    require_original_tone_king()
     from match.renderer_au import AudioUnitError
     from match.renderer_preset import complete_toneking_state, toneking_channel
 
@@ -202,6 +207,9 @@ def _render_one(r, di):
 
 
 def render(split, i, n):
+    from learn.morgan_edition import require_original_tone_king
+
+    require_original_tone_king()
     import numpy as np
     import soundfile as sf
 
@@ -269,6 +277,9 @@ def score(split, workers=7):
 
 def repeat():
     """Repeatability in the deciding units: 3 repeats x 2 presets x 3 development parts."""
+    from learn.morgan_edition import require_original_tone_king
+
+    require_original_tone_king()
     import numpy as np
 
     from match.renderer_preset import ToneKingPresetRenderer

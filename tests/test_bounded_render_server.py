@@ -17,7 +17,8 @@ SHIPPED = ROOT / "scripts" / "au_render_server.swift"
 
 def _without_bounded_blocks(text):
     text = re.sub(r"\A// LEARN-OWNED COPY.*?// END OF LEARN-OWNED HEADER\n", "", text, count=1, flags=re.S)
-    return re.sub(r"[ \t]*// BOUNDED-CACHE BEGIN.*?// BOUNDED-CACHE END[^\n]*\n", "", text, flags=re.S)
+    text = re.sub(r"[ \t]*// BOUNDED-CACHE BEGIN.*?// BOUNDED-CACHE END[^\n]*\n", "", text, flags=re.S)
+    return re.sub(r"// MAIN-LOOP-PRIME BEGIN\n.*?// MAIN-LOOP-PRIME END\n", "", text, flags=re.S)
 
 
 def test_bounded_server_is_the_shipped_server_plus_the_marked_cache_blocks():
@@ -25,6 +26,7 @@ def test_bounded_server_is_the_shipped_server_plus_the_marked_cache_blocks():
     assert _without_bounded_blocks(bounded) == SHIPPED.read_text().replace(
         "var excitationCache: [String: [[Float]]] = [:]\n", "", 1)
     assert bounded.count("// BOUNDED-CACHE BEGIN") == 2
+    assert bounded.count("// MAIN-LOOP-PRIME BEGIN") == 1
 
 
 def test_bounded_cache_keeps_a_handful_and_touches_every_render():
@@ -54,7 +56,8 @@ def test_renderer_runs_the_bounded_binary_and_removes_its_build_directory(monkey
             self.closed = True
 
     monkeypatch.setattr(K, "build_bounded_server", fake_build)
-    monkeypatch.setattr(K, "renderer_class", lambda: FakeAU)
+    monkeypatch.setattr(K, "renderer_class", lambda *a: FakeAU)
+    monkeypatch.delenv(K.EDITION_ENV, raising=False)
     rr = K.Renderer()
     assert made["kw"]["binary"] == made["dir"] / "au_render_server_bounded"
     assert made["kw"]["isolate"] is True and made["kw"]["process_policy"] == "reuse"
@@ -88,3 +91,30 @@ def test_the_shipped_renderer_still_builds_the_shipped_server():
 def test_bounded_server_compiles(tmp_path):
     binary = K.build_bounded_server(tmp_path)
     assert binary.exists() and binary.stat().st_size > 0
+
+
+def test_the_main_loop_prime_runs_for_the_x_editions_only_and_before_any_command():
+    """X renders exact zeros until the main run loop turns after its first render (2026-12-05); the
+    block that turns it stays gated on the X subtypes, so the original plugins' renders are unchanged."""
+    bounded = K.BOUNDED_SERVER_SOURCE.read_text()
+    block = re.search(r"// MAIN-LOOP-PRIME BEGIN\n(.*?)// MAIN-LOOP-PRIME END\n", bounded, re.S).group(1)
+    assert 'let MAIN_LOOP_PRIMED_SUBTYPES: Set<String> = ["MASX", "NTKX"]' in block
+    assert "if MAIN_LOOP_PRIMED_SUBTYPES.contains(args[2]) {" in block
+    gated = block.split("if MAIN_LOOP_PRIMED_SUBTYPES.contains(args[2]) {", 1)[1]
+    assert gated.index("unit.renderBlock") < gated.index("CFRunLoopRunInMode")
+    # after allocation, before the first command is read
+    assert bounded.index("let outBuffer = AVAudioPCMBuffer") < bounded.index("// MAIN-LOOP-PRIME BEGIN")
+    assert bounded.index("// MAIN-LOOP-PRIME END") < bounded.index("while let line = readLine(")
+
+
+def test_knob_ceiling_renders_on_learns_edition_through_the_edition_renderer(monkeypatch):
+    from learn import morgan_edition as ME
+
+    monkeypatch.delenv(K.EDITION_ENV, raising=False)
+    assert K.edition() == "x" and K.edition is ME.edition and K.x_edits is ME.x_edits
+    original, x = K.renderer_class("original"), K.renderer_class("x")
+    assert issubclass(x, ME.EditionRenderer) and issubclass(original, ME.EditionRenderer)
+    settings = {"select": 1, "edits": [["cabParameters", "leftCabStereo", "false"]]}
+    # the state command stays in the original's layout; the X translation is the edition renderer's, on the way out
+    assert x._state_command(object.__new__(x), settings) == {
+        "selectAmp": 1, "edits": [{"module": "cabParameters", "key": "leftCabStereo", "value": "false"}]}

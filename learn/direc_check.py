@@ -62,7 +62,7 @@ def main():
     from learn import direc as D
     from learn import train as TR
     from learn.di_robustness import smoothed_spectrum
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     ap = argparse.ArgumentParser()
