@@ -21,7 +21,7 @@ import random
 from typing import Dict, List, Tuple
 
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
-FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite")
+FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X")   # learn/morgan_edition.FACTORY
 TEMPLATE = PLUGIN_ROOT / "samples" / "Example_Clean_PR12.xml"
 ASSUMED_LUFS = -22.9
 PR12_INDEX = 1
@@ -89,7 +89,9 @@ def factory_presets() -> Dict[str, Dict[str, str]]:
     for path in sorted(FACTORY.rglob("*.xml")):
         if "User" in path.relative_to(FACTORY).parts:
             continue
-        state = _read(path)
+        from learn.morgan_edition import per_side_cab_stereo
+
+        state = per_side_cab_stereo(_read(path))         # X's file, in the original's layout
         if int(float(state.get("/selectedAmp", -1))) == PR12_INDEX:
             out[str(path.relative_to(FACTORY).with_suffix(""))] = state
     return out

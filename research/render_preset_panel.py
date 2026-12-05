@@ -37,7 +37,9 @@ sys.path.append(str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 
 from _cli import die, guarded
 
-FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite")
+# Morgan Amps Suite X's folder (2026-12-05: the original is retired). Its factory presets carry the original's
+# names and settings in X's layout; `preset_edits` reads them back in the original's (learn/morgan_edition.py).
+FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X")
 TEMPLATES = {"sw50r": "samples/SW50R_Atlas_Topology.xml",
              "pr12": "samples/Example_Clean_PR12.xml",
              "ac20": "samples/AC20_Atlas_Topology.xml"}
@@ -72,7 +74,10 @@ def preset_edits(path: pathlib.Path, pack, renderer, amp: str, rule_set: bool):
 
     preset = build(parse(path.read_bytes()))
     edits, select = {}, None
+    x_cab_stereo = None
     for parameter in preset.parameters:
+        if (parameter.module_path, parameter.key) == ("cabParameters", "cabStereo"):
+            x_cab_stereo = parameter.value
         spec = pack.parameters.get(f"{parameter.module_path}/{parameter.key}")
         if spec is None or not spec.writable:
             continue
@@ -83,6 +88,10 @@ def preset_edits(path: pathlib.Path, pack, renderer, amp: str, rule_set: bool):
                 select = int(float(parameter.value))
             continue
         edits[(parameter.module_path, parameter.key)] = parameter.value
+    if x_cab_stereo is not None and ("cabParameters", "leftCabStereo") not in edits:
+        # A Morgan Amps Suite X file: its one cabStereo switch is both of the original's per-side switches
+        # (learn/morgan_edition.per_side_cab_stereo; the X renderer folds them back).
+        edits[("cabParameters", "leftCabStereo")] = edits[("cabParameters", "rightCabStereo")] = x_cab_stereo
     if rule_set:
         overrides = dict(RULE_SET)
         if amp in SPRING:
