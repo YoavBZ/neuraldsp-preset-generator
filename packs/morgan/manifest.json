@@ -38,6 +38,14 @@
       }
     ]
   },
+  "x_layout": {
+    "note": "How Morgan Amps Suite X (AU subtype MASX) holds this pack's controls; read through packs/layout.py. X has one cab stereo switch, `cabStereo`, where this pack has leftCabStereo and rightCabStereo: X follows the left one (through the board's mono render on the original, left on and right off rendered bit-identical to both on, and X with cabStereo on matched it at -50 dB, 2026-12-05), so a write sets cabStereo from leftCabStereo, and a read gives both sides cabStereo's value. X files also hold leftIsCustomIR and rightIsCustomIR (custom_ir's `flag`) and browser tags, each a top-level `value`: not controls, skipped on read. A file that holds this pack's own keys (the original's layout) reads and writes as it is. The renderer folds its edits for the subtypes listed here only.",
+    "audio_unit_subtypes": ["MASX"],
+    "merged": {
+      "cabParameters/cabStereo": ["cabParameters/leftCabStereo", "cabParameters/rightCabStereo"]
+    },
+    "not_controls": ["/value", "cabParameters/leftIsCustomIR", "cabParameters/rightIsCustomIR"]
+  },
   "description":"Curated parameter facts for Neural DSP Morgan Amps Suite. Hand-maintained: this is the contract the generator writes against. It contains no Neural DSP code, audio, or preset content - only parameter names, units, and ranges needed to read and write presets for a licensed copy of the plugin.",
   "enums": {
     "internalMic": {

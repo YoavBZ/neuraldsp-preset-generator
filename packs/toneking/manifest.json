@@ -5,6 +5,10 @@
   "vendor": "Neural DSP",
   "file_header": "neural_dsp_toneking",
   "switch_encoding": "numeric",
+  "retired": {
+    "note": "The original Tone King Imperial MKII (TKI2) is retired from the product since 0.7.131: generate, edit, match and the listening page use Tone King Imperial MKII X (pack toneking_x). This pack stays as the record of what was measured on the original (its calibration, eq_basis.json and drive_curve.json) and still reads the original's files; nothing renders through it. To change a preset saved by the original, open it in Tone King Imperial MKII X, save it again there, and edit that file.",
+    "successor": "toneking_x"
+  },
   "audio_unit": {
     "type": "aumf",
     "subtype": "TKI2",
