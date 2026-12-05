@@ -22030,6 +22030,17 @@
     "downloads": 0,
     "renders": 0,
     "sealed": "2026-12-05; zero renders, zero downloads; tiers label, held13 and set45 (the user's yes for sets 4 and 5); the released bands out"
+   },
+   "phase_board_realamp_build": {
+    "sha256": "65546cd59544254e329243176273dfce6cf5e0e8ebe3084a97555841c493bd98",
+    "intake_sha256": "6467451bc36a12330d6de5157c96bbbfc749adc5f102027513d461e3d086b29d",
+    "commit": "e5d5efcad37d",
+    "songs": 26,
+    "mastered": 16,
+    "largest_sum_error": 4.440892098500626e-16,
+    "replay_equal": true,
+    "renders": 0,
+    "sealed": "2026-12-05; zero renders (CPU, 17 s); every Song replayed by place_mix sha256 for sha256; exposure -3.00 dB on every song"
    }
   }
  ],
