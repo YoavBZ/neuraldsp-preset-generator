@@ -20650,6 +20650,16 @@
     },
     "sealed": "2026-12-05, before publishing",
     "commit": "c1d08dd9"
+   },
+   "phase_board_read_cardcheck-1_outcome": {
+    "code": "BRDK-flips",
+    "decided_by": "the score: screen.json 6b372d79 (phase_board_cardcheck_screen), page set 20 songs, sides 10/10: a_m 0.000 (0/0/10), a_r 0.900 [0.717, 1.083], agreement 0.450 [0.253, 0.647], lean 0.950 [0.864, 1.036] heard above (side-balanced 0.950 [0.861, 1.039]); the other fold gives the same (side-balanced lean 0.958)",
+    "ear_check": "not run: the user agreed on 2026-12-05 that the C′ real-song card is unfair; neither page was published; read.json does not exist",
+    "read_sha256": null,
+    "then": "no real read through a C′ card counts: brdr-4 (the confound-breaking built page) plus the crunch split search; real songs are heard by the user directly in the plugin (brd-rebuild against brd-model, phase_board_rebuild_real_presets)",
+    "best_after": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)",
+    "limits": "A8: 4 clean truth-model songs (2 flagged); every known-truth song heard before; built stems separate more easily than real ones, so flips carries over to real songs",
+    "sealed": "2026-12-05"
    }
   }
  ],

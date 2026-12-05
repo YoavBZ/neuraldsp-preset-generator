@@ -33,7 +33,9 @@ lives in the linked documents. Last updated 2026-12-05.
   - **Real-song step, cardcheck-1** ([plan](board-plan.md#real-song-step-cardcheck-1-the-card-check-declared-2026-12-05)):
     the card check before any real read of brd-rebuild (a C′ card plays what the search optimised): real cards
     Keep/Drop, and a known-truth check on 20 built songs (agreement, a_m, a_r, lean; `BRDK_TABLE`). Declared
-    2026-12-05; about 210 renders and one sitting; not run.
+    2026-12-05. **BRDK-flips by the score** (a_m 0 / 10, lean 0.95); the user agreed the C′ real card is unfair, so
+    no real read through it counts; next brdr-4 and the crunch split search. brd-rebuild's real-song presets go
+    to the user for an A/B in the plugin (not a board read).
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

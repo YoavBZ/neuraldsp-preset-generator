@@ -1476,3 +1476,13 @@ The code and its review come first. Then, from a frozen tree:
 5. `render` (14 renders: the real cards).
 6. `page`, then seal `phase_board_read_cardcheck-1` (both keys) before publishing.
 7. The sitting, `read`, the audit, and `phase_board_read_cardcheck-1_outcome`.
+
+### Outcome (2026-12-05): BRDK-flips, by the score
+
+The screen (188 renders) predicted the card's lean toward brd-rebuild on 19 of 20 page songs (a_m 0 / 10, lean 0.95,
+heard above; the other fold the same). The user agreed that a C′ real-song card is unfair, so the ear check was not
+run and neither page was published (`phase_board_read_cardcheck-1_outcome`, decided by the score). Next: `brdr-4` plus
+the crunch split search. Meanwhile brd-rebuild's presets for the 5 real songs (`learn/board_rebuild_real_run.py`:
+fold 2's C′ card as the carrier, the excerpt's X-LANCE stem as the target, from brd-model's sealed preset on its amp;
+`phase_board_rebuild_real_presets`) go to the user, who compares them with brd-model's in the plugin. That is not a
+board read.

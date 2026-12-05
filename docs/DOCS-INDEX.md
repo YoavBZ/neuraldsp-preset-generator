@@ -96,7 +96,9 @@ was declared, what was measured, and the research behind it.
   `learn/board_cardcheck.py`, `learn/board_cardcheck_run.py` and `learn/board_cardcheck_page.py`; ledger
   `phase_board_cardcheck`, then `_songs`, `_screen`, `_read_cardcheck-1`, `_read_cardcheck-1_outcome`): is a real-song
   card through a C′ rebuilt DI fair to brd-rebuild? Real cards (Keep/Drop) and a known-truth check on 20 built songs
-  carded the real way (agreement, a_m, a_r, lean; `BRDK_TABLE`), a score screen first. Not run.
+  carded the real way (agreement, a_m, a_r, lean; `BRDK_TABLE`), a score screen first. BRDK-flips by the score
+  (2026-12-05). Then `learn/board_rebuild_real_run.py` (ledger `phase_board_rebuild_real_presets`): brd-rebuild's
+  presets on the 5 real songs for the user's own A/B in the plugin.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
