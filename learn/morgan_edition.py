@@ -1,0 +1,185 @@
+"""Which Morgan plugin learn renders through, and how a render reaches Morgan Amps Suite X.
+
+"x" is Morgan Amps Suite X (AU `aumf MASX NDSP`, 1.0.0), the plugin the user keeps; it is the default since
+2026-12-05. "original" is Morgan Amps Suite (`NMAS`, 1.1.1), which rendered every record sealed before then; it stays
+reachable with NDSP_MORGAN_EDITION=original while it is installed. A record's `render_path` is its edition's name.
+
+Three things differ on X, all measured 2026-12-05 (docs/measuring-against-the-plugin.md, "The X editions"):
+
+- X renders exact zeros until the host's main run loop turns once after its first render. The learn-owned bounded
+  server does that turn (its MAIN-LOOP-PRIME block), so X always renders through that server.
+- X has one `cabStereo` switch where the original has `leftCabStereo` and `rightCabStereo`. Edits and preset files
+  keep the original's layout everywhere in learn; the translation happens here, on the way to the plugin
+  (`x_edit_dicts`) and on the way out of an X preset file (`per_side_cab_stereo`).
+- After a setting change, a reused X instance carries the previous setting audibly for about 1.5 s (-16.5 dB in
+  the first 0.5 s, -41 dB in the next, -71 dB in the next), where the original settles within 0.5 s. So a render
+  whose state differs from the one before it in the same process first renders and discards `X_CHANGE_WARMUP_S`
+  of its own input. A repeat of the same state (the board's kept render after its priming render) is not warmed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+EDITION_ENV = "NDSP_MORGAN_EDITION"
+EDITIONS = ("original", "x")
+DEFAULT_EDITION = "x"
+X_AUDIO_UNIT = {"type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
+X_PLUGIN_VERSION = "1.0.0"
+X_CAB_STEREO = ("leftCabStereo", "rightCabStereo")
+X_CHANGE_WARMUP_S = 1.0
+PRESETS_ROOT = pathlib.Path("/Library/Audio/Presets/Neural DSP")
+# The X edition's preset folder. Its 108 factory presets carry the original's names and settings: after the cab
+# stereo mapping, 106 of 108 are identical and two artist presets have cabStereo off where the original had both
+# sides on (2026-12-05). Learn reads presets from here, whichever edition renders.
+FACTORY = PRESETS_ROOT / "Morgan Amps Suite X"
+ORIGINAL_FACTORY = PRESETS_ROOT / "Morgan Amps Suite"
+BOUNDED_SERVER_SOURCE = REPO / "learn" / "au_render_server_bounded.swift"
+
+
+def edition(name=None):
+    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else "x"."""
+    name = name if name is not None else (os.environ.get(EDITION_ENV) or DEFAULT_EDITION)
+    if name not in EDITIONS:
+        raise ValueError(f"unknown Morgan edition {name!r}; expected one of {EDITIONS}")
+    return name
+
+
+def render_path(name=None):
+    """(The value a record's `render_path` carries.) The edition's name: "x" or "original"."""
+    return edition(name)
+
+
+def x_edits(edits):
+    """(Pure.) Edits [(module, key, value)] in the original's layout, as X stores them: the two per-side cab stereo
+    switches become X's one `cabStereo`, set from the left switch; everything else is unchanged. A right switch alone
+    is refused. The left rule is measured: through the board's mono render on the original, (left true, right false)
+    rendered bit-identical to (true, true), and (false, true) the same as (false, false); X with cabStereo="true"
+    matched (true, false) at -50 dB (2026-12-05, one true preset)."""
+    out, sides = [], {}
+    for m, k, v in edits:
+        if m == "cabParameters" and k in X_CAB_STEREO:
+            sides[k] = str(v)
+        else:
+            out.append((m, k, v))
+    if sides:
+        if "leftCabStereo" not in sides:
+            raise ValueError("rightCabStereo without leftCabStereo: Morgan Amps Suite X's cabStereo follows the left")
+        out.append(("cabParameters", "cabStereo", sides["leftCabStereo"]))
+    return out
+
+
+def x_edit_dicts(edits):
+    """`x_edits` for the server's edit objects [{"module", "key", "value"}]."""
+    return [{"module": m, "key": k, "value": v}
+            for m, k, v in x_edits([(e["module"], e["key"], e["value"]) for e in edits])]
+
+
+def per_side_cab_stereo(settings):
+    """(Pure.) A preset read from an X file ({"module/key": value} or {(module, key): value}) in the original's layout:
+    X's `cabStereo` becomes both per-side switches, unless the file already has them (a legacy-layout file)."""
+    tuple_keys = any(isinstance(k, tuple) for k in settings)
+    key = (lambda m, k: (m, k)) if tuple_keys else (lambda m, k: f"{m}/{k}")
+    out = {k: v for k, v in settings.items() if k != key("cabParameters", "cabStereo")}
+    x = settings.get(key("cabParameters", "cabStereo"))
+    if x is not None and key("cabParameters", "leftCabStereo") not in settings:
+        out[key("cabParameters", "leftCabStereo")] = x
+        out[key("cabParameters", "rightCabStereo")] = x
+    return out
+
+
+def build_bounded_server(directory):
+    """Compile learn's bounded server (the one with X's MAIN-LOOP-PRIME) into `directory` -> the binary."""
+    if str(REPO / "scripts") not in sys.path:
+        sys.path.insert(0, str(REPO / "scripts"))
+    from _swift import compile_swift
+    from match.renderer_au import AudioUnitError
+
+    output = pathlib.Path(directory) / BOUNDED_SERVER_SOURCE.stem
+    built, error = compile_swift(BOUNDED_SERVER_SOURCE, output)
+    if built is None or built.returncode != 0:
+        raise AudioUnitError(f"could not build {BOUNDED_SERVER_SOURCE.name}:\n{error}")
+    return output
+
+
+STATE_FIELDS_IGNORED = ("out", "input", "amplitude", "warmup", "settle")
+
+
+def state_key(command):
+    """(Pure.) What of a render command sets the plugin's state: everything but the files, gain and timing."""
+    return json.dumps({k: v for k, v in command.items() if k not in STATE_FIELDS_IGNORED}, sort_keys=True)
+
+
+_CLASS = None
+
+
+def _edition_renderer_class():
+    global _CLASS
+    if _CLASS is not None:
+        return _CLASS
+    from match.renderer_au import AudioUnitRenderer
+
+    class EditionRenderer(AudioUnitRenderer):
+        """`AudioUnitRenderer` for Morgan on learn's edition (`edition()`: X unless told). On X it loads MASX through
+        learn's bounded server (built into a directory it owns, unless a binary is given), writes edits in X's
+        layout and warms a render whose state differs from the last one in this process. Any other pack, and Morgan
+        on the original edition, is the plain `AudioUnitRenderer`, byte for byte the same commands."""
+
+        def __init__(self, pack_id="morgan", *args, edition_name=None, **kw):
+            self.edition = edition(edition_name) if pack_id == "morgan" else "original"
+            self._edition_bin_dir = None
+            self._last_state = None
+            self._last_process = None
+            if self.edition == "x" and kw.get("binary") is None:
+                self._edition_bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-x-"))
+                try:
+                    kw["binary"] = build_bounded_server(self._edition_bin_dir)
+                except BaseException:
+                    shutil.rmtree(self._edition_bin_dir, ignore_errors=True)
+                    raise
+            super().__init__(pack_id, *args, **kw)
+
+        @property
+        def render_path(self):
+            return self.edition
+
+        def _au_triple(self):
+            return dict(X_AUDIO_UNIT) if self.edition == "x" else super()._au_triple()
+
+        def _exchange(self, command, timeout=None):
+            if self.edition == "x" and "out" in command:
+                command = dict(command)
+                if command.get("edits") is not None:
+                    command["edits"] = x_edit_dicts(command["edits"])
+                key = state_key(command)
+                if key != self._last_state or self._process is not self._last_process:
+                    command["warmup"] = max(float(command.get("warmup") or 0.0), X_CHANGE_WARMUP_S)
+                    timeout = None if timeout is None else timeout + 2.0 * X_CHANGE_WARMUP_S
+                self._last_state, self._last_process = key, self._process
+            return super()._exchange(command, timeout)
+
+        def _quality_identity(self):
+            base = super()._quality_identity()
+            return base + (f";edition=x;change_warmup_s={X_CHANGE_WARMUP_S:g}" if self.edition == "x" else "")
+
+        def close(self):
+            try:
+                super().close()
+            finally:
+                if self._edition_bin_dir is not None:
+                    shutil.rmtree(self._edition_bin_dir, ignore_errors=True)
+
+    _CLASS = EditionRenderer
+    return _CLASS
+
+
+def __getattr__(name):
+    if name == "EditionRenderer":
+        return _edition_renderer_class()
+    raise AttributeError(name)
