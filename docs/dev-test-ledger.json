@@ -12093,5 +12093,193 @@
   "expected_not_assumed": "the preroll arm (change_warmup_s 0, page pre-roll 1.5 s); the re-run's rule decides",
   "rerun": "tk-arms only, from 16 fresh renders; the other rows stand as run (attempt 2); tk-parity, tk-repeat and tk-chorus rendered with the preroll arm, the arm this expects",
   "code": "research/masx_checks.py (tk_arm_rule, di_lead_frames, lead_in_db, run_tk_arms; LEAD_IN_REL_DB, STEADY_FROM_S); tests/test_masx_checks.py"
+ },
+ "phase_masx_product_checks_outcome": {
+  "ran": "2026-12-05: attempt 1 from 6b35cfd1 (6 renders, stopped at morgan-parity); attempt 2 from ff68d8ee after amendment 1 (118 renders, every row but model-path); tk-arms re-run from 74c6c274 after amendment 2 (16 renders). 140 renders in all, one plugin process at a time, no other render process running; raw records under the handover folder masx-u8/",
+  "audit": "CONFIRMED WITH CORRECTIONS (2026-12-05): eq-basis, tk-first, tk-repeat, bit-identity confirmed; tk-arms (amendment 1's measure) and tk-chorus NOT SUPPORTED; tk-parity kept unconfirmed; warmup-tail's action stands; amendment 1's stated reason corrected (below)",
+  "rows": {
+   "morgan-parity": {
+    "code": "MQ-parity-holds",
+    "renders": 6,
+    "rel_db_from_0_25_s": {
+     "pr12": -44.53,
+     "sw50r": -51.21,
+     "ac20": -49.72
+    },
+    "rel_db_whole": {
+     "pr12": -21.18,
+     "sw50r": -20.7,
+     "ac20": -25.83
+    },
+    "stopped_attempt": "MQ-parity-stop over the whole render (-21.18, -20.70, -25.83 dB)"
+   },
+   "bit-identity": {
+    "code": "MQ-same",
+    "renders": 12,
+    "result": "12 of 12 product renders bit-identical to learn's EditionRenderer at 85fdbf41 (new process, changed state, same-state repeat; match-path kwargs)"
+   },
+   "warmup-tail": {
+    "code": "MQ-tail-unproven",
+    "renders": 4,
+    "warm_alone_db": -13.26,
+    "preroll_db": -19.61,
+    "audit": "the action stands; the measure cannot read this preset (its reverb and delay do not repeat across renders); on the DI's exact-zero lead-in, read after the data: warm-up alone -6.5 dB, with the pre-roll -144.6 dB, so the pre-roll works",
+    "action": "the listening page takes a silent pre-roll on the X packs, 1.5 s (the orchestrator's call: the warm-up runs 48,128 frames, so 1 s would let the DI's opening in)"
+   },
+   "eq-basis": {
+    "code": "MQ-basis-ships",
+    "renders": 69,
+    "floor_db": 0.188277,
+    "loads": true,
+    "sha256": "b39bf68946b8f9243ee446201b5c70b7851c8ab1337080f2ff8372ba9881d5f0",
+    "action": "packs/morgan/eq_basis.json ships (plugin 1.0.0); no calibration change"
+   },
+   "model-path": {
+    "code": "MQ-model-waits",
+    "renders": 0
+   },
+   "tk-first": {
+    "code": "MQ-tk-renders",
+    "renders": 1,
+    "peak": 0.5563,
+    "isolate_retry": false
+   },
+   "tk-arms": {
+    "code": "MQ-arm-preroll",
+    "renders": 16,
+    "measures": {
+     "none": {
+      "onset_ms": [
+       27.3,
+       27.3
+      ],
+      "carry_db": [
+       -21.2,
+       -15.3
+      ],
+      "lead_in_db": [
+       "silent (-inf)",
+       -33.6,
+       "silent (-inf)",
+       -89.5
+      ],
+      "carry_db_against_reference": [
+       -11.8,
+       -13.0
+      ],
+      "baselines": [
+       "clean",
+       "crunch"
+      ],
+      "lead_in_frames": 961
+     },
+     "warm": {
+      "onset_ms": [
+       0.0,
+       0.0
+      ],
+      "carry_db": [
+       -61.6,
+       -70.7
+      ],
+      "lead_in_db": [
+       -8.2,
+       -8.2,
+       -3.9,
+       -3.9
+      ],
+      "carry_db_against_reference": [
+       -14.9,
+       -13.1
+      ],
+      "baselines": [
+       "clean",
+       "crunch"
+      ],
+      "lead_in_frames": 961
+     },
+     "preroll": {
+      "onset_ms": [
+       0.0,
+       0.0
+      ],
+      "carry_db": [
+       -62.5,
+       -70.5
+      ],
+      "lead_in_db": [
+       -137.2,
+       -126.3,
+       -154.8,
+       -162.9
+      ],
+      "carry_db_against_reference": [
+       -15.6,
+       -14.3
+      ],
+      "baselines": [
+       "clean",
+       "crunch"
+      ],
+      "lead_in_frames": 961
+     }
+    },
+    "attempt_2_under_amendment_1": "MQ-arm-fails (NOT SUPPORTED by the audit: the same-state-after-reset reference starts 8-10 dB soft)",
+    "action": "Tone King X calibration.change_warmup_s 0; the listening page pre-rolls 1.5 s"
+   },
+   "tk-parity": {
+    "code": "MQ-tk-unconfirmed",
+    "renders": 6,
+    "arm": "preroll",
+    "baselines": {
+     "clean": {
+      "x_vs_original_db": 0.15032756947907705,
+      "original_repeat_db": 1.6147196177581732e-07
+     },
+     "crunch": {
+      "x_vs_original_db": 0.0799068193672943,
+      "original_repeat_db": 2.466541481718028e-08
+     }
+    },
+    "audit": "the bound (the original's own spread, about 0) tests determinism, not tone; largest band 0.49 / 0.40 dB (X lower at 80-125 Hz); X's factory presets play 8.2 / 3.5 dB louder through their outputGain (9.9 / 4.7 against 0); X's mic level scale is the original's + 12 dB",
+    "action": "the generate skill and packs/toneking_x/tone.md give the measured parity and call it unconfirmed on X"
+   },
+   "tk-repeat": {
+    "code": "MQ-repeat-exact",
+    "renders": 2,
+    "bit_exact": true,
+    "action": "Tone King X calibration.fresh_process_reproducible true"
+   },
+   "tk-chorus": {
+    "code": "MQ-chorus-crossed",
+    "renders": 2,
+    "rate_high_hz": 0.2,
+    "rate_low_hz": 1.5,
+    "audit": "NOT SUPPORTED: 0.20 Hz is the reader's search floor; read per channel after 1.5 s, rate 90 repeats about every 0.48 s and rate 20 about every 1.33 s, so the controls follow their labels",
+    "action": "none: the manifest and the chorus recipes stand; the follow-up is withdrawn"
+   }
+  },
+  "correction_to_amendment_1": "amendment 1's stated reason was wrong in its detail: the stopped attempt's whole-render difference came from two start effects of similar size in the first 0.25 s, the original's cold start (about 21 ms of exact zeros, full level by 60-100 ms, not 150-200 ms) and X's warm-up tail (the warm-up replays the input's first second and restarts it with no reset, so X does not 'play from the first sample' cleanly: its first 20 ms carry the warm-up's tail). The window and the rule stand",
+  "product_finding": "corrected: warmed renders on X start with the warm-up's tail under the DI's opening (about -6.5 dB on Morgan X, -4 to -8 dB on Tone King X, in the DI's exact-zero first 20 ms); the listening page's 1.5 s silent pre-roll removes it; match and search renders in a reused process keep it, alike in every candidate. The original Morgan, unwarmed and fresh, started with about 21 ms of exact zeros",
+  "renders": {
+   "attempt_1": 6,
+   "attempt_2": 118,
+   "tk_arms_rerun": 16,
+   "total": 140,
+   "waiting": 12
+  },
+  "runtimes_s": {
+   "attempt_2_total": 170,
+   "morgan-parity": 18,
+   "bit-identity": 20,
+   "warmup-tail": 9,
+   "eq-basis": 34,
+   "tk-first": 3,
+   "tk-arms": 32,
+   "tk-parity": 43,
+   "tk-repeat": 6,
+   "tk-chorus": 5,
+   "tk-arms_rerun": 32
+  }
  }
 }

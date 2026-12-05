@@ -5,8 +5,9 @@ all applied; v2 re-check PASS WITH AMENDMENTS, binding below), on the user's cal
 Morgan Amps Suite X and Tone King Imperial MKII X; Tone King moves too; the public plugin is X only; match on Tone King
 X refuses until it is measured. Ledger: `phase_masx_product_checks` (docs/dev-test-ledger.json).
 
-**Status (2026-12-05):** Phase 0 done; Phase 1 (code) done; Stop 1 (review before any Phase 2 render). No Phase 2
-render has run.
+**Status (2026-12-05):** Phases 0 to 2 done (Phase 2 audited, CONFIRMED WITH CORRECTIONS; results below and in
+`phase_masx_product_checks_outcome`), U9 applied; Phase 3 (the user opens three presets, the match smoke) and Stop 2
+next.
 
 ## Gate
 
@@ -91,7 +92,31 @@ render has run.
   the original's cold-start onset (silent, then full level within about 0.2 s, where X, warmed, plays from the first
   sample); from 0.5 s on it was −44 to −52 dB. The rule is unchanged; the row re-runs from fresh renders
   (`phase_masx_product_checks_amendment_1`).
+- **Amendment 2 (2026-12-05, the orchestrator's technical call after the U8 audit):** tk-arms' carry-over is the
+  changed-state render against the same arm's first render in a new process (first 0.5 s), and every render's output
+  in the DI's exact-zero lead-in must be at most −40 dB against steady. Amendment 1's same-state-after-reset reference
+  starts 8–10 dB soft on X, so its MQ-arm-fails was an artefact. tk-arms re-ran from 16 fresh renders.
 - **Stop 2:** review, then merge.
+
+## Phase 2 results (2026-12-05; 140 renders; audited)
+
+| Row | Outcome | What it sets |
+|---|---|---|
+| morgan-parity | MQ-parity-holds: from 0.25 s on −44.5 / −51.2 / −49.7 dB (whole render −21.2 / −20.7 / −25.8, the first attempt's stop) | nothing |
+| bit-identity | MQ-same: 12 of 12 bit-identical to learn's `EditionRenderer` | nothing |
+| warmup-tail | MQ-tail-unproven (the preset's reverb and delay do not repeat; on the DI's silent lead-in the warm-up's tail is −6.5 dB, −145 dB with a pre-roll) | the listening page pre-rolls 1.5 s on the X packs |
+| eq-basis | MQ-basis-ships: loads, floor 0.188 dB | `packs/morgan/eq_basis.json` (1.0.0) |
+| tk-first | MQ-tk-renders: peak 0.556 | nothing |
+| tk-arms (amendment 2) | MQ-arm-preroll: none 27 ms of zeros; warm −8 dB in the lead-in; pre-roll passes (carry −62 / −71 dB, lead-in −126 to −163 dB) | Tone King X `change_warmup_s` 0; page pre-roll 1.5 s |
+| tk-parity | MQ-tk-unconfirmed: 0.150 / 0.080 dB level-matched, at most 0.5 dB at 80–125 Hz (X lower); the bound, the original's own repeat, is about 0 | the skill and tone notes say unconfirmed on X |
+| tk-repeat | MQ-repeat-exact | Tone King X `fresh_process_reproducible` true |
+| tk-chorus | MQ-chorus-crossed, NOT SUPPORTED by the audit (the reader's floor); per channel rate 90 repeats about every 0.48 s, rate 20 about every 1.33 s: the labels hold | nothing; the manifest stands |
+| model-path | waits on the ML session's X recipe check | — |
+
+Corrections from the audit: amendment 1's reason was two start effects of similar size in the first 0.25 s (the
+original's cold start, about 21 ms of zeros and full level by 60–100 ms; and X's warm-up tail), not the original's
+alone; and warmed X renders do not start clean: they carry the warm-up's tail (removed by the page's pre-roll; kept,
+alike for every candidate, in match and search renders).
 - Time effects: no shipped calibration or skill rule depends on delay, reverb or doubler sound.
 
 ## The v2 re-check's amendments (binding)

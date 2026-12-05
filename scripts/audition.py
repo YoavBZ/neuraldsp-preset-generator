@@ -15,9 +15,11 @@ the neck, CC BY 4.0, see `riffs.json`). `--riff` picks others by name: `chords-m
     python scripts/audition.py --add DIR --preset C2.xml --note "C, darker" [--open]
 
 Every preset is rendered as it is, time effects included, each in a fresh plugin
-process, on Morgan Amps Suite X or Tone King Imperial MKII X. A Tone King X one gets
-1.5 s of silence first, cut from the output: the original Tone King started muted in a
-fresh process, and X's start is not measured yet. A preset saved by the original Tone King
+process, on Morgan Amps Suite X or Tone King Imperial MKII X. Every render gets 1.5 s of
+silence first, cut from the output (docs/masx-only-plan.md, Phase 2): a fresh process warms
+on the first second of its own input and then starts that input again with no reset, so
+without the silence the tail of that warm-up plays under the DI's opening; and Tone King X,
+unwarmed, opens with about 27 ms of exact zeros. A preset saved by the original Tone King
 is refused: open it in Tone King X and save it there first. The song excerpt and every render play at one
 loudness, so the page compares tone, not level: -20 LUFS, or lower when a clip could
 not reach it without peaking above -1 dBFS, since every clip moves to the same level.
@@ -48,7 +50,12 @@ sys.path.insert(0, str(PLUGIN_ROOT))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from _cli import die, guarded
-from match.preroll import TONEKING_PREROLL_S  # shared with the match path (D-M1)
+# Silence rendered before every DI on the page and cut off. Phase 2 (2026-12-05): on Tone King X
+# only the 1.5 s pre-roll passed both the onset and the lead-in checks (tk-arms, amendment 2); on
+# Morgan X a warmed render's first 20 ms carried its warm-up's tail (-6.5 dB, -145 dB with a
+# pre-roll). 1.5 s and not 1 s: the warm-up renders whole 512-frame blocks (48,128 frames for 1 s),
+# so a 1 s pre-roll would let the DI's own opening into the warm-up.
+LISTENING_PREROLL_S = 1.5
 
 SCHEMA = "audition-v1"
 TARGET_LUFS = -20.0
@@ -81,8 +88,7 @@ def render(preset: pathlib.Path, di):
                          f"{pack.display_name}" + (f". {pack.retired['note']}" if pack.retired else ""))
     settings = _settings_from_preset(preset, pack, None)
     amp = _amp(settings, pack)
-    # Tone King X's start is not measured yet (docs/masx-only-plan.md, Phase 2): the original's pre-roll.
-    preroll = TONEKING_PREROLL_S if pack.pack_id == "toneking_x" else 0.0
+    preroll = LISTENING_PREROLL_S
     renderer = AudioUnitRenderer(pack.pack_id, process_policy="fresh")
     try:
         rate = renderer.metadata().sample_rate

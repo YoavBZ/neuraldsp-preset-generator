@@ -52,7 +52,8 @@ was declared, what was measured, and the research behind it.
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,
   reads, writes and installs for Morgan Amps Suite X, Tone King moves to its X pack, the original Tone King's pack is
-  retired. Phase 2's checks are declared (`phase_masx_product_checks`, `research/masx_checks.py`), not yet run.
+  retired. Phase 2 ran and was audited (`phase_masx_product_checks_outcome`): Morgan X at parity and bit-identical to
+  learn's renderer, its EQ basis shipped; the listening page pre-rolls 1.5 s on X; Tone King X's baselines unconfirmed.
 
 **Measuring closeness: the judge** (current)
 - [measuring-closeness.md](measuring-closeness.md): what the judge is, and why it

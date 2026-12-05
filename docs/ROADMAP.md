@@ -51,8 +51,11 @@ lives in the linked documents. Last updated 2026-12-05.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
-  retired record, and match runs on Morgan only until Tone King X is measured. The checks that set X's calibration are
-  declared and wait on review ([plan](masx-only-plan.md)); the model path waits on the ML session's X recipe check.
+  retired record, and match runs on Morgan only until Tone King X is measured. Phase 2 (140 renders, audited): Morgan X
+  matches the original from 0.25 s on (−44 to −51 dB) and learn's renderer bit for bit, and its measured EQ basis
+  ships; the listening page pre-rolls 1.5 s on both X packs; Tone King X's starting presets are unconfirmed on X
+  ([plan and results](masx-only-plan.md)). Next: the user opens three presets (Phase 3), then Stop 2; the model path
+  waits on the ML session's X recipe check.
 - **`generate`'s model path (2026-11-13, behind a flag; Morgan only, on X since 0.7.131 once the ML session's X recipe
   check lands):** on request, the adopted model sets the
   input gain, amp, mics, EQ, pedals, gate and output from the song file, with research's effects on top

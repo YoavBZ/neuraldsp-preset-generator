@@ -69,8 +69,21 @@ def test_morgan_renders_and_installs_for_morgan_amps_suite_x():
         "type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
     assert manifest["calibration"]["change_warmup_s"] == 1.0         # learn's X_CHANGE_WARMUP_S
     assert manifest["x_layout"]["audio_unit_subtypes"] == ["MASX"]
-    # The basis measured on the original (1.1.1) no longer describes the plugin; Phase 2 measures X's.
-    assert not (ROOT / "packs" / "morgan" / "eq_basis.json").exists()
+    # The basis measured on the original (1.1.1) was removed; Phase 2 measured X's (eq-basis, MQ-basis-ships).
+    basis = json.loads((ROOT / "packs" / "morgan" / "eq_basis.json").read_text())
+    assert basis["renderer"]["plugin_version"] == "1.0.0"
+    assert basis["renderer"]["quality_mode"].endswith(";isolate=true;process=reuse;change_warmup_s=1")
+
+
+def test_the_phase_2_outcomes_are_applied():
+    tk = json.loads((ROOT / "packs" / "toneking_x" / "manifest.json").read_text())["calibration"]
+    assert tk["fresh_process_reproducible"] is True and tk["change_warmup_s"] == 0.0
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import audition
+
+    assert audition.LISTENING_PREROLL_S == 1.5          # past the 48,128-frame warm-up of 1 s
 
 
 def test_the_renderer_folds_and_warms_for_morgan_from_its_manifest():

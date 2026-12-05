@@ -331,7 +331,7 @@ Tone King recipes use its verified sync-note selectors. See
   | crunch | `Artists/Adam Christianson/Squishy Lead.xml` |
 
   - **The evidence.** Chosen by rule on development recordings, then checked on
-    reserved ones, measured on the original Tone King (X's parity is being checked), not heard
+    reserved ones, measured on the original Tone King (on X within 0.15 dB, up to 0.5 dB at 80–125 Hz: unconfirmed), not heard
     ([toneking-baseline-results.md](../../docs/toneking-baseline-results.md)). Clean:
     about 12% closer than the plugin's Default made dry, on 12 of 13 parts from 8
     bands. Crunch: about 29% closer than a typical Rhythm-channel preset, on 7 of 7

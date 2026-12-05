@@ -241,8 +241,8 @@ King is retired (`match_preset.py` refuses both). Say so; generate and edit work
 plugin's own display label accepted too. It is applied to the template before the
 first render, so the path it names is the one measured, inverted and searched. Omit
 it and the template's selector decides. Use `--no-invert` only to measure what the
-search alone does from the template. Until Morgan X's EQ basis is measured, the
-inversion uses textbook curves and says so.
+search alone does from the template. Morgan X's EQ basis was measured on X 1.0.0
+(2026-12-05); a fresh-policy match uses it too.
 
 Read `RUN_DIR/summary.json`, not the SVG-heavy HTML, to prepare the response. Also
 give the user `RUN_DIR/report.html` for the full plots. Surface all of the following:
