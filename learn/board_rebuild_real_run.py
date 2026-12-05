@@ -46,9 +46,8 @@ KEY = "phase_board_rebuild_real_presets"
 ROOT_DIR = "board-realread"              # under the data root (the plan's Phase 2 page root)
 SCHEMAS = {"plan": "board-rebuild-real-plan-1", "run": "board-rebuild-real-run-1",
            "answers": "board-rebuild-real-answers-1", "install": "board-rebuild-real-install-1"}
-PLUGIN_DIRS = ("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/User",
-               "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/User")   # X first; the original too (an
-#                                                                            original-template file: installing.md)
+PLUGIN_DIRS = ("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/User",)   # X only: the user, 2026-12-05 (the
+#                                                                               original plugin is retired)
 NAME_EXTRA = {"cd46415907dd": " (Felder outro 1)"}                          # Hotel California's lead, named
 
 
@@ -364,7 +363,7 @@ def do_install(ctx, dirs=PLUGIN_DIRS):
     for d in sorted({d for _, _, d, _ in todo}):
         if not pathlib.Path(d).is_dir():
             raise SystemExit(f"{d} is not a folder")
-    titles = {s["tag"]: s["title"] for s in board["songs"]}
+    titles = {s["tag"]: s["title"] for s in board["songs"] if s["kind"] == "real"}
     written = {}
     for t, which, d, n in todo:
         if which == "Rebuild":
