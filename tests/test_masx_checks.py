@@ -276,3 +276,31 @@ def test_rules_prints_without_rendering(capsys):
     M.main(["rules"])
     out = capsys.readouterr().out
     assert "model-path: 12 renders (declared, not run)" in out and "MQ-arm-fails" in out
+
+
+def test_morgan_parity_compares_from_a_quarter_second_on():
+    """Amendment 1: the original, unwarmed, starts from silence; X, warmed, plays from the first sample. A cold start
+    like the first attempt's (silent, then rising over 0.2 s) stops the whole-render measure and passes from 0.25 s."""
+    assert M.PARITY_START_S == 0.25
+    original = _tone(seconds=10.0)
+    original[:int(0.01 * SR)] = 0.0
+    ramp = np.clip(np.arange(int(0.2 * SR)) / (0.2 * SR), 0, 1)[:, None]
+    original[:len(ramp)] *= ramp
+    x = _tone(seconds=10.0) * (1 + 10 ** (-48 / 20))                      # -48 dB off once both play
+    whole, windowed = M.rel_diff_db(x, original), M.rel_diff_db(x, original, start_s=M.PARITY_START_S)
+    assert whole > M.STOP_REL_DB and M.morgan_parity_rule({"pr12": whole})["code"] == "MQ-parity-stop"
+    assert windowed == pytest.approx(-48.0, abs=0.01)
+    assert M.morgan_parity_rule({"pr12": windowed})["code"] == "MQ-parity-holds"
+    # start_s shifts both renders alike, and composes with `seconds`
+    late = _tone(seconds=2.0)
+    late[SR:] *= 2
+    assert M.rel_diff_db(late, _tone(seconds=2.0), 0.5, start_s=0.5) == -math.inf
+    assert M.rel_diff_db(late, _tone(seconds=2.0), 0.5, start_s=0.75) > -10
+
+
+def test_the_ledger_amendment_declares_the_window_and_keeps_the_rule():
+    ledger = json.loads((ROOT / "docs" / "dev-test-ledger.json").read_text(encoding="utf-8"))
+    amendment = ledger[M.PHASE + "_amendment_1"]
+    assert amendment["new_measure"]["start_s"] == M.PARITY_START_S
+    assert amendment["rule"]["stop_rel_db"] == M.STOP_REL_DB
+    assert "after" in amendment["decided"] and "orchestrator" in amendment["decided"]

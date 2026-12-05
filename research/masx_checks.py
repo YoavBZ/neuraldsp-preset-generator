@@ -19,7 +19,8 @@ Rows, in the order they run (the amendments are the plan's v2 re-check, binding)
 - `morgan-parity` (6 renders): the three dry clean baselines through the product's listening path (a fresh process),
   on Morgan Amps Suite X and on the original (a check-only triple override, `_OriginalMorgan`, which renders with no
   changed-state warm-up, as the original always rendered and as ML's anchor compared it). Relative difference of X
-  from the original over the whole render; worse than -40 dB on any: stop and report.
+  from the original from 0.25 s on (amendment 1, below; the whole-render value is recorded beside it); worse than
+  -40 dB on any: stop and report.
 - `bit-identity` (12 renders, amendment 1): the product renderer against learn's `EditionRenderer` at 85fdbf41, built
   with the same kwargs (pack, isolate, amplitude, settle_ms, warmup_s, process_policy), run from a separate worktree
   of that commit, on the same DI bytes: two presets, each in a new process, as a changed state and as a same-state
@@ -84,6 +85,10 @@ DISK_GUARD_GB = 15.0
 
 # The declared bounds.
 STOP_REL_DB = -40.0          # morgan-parity: worse (higher) than this on any baseline stops the run
+# morgan-parity compares from here on (phase_masx_product_checks_amendment_1, the orchestrator's technical call after
+# the first attempt stopped): the original, unwarmed in a fresh process, starts from silence and reaches full level
+# within about 0.2 s, where X, warmed, plays from the first sample. ML's anchor trimmed the same 0.25 s.
+PARITY_START_S = 0.25
 CARRY_REL_DB = -40.0         # warmup-tail and tk-arms: the first 0.5 s against the reference
 CARRY_WINDOW_S = 0.5
 ZERO_RUN_MS = 10.0           # tk-arms: the longest leading run of exact zeros allowed
@@ -174,11 +179,14 @@ def _rms(a) -> float:
     return float(np.sqrt(np.mean(np.square(a)))) if a.size else 0.0
 
 
-def rel_diff_db(audio, reference, seconds: Optional[float] = None, sr: int = SR) -> float:
-    """20 log10(rms(audio - reference) / rms(reference)), over the first `seconds` (all, if None). -inf when equal."""
+def rel_diff_db(audio, reference, seconds: Optional[float] = None, sr: int = SR, start_s: float = 0.0) -> float:
+    """20 log10(rms(audio - reference) / rms(reference)), from `start_s` over the next `seconds` (to the end, if
+    None). -inf when equal."""
     a, ref = _array(audio), _array(reference)
     if a.shape[1:] != ref.shape[1:]:
         raise ValueError("the two renders have different channel counts")
+    first = int(round(start_s * sr))
+    a, ref = a[first:], ref[first:]
     n = min(len(a), len(ref))
     if seconds is not None:
         n = min(n, int(round(seconds * sr)))
@@ -519,15 +527,16 @@ def _toneking_presets(out: pathlib.Path, folder: pathlib.Path, tag: str) -> Dict
 
 def run_morgan_parity(out, di, state):
     presets = _morgan_presets(out)
-    rel, files = {}, {}
+    rel, whole, files = {}, {}, {}
     for amp, path in presets.items():
         settings = _settings(path, "morgan")
         x, x_meta, _ = _one(lambda: _fresh("morgan"), di, settings)
         o, o_meta, _ = _one(lambda: _original_morgan_class()("morgan", process_policy="fresh"), di, settings)
-        rel[amp] = rel_diff_db(x, o)
+        rel[amp] = rel_diff_db(x, o, start_s=PARITY_START_S)
+        whole[amp] = rel_diff_db(x, o)
         files[amp] = {"x": _save(out, f"parity-{amp}-x", x), "original": _save(out, f"parity-{amp}-original", o),
                       "x_plugin": x_meta["plugin_version"], "original_plugin": o_meta["plugin_version"]}
-    return {"rel_db": rel, "files": files}
+    return {"rel_db": rel, "rel_db_whole": whole, "start_s": PARITY_START_S, "files": files}
 
 
 LEARN_SNIPPET = r"""

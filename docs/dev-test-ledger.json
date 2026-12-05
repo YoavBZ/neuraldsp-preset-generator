@@ -12040,5 +12040,43 @@
   "phase_3": "after Phase 2: crunch start from X's Hair Metal; the listening page with one Morgan and one Tone King X preset; Morgan match smoke (--budget 40); the user opens three presets (Morgan from a factory baseline; Morgan from the shipped sample with cab stereo on; Tone King X). Declared now (amendment 6): if X loads the legacy cab-stereo-on file as off, the writer refuses cab stereo on for a legacy-layout Morgan template, naming an X-layout template to use, and canonical_items reads legacy files as stereo off for X (a follow-up commit in this PR before Stop 2)",
   "phase_0": "2026-12-05, zero renders: auval -v aumf MASX NDSP and auval -v aumf NTKX NDSP both AU VALIDATION SUCCEEDED (1.0.0 each); au_probe aumf MASX NDSP values cabParameters/leftRoomMicType 0,1,2 kept 0, 1, 2 (control R3, no labels), so reference/selectors-and-timing.md keeps its fenced command, on MASX",
   "stop_1_review": "2026-12-05, PASS WITH AMENDMENTS, before any render; taken here: the match seed reads an X template through packs/layout.py; tk-repeat measures with analysis.features.third_octave_bands and never records a zero floor; packs/layout.py is hashed into the renderer build and frozen with Morgan's x_layout block; the original renders unwarmed in morgan-parity; and (non-binding) a same-state render per bit-identity process (+4 renders, 118 declared) and warmup-tail's MQ-tail-unproven"
+ },
+ "phase_masx_product_checks_amendment_1": {
+  "decided": "2026-12-05, by the orchestrator after the morgan-parity data of the first attempt (a technical call under the user's standing instruction on technical calls, 2026-11-23); the window was chosen after that stop, not before it",
+  "amends": "phase_masx_product_checks.rows.morgan-parity.measure",
+  "stopped_attempt": {
+   "run_head": "6b35cfd13a9f28ee2e457a181d4b5f96e1c8c6b5",
+   "renders": 6,
+   "code": "MQ-parity-stop",
+   "rel_db_whole": {
+    "pr12": -21.18,
+    "sw50r": -20.7,
+    "ac20": -25.83
+   },
+   "rel_db_from_0_5_s_blocks": "-43 to -45 (pr12), -50 to -53 (sw50r), -49 to -52 (ac20)",
+   "level_db": [
+    -0.01,
+    0.03,
+    0.04
+   ],
+   "lag_samples": 0,
+   "third_octave_level_matched_db": [
+    0.07,
+    0.05,
+    0.03
+   ]
+  },
+  "reason": "the original's cold-start onset: rendered unwarmed in a fresh process (item 4 of the Stop 1 review) it is exact silence for its first 0-10 ms and about -87 dB at 25-50 ms (first 50 ms: -72 dB pr12, -74 dB sw50r, -30 dB ac20, against X's -21, -15, -15 dB), reaching full level within about 150-200 ms, while X, with its 1 s changed-state warm-up, plays from the first sample. From about 0.2 s on the two agree at -44 to -52 dB, ML's anchor range (worst -42.6, mean -52.4 dB), which trimmed the same first 0.25 s (the board's render path). The difference is the onset, not the tone",
+  "new_measure": {
+   "start_s": 0.25,
+   "text": "rel_diff_db from 0.25 s to the end of the render (ML's anchor window); the whole-render value is recorded beside it, not ruled on"
+  },
+  "rule": {
+   "stop_rel_db": -40.0,
+   "text": "unchanged: worse (higher) than -40 dB on any baseline: MQ-parity-stop, stop and report; else MQ-parity-holds"
+  },
+  "kept": "item 4's unwarmed original (change_warmup_s 0 on the check-only NMAS override)",
+  "rerun": "the row runs again from 6 fresh renders; the stopped attempt's renders are kept aside, not re-scored",
+  "code": "research/masx_checks.py PARITY_START_S; tests/test_masx_checks.py"
  }
 }

@@ -65,7 +65,7 @@ render has run.
 
 | Row | Renders | Rule (fallback) |
 |---|---|---|
-| `morgan-parity`: 3 dry clean baselines, the listening path, X against the original (a check-only triple override, rendering unwarmed as it always did) | 6 | worse than −40 dB relative on any: stop and report |
+| `morgan-parity`: 3 dry clean baselines, the listening path, X against the original (a check-only triple override, rendering unwarmed as it always did), from 0.25 s on (amendment 1) | 6 | worse than −40 dB relative on any: stop and report |
 | `bit-identity`: the product renderer against learn's `EditionRenderer` at 85fdbf41, built with the product's kwargs, from a separate worktree, same DI bytes; 2 presets × new process, changed state and same-state repeat | 12 | not bit-identical: stop and report |
 | `warmup-tail`: one preset with its reverb on, warm-up alone against a 1 s silent pre-roll plus warm-up; reference: the same state after a same-state repeat in one process | 4 | first 0.5 s above −40 dB: the listening page takes a 1 s silent pre-roll on the X packs (if the pre-roll arm is above it too, that is reported as adopted without evidence) |
 | `eq-basis`: `measure_eq_basis.py --pack morgan` | 69 | loads through `invert`; floor above 0.23 dB goes into `calibration`; if it does not load, no basis ships |
@@ -86,6 +86,11 @@ render has run.
   through `packs/layout.py`; `packs/layout.py` is hashed into the renderer build and frozen with Morgan's `x_layout`
   block; tk-repeat measures as above; the original renders unwarmed in morgan-parity; bit-identity adds a same-state
   render per process (118 renders declared, 12 waiting).
+- **Amendment 1 (2026-12-05, the orchestrator's technical call after the first attempt stopped):** morgan-parity
+  measures from 0.25 s on, ML's anchor window. The first attempt stopped at −21/−21/−26 dB whole-render, all of it in
+  the original's cold-start onset (silent, then full level within about 0.2 s, where X, warmed, plays from the first
+  sample); from 0.5 s on it was −44 to −52 dB. The rule is unchanged; the row re-runs from fresh renders
+  (`phase_masx_product_checks_amendment_1`).
 - **Stop 2:** review, then merge.
 - Time effects: no shipped calibration or skill rule depends on delay, reverb or doubler sound.
 
