@@ -22263,6 +22263,78 @@
      "preview": "board-rebuild4-preview-1",
      "sessions": "board-rebuild4-sessions-1"
     }
+   },
+   "phase_board_rebuild_page4_table": {
+    "declared": "2026-12-06, before any brdr-4 step: zero renders",
+    "decision": "the orchestrator (option b, its call of 2026-12-05, implemented 2026-12-06): brdr-4 gets its own table keyed by its read id; a brdr-4 BRDR-unknown keeps brd-rebuild's one-session clean claim (no demotion to brd-model); only BRDR-below returns built clean to brd-model (amendment 7)",
+    "resolves": "phase_board_rebuild_page4_code's 'open' (OPEN4) and U0's 'open' note in phase_board_rebuild_page4; it supersedes phase_board_rebuild_page4_code's 'next: BRDR_TABLE (by its pair)'",
+    "table": {
+     "name": "BRDR4_TABLE",
+     "keyed_by": "brdr-4",
+     "order": [
+      "BRDR-held",
+      "BRDR-void",
+      "BRDR-above",
+      "BRDR-unknown",
+      "BRDR-below"
+     ],
+     "cells": {
+      "BRDR-held": {
+       "match": {
+        "held": true
+       },
+       "when": "the score holds the page (brd-rebuild decided worse on the held half B: the 90% interval of ln(J0 brd-rebuild / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+       "then": "the effect size by the score goes to the user; no page unless asked. The clean claim stays one session. Not an ear result",
+       "best": "brd-rebuild"
+      },
+      "BRDR-void": {
+       "match": {
+        "held": false,
+        "read": false
+       },
+       "when": "the page has under 85% of its first hearings answered",
+       "then": "the page is not read; finish it",
+       "best": "brd-rebuild"
+      },
+      "BRDR-above": {
+       "match": {
+        "held": false,
+        "read": true,
+        "reading": "heard above"
+       },
+       "when": "brd-rebuild heard above brd-model on brdr-4's songs (the all row)",
+       "then": "the clean win holds off S5 on the product's net on the sessions it is heard above on (amendment 10: each session's share and row printed, the board line names any session not above); clean routing goes to the user as a scope call, with brda-1's clean row beside if read; then T5",
+       "best": "brd-rebuild"
+      },
+      "BRDR-unknown": {
+       "match": {
+        "held": false,
+        "read": true,
+        "reading": "not known by ear"
+       },
+       "when": "brd-rebuild over brd-model not known by ear on brdr-4's songs (the all row)",
+       "then": "share, interval, closeness gap, power at the upper end. Board line: clean heard above on one session, not known on others; brd-rebuild stays the current best for built clean songs on that one session's claim. No routing from built songs; brda-1's clean row is the next evidence. Never 'failed'",
+       "best": "brd-rebuild"
+      },
+      "BRDR-below": {
+       "match": {
+        "held": false,
+        "read": true,
+        "reading": "heard below"
+       },
+       "when": "brd-rebuild heard below brd-model on brdr-4's songs (the all row)",
+       "then": "board line: clean not settled; brd-model is the product's answer for built clean songs. brda-1's clean row decides; if that is not above either, the DI branch is parked and option 2 is next",
+       "best": "brd-model"
+      }
+     },
+     "guard": "brdr4_table_problems over 7 states (the hold; read? by reading, no real card)"
+    },
+    "precondition": "brdr-4 runs only after brdr-3's sealed BRDR-above (Page4.prior_refusal), so built clean's best is brd-rebuild when brdr-4 is read",
+    "tests_changed": [
+     "tests/test_board.py: READ_ID_TABLES is (brda-1, brdr-4)",
+     "tests/test_board.py: table_of_read(brdr-4) is BRDR4_TABLE"
+    ],
+    "unchanged": "BRDR_TABLE and every earlier read's coding (brdr-1, brdr-2, brdr-3 by their pair)"
    }
   }
  ],

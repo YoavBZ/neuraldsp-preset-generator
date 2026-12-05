@@ -1846,12 +1846,42 @@ CLEAN_ROUTING = (
     ({"brdr-4": "unknown or below", "brda-1 clean": "above"}, "audit first; more real songs before routing"),
     ({"brdr-4": "unknown or below", "brda-1 clean": "unknown or below"}, "no routing; park the DI branch; option 2"),
 )
+# brdr-4's own table, keyed by its read id (the orchestrator's call of 2026-12-05, implemented 2026-12-06; ledger
+# `phase_board_rebuild_page4_table`): BRDR_TABLE's codes, brdr-4's next text. brdr-4 follows brdr-3's BRDR-above
+# (built clean: brd-rebuild), so a BRDR-unknown keeps brd-rebuild's one-session clean claim; only BRDR-below returns
+# built clean to brd-model (amendment 7). brdr-4 holds built clean songs only: no real card, no BRDR-split.
+BRDR4_TABLE = (
+    {"code": "BRDR-held", "match": {"held": True},
+     "when": "the score holds the page (brd-rebuild decided worse on the held half B: the 90% interval of ln(J0 "
+             "brd-rebuild / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked "
+             "to hear it",
+     "then": "the effect size by the score goes to the user; no page unless asked. The clean claim stays one session. "
+             "Not an ear result", "best": REBUILD},
+    {"code": "BRDR-void", "match": {"held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": REBUILD},
+    {"code": "BRDR-above", "match": {"held": False, "read": True, "reading": HEARD_ABOVE},
+     "when": "brd-rebuild heard above brd-model on brdr-4's songs (the all row)",
+     "then": ("the clean win holds off S5 on the product's net on the sessions it is heard above on (amendment 10: each "
+              "session's share and row printed, the board line names any session not above); clean routing goes to "
+              "the user as a scope call, with brda-1's clean row beside if read; then T5"), "best": REBUILD},
+    {"code": "BRDR-unknown", "match": {"held": False, "read": True, "reading": NOT_KNOWN},
+     "when": "brd-rebuild over brd-model not known by ear on brdr-4's songs (the all row)",
+     "then": ("share, interval, closeness gap, power at the upper end. Board line: clean heard above on one session, not "
+              "known on others; brd-rebuild stays the current best for built clean songs on that one session's claim. "
+              "No routing from built songs; brda-1's clean row is the next evidence. Never 'failed'"), "best": REBUILD},
+    {"code": "BRDR-below", "match": {"held": False, "read": True, "reading": HEARD_BELOW},
+     "when": "brd-rebuild heard below brd-model on brdr-4's songs (the all row)",
+     "then": ("board line: clean not settled; brd-model is the product's answer for built clean songs. brda-1's clean "
+              "row decides; if that is not above either, the DI branch is parked and option 2 is next"), "best": MODEL},
+)
 UNDERPOWERED_SHARE, UNDERPOWERED_POWER, CENSUS_TIE = 0.75, 0.5, 0.1   # amendment 12's note; amendment 2's tie rate
 CENSUS_SHARES = (0.70, 0.75, 0.80)                                       # amendment 2's power table at the count
 READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE,   # a read of this pair takes its cell's current best
                SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE, REBUILD2_PAIR: BRDT_TABLE,
                SPLIT_PAIR: BRDP_TABLE,
-               READ_REALAMP: BRDA_TABLE}                       # keyed by read id: two pairs on one page (amendment 7)
+               READ_REALAMP: BRDA_TABLE,                       # keyed by read id: two pairs on one page (amendment 7)
+               READ_REBUILD4: BRDR4_TABLE}                     # keyed by read id: brdr-4's own bests (2026-12-06)
 READ_ID_TABLES = tuple(k for k in READ_TABLES if isinstance(k, str))
 # The board's current best, per kind and class (amendment 7; CLAUDE.local.md's board shows them apart). A read moves
 # the slots its page covered: declared here by read id (the reads so far, and the new tracks'), else the read row's
@@ -1915,6 +1945,17 @@ def brdp_states():
 def brdp_table_problems(table=BRDP_TABLE):
     """(Pure.) BRDP_TABLE's guard over its 7 states, the current bests brd-split and brd-model."""
     return table_problems(table, SPLIT_BESTS, brdp_states())
+
+
+def brdr4_states():
+    """Every reachable state of BRDR4_TABLE: the hold; the page's read states with no real card."""
+    return [{"held": True}] + [{"held": False, "read": r, "reading": x, "real": NO_REAL}
+                               for r in (False, True) for x in READINGS]
+
+
+def brdr4_table_problems(table=BRDR4_TABLE):
+    """(Pure.) BRDR4_TABLE's guard over its 7 states, the current bests brd-rebuild and brd-model."""
+    return table_problems(table, REBUILD_BESTS, brdr4_states())
 
 
 def brda_states():
@@ -3392,7 +3433,7 @@ def current_best(reads, candidates, start=NOW):
     best = start
     for r in reads:
         if r.get("event") == "read" and r.get("read") in READ_ID_TABLES:
-            raise SystemExit(f"{r['read']} is coded per class row: the board's best is per class (current_bests)")
+            raise SystemExit(f"{r['read']} is coded by its read id: the board's best is per class (current_bests)")
         if r.get("event") != "read" or r.get("second") != best or r.get("first") not in candidates:
             continue
         cell = coded_cell(r.get("first"), r.get("second"), r.get("code"))
@@ -3423,7 +3464,7 @@ def current_bests(reads, candidates, start=NOW):
         if r.get("event") != "read":
             continue
         rid = r.get("read")
-        if rid in READ_ID_TABLES:
+        if rid == READ_REALAMP:
             for cls, code in sorted((r.get("codes") or {}).items()):
                 pair = REALAMP_ROWS.get(cls)
                 if pair is None or coded_cell(*pair, code, rid=rid) is None:
@@ -3433,7 +3474,7 @@ def current_bests(reads, candidates, start=NOW):
                     best[slot] = new
             continue
         first, second = r.get("first"), r.get("second")
-        cell = coded_cell(first, second, r.get("code"))
+        cell = coded_cell(first, second, r.get("code"), rid=rid)         # brdr-4: its own table, by its read id
         heard = ((r.get("rows") or {}).get("reading") or r.get("reading")) == HEARD_ABOVE
         for s in read_slots(r):
             cur = best[s]

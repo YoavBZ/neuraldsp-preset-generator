@@ -109,6 +109,48 @@ def test_the_outcome_carries_the_session_rows_and_its_next_text():
     assert out["beside"]["pooled_clean"]["cards"] == 8
 
 
+HISTORY = [{"event": "read", "read": B.DAY1, "first": B.CEIL, "second": B.NOW, "code": "BRD-heard"},
+           {"event": "read", "read": B.READ_MODEL, "first": B.MODEL, "second": B.NOW, "code": "BRDM-above"},
+           {"event": "read", "read": "brdr-3", "first": B.REBUILD, "second": B.MODEL, "code": "BRDR-above",
+            "reading": B.HEARD_ABOVE}]
+CANDS = {B.MODEL, B.REBUILD, B.SPLIT, B.REBUILD2}
+
+
+def _brdr4(code):
+    return {"event": "read", "read": B.READ_REBUILD4, "first": B.REBUILD, "second": B.MODEL, "code": code}
+
+
+@pytest.mark.parametrize("code, clean", [("BRDR-held", B.REBUILD), ("BRDR-void", B.REBUILD),
+                                         ("BRDR-above", B.REBUILD), ("BRDR-unknown", B.REBUILD),
+                                         ("BRDR-below", B.MODEL)])
+def test_current_bests_on_each_brdr4_cell(code, clean):
+    before = B.current_bests(HISTORY, CANDS)
+    assert before[("built", "clean")] == B.REBUILD                      # brdr-3's BRDR-above
+    got = B.current_bests(HISTORY + [_brdr4(code)], CANDS)
+    assert got[("built", "clean")] == clean
+    assert {s: v for s, v in got.items() if s != ("built", "clean")} == {s: v for s, v in before.items()
+                                                                         if s != ("built", "clean")}
+
+
+def test_brdr4s_table_by_its_read_id():
+    assert B.brdr4_table_problems() == []
+    assert B.brdr4_table_problems(B.BRDR4_TABLE[:-1])                    # a removed cell fails the guard
+    assert B.table_of_read(B.READ_REBUILD4, *B.REBUILD_PAIR) is B.BRDR4_TABLE
+    assert B.coded_cell(*B.REBUILD_PAIR, "BRDR-unknown", rid=B.READ_REBUILD4)["best"] == B.REBUILD
+    assert B.coded_cell(*B.REBUILD_PAIR, "BRDR-unknown")["best"] == B.MODEL     # brdr-1 to brdr-3: by pair, unchanged
+    assert B.coded_cell(*B.REBUILD_PAIR, "BRDR-unknown", rid="brdr-3")["best"] == B.MODEL
+    assert [c["code"] for c in B.BRDR4_TABLE] == ["BRDR-held", "BRDR-void", "BRDR-above", "BRDR-unknown",
+                                                  "BRDR-below"]
+    with pytest.raises(SystemExit, match="read id"):
+        B.current_best(HISTORY + [_brdr4("BRDR-above")], CANDS)
+
+
+def test_the_ledger_holds_the_tables_decision():
+    led = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    e = next(t for t in led["tests"] if t.get("test_id") == B.LEDGER_ID)
+    assert e[R4.KEY4_TABLE] == R4.table_note4()
+
+
 def test_the_ledger_holds_a2s_declaration():
     led = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     e = next(t for t in led["tests"] if t.get("test_id") == B.LEDGER_ID)

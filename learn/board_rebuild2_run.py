@@ -1156,7 +1156,7 @@ def do_outcome(ctx):
     if not rj.exists():
         raise SystemExit(f"{_pg(ctx).READ} is not read yet")
     r = json.loads(rj.read_text())
-    cell = B.coded_cell(r["first"], r["second"], r["code"])
+    cell = B.coded_cell(r["first"], r["second"], r["code"], rid=_pg(ctx).READ)    # brdr-4: by its read id
     return P.outcome_text(r, cell, B.file_sha(rj), _pg(ctx).KEY_READ_OUT) + "\n" + "\n".join(outcome_lines(r))
 
 

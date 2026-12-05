@@ -257,7 +257,7 @@ def brdr4_outcome(cards, n_first, held=False, hold=None, cards1=None, clusters=N
     beside, never deciding: each session's row at 95% and amendment 10's board line, the clustered rows, the groups by
     ear, the five-page pooled clean row at 95% (`cards1`: the earlier pages' clean cards), the true-preset overlap, the
     move tally, the power at the count read and the home-ground note. sessions: {tag: session id}."""
-    out = S.held_outcome(RB.BRDR_TABLE, RB.REBUILD_PAIR, [] if held else cards, n_first, held, hold, sim_draws)
+    out = S.held_outcome(B.BRDR4_TABLE, RB.REBUILD_PAIR, [] if held else cards, n_first, held, hold, sim_draws)
     out["home_ground"] = RB.home_ground_note(offsets)
     out["next"] = NEXT4.get(out["code"])
     if held or not out["state"].get("read"):
@@ -306,6 +306,30 @@ OPEN4 = ("BRDR_TABLE's BRDR-unknown cell names brd-model as the best after, so b
          "to brd-model on a brdr-4 BRDR-unknown, while the plan's brdr-4 text keeps brd-rebuild's one-session claim; "
          "U0's tests pin brdr-4 to BRDR_TABLE by its pair. Not changed here: the orchestrator's call (a brdr-4 table "
          "keyed by read id would change U0's two pinned assertions)")
+
+
+KEY4_TABLE = KEY4 + "_table"             # OPEN4 resolved: brdr-4's own table (board.BRDR4_TABLE), keyed by read id
+
+
+def table_note4():
+    """`phase_board_rebuild_page4_table`'s code-built part: the orchestrator's decision on OPEN4 (option b) and the
+    table it gives (the ledger holds it; a test holds them equal)."""
+    return json.loads(json.dumps({
+        "declared": "2026-12-06, before any brdr-4 step: zero renders",
+        "decision": "the orchestrator (option b, its call of 2026-12-05, implemented 2026-12-06): brdr-4 gets its own "
+                    "table keyed by its read id; a brdr-4 BRDR-unknown keeps brd-rebuild's one-session clean claim (no "
+                    "demotion to brd-model); only BRDR-below returns built clean to brd-model (amendment 7)",
+        "resolves": f"{KEY4_CODE}'s 'open' (OPEN4) and U0's 'open' note in {KEY4}; it supersedes {KEY4_CODE}'s "
+                    "'next: BRDR_TABLE (by its pair)'",
+        "table": {"name": "BRDR4_TABLE", "keyed_by": READ4, "order": [c["code"] for c in B.BRDR4_TABLE],
+                  "cells": {c["code"]: {k: c[k] for k in ("match", "when", "then", "best")} for c in B.BRDR4_TABLE},
+                  "guard": "brdr4_table_problems over 7 states (the hold; read? by reading, no real card)"},
+        "precondition": "brdr-4 runs only after brdr-3's sealed BRDR-above (Page4.prior_refusal), so built clean's best "
+                        "is brd-rebuild when brdr-4 is read",
+        "tests_changed": ["tests/test_board.py: READ_ID_TABLES is (brda-1, brdr-4)",
+                          "tests/test_board.py: table_of_read(brdr-4) is BRDR4_TABLE"],
+        "unchanged": "BRDR_TABLE and every earlier read's coding (brdr-1, brdr-2, brdr-3 by their pair)",
+    }, ensure_ascii=False))
 
 
 def declaration4():

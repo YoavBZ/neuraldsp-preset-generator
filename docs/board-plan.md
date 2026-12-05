@@ -1559,8 +1559,9 @@ T-D starts only on the user's yes (amendment 3).
   every song), the build, then page 3's steps and the shared steps through `Page4`: the letters balanced within
   session (`board_page.balance_letters_n` with `restart`), the move tally, the sessions' rows at 95% and amendment
   10's line, the five-page pooled clean row. Separations, searches and the page wait for `phase_board_rebuild_page4_go`
-  (amendment 8). Open: BRDR_TABLE's BRDR-unknown names brd-model as the best after, so a brdr-4 BRDR-unknown would
-  return built clean to brd-model; the plan's brdr-4 text keeps brd-rebuild's one-session claim.
+  (amendment 8). brdr-4 is coded by its own table, `BRDR4_TABLE`, keyed by its read id (the orchestrator's decision;
+  ledger `phase_board_rebuild_page4_table`): BRDR_TABLE's codes, but a BRDR-unknown keeps brd-rebuild's one-session
+  clean claim and only BRDR-below returns built clean to brd-model.
 
 ### The current best, per class
 

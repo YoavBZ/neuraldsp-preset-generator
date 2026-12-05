@@ -1572,7 +1572,7 @@ def cmd_outcome(args):
         raise SystemExit(f"{args.read} is not read yet")
     r = json.loads(rj.read_text())
     if args.read != B.DAY1:
-        cell = B.coded_cell(r.get("first"), r.get("second"), r.get("code"))
+        cell = B.coded_cell(r.get("first"), r.get("second"), r.get("code"), rid=args.read)
         if cell is None:
             print(json.dumps(r["report"], indent=1))
             return
