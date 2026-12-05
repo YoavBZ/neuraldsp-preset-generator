@@ -26,8 +26,12 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/show.py" PRESET.xml
 Never edit blind. You need the current values to know what "more" means: a
 change to a nearly dry effect is not the same move as a change to one already
 near its limit. Note which amp or channel is live — Morgan reports
-`selectedAmp`; Tone King reports its channel selector — and touch the controls
+`selectedAmp`; Tone King X reports its channel switch — and touch the controls
 that belong to it.
+
+If `show.py` reports `retired`, the preset was saved by the original Tone King,
+which these tools no longer write. Don't edit it: ask the user to open it in Tone
+King Imperial MKII X, save it there, and give you that file.
 
 ## 2. Interpret the ask against those values
 

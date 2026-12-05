@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-11-30.
+lives in the linked documents. Last updated 2026-12-05.
 
 ## Where the product is
 
@@ -49,7 +49,12 @@ lives in the linked documents. Last updated 2026-11-30.
   searches; its known defects are fixed or parked, and its search objective is untested
   by ear (product steps; history in [roadmap-history.md](roadmap-history.md#product-steps-16-as-they-stood-on-2026-10-14), step 5).
 - **`edit`** changes a preset from a plain-English ask.
-- **`generate`'s model path (2026-11-13, behind a flag; Morgan original only):** on request, the adopted model sets the
+- **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
+  Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
+  retired record, and match runs on Morgan only until Tone King X is measured. The checks that set X's calibration are
+  declared and wait on review ([plan](masx-only-plan.md)); the model path waits on the ML session's X recipe check.
+- **`generate`'s model path (2026-11-13, behind a flag; Morgan only, on X since 0.7.131 once the ML session's X recipe
+  check lands):** on request, the adopted model sets the
   input gain, amp, mics, EQ, pedals, gate and output from the song file, with research's effects on top
   ([model-path.md](../reference/model-path.md); `scripts/model_preset.py` over `learn/product_path.py`). The ML
   session's blind real-song test decides whether it becomes the default. An optional delay reader (`--delay-reader`,

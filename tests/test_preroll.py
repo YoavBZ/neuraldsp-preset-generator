@@ -115,13 +115,14 @@ def test_only_tone_king_match_renders_are_prerolled(monkeypatch):
             self.process_policy = process_policy
 
     monkeypatch.setattr(renderer_au, "AudioUnitRenderer", Fake)
-    assert isinstance(match_preset._renderer("swift", "toneking"), PrerolledRenderer)
     morgan = match_preset._renderer("swift", "morgan")
     assert isinstance(morgan, Fake)
-    # A reused Morgan process isolates every render (D-M13); Tone King decides itself.
+    # A reused Morgan process isolates every render (D-M13).
     assert morgan.isolate is True
-    assert match_preset._renderer("swift", "toneking").inner.isolate is None
     assert match_preset._renderer("swift", "morgan", process_policy="fresh").process_policy == "fresh"
+    # The original Tone King is retired (0.7.131): nothing renders it, so its swift match stops first.
+    with pytest.raises(SystemExit):
+        match_preset._renderer("swift", "toneking")
     assert not isinstance(match_preset._renderer("synthetic", "toneking"),
                           PrerolledRenderer)
 

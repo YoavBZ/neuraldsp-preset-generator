@@ -26,7 +26,7 @@ why it is now counted apart from the ones that answered. A parameter missing
 from the map is a parameter nobody checked, and a selector member that never
 moved is a member nobody read. Probe those by hand:
 
-    /tmp/au_probe aumf NMAS NDSP values pr12EQ/pr12EQHpf 5,20,100,500,900
+    /tmp/au_probe aumf MASX NDSP values pr12EQ/pr12EQHpf 5,20,100,500,900
 
 See docs/measuring-against-the-plugin.md.
 """

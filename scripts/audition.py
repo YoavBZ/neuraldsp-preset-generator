@@ -15,8 +15,10 @@ the neck, CC BY 4.0, see `riffs.json`). `--riff` picks others by name: `chords-m
     python scripts/audition.py --add DIR --preset C2.xml --note "C, darker" [--open]
 
 Every preset is rendered as it is, time effects included, each in a fresh plugin
-process. A Tone King one gets a second of silence first, cut from the output, because a
-fresh Tone King process starts muted. The song excerpt and every render play at one
+process, on Morgan Amps Suite X or Tone King Imperial MKII X. A Tone King X one gets
+1.5 s of silence first, cut from the output: the original Tone King started muted in a
+fresh process, and X's start is not measured yet. A preset saved by the original Tone King
+is refused: open it in Tone King X and save it there first. The song excerpt and every render play at one
 loudness, so the page compares tone, not level: -20 LUFS, or lower when a clip could
 not reach it without peaking above -1 dBFS, since every clip moves to the same level.
 The raw renders are kept in `raw/`, so a page re-levels itself when a candidate is
@@ -67,26 +69,22 @@ def render(preset: pathlib.Path, di):
     from format.structured import build
     from match.renderer import _hash_audio
     from match.renderer_au import AudioUnitRenderer
-    from match.renderer_preset import ToneKingPresetRenderer, toneking_channel
     from packs.loader import detect_pack
-    from render_listening_guitar import SILENCE_PEAK, _amp, _settings_from_preset, _silent_preroll
+    from render_listening_guitar import PACKS, SILENCE_PEAK, _amp, _settings_from_preset, _silent_preroll
 
     blob = preset.read_bytes()
     pack = detect_pack(build(parse(blob)).file_header)
     if pack is None:
         raise ValueError(f"{preset} is not a preset of any known pack")
-    if pack.pack_id == "toneking":
-        renderer = ToneKingPresetRenderer(preset, process_policy="fresh")
-        settings, amp, preroll = {}, toneking_channel(blob), TONEKING_PREROLL_S
-    elif pack.pack_id == "morgan":
-        renderer = AudioUnitRenderer("morgan", process_policy="fresh")
-        settings = _settings_from_preset(preset, pack, None)
-        amp, preroll = _amp(settings, pack), 0.0
-    else:
-        raise ValueError(f"auditions render Morgan and Tone King presets, not {pack.display_name}")
+    if pack.pack_id not in PACKS:
+        raise ValueError(f"auditions render Morgan Amps Suite X and Tone King Imperial MKII X presets, not "
+                         f"{pack.display_name}" + (f". {pack.retired['note']}" if pack.retired else ""))
+    settings = _settings_from_preset(preset, pack, None)
+    amp = _amp(settings, pack)
+    # Tone King X's start is not measured yet (docs/masx-only-plan.md, Phase 2): the original's pre-roll.
+    preroll = TONEKING_PREROLL_S if pack.pack_id == "toneking_x" else 0.0
+    renderer = AudioUnitRenderer(pack.pack_id, process_policy="fresh")
     try:
-        if pack.pack_id == "toneking":
-            renderer.verify_preset_state()
         rate = renderer.metadata().sample_rate
         if rate != di.sample_rate:
             raise ValueError(f"the DI is at {di.sample_rate} Hz and the plugin renders at {rate}")

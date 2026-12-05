@@ -193,7 +193,7 @@ Two encodings exist above that layer.
 its own key and its value is a printable string behind a `0x01 <len+2> 0x05`
 marker.
 
-**PARAM records with binary values** — Tone King Imperial MKII:
+**PARAM records with binary values** — the original Tone King (pack `toneking`, retired):
 
 ```
 PARAM  id -> "ampType"   value -> 0x01 0x09 0x04 <8-byte little-endian double>

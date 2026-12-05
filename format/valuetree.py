@@ -9,7 +9,7 @@ is one byte giving how many little-endian bytes follow (top bit for sign).
 
 `structured.build` first named a section by the token after each `subModels`
 marker. That works on files where every node carries a `subModels` child, empty
-or not, which is how Morgan Amps Suite saves. Morgan Amps Suite X leaves the
+or not, which is how the original edition saves. Morgan Amps Suite X leaves the
 empty ones out, so every amp, EQ and pedal after the first in a group was filed
 under its predecessor's name (`pr12Volume` read as `ac20Amp/pr12Volume`). The
 tree says which node a property sits in without depending on that marker.

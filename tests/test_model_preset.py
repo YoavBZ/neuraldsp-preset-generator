@@ -275,3 +275,35 @@ def test_the_wrapper_knows_every_version_the_separator_offers():
     from learn import product_path as P
 
     assert set(M.VERSIONS) == set(P.VERSIONS) == set(M.VERSION_NAMES)
+
+
+def test_the_starts_come_from_morgan_x():
+    assert M.FACTORY.name == "Morgan Amps Suite X"
+
+
+def _x_start(tmp_path, stereo="false"):
+    from tests import morgan_x_fixture as F
+
+    path = tmp_path / "x-start.xml"
+    path.write_bytes(F.x_bytes(stereo))
+    return path
+
+
+def test_on_an_x_start_both_cab_stereo_switches_fold_into_one(tmp_path, capsys):
+    """The model's answer carries both per-side switches; X has one `cabStereo`, which follows the left."""
+    out = tmp_path / "m.xml"
+    changes = M.write_preset(result(**{"cabParameters/leftCabStereo": "true", "cabParameters/rightCabStereo": "true",
+                                       "parameters/outputGain": "7.3"}), out, None, _x_start(tmp_path))
+    assert ("cabParameters/cabStereo", "false", "true") in changes
+    after = values(out)
+    assert after[("cabParameters", "cabStereo")] == "true"
+    assert ("cabParameters", "leftCabStereo") not in after
+    assert "warning" not in capsys.readouterr().err
+
+
+def test_on_an_x_start_a_right_switch_that_differs_warns(tmp_path, capsys):
+    out = tmp_path / "m.xml"
+    M.write_preset(result(**{"cabParameters/leftCabStereo": "false", "cabParameters/rightCabStereo": "true"}),
+                   out, None, _x_start(tmp_path, "true"))
+    assert values(out)[("cabParameters", "cabStereo")] == "false"
+    assert "rightCabStereo = true was not written" in capsys.readouterr().err

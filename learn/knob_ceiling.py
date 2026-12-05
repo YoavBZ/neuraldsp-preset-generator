@@ -430,14 +430,67 @@ def build_bounded_server(directory):
     return output
 
 
-def renderer_class():
-    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files."""
+# Which Morgan plugin learn renders through. "original" is Morgan Amps Suite (NMAS 1.1.1), which
+# every sealed render so far came from; "x" is Morgan Amps Suite X (MASX 1.0.0), which the user
+# keeps once the original is uninstalled. The bounded server primes X's engine at startup (its
+# MAIN-LOOP-PRIME block); without that X renders exact zeros. `Renderer()` reads the edition from
+# the environment so a whole run switches at once, and stays on the original unless told.
+EDITION_ENV = "NDSP_MORGAN_EDITION"
+EDITIONS = ("original", "x")
+X_AUDIO_UNIT = {"type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
+# The original's two per-side cab stereo switches are one `cabStereo` switch in X. X drops the
+# per-side keys when it is handed an original-layout state (2026-12-05: all four combinations came
+# back cabStereo="false"), so the translation is ours, and it follows the left switch: through the
+# board's mono render on the original (2026-12-05, one true preset), (left true, right false)
+# rendered bit-identical to (true, true) and (false, true) the same as (false, false), and X with
+# cabStereo="true" matched (true, false) at -50 dB, as close as any other preset.
+X_CAB_STEREO = ("leftCabStereo", "rightCabStereo")
+
+
+def edition(name=None):
+    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else "original"."""
+    import os
+
+    name = name if name is not None else (os.environ.get(EDITION_ENV) or "original")
+    if name not in EDITIONS:
+        raise ValueError(f"unknown Morgan edition {name!r}; expected one of {EDITIONS}")
+    return name
+
+
+def x_edits(edits):
+    """(Pure.) Edits [(module, key, value)] in the original's layout, as X stores them: the two per-side cab
+    stereo switches become X's one `cabStereo`, set from the left switch (X_CAB_STEREO's note); everything else
+    is unchanged. A right switch alone, with no left one to follow, is refused."""
+    out, sides = [], {}
+    for m, k, v in edits:
+        if m == "cabParameters" and k in X_CAB_STEREO:
+            sides[k] = str(v)
+        else:
+            out.append((m, k, v))
+    if sides:
+        if "leftCabStereo" not in sides:
+            raise ValueError("rightCabStereo without leftCabStereo: Morgan Amps Suite X's cabStereo follows the left")
+        out.append(("cabParameters", "cabStereo", sides["leftCabStereo"]))
+    return out
+
+
+def renderer_class(edition_name="original"):
+    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files; on the X
+    edition it loads Morgan Amps Suite X and writes the edits in X's layout."""
     from match.renderer_au import AudioUnitRenderer
 
+    x = edition(edition_name) == "x"
+
     class _R(AudioUnitRenderer):
+        def _au_triple(self):
+            return dict(X_AUDIO_UNIT) if x else super()._au_triple()
+
         def _state_command(self, settings):
+            edits = [tuple(e) for e in settings["edits"]]
+            if x:
+                edits = x_edits(edits)
             return {"selectAmp": settings["select"],
-                    "edits": [{"module": m, "key": k, "value": v} for m, k, v in settings["edits"]]}
+                    "edits": [{"module": m, "key": k, "value": v} for m, k, v in edits]}
 
         def _di_file(self, di):
             path = super()._di_file(di)
@@ -450,10 +503,11 @@ def renderer_class():
 class Renderer:
     """A reused plugin process; `render(di, select, edits)` with edits {(module, key): stored}."""
 
-    def __init__(self):
+    def __init__(self, edition_name=None):
         from packs.loader import load_pack
 
         self.pack = load_pack("morgan")
+        self.edition = edition(edition_name)
         # `isolate`: render resources are freed and rebuilt around every state write. Morgan's
         # `reset` (which the server calls before every render) leaves some state from the
         # previous render audible for 2-3 s, at the amp's hiss level (plan, amendment 3);
@@ -462,7 +516,7 @@ class Renderer:
         self._bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-"))
         try:
             binary = build_bounded_server(self._bin_dir)
-            self.r = renderer_class()("morgan", process_policy="reuse", isolate=True, binary=binary)
+            self.r = renderer_class(self.edition)("morgan", process_policy="reuse", isolate=True, binary=binary)
         except BaseException:
             shutil.rmtree(self._bin_dir, ignore_errors=True)
             raise
@@ -482,6 +536,11 @@ class Renderer:
         pre = int(PREROLL_S * P.SR)
         x = np.concatenate([np.zeros(pre, np.float32), di32])
         y = np.asarray(self.r.render(x, {"select": select, "edits": edits}).audio, np.float64)
+        if self.edition == "x" and self.count == 1 and np.any(x) and not np.any(y):
+            # X renders exact zeros when its engine was not primed (the bounded server's
+            # MAIN-LOOP-PRIME block). Stop rather than score silence as a preset.
+            raise SystemExit("Morgan Amps Suite X rendered exact silence on its first render: its engine did not "
+                             "start (see MAIN-LOOP-PRIME in learn/au_render_server_bounded.swift)")
         return y[pre:pre + len(di32)]
 
     def close(self):

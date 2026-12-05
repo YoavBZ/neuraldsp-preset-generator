@@ -1,9 +1,9 @@
 // Read a Neural DSP plugin's own answers out of its Audio Unit.
 //
 //   swiftc -swift-version 5 -O scripts/au_probe.swift -o /tmp/au_probe
-//   /tmp/au_probe aumf NMAS NDSP params
-//   /tmp/au_probe aumf NMAS NDSP revmap
-//   /tmp/au_probe aumf NMAS NDSP values delay/delaySyncNote 0,1,2,3
+//   /tmp/au_probe aumf MASX NDSP params
+//   /tmp/au_probe aumf MASX NDSP revmap
+//   /tmp/au_probe aumf MASX NDSP values delay/delaySyncNote 0,1,2,3
 //
 // Modes:
 //   params  every published control: name, range, and the strings the plugin

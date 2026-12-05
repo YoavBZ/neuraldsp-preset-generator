@@ -5,15 +5,17 @@
 // grew each server by about 1.7 MB per DI. This copy keeps only the EXCITATION_CACHE_KEPT most
 // recently used entries. Decoding is deterministic, so an evicted DI that comes back is
 // decoded to the same samples and renders are unchanged (docs/pretrain-set-plan.md,
-// amendment 2). The shipped file is not edited because its bytes are part of the renderer
-// build that Tone King's measurements record. Everything outside the two marked blocks must
-// stay identical to the shipped server (tests/test_bounded_render_server.py checks it).
+// amendment 2). A third marked block (MAIN-LOOP-PRIME) makes the X editions render at all;
+// it runs for those components only. The shipped server carries the same block, byte for
+// byte, since 0.7.131. Everything outside the two BOUNDED-CACHE blocks must stay identical to
+// the shipped server (tests/test_bounded_render_server.py checks it, and that both
+// MAIN-LOOP-PRIME blocks are equal).
 // END OF LEARN-OWNED HEADER
 // Render many parameter sets through one plugin instance, so a search can
 // afford to ask what a preset sounds like.
 //
 //   swiftc -swift-version 5 -O scripts/au_render_server.swift -o /tmp/au_render_server
-//   /tmp/au_render_server aumf NMAS NDSP < commands.jsonl
+//   /tmp/au_render_server aumf MASX NDSP < commands.jsonl
 //
 // scripts/au_render.swift renders once and exits. Measured on Morgan, that
 // costs 1.25 s to instantiate and 0.18 s to write state before any audio is
@@ -194,6 +196,45 @@ unit.outputBusses[0].isEnabled = true
 unit.maximumFramesToRender = frames
 try! unit.allocateRenderResources()
 let outBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+// MAIN-LOOP-PRIME BEGIN
+// Neural DSP's X editions (Morgan Amps Suite X `MASX`, Tone King Imperial MKII X `NTKX`)
+// render exact zeros until the host's main run loop has turned once *after* their first
+// render call. Measured 2026-12-05 on MASX 1.0.0 and NTKX 1.0.0: with no turn every render
+// is zeros (and costs ~9 ms of DSP for 2 s of audio, against ~150 ms once the engine runs);
+// a 5 ms turn of the main run loop before the first render does not help, a single
+// rendered block followed by a >= 5 ms turn does, and from then on the plugin renders
+// normally through state writes, amp/mic/cab changes and the `isolate` reallocation,
+// with no further turns needed (a turn after each state write was bit-identical to none).
+// This server blocks its main thread on stdin, so that turn never happened by itself.
+// So, for those components only: one block of silence, then the main run loop for
+// MAIN_LOOP_PRIME_MS, draining whatever the plugin queued. Every other plugin (the
+// original Morgan Amps Suite and Tone King) skips this block, so its renders are unchanged.
+let MAIN_LOOP_PRIMED_SUBTYPES: Set<String> = ["MASX", "NTKX"]
+let MAIN_LOOP_PRIME_MS = 50.0
+if MAIN_LOOP_PRIMED_SUBTYPES.contains(args[2]) {
+    let silentInput: AURenderPullInputBlock = { _, _, frameCount, _, audioBufferList in
+        for buffer in UnsafeMutableAudioBufferListPointer(audioBufferList) {
+            if let data = buffer.mData { memset(data, 0, Int(frameCount) * MemoryLayout<Float>.size) }
+        }
+        return noErr
+    }
+    var primeFlags = AudioUnitRenderActionFlags()
+    var primeTime = AudioTimeStamp()
+    primeTime.mFlags = .sampleTimeValid
+    outBuffer.frameLength = frames
+    _ = unit.renderBlock(&primeFlags, &primeTime, frames, 0, outBuffer.mutableAudioBufferList, silentInput)
+    let primeDeadline = Date().addingTimeInterval(MAIN_LOOP_PRIME_MS / 1000.0)
+    while primeDeadline.timeIntervalSinceNow > 0 {
+        // A run loop with no sources returns at once: wait briefly rather than spin.
+        if CFRunLoopRunInMode(CFRunLoopMode.defaultMode, primeDeadline.timeIntervalSinceNow, false) == .finished {
+            usleep(1000)
+        }
+    }
+    // The queued work has run; drain anything it queued in turn, then start clean.
+    while CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0, true) == .handledSource {}
+    unit.reset()
+}
+// MAIN-LOOP-PRIME END
 
 // --- excitation -------------------------------------------------------------
 // Cached by description: a search renders hundreds of parameter sets through

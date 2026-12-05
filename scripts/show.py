@@ -108,6 +108,10 @@ def main() -> None:
         "name": preset.preset_name,
         "parameters": params,
     }
+    if pack.retired:
+        # The original Tone King: its files read, but the product renders and edits on
+        # its X edition (the note says how to move a preset across).
+        out["retired"] = pack.retired["note"]
 
     note = observed_catalog.summary(pack.pack_id)
     if note:
@@ -150,6 +154,8 @@ def main() -> None:
 def print_text(out: dict, pack) -> None:
     print(f"{out['name']}   [{out['plugin']}]")
     print(f"{out['file']}\n")
+    if out.get("retired"):
+        print(f"  (!) retired: {out['retired']}\n")
     current = None
     for p in out["parameters"]:
         if p["module"] != current:

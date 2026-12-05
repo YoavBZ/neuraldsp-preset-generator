@@ -14,9 +14,10 @@ at a preset and describe a change in plain English.
 > audition page (`samples/riffs/`); everything else you'd want as a template comes
 > from your own library.
 
-Production packs target **Morgan Amps Suite** and **Tone King Imperial MKII**;
-Morgan Amps Suite X is read by the first, and Tone King Imperial MKII X has its own
-pack (`toneking_x`) for reading and editing, not rendering.
+Production packs target **Morgan Amps Suite X** (pack `morgan`) and **Tone King
+Imperial MKII X** (pack `toneking_x`), the X editions, since 0.7.131. The original Tone
+King's pack (`toneking`) is kept as a retired record: its files still read, nothing
+renders them. Match runs on Morgan only, until Tone King X is measured.
 Both production packs have verified writable Audio Unit mappings, ranges, selector tables,
 tone guidance, and composable recipes. Both Neural DSP preset encodings are
 handled. Other plugins are supported by adding a pack — see [Packs](#packs).
@@ -110,8 +111,8 @@ You don't have to use the slash commands — just describing what you want
     ([routing](docs/generate-routing-results.md),
     [re-check](docs/generate-routing-recheck-results.md)).
   - **Tone King** clean and crunch parts start the same way, from a factory preset on
-    the Rhythm channel made dry (`dry/toneking`); the crunch one rests on thin
-    evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
+    the Rhythm channel made dry (`dry/toneking`), measured on the original Tone King; the
+    crunch one rests on thin evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
     part needs one of your own presets.
   - **Give it a time** where the guitar plays clearly. Without one it can't find the
     part in a full mix (it can't listen), so it asks rather than guessing.
@@ -255,12 +256,12 @@ The recipe tests for both production packs assert that every key exists and
 every value survives translation, so a stale name, invalid selector, read-only
 field, or out-of-range setting fails the suite.
 
-Tone King recipes use its flat record-state keys and can be stacked the same
+Tone King X recipes use its own sections' keys and can be stacked the same
 way:
 
 ```bash
-python scripts/apply_spec.py --template ~/…/ToneKingTemplate.xml \
-  --pack toneking --recipe amp/lead-crunch \
+python scripts/apply_spec.py --template ~/…/ToneKingXTemplate.xml \
+  --pack toneking_x --recipe amp/lead-crunch \
   --recipe cab/balanced-57-ribbon --recipe delay/mono-quarter \
   --recipe reverb/lead-space --recipe output/unity \
   --name "Focused Lead" --out focused-lead.xml --dry-run

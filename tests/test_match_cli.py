@@ -756,6 +756,28 @@ def test_tone_king_template_seeds_top_level_controls_and_the_selected_channel(tm
     assert "rhythmAmpVolume" not in live
 
 
+def test_the_retired_tone_king_is_refused_on_the_plugin_backend(capsys):
+    """The original Tone King is retired (0.7.131): nothing renders it, and the refusal says what to use."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import match_preset
+
+    with pytest.raises(SystemExit):
+        match_preset._renderer("swift", "toneking")
+    err = capsys.readouterr().err
+    assert "is retired" in err and "Tone King Imperial MKII X" in err
+
+
+def test_tone_king_x_is_refused_as_not_measured_yet(capsys):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import match_preset
+
+    with pytest.raises(SystemExit):
+        match_preset._require_signal_paths("toneking_x")
+    err = capsys.readouterr().err
+    assert "not measured yet" in err and "generate and edit work" in err
+    match_preset._require_signal_paths("morgan")        # Morgan's paths derive from its amps
+
+
 def test_the_pack_comes_from_the_template_when_not_named(tmp_path):
     """show.py and apply_spec.py detect the pack from the header; so does this.
 

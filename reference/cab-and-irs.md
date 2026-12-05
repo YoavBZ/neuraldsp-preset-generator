@@ -2,9 +2,11 @@
 
 ## Two cab slots
 
-The keys, ranges and indices on this page are Morgan Amps Suite's. Tone King's cabs
-are `cab1` and `cab2`, with their own keys, pan scale and mic list (its custom IR is
-a different index): read its manifest before writing them.
+The keys, ranges and indices on this page are the `morgan` pack's (Morgan Amps Suite X).
+X keeps one cab stereo switch, `cabStereo`, for the two `*CabStereo` keys below: write
+`leftCabStereo` and the writer puts it there (X follows the left side). Tone King X's
+cab section has the same left and right slots, with its own mic list (its custom IR is
+index 16): read its manifest before writing them.
 
 The cab section has a `left*` and a `right*` slot, each with its own mic,
 placement, level and phase, plus an optional room mic.
