@@ -161,7 +161,12 @@ def test_the_c2_declaration_is_public_safe_and_in_the_ledger():
     assert e[RA.KEY_C2] == d
     ks = list(e)
     assert ks.index(RA.KEY_C2) > ks.index(B.KEY_REALAMP_CENSUS)
+    amend = RA.c2_amend_declaration()
+    assert e[RA.KEY_C2_AMEND] == amend and ks.index(RA.KEY_C2_AMEND) > ks.index(RA.KEY_C2)
+    assert B.leaks(json.dumps(amend, ensure_ascii=False), _private_words() | MADE_UP, patterns=hexless) == []
+    assert RA.KEY_RENDER_PATH in json.dumps(amend) and "band" in amend["band_report"]
     assert R.declaration_refusal(e) is None and "no " in R.declaration_refusal({})
+    assert RA.KEY_C2_AMEND in R.declaration_refusal({RA.KEY_C2: d})
     assert "not the code's" in R.declaration_refusal({RA.KEY_C2: {**d, "seed": 1}})
 
 
@@ -341,16 +346,16 @@ def test_the_card_sits_at_the_measured_lag_on_a_stub_renderer(tmp_path, monkeypa
     with pytest.raises(SystemExit, match="not the intake's file"):
         R.build_song({**s, "file_sha256": {**s["file_sha256"], "di": "0" * 64}}, tmp_path / "other")
 
-    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
-
-    def stub_render(di32, doc):                                    # the plugin: the DI 52 samples late, trimmed
-        x = np.asarray(di32, np.float64)
-        y = np.concatenate([np.zeros(52), x])[:len(x)]
-        return y[trim[0]:trim[1]] * 1.7, 0.0
-
     doc = B.preset_doc(2, {"parameters/inputGain": 0})
-    rec = R.card_song(B.REBUILD, t, doc, rroot, render=stub_render, judge=lambda *a: {"A": 0.1, "B": 0.2})
-    assert rec["lag"] == lag and rec["render_path"] == R.render_path_now() and rec["renders"] == 2
+    judge = lambda *a: {"A": 0.1, "B": 0.2}                        # noqa: E731
+    with pytest.raises(SystemExit, match="gate"):
+        R.card_song(B.REBUILD, t, doc, rroot, lambda: _Plug(np), judge=judge)
+    with pytest.raises(SystemExit, match="renders on 'x'"):           # a renderer on another path than the decision
+        R.card_song(B.REBUILD, t, doc, rroot, R.PathGate(lambda: _Plug(np, "x"), "original"), judge=judge)
+    assert not B.clip_paths(B.REBUILD, t, rroot)[2].exists()
+    rec = R.card_song(B.REBUILD, t, doc, rroot, R.PathGate(lambda: _Plug(np, "x"), "x"), judge=judge)
+    assert rec["lag"] == lag and rec["render_path"] == "x" and rec["renders"] == 2   # the renderer's path
+    assert rec["lag_estimate"] == lag and rec["lag_flagged"] is False
     cp, ap, rp = B.clip_paths(B.REBUILD, t, rroot)
     gtr, amp = np.load(ap).astype(np.float64), np.load(B.truth_dir(t, rroot) / B.TRUTH_FILES["guitar"])
     inner = slice(2000, len(amp) - 2000)
@@ -358,6 +363,84 @@ def test_the_card_sits_at_the_measured_lag_on_a_stub_renderer(tmp_path, monkeypa
     ref = np.load(B.song_dir(t, rroot) / B.SONG_FILES["ref"])
     np.testing.assert_allclose(np.load(cp)[inner], ref[inner], rtol=0, atol=1e-3 * np.max(np.abs(ref)))
     assert json.loads(rp.read_text())["j0"] == {"A": 0.1, "B": 0.2}
+
+
+class _Plug:
+    """A stub plugin renderer: the DI 52 samples late, scaled; a preset's own small comb (by its edits); `render_path`
+    only when given (a renderer with none is the original plugin's)."""
+
+    def __init__(self, np, path=None, comb=False):
+        self.np, self.comb = np, comb
+        if path:
+            self.render_path = path
+
+    def render(self, di, sel, x):
+        np = self.np
+        d = np.asarray(di, np.float64)
+        y = np.concatenate([np.zeros(52), d])[:len(d)] * 1.7
+        if self.comb:
+            k = 1 + int(hashlib.sha256(json.dumps(sorted(map(str, x.items()))).encode()).hexdigest()[:2], 16) % 7
+            y = y + 0.3 * np.concatenate([np.zeros(k), y[:-k]])
+        return y
+
+    def close(self):
+        pass
+
+
+def test_the_render_path_decision_and_the_gate():
+    assert RA.decided_path({})[0] is None and "no render step" in RA.decided_path({})[1]
+    assert RA.decided_path({RA.KEY_RENDER_PATH: {"path": "x"}})[0] is None          # no source named
+    assert RA.decided_path({RA.KEY_RENDER_PATH: {"path": "x", "from": "phase_board_x_parity"}}) == ("x", None)
+    assert RA.renderer_path(object()) == "original" and RA.renderer_path(_Plug(None, "x")) == "x"
+    closed = []
+
+    class Other(_Plug):
+        def close(self):
+            closed.append(1)
+    g = R.PathGate(lambda: Other(None, "x"), "original")
+    with pytest.raises(SystemExit, match="renders on 'x'"):
+        g()
+    assert closed == [1] and g.opened == 0
+    g = R.PathGate(lambda: _Plug(None), "original")
+    g()
+    assert g.path() == "original" and g.opened == 1
+
+    class Ctx:
+        def ledger(self):
+            return {}
+    with pytest.raises(SystemExit, match="no render step"):
+        R.require_path(Ctx())
+
+
+def test_the_band_report_qualifies_a_win_one_band_carries():
+    pytest.importorskip("numpy")
+    a = [_card(f"a{i}", "clean", B.REBUILD, 1, 2) for i in range(6)]                 # one band: 6 songs, all above
+    o = [_card("b0", "clean", B.REBUILD, 1, 2), _card("c0", "clean", B.REBUILD, 1, 2),
+         _card("d0", "clean", B.REBUILD, 2, 1), _card("e0", "clean", B.REBUILD, 2, 1)]
+    cards = a + o
+    bands = {c["tag"]: ("Made Up Band" if c["tag"][0] == "a" else f"Band {c['tag'][0]}") for c in cards}
+    out = RA.brda1_outcome(cards, len(cards), {"clean": True}, sim_draws=2000, bands=bands)
+    assert out["codes"]["clean"] == "BRDA-above"                               # decided by song, as before
+    bd = out["bands"]["clean"]
+    assert bd["largest"] == "Made Up Band" and bd["largest_songs"] == 6 and bd["bands"] == 5
+    assert bd["note"] == "heard above by song; by band not known (Made Up Band 6 of 10)"
+    assert bd["note_public"] == "heard above by song; by band not known (the largest band 6 of 10)"
+    assert bd["agrees"] is False and bd["without_largest"]["cards"] == 4
+    assert bd["by_band"]["Made Up Band"] == {"songs": 6, "share": 1.0}
+    assert bd["power_at_band_count"]["n"] == 5
+    assert R.board_line(out, "clean") == "BRDA-above; heard above by song; by band not known (the largest band 6 of 10)"
+    lines = "\n".join(R.outcome_lines({**out, "cells": {}, "tally": {}}))
+    assert "band agreement (amendment 2)" in lines and "without the largest band (Made Up Band, 6 of 10)" in lines
+    assert "power at the band count" in lines
+    seal = R.outcome_seal(out, "d" * 64)
+    assert "Made Up Band" not in json.dumps(seal) and seal["bands"]["clean"]["agrees"] is False
+
+
+def test_a_double_take_in_the_backing_is_found_both_ways():
+    names = ["01_Kick.wav", "14_ElecGtr3.wav", "16_ElecGtr3DT.wav", "18_ElecGtr31.wav"]
+    assert RA.double_takes("ElecGtr3", names) == ["16_ElecGtr3DT.wav"]
+    assert RA.double_takes("ElecGtr3DT", names) == ["14_ElecGtr3.wav"]
+    assert RA.double_takes("ElecGtr1", names) == [] and RA.double_takes("GTR", ["GTR M80.wav"]) == []
 
 
 # --- the whole path on a made-up data root (numpy; the plugin, the separator and the nets stubbed) --------------------
@@ -394,7 +477,8 @@ def test_intake_to_the_read_on_a_made_up_root(tmp_path, monkeypatch):
     data = tmp_path
     rroot = R.root(data)
     rroot.mkdir(parents=True)
-    led = {RA.KEY_C2: RA.c2_declaration()}
+    led = {RA.KEY_C2: RA.c2_declaration(), RA.KEY_C2_AMEND: RA.c2_amend_declaration(),
+           RA.KEY_RENDER_PATH: {"path": "original", "from": "made-up: the stub renderers report no path"}}
     parts, lives = [], []
     files = {"di": "05_MadeUpGtr1DI.wav", "amps": ["03_MadeUpGtr1Mic.wav"], "vocals": ["09_LeadVox.wav"],
              "mix": ["01_MadeUpDrums.wav", "03_MadeUpGtr1Mic.wav", "04_MadeUpGtr2Mic.wav", "09_LeadVox.wav"]}
@@ -472,6 +556,8 @@ def test_intake_to_the_read_on_a_made_up_root(tmp_path, monkeypatch):
         (md / "window.json").write_text("{}")
         (md / "answers.json").write_text("{}")
         (md / "renders.json").write_text("{}")
+        (md / "render_path.json").write_text(json.dumps({"render_path": "original", "renders_json_sha256":
+                                                         B.file_sha(md / "renders.json")}))
         (md / "preset.json").write_text(json.dumps({"amp": "ac20", "cls": "clean", "select": 2, "settings": {
             **_stub_cen(), "parameters/outputGain": "0.0"}}))
     mdoc, msha = R.do_models(ctx)
@@ -506,16 +592,12 @@ def test_intake_to_the_read_on_a_made_up_root(tmp_path, monkeypatch):
     er = json.loads(B.entry_json(B.REBUILD, rroot).read_text())
     assert er["render_path"] == R.render_path_now() and er["folds"][RA.song_tag("made-up-part-1")] == 1
 
-    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
-
-    def stub_render(di32, d):                              # the plugin: the DI 52 samples late; a preset's own tone
-        x = np.asarray(di32, np.float64)
-        y = np.concatenate([np.zeros(52), x])[:len(x)][trim[0]:trim[1]]
-        k = 1 + int(hashlib.sha256(B.preset_bytes(d)).hexdigest()[:2], 16) % 7
-        return y + 0.3 * np.concatenate([np.zeros(k), y[:-k]]), 0.0
-    monkeypatch.setattr(B, "render_preset", stub_render)
     monkeypatch.setattr(R, "judge_amp", lambda amp, y, di, lag: {"A": 1.0, "B": 1.0 + float(np.mean(np.abs(y)))})
-    assert R.do_render(ctx) == 2 * 2 * len(clean)
+    with pytest.raises(SystemExit, match="renders on 'x'"):       # the decision is "original": an X renderer refuses
+        R.do_render(ctx, make=lambda: _Plug(np, "x", comb=True))
+    assert R.do_render(ctx, make=lambda: _Plug(np, comb=True)) == 2 * 2 * len(clean)
+    recs = [json.loads(B.clip_paths(n, t, rroot)[2].read_text()) for t in clean for n in (B.MODEL, B.REBUILD)]
+    assert {r["render_path"] for r in recs} == {"original"}
     scores = R.do_score(ctx)
     assert set(scores) == {B.MODEL, B.REBUILD}
     key = R.do_page(ctx)

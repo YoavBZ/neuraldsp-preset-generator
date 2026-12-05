@@ -582,16 +582,45 @@ def clip_record(name, t, data=None):
 
 
 def render_path_now(renderer=None):
-    """The render path this process renders on: the renderer's own `render_path` where it has one (the X edition's
-    renderer), else `morgan_edition.render_path()` once the X render path merges, else `board.RENDER_PATH`."""
-    rp = getattr(renderer, "render_path", None) if renderer is not None else None
-    if rp:
-        return B.render_path_id(rp)
-    try:
-        from learn import morgan_edition as ME
-    except ImportError:
-        return B.render_path_id(B.RENDER_PATH)
-    return B.render_path_id(ME.render_path())
+    """A renderer's render path (`board_realamp.renderer_path`); with no renderer, this code's `board.RENDER_PATH`
+    (labels only: every render step records the path of the renderer it opened, under the gate)."""
+    return RA.renderer_path(renderer) if renderer is not None else B.render_path_id(B.RENDER_PATH)
+
+
+class PathGate:
+    """A renderer factory under brda-1's render-path decision (the C2 review's amendment 1): each renderer it opens
+    must report the decided path, checked before its first render (a mismatch closes it and refuses); the paths seen
+    are kept for the records."""
+
+    def __init__(self, make, want):
+        self.make, self.want, self.seen, self.opened = make, want, set(), 0
+
+    def __call__(self):
+        rr = self.make()
+        got = RA.renderer_path(rr)
+        why = RA.path_refusal(got, self.want)
+        if why:
+            try:
+                rr.close()
+            finally:
+                raise SystemExit(why)
+        self.seen.add(got)
+        self.opened += 1
+        return rr
+
+    def path(self):
+        """The one path every renderer reported (refuses none or several)."""
+        if len(self.seen) != 1:
+            raise SystemExit(f"the renderers reported {sorted(self.seen)}: one path expected")
+        return next(iter(self.seen))
+
+
+def require_path(ctx):
+    """The decided render path on origin/board, or refuse (no render step runs without it)."""
+    want, why = RA.decided_path(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    return want
 
 
 class RealampPage:
@@ -663,12 +692,16 @@ def sealed_doc(ctx, path, key, what):
 
 
 def declaration_refusal(led):
-    """(Pure.) Why C2's steps may not run, or None: origin/board holds phase_board_realamp_c2 equal to the code's."""
-    d = (led or {}).get(RA.KEY_C2)
-    if not isinstance(d, dict):
-        return f"{B.BOARD_REF} has no {RA.KEY_C2}: the declaration first"
-    diff = sorted(k for k, v in RA.c2_declaration().items() if d.get(k) != v)
-    return f"{RA.KEY_C2} on {B.BOARD_REF} is not the code's declaration ({diff})" if diff else None
+    """(Pure.) Why C2's steps may not run, or None: origin/board holds phase_board_realamp_c2 and its amendment
+    (phase_board_realamp_c2_amend) equal to the code's."""
+    for key, body in ((RA.KEY_C2, RA.c2_declaration()), (RA.KEY_C2_AMEND, RA.c2_amend_declaration())):
+        d = (led or {}).get(key)
+        if not isinstance(d, dict):
+            return f"{B.BOARD_REF} has no {key}: the declaration first"
+        diff = sorted(k for k, v in body.items() if d.get(k) != v)
+        if diff:
+            return f"{key} on {B.BOARD_REF} is not the code's declaration ({diff})"
+    return None
 
 
 # --- intake (zero renders) ---------------------------------------------------------------------------------------------
@@ -952,7 +985,8 @@ def scope_intro(count):
 def scope_heading(it):
     import html as H
 
-    return f'<h3>Song {it["n"]}: {H.escape(it["title"])}</h3><p class="who">{H.escape(it["part"])}</p>'
+    note = f'<p class="who">Note: {H.escape(RA.DOUBLE_NOTE)}.</p>' if it.get("double") else ""
+    return f'<h3>Song {it["n"]}: {H.escape(it["title"])}</h3><p class="who">{H.escape(it["part"])}</p>{note}'
 
 
 def do_scope(ctx):
@@ -979,7 +1013,8 @@ def do_scope(ctx):
         lev, info, lufs, _ = P.level_group({"ref": np.load(B.song_dir(t, root(ctx.data)) / B.SONG_FILES["ref"])})
         if lufs["ref"] is None:
             raise SystemExit(f"{t}: the Song has no loudness to level: stop")
-        it = {"id": f"a{n}", "n": n, "tag": t, "cls": s["cls"], "title": s["title"], "part": s["part"]}
+        it = {"id": f"a{n}", "n": n, "tag": t, "cls": s["cls"], "title": s["title"], "part": s["part"],
+              "double": bool(RA.double_takes(s["part"], s["backing_tracks"]))}
         items.append(it)
         levels[it["id"]] = {"levels": info, "lufs": lufs}
         audio[f"{it['id']}-ref"] = lev["ref"]
@@ -1089,6 +1124,7 @@ def do_model(ctx):
 
     songs, _ = running_songs(ctx)
     ctx.code_check()
+    want = require_path(ctx)
     done = 0
     for t in sorted(songs):
         md = model_dir(t, ctx.data)
@@ -1100,10 +1136,36 @@ def do_model(ctx):
         if not (md / "answers.json").exists():
             SC._run([SC.TORCH_PY, "-m", "learn.product_path", "answers", md, "--cls", songs[t]["cls"]], ctx.log)
         if not (md / "renders.json").exists():
-            SC._run([_sys.executable, "-m", "learn.product_path", "render", md], ctx.log)
+            ctx.machine_check()                     # a render slot (the 3-render rule), no separation beside
+            SC._run([_sys.executable, "-m", "learn.board_realamp_run", "model-render", md, "--path", want], ctx.log)
+            if not (md / "renders.json").exists() or not (md / "render_path.json").exists():
+                raise SystemExit(f"{t}: brd-model's renders did not finish (model-render): stop")
         SC._run([SC.TORCH_PY, "-m", "learn.product_path", "pick", md], ctx.log)
         done += 1
     return done
+
+
+def model_render(md, want, make=None):
+    """brd-model's renders for one song (`product_path render`, unchanged) under the gate: `cc_build.new_renderer`
+    wrapped by `PathGate` for this process, then render_path.json beside renders.json. -> its body."""
+    from learn import cc_build as CB
+    from learn import product_path as PP
+
+    md = pathlib.Path(md)
+    out = md / "render_path.json"
+    if out.exists() or (md / "renders.json").exists():
+        raise SystemExit(f"{md}: brd-model's renders exist already: written once")
+    gate = PathGate(make or CB.new_renderer, want)
+    real = CB.new_renderer
+    CB.new_renderer = gate
+    try:
+        PP.main(["render", str(md)])
+    finally:
+        CB.new_renderer = real
+    body = {"render_path": gate.path(), "renderers_opened": gate.opened, "decision": want,
+            "renders_json_sha256": B.file_sha(md / "renders.json"), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, body)
+    return body
 
 
 def do_models(ctx):
@@ -1124,18 +1186,25 @@ def do_models(ctx):
     rows = {}
     for t in sorted(songs):
         md = model_dir(t, ctx.data)
-        files = {n: md / n for n in ("preset.json", "window.npz", "answers.json", "renders.json")}
+        files = {n: md / n for n in ("preset.json", "window.npz", "answers.json", "renders.json", "render_path.json")}
         miss = [n for n, f in files.items() if not f.exists()]
         if miss:
             raise SystemExit(f"{t}: {miss} missing (`separate`, then `model`)")
         pre = json.loads(files["preset.json"].read_text())
+        rpj = json.loads(files["render_path.json"].read_text())
+        if rpj.get("renders_json_sha256") != B.file_sha(files["renders.json"]):
+            raise SystemExit(f"{t}: render_path.json is not about these renders")
         rows[t] = {**{n.replace(".", "_") + "_sha256": B.file_sha(f) for n, f in files.items()}, "amp": pre["amp"],
-                   "select": pre["select"], "cls": songs[t]["cls"]}
+                   "select": pre["select"], "cls": songs[t]["cls"], "render_path": B.render_path_id(
+                       rpj["render_path"])}
+    paths = sorted({r["render_path"] for r in rows.values()})
+    if len(paths) > 1:
+        raise SystemExit(f"brd-model's renders sit on more than one render path ({paths}): stop (amendment 1)")
     doc = {"schema": SCHEMAS_C2["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
            "product_unchanged_since": R2.PRODUCT_COMMIT, "scope_sha256": B.file_sha(scope_root(ctx.data) /
                                                                                    "verdicts.json"),
            "rows": {c: {"runs": v[0], "why": v[1]} for c, v in rr.items()}, "songs": rows,
-           "render_path": render_path_now(), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "render_path": paths[0] if paths else None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)
 
@@ -1187,7 +1256,7 @@ def do_rebuild_di(ctx):
         p.parent.mkdir(parents=True, exist_ok=True)
         np.save(p, x)
         rows[t] = {"fold": f, "net_sha256": RB.pinned_net(f), "window_sha256": wsha, "stem_sha256": SS.npy_sha(stem),
-                   "di_sha256": B.file_sha(p), "seconds": round(time.time() - t0, 3)}
+                   "di_sha256": B.file_sha(p), "seconds": round(time.time() - t0, 3), **rebuild_stats(x)}
         ctx.log(f"{t}: fold {f}; {rows[t]['seconds']} s")
     doc = {"schema": SCHEMAS_C2["rebuild"], "commit": ctx.commit(), "models_sha256": B.file_sha(models_path(ctx.data)),
            "recipe": RB.RECIPE_RULE, "nets": {str(f): RB.pinned_net(f) for f in RA.FOLDS},
@@ -1196,6 +1265,50 @@ def do_rebuild_di(ctx):
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)
+
+
+def rebuild_stats(x):
+    """Beside only: a rebuild's loudness (LUFS) and both halves' activity (`ear_vreal.activity`)."""
+    import numpy as np
+
+    from learn import ear_vreal as E
+    from learn import song_aug as SA
+
+    x = np.asarray(x, np.float64)
+    return {"lufs": round(float(SA.lufs(x)), 2), "activity": {h: round(float(v), 3) for h, v in E.activity(x).items()}}
+
+
+SMOKE_STEM = "board-screen/screen"           # a stored X-LANCE window of a screen song (any; sorted, the first)
+
+
+def do_fold_smoke(ctx):
+    """A CPU smoke check of every pinned C′ fold (zero renders; the demucs venv, OMP_NUM_THREADS=2): each fold's net
+    (its pin checked) on one stored stem: finite, the stem's length, loudness and activity, and its correlation with
+    fold 2's output. Writes work/fold-smoke.json once. -> its body."""
+    import numpy as np
+
+    out = work_root(ctx.data) / "fold-smoke.json"
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    base = pathlib.Path(ctx.data or B.DATA).expanduser() / SMOKE_STEM
+    wins = sorted(base.glob("*/model/window.npz"))
+    if not wins:
+        raise SystemExit(f"no stored window under {SMOKE_STEM}")
+    stem = np.asarray(np.load(wins[0])["stem"], np.float64)
+    outs, rows = {}, {}
+    for f in RA.FOLDS:
+        x = np.asarray(ctx.recipe(f, stem), np.float64)
+        ok = len(x) == len(stem) and bool(np.isfinite(x).all())
+        outs[f] = x
+        rows[str(f)] = {"net_sha256": RB.pinned_net(f), "finite_and_length": ok, **(rebuild_stats(x) if ok else {})}
+    for f, x in outs.items():
+        if rows[str(f)]["finite_and_length"] and rows[str(RA.PRODUCT_FOLD)]["finite_and_length"]:
+            rows[str(f)]["corr_with_fold_2"] = round(float(np.corrcoef(x, outs[RA.PRODUCT_FOLD])[0, 1]), 4)
+    body = {"stem_sha256": B.file_sha(wins[0]), "folds": rows, "passed": all(r["finite_and_length"] for r in
+                                                                            rows.values()),
+            "versions": getattr(ctx._recipe, "versions", None), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, body)
+    return body
 
 
 def do_carriers(ctx):
@@ -1300,7 +1413,7 @@ def do_plan(ctx):
                        "rebuild": B.file_sha(P2.rebuild_json(ctx.data, PAGE)),
                        "carriers": B.file_sha(P2.carriers_json(ctx.data, PAGE)),
                        "nets": {str(f): RB.pinned_net(f) for f in RA.FOLDS}, "average": RB.AVERAGE_SHA},
-            "fallbacks": cj["fallbacks"], "render_path": render_path_now(),
+            "fallbacks": cj["fallbacks"], "render_path": RA.decided_path(ctx.ledger())[0],
             "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {RA.KEY_PLAN}"}
     save_once(out, plan)
     return plan, B.file_sha(out)
@@ -1324,7 +1437,7 @@ def search_song(ctx, t, plan, out):
     part, x32, ref, start_doc, stem = P2.song_inputs(ctx, t, plan)
     base = {"schema": SCHEMAS_C2["run"], "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": SS.npy_sha(x32),
             "fold": sr["fold"], "flag": False, "lag": RBM.LAG, "entry": sr["entry"],
-            "render_path": render_path_now(ctx.renderer())}
+            "render_path": plan["render_path_decided"]}
     form, start, bad = BSR.choose_start(start_doc["settings"], part["amp"])
     if form is None:
         rec = {**base, "part": t, "refused": {"start_changes_what_sounds": bad}, "renders": 0, "start_renders": 0}
@@ -1373,6 +1486,10 @@ def do_search(ctx, shard=(0, 1), first=0, rerun=False):
     plan, _ = P2.require_plan_seal(ctx)
     ctx.code_check(plan)
     P2.require_no_stop(ctx)
+    want = require_path(ctx)
+    if not isinstance(ctx.renderer(), PathGate):
+        ctx.new_renderer = PathGate(ctx.renderer(), want)
+    plan["render_path_decided"] = ctx.new_renderer.want
     todo = R.mine(plan["order"], shard)
     if first:
         todo = [t for t in plan["first"] if t in todo][:first]
@@ -1462,10 +1579,9 @@ def do_answers(ctx):
                      "lag_estimate": (rec or {}).get("lag_estimate"), "lag_flagged": (rec or {}).get("lag_flagged"),
                      "moved": R.moved(doc["settings"], mdocs[t]["settings"]),
                      "tally": RA.move_tally(doc["settings"], mdocs[t]["settings"], mdocs[t]["amp"])}
-    sp = {render_path_now()} if not paths else {B.render_path_of(r) for r in paths.values()}
     why = B.render_path_refusal({**paths, "models.json": md})
-    if why or len(sp) != 1:
-        raise SystemExit(f"brda-1's entries: {why or sp}: stop (amendment 1)")
+    if why:
+        raise SystemExit(f"brda-1's entries: {why}: stop (amendment 1)")
     rp = md.get("render_path")
     songs = {t: {"cls": plan["songs"][t]["cls"]} for t in plan["order"]}
     written = {}
@@ -1558,23 +1674,56 @@ def judge_amp(amp, y, di32, lag):
     return K.judge(np.asarray(amp, np.float64), np.asarray(y, np.float64), dj, int(lag))
 
 
-def card_song(name, t, doc, root_dir, render=None, judge=None, renderer=None):
-    """One card (2 renders): the preset through the true DI, J0 against the amp track beside, moved by the measured
-    lag, levelled to the amp track and placed in the exact backing (`board_build.place_mix`, the Song's place.json);
-    the card and the guitar alone level-checked; the clips, then the record (with its render path). -> the record."""
+def render_card(di32, doc, make):
+    """`board.render_preset`'s steps (fresh, primed, R1's preroll when a time effect is on, trimmed, mono) through the
+    renderer factory `make` (a `PathGate`). -> (y float64, preroll seconds)."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+    from learn import r1_ear as R1
+
+    pre = R1.pre_s() if B.time_effects_on(doc["settings"]) else 0.0
+    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
+    y = np.asarray(R1.render_kept(make, AM, np.asarray(di32, np.float32), doc["select"], LO.tdict(doc["settings"]),
+                                  trim, pre), np.float64)
+    return (np.mean(y, 1) if y.ndim == 2 else y), pre
+
+
+def lag_estimate(amp, y, stored):
+    """Beside only, zero renders: the card's lag re-estimated on its own render (`estimate_lag`, hinted by the stored
+    lag, +-15 ms). -> (samples or None, error or None)."""
+    try:
+        from analysis.aligned import estimate_lag
+
+        return int(estimate_lag(amp, [y], max_lag_s=0.015, hint=int(stored))), None
+    except Exception as ex:                       # noqa: BLE001  (beside only)
+        return None, repr(ex)[:200]
+
+
+def card_song(name, t, doc, root_dir, make, judge=None):
+    """One card (2 renders): the preset through the true DI by a renderer from `make` (a `PathGate` under brda-1's
+    render-path decision), J0 against the amp track beside, moved by the measured lag, levelled to the amp track and
+    placed in the exact backing (`board_build.place_mix`, the Song's place.json); the card and the guitar alone
+    level-checked; the clips, then the record (with the renderer's path and the lag re-estimated beside). -> the
+    record."""
     import numpy as np
 
     from learn import audibility_measure as AM
     from learn import board_build as BB
 
+    if not isinstance(make, PathGate):
+        raise SystemExit("a card renders only through the render-path gate (amendment 1)")
     parts = card_parts(t, root_dir)
     place = parts["place"]
-    y, pre = (render or B.render_preset)(parts["di"], doc)
+    y, pre = render_card(parts["di"], doc, make)
     y = np.asarray(y, np.float64)
     n = int(place["n"])
     if len(y) != n or not np.isfinite(y).all():
         raise SystemExit(f"{name} {t}: the render has {len(y)} samples for the Song's {n}, or a non-finite one: stop")
     j0 = (judge or judge_amp)(parts["amp"], y, parts["di"], place["lag"])
+    est, est_err = lag_estimate(parts["amp"], y, place["lag"])
     g = shift(y, place["lag"], n)
     mix, gtr = BB.mix_candidate(g, place, parts["backing"])
     lufs, bad = B.level_check(parts["ref"], mix)
@@ -1590,22 +1739,25 @@ def card_song(name, t, doc, root_dir, render=None, judge=None, renderer=None):
     rec = {"schema": SCHEMAS_C2["clip"], "entry": name, "tag": t, "kind": "realamp",
            "preset_sha256": hashlib.sha256(B.preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
            "preroll_s": pre, "time_effects": B.time_effects_on(doc["settings"]), "j0": j0, "lag": place["lag"],
-           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs, "renders": 2,
-           "render_path": render_path_now(renderer), "clip_sha256": B.file_sha(cp), "alone_sha256": B.file_sha(ap),
+           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs, "renders": 2, "lag_estimate": est,
+           "lag_estimate_error": est_err, "lag_flagged": est is None or abs(est - int(place["lag"])) > RA.LAG_FLAG,
+           "render_path": make.path(), "clip_sha256": B.file_sha(cp), "alone_sha256": B.file_sha(ap),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
     return rec
 
 
-def do_render(ctx, shard=(0, 1)):
-    """One shard of the cards (renders): each running song through brd-model and its row's first, 2 renders each.
-    -> renders."""
+def do_render(ctx, shard=(0, 1), make=None):
+    """One shard of the cards (renders): each running song through brd-model and its row's first, 2 renders each,
+    every renderer under the render-path gate (`make`: the factory, default `cc_build.new_renderer`). -> renders."""
     from learn import board_rebuild_run as R
+    from learn import cc_build as CB
 
     P2 = _p2()
     P2.require_no_stop(ctx)
     ents = entries_sealed(ctx)
     plan, _ = P2.require_plan_seal(ctx)
+    gate = PathGate(make or CB.new_renderer, require_path(ctx))
     ctx.machine_check()
     total, t0 = 0, time.time()
     for t in R.mine(plan["order"], shard):
@@ -1613,7 +1765,7 @@ def do_render(ctx, shard=(0, 1)):
             if B.clip_paths(name, t, root(ctx.data))[2].exists():
                 continue
             ctx.disk_guard()
-            rec = card_song(name, t, ents[name][1][t], root(ctx.data))
+            rec = card_song(name, t, ents[name][1][t], root(ctx.data), gate)
             total += rec["renders"]
             ctx.log(f"{name} {t}: J0 against the amp track A {rec['j0']['A']:.4f} B {rec['j0']['B']:.4f}; renders so "
                     f"far {total}")
@@ -1789,6 +1941,30 @@ def attach_scores(cards, key, rroot):
     return cards
 
 
+def board_line(out, cls):
+    """(Pure.) A class row's board line: its code, and on BRDA-above or BRDA-below the band agreement (amendment 2;
+    no band named)."""
+    note = (out.get("bands", {}).get(cls) or {}).get("note_public")
+    return f"{out['codes'][cls]}{'; ' + note if note else ''}"
+
+
+def card_lags(ctx, plan):
+    """Beside: each song's stored lag and its cards' re-estimates (zero renders), flagged beyond 1 ms."""
+    out = {}
+    for t in plan["order"]:
+        ests = []
+        for name in (plan["songs"][t]["entry"], B.MODEL):
+            rp = B.clip_paths(name, t, root(ctx.data))[2]
+            if rp.exists():
+                r = json.loads(rp.read_text())
+                ests.append(r.get("lag_estimate"))
+        stored = int(json.loads((B.song_dir(t, root(ctx.data)) / B.SONG_FILES["place"]).read_text())["lag"])
+        ok = [e for e in ests if isinstance(e, int)]
+        out[t] = {"stored": stored, "estimates": ests,
+                  "flagged": (not ok) or any(abs(e - stored) > RA.LAG_FLAG for e in ok)}
+    return out
+
+
 def read_groups(plan, songs, report):
     """(Pure.) The beside rows' song groups: by fold, the fold-2-only row, by source, by tier, by brd-model's view of
     the session, by bleed (the backing's, split at the median), the fallbacks out."""
@@ -1803,6 +1979,8 @@ def read_groups(plan, songs, report):
         g.setdefault(f"tier {s['tier']}", []).append(t)
         seen = ((s.get("seen_by") or {}).get("brd_model")) or "not seen"
         g.setdefault(f"brd-model saw: {seen}", []).append(t)
+        if RA.double_takes(s.get("part", ""), s.get("backing_tracks") or []):
+            g.setdefault("double of the part in the backing", []).append(t)
     bl = sorted((songs[t].get("backing_bleed_db"), t) for t in tags if songs[t].get("backing_bleed_db") is not None)
     if bl:
         mid = bl[len(bl) // 2][0]
@@ -1869,7 +2047,8 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
     groups = read_groups(plan, songs, report["songs"])
     clusters = {"band": {t: songs[t]["band"] for t in plan["order"]},
                 "session": {t: songs[t]["session"] for t in plan["order"]}}
-    out = RA.brda1_outcome(cards, n_first, runs, groups=groups, clusters=clusters, sim_draws=sim_draws)
+    out = RA.brda1_outcome(cards, n_first, runs, groups=groups, clusters=clusters, sim_draws=sim_draws,
+                           bands={t: songs[t]["band"] for t in plan["order"]})
     dec_tags = {c: sorted({x["tag"] for x in cards if x["cls"] == c and not x.get("repeat")} - set(key["fallbacks"]))
                 for c in RA.CLASSES}
     B.answers_path(rid, broot).write_text(raw)
@@ -1881,12 +2060,15 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
             "bleed": {t: {"backing_db": songs[t].get("backing_bleed_db"), "census_db": songs[t].get("census_bleed_db")}
                       for t in plan["order"]},
             "tally": report.get("tally"), "fallbacks": key["fallbacks"], "rows_run": key.get("runs"),
+            "lags": card_lags(ctx, plan),
+            "board_lines": {c: board_line(out, c) for c in RA.CLASSES},
             "residuals": RA.READ_RULE["beside"][-1], "key_sha256": B.file_sha(kp),
             "answers_sha256": B.file_sha(B.answers_path(rid, broot)), "device": answers.get("device"),
             "loader": answers.get("_loader"), "first_hearings": n_first, "answered": got,
             "render_path": key.get("render_path"), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     B.read_json(rid, broot).write_text(json.dumps(body, indent=1, default=str) + "\n")
     B.append_read({"read": rid, "event": "read", "names": key["names"], "codes": out["codes"],
+                   "band_notes": {c: (out["bands"].get(c) or {}).get("note_public") for c in RA.CLASSES},
                    "rows": {c: out["rows"][c] for c in RA.CLASSES}, "key_sha256": body["key_sha256"],
                    "first_hearings": n_first, "answered": got}, broot)
     return body
@@ -1915,6 +2097,19 @@ def outcome_lines(r):
             if x:
                 out.append(f"  beside, {name}: share {x.get('share')} [{x.get('lo90')}, {x.get('hi90')}] on "
                            f"{x.get('cards')} songs; {x.get('reading')}")
+        bd = (r.get("bands") or {}).get(c)
+        if bd:
+            if bd.get("note"):
+                out.append(f"  band agreement (amendment 2): {bd['note']}")
+            out.append("  share by band: " + "; ".join(f"{b} {v['songs']} songs {v['share']:.2f}"
+                                                       for b, v in bd["by_band"].items()))
+            w, cb = bd.get("without_largest") or {}, bd.get("clustered_by_band") or {}
+            out.append(f"  without the largest band ({bd['largest']}, {bd['largest_songs']} of {bd['songs']}): "
+                       f"share {w.get('share')} [{w.get('lo90')}, {w.get('hi90')}] on {w.get('cards')} songs; "
+                       f"{w.get('reading')}")
+            out.append(f"  clustered by band ({bd['bands']} bands): share {cb.get('share')} [{cb.get('lo90')}, "
+                       f"{cb.get('hi90')}]; {cb.get('reading')}; power at the band count "
+                       f"{bd['power_at_band_count']['power']} beside the song count's")
         t = (r.get("tally") or {}).get(c)
         if t:
             out.append(f"  the move tally (amendment 11): {t}")
@@ -1929,7 +2124,12 @@ def outcome_seal(r, sha):
                                                                      "hi90", "reading", "j0_mean", "closeness_gap")})
                      for c, x in (r.get("rows") or {}).items()},
             "power": {c: (None if not p else p["power"]) for c, p in (r.get("power") or {}).items()},
-            "notes": r.get("notes"), "deciding_songs": r.get("deciding_songs"), "render_path": r.get("render_path")}
+            "notes": r.get("notes"), "deciding_songs": r.get("deciding_songs"), "render_path": r.get("render_path"),
+            "board_lines": r.get("board_lines"),
+            "bands": {c: (None if not x else {"bands": x["bands"], "largest_songs": x["largest_songs"],
+                                               "songs": x["songs"], "agrees": x["agrees"],
+                                               "power_at_band_count": x["power_at_band_count"]["power"]})
+                      for c, x in (r.get("bands") or {}).items()}}
 
 
 def do_outcome(ctx):
@@ -1943,14 +2143,19 @@ def do_outcome(ctx):
 
 # --- the command line ----------------------------------------------------------------------------------------------------
 
-C2_STEPS = ("intake", "build", "scope", "scope-answers", "separate", "model", "models", "rebuild-di", "carriers",
+C2_STEPS = ("intake", "build", "scope", "scope-answers", "separate", "model", "model-render", "models", "rebuild-di",
+            "fold-smoke", "carriers",
             "plan", "search", "answers", "render", "score", "page", "read", "outcome", "declare")
 
 
 def run_c2(a):
     """One C2 step."""
     if a.cmd == "declare":
-        print(json.dumps({RA.KEY_C2: RA.c2_declaration()}, indent=1, ensure_ascii=False))
+        print(json.dumps({RA.KEY_C2: RA.c2_declaration(), RA.KEY_C2_AMEND: RA.c2_amend_declaration()}, indent=1,
+                         ensure_ascii=False))
+        return
+    if a.cmd == "model-render":
+        print(f"BRDA-1 MODEL-RENDER: {model_render(a.dir, B.render_path_id(a.path))}")
         return
     ctx = make_ctx(a.data_dir)
     if a.cmd == "intake":
@@ -1976,6 +2181,8 @@ def run_c2(a):
         doc, sha = do_models(ctx)
         print(f"BRDA-1 MODELS DONE: {len(doc['songs'])} presets at {doc['commit'][:12]}, rows {doc['rows']}; for "
               f"{RA.KEY_MODELS}: sha256 {sha}")
+    elif a.cmd == "fold-smoke":
+        print(json.dumps(do_fold_smoke(ctx), indent=1))
     elif a.cmd == "rebuild-di":
         doc, sha = do_rebuild_di(ctx)
         print(f"BRDA-1 REBUILD-DI DONE: {len(doc['songs'])} songs; rebuild.json sha256 {sha}")
@@ -2035,6 +2242,9 @@ def main(argv=None):
             p.add_argument("--rerun", action="store_true")
         if name in ("read", "scope-answers"):
             p.add_argument("--answers", required=True)
+        if name == "model-render":
+            p.add_argument("dir")
+            p.add_argument("--path", required=True)
         p.set_defaults(fn=run_c2)
     a = ap.parse_args(argv)
     a.fn(a)

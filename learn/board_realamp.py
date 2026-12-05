@@ -594,15 +594,17 @@ def row_state(run, read, reading=None):
     return {"run": True, "read": True, "reading": reading}
 
 
-def brda1_outcome(cards, n_first, runs, groups=None, clusters=None, counts=None, sim_draws=B.POWER_DRAWS):
+def brda1_outcome(cards, n_first, runs, groups=None, clusters=None, counts=None, sim_draws=B.POWER_DRAWS, bands=None):
     """(Pure apart from the interval helpers and the power simulation.) brda-1's coded outcome per class row: the
     class's first hearings over its pair (`board.REALAMP_ROWS`) at 90% (`board.read_rows`' "all" row form on that
     class's cards, songs the clusters), coded by BRDA_TABLE (keyed by brda-1); no hold. runs: {cls: bool} (a row with
     no song, or crunch not called, is BRDA-none); groups: {name: tags} (beside rows); clusters: {name: {tag: cluster}}
     (beside, 90%); counts: {cls: songs} for the power at the count (default: the row's deciding cards); the score's
-    halves beside where the cards carry them. -> {"codes", "rows", "beside", "power", "notes", "read", "pairs"}."""
+    halves beside where the cards carry them; bands: {tag: band}, for the band report (the C2 review's amendment 2,
+    reporting only: the deciding rule stays by song). -> {"codes", "rows", "beside", "power", "notes", "read", "pairs",
+    "bands"}."""
     read = B.answered(cards) >= B.min_read(n_first)
-    codes, rows, beside, power, notes = {}, {}, {}, {}, {}
+    codes, rows, beside, power, notes, band_rep = {}, {}, {}, {}, {}, {}
     for cls in CLASSES:
         first, second = B.REALAMP_ROWS[cls]
         mine = [c for c in cards if c["cls"] == cls]
@@ -628,8 +630,135 @@ def brda1_outcome(cards, n_first, runs, groups=None, clusters=None, counts=None,
             b[f"clustered by {name}"] = B._row([{**c, "cl": key.get(c["tag"], c["tag"])} for c in use], first, second,
                                                "cl") if use else None
         beside[cls] = b
+        if bands:
+            band_rep[cls] = band_report(use, first, second, bands, codes[cls], row, sim_draws)
     return {"codes": codes, "rows": rows, "beside": beside, "power": power, "notes": notes, "read": read,
-            "pairs": {c: list(B.REALAMP_ROWS[c]) for c in CLASSES}}
+            "pairs": {c: list(B.REALAMP_ROWS[c]) for c in CLASSES}, "bands": band_rep}
+
+
+def _dir(reading):
+    return {B.HEARD_ABOVE: "above", B.HEARD_BELOW: "below"}.get(reading, "not known")
+
+
+def band_report(use, first, second, bands, code, row, sim_draws=B.POWER_DRAWS):
+    """(Pure apart from the interval helpers and the power simulation.) The C2 review's amendment 2 on one class row
+    (reporting only; the row is decided by song): each band's songs and share, the row without the largest band, the
+    row clustered by band, the power at the band count beside the power at the song count, and the agreement wording
+    for the cell and the board line ("heard above by song; by band not known (<band> 6 of 20)"); `note_public` names
+    no band. use: the row's first hearings; bands: {tag: band}."""
+    from learn import ladder_ear as LE
+
+    two = [c for c in use if not LE.same_letter(c["item"], first, second)]
+    by = {}
+    for c in two:
+        by.setdefault(bands.get(c["tag"], c["tag"]), []).append(LE.pref(c["heard"], first, second))
+    per = {b: {"songs": len(v), "share": sum(v) / len(v)} for b, v in sorted(by.items())}
+    largest = min(per, key=lambda b: (-per[b]["songs"], b)) if per else None
+    without = [c for c in two if bands.get(c["tag"], c["tag"]) != largest]
+    clustered = B._row([{**c, "cl": bands.get(c["tag"], c["tag"])} for c in two], first, second, "cl") if two else None
+    k, n = (per[largest]["songs"] if largest else 0), len(two)
+    by_song = _dir((row or {}).get("reading"))
+    by_band = _dir((clustered or {}).get("reading"))
+    note = note_public = None
+    if code in ("BRDA-above", "BRDA-below"):
+        note = f"heard {by_song} by song; by band {by_band} ({largest} {k} of {n})"
+        note_public = f"heard {by_song} by song; by band {by_band} (the largest band {k} of {n})"
+    return {"by_band": per, "largest": largest, "largest_songs": k, "songs": n, "bands": len(per),
+            "without_largest": B._row(without, first, second, "tag") if without else None,
+            "clustered_by_band": clustered, "agrees": (by_band == by_song) if note else None,
+            "power_at_band_count": B.census_power({"bands": len(per)}, draws=sim_draws)["bands"],
+            "note": note, "note_public": note_public}
+
+
+# --- the C2 review's amendments (2026-12-05; `phase_board_realamp_c2_amend`) -------------------------------------------
+
+KEY_C2_AMEND = KEY_C2 + "_amend"
+KEY_RENDER_PATH = B.KEY_REALAMP + "_render_path"   # the render-path decision: {"path", "from"}; the X check or the user
+DOUBLE_NOTE = "the backing holds a double take of this part (probably the same rig)"
+
+
+def decided_path(led):
+    """(Pure.) brda-1's render-path decision on origin/board (`phase_board_realamp_render_path`: {"path": "x" or
+    "original", "from": the X check's sealed outcome or the user's named path}). -> (path id, None) or (None, why)."""
+    d = (led or {}).get(KEY_RENDER_PATH)
+    if not isinstance(d, dict) or not d.get("path"):
+        return None, (f"{B.BOARD_REF} has no {KEY_RENDER_PATH}: no render step runs until the X check's outcome or the "
+                      "user names the render path (the plan review's amendment 1 f)")
+    if not d.get("from"):
+        return None, f"{KEY_RENDER_PATH} names no source (the X check's sealed outcome, or the user's named path)"
+    return B.render_path_id(d["path"]), None
+
+
+def renderer_path(rr):
+    """(Pure.) The render path a renderer object reports (`render_path`, the X edition's renderers); a renderer with
+    none is the original plugin's (every learn renderer before the X edition)."""
+    rp = getattr(rr, "render_path", None)
+    return B.render_path_id(rp if rp else B.RENDER_PATH_ORIGINAL)
+
+
+def path_refusal(seen, want):
+    """(Pure.) Why a renderer on path `seen` may not render for a decision `want`, or None."""
+    if seen != want:
+        return f"the renderer renders on {seen!r}, brda-1's decision is {want!r}: stop (amendment 1)"
+    return None
+
+
+def double_takes(part, names):
+    """(Pure.) The backing tracks that are a double take of the part (ElecGtr3 and ElecGtr3DT are each other's): for a
+    part ending in DT, the tracks of its base part; else the tracks of the part plus DT."""
+    p = norm(part)
+    out = []
+    for n in names:
+        nn = norm(str(n).rsplit("/", 1)[-1].rsplit(".", 1)[0])
+        if p.endswith("dt") and len(p) > 2:
+            if re.search(re.escape(p[:-2]) + r"(?!\d)(?!dt)", nn):
+                out.append(n)
+        elif re.search(re.escape(p) + r"dt", nn):
+            out.append(n)
+    return out
+
+
+LAG_FLAG = 48                                    # samples (1 ms): a card's re-estimated lag this far off is flagged
+
+
+def c2_amend_declaration():
+    """`phase_board_realamp_c2_amend`'s code-built body: the C2 review's binding amendments 1 and 2 and the non-binding
+    notes taken (the ledger holds it; a test holds them equal). Public-safe."""
+    d = {"declared": "2026-12-05, after the C2 code review (PASS WITH AMENDMENTS); code and tests only, zero renders",
+         "after": KEY_C2, "review": "handover 2026-12-05/c2-code-review.md: 2 binding amendments, all applied",
+         "decisions": {"clean_only": "the clean row runs now; crunch is BRDA-none until brdp-1 calls it (the "
+                                     "orchestrator, 2026-12-05)",
+                       "split": "brd-split's search is wired after B1 merges",
+                       "song_calls": "the Song's technical calls accepted",
+                       "tiers": "the user said yes to sets 4 and 5 (--tier set45); the released bands stay out"},
+         "render_path": {"key": KEY_RENDER_PATH, "form": {"path": "x or original", "from": "the X check's sealed "
+                                                          "outcome (phase_board_x_parity) or the user's named path"},
+                         "gate": "model, search and render refuse unless origin/board holds the decision and every "
+                                 "renderer they open reports that path (a renderer with no render_path is the "
+                                 "original plugin's); the check runs when the renderer is opened, before its first "
+                                 "render",
+                         "records": "each card records its renderer's path; brd-model's renders run under the same "
+                                    "gate (`model-render`, product_path's render unchanged) and write render_path.json, "
+                                    "which models.json carries; each search record carries the decided path the gate "
+                                    "enforced"},
+         "band_report": "reporting only, per class row that runs: each band's songs and share, the row without the "
+                        "largest band, the row clustered by band, the power at the band count beside the power at the "
+                        "song count; on BRDA-above or BRDA-below the cell text and the board line say whether the "
+                        "band-clustered row agrees ('heard above by song; by band not known (the largest band 6 of "
+                        "20)'); the deciding rule stays by song",
+         "non_binding_taken": ["the double-take note on both songs' scope cards and a beside group 'double of the "
+                               "part in the backing'",
+                               f"each card's lag re-estimated beside (estimate_lag on its own render, hinted by the "
+                               f"stored lag; flagged beyond {LAG_FLAG} samples); zero extra renders",
+                               "a CPU smoke check of every pinned C′ fold on one stored stem (fold-smoke: finite, "
+                               "loudness, activity), and each rebuild's loudness and activity beside",
+                               "do_model holds a render slot (machine_check) before brd-model's renders",
+                               "the backing's source tracks are pinned through the stored backing's sha256 (the build "
+                               "hashes the DI and the amp tracks)"],
+         "not_taken": {"move_tally_amp": "the tally reads brd-model's amp; the search runs on brd-model's amp (the start's "
+                                         "select)",
+                       "lead_inc_lag": "re-checked before the crunch row ever runs"}}
+    return json.loads(json.dumps(d, ensure_ascii=False))
 
 
 def c2_declaration():

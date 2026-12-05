@@ -1584,3 +1584,18 @@ built, separated, searched, rendered or heard yet.
 - **The read:** per class row at 90%, coded by `BRDA_TABLE`, no hold. Beside: the power at the actual count, clustered
   by band and session, by fold with the fold-2-only row, by source and tier, seen_by, bleed, the move tally
   (amendment 11), the score's halves. Every record carries `render_path`; the page and the read refuse mixed paths.
+
+**After the C2 code review (PASS WITH AMENDMENTS, 2026-12-05; `phase_board_realamp_c2_amend`).**
+- *Render path (binding 1).* `model`, `search` and `render` refuse until origin/board holds brda-1's render-path
+  decision (`phase_board_realamp_render_path`: the path and its source, the X check's outcome or the user's named
+  path). Every renderer they open must report that path before its first render (`PathGate`; a renderer with no
+  `render_path` is the original plugin's). Each card records its renderer's path; brd-model's renders run under the
+  same gate (`model-render`, product_path unchanged) and write render_path.json, which models.json carries.
+- *Band report (binding 2, reporting only).* Each row that runs prints the share by band, the row without the largest
+  band, the row clustered by band and the power at the band count. On BRDA-above or BRDA-below the cell and the board
+  line say whether the band-clustered row agrees.
+- *Taken from the notes.* A double-take note on the scope cards and a beside group; each card's lag re-estimated beside
+  (flagged beyond 1 ms); `fold-smoke`, a CPU check of every pinned C′ fold; a render slot held before brd-model's
+  renders.
+- *Decisions (the orchestrator).* The clean row runs now, crunch BRDA-none until brdp-1 calls it; brd-split wired after
+  B1; the Song's calls accepted; sets 4 and 5 in (the user's yes), the released bands out.

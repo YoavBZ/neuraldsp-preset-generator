@@ -21691,6 +21691,38 @@
     },
     "render_path": "a read refuses unless the Song's build (built songs), the model presets' renders, the searches and the cards share one path (render_path_refusal over read_path_docs)",
     "public": "intake.json, the build, the scope page and its verdicts, the entries and the read stay under <data>/board-realamp/ and the board's reads; the ledger gets sha256s and counts only"
+   },
+   "phase_board_realamp_c2_amend": {
+    "declared": "2026-12-05, after the C2 code review (PASS WITH AMENDMENTS); code and tests only, zero renders",
+    "after": "phase_board_realamp_c2",
+    "review": "handover 2026-12-05/c2-code-review.md: 2 binding amendments, all applied",
+    "decisions": {
+     "clean_only": "the clean row runs now; crunch is BRDA-none until brdp-1 calls it (the orchestrator, 2026-12-05)",
+     "split": "brd-split's search is wired after B1 merges",
+     "song_calls": "the Song's technical calls accepted",
+     "tiers": "the user said yes to sets 4 and 5 (--tier set45); the released bands stay out"
+    },
+    "render_path": {
+     "key": "phase_board_realamp_render_path",
+     "form": {
+      "path": "x or original",
+      "from": "the X check's sealed outcome (phase_board_x_parity) or the user's named path"
+     },
+     "gate": "model, search and render refuse unless origin/board holds the decision and every renderer they open reports that path (a renderer with no render_path is the original plugin's); the check runs when the renderer is opened, before its first render",
+     "records": "each card records its renderer's path; brd-model's renders run under the same gate (`model-render`, product_path's render unchanged) and write render_path.json, which models.json carries; each search record carries the decided path the gate enforced"
+    },
+    "band_report": "reporting only, per class row that runs: each band's songs and share, the row without the largest band, the row clustered by band, the power at the band count beside the power at the song count; on BRDA-above or BRDA-below the cell text and the board line say whether the band-clustered row agrees ('heard above by song; by band not known (the largest band 6 of 20)'); the deciding rule stays by song",
+    "non_binding_taken": [
+     "the double-take note on both songs' scope cards and a beside group 'double of the part in the backing'",
+     "each card's lag re-estimated beside (estimate_lag on its own render, hinted by the stored lag; flagged beyond 48 samples); zero extra renders",
+     "a CPU smoke check of every pinned C′ fold on one stored stem (fold-smoke: finite, loudness, activity), and each rebuild's loudness and activity beside",
+     "do_model holds a render slot (machine_check) before brd-model's renders",
+     "the backing's source tracks are pinned through the stored backing's sha256 (the build hashes the DI and the amp tracks)"
+    ],
+    "not_taken": {
+     "move_tally_amp": "the tally reads brd-model's amp; the search runs on brd-model's amp (the start's select)",
+     "lead_inc_lag": "re-checked before the crunch row ever runs"
+    }
    }
   }
  ],
