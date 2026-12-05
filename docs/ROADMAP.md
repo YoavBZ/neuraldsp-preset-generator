@@ -29,7 +29,7 @@ lives in the linked documents. Last updated 2026-12-02.
   - **T4d, brd-rebuild-2** ([plan](board-plan.md#t4d-brd-rebuild-2-on-the-board-declared-2026-12-02)): the rebuild net
     retrained on X-LANCE stems; **BRDT-unknown** on brdt-1 (14 / 1 / 14).
   - **T4b, brdr-3** ([plan](board-plan.md#t4b-brdr-3-a-confirmation-page-on-fresh-clean-songs-declared-2026-12-03)):
-    the user's confirmation page on 12 fresh clean songs (confounds: sessions 7 / 5, folds 7 / 5, true presets mostly heard before); declared and amended, not run.
+    the user's confirmation page on 12 fresh clean songs (confounds: sessions 7 / 5, folds 7 / 5, true presets mostly heard before): **BRDR-above** (7 / 0 / 2 on 9 deciding songs, by one answer), audited; brd-rebuild is the current best for clean built songs only; the win sits on one backing session; next the real-song step.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

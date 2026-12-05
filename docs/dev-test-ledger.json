@@ -20041,6 +20041,196 @@
      "board": 48
     },
     "answers_doc": "answers/1410499edefd"
+   },
+   "phase_board_read_brdr-3_outcome": {
+    "code": "BRDR-above",
+    "read_sha256": "c3425b15a689232eed0bf9b5386e6d4aaf480c7c8f562394257ef054c93bcd24",
+    "best_after": "brd-rebuild for clean built songs only; brd-model stays the current best elsewhere (crunch, real songs)",
+    "then": "brd-rebuild becomes the current best for CLEAN songs only (product scope is the user's call); brd-model stays the current best elsewhere; next: the real-song step (its judging method to be planned first); a confound-breaking page may precede any product routing",
+    "then_correction": "read.json's `then` and `best` carry BRDR_TABLE's brdr-1 text (current best with no class limit, then the X-LANCE retrain with T5); that is not brdr-3's declaration. This seal's `then` and `best_after` replace them (the audit, section 5); read.json is read once and is not rewritten",
+    "state": {
+     "held": false,
+     "read": true,
+     "reading": "heard above",
+     "real": "no real songs"
+    },
+    "answered": 10,
+    "first_hearings": 10,
+    "min_read": 9,
+    "cant_judge_first_hearings": 0,
+    "unanswered": 0,
+    "page_cards_answered": "14 of 14",
+    "deciding_row": {
+     "cards": 9,
+     "above": 7,
+     "ties": 0,
+     "below": 2,
+     "share": 0.7777777777777778,
+     "lo90": 0.5043834756344368,
+     "hi90": 1.0511720799211188,
+     "reading": "heard above",
+     "untied": 9,
+     "sign_p_above": 0.08984375,
+     "closeness_gap": 1.1111111111111112,
+     "closeness_lo90": 0.0623923160515818,
+     "closeness_hi90": 2.1598299061706405,
+     "j0_mean": -0.4329799247208371,
+     "j0_lo90": -0.7713678105339947,
+     "j0_hi90": -0.09459203890767948,
+     "j0_first_closer": 7,
+     "j0_agrees_untied": 9
+    },
+    "flagged_amendment_1": {
+     "cards": 2,
+     "above": 0,
+     "ties": 0,
+     "below": 2,
+     "songs": 2,
+     "beside": "read beside, never deciding"
+    },
+    "page_with_flagged": {
+     "cards": 11,
+     "above": 7,
+     "ties": 0,
+     "below": 4,
+     "share": 0.6363636363636364,
+     "lo90": 0.3607221876218646,
+     "hi90": 0.9120050851054081,
+     "reading": "not known by ear"
+    },
+    "fallbacks_one_letter": 1,
+    "beside_95": {
+     "session of 5 songs (fold 2)": {
+      "cards": 4,
+      "above": 4,
+      "ties": 0,
+      "below": 0,
+      "share": 1.0,
+      "lo95": 1.0,
+      "hi95": 1.0,
+      "reading": "heard above"
+     },
+     "session of 7 songs (fold 0)": {
+      "cards": 5,
+      "above": 3,
+      "ties": 0,
+      "below": 2,
+      "share": 0.6,
+      "lo95": -0.07997835259661024,
+      "hi95": 1.2799783525966102,
+      "reading": "not known by ear"
+     },
+     "fold 2": {
+      "cards": 4,
+      "above": 4,
+      "ties": 0,
+      "below": 0,
+      "share": 1.0,
+      "lo95": 1.0,
+      "hi95": 1.0,
+      "reading": "heard above"
+     },
+     "fold 0": {
+      "cards": 5,
+      "above": 3,
+      "ties": 0,
+      "below": 2,
+      "share": 0.6,
+      "lo95": -0.07997835259661024,
+      "hi95": 1.2799783525966102,
+      "reading": "not known by ear"
+     }
+    },
+    "pooled_clean_four_pages_95": {
+     "cards": 39,
+     "above": 28,
+     "ties": 2,
+     "below": 9,
+     "share": 0.7435897435897436,
+     "lo95": 0.5773305845124443,
+     "hi95": 0.9098489026670429,
+     "reading": "heard above",
+     "songs": 24,
+     "first_hearings_only": {
+      "above": 19,
+      "ties": 1,
+      "below": 4,
+      "share": 0.812,
+      "lo95": 0.65,
+      "hi95": 0.975
+     }
+    },
+    "clustered": {
+     "lender session": "2 clusters: no interval",
+     "truth source": {
+      "cards": 9,
+      "above": 7,
+      "ties": 0,
+      "below": 2,
+      "share": 0.7777777777777778,
+      "lo90": 0.3632465277777778,
+      "hi90": 1.1923090277777777,
+      "reading": "not known by ear"
+     }
+    },
+    "confound_3": "9 of the 12 true presets are also a screen song's (by unit and amp)",
+    "device": "earbuds",
+    "repeats": [
+     {
+      "card": 12,
+      "of": 7,
+      "prefs": [
+       1.0,
+       1.0
+      ],
+      "same": true
+     },
+     {
+      "card": 13,
+      "of": 4,
+      "prefs": [
+       0.0,
+       0.0
+      ],
+      "same": true
+     }
+    ],
+    "user_note": "the user, before the read: stricter this time, avoiding close answers for A and B; clarified as listening closer to find the truly closer preset, not forcing ties: the 0 ties are careful judgments (listener answers trusted)",
+    "audit": {
+     "file": "handover 2026-12-03 brdr-3-audit.md (independent, 2026-12-05)",
+     "sha256": "0f4e560c2a9196d35072f9a7ef29a83f858f5ffc1693bf1b5805d8832b3b05e1",
+     "verdict": "CONFIRMED WITH CORRECTIONS; the cell stays BRDR-above, by the declared rule"
+    },
+    "corrections": [
+     "1. The pooled clean row is 39 cards on 24 songs (one song one cluster), not 39 songs; first hearings only it reads 19/1/4, 0.812 [0.65, 0.975] at 95%",
+     "2. Ties: the read hand-back's 'adds variance' framing is dropped per the user's clarification ('listened closer', no forced ties); the interval takes its spread from the answers, so it stands; the power table's tie rate does not matter here",
+     "3. The outcome text: brdr-3's declared NEXT, not BRDR_TABLE's brdr-1 text (`then` above)"
+    ],
+    "robustness": [
+     "every win is load-bearing: dropping any one of the 7 winning songs gives a lower bound of 0.44; one win turned into a loss gives 0.667 [0.357, 0.977]; the lower bound clears 0.5 by 0.004",
+     "the win sits on one backing session across all four pages: pooled clean by session 17/2/1, 0.900 [0.754, 1.046] against 11/0/8, 0.579 [0.277, 0.881] (95%, beside, the audit's split); on brdr-3's deciding songs 4/0/0 against 3/0/2",
+     "session and net are confounded: the 5-song session is fold 2 and the 7-song session fold 0 on the deciding songs; the only 2 cards that break it (the flagged songs: the 7-song session's backings on fold 2) went to brd-model, weak evidence (2 songs) pointing at the session rather than the net"
+    ],
+    "amendment_1_check": "the flags were set at the zero-render preview (sealed before any render or score); no selection after the fact (the audit, section 3)",
+    "power": {
+     "declared_12": "0.45 at a true share of 0.70",
+     "actual_9": {
+      "0.6": 0.18,
+      "0.7": 0.397,
+      "0.75": 0.537,
+      "0.8": 0.687,
+      "0.85": 0.83
+     }
+    },
+    "home_ground": "kept: built songs on this plugin, C′ trained on its renders, the guitar exposed and alone; a built-song win says nothing yet about real records",
+    "renders": {
+     "build": 72,
+     "search": 2896,
+     "board": 48,
+     "read": 0
+    },
+    "decision": "BRDR-above by the declared rule at the narrowest margin: brd-rebuild is the current best for clean built songs; the product scope is the user's call; next the real-song step (its judging method planned first, since the rebuilt-DI real-song cards were heard as bad on 2026-11-30); no further built-song confirmation on these two sessions; no product routing before real songs unless the declared confound-breaking page runs first",
+    "sealed": "2026-12-05, after the audit; zero renders"
    }
   }
  ],

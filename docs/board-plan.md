@@ -1256,7 +1256,7 @@ the data root joins the cleanup protection list.
 
 ## T4b: brdr-3, a confirmation page on fresh clean songs (declared 2026-12-03)
 
-**Declared 2026-12-03** (ledger `board` `phase_board_rebuild_page3`). Nothing is drawn, built, rendered or heard yet.
+**Declared 2026-12-03** (ledger `board` `phase_board_rebuild_page3`). **Read 2026-12-05: BRDR-above** on the 9 deciding songs (7 / 0 / 2, share 0.778, 90% [0.504, 1.051]); audited, CONFIRMED WITH CORRECTIONS (`phase_board_read_brdr-3_outcome`). brd-rebuild is the current best for clean built songs only; brd-model stays the current best elsewhere. Every win is load-bearing, and the win sits on one backing session on all four pages (17 / 2 / 1 against 11 / 0 / 8, pooled). Next: the real-song step, its judging method planned first.
 - **Why.** brdr-1 and brdr-2 read BRDR-unknown, and brdt-1 (the retrained nets) read BRDT-unknown. Pooled, the clean
   songs leaned toward brd-rebuild (12 / 1 / 2 at 95%), but that row was beside, and class was confounded with the
   backing session.

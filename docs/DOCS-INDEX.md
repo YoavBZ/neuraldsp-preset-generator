@@ -91,7 +91,7 @@ was declared, what was measured, and the research behind it.
   `phase_board_rebuild_page3` and its amendment `_amend`, then `_draw`, `_models`, `_preview`, `_plan`, `_stop`, `_entry`, `_read_brdr-3`,
   `_read_brdr-3_outcome`): brd-rebuild's confirmation page on 12 fresh clean songs. Their own draw, build, separation
   and model path are sealed, and a zero-render preview is the gate. It decides alone at 90%, with the pooled clean row
-  of the four pages at 95% beside. Not run.
+  of the four pages at 95% beside. Read 2026-12-05: BRDR-above (7 / 0 / 2 on 9 deciding songs), audited; current best for clean built songs only.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
