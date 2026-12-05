@@ -11873,6 +11873,249 @@
     "audit": "an independent audit CONFIRMED WITH CORRECTIONS (handover/2026-11-24/audit-tx-read): every figure reproduces exactly from an independent pairing, no leak. Corrections: chord-note recall on the real DIs is not measured (1 window, 6 notes; read.json's write-once sizes text prints it as +0.000); with 43 clusters T_95 falls back to z rather than t(42), so the intervals run about 2% narrow (project-wide, no reading changes); AUDIO_LEVELS says 27 windows, the read uses 26",
     "next": "TXR-undecided has no bridge (read_bridge_refusal). The veto goes to the user as the candidate (plan section 7) and into the rebuild's F4"
    }
+  },
+  {
+   "test_id": "board",
+   "plan": "docs/masx-only-plan.md",
+   "declared": "2026-11-29 on the branch `board` (its plan: docs/board-plan.md there). On main since 2026-12-05 only as the subset learn/direct_stems.check_recipe reads to accept Morgan Amps Suite X: phase_board_x_parity and phase_board_x_recipe, carried verbatim from origin/board (sealed at 6ae17585 and 6242abeb, unchanged at 34acf10a); the header fields below are the branch's own. When `board` merges, its full entry replaces this one",
+   "kind": "the board, the one measure of the product's job: about 20 clean/crunch songs with the guitar exposed; an entry is a method that outputs one preset per song, read blind by ear against the song, paired per song, ties allowed; self-built songs (a known true preset) also get the score",
+   "parts": "self-built songs: 12 kept and 4 spares drawn by learn/board.py board_draw (phase_board_draw) from the ladder's stored units (GOAT, BKS, the panel), each a unit's true DI through a stored search label of another unit of its class, in the unit's stored lender's backing; real songs: R1's seven (the user's yes, 2026-11-29), up to five the user downloads",
+   "bands": "the self-built songs' own (GOAT's players, BKS's and the panel's DI files and bands), at most 2 songs a session or player; songs are the read's clusters; real songs' artists beside",
+   "held_out": "none spent: route 3's fresh parts, V-real, the reserve, NS and the ladder ear check's sitting 2 are out of the draw by name; R1's seven songs join on the user's yes, retiring R1's unread page",
+   "gate": "BRD_TABLE (learn/board.py): BRD-void, BRD-inverted, BRD-not-heard, BRD-heard; coded and tested (table_problems) before any run; brd-now stays the current best in every cell",
+   "phase_board_x_parity": {
+    "sealed": "2026-12-05; the board's renders move to Morgan Amps Suite X (MASX 1.0.0), the plugin the user keeps; sealed records keep render_path \"original\" and carry over on this evidence",
+    "sha256": "9e20280757f313cd8336dfa9b536c2580cf33a208d437cc0069c1a5e79a05288",
+    "rows_sha256": {
+     "rows-0.json": "c74c429b24e3817bdfe6e849682fa2e2695a1bc5dac5ad93153aa4a21cef76e7",
+     "rows-1.json": "07a72c9731435eb2324287ec95703c95ff492819ac61491c1efb18180a9b1ad8",
+     "rows-2.json": "d48a05d2804bd533b38d1a5f78b23b2593dfc4e88d9b5206836403b5ae34111c"
+    },
+    "side_sha256": {
+     "time-effects.json": "ee73428a33731b1fcfb9fec483a4775f8f2002106b3927f86ec357c8f7cc2422",
+     "warmup.json": "4c878e108de495a32801df85d55ecbd0b62aae176f1e6bd686baf169a13b53e9",
+     "folders.json": "c429e90b282395d25491ad01459924e221cf165749a9e71ac5099963f4b1368a"
+    },
+    "commit": "c3edf35f4781a88397255863eba80a36372ae21b",
+    "code": "learn/board_x_parity.py (run --shard k/3, seal); learn/morgan_edition.py; learn/au_render_server_bounded.swift MAIN-LOOP-PRIME",
+    "root_cause": "X renders exact zeros until the host's main run loop turns once after its first render; the bounded server gives that turn (one silent block, 50 ms) for MASX and NTKX only",
+    "render": "board.render_preset (fresh process, one priming render, isolate, 0.25 s trimmed, mono), judged by board.judge_truth against each song's stored truth",
+    "renders": 272,
+    "entries": {
+     "brd-model": {
+      "songs": 15,
+      "time_effects_on": 0,
+      "j0_shift_A": {
+       "mean": -0.0,
+       "min": -0.0046,
+       "max": 0.0035
+      },
+      "j0_shift_B": {
+       "mean": 0.0007,
+       "min": -0.0039,
+       "max": 0.0075
+      },
+      "mean_ln_vs_cen_A": {
+       "sealed": -0.1534,
+       "x": -0.1535
+      },
+      "mean_ln_vs_cen_B": {
+       "sealed": -0.148,
+       "x": -0.1479
+      }
+     },
+     "brd-ceil": {
+      "songs": 16,
+      "time_effects_on": 0,
+      "j0_shift_A": {
+       "mean": 0.0005,
+       "min": -0.0091,
+       "max": 0.0101
+      },
+      "j0_shift_B": {
+       "mean": 0.0011,
+       "min": -0.0056,
+       "max": 0.0062
+      },
+      "mean_ln_vs_cen_A": {
+       "sealed": -1.2941,
+       "x": -1.2944
+      },
+      "mean_ln_vs_cen_B": {
+       "sealed": -1.272,
+       "x": -1.2715
+      }
+     },
+     "brd-rebuild": {
+      "songs": 15,
+      "time_effects_on": 0,
+      "j0_shift_A": {
+       "mean": -0.0002,
+       "min": -0.0053,
+       "max": 0.0053
+      },
+      "j0_shift_B": {
+       "mean": 0.0001,
+       "min": -0.0056,
+       "max": 0.0093
+      },
+      "mean_ln_vs_cen_A": {
+       "sealed": -0.089,
+       "x": -0.0891
+      },
+      "mean_ln_vs_cen_B": {
+       "sealed": -0.0868,
+       "x": -0.0869
+      }
+     },
+     "brd-rebuild-2": {
+      "songs": 15,
+      "time_effects_on": 0,
+      "j0_shift_A": {
+       "mean": 0.0,
+       "min": -0.0035,
+       "max": 0.0043
+      },
+      "j0_shift_B": {
+       "mean": 0.0005,
+       "min": -0.004,
+       "max": 0.0071
+      },
+      "mean_ln_vs_cen_A": {
+       "sealed": -0.2064,
+       "x": -0.2062
+      },
+      "mean_ln_vs_cen_B": {
+       "sealed": -0.199,
+       "x": -0.1988
+      }
+     },
+     "brd-now": {
+      "songs": 16,
+      "time_effects_on": 0,
+      "j0_shift_A": {
+       "mean": -0.0009,
+       "min": -0.0084,
+       "max": 0.0038
+      },
+      "j0_shift_B": {
+       "mean": -0.0008,
+       "min": -0.0064,
+       "max": 0.0045
+      },
+      "mean_ln_vs_cen_A": {
+       "sealed": 0.0675,
+       "x": 0.0672
+      },
+      "mean_ln_vs_cen_B": {
+       "sealed": 0.0537,
+       "x": 0.0536
+      }
+     }
+    },
+    "max_abs_j0_shift": 0.0101,
+    "brd_model_original_reproduces_sealed": "15 of 15, exactly",
+    "brd_model_x_vs_original": {
+     "lag_nonzero": 0,
+     "d_lufs_mean": -0.0069,
+     "d_lufs_range": [
+      -0.0568,
+      0.0074
+     ],
+     "rel_diff_db_mean": -52.4,
+     "rel_diff_db_range": [
+      -59.1,
+      -42.6
+     ],
+     "third_octave_mean_abs_db": 0.0192,
+     "third_octave_max_abs_db": 0.1782,
+     "j0_B_mean": 0.0089,
+     "j0_B_max": 0.0151
+    },
+    "truths_x_vs_stored": {
+     "renders": 44,
+     "note": "16 songs' true presets, each rendered once per shard that met it (deterministic)",
+     "rel_diff_db_mean": -50.7,
+     "j0_B_mean": 0.0098,
+     "j0_B_max": 0.0146
+    },
+    "time_effects_not_at_parity": {
+     "rows": 12,
+     "j0_x_vs_original_B_by_effect": {
+      "delay/delayActive": [
+       0.0356,
+       0.0899
+      ],
+      "parameters/doublerActive": [
+       0.0078,
+       2.3829
+      ],
+      "reverb/reverbActive": [
+       0.0885,
+       1.2058
+      ],
+      "tremolo/tremoloActive": [
+       0.0078,
+       0.0146
+      ]
+     },
+     "both_editions_repeat_bit_exact": true,
+     "board_presets_with_time_effects": 0
+    },
+    "change_warmup": {
+     "s": 1.0,
+     "pairs": 3,
+     "first_0p5s_db": {
+      "x_warmed": [
+       -76.8,
+       -70.2,
+       -69.9
+      ],
+      "x_unwarmed": [
+       -33.4,
+       -20.0,
+       -25.4
+      ],
+      "original": [
+       -88.4,
+       -74.0,
+       -84.1
+      ]
+     },
+     "j0_moved": false
+    },
+    "preset_folders": {
+     "factory_same_names": 108,
+     "factory_identical_after_cab_mapping": 106,
+     "factory_differing": "2: cab stereo off in X where the original had both sides on"
+    },
+    "by_the_score": "every J0 shift is under 0.011 (2% of the song's J0), below what the score reads (0.05); the board's sealed scores and reads stand on X"
+   },
+   "phase_board_x_recipe": {
+    "declared": "2026-12-05, a re-seal of part C's render recipe for Morgan Amps Suite X (the orchestrator's technical call), citing phase_board_x_parity",
+    "recipe_sha256": "2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894",
+    "plugin_version": "1.0.0",
+    "carried_from": {
+     "recipe_sha256": "83970355dd60823396f3b44cfc268d6b51fb94f699e1c4644aaa5a4bf75c41b9",
+     "plugin_version": "1.1.1"
+    },
+    "x_parity_sha256": "9e20280757f313cd8336dfa9b536c2580cf33a208d437cc0069c1a5e79a05288",
+    "unchanged": [
+     "isolate",
+     "latency_samples (52: X reports 1.0833 ms; every parity render at lag 0)",
+     "latency_trimmed",
+     "sr",
+     "lead_in_s",
+     "average",
+     "average_sha256"
+    ],
+    "added": {
+     "edition": "x",
+     "change_warmup_s": 1.0
+    },
+    "check": "learn/direct_stems.check_recipe: on X it reads recipe-x.json and refuses unless its sha256 is this phase's recipe_sha256; the original keeps recipe.json",
+    "code": "learn/board_x_parity.py recipe"
+   }
   }
  ],
  "phase_fx_reader_e1a_outcome": "2026-11-03, F49. Wide draws (770), strong-third on/off AUC: stem reverb 0.614 [0.591, 0.648], delay 0.614 [0.584, 0.640]; mix 0.552, 0.609; target 0.767, 0.801; draw comparator 0.44-0.51. Stem vs mix undecided (mix's Forkupines fold, 306 of 770 wide, kept epoch index 1; without it mix delay strong 0.659 vs stem 0.616). Knobs vs the declared all-draw median prior: stem delay mix -0.044 [-0.052, -0.033], time -0.202 [-0.250, -0.125] log2, so the rule's letter passes for delay. Audit (post hoc): against draw-aware priors (training songs' wide-draw median; amp x draw x class cell median) no stem knob's error is better (rmix +0.019 [+0.006, +0.032], time +0.103 [+0.029, +0.249]); mixes rank weakly (Spearman 0.22, 0.16), time not (0.04). The target reads mixes and feedback but not decay or time. Corrected by the results review (first version took the argmax across both halves): a training-free picker (argmax of the summed prominence, lags 6-80) finds the set time within 10% on 43.5% of target wide delay-ons (strong third 65.7%; wide median 7.2%), stem 13.7%, mix 6.7%; prominence-at-set-lag AUC on vs off 0.79, 0.58, 0.55. E1b not declared; reader is the bottleneck for time; E1c declared. Product measures on clean targets: delay hit 2.2% of ons, fires 8.7% offs / 6.0% ons; reverb rule 38% ons / 42% offs. Files: fx-reader/e1a/score.json, audit/ (as-run versions kept). Results review (one review of F49 and E1c): 8 required changes, 4 on F49, all made.",

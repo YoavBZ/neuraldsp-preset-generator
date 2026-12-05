@@ -434,9 +434,12 @@ def build_bounded_server(directory):
 # every sealed render so far came from; "x" is Morgan Amps Suite X (MASX 1.0.0), which the user
 # keeps once the original is uninstalled. The bounded server primes X's engine at startup (its
 # MAIN-LOOP-PRIME block); without that X renders exact zeros. `Renderer()` reads the edition from
-# the environment so a whole run switches at once, and stays on the original unless told.
+# the environment so a whole run switches at once. X is the default since 2026-12-05 (the user retired
+# the original plugin; the ML orchestrator's technical call, as on the branch `board`); since 0.7.131
+# the manifest's triple is MASX, so "original" only names the original's recipe and edit layout.
 EDITION_ENV = "NDSP_MORGAN_EDITION"
 EDITIONS = ("original", "x")
+DEFAULT_EDITION = "x"
 X_AUDIO_UNIT = {"type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
 # The original's two per-side cab stereo switches are one `cabStereo` switch in X. X drops the
 # per-side keys when it is handed an original-layout state (2026-12-05: all four combinations came
@@ -448,10 +451,10 @@ X_CAB_STEREO = ("leftCabStereo", "rightCabStereo")
 
 
 def edition(name=None):
-    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else "original"."""
+    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else DEFAULT_EDITION ("x")."""
     import os
 
-    name = name if name is not None else (os.environ.get(EDITION_ENV) or "original")
+    name = name if name is not None else (os.environ.get(EDITION_ENV) or DEFAULT_EDITION)
     if name not in EDITIONS:
         raise ValueError(f"unknown Morgan edition {name!r}; expected one of {EDITIONS}")
     return name
@@ -474,9 +477,9 @@ def x_edits(edits):
     return out
 
 
-def renderer_class(edition_name="original"):
-    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files; on the X
-    edition it loads Morgan Amps Suite X and writes the edits in X's layout."""
+def renderer_class(edition_name=None):
+    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files, on
+    `edition(edition_name)`; on the X edition it loads Morgan Amps Suite X and writes the edits in X's layout."""
     from match.renderer_au import AudioUnitRenderer
 
     x = edition(edition_name) == "x"

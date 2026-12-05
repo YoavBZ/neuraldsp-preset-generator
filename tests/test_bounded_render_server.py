@@ -125,9 +125,13 @@ def test_the_main_loop_prime_runs_for_the_x_editions_only_and_before_any_command
     assert bounded.index("// MAIN-LOOP-PRIME END") < bounded.index("while let line = readLine(")
 
 
-def test_edition_defaults_to_the_original_and_reads_the_environment(monkeypatch):
+def test_edition_defaults_to_x_and_reads_the_environment(monkeypatch):
     monkeypatch.delenv(K.EDITION_ENV, raising=False)
+    assert K.DEFAULT_EDITION == "x" and K.edition() == "x"
+    assert K.renderer_class()._au_triple(object.__new__(K.renderer_class())) == K.X_AUDIO_UNIT
+    monkeypatch.setenv(K.EDITION_ENV, "original")
     assert K.edition() == "original"
+    assert K.edition("x") == "x"
     monkeypatch.setenv(K.EDITION_ENV, "x")
     assert K.edition() == "x"
     assert K.edition("original") == "original"

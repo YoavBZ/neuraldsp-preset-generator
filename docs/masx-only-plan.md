@@ -163,3 +163,17 @@ page's pre-roll if a rule says so, docs and the ledger outcome).
 - For the ML session after the merge: one conflict in `tests/test_bounded_render_server.py`; `EditionRenderer`'s
   quality string would carry the warm-up twice; its renderer build changes.
 - The warm-up replays the render's own first second with no reset (the tail row covers it).
+
+## The ML session's X recipe check on main (2026-12-05)
+
+- `learn/direct_stems.check_recipe` now accepts Morgan Amps Suite X: a renderer on the `x` edition is checked against
+  part C's recipe re-sealed for X (`recipe-x.json` in the data folder, sha256 2cdb7781…), and only while the ledger
+  seals that sha256 (`board` → `phase_board_x_recipe`, citing `phase_board_x_parity`). The original edition keeps
+  `recipe.json`. Ported from the branch `board` (6242abeb); the ledger's `board` entry on main holds only those two
+  records and the branch's header fields, and the branch's full entry replaces it when `board` merges.
+- Learn's default edition is X (`knob_ceiling.DEFAULT_EDITION`, as on `board`). This was the ML orchestrator's
+  technical call, made after the user retired the original plugin on 2026-12-05. `cc_build.new_renderer` and the
+  model path's render stage therefore pass the check with no environment variable. `NDSP_MORGAN_EDITION=original`
+  still loads MASX (the manifest's triple), and the check refuses it against `recipe.json`'s 1.1.1.
+- Checked live, zero renders: `knob_ceiling.Renderer()` and `Renderer("x")` pass; `Renderer("original")` refuses.
+- Tests: `tests/test_x_recipe_check.py`.
