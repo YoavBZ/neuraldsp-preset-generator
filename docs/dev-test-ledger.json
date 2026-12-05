@@ -21173,6 +21173,420 @@
     "follows": "BRDQ-follows needs a_m and a_r each decided above 0.5 (90% jackknife) and pooled agreement above 0.5; the side-balanced lean printed beside; the power of a_m at its count printed (amendment 3 b)",
     "d1": "independent of the carrier; shares the stem target (amendment 3 c); scored on the same renders against the true guitar as well as the stem on the built songs, the difference in lean pricing the shared target (amendment 3 d); T-C's usable songs with both entries searched join the validation (3 e)",
     "d2": "beside only, or dropped; no step depends on it"
+   },
+   "phase_board_realamp_census": {
+    "sha256": "40bab67fba42d6b25be173f24a4c44a8bb6aee7af1e0dc4d5a9fec256f2aea68",
+    "sealed": "2026-12-05; zero renders, zero downloads",
+    "commit": "da526c3aea41",
+    "schema": "board-realamp-census-1",
+    "counts": {
+     "label": {
+      "clean": 12,
+      "crunch": 0
+     },
+     "label+held13": {
+      "clean": 18,
+      "crunch": 3
+     },
+     "all": {
+      "clean": 20,
+      "crunch": 6
+     }
+    },
+    "counts_by_fold": {
+     "label": {
+      "clean": {
+       "fold 2": 1,
+       "fold 0": 1,
+       "fold 1 or 3 only": 10
+      },
+      "crunch": {
+       "fold 2": 0,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "fold 2": 7,
+       "fold 0": 1,
+       "fold 1 or 3 only": 10
+      },
+      "crunch": {
+       "fold 2": 3,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     },
+     "all": {
+      "clean": {
+       "fold 2": 9,
+       "fold 0": 1,
+       "fold 1 or 3 only": 10
+      },
+      "crunch": {
+       "fold 2": 6,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     }
+    },
+    "fold2_only_row": {
+     "label": {
+      "clean": 1,
+      "crunch": 0
+     },
+     "label+held13": {
+      "clean": 7,
+      "crunch": 3
+     },
+     "all": {
+      "clean": 9,
+      "crunch": 6
+     }
+    },
+    "sessions_bands": {
+     "label": [
+      9,
+      5
+     ],
+     "label+held13": [
+      16,
+      10
+     ],
+     "all": [
+      19,
+      13
+     ]
+    },
+    "counts_without_folds_1_3": {
+     "label": {
+      "clean": 2,
+      "crunch": 0
+     },
+     "label+held13": {
+      "clean": 8,
+      "crunch": 3
+     },
+     "all": {
+      "clean": 10,
+      "crunch": 6
+     }
+    },
+    "counts_if_vocals_left_to_the_scope_page": {
+     "label": {
+      "clean": 20,
+      "crunch": 1
+     },
+     "label+held13": {
+      "clean": 29,
+      "crunch": 4
+     },
+     "all": {
+      "clean": 31,
+      "crunch": 8
+     }
+    },
+    "counts_if_released_bands_were_allowed": {
+     "label": {
+      "clean": 12,
+      "crunch": 0
+     },
+     "label+held13": {
+      "clean": 22,
+      "crunch": 7
+     },
+     "all": {
+      "clean": 26,
+      "crunch": 11
+     }
+    },
+    "by_tier": {
+     "label": {
+      "clean": {
+       "fold 2": 1,
+       "fold 0": 1,
+       "fold 1 or 3 only": 10
+      },
+      "crunch": {
+       "fold 2": 0,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     },
+     "held13": {
+      "clean": {
+       "fold 2": 6,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      },
+      "crunch": {
+       "fold 2": 3,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     },
+     "set45": {
+      "clean": {
+       "fold 2": 2,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      },
+      "crunch": {
+       "fold 2": 3,
+       "fold 0": 0,
+       "fold 1 or 3 only": 0
+      }
+     }
+    },
+    "power": {
+     "label": {
+      "clean": {
+       "0.70": 0.45338,
+       "0.75": 0.621185,
+       "0.80": 0.783405
+      },
+      "crunch": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "0.70": 0.58769,
+       "0.75": 0.772105,
+       "0.80": 0.90835
+      },
+      "crunch": {
+       "0.70": 0.275205,
+       "0.75": 0.34424,
+       "0.80": 0.423395
+      }
+     },
+     "all": {
+      "clean": {
+       "0.70": 0.610985,
+       "0.75": 0.798365,
+       "0.80": 0.929145
+      },
+      "crunch": {
+       "0.70": 0.17784,
+       "0.75": 0.261005,
+       "0.80": 0.376985
+      }
+     }
+    },
+    "power_without_folds_1_3": {
+     "label": {
+      "clean": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      },
+      "crunch": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "0.70": 0.304105,
+       "0.75": 0.431055,
+       "0.80": 0.58194
+      },
+      "crunch": {
+       "0.70": 0.275205,
+       "0.75": 0.34424,
+       "0.80": 0.423395
+      }
+     },
+     "all": {
+      "clean": {
+       "0.70": 0.440085,
+       "0.75": 0.592395,
+       "0.80": 0.748095
+      },
+      "crunch": {
+       "0.70": 0.17784,
+       "0.75": 0.261005,
+       "0.80": 0.376985
+      }
+     }
+    },
+    "power_fold2_only_row": {
+     "label": {
+      "clean": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      },
+      "crunch": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "0.70": 0.26539,
+       "0.75": 0.37447,
+       "0.80": 0.50798
+      },
+      "crunch": {
+       "0.70": 0.275205,
+       "0.75": 0.34424,
+       "0.80": 0.423395
+      }
+     },
+     "all": {
+      "clean": {
+       "0.70": 0.393275,
+       "0.75": 0.535085,
+       "0.80": 0.68677
+      },
+      "crunch": {
+       "0.70": 0.17784,
+       "0.75": 0.261005,
+       "0.80": 0.376985
+      }
+     }
+    },
+    "power_if_vocals_left_to_the_scope_page": {
+     "label": {
+      "clean": {
+       "0.70": 0.610985,
+       "0.75": 0.798365,
+       "0.80": 0.929145
+      },
+      "crunch": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "0.70": 0.754805,
+       "0.75": 0.912915,
+       "0.80": 0.9829
+      },
+      "crunch": {
+       "0.70": 0.288305,
+       "0.75": 0.377305,
+       "0.80": 0.48551
+      }
+     },
+     "all": {
+      "clean": {
+       "0.70": 0.79104,
+       "0.75": 0.933445,
+       "0.80": 0.988895
+      },
+      "crunch": {
+       "0.70": 0.304105,
+       "0.75": 0.431055,
+       "0.80": 0.58194
+      }
+     }
+    },
+    "power_if_released_bands_were_allowed": {
+     "label": {
+      "clean": {
+       "0.70": 0.45338,
+       "0.75": 0.621185,
+       "0.80": 0.783405
+      },
+      "crunch": {
+       "0.70": 0.0,
+       "0.75": 0.0,
+       "0.80": 0.0
+      }
+     },
+     "label+held13": {
+      "clean": {
+       "0.70": 0.645455,
+       "0.75": 0.830755,
+       "0.80": 0.94754
+      },
+      "crunch": {
+       "0.70": 0.26539,
+       "0.75": 0.37447,
+       "0.80": 0.50798
+      }
+     },
+     "all": {
+      "clean": {
+       "0.70": 0.70566,
+       "0.75": 0.880865,
+       "0.80": 0.97126
+      },
+      "crunch": {
+       "0.70": 0.42665,
+       "0.75": 0.58851,
+       "0.80": 0.755185
+      }
+     }
+    },
+    "power_notes": {
+     "label": {
+      "clean": null,
+      "crunch": "underpowered at 0"
+     },
+     "label+held13": {
+      "clean": null,
+      "crunch": "underpowered at 3"
+     },
+     "all": {
+      "clean": null,
+      "crunch": "underpowered at 6"
+     }
+    },
+    "reasons_first": {
+     "label": {
+      "on a sealed list": 35,
+      "no such window with the vocals silent": 9,
+      "no window with the DI active on both halves": 1,
+      "catalogue metal": 1
+     },
+     "held13": {
+      "not the same take": 4,
+      "released into training (never a test again: the user's rule of 2026-10-28)": 11,
+      "on a sealed list": 3,
+      "not a free multitrack source": 4,
+      "no such window with the vocals silent": 3,
+      "class not clean or crunch": 15,
+      "catalogue metal": 5
+     },
+     "set45": {
+      "class not clean or crunch": 26,
+      "catalogue metal": 8,
+      "no such window with the vocals silent": 1,
+      "released into training (never a test again: the user's rule of 2026-10-28)": 19,
+      "on a sealed list": 5,
+      "no backing tracks on disk": 2
+     }
+    },
+    "parts": {
+     "label": 59,
+     "held13": 54,
+     "set45": 66
+    },
+    "sealed_overlap_of_counted": 0,
+    "fold_record_check": {
+     "problems": [],
+     "pinned_nets_match": true,
+     "nets_real_sha256": {
+      "1": "4b879c3e120e34b8063a05adae39867d244a82c85b27445acde02146fb318f5d",
+      "3": "14e088b9e78cd9d31bda3c58c71bca47dc1bc619dff6a2825d385333c80967f7"
+     },
+     "re_eq": "none, as fold 0's: the folds' averages were not kept; the board's levelling step absorbs the balance"
+    },
+    "set45": "counted in its own tier, unspent: the user's yes first",
+    "runtime_s": 30.1,
+    "renders": 0,
+    "downloads": 0
    }
   }
  ],

@@ -150,3 +150,25 @@ def test_the_seal_row_holds_counts_and_hashes_only():
     assert "Made Up" not in text and "made-up" not in text
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(text, _private_words(), patterns=hexless) == []
+
+
+def test_the_census_seal_is_in_the_ledger_after_its_declaration_and_public_safe():
+    from tests.test_board_rebuild2 import _private_words
+
+    doc = json.loads((B.REPO / B.LEDGER_PATH).read_text())
+    e = next(t for t in doc["tests"] if t["test_id"] == B.LEDGER_ID)
+    if B.KEY_REALAMP_CENSUS not in e:
+        pytest.skip("the census is not sealed yet")
+    row = e[B.KEY_REALAMP_CENSUS]
+    ks = list(e)
+    assert ks.index(B.KEY_REALAMP_CENSUS) > ks.index(B.KEY_REALAMP)
+    assert B.SHA.match(row["sha256"]) and row["renders"] == 0 and row["downloads"] == 0
+    assert row["sealed_overlap_of_counted"] == 0 and row["fold_record_check"]["problems"] == []
+    assert row["fold_record_check"]["pinned_nets_match"] is True
+    assert row["fold_record_check"]["nets_real_sha256"] == {str(k): v for k, v in RB.NETS_REAL.items()}
+    c = row["counts"]
+    for cls in RA.CLASSES:                                   # cumulative scopes never shrink
+        assert c["label"][cls] <= c["label+held13"][cls] <= c["all"][cls]
+        assert row["counts_without_folds_1_3"]["all"][cls] <= c["all"][cls]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(row, ensure_ascii=False), _private_words(), patterns=hexless) == []

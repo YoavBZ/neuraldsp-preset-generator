@@ -1548,3 +1548,13 @@ left to the scope page is printed beside. Parts of sessions or bands released in
 (`cc_pool.refuse_test`: never a test again, the user's rule) are out; the count if they were allowed is printed
 beside. census.json stays private; `phase_board_realamp_census` holds its sha256
 and counts only.
+
+### The census, sealed (2026-12-05, `phase_board_realamp_census`)
+
+Zero renders, zero downloads, 30 s on 4 CPU workers. Usable real-amp parts after every rule and at most 2 a session
+(clean / crunch): the label table 12 / 0; with held-out sets 1 to 3, 18 / 3; with sets 4 and 5 (unspent), 20 / 6.
+Without folds 1 and 3: 8 / 3 and 10 / 6. The clean counts need folds 1 and 3 for 10 parts. Power at the clean count
+of 18 (tie 0.1): 0.59 at a share of 0.70, 0.77 at 0.75, 0.91 at 0.80; the crunch row is underpowered at 3. Beside:
+with the vocals left to the scope page, 29 / 4 and 31 / 8; with the bands released into training on 2026-10-28
+allowed, 22 / 7 and 26 / 11. The fit records show no C′ checkpoint chosen on its own held-out bands; the pinned nets
+match; the sealed-list overlap of the counted parts is zero.
