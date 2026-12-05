@@ -20557,6 +20557,34 @@
      "a crash inside one song's screen leaves that song's clips: move them aside by hand before the rerun (the write-once refusal is correct)",
      "the user update before the sitting carries the aggregate predicted rows only, never per-song predictions"
     ]
+   },
+   "phase_board_cardcheck_songs": {
+    "sha256": "c89f8053cb48678d01b9116c2097878cc16c6ec90dc64111f5ba2dcb4b651bff",
+    "sealed": "2026-12-05, before any card is staged; zero renders",
+    "counts": {
+     "heard": 41,
+     "eligible": 29,
+     "truth_model": {
+      "clean": 4,
+      "crunch": 6
+     },
+     "truth_rebuild": {
+      "clean": 16,
+      "crunch": 3
+     },
+     "page": 20,
+     "page_truth_rebuild": {
+      "clean": 7,
+      "crunch": 3
+     },
+     "cross_class_pairs": 3,
+     "residual_imbalance": {
+      "clean": -3,
+      "crunch": 3
+     }
+    },
+    "same_as_declared": true,
+    "commit": "c81073d6"
    }
   }
  ],
