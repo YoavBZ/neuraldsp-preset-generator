@@ -1,6 +1,9 @@
-# Tone knowledge — Morgan Amps Suite
+# Tone knowledge — Morgan Amps Suite X
 
-How to choose settings for this plugin. The **recipes** in `recipes.json` are the
+How to choose settings for this plugin (Morgan Amps Suite X since 0.7.131; what is
+below was learned on its original edition, whose amps, controls and stored values X
+keeps, apart from one cab stereo switch where the original has two: see
+`reference/cab-and-irs.md`). The **recipes** in `recipes.json` are the
 starting points; this file is how you decide which to reach for and how to adapt
 them. Parameter facts (kinds, units, ranges, selector members) live in
 `manifest.json`.
