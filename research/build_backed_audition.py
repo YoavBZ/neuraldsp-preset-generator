@@ -87,14 +87,15 @@ def _provenance(spec: dict, path: pathlib.Path):
     model = spec.get("amp_model")
     pack_id = spec.get("pack", "morgan")
     allowed = {"morgan": ("AC20", "PR12", "SW50R"),
-               "toneking": ("Rhythm Channel", "Lead Channel")}
+               "toneking": ("Rhythm Channel", "Lead Channel"),        # the original's records
+               "toneking_x": ("Rhythm", "Lead")}
     if model == "non-Morgan" and "pack" not in spec:
         pack_id = "unknown"  # Preserve older, explicitly unverified inputs.
     elif pack_id not in allowed or model not in allowed[pack_id]:
         raise ValueError("each alternative needs an amp_model valid for its pack")
     record = spec.get("render_record")
     if record is None:
-        if model == "AC20" or pack_id == "toneking":
+        if model == "AC20" or pack_id in ("toneking", "toneking_x"):
             raise ValueError(f"{model} requires a fresh-process record for this exact audio")
         return {"pack": pack_id, "amp_model": model, "process_policy": "unknown"}
     if pack_id == "unknown":

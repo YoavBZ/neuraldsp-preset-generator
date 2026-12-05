@@ -532,12 +532,13 @@ def test_toneking_channel_and_record_preset_are_read_without_morgan_assumptions(
     from match.renderer_preset import toneking_channel
     from tests.test_records import preset, record as binary_record
 
+    # The original's pack is retired (0.7.131): its files still name their channel, and
+    # listening refuses to render them, saying why.
     pack = load_pack("toneking")
-    assert _amp({"ampType": "Lead Channel"}, pack) == "Lead Channel"
-    assert _all_writable_settings({"/ampType": 1, "/leadAmpMidBite": .5}, pack, None) == {
-        "ampType": 1, "leadAmpMidBite": .5}
-    with pytest.raises(ValueError, match="omit ampType"):
-        _all_writable_settings({"leadAmpMidBite": .5}, pack, None)
+    with pytest.raises(ValueError, match="retired"):
+        _amp({"ampType": "Lead Channel"}, pack)
+    with pytest.raises(ValueError, match="toneking_x"):
+        _all_writable_settings({"/ampType": 1, "/leadAmpMidBite": .5}, pack, None)
 
     # Keep this fixture synthetic: the installed factory preset is not ours to
     # commit. A small pack still exercises the production record-state parser.
@@ -546,10 +547,47 @@ def test_toneking_channel_and_record_preset_are_read_without_morgan_assumptions(
                             binary_record("drive1Treble"),
                             binary_record("opaqueFutureControl", .5)))
     assert toneking_channel(path.read_bytes()) == "Lead Channel"
-    with pytest.raises(ValueError, match="only Morgan"):
+    with pytest.raises(ValueError, match="retired"):
         _settings_from_preset(path, pack, None)
     path.write_bytes(preset(binary_record("ampType", 0)))
     assert toneking_channel(path.read_bytes()) == "Rhythm Channel"
+
+
+def test_tone_king_x_renders_through_knob_edits_on_its_channel():
+    from packs.loader import load_pack
+    from scripts.render_listening_guitar import PACKS, _all_writable_settings, _amp
+
+    assert PACKS == ("morgan", "toneking_x")
+    pack = load_pack("toneking_x")
+    assert _amp({"ampParameters/ampChannel": "Lead"}, pack) == "Lead"
+    assert _amp({"ampParameters/ampChannel": False}, pack) == "Rhythm"
+    assert _all_writable_settings({"ampParameters/ampChannel": "Rhythm", "ampParameters/rhythmVolume": 40},
+                                  pack, None) == {"ampParameters/ampChannel": "Rhythm",
+                                                  "ampParameters/rhythmVolume": 40}
+    with pytest.raises(ValueError, match="omit ampParameters/ampChannel"):
+        _all_writable_settings({"ampParameters/rhythmVolume": 40}, pack, None)
+
+
+def test_a_morgan_x_preset_reads_the_same_controls_as_the_original_layout(tmp_path):
+    from packs.loader import load_pack
+    from scripts.render_listening_guitar import _settings_from_preset
+    from tests import morgan_x_fixture as F
+
+    pack = load_pack("morgan")
+    x, legacy = tmp_path / "x.xml", tmp_path / "legacy.xml"
+    x.write_bytes(F.x_bytes("true"))
+    legacy.write_bytes(F.legacy_bytes("true"))
+    got = _settings_from_preset(x, pack, None)       # the tags and IR flags are no controls
+    assert got == _settings_from_preset(legacy, pack, None)
+    assert got["cabParameters/leftCabStereo"] is True and "cabParameters/cabStereo" not in got
+
+
+def test_tone_king_x_objective_diagnostic_knows_its_channels(record):
+    record["render_provenance"] = {
+        "A": {"pack": "toneking_x", "amp_model": "Lead"},
+        "B": {"pack": "toneking_x", "amp_model": "Rhythm"},
+    }
+    assert score_record(record)["objective_scoring"]["amp_model_unknown"] == []
 
 
 def test_toneking_objective_diagnostic_knows_verified_channels(record):

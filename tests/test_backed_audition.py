@@ -276,6 +276,38 @@ def test_toneking_requires_exact_fresh_process_proof(tmp_path):
     assert rejected.returncode != 0 and "exact preset state" in rejected.stderr
 
 
+def test_tone_king_x_needs_a_fresh_process_record_of_its_knob_edits(tmp_path):
+    """Tone King X renders through knob edits (0.7.131): its record is the plain fresh-process proof."""
+    manifest_path, manifest = _fixture(tmp_path)
+    first = manifest["alternatives"]["first"]
+    first.update({"pack": "toneking_x", "amp_model": "Rhythm"})
+    manifest_path.write_text(json.dumps(manifest))
+    refused = _run(manifest_path, tmp_path / "unproven")
+    assert refused.returncode != 0 and "fresh-process record" in refused.stderr
+
+    first["amp_model"] = "Rhythm Channel"            # the original's channel names are not X's
+    manifest_path.write_text(json.dumps(manifest))
+    refused = _run(manifest_path, tmp_path / "wrong-name")
+    assert refused.returncode != 0 and "amp_model valid for its pack" in refused.stderr
+
+    first["amp_model"] = "Rhythm"
+    proof = {"schema": "listening-fresh-render-v1", "pack": "toneking_x", "amp_model": "Rhythm",
+             "process_policy": "fresh", "state_source": "plugin_base_with_edits",
+             "renderer": {"renderer_build": "audio-unit-renderer-test",
+                          "quality_mode": "standard;process=fresh"},
+             "audio": {"path": first["path"], "sha256": first["sha256"]}}
+    proof_path = tmp_path / "fresh-render.json"
+    proof_path.write_text(json.dumps(proof))
+    first["render_record"] = str(proof_path)
+    manifest_path.write_text(json.dumps(manifest))
+    out = tmp_path / "audition"
+    built = _run(manifest_path, out)
+    assert built.returncode == 0, built.stderr
+    key = json.loads((out / "private-key.json").read_text())
+    label = next(label for label, role in key["blind_key"].items() if role == "first")
+    assert key["objective_record"]["render_provenance"][label]["pack"] == "toneking_x"
+
+
 def test_rejects_loudness_confounded_pair_and_never_overwrites(tmp_path):
     manifest_path, manifest = _fixture(tmp_path)
     manifest["mix"]["max_ab_lufs_delta"] = 0.0
