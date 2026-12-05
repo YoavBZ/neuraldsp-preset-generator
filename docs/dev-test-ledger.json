@@ -23810,6 +23810,19 @@
      "stop": "board-dyn-stop-1",
      "outcome": "board-dyn-outcome-1"
     }
+   },
+   "phase_board_dyn_premise": {
+    "sealed": "2026-12-06, before any P1 render; zero renders so far (rows, plan)",
+    "sha256": "0b1ed3d40c898a55267493a94cb1e524274f2c3c136e17f885c6fffcdc79a8d2",
+    "rows_sha256": "b2d47347aee1e947b79345a45e5ab80981768958cdf530453197ed9f9bcc26bc",
+    "commit": "83b6c4042a9ff36acdea4dec75d6944aa9d912b2",
+    "songs": 13,
+    "dropped": 1,
+    "drop_reason": "the level carrier fails the carrier rule's activity check (half B 0.795)",
+    "right_amp": 5,
+    "placement_exempt": 2,
+    "first": 2,
+    "oracle_note": "both rows read the true DI: drift-signal diagnostics that gate the training, never results"
    }
   }
  ],
