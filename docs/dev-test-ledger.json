@@ -22041,6 +22041,21 @@
     "replay_equal": true,
     "renders": 0,
     "sealed": "2026-12-05; zero renders (CPU, 17 s); every Song replayed by place_mix sha256 for sha256; exposure -3.00 dB on every song"
+   },
+   "phase_board_realamp_render_path": {
+    "path": {
+     "bundle": "Morgan Amps Suite X.component",
+     "version": "1.0.0",
+     "server_sha256": "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"
+    },
+    "from": "phase_board_x_parity, phase_board_x_carry (the orchestrator, 2026-12-05)",
+    "probe": {
+     "renders": 1,
+     "reported": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+     "match": true,
+     "how": "cc_build.new_renderer under PathGate: the path at open and after one render equal this record"
+    },
+    "sealed": "2026-12-05; brda-1 model, search and render run on this path only"
    }
   }
  ],
