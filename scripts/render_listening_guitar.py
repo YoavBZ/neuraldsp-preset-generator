@@ -159,8 +159,10 @@ def main():
     input_group.add_argument("--preset", type=pathlib.Path,
                              help="a preset of the pack: every writable control is applied")
     parser.add_argument("--settings-key", help="dot-separated object path within settings JSON, e.g. settings.ac20")
-    parser.add_argument("--preroll-s", type=float, default=0.0,
-                        help="render this much silence before the DI, then crop it from the output")
+    parser.add_argument("--preroll-s", type=float, default=1.5,
+                        help="render this much silence before the DI, then crop it from the output "
+                             "(default 1.5, the listening page's: on the X editions it keeps the warm-up's "
+                             "tail and Tone King X's silent opening out of the audio)")
     parser.add_argument("--out", required=True, type=pathlib.Path,
                         help="new private WAV under runs/")
     args = parser.parse_args()

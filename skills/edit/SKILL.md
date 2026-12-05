@@ -29,6 +29,9 @@ near its limit. Note which amp or channel is live — Morgan reports
 `selectedAmp`; Tone King X reports its channel switch — and touch the controls
 that belong to it.
 
+Name the new preset in what X accepts: 4–35 letters, digits, spaces and
+`#%()~'-^_$!{}@&` (the writer fixes any other name and says so; [installing](../../reference/installing.md)).
+
 If `show.py` reports `retired`, the preset was saved by the original Tone King,
 which these tools no longer write. Don't edit it: ask the user to open it in Tone
 King Imperial MKII X, save it there, and give you that file.

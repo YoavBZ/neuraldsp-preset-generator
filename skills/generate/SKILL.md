@@ -447,7 +447,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/apply_spec.py" \
 
 ## 6. Install and report
 
-Write the preset into the user's preset folder and tell them how to load it —
+Write the preset into the user's preset folder (X takes names of 4–35 letters, digits, spaces and `#%()~'-^_$!{}@&`; the writer fixes any other and says so) and tell them how to load it —
 see [installing.md](../../reference/installing.md).
 
 **When the part is not clean, or its class is a guess, install a second starting

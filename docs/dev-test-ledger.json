@@ -12281,5 +12281,11 @@
    "tk-chorus": 5,
    "tk-arms_rerun": 32
   }
+ },
+ "phase_masx_product_checks_outcome_note_1": {
+  "noted": "2026-12-05, after Phase 3 (appended; the outcome record is unchanged)",
+  "phase_3": "run from ef26eca6, 89 renders: the crunch start on X's Hair Metal (dry/sw50r + start/crunch-sw50r) wrote an X-layout file; the listening page rendered one Morgan X and one Tone King X preset with sound (peaks 0.93 / 0.56), no leading zeros and a silent lead-in (-147 / -137 dB against steady) behind the 1.5 s pre-roll; the Morgan match smoke (--budget 40, 85 renders, paired_di on a shipped riff) inverted through the shipped measured basis (plugin 1.0.0) with no refusal, its objective 1.067 -> 0.524 (the optimiser did not run: fixed costs took 80 renders)",
+  "open_in_x": "checked by the orchestrator in the apps: all three presets load (Morgan X: the crunch start and the shipped sample with both cab stereo switches on; Tone King X: Vintage Trem dry). X loads the legacy-layout file with cab stereo ON, and re-saved from X it stores cabStereo=true. So amendment 6's refusal does not apply: the writer keeps a reworded warning (X loads legacy files with cab stereo as written) and canonical_items keeps reading legacy files as written",
+  "name_rule": "new finding: the X editions refuse a preset name shorter than 4 or longer than 35 characters, or with a character outside letters, digits, spaces and # % ( ) ~ ' - ^ _ $ ! { } @ & ('Invalid Preset Name(s)' at start-up; the preset is not used; four of the user's existing presets trip it). Both X manifests declare it (preset_name_rule); apply_spec and model_preset write the nearest accepted name, and rename a file written into a preset folder, and say so (packs/preset_names.py)"
  }
 }

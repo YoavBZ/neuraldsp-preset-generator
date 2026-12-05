@@ -6,8 +6,7 @@ Morgan Amps Suite X and Tone King Imperial MKII X; Tone King moves too; the publ
 X refuses until it is measured. Ledger: `phase_masx_product_checks` (docs/dev-test-ledger.json).
 
 **Status (2026-12-05):** Phases 0 to 2 done (Phase 2 audited, CONFIRMED WITH CORRECTIONS; results below and in
-`phase_masx_product_checks_outcome`), U9 applied; Phase 3 (the user opens three presets, the match smoke) and Stop 2
-next.
+`phase_masx_product_checks_outcome`), U9 applied; Phase 3 done (below); Stop 2 next.
 
 ## Gate
 
@@ -117,6 +116,21 @@ Corrections from the audit: amendment 1's reason was two start effects of simila
 original's cold start, about 21 ms of zeros and full level by 60–100 ms; and X's warm-up tail), not the original's
 alone; and warmed X renders do not start clean: they carry the warm-up's tail (removed by the page's pre-roll; kept,
 alike for every candidate, in match and search renders).
+
+## Phase 3 results (2026-12-05; 89 renders, from ef26eca6)
+
+- The crunch start on X's Hair Metal (`dry/sw50r` + `start/crunch-sw50r`) wrote an X-layout file.
+- The listening page rendered a Morgan X and a Tone King X preset with sound, no leading zeros and a silent lead-in
+  (−147 / −137 dB) behind the 1.5 s pre-roll.
+- The Morgan match smoke (`--budget 40`, 85 renders) inverted through the shipped measured basis with no refusal.
+- **Opened in the apps (the orchestrator):** all three presets load. X loads the legacy-layout preset with cab stereo
+  **on**, and re-saved from X it stores `cabStereo="true"`, so amendment 6's refusal does not apply; the writer keeps
+  a reworded warning, and `canonical_items` reads legacy files as written.
+- **New: the X editions' name rule.** A preset name must be 4 to 35 characters of letters, digits, spaces and
+  `# % ( ) ~ ' - ^ _ $ ! { } @ &`; any other gets an "Invalid Preset Name(s)" dialog at start-up and the preset is not
+  used (four of the user's existing presets trip it). Both X manifests declare it (`preset_name_rule`), and the
+  writers store the nearest accepted name and rename a file going into a preset folder, and say so
+  (`packs/preset_names.py`). Ledger: `phase_masx_product_checks_outcome_note_1`.
 - Time effects: no shipped calibration or skill rule depends on delay, reverb or doubler sound.
 
 ## The v2 re-check's amendments (binding)

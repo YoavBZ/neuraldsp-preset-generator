@@ -64,6 +64,15 @@ The file name is what shows up in the plugin's preset browser, so name it the
 way the user would look for it. The preset's internal `name` field (set from
 the spec) and the file name should match.
 
+**Names the X editions accept.** Morgan Amps Suite X and Tone King Imperial MKII X
+take a preset name of 4 to 35 characters: letters, digits, spaces and
+`# % ( ) ~ ' - ^ _ $ ! { } @ &`. Any other name raises an "Invalid Preset Name(s)"
+dialog when the plugin starts, and the preset is not used (checked 2026-12-05). The
+writers keep to it: `apply_spec.py` and `model_preset.py` store the nearest accepted
+name (accents dropped, other characters made `-`, cut to 35, padded with `_` to 4)
+and, for a file going into a preset folder, write it under that name too, and say
+so. Pick a name that already fits, and tell the user the one written.
+
 ## Confirm before overwriting
 
 `apply_spec.py` refuses to overwrite an existing `--out` without `--force`.

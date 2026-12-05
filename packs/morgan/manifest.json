@@ -38,6 +38,12 @@
       }
     ]
   },
+  "preset_name_rule": {
+    "note": "The names this plugin accepts, for a preset's stored name and for its file name in the preset browser: 4 to 35 characters of letters, digits, spaces and these specials. Others raise an \"Invalid Preset Name(s)\" dialog at start-up and the plugin does not use the preset (checked in the app, 2026-12-05). The writers sanitize to it (packs/preset_names.py).",
+    "min": 4,
+    "max": 35,
+    "specials": "#%()~'-^_$!{}@&"
+  },
   "calibration": {
     "note": "change_warmup_s: a render whose state differs from the last one in its process (or the first in a new process) first renders and discards this many seconds of its own input (match/renderer_au.py). A reused Morgan Amps Suite X instance carries the previous setting audibly for about 1.5 s after a change (-16.5 dB in the first 0.5 s, -41 dB in the next, -71 dB in the next; the ML session, 2026-12-05, docs/measuring-against-the-plugin.md); the original settled within 0.5 s. Learn's value (learn/morgan_edition.py X_CHANGE_WARMUP_S).",
     "change_warmup_s": 1.0

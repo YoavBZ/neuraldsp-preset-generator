@@ -89,8 +89,9 @@ DISK_GUARD_GB = 15.0
 # The declared bounds.
 STOP_REL_DB = -40.0          # morgan-parity: worse (higher) than this on any baseline stops the run
 # morgan-parity compares from here on (phase_masx_product_checks_amendment_1, the orchestrator's technical call after
-# the first attempt stopped): the original, unwarmed in a fresh process, starts from silence and reaches full level
-# within about 0.2 s, where X, warmed, plays from the first sample. ML's anchor trimmed the same 0.25 s.
+# the first attempt stopped; its reason as corrected in phase_masx_product_checks_outcome.correction_to_amendment_1):
+# two start effects of similar size sit in the first 0.25 s, the original's cold start (about 21 ms of exact zeros,
+# full level by 60-100 ms) and X's warm-up tail. ML's anchor trimmed the same 0.25 s.
 PARITY_START_S = 0.25
 CARRY_REL_DB = -40.0         # warmup-tail and tk-arms: the first 0.5 s against the reference
 CARRY_WINDOW_S = 0.5

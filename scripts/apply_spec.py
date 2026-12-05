@@ -286,6 +286,7 @@ def run(args) -> None:
                 f"layout, whose one {held} follows {first} ({now})."
             )
     warnings.extend(legacy_stereo_warnings(preset, pack, present))
+    out = enforce_preset_name(preset, pack, out, changes, warnings, args.force)
 
     # --- report ---------------------------------------------------------
     for w in warnings:
@@ -308,13 +309,48 @@ def run(args) -> None:
     print(f"\nWrote {out}")
 
 
+def enforce_preset_name(preset, pack, out, changes, warnings, force=False):
+    """Keep the stored name, and the file name in a plugin's preset folder, inside what the plugin accepts.
+
+    The X editions refuse names outside their rule (`preset_name_rule`, packs/preset_names.py) with a dialog at
+    start-up and never use the preset, so the nearest accepted name is written instead, and said. A file name is
+    only changed inside a plugin's preset folder, where the browser shows it.
+    -> the path to write."""
+    from packs import preset_names
+
+    rule = pack.preset_name_rule
+    if not rule:
+        return out
+    name_key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
+    if name_key is not None:
+        current = preset.by_path[("", name_key)].value
+        fixed, why = preset_names.sanitize(current, rule)
+        if why:
+            set_parameter(preset, "", name_key, fixed)
+            changes[:] = [c for c in changes if c[0] != "name"]
+            changes.append(("name", repr(current), fixed))
+            warnings.append(f"the name {current!r} becomes {fixed!r}: {pack.display_name} refuses "
+                            f"a preset name {'; '.join(why)} (4 to 35 characters of letters, digits, "
+                            f"spaces and {rule['specials']}).")
+    stem_fixed, why = preset_names.sanitize(out.stem, rule)
+    if not why or not preset_names.in_preset_folder(out):
+        return out
+    renamed = out.with_name(stem_fixed + out.suffix)
+    if renamed.exists() and not force:
+        die(f"--out becomes {renamed} ({pack.display_name} refuses the file name {out.name!r}: "
+            f"{'; '.join(why)}), which already exists.\n  Pass --force, or choose another name.")
+    warnings.append(f"writing {renamed.name!r} instead of {out.name!r}: {pack.display_name} refuses a preset "
+                    f"file name {'; '.join(why)}.")
+    return renamed
+
+
 def legacy_stereo_warnings(preset, pack, present) -> list:
     """A cab stereo switch on, in a template that has the original edition's layout.
 
-    The X edition loads such a file as a legacy preset, but whether it keeps the
-    per-side switches on is not yet checked (docs/masx-only-plan.md, Phase 3).
-    Every shipped sample has them off; a factory preset of the X edition is a
-    template in X's own layout, which carries the switch for certain."""
+    The X edition loads such a file as a legacy preset and keeps the switch as written
+    (docs/masx-only-plan.md, Phase 3: both on loaded on and re-saved as cabStereo
+    true). Said anyway, so the file's layout is never a surprise; every shipped sample
+    has them off, and a factory preset of the X edition carries X's own layout."""
     if not layout.merged(pack) or layout.is_x_file(pack, present):
         return []
     on = sorted(m for members in layout.merged(pack).values() for m in members
@@ -322,10 +358,11 @@ def legacy_stereo_warnings(preset, pack, present) -> list:
                 and param.value == "true")
     if not on:
         return []
-    return [f"{', '.join(on)} on, in a template with the original edition's layout: "
-            f"whether {pack.display_name} keeps it on when it loads this file is not "
-            f"checked yet. To be sure of it, start from one of the X edition's own "
-            f"presets instead."]
+    return [f"{', '.join(on)} on, in a template with the original edition's layout. "
+            f"{pack.display_name} loads such a file with its cab stereo switch as written "
+            f"(checked 2026-12-05: both switches on loaded as cabStereo on, and re-saved as "
+            f"cabStereo=\"true\"); a template from the X edition's own presets keeps X's "
+            f"layout."]
 
 
 def _refuse_other_amps(entries, pack, live, refs, spec) -> None:

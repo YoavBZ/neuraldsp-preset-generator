@@ -151,6 +151,22 @@ def template_for(amp: str, cls: str) -> pathlib.Path:
     return p
 
 
+def installed_path(out: pathlib.Path) -> pathlib.Path:
+    """`out`, with its file name made one Morgan X accepts when it goes into a plugin's preset folder (the browser
+    shows the file name; packs/preset_names.py), and said."""
+    from packs import preset_names
+    from packs.loader import load_pack
+
+    rule = load_pack("morgan").preset_name_rule
+    fixed, why = preset_names.sanitize(out.stem, rule) if rule else (out.stem, [])
+    if not why or not preset_names.in_preset_folder(out):
+        return out
+    renamed = out.with_name(fixed + out.suffix)
+    print(f"warning: writing {renamed.name!r} instead of {out.name!r}: Morgan Amps Suite X refuses a preset file "
+          f"name {'; '.join(why)}.", file=sys.stderr)
+    return renamed
+
+
 def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
     """The picked settings (stored values) onto the amp's factory start. -> [(path, before, after)] changed.
 
@@ -190,6 +206,16 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
         key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
         if key:
             set_parameter(preset, "", key, str(name))
+    key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
+    if key and pack.preset_name_rule:          # Morgan X refuses some names (packs/preset_names.py)
+        from packs import preset_names
+
+        current = preset.by_path[("", key)].value
+        fixed, why = preset_names.sanitize(current, pack.preset_name_rule)
+        if why:
+            set_parameter(preset, "", key, fixed)
+            print(f"warning: the name {current!r} becomes {fixed!r}: {pack.display_name} refuses a preset name "
+                  f"{'; '.join(why)}.", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_file(str(out), preset.tokens)
     return changes
@@ -252,7 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run(args) -> None:
     args.work = args.work.expanduser().resolve()      # the stages run from the plugin root, not the caller's folder
-    out = args.out.expanduser().resolve()
+    out = installed_path(args.out.expanduser().resolve())
     if args.song:
         args.song = pathlib.Path(args.song).expanduser().resolve()
     if out.exists() and not args.force:

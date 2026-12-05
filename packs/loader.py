@@ -165,6 +165,9 @@ class Pack:
     # Set on a pack kept only as the record of a plugin the product no longer renders
     # (the original Tone King): {"note", "successor"}. Its files still read; nothing renders it.
     retired: Dict[str, Any] = field(default_factory=dict)
+    # The preset names the plugin accepts ({"min", "max", "specials"}), where it is known
+    # (the X editions); the writers sanitize to it through `packs.preset_names`.
+    preset_name_rule: Dict[str, Any] = field(default_factory=dict)
 
     def get(self, module: str, key: str) -> Optional[ParamSpec]:
         return self.parameters.get(f"{module}/{key}")
@@ -457,7 +460,19 @@ def load_pack(pack_id: str = "morgan") -> Pack:
         custom_ir=list(raw.get("custom_ir", {}).get("slots", [])),
         x_layout=_x_layout(raw.get("x_layout"), params, pack_id),
         retired=_retired(raw.get("retired"), pack_id),
+        preset_name_rule=_preset_name_rule(raw.get("preset_name_rule"), pack_id),
     )
+
+
+def _preset_name_rule(entry, pack_id: str) -> Dict[str, Any]:
+    if entry is None:
+        return {}
+    from packs.preset_names import validate
+
+    issues = validate(entry)
+    if issues:
+        raise PackError(f"packs/{pack_id}/manifest.json: " + "; ".join(issues))
+    return {k: v for k, v in entry.items() if k != "note"}
 
 
 def _x_layout(entry, params, pack_id: str) -> Dict[str, Any]:
