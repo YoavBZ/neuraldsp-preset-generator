@@ -22370,6 +22370,38 @@
     },
     "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
     "sealed": "2026-12-06; 5,003 search renders on X (the first two alone, then 3 shards); no refusal, no stop; before any card render"
+   },
+   "phase_board_read_brda-1": {
+    "sha256": "c26169179e544d54aa888a40ee4b803f8ccb7e9d23e5775935833473eca4029e",
+    "build": "d5cc686d3b7c",
+    "cards": 21,
+    "first_hearings": 19,
+    "repeats": 2,
+    "names": [
+     "brd-model",
+     "brd-rebuild"
+    ],
+    "rows_run": {
+     "clean": true,
+     "crunch": false
+    },
+    "fallbacks": 0,
+    "balance": {
+     "clean/2 letters": {
+      "brd-model": {
+       "A": 9,
+       "B": 10
+      },
+      "brd-rebuild": {
+       "B": 9,
+       "A": 10
+      }
+     }
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "plan_sha256": "ab82fe0c3dc67a08deee7abf294e17ec70ad50ae4c747edabfdbb20dee7a9128",
+    "cards_renders": 76,
+    "sealed": "2026-12-06; before publishing; clean row only (crunch BRDA-none); no hold"
    }
   }
  ],
