@@ -284,18 +284,19 @@ def within(value, ref, tol):
     return S.within(value, ref, tol)
 
 
-def step1(amp, start, evaluate, start_ref, budget, tol):
-    """Step 1: the pinned `scratch_search.step1_search` when the tolerance is START_TOL; else the same search with the
-    start check at `tol` (a copy, tested equal to the pinned one at START_TOL). -> (evals, names, dims, "pinned" |
-    "copy")."""
+def step1(amp, start, evaluate, start_ref, budget, tol, space=None):
+    """Step 1: the pinned `scratch_search.step1_search` when the tolerance is START_TOL and no space is given; else the
+    same search with the start check at `tol` over `space(amp, start)` (default `full_controls.c1a_space`, the pinned
+    one's): a copy, tested equal to the pinned one at START_TOL. A restricted space (brd-split's variants,
+    `learn/board_split.py`) always runs the copy, and the record says so. -> (evals, names, dims, "pinned" | "copy")."""
     from learn import scratch_search as SS
 
-    if tol == SS.START_TOL:
+    if tol == SS.START_TOL and space is None:
         return (*SS.step1_search(amp, start, evaluate, start_ref, budget=budget), "pinned")
     from learn import full_controls as F
     from learn import knob_ceiling as K
 
-    dims = F.c1a_space(amp, start)
+    dims = (space or F.c1a_space)(amp, start)
     names = [d.name for d in dims]
     evals = []
 
@@ -313,14 +314,19 @@ def step1(amp, start, evaluate, start_ref, budget, tol):
     return evals, names, dims, "copy"
 
 
-def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, budget=None, step1_only=False):
+def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, budget=None, step1_only=False,
+          space=None, step1_answer=False):
     """One song's search: `scratch_search.run_part`'s staging copied with the evaluator injected. p: {"pkey", "amp",
     "select"}; x32: the render input (the joined carriers); judge(y, xs) -> (value, peak dBFS, sha256); start: the
     chosen start ({(module, key): v}); start_ref: the start reference; tol: the start tolerance for step 1's start check
     and step 2's first evaluation (amendment 4). Step 1 (C2's, `step1`), step 2 (C1b's rooms then mics and EQ, a fresh
     process primed with step 1's best, its first evaluation within `tol` of step 1's best value, canonical then raw on a
-    miss), the final rendered fresh, C2's fallbacks (F70's peak guard). -> the song's record (run_part's fields)."""
-    from learn import audibility_measure as AM
+    miss), the final rendered fresh, C2's fallbacks (F70's peak guard). -> the song's record (run_part's fields).
+
+    `space` (None: C1a's, the pinned search): step 1's space, `space(amp, start)` -> dims, recorded by its `name` (the
+    copy path runs: `step1`). `step1_only`: stop after step 1 with no answer (the search checks'); with `step1_answer`
+    too, step 2 is skipped and step 1's best is the answer, rendered fresh with C2's fallbacks (brd-split's V1',
+    whose step 2 has nothing to search: `learn/board_split.py`). With neither set the record is unchanged."""
     from learn import full_controls as F
     from learn import full_controls_c1b as C
     from learn import knob_ceiling as K
@@ -339,6 +345,8 @@ def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, 
 
     base = {"plan": PLAN_DOC, "part": p["pkey"], "amp": amp, "select": sel, "budget": budget,
             "start_settings": LO.sdict(start), "tolerance": tol}
+    if space is not None:
+        base["space"] = getattr(space, "name", None) or repr(space)
     t0 = time.time()
     # --- step 1 ---
     rr = new_renderer()
@@ -351,7 +359,7 @@ def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, 
             xs = sx1(x)
             return judge(rr.render(x32, sel, xs), xs)
         try:
-            evals, names, dims1, how = step1(amp, start, ev1, start_ref, budget, tol)
+            evals, names, dims1, how = step1(amp, start, ev1, start_ref, budget, tol, space=space)
         except SS.StartRefused as e:
             return {**base, "refused": {"start": e.args[0]}, "renders": renders[0], "seconds": time.time() - t0}
     finally:
@@ -367,8 +375,13 @@ def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, 
           "checkpoints": {str(c): {"index": i, "value": evals[i]["value"], "settings": LO.sdict(sx1(evals[i]["x"]))}
                           for c, i in cps.items() if i is not None}}
     base["step1_search"] = how
-    if step1_only:
+    if step1_only and not step1_answer:
         return {**base, "step1": s1, "step1_only": True, "renders": renders[0], "seconds": time.time() - t0}
+    if step1_only:                                   # step 1's best is the answer: no step 2 (brd-split's V1')
+        base["step1_only"] = True
+        kind, miss2, s2rec, final, form = STEP1_ONLY_KIND, None, None, bx, "step1"
+        return _final(p, x32, judge, new_renderer, start, base, s1, dims1, bound, bx, kind, miss2, s2rec,
+                      final, form, renders, t0, log)
     # --- step 2: C1b's stages A and B ---
     label1 = LO.sdict(bx)
     wet = C.dry_start_problems(LO.tdict(label1), amp)
@@ -425,6 +438,30 @@ def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, 
     else:
         kind = "refused"
         final, form = bx, "step1"
+    return _final(p, x32, judge, new_renderer, start, base, s1, dims1, bound, bx, kind, miss2, s2rec, final,
+                  form, renders, t0, log)
+
+
+STEP1_ONLY_KIND = "step1_only"                     # step2.start_kind when step 1's best is the answer (step1_answer)
+
+
+def _final(p, x32, judge, new_renderer, start, base, s1, dims1, bound, bx, kind, miss2, s2rec, final, form,
+           renders, t0, log):
+    """`stage`'s end: the final rendered fresh, C2's fallbacks (F70's peak guard), the record."""
+    from learn import audibility_measure as AM
+    from learn import local_objective as LO
+    from learn import scratch_search as SS
+
+    amp = p["amp"]
+    sel = p["select"]
+
+    def sx1(x):
+        return LO.tdict(LO.sdict(x))
+
+    def sorted_x(x):
+        from learn import full_controls_c1b as C
+
+        return LO.tdict(LO.sdict(C.plugin(x, amp)))
     # --- the final, fresh; C2's fallbacks ---
     xs_final = sorted_x(final) if form == "plugin" else sx1(final)
     renders[0] += 2
@@ -440,7 +477,7 @@ def stage(p, x32, judge, new_renderer, lists, start, start_ref, tol, log=print, 
             fallback, answer, specs = "step1", LO.sdict(sx1(bx)), [SS.dim_spec(d) for d in dims1]
         else:
             fallback, answer, specs = "start", LO.sdict(sx1(start)), []
-    log(f"{p['pkey'][-60:]}: step 1 {len(evals)} + step 2 {len((s2rec or {}).get('trace') or [])} ({kind}"
+    log(f"{p['pkey'][-60:]}: step 1 {s1['evaluations']} + step 2 {len((s2rec or {}).get('trace') or [])} ({kind}"
         f"{', fallback ' + fallback if fallback else ''}); {renders[0]} renders, {time.time() - t0:.0f} s")
     return {**base, "step1": s1, "step2": {"start_kind": kind, "first_start_miss": miss2,
                                             "trace": (s2rec or {}).get("trace"),

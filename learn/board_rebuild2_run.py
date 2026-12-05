@@ -42,6 +42,7 @@ from learn import board_rebuild as RB  # noqa: E402
 from learn import board_rebuild2 as R2  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 from learn import board_search_run as BSR  # noqa: E402
+from learn import board_split as SPL  # noqa: E402  (stdlib at import)
 
 ABOUT_REBUILD = R.ABOUT + "; page 2 (brdr-2): the screen songs, under the screen root"
 ABOUT_MODEL = ("brd-model on the screen songs: the product's model path at 0.7.130 (product_path render then pick, the "
@@ -418,7 +419,7 @@ def do_plan(ctx):
     if why:
         raise SystemExit(why)
     ctx.code_check()
-    for name in RB.REBUILD_PAIR:
+    for name in _pg(ctx).PAIR:
         if B.entry_dir(name, ctx.sroot).exists():
             raise SystemExit(f"{name} exists under the screen root: an entry is never overwritten")
     draw = screen_draw(ctx)
@@ -580,7 +581,7 @@ def search_song(ctx, t, plan, out):
     judge = BSR.j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF)
     sref, used, lag = start_reference(ctx, t, plan, part, x32, judge, start, stem)
     rec = BSR.stage(part, x32, judge, ctx.renderer(), ctx.lists(), start, sref, SS.START_TOL, log=ctx.log,
-                    budget=SS.BUDGET)
+                    **{"budget": SS.BUDGET, **_pg(ctx).search_kw(ctx)})
     rec = {**base, **rec, "start_form": form, "start_form_changes": bad, "start_renders": used, "lag_estimate": lag,
            "lag_flagged": RB.lag_flag(lag)}
     save_once(out, rec)
@@ -679,6 +680,9 @@ def do_answers(ctx):
             rdocs[t] = B.preset_doc(mdocs[t]["select"], mdocs[t]["settings"])
         else:
             rdocs[t] = B.preset_doc(rec["answer"]["select"], rec["answer"]["settings"])
+            bad = _pg(ctx).answer_problems(ctx, rec, mdocs[t]["amp"])
+            if bad:
+                raise SystemExit(f"{t}: the answer moved a held key {bad[:4]}: stop, for the orchestrator")
         for d in (rdocs[t], mdocs[t]):
             on = B.time_effects_on(d["settings"])
             if on:
@@ -689,14 +693,16 @@ def do_answers(ctx):
             "final": ((rec or {}).get("final_fresh") or {}).get("value"),
             "lag_estimate": (rec or {}).get("lag_estimate"), "lag_flagged": (rec or {}).get("lag_flagged"),
             "moved": R.moved(rdocs[t]["settings"], mdocs[t]["settings"])}
+        if _pg(ctx).TALLY:                        # amendment 11: the move tally, beside
+            report[t]["tally"] = SPL.tally(rdocs[t]["settings"], mdocs[t]["settings"], mdocs[t]["amp"])
     stop = _pg(ctx).entry_stop(fallbacks, _pg(ctx).fallbacks(ctx))
     if stop:
         write_stop(ctx, stop["reason"], stop["numbers"], "answers")
     em, _ = B.write_entry(B.MODEL, mdocs, _pg(ctx).ABOUT_MODEL, _pg(ctx).model_commit(ctx), "built", True, board2,
                           ctx.sroot)
     msha = B.file_sha(B.entry_json(B.MODEL, ctx.sroot))
-    er, _ = B.write_entry(RB.REBUILD, rdocs, _pg(ctx).ABOUT_REBUILD, plan["commit"], "built", True, board2, ctx.sroot,
-                          rebuilds_di=RB.RECIPE)
+    er, _ = B.write_entry(_pg(ctx).ENTRY, rdocs, _pg(ctx).ABOUT_REBUILD, plan["commit"], "built", True, board2,
+                          ctx.sroot, rebuilds_di=_pg(ctx).RECIPE)
     full = {**er, "fallbacks": {t: fallbacks[t] for t in sorted(fallbacks)},
             "flagged": {t: plan["songs"][t]["why"] for t in draw if plan["songs"][t]["flag"]},
             "folds": {t: plan["songs"][t]["fold"] for t in draw},
@@ -704,14 +710,18 @@ def do_answers(ctx):
     why = B.entry_refusal(full, board2)
     if why:
         raise SystemExit(f"the entry with its beside fields: {why}")
-    B.entry_json(RB.REBUILD, ctx.sroot).write_text(json.dumps(full, indent=1) + "\n")
-    rsha = B.file_sha(B.entry_json(RB.REBUILD, ctx.sroot))
+    B.entry_json(_pg(ctx).ENTRY, ctx.sroot).write_text(json.dumps(full, indent=1) + "\n")
+    rsha = B.file_sha(B.entry_json(_pg(ctx).ENTRY, ctx.sroot))
     rep = {"schema": _pg(ctx).SCHEMAS["run"], "plan_sha256": plan_sha, "songs": report,
            "renders": sum(r["renders"] for r in report.values()), "fallbacks": sorted(fallbacks),
            "searched": len(draw) - len(fallbacks),
-           "rebuild": {"presets_sha256": full["presets_sha256"], "sha256": rsha},
+           _pg(ctx).ENTRY_FIELD: {"presets_sha256": full["presets_sha256"], "sha256": rsha},
            "model": {"presets_sha256": em["presets_sha256"], "sha256": msha},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if _pg(ctx).TALLY:
+        from learn import board_realamp as RA
+
+        rep["tally"] = RA.tally_rows({t: r["tally"] for t, r in report.items() if t not in fallbacks})
     save_once(answers_path(ctx.data, _pg(ctx)), rep)
     return rep
 
@@ -719,11 +729,12 @@ def do_answers(ctx):
 def entries_seal_refusal(led, sroot, pg=None):
     """(Pure apart from reading the two entry.json files.) Why the screen entries may not be rendered or read, or
     None: phase_board_rebuild_page2_entry holds both entries' presets_sha256 and entry.json sha256."""
-    key = (pg or PAGE2).KEY_ENTRY
+    pg = pg or PAGE2
+    key = pg.KEY_ENTRY
     rec = (led or {}).get(key)
     if not isinstance(rec, dict):
         return f"{B.BOARD_REF} has no {key}: seal the page's entries first"
-    for name, field in ((RB.REBUILD, "rebuild"), (B.MODEL, "model")):
+    for name, field in ((pg.ENTRY, pg.ENTRY_FIELD), (B.MODEL, "model")):
         p = B.entry_json(name, sroot)
         if not p.exists():
             return f"{name}: no entry.json under the screen root"
@@ -744,11 +755,11 @@ def do_render(ctx, shard=(0, 1)):
     if why:
         raise SystemExit(why)
     draw = screen_draw(ctx)
-    docs = {name: B.load_entry(name, ctx.sroot)[2] for name in RB.REBUILD_PAIR}
+    docs = {name: B.load_entry(name, ctx.sroot)[2] for name in _pg(ctx).PAIR}
     ctx.machine_check()
     total, t0 = 0, time.time()
     for t in R.mine(list(draw), shard):
-        for name in RB.REBUILD_PAIR:
+        for name in _pg(ctx).PAIR:
             if B.clip_paths(name, t, ctx.sroot)[2].exists():
                 continue
             ctx.disk_guard()
@@ -766,7 +777,7 @@ def do_score(ctx):
         raise SystemExit(why)
     board2 = screen_board(screen_draw(ctx))
     out = {}
-    for name in RB.REBUILD_PAIR:
+    for name in _pg(ctx).PAIR:
         e, _, _ = B.load_entry(name, ctx.sroot)
         p = B.score_json(name, ctx.sroot)
         if p.exists():
@@ -795,7 +806,7 @@ def page_songs(ctx):
 def scores_of(ctx, roots, tags):
     """Both entries' score.json songs over the page's songs, each from its own root. -> {name: {tag: row}}."""
     out = {}
-    for name in RB.REBUILD_PAIR:
+    for name in _pg(ctx).PAIR:
         rows = {}
         for root in {roots.get(t, ctx.root) for t in tags}:
             p = B.score_json(name, root)
@@ -810,7 +821,7 @@ def entries_sealed(ctx):
     """Both screen entries and both board entries (the spares) sealed on origin/board, or refuse."""
     led = ctx.ledger()
     why = entries_seal_refusal(led, ctx.sroot, _pg(ctx))
-    for name in RB.REBUILD_PAIR if _pg(ctx).SPARES else ():
+    for name in _pg(ctx).PAIR if _pg(ctx).SPARES else ():
         e, sha, _ = B.load_entry(name, ctx.root)
         why = why or B.entry_seal_refusal(led, e, sha)
     if why:
@@ -826,9 +837,9 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
 
     import numpy as np
 
-    a, b = RB.REBUILD_PAIR
+    a, b = _pg(ctx).PAIR
     roots_used = {ctx.sroot, *((ctx.root,) if _pg(ctx).SPARES else ())}
-    ent = {root: json.loads(B.entry_json(RB.REBUILD, root).read_text()) for root in roots_used}
+    ent = {root: json.loads(B.entry_json(a, root).read_text()) for root in roots_used}
     ent.setdefault(ctx.root, {})
     car = {ctx.root: read_json(B._r(ctx.root) / RB.REBUILD_DIR / "carriers.json"), ctx.sroot: read_json(
         carriers_json(ctx.data, _pg(ctx)))}
@@ -848,12 +859,12 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
     docs = {}
     for root in {ctx.root, ctx.sroot}:
         if root not in roots_used:
-            docs[root] = {n: {} for n in RB.REBUILD_PAIR}
+            docs[root] = {n: {} for n in (a, b)}
             continue
         try:
-            docs[root] = {n: B.load_entry(n, root)[2] for n in RB.REBUILD_PAIR}
+            docs[root] = {n: B.load_entry(n, root)[2] for n in (a, b)}
         except (SystemExit, OSError, KeyError, ValueError):
-            docs[root] = {n: {} for n in RB.REBUILD_PAIR}
+            docs[root] = {n: {} for n in (a, b)}
 
     def ln(t, h):
         x = ((scores[a].get(t) or {}).get("j0_by_half") or {}).get(h)
@@ -880,8 +891,20 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
         for t in tags:
             ses = (draw.get(t) or {}).get("lender", {}).get("session") or "spare"
             groups.setdefault(f"session {ses} | {cls[t]}", []).append(t)
-    return {"groups": RB.hold_groups(scores[a], scores[b], groups), "group_tags": groups, "spares": None,
-            "per_song": per, "real_line": RB.REAL_LINE}
+    out = {"groups": RB.hold_groups(scores[a], scores[b], groups), "group_tags": groups, "spares": None,
+           "per_song": per, "real_line": RB.REAL_LINE}
+    if _pg(ctx).TALLY:                                        # amendment 11: the move tally, zero renders, beside
+        from learn import board_realamp as RA
+
+        tl = {}
+        for t in tags:
+            rd, md = docs[roots.get(t, ctx.root)][a].get(t), docs[roots.get(t, ctx.root)][b].get(t)
+            if rd and md and t not in fb:
+                tl[t] = SPL.tally(rd["settings"], md["settings"], md.get("amp"))
+                per[t]["tally"] = tl[t]
+        out["move_tally"] = {"all": RA.tally_rows(tl), **{c: RA.tally_rows({t: v for t, v in tl.items() if cls[t] == c})
+                                                           for c in sorted({cls[t] for t in tl})}}
+    return out
 
 
 def do_hold(ctx, user_yes=None):
@@ -909,15 +932,16 @@ def do_hold(ctx, user_yes=None):
     songs, roots, board, draw = page_songs(ctx)
     tags = [s["tag"] for s in songs]
     scores = scores_of(ctx, roots, tags)
-    h = S_hold(scores, tags)
+    h = S_hold(scores, tags, _pg(ctx).PAIR)
     if h["missing"]:
         raise SystemExit(f"no half-{h['half']} score for {h['missing']}: score both entries first")
-    doc = {"schema": _pg(ctx).SCHEMAS["hold"], "read": rid, "first": RB.REBUILD, "second": B.MODEL, "tags": sorted(tags),
-           "fallbacks": sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("fallbacks") or {}),
+    doc = {"schema": _pg(ctx).SCHEMAS["hold"], "read": rid, "first": _pg(ctx).ENTRY, "second": B.MODEL,
+           "tags": sorted(tags),
+           "fallbacks": sorted(json.loads(B.entry_json(_pg(ctx).ENTRY, ctx.sroot).read_text()).get("fallbacks") or {}),
            **h, "rule": _pg(ctx).HOLD_RULE, "user_yes": None,
            "beside": hold_beside(ctx, songs, roots, scores, draw, board),
            "scores_sha256": {f"{name}|{root.name}": B.file_sha(B.score_json(name, root))
-                             for name in RB.REBUILD_PAIR for root in sorted({ctx.sroot, *(
+                             for name in _pg(ctx).PAIR for root in sorted({ctx.sroot, *(
                                  (ctx.root,) if _pg(ctx).SPARES else ())})},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     hp.parent.mkdir(parents=True, exist_ok=True)
@@ -927,10 +951,10 @@ def do_hold(ctx, user_yes=None):
     return doc
 
 
-def S_hold(scores, tags):
+def S_hold(scores, tags, pair=RB.REBUILD_PAIR):
     from learn import board_search as S
 
-    return S.hold_rule(scores[RB.REBUILD], scores[B.MODEL], tags)
+    return S.hold_rule(scores[pair[0]], scores[pair[1]], tags)
 
 
 def page_refusal(ctx, hold):
@@ -952,8 +976,10 @@ def page_refusal(ctx, hold):
     if hold is None:
         return f"{_pg(ctx).READ}: the hold is not checked: run `hold` first (zero renders)"
     if S.held_state(hold, bool(hold.get("user_yes"))):
-        return (f"BRDR-held ({_pg(ctx).READ}): by the score brd-rebuild reads decided worse than brd-model on half "
-                f"{hold.get('half')}: ln(J0 brd-rebuild / J0 brd-model) {P._iv(hold.get('row'))}. The page is not built "
+        held = next(c["code"] for c in B.READ_TABLES[_pg(ctx).PAIR] if c["match"] == {"held": True})
+        e = _pg(ctx).ENTRY
+        return (f"{held} ({_pg(ctx).READ}): by the score {e} reads decided worse than brd-model on half "
+                f"{hold.get('half')}: ln(J0 {e} / J0 brd-model) {P._iv(hold.get('row'))}. The page is not built "
                 "unless the user asks to hear it (`hold --user-yes \"WORDS\"`)")
     return None
 
@@ -991,19 +1017,20 @@ def do_page(ctx):
             raise SystemExit(f"{t}: the song's files are not the plan's ({why})")
     if sorted(s["tag"] for s in songs) != hold.get("tags"):
         raise SystemExit("hold.json was checked on other songs than the page's: stop and audit")
-    fb = sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("fallbacks") or {})
+    fb = sorted(json.loads(B.entry_json(_pg(ctx).ENTRY, ctx.sroot).read_text()).get("fallbacks") or {})
     if _pg(ctx).SPARES:
         fb += sorted(json.loads(B.entry_json(RB.REBUILD, ctx.root).read_text()).get("fallbacks") or {})
     extra = {"fallbacks": fb, "hold_sha256": B.file_sha(hp), "board_version": P.SEARCH_BOARD_VERSION,
              "roots": {t: "screen" for t in roots}, "page": _pg(ctx).READ}
     if _pg(ctx).FLAGGED_OUT:                      # brdr-3's amendment 1: the moved songs' tags in the key, read beside
-        extra["flagged"] = sorted(json.loads(B.entry_json(RB.REBUILD, ctx.sroot).read_text()).get("flagged") or {})
+        extra["flagged"] = sorted(json.loads(B.entry_json(_pg(ctx).ENTRY, ctx.sroot).read_text()).get("flagged") or {})
     if _pg(ctx).BALANCE_LETTERS:                  # brdr-3: the letters balanced within class x session (build_read_page_n)
         strata = {t: (draw.get(t) or {}).get("lender", {}).get("session") or "spare" for t in roots}
-        return P.build_read_page_n(_pg(ctx).READ, RB.REBUILD_PAIR, RB.REBUILD_PAIR, songs, board, ctx.root, roots=roots,
-                                   shared={t: [list(RB.REBUILD_PAIR)] for t in fb}, extra=extra, words=leak_words2(draw),
+        pair = _pg(ctx).PAIR
+        return P.build_read_page_n(_pg(ctx).READ, pair, pair, songs, board, ctx.root, roots=roots,
+                                   shared={t: [list(pair)] for t in fb}, extra=extra, words=leak_words2(draw),
                                    strata=strata)
-    P.build_read_page(None, _pg(ctx).READ, RB.REBUILD, B.MODEL, songs, board, ctx.root, one_letter=fb, extra=extra,
+    P.build_read_page(None, _pg(ctx).READ, _pg(ctx).ENTRY, B.MODEL, songs, board, ctx.root, one_letter=fb, extra=extra,
                       roots=roots, words=leak_words2(draw))
     return json.loads(B.key_path(_pg(ctx).READ, ctx.root).read_text())
 
@@ -1143,6 +1170,18 @@ class Page2:
     BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = False, False, False
     ABOUT_REBUILD, ABOUT_MODEL = ABOUT_REBUILD, ABOUT_MODEL
     screen_root, work_root = staticmethod(R2.screen_root), staticmethod(R2.work_root)
+    # The searched entry, its pair, entry.json's rebuilds_di and its field in the entries' seal (B1; brd-rebuild's by
+    # default). brd-split's page (`learn/board_split_run.py`) supplies its own, with its space (`search_kw`).
+    ENTRY, PAIR, RECIPE, ENTRY_FIELD = RB.REBUILD, RB.REBUILD_PAIR, RB.RECIPE, "rebuild"
+    TALLY = False                                  # amendment 11's move tally beside (the pages after 2026-12-05)
+
+    def search_kw(self, ctx):
+        """`board_search_run.stage`'s extra arguments: none (C1a's space, the pinned step 1, step 2 and the final)."""
+        return {}
+
+    def answer_problems(self, ctx, rec, amp):
+        """Why a searched answer may not stand (a held key moved): none for brd-rebuild (nothing is held)."""
+        return []
 
     def preview(self, ctx):
         return R2.PREVIEW2
@@ -1261,14 +1300,16 @@ def run_step(a, pg):
     elif a.cmd == "answers":
         rep = do_answers(ctx)
         print(f"{tag} ANSWERS: {rep['searched']} searched, fallbacks {rep['fallbacks']}, {rep['renders']} renders; for "
-              f"{pg.KEY_ENTRY}: {json.dumps({'rebuild': rep['rebuild'], 'model': rep['model'], 'plan_sha256': rep['plan_sha256']})}")
+              f"{pg.KEY_ENTRY}: {json.dumps({pg.ENTRY_FIELD: rep[pg.ENTRY_FIELD], 'model': rep['model'], 'plan_sha256': rep['plan_sha256']})}")
+        if rep.get("tally"):
+            print(f"{tag} MOVE TALLY (amendment 11, beside): {json.dumps(rep['tally'])}")
     elif a.cmd == "render":
         do_render(ctx, a.shard)
     elif a.cmd == "score":
         print(f"{tag} SCORE DONE: {do_score(ctx)}")
     elif a.cmd == "hold":
         doc = do_hold(ctx, a.user_yes)
-        print(f"{tag} HOLD: ln(J0 brd-rebuild / J0 brd-model), half B, by the score: {P._iv(doc['row'])}; holds: "
+        print(f"{tag} HOLD: ln(J0 {pg.ENTRY} / J0 brd-model), half B, by the score: {P._iv(doc['row'])}; holds: "
               f"{doc['hold']}")
         for line in P.beside_hold_lines(doc.get("beside")):
             print(line)
