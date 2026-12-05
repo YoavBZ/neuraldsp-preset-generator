@@ -20612,6 +20612,44 @@
     },
     "predicts": "BRDK-flips by the score",
     "commit": "d1e6f7b9"
+   },
+   "phase_board_read_cardcheck-1": {
+    "sha256": "bb1d89233fe0347725dea44d99a05f60fde9d31902bb95307ce21220fdc7280d",
+    "keep_sha256": "6f1aed151c5edc98b5fed12d8ac5b8b5e70f4193c86f0a8703aebaad9f0951f5",
+    "read": "cardcheck-1",
+    "first": "brd-rebuild",
+    "second": "brd-model",
+    "build": "252aaafdd8f1",
+    "keep_build": "2728b0a3f27f",
+    "seed": 20262102,
+    "letters": 2,
+    "cards": 22,
+    "first_hearings": 20,
+    "repeats": [
+     {
+      "card": 17,
+      "of": 5,
+      "cls": "clean"
+     },
+     {
+      "card": 19,
+      "of": 13,
+      "cls": "crunch"
+     }
+    ],
+    "letter_balance": "brd-rebuild on letter A on 6 of 11 clean and 4 of 9 crunch two-letter first hearings (balanced within class and side)",
+    "keep_cards": 6,
+    "keep_left_out": {
+     "e387c6e0ae1e/moises": "the carrier fails the carrier rule (activity)"
+    },
+    "render_sha256": "e1fdc0ea1db95dcb8732cd86638653aabaeba7b9dd3f3f35d7688c20074bf04e",
+    "renders": {
+     "screen": 188,
+     "real_cards": 12,
+     "total": 200
+    },
+    "sealed": "2026-12-05, before publishing",
+    "commit": "c1d08dd9"
    }
   }
  ],
