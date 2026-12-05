@@ -46,9 +46,8 @@ KEY = "phase_board_rebuild_real_presets"
 ROOT_DIR = "board-realread"              # under the data root (the plan's Phase 2 page root)
 SCHEMAS = {"plan": "board-rebuild-real-plan-1", "run": "board-rebuild-real-run-1",
            "answers": "board-rebuild-real-answers-1", "install": "board-rebuild-real-install-1"}
-PLUGIN_DIRS = ("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/User",
-               "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/User")   # X first; the original too (an
-#                                                                            original-template file: installing.md)
+PLUGIN_DIRS = ("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/User",)   # X only: the user, 2026-12-05 (the
+#                                                                               original plugin is retired)
 NAME_EXTRA = {"cd46415907dd": " (Felder outro 1)"}                          # Hotel California's lead, named
 
 

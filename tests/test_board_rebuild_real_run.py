@@ -36,6 +36,9 @@ def test_the_plugin_file_names():
     assert [(w, d) for _, w, d, _ in got] == [("Rebuild", "/made/up/X"), ("Rebuild", "/made/up/O"),
                                               ("Model", "/made/up/X"), ("Model", "/made/up/O")]
     assert RR.work("/made/up") == pathlib.Path("/made/up/board-realread/brd-rebuild")
+    assert RR.PLUGIN_DIRS == ("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/User",)   # the user: X only
+    assert {d for _, _, d, _ in RR.install_plan(board)} == set(RR.PLUGIN_DIRS)
+    assert not any("Morgan Amps Suite/" in d for _, _, d, _ in RR.install_plan(board))
 
 
 @pytest.fixture
