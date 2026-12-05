@@ -4,6 +4,7 @@ over to X, the plugin the user keeps (2026-12-05).
 
     $MAIN -u -m learn.board_x_parity run --shard k/3 --data-dir D   # renders; k = 0, 1, 2
     $MAIN -m learn.board_x_parity seal --data-dir D                 # zero renders: <board>/x-parity.json, once
+    $MAIN -m learn.board_x_parity recipe --data-dir D               # no render: part C's recipe for X, once
 
 Each sealed entry's preset on each self-built song is rendered by the board's own render (`board.render_preset`:
 a fresh process, one priming render, isolate, 0.25 s trimmed, mono) on X, and judged as the board judges it
@@ -127,9 +128,11 @@ def song_row(entry, tag, root=None, truth_done=frozenset()):
     preset on X once per shard. -> the row."""
     score = json.loads((B.entry_dir(entry, root) / "score.json").read_text())["songs"][tag]
     path = B.preset_path(entry, tag, root)
-    if file_sha(path) != score["preset_sha256"]:
-        raise SystemExit(f"{entry} {tag}: the preset file is not the one score.json sealed")
+    if file_sha(path) != json.loads((B.entry_dir(entry, root) / "entry.json").read_text())["presets"][tag]:
+        raise SystemExit(f"{entry} {tag}: the preset file is not the one entry.json hashed")
     doc = B.load_preset(path)
+    if hashlib.sha256(B.preset_bytes(doc)).hexdigest() != score["preset_sha256"]:
+        raise SystemExit(f"{entry} {tag}: the preset is not the one score.json scored")
     parts = B.song_parts(tag, root)
     di, truth = parts["di"], parts["truth"]
     yx, pre = render(doc, di, "x")
@@ -237,16 +240,55 @@ def cmd_seal(args):
     print(json.dumps(doc["summary"], indent=1, default=float))
 
 
+def x_recipe(original, plugin_version, original_sha, parity_sha, warmup_s):
+    """(Pure.) Part C's recipe re-sealed for X: the original's, on X's plugin version, with where it came from. The
+    latency (52 samples) carries over: X reports 1.0833 ms at 48 kHz, and every X render in the parity sat at lag 0
+    against the original's."""
+    rec = dict(original)
+    rec.update({"plugin_version": plugin_version, "edition": "x", "change_warmup_s": warmup_s,
+                "carried_from": {"recipe_sha256": original_sha, "plugin_version": original["plugin_version"]},
+                "parity": {"x_parity_sha256": parity_sha, "phase": "phase_board_x_parity"}})
+    return rec
+
+
+def cmd_recipe(args):
+    """(No render; one plugin start.) Part C's recipe for X, beside the original's, once: <data>/learn/pretrain-set/
+    recipe-x.json. The ledger's phase_board_x_recipe then seals its sha256 (direct_stems.check_recipe reads it)."""
+    from learn import direct_stems as DS
+    from learn import knob_ceiling as K
+    from learn import morgan_edition as ME
+    from learn import pretrain_set as PS
+
+    out = DS.recipe_path("x")
+    if out.exists():
+        raise SystemExit(f"{out.name} exists: it is written once")
+    p = parity_path(args.data_dir)
+    if not p.exists():
+        raise SystemExit("x-parity.json is missing: the recipe cites it")
+    rr = K.Renderer("x")
+    try:
+        pv = rr.r.metadata().plugin_version
+    finally:
+        rr.close()
+    if pv != ME.X_PLUGIN_VERSION:
+        raise SystemExit(f"Morgan Amps Suite X reports {pv}, not {ME.X_PLUGIN_VERSION}")
+    orig = DS.recipe_path("original")
+    rec = x_recipe(PS._load(orig), pv, PS.file_sha256(orig), file_sha(p), ME.X_CHANGE_WARMUP_S)
+    PS._save(out, rec)
+    print(out, PS.file_sha256(out))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_x_parity", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--shard", default="0/1")
     s = sub.add_parser("seal")
-    for x in (r, s):
+    c = sub.add_parser("recipe")
+    for x in (r, s, c):
         x.add_argument("--data-dir", type=lambda v: pathlib.Path(v).expanduser() / "board", default=None)
     args = ap.parse_args(argv)
-    {"run": cmd_run, "seal": cmd_seal}[args.cmd](args)
+    {"run": cmd_run, "seal": cmd_seal, "recipe": cmd_recipe}[args.cmd](args)
 
 
 if __name__ == "__main__":
