@@ -20585,6 +20585,33 @@
     },
     "same_as_declared": true,
     "commit": "c81073d6"
+   },
+   "phase_board_cardcheck_screen": {
+    "sha256": "6b372d79e4b143782a624a074b9e3406cd8ee391d16466494de5ea8719c81943",
+    "sealed": "2026-12-05, before the pages; by the score only, the ear decides",
+    "renders": 188,
+    "cards": {
+     "own": 29,
+     "other_fold": 18,
+     "other_fold_left_out": {
+      "leak (A6 b)": 9,
+      "carrier rule": 2
+     },
+     "real": 6,
+     "real_left_out": {
+      "e387c6e0ae1e/moises": "the carrier fails the carrier rule (activity)"
+     }
+    },
+    "carrier_pick": "own (A9)",
+    "prediction_page_by_the_score": {
+     "a_m": "0.000 (0/0/10), heard below",
+     "a_r": "0.900 [0.717, 1.083] (9/0/1), heard above",
+     "agreement": "0.450 [0.253, 0.647], not known",
+     "lean": "0.950 [0.864, 1.036] (19/0/1), heard above, centred (10/10)",
+     "lean_side_balanced": "0.950 [0.861, 1.039], heard above"
+    },
+    "predicts": "BRDK-flips by the score",
+    "commit": "d1e6f7b9"
    }
   }
  ],
