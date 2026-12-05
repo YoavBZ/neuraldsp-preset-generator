@@ -2,10 +2,15 @@
 // can be measured instead of inferred from its name.
 //
 //   swiftc -swift-version 5 -O scripts/au_render.swift -o /tmp/au_render
-//   /tmp/au_render aumf NMAS NDSP sw50rAmp/sw50rTrebleBoost false off.wav 0.005
-//   /tmp/au_render aumf NMAS NDSP sw50rAmp/sw50rTrebleBoost true  on.wav  0.005
-//   /tmp/au_render aumf TKI2 NDSP --state prepared.bin out.wav 0.005
+//   /tmp/au_render aumf MASX NDSP sw50rAmp/sw50rTrebleBoost false off.wav 0.005
+//   /tmp/au_render aumf MASX NDSP sw50rAmp/sw50rTrebleBoost true  on.wav  0.005
 //   python3 scripts/spectrum_diff.py off.wav on.wav
+//
+// The X editions (Morgan Amps Suite X `MASX`, Tone King Imperial MKII X `NTKX`) render
+// exact zeros until the host's main run loop turns once after their first render
+// (measured 2026-12-05). This one-shot never turns it, so on them it writes silence:
+// render through scripts/au_render_server.swift (its MAIN-LOOP-PRIME block) instead.
+// Every measurement made with this file was made on the original plugins.
 //
 // The last argument is the input amplitude. Run any comparison at two levels
 // far apart: a difference that survives both is a filter, one that only shows
@@ -22,7 +27,7 @@
 //   --settle <ms>     wait <ms> after writing state instead of the default 200
 //   --output-gain <dB> set Morgan's output trim before rendering
 //
-//   /tmp/au_render aumf NMAS NDSP --state prepared.bin out.wav 1.0 \
+//   /tmp/au_render aumf MASX NDSP --state prepared.bin out.wav 1.0 \
 //     --input di.wav --timings --settle 50
 //
 // --input takes a 48 kHz file, mono or stereo, and the amplitude argument

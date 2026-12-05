@@ -707,3 +707,155 @@ def np_ones():
         "numpy", reason="render-decision tests need the optional analysis extra")
 
     return np.ones((512, 2), dtype=np.float32)
+
+
+# --- the X editions: layout fold, changed-state warm-up, identities ----------
+
+def _x_renderer(subtype="MASX", warmup=1.0, **kwargs):
+    made = renderer(**kwargs)
+    made.change_warmup_s = warmup
+    triple = {"type": "aumf", "subtype": subtype, "manufacturer": "NDSP"}
+    made._au_triple = lambda: dict(triple)
+    return made
+
+
+def _cab(key, value):
+    return {"module": "cabParameters", "key": key, "value": value}
+
+
+def test_edits_fold_into_x_layout_only_on_an_x_subtype():
+    edits = [_cab("leftCabStereo", "true"), {"module": "pr12Amp", "key": "pr12Bass", "value": "0.4"},
+             _cab("rightCabStereo", "true")]
+    command = {"out": "/tmp/x.wav", "selectAmp": 0, "edits": edits}
+    folded, _ = _x_renderer("MASX", 0.0)._prepared(command, 10.0)
+    assert folded["edits"] == [{"module": "pr12Amp", "key": "pr12Bass", "value": "0.4"},
+                               _cab("cabStereo", "true")]
+    assert command["edits"] == edits, "the caller's command is not changed in place"
+    original, _ = _x_renderer("NMAS", 0.0)._prepared(command, 10.0)
+    assert original["edits"] == edits
+
+
+def test_a_follower_that_differs_is_written_as_the_left_and_warned_once():
+    made = _x_renderer("MASX", 0.0)
+    command = {"out": "/tmp/x.wav", "edits": [_cab("leftCabStereo", "true"), _cab("rightCabStereo", "false")]}
+    for _ in range(3):
+        folded, _ = made._prepared(command, None)
+    assert folded["edits"] == [_cab("cabStereo", "true")]
+    assert len(made.warnings) == 1 and "follows" in made.warnings[0]
+
+
+def test_a_record_state_command_is_not_folded():
+    command = {"out": "/tmp/x.wav", "state": "/tmp/s.bin"}
+    folded, _ = _x_renderer("NTKX", 0.0)._prepared(command, None)
+    assert folded == command
+
+
+def _learns_rule(made_state, command, timeout, process, warmup_s=1.0):
+    """learn/morgan_edition.py at 85fdbf41, `EditionRenderer._exchange`'s warm-up, transcribed."""
+    import json as _json
+
+    key = _json.dumps({k: v for k, v in command.items()
+                       if k not in ("out", "input", "amplitude", "warmup", "settle")}, sort_keys=True)
+    command = dict(command)
+    if key != made_state["state"] or process is not made_state["process"]:
+        command["warmup"] = max(float(command.get("warmup") or 0.0), warmup_s)
+        timeout = None if timeout is None else timeout + 2.0 * warmup_s
+    made_state["state"], made_state["process"] = key, process
+    return command, timeout
+
+
+def test_the_changed_state_warm_up_is_learns_rule_command_for_command():
+    made = _x_renderer("MASX", 1.0)
+    one, two = object(), object()
+    a = {"out": "/tmp/a.wav", "input": "/tmp/di.wav", "amplitude": 1.0, "selectAmp": 0, "isolate": True,
+         "edits": [{"module": "pr12Amp", "key": "pr12Bass", "value": "0.4"}]}
+    a_again = dict(a, out="/tmp/a2.wav", input="/tmp/other.wav", amplitude=0.5, settle=5)
+    b = dict(a, edits=[{"module": "pr12Amp", "key": "pr12Bass", "value": "0.5"}])
+    b_warm = dict(b, warmup=2.5)
+    steps = [(a, one, 10.0), (a_again, one, 10.0), (b, one, None), (b, one, 10.0), (b, two, 10.0),
+             (b_warm, two, 10.0), (a, two, 7.0), (dict(a, isolate=False), two, 7.0)]
+    learn = {"state": None, "process": None}
+    got, want = [], []
+    for command, process, timeout in steps:
+        made._process = process
+        got.append(made._prepared(command, timeout))
+        want.append(_learns_rule(learn, command, timeout, process))
+    assert got == want
+    assert [c.get("warmup") for c, _ in got] == [1.0, None, 1.0, None, 1.0, 2.5, 1.0, 1.0]
+    assert [t for _, t in got] == [12.0, 10.0, None, 10.0, 12.0, 10.0, 9.0, 9.0]
+
+
+def test_the_state_key_ignores_files_gain_and_timing_only():
+    from match.renderer_au import state_key
+
+    base = {"out": "/a.wav", "input": "/d.wav", "amplitude": 1.0, "warmup": 1.0, "settle": 5.0,
+            "selectAmp": 1, "edits": [], "isolate": True}
+    assert state_key(base) == '{"edits": [], "isolate": true, "selectAmp": 1}'
+    assert state_key(dict(base, out="/b.wav", input="/e.wav", amplitude=0.2, warmup=0, settle=0)) == state_key(base)
+    for changed in ({"selectAmp": 2}, {"isolate": False}, {"gateOff": True}, {"realloc": True},
+                    {"excitation": "sine:220"}, {"state": "/s.bin"}):
+        assert state_key(dict(base, **changed)) != state_key(base)
+
+
+def test_no_warm_up_without_a_calibrated_one_and_none_outside_renders():
+    made = _x_renderer("MASX", 0.0)
+    made._process = object()
+    command = {"out": "/tmp/x.wav", "edits": []}
+    assert made._prepared(command, 10.0) == (command, 10.0)
+    sent = _FakeServer(['{"ok":true}'])
+    warm = _x_renderer("MASX", 1.0)
+    warm._process = sent
+    warm._exchange({"quit": False})
+    assert "warmup" not in sent.written[0]
+
+
+def test_the_warm_up_reaches_the_server():
+    import json as _json
+
+    made = _x_renderer("MASX", 1.0)
+    made._process = _FakeServer(['{"ok":true}', '{"ok":true}'])
+    made._exchange({"out": "/tmp/x.wav", "edits": [_cab("leftCabStereo", "false")]}, timeout=5.0)
+    made._exchange({"out": "/tmp/y.wav", "edits": [_cab("leftCabStereo", "false")]}, timeout=5.0)
+    first, second = (_json.loads(line) for line in made._process.written)
+    assert first["warmup"] == 1.0 and first["edits"] == [_cab("cabStereo", "false")]
+    assert "warmup" not in second
+
+
+def test_the_warm_up_is_in_the_cache_identity_only_when_set():
+    assert "change_warmup_s" not in renderer().metadata().quality_mode
+    assert "change_warmup_s" not in renderer("toneking").metadata().quality_mode
+    made = renderer()
+    made.change_warmup_s = 1.0
+    assert made.metadata().quality_mode.endswith(";process=reuse;change_warmup_s=1")
+    assert any("discards 1 s" in note for note in made.metadata().notes)
+
+
+def test_the_warm_up_is_read_from_the_pack_and_bounded(monkeypatch):
+    from packs import loader
+
+    real = loader.load_pack
+
+    def with_warmup(value):
+        def load(pack_id="morgan"):
+            pack = real(pack_id)
+            pack.calibration = dict(pack.calibration, change_warmup_s=value)
+            return pack
+        return load
+
+    monkeypatch.setattr(loader, "load_pack", with_warmup(1.0))
+    assert AudioUnitRenderer("morgan").change_warmup_s == 1.0
+    monkeypatch.setattr(loader, "load_pack", with_warmup(11.0))
+    with pytest.raises(AudioUnitError, match="change_warmup_s"):
+        AudioUnitRenderer("morgan")
+
+
+def test_a_fresh_process_offers_the_reuse_identity_for_an_eq_basis():
+    """A basis is measured in one reused process; a fresh-policy match may use it (0.7.131)."""
+    fresh = renderer(process_policy="fresh", isolate=True)
+    reused = renderer(process_policy="reuse", isolate=True)
+    for made in (fresh, reused):
+        made._plugin_version = "1.0.0"
+    assert "process=fresh" in fresh.metadata().quality_mode
+    assert fresh.basis_metadata().quality_mode == reused.metadata().quality_mode
+    assert fresh.basis_metadata().renderer_build == reused.metadata().renderer_build
+    assert reused.basis_metadata() == reused.metadata()

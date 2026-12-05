@@ -125,11 +125,19 @@ def test_the_file_says_what_measured_it_and_whether_that_repeats(path):
 
 @pytest.mark.parametrize("path", EQ_BASIS + DRIVE_CURVES, ids=lambda p: p.parent.name)
 def test_current_batched_renderer_still_matches_its_measured_build(path):
-    """A host edit changes provenance even if the plugin version stays put."""
+    """A host edit changes provenance even if the plugin version stays put.
+
+    A retired pack's files are the record of the original plugin, measured by the host of
+    their day: 0.7.131 changed the host (the X editions' prime, fold and warm-up), and
+    nothing renders a retired pack, so its builds are kept as recorded, not matched."""
     document = _load(path)
     recorded = document["renderer"].get("renderer_build", "")
     if not recorded.startswith("audio-unit-renderer-"):
         pytest.skip("legacy calibration predates AudioUnitRenderer build identities")
+    from packs.loader import load_pack
+
+    if load_pack(document["pack"]).retired:
+        pytest.skip("a retired pack's calibration is the record of the original plugin")
 
     from match.renderer_au import AudioUnitRenderer
 

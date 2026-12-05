@@ -1,6 +1,7 @@
 """The learn-owned bounded render server (`learn/au_render_server_bounded.swift`): it must stay the
-shipped server plus a bounded decoded-DI cache, and `knob_ceiling.Renderer` must run it, while the
-shipped server and its build identity stay untouched (pretrain-set plan, amendment 2)."""
+shipped server plus a bounded decoded-DI cache, and `knob_ceiling.Renderer` must run it (pretrain-set
+plan, amendment 2). Both servers carry the same MAIN-LOOP-PRIME block for the X editions (0.7.131):
+it is stripped from both copies before they are compared, and compared byte for byte on its own."""
 
 import pathlib
 import re
@@ -15,18 +16,35 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SHIPPED = ROOT / "scripts" / "au_render_server.swift"
 
 
+PRIME = re.compile(r"// MAIN-LOOP-PRIME BEGIN\n.*?// MAIN-LOOP-PRIME END\n", re.S)
+
+
+def _without_prime(text):
+    return PRIME.sub("", text)
+
+
 def _without_bounded_blocks(text):
     text = re.sub(r"\A// LEARN-OWNED COPY.*?// END OF LEARN-OWNED HEADER\n", "", text, count=1, flags=re.S)
     text = re.sub(r"[ \t]*// BOUNDED-CACHE BEGIN.*?// BOUNDED-CACHE END[^\n]*\n", "", text, flags=re.S)
-    return re.sub(r"// MAIN-LOOP-PRIME BEGIN\n.*?// MAIN-LOOP-PRIME END\n", "", text, flags=re.S)
+    return _without_prime(text)
 
 
 def test_bounded_server_is_the_shipped_server_plus_the_marked_cache_blocks():
     bounded = K.BOUNDED_SERVER_SOURCE.read_text()
-    assert _without_bounded_blocks(bounded) == SHIPPED.read_text().replace(
+    assert _without_bounded_blocks(bounded) == _without_prime(SHIPPED.read_text()).replace(
         "var excitationCache: [String: [[Float]]] = [:]\n", "", 1)
     assert bounded.count("// BOUNDED-CACHE BEGIN") == 2
     assert bounded.count("// MAIN-LOOP-PRIME BEGIN") == 1
+
+
+def test_both_servers_carry_the_same_main_loop_prime_byte_for_byte():
+    """The shipped server primes the X editions with learn's block, unchanged (0.7.131)."""
+    shipped, bounded = SHIPPED.read_text(), K.BOUNDED_SERVER_SOURCE.read_text()
+    assert len(PRIME.findall(shipped)) == len(PRIME.findall(bounded)) == 1
+    assert PRIME.search(shipped).group(0) == PRIME.search(bounded).group(0)
+    # at the same place: after the render buffer is allocated, before the first command
+    assert shipped.index("let outBuffer = AVAudioPCMBuffer") < shipped.index("// MAIN-LOOP-PRIME BEGIN")
+    assert shipped.index("// MAIN-LOOP-PRIME END") < shipped.index("while let line = readLine(")
 
 
 def test_bounded_cache_keeps_a_handful_and_touches_every_render():
