@@ -1495,11 +1495,15 @@ learn's bounded server now gives it that turn (docs/measuring-against-the-plugin
 (`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads presets from X's
 folder. Records rendered from now on carry `render_path` "x"; sealed records keep "original".
 
-- **Carry-over** (`learn/board_x_parity.py`, ledger `phase_board_x_parity`, 272 renders): every sealed entry's presets
-  (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2; 77 entry-songs) re-rendered on X by the board's own render
-  and judged against the stored truths. Every J0 moved by under 0.011 (at most 2% of the song's J0) and each entry's
-  mean ln against Cen by under 0.001, below what the score reads; the sealed scores and reads stand. brd-model on X
-  against the original: -52.4 dB relative, -0.007 LU, J0 0.009 between them.
+- **Carry-over** (`learn/board_x_parity.py`, ledger `phase_board_x_parity`, 272 renders): the five sealed entries'
+  presets (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2) on their 77 built entry-songs, re-rendered on X by
+  the board's own render and judged against the stored truths. On the ln scale the largest per-song shift is 0.019 and
+  each entry's mean ln against Cen moved by at most 0.0006, against the 0.05 ln floor of what the score reads (the
+  largest absolute J0 shift is 0.0101); the sealed scores and reads stand. brd-model on X against the original:
+  -52.4 dB relative, -0.007 LU, J0 0.009 between them. Real-song clips and the brdr/brdt page renders were not
+  re-rendered: they carry over by the same render path. The ledger declares the carry-over (`phase_board_x_carry`):
+  a read may play sealed "original" records beside new X ones (`board.path_carry`); new records carry X's
+  `render_path` {bundle, version, server_sha256} (`board.RENDER_PATH`, from `morgan_edition.render_path`).
 - **Recipe** (`phase_board_x_recipe`): part C's render recipe re-sealed for X; `direct_stems.check_recipe` reads it on X.
 - **Change warmup:** on X a render after a setting change in a reused process first renders 1 s of its input and
   discards it; the board's kept render repeats its priming state and is not warmed.

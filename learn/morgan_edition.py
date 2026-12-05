@@ -2,7 +2,8 @@
 
 "x" is Morgan Amps Suite X (AU `aumf MASX NDSP`, 1.0.0), the plugin the user keeps; it is the default since
 2026-12-05. "original" is Morgan Amps Suite (`NMAS`, 1.1.1), which rendered every record sealed before then; it stays
-reachable with NDSP_MORGAN_EDITION=original while it is installed. A record's `render_path` is its edition's name.
+reachable with NDSP_MORGAN_EDITION=original while it is installed. A record's `render_path` is `render_path()`:
+"original", or X's {bundle, version, server_sha256} (board.RENDER_PATH_RULE).
 
 Three things differ on X, all measured 2026-12-05 (docs/measuring-against-the-plugin.md, "The X editions"):
 
@@ -51,9 +52,23 @@ def edition(name=None):
     return name
 
 
-def render_path(name=None):
-    """(The value a record's `render_path` carries.) The edition's name: "x" or "original"."""
-    return edition(name)
+X_BUNDLE = "Morgan Amps Suite X.component"
+
+
+def server_sha256():
+    """The render server's identity in a render path: the sha256 of learn's bounded server source, from which every
+    X render's binary is compiled per process (a binary's bytes also follow the Swift toolchain, which renders do not)."""
+    import hashlib
+
+    return hashlib.sha256(BOUNDED_SERVER_SOURCE.read_bytes()).hexdigest()
+
+
+def render_path(name=None, version=None):
+    """The value a record's `render_path` carries (`board.RENDER_PATH_RULE`): "original" on the original edition, else
+    X's record {bundle, version, server_sha256}; `version` is the plugin's own when a renderer has read it."""
+    if edition(name) == "original":
+        return "original"
+    return {"bundle": X_BUNDLE, "version": version or X_PLUGIN_VERSION, "server_sha256": server_sha256()}
 
 
 def x_edits(edits):
@@ -61,7 +76,7 @@ def x_edits(edits):
     switches become X's one `cabStereo`, set from the left switch; everything else is unchanged. A right switch alone
     is refused. The left rule is measured: through the board's mono render on the original, (left true, right false)
     rendered bit-identical to (true, true), and (false, true) the same as (false, false); X with cabStereo="true"
-    matched (true, false) at -50 dB (2026-12-05, one true preset)."""
+    matched (true, false) at -50.0 and -52.4 dB (2026-12-05, two true presets)."""
     out, sides = [], {}
     for m, k, v in edits:
         if m == "cabParameters" and k in X_CAB_STEREO:
@@ -135,7 +150,19 @@ def require_original_tone_king():
         raise SystemExit(why)
 
 
-STATE_FIELDS_IGNORED =("out", "input", "amplitude", "warmup", "settle")
+def base_applies_change_warmup(pack):
+    """Whether `match.renderer_au.AudioUnitRenderer` applies a change warmup itself: the product's rule, read from the
+    pack's `calibration.change_warmup_s` (2026-12-05). -> bool."""
+    from match import renderer_au
+
+    try:
+        source = pathlib.Path(renderer_au.__file__).read_text()
+    except OSError:
+        return False
+    return "change_warmup_s" in source and float((pack.calibration or {}).get("change_warmup_s") or 0.0) > 0.0
+
+
+STATE_FIELDS_IGNORED = ("out", "input", "amplitude", "warmup", "settle")
 
 
 def state_key(command):
@@ -163,6 +190,7 @@ def _edition_renderer_class():
             self._edition_bin_dir = None
             self._last_state = None
             self._last_process = None
+            self._guarded_process = None
             if self.edition == "x" and kw.get("binary") is None:
                 self._edition_bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-x-"))
                 try:
@@ -174,7 +202,29 @@ def _edition_renderer_class():
 
         @property
         def render_path(self):
-            return self.edition
+            """This renderer's `render_path` record (the plugin's own version once its server has started)."""
+            return render_path(self.edition, self._plugin_version)
+
+        def _warms_here(self):
+            """Whether this class applies X's change warmup. Not when `match/renderer_au.py` applies one itself from
+            the pack's `calibration.change_warmup_s` (the product's rule): then it is applied once, there."""
+            return self.edition == "x" and not base_applies_change_warmup(self._pack())
+
+        def _one_render(self, di, settings, frames):
+            import numpy as np
+
+            audio = super()._one_render(di, settings, frames)
+            if self.edition == "x" and self._process is not self._guarded_process:
+                # The first render of each X server process: exact zeros for a non-zero input mean the engine never
+                # started (MAIN-LOOP-PRIME). Raise before the parent's auto-isolate retry can return the silence.
+                self._guarded_process = self._process
+                if np.any(np.asarray(di)) and not np.any(np.asarray(audio)):
+                    from match.renderer_au import AudioUnitError
+
+                    raise AudioUnitError("Morgan Amps Suite X rendered exact silence on its first render in this "
+                                         "process: its engine did not start (MAIN-LOOP-PRIME in "
+                                         "learn/au_render_server_bounded.swift)")
+            return audio
 
         def _au_triple(self):
             return dict(X_AUDIO_UNIT) if self.edition == "x" else super()._au_triple()
@@ -185,7 +235,7 @@ def _edition_renderer_class():
                 if command.get("edits") is not None:
                     command["edits"] = x_edit_dicts(command["edits"])
                 key = state_key(command)
-                if key != self._last_state or self._process is not self._last_process:
+                if self._warms_here() and (key != self._last_state or self._process is not self._last_process):
                     command["warmup"] = max(float(command.get("warmup") or 0.0), X_CHANGE_WARMUP_S)
                     timeout = None if timeout is None else timeout + 2.0 * X_CHANGE_WARMUP_S
                 self._last_state, self._last_process = key, self._process
@@ -193,7 +243,9 @@ def _edition_renderer_class():
 
         def _quality_identity(self):
             base = super()._quality_identity()
-            return base + (f";edition=x;change_warmup_s={X_CHANGE_WARMUP_S:g}" if self.edition == "x" else "")
+            if self.edition != "x":
+                return base
+            return base + ";edition=x" + (f";change_warmup_s={X_CHANGE_WARMUP_S:g}" if self._warms_here() else "")
 
         def close(self):
             try:

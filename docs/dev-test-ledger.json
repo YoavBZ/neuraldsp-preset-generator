@@ -21924,6 +21924,31 @@
     },
     "check": "learn/direct_stems.check_recipe: on X it reads recipe-x.json and refuses unless its sha256 is this phase's recipe_sha256; the original keeps recipe.json",
     "code": "learn/board_x_parity.py recipe"
+   },
+   "phase_board_x_carry": {
+    "declared": "2026-12-05, after the independent review of the X migration (PASS WITH AMENDMENTS; amendments 3 and 5 recorded here): the X check of RENDER_PATH_RULE has run (phase_board_x_parity), so the sealed records carry over to X",
+    "from": "original",
+    "to": {
+     "bundle": "Morgan Amps Suite X.component",
+     "version": "1.0.0",
+     "server_sha256": "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"
+    },
+    "guard": "board.render_path_refusal maps a record on 'from' onto 'to' (board.path_carry); a later X path (another plugin version or server source) is not carried",
+    "floor_on_the_ln_scale": {
+     "max_abs_ln_shift_per_song": 0.0194,
+     "max_abs_entry_mean_ln_vs_cen_shift": 0.0006,
+     "per_entry": {
+      "brd-ceil": 0.0006,
+      "brd-model": 0.0001,
+      "brd-now": 0.0002,
+      "brd-rebuild": 0.0001,
+      "brd-rebuild-2": 0.0002
+     },
+     "against": "the 0.05 ln floor of what the score reads; phase_board_x_parity's 0.011 is an absolute J0 shift"
+    },
+    "scope": "every sealed entry means the five entries/ entries (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2) on their 77 built entry-songs; real-song clips and the brdr/brdt page renders were not re-rendered: they carry over by the same render path",
+    "commit_reachability": "phase_board_x_parity's commit c3edf35f is on origin/x-edition-render-run (kept); 85fdbf41 on origin/x-edition-render is tree-identical to that branch's head 614fc565, and the render-path files are blob-identical between c3edf35f and 85fdbf41",
+    "server_sha256": "the sha256 of learn/au_render_server_bounded.swift (the source every X render's server is compiled from per process)"
    }
   }
  ],

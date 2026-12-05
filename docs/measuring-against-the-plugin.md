@@ -556,8 +556,17 @@ board's render path). Learn renders through X by default
 (`learn/morgan_edition.py`: `knob_ceiling.Renderer` and every learn renderer
 built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` renders through the
 original while it is installed), and stops if X's first render is exact
-silence. The shipped `scripts/au_render_server.swift` is not changed, so the
-product's `AudioUnitRenderer` still cannot render X.
+silence. The shipped `scripts/au_render_server.swift` is not changed, so
+`match`'s `AudioUnitRenderer` still cannot render X. The product's model path
+does render on X: its render stage goes through `knob_ceiling.Renderer` (X by
+default, `check_recipe` against the X recipe). But `scripts/model_preset.py`
+still writes presets from the original's factory templates, in the original's
+layout. When the original is uninstalled, these still read its folder:
+`scripts/model_preset.py`, `learn/cen_crunch_start.py`,
+`research/listening_check.py`, `research/score_shortlists.py`,
+`research/prepare_shortlist_runs.py`, `research/generate_routing.py` and
+`research/audit_shortlist_runs.py`. Writing presets that load in X is a
+product task.
 
 Learn reads presets from Morgan Amps Suite X's folder. Its 108 factory presets
 have the original's names; read through learn's reader (an X file's `cabStereo`

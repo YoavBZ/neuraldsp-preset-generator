@@ -8,7 +8,7 @@ from learn import morgan_edition as ME
 
 def test_edition_defaults_to_x_and_reads_the_environment(monkeypatch):
     monkeypatch.delenv(ME.EDITION_ENV, raising=False)
-    assert ME.edition() == "x" == ME.render_path()
+    assert ME.edition() == "x" and ME.render_path() == ME.render_path("x") != "original"
     monkeypatch.setenv(ME.EDITION_ENV, "original")
     assert ME.edition() == "original" == ME.render_path()
     assert ME.edition("x") == "x"
@@ -61,6 +61,7 @@ def _bare(edition):
     cls = ME.EditionRenderer
     r = object.__new__(cls)
     r.edition, r._last_state, r._last_process, r._edition_bin_dir = edition, None, None, None
+    r._pack_cache, r._plugin_version, r.pack_id = None, None, "morgan"
     r._process = _Process()
     return r
 
@@ -119,3 +120,102 @@ def test_every_tone_king_render_path_in_learn_checks_for_the_original():
     for fn in ("def menu():", "def render(split, i, n):", "def repeat():"):
         body = tb[tb.index(fn):]
         assert body.index("require_original_tone_king()") < body.index("\ndef ", 1)
+
+
+class _Result:
+    def __init__(self, audio):
+        self.audio = audio
+
+
+class _Stub:
+    def __init__(self, out):
+        self.out = out
+
+    def render(self, x, settings):
+        return _Result(self.out(x))
+
+
+def _k_renderer(edition, out):
+    from learn import knob_ceiling as K
+
+    rr = object.__new__(K.Renderer)
+    rr.edition, rr.count, rr.r = edition, 0, _Stub(out)
+    return rr
+
+
+def test_knob_ceilings_guard_stops_a_silent_first_render_on_x_only():
+    np = pytest.importorskip("numpy")
+    di = np.ones(64, np.float32)
+    with pytest.raises(SystemExit, match="exact silence"):
+        _k_renderer("x", np.zeros_like).render(di, 1, {})
+    assert not np.any(_k_renderer("original", np.zeros_like).render(di, 1, {}))      # the original: untouched
+    assert np.all(_k_renderer("x", lambda x: x * 0.5).render(di, 1, {}) == 0.5)       # sound on X: passes
+    assert not np.any(_k_renderer("x", np.zeros_like).render(np.zeros(64, np.float32), 1, {}))   # silence in: no stop
+
+
+def _edition_renderer(monkeypatch, edition, outputs):
+    """An EditionRenderer whose parent `_one_render` returns `outputs` in turn (no plugin)."""
+    from match.renderer_au import AudioUnitRenderer
+
+    it = iter(outputs)
+    monkeypatch.setattr(AudioUnitRenderer, "_one_render", lambda self, di, settings, frames: next(it))
+    r = _bare(edition)
+    r._guarded_process = None
+    return r
+
+
+def test_the_edition_renderer_stops_a_silent_first_render_per_x_process_before_the_retry(monkeypatch):
+    np = pytest.importorskip("numpy")
+    from match.renderer_au import AudioUnitError
+
+    di, zeros, sound = np.ones(64, np.float32), np.zeros(64, np.float32), np.full(64, 0.5, np.float32)
+    r = _edition_renderer(monkeypatch, "x", [zeros])
+    with pytest.raises(AudioUnitError, match="exact silence"):
+        r._one_render(di, {}, 64)
+    r = _edition_renderer(monkeypatch, "x", [sound, zeros, zeros])
+    assert r._one_render(di, {}, 64) is sound
+    assert r._one_render(di, {}, 64) is zeros                 # later renders in the same process: not this guard's
+    r._process = _Process()                                   # a new process: guarded again
+    with pytest.raises(AudioUnitError):
+        r._one_render(di, {}, 64)
+    r = _edition_renderer(monkeypatch, "x", [zeros])
+    assert r._one_render(zeros, {}, 64) is zeros              # silence in, silence out: not a fault
+    r = _edition_renderer(monkeypatch, "original", [zeros])
+    assert r._one_render(di, {}, 64) is zeros                 # the original keeps the parent's auto-isolate path
+
+
+def test_the_change_warmup_is_applied_once_when_the_shipped_renderer_applies_it(monkeypatch):
+    from match.renderer_au import AudioUnitRenderer
+
+    class Pack:
+        calibration = {"change_warmup_s": 1.0}
+
+    sent = []
+    monkeypatch.setattr(AudioUnitRenderer, "_exchange", lambda self, command, timeout=None: sent.append(command))
+    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: True)
+    r = _bare("x")
+    r._pack = lambda: Pack()
+    r._exchange({"out": "/o.wav", "selectAmp": 1, "edits": []})
+    assert "warmup" not in sent[0]                            # the parent warms, from the pack's calibration
+    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: False)
+    r._exchange({"out": "/o2.wav", "selectAmp": 2, "edits": []})
+    assert sent[1]["warmup"] == ME.X_CHANGE_WARMUP_S
+
+
+def test_base_applies_change_warmup_reads_the_pack_and_the_shipped_renderer():
+    class P:
+        def __init__(self, c):
+            self.calibration = c
+
+    assert ME.base_applies_change_warmup(P({})) is False
+    from match import renderer_au
+
+    shipped = "change_warmup_s" in open(renderer_au.__file__).read()
+    assert ME.base_applies_change_warmup(P({"change_warmup_s": 1.0})) is shipped
+
+
+def test_the_x_render_path_record_names_the_bundle_version_and_server():
+    rp = ME.render_path("x")
+    assert rp["bundle"] == "Morgan Amps Suite X.component" and rp["version"] == ME.X_PLUGIN_VERSION
+    assert len(rp["server_sha256"]) == 64 and ME.render_path("original") == "original"
+    assert ME.render_path("x", "1.0.1")["version"] == "1.0.1"

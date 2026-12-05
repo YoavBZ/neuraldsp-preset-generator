@@ -485,8 +485,8 @@ class Renderer:
 
     @property
     def render_path(self):
-        """What a record rendered here carries as `render_path`: "x" or "original"."""
-        return self.edition
+        """What a record rendered here carries as `render_path` (`morgan_edition.render_path`)."""
+        return self.r.render_path
 
     def menu(self):
         """amp -> {name: (select, {(module, key): stored})}."""

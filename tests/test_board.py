@@ -1630,20 +1630,29 @@ def test_the_board_table_prints_a_best_per_class():
 
 def test_the_render_path_is_recorded_and_a_mixed_read_refuses(tmp_path):
     x = {"bundle": "made-up.vst3", "version": "9.9", "server_sha256": "f" * 64}
-    assert B.render_path_id(None) == B.RENDER_PATH_ORIGINAL == B.RENDER_PATH == "original"
+    assert B.render_path_id(None) == B.RENDER_PATH_ORIGINAL == "original"
+    from learn import morgan_edition as ME
+
+    assert B.RENDER_PATH == ME.render_path()          # this code's path: X's record by default since 2026-12-05
     assert B.render_path_id(x) == "made-up.vst3|9.9|" + "f" * 64
     with pytest.raises(SystemExit):
         B.render_path_id({"bundle": "x"})
-    assert B.render_path_refusal({"a": {}, "b": {"render_path": "original"}}) is None
-    assert "mixes render paths" in B.render_path_refusal({"a": {}, "b": {"render_path": x}})
+    assert B.render_path_refusal({"a": {}, "b": {"render_path": "original"}}, carry={}) is None
+    assert "mixes render paths" in B.render_path_refusal({"a": {}, "b": {"render_path": x}}, carry={})
+    # the ledger's carry-over (the X check) maps sealed "original" records onto the path they carried to, and no other
+    carry = {"original": B.render_path_id(x)}
+    assert B.render_path_refusal({"a": {}, "b": {"render_path": x}}, carry=carry) is None
+    y = {**x, "version": "9.10"}
+    assert "mixes render paths" in B.render_path_refusal({"a": {}, "b": {"render_path": y}}, carry=carry)
+    assert B.path_carry({}) == {} and B.path_carry({B.X_CARRY_KEY: {"from": "original", "to": x}}) == carry
     e = B.entry_doc(B.MODEL, "made up", "c" * 40, "2026-12-05", "all", True, None, {"t": "1" * 64})
-    assert e["render_path"] == "original" and B.entry_doc(B.MODEL, "m", "c" * 40, "2026-12-05", "all", True, None,
+    assert e["render_path"] == B.RENDER_PATH and B.entry_doc(B.MODEL, "m", "c" * 40, "2026-12-05", "all", True, None,
                                                           {}, render_path=x)["render_path"] == x
     from learn import board_page as P
 
     key = P.key_doc("made-up-1", B.MODEL, B.NOW, [{"tag": "a" * 12, "kind": "built"}], "b" * 12)
-    assert key["render_path"] == "original" and P.key_doc_n("made-up-2", [B.MODEL, B.NOW], (B.MODEL, B.NOW), [],
-                                                            "b")["render_path"] == "original"
+    assert key["render_path"] == B.RENDER_PATH and P.key_doc_n("made-up-2", [B.MODEL, B.NOW], (B.MODEL, B.NOW), [],
+                                                               "b")["render_path"] == B.RENDER_PATH
     assert B.read_path_refusal(key, [tmp_path]) is None                       # nothing written: the key alone
     B.entry_json(B.MODEL, tmp_path).parent.mkdir(parents=True)
     B.entry_json(B.MODEL, tmp_path).write_text(json.dumps({**e, "render_path": x}))
@@ -1697,3 +1706,12 @@ def test_the_twin_declares_the_next_tracks_and_stays_public_safe():
     for f in ("DOCS-INDEX.md", "ROADMAP.md"):
         text = (REPO / "docs" / f).read_text()
         assert "brda-1" in text and "brd-split" in text, f
+
+
+def test_the_checkouts_ledger_carries_the_sealed_records_to_learns_x_path():
+    """phase_board_x_carry: sealed 'original' records read as X's path, so a new page on X may play them."""
+    from learn import morgan_edition as ME
+
+    carry = B.path_carry()
+    assert carry == {"original": B.render_path_id(ME.render_path("x"))}
+    assert B.render_path_refusal({"sealed": {}, "new": {"render_path": ME.render_path("x")}}) is None

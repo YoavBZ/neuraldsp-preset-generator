@@ -1953,7 +1953,12 @@ def census_power(counts, tie=CENSUS_TIE, shares=CENSUS_SHARES, draws=POWER_DRAWS
 # on more than one path. A record with none is "original" (the original plugin through the bounded AU server,
 # `knob_ceiling.Renderer`): every sealed record before 2026-12-05. Sealed files are never edited.
 RENDER_PATH_ORIGINAL = "original"
-RENDER_PATH = RENDER_PATH_ORIGINAL     # the path this code renders on; a move to Morgan Amps Suite X changes it here
+# The path this code renders on: Morgan Amps Suite X's record since 2026-12-05 (`morgan_edition.render_path()`:
+# {bundle, version, server_sha256}; "original" with NDSP_MORGAN_EDITION=original while the original is installed).
+# Sealed records stay "original"; they carry over to X on phase_board_x_parity.
+from learn import morgan_edition as _ME  # noqa: E402  (stdlib at import)
+
+RENDER_PATH = _ME.render_path()
 RENDER_PATH_FIELDS = ("bundle", "version", "server_sha256")   # a new path's record: the plugin bundle, its version and
 #                                                               the render server binary's sha256
 RENDER_PATH_RULE = {
@@ -1993,11 +1998,29 @@ def render_path_of(doc):
     return render_path_id((doc or {}).get("render_path"))
 
 
-def render_path_refusal(docs):
-    """(Pure.) Why a read may not go ahead, or None: everything it plays ({label: record}) shares one render path."""
+X_CARRY_KEY = "phase_board_x_carry"     # the ledger's carry-over of sealed "original" records to X (the X check)
+
+
+def path_carry(entry=None):
+    """{old path id: new path id} the ledger's `board` entry declares carried over (`phase_board_x_carry`: the X
+    check, phase_board_x_parity, held the sealed records on X). `entry` None: this checkout's ledger. -> dict."""
+    if entry is None:
+        p = REPO / LEDGER_PATH
+        entry = entry_of(p.read_text()) if p.exists() else None
+    rec = (entry or {}).get(X_CARRY_KEY) or {}
+    if not (rec.get("from") and rec.get("to")):
+        return {}
+    return {render_path_id(rec["from"]): render_path_id(rec["to"])}
+
+
+def render_path_refusal(docs, carry=None):
+    """Why a read may not go ahead, or None: everything it plays ({label: record}) shares one render path, once the
+    ledger's carry-over (`path_carry`; pass `carry` to test) maps a sealed record's path onto the one it carried to."""
+    carry = path_carry() if carry is None else carry
     paths = {}
     for label, d in sorted(docs.items()):
-        paths.setdefault(render_path_of(d), []).append(label)
+        rp = render_path_of(d)
+        paths.setdefault(carry.get(rp, rp), []).append(label)
     if len(paths) <= 1:
         return None
     return "a read mixes render paths: " + "; ".join(f"{p}: {', '.join(v[:4])}{' ...' if len(v) > 4 else ''}"
