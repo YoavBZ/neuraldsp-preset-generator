@@ -1,9 +1,9 @@
 # Selectors and musical timing
 
-This page covers Morgan Amps Suite. Tone King's delay recipes mostly use its
-verified sync-note selectors. Its free-time delay keys (`delayTimeMSL`,
-`delayTimeMSR`) run from 100 to 1100, in milliseconds by their name, though the
-manifest marks the unit unknown; the `delay/short-slap` recipe shows them in use.
+This page covers Morgan Amps Suite X (pack `morgan`). Tone King X's delay runs free
+(`delayTimeL`, `delayTimeR`, 100 to 1100 ms) or synced (`delaySync` at `"DAW"`, with
+the sync notes `delayNoteL` and `delayNoteR`); its recipes use the sync notes, and
+`delay/short-slap` shows the free times in use.
 
 ## Musically-timed delay: use milliseconds
 
@@ -101,7 +101,7 @@ and nothing below is needed:
 
 ```bash
 swiftc -swift-version 5 -O scripts/au_probe.swift -o /tmp/au_probe
-/tmp/au_probe aumf NMAS NDSP values cabParameters/leftRoomMicType 0,1,2
+/tmp/au_probe aumf MASX NDSP values cabParameters/leftRoomMicType 0,1,2
 ```
 
 That writes each index into the preset document, hands it to the plugin, and

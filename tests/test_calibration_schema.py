@@ -364,11 +364,15 @@ def test_morgan_legacy_provenance_cannot_be_inferred_from_a_build_prefix(
 
     from match import invert
 
-    path = PACKS / "morgan" / "eq_basis.json"
+    # The original edition's legacy basis (1.1.1), kept as a fixture since 0.7.131 removed it from the pack.
+    path = pathlib.Path(__file__).resolve().parent / "morgan_eq_basis_original.json"
     document = copy.deepcopy(_load(path))
     document.pop("provenance_schema", None)
     document["renderer"]["renderer_build"] = build
     monkeypatch.setattr(invert, "_read_basis_document", lambda _path: document)
+    is_file = pathlib.Path.is_file
+    monkeypatch.setattr(pathlib.Path, "is_file", lambda self: (
+        True if self.parts[-2:] == ("morgan", "eq_basis.json") else is_file(self)))
     amp = next(iter(document["amps"]))
 
     with pytest.raises(invert.InversionError, match="provenance schema"):

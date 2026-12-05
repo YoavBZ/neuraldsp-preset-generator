@@ -822,9 +822,12 @@ def test_the_warm_up_reaches_the_server():
 
 
 def test_the_warm_up_is_in_the_cache_identity_only_when_set():
-    assert "change_warmup_s" not in renderer().metadata().quality_mode
     assert "change_warmup_s" not in renderer("toneking").metadata().quality_mode
+    assert "change_warmup_s" not in renderer("toneking_x").metadata().quality_mode
     made = renderer()
+    made.change_warmup_s = 0.0
+    assert "change_warmup_s" not in made.metadata().quality_mode
+    assert not any("discards" in note for note in made.metadata().notes)
     made.change_warmup_s = 1.0
     assert made.metadata().quality_mode.endswith(";process=reuse;change_warmup_s=1")
     assert any("discards 1 s" in note for note in made.metadata().notes)
