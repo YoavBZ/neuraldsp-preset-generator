@@ -50,7 +50,9 @@ lives in the linked documents. Last updated 2026-12-05.
   against the real amp track; the first real read with no circle), and brdq-1 (a DI-free measure, only on the user's
   yes). The current best is now per class: brd-rebuild for clean built songs, brd-model for crunch and real songs.
   First the census of usable real-amp songs (zero renders), then T-B's code, then T-A. No render until the Morgan
-  Amps Suite X path is checked or the user names the path.
+  Amps Suite X path is checked or the user names the path. The census is sealed (18 clean / 3 crunch at the default
+  tiers); brda-1's code (C2: intake, the Songs, the scope page, the entries, the cards and the read) is written and
+  tested, nothing run (`phase_board_realamp_c2`).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

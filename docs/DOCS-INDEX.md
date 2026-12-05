@@ -106,7 +106,10 @@ was declared, what was measured, and the research behind it.
   declared only, the user's yes first). The current best is per kind and class (`board.current_bests`); every render
   record, entry and page key carries `render_path`, and a read refuses mixed paths. The census (C1,
   `learn/board_realamp.py` and `learn/board_realamp_run.py`; sealed `phase_board_realamp_census`) counts the
-  real-amp songs with the power at the count.
+  real-amp songs with the power at the count. C2 (the same two files; declared `phase_board_realamp_c2`): intake at
+  the default tiers, the Songs (the amp track in its own session's backing, placed by `place_mix`), the Song-only
+  scope page, the entries through each song's leak-free C′ fold, the cards (each preset through the true DI at the
+  measured lag) and the read per class row.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

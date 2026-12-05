@@ -7,7 +7,26 @@
 Reads the stored catalogues and crop records (the label table, held-out sets 1 to 3, sets 4 and 5), the session audio
 on disk (frame powers only, cached under <data>/board-realamp/census-cache), D0's K3 folds, C3r's training rows
 (brd-model's) and the sealed lists; writes <data>/board-realamp/census.json once. Rules: `learn/board_realamp.py`.
-census.json stays private (titles, bands, paths); the ledger gets its sha256 and counts."""
+census.json stays private (titles, bands, paths); the ledger gets its sha256 and counts.
+
+C2 (the next-tracks plan's C2 as amended; declared as `phase_board_realamp_c2`): intake, build, scope, the entries'
+steps, the cards, the page and the read brda-1. Each step refuses until the one before it is sealed on origin/board:
+
+    $MAIN -m learn.board_realamp_run intake --data-dir D [--tier set45] [--allow-released]  # zero renders; seal _intake
+    $MAIN -m learn.board_realamp_run build --data-dir D          # zero renders (CPU): the Songs; seal _build
+    $MAIN -m learn.board_realamp_run scope --data-dir D          # the Song-only page; then scope-answers --answers F,
+                                                                 # seal _scope
+    $MAIN -u -m learn.board_realamp_run separate --data-dir D    # X-LANCE (MSST venv, MPS), never beside renders
+    $MAIN -u -m learn.board_realamp_run model --data-dir D       # brd-model by the product path (6 renders a song)
+    $MAIN -m learn.board_realamp_run models --data-dir D         # zero renders; seal _models
+    OMP_NUM_THREADS=2 $TORCH_PY -m learn.board_realamp_run rebuild-di --data-dir D   # C′ by the song's fold, CPU
+    $MAIN -m learn.board_realamp_run carriers --data-dir D       # the board's carrier rule; zero renders
+    $MAIN -m learn.board_realamp_run plan --data-dir D           # zero renders; seal _plan
+    $MAIN -u -m learn.board_realamp_run search --first 2 --data-dir D; then search --shard k/3  (k = 0, 1, 2)
+    $MAIN -m learn.board_realamp_run answers --data-dir D        # zero renders; seal _entry
+    $MAIN -u -m learn.board_realamp_run render --shard k/3 --data-dir D   # the cards: 2 renders a song and entry
+    $MAIN -m learn.board_realamp_run score --data-dir D; page --data-dir D (seal phase_board_read_brda-1);
+    read --answers F --data-dir D; outcome --data-dir D"""
 
 import argparse
 import hashlib
@@ -513,7 +532,1485 @@ def cmd_seal(args):
     print(json.dumps({B.KEY_REALAMP_CENSUS: seal_row(body, B.file_sha(p))}, indent=1))
 
 
+# === C2: intake, build, scope, the entries' steps, the cards, the page and the read brda-1 ============================
+# The rules: `learn/board_realamp.py` (SONG_RULE, CARD_RULE, READ_RULE; `phase_board_realamp_c2`). Every file lives under
+# <data>/board-realamp/ (the screen's layout): intake.json, songs/<tag>/, truth/<tag>/, build.json, scope/, screen/<tag>/
+# model/, models.json, work/ (rebuild.json, di/, carriers.json, carriers/, plan.json, runs/<tag>/, answers.json,
+# stop.json), entries/<name>/; the page, its key and read.json under <board root>/reads/brda-1/ (the board's
+# reads.jsonl). No numpy or torch at import.
+
+SCHEMAS_C2 = {"intake": "board-realamp-intake-1", "place": "board-realamp-place-1", "build": "board-realamp-build-1",
+              "scope": "board-realamp-scope-1", "models": "board-realamp-models-1", "rebuild": "board-realamp-di-1",
+              "carriers": "board-realamp-carriers-1", "plan": "board-realamp-plan-1", "run": "board-realamp-run-1",
+              "stop": "board-realamp-stop-1", "clip": "board-realamp-clip-1", "score": "board-realamp-score-1",
+              "read": "board-realamp-read-1"}
+MANIFEST = "references/datasets-board-amp/manifest.json"     # downloads (top-up only, each named to the user first)
+ABOUT = {B.MODEL: "brd-model on the real-amp songs (brda-1): the product's model path at 0.7.130 (product_path answers, "
+                  "render, pick) on the Song alone",
+         B.REBUILD: "brd-rebuild on the real-amp clean songs (brda-1): the Song's X-LANCE stem rebuilt by the song's "
+                    "leak-free C′ fold, searched as brd-rebuild from brd-model's preset; a fallback keeps brd-model's",
+         B.SPLIT: "brd-split on the real-amp crunch songs (brda-1): unit B1's search through the same carrier"}
+FIRST = 2
+
+
+def intake_path(data=None):
+    return root(data) / "intake.json"
+
+
+def build_path(data=None):
+    return root(data) / "build.json"
+
+
+def scope_root(data=None):
+    return root(data) / "scope"
+
+
+def model_dir(t, data=None):
+    return root(data) / "screen" / t / "model"
+
+
+def models_path(data=None):
+    return root(data) / "models.json"
+
+
+def work_root(data=None):
+    return root(data) / "work"
+
+
+def clip_record(name, t, data=None):
+    return B.clip_paths(name, t, root(data))
+
+
+def render_path_now(renderer=None):
+    """The render path this process renders on: the renderer's own `render_path` where it has one (the X edition's
+    renderer), else `morgan_edition.render_path()` once the X render path merges, else `board.RENDER_PATH`."""
+    rp = getattr(renderer, "render_path", None) if renderer is not None else None
+    if rp:
+        return B.render_path_id(rp)
+    try:
+        from learn import morgan_edition as ME
+    except ImportError:
+        return B.render_path_id(B.RENDER_PATH)
+    return B.render_path_id(ME.render_path())
+
+
+class RealampPage:
+    """brda-1's adapter for `board_rebuild2_run`'s helpers (`song_inputs`, `start_reference`, the stop and the plan's
+    seal): its keys, schemas, roots and stop."""
+    READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = B.READ_REALAMP, B.KEY_REALAMP, RA.KEY_PLAN, RA.KEY_STOP, RA.KEY_ENTRY
+    KEY_READ, KEY_READ_OUT = RA.KEY_READ, RA.KEY_READ_OUT
+    SCHEMAS, STOP_REASONS = SCHEMAS_C2, RA.STOP_REASONS
+    screen_root, work_root = staticmethod(root), staticmethod(work_root)
+
+    def stop_record(self, reason, numbers, step):
+        return {"schema": SCHEMAS_C2["stop"], "code": RA.STOP_CODE, "reason": reason, "numbers": numbers,
+                "step": step, "next": "a fault: stop for the orchestrator; nothing later runs until it is sealed"}
+
+
+PAGE = RealampPage()
+
+
+def _p2():
+    from learn import board_rebuild2_run as P2
+
+    return P2
+
+
+def _ctx_class():
+    P2 = _p2()
+    from learn import board_rebuild_run as R
+
+    class Ctx(P2.Ctx):
+        """brd-rebuild's run context on brda-1's adapter; the recipe checks folds 1 and 3 by their pins too
+        (`board_rebuild_run.net_checked_pinned`)."""
+
+        def __init__(self, *a, **k):
+            k.setdefault("pg", PAGE)
+            super().__init__(*a, **k)
+
+        def recipe(self, fold, stem):
+            if self._recipe is None:
+                self._recipe = R.torch_recipe(self.data, net_check=R.net_checked_pinned)
+            return self._recipe(fold, stem)
+
+    return Ctx
+
+
+def make_ctx(data=None, **k):
+    return _ctx_class()(data=data, log=k.pop("log", lambda m: print(m, flush=True)), **k)
+
+
+def save_once(p, obj):
+    p = pathlib.Path(p)
+    if p.exists():
+        raise SystemExit(f"{p} exists: written once")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, indent=1, ensure_ascii=False, default=float) + "\n")
+
+
+def read_doc(p):
+    p = pathlib.Path(p)
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def sealed_doc(ctx, path, key, what):
+    """A file under its seal on origin/board (field sha256). -> its body."""
+    path = pathlib.Path(path)
+    why = B.seal_refusal(ctx.ledger(), key, B.file_sha(path) if path.exists() else None)
+    if why:
+        raise SystemExit(f"{what}: {why}")
+    return json.loads(path.read_text())
+
+
+def declaration_refusal(led):
+    """(Pure.) Why C2's steps may not run, or None: origin/board holds phase_board_realamp_c2 equal to the code's."""
+    d = (led or {}).get(RA.KEY_C2)
+    if not isinstance(d, dict):
+        return f"{B.BOARD_REF} has no {RA.KEY_C2}: the declaration first"
+    diff = sorted(k for k, v in RA.c2_declaration().items() if d.get(k) != v)
+    return f"{RA.KEY_C2} on {B.BOARD_REF} is not the code's declaration ({diff})" if diff else None
+
+
+# --- intake (zero renders) ---------------------------------------------------------------------------------------------
+
+def manifest_check(data):
+    """The downloads manifest, verified when present (`board_realamp.manifest_problems`). -> its summary."""
+    p = pathlib.Path(data).expanduser() / MANIFEST
+    if not p.exists():
+        return {"manifest": None, "archives": 0, "downloads": 0}
+    m = json.loads(p.read_text())
+    base = p.parent
+
+    def sha_of(e, f):
+        q = base / RA.archive_folder(e) / f
+        return sha_file(q) if q.exists() else None
+
+    bad = RA.manifest_problems(m, sha_of)
+    if bad:
+        raise SystemExit(f"the downloads manifest does not verify: {bad[:5]}")
+    n = len(RA.manifest_entries(m))
+    return {"manifest": B.file_sha(p), "archives": n, "downloads": n}
+
+
+def intake_song(p, live):
+    """(Pure.) One chosen census part and its live re-resolution (`resolve` on `gather`'s record) -> intake.json's row.
+    Refuses a part whose files are not the census's."""
+    if not live.get("files_ok") or live.get("file_sha256") != p.get("file_sha256"):
+        raise SystemExit(f"{p['id']}: its files are not the census's (sha256): stop")
+    names, named = RA.backing_names(live["files"])
+    w = p.get("windows") or {}
+    if w.get("picked_s") is None:
+        raise SystemExit(f"{p['id']}: no picked window")
+    return {"tag": RA.song_tag(p["id"]), "id": p["id"], "tier": p["tier"], "set": p["set"], "cls": p["cls"],
+            "entry": RA.ROW_ENTRY[p["cls"]], "band": p["band"], "session": p["session"], "source": p["source"],
+            "title": p["title"], "part": p["part"], "folds": list(p["folds"]), "fold": RA.chosen_fold(p["folds"]),
+            "lag": RA.measured_lag(p["lag"]), "lag_record": p["lag"], "start_s": float(w["picked_s"]),
+            "session_dir": live["session_dir"], "files": live["files"], "file_sha256": live["file_sha256"],
+            "record_sha256": p.get("record_sha256"), "backing_tracks": names, "vocal_named_dropped": named,
+            "seen_by": p.get("seen_by"), "census_bleed_db": p.get("bleed_db"), "windows": w,
+            "released": p.get("released")}
+
+
+def do_intake(ctx, tiers=RA.DEFAULT_TIERS, allow_released=False):
+    """intake.json (zero renders, zero downloads), once: the census (under its seal) read at the chosen tiers, each
+    part's files re-resolved and checked against the census's sha256, its tag, fold, lag, window and backing tracks.
+    -> (doc, sha256)."""
+    out = intake_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: the intake is written once")
+    why = declaration_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    cen = sealed_doc(ctx, census_path(ctx.data), B.KEY_REALAMP_CENSUS, "the census")
+    chosen, dropped = RA.select_parts(cen["parts"], tuple(tiers), allow_released)
+    man = manifest_check(ctx.data)
+    lives = {(p["tier"], p["id"]): p for p in gather(ctx.data)}
+    idx, hashes = wav_index(ctx.data), {}
+    songs = {}
+    for p in chosen:
+        live = lives.get((p["tier"], p["id"]))
+        if live is None:
+            raise SystemExit(f"{p['id']}: not among the stored records any more: stop")
+        resolve(live, idx, hashes)
+        row = intake_song(p, live)
+        if row["tag"] in songs:
+            raise SystemExit(f"{p['id']}: tag {row['tag']} twice")
+        songs[row["tag"]] = row
+    counts = {c: sum(s["cls"] == c for s in songs.values()) for c in RA.CLASSES}
+    doc = {"schema": SCHEMAS_C2["intake"], "commit": ctx.commit(), "census_sha256": B.file_sha(census_path(ctx.data)),
+           "tiers": list(tiers), "allow_released": bool(allow_released),
+           "flags_note": "tiers beyond the default and released bands are the user's yes (recorded here)",
+           "songs": dict(sorted(songs.items())), "dropped_by_session_cap": dropped, "counts": counts,
+           "by_fold": {c: {str(f): sum(s["cls"] == c and s["fold"] == f for s in songs.values()) for f in RA.FOLDS}
+                       for c in RA.CLASSES},
+           "power": B.census_power(counts), "downloads": man, "renders": 0,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+def intake_doc(ctx):
+    return sealed_doc(ctx, intake_path(ctx.data), RA.KEY_INTAKE, "the intake")
+
+
+def intake_seal(doc, sha):
+    """(Pure.) phase_board_realamp_intake's row: hashes and counts only."""
+    return {"sha256": sha, "census_sha256": doc["census_sha256"], "commit": doc["commit"][:12], "tiers": doc["tiers"],
+            "allow_released": doc["allow_released"], "counts": doc["counts"], "by_fold": doc["by_fold"],
+            "power": {c: v["power"] for c, v in doc["power"].items()},
+            "notes": {c: v["note"] for c, v in doc["power"].items()},
+            "sessions_capped": sum(len(v) for v in doc["dropped_by_session_cap"].values()),
+            "downloads": doc["downloads"]["downloads"], "renders": 0}
+
+
+# --- the Song (numpy) --------------------------------------------------------------------------------------------------
+
+def realamp_song(amp, tracks, tag):
+    """The Song from its parts (numpy; zero renders): the amp sum (mono, float32-exact), the backing tracks [(name,
+    [n, 2], channels)] assembled as the board's backings (`preset_ladder.assemble`, no guitar-amp names, the pans seeded
+    by the tag), the gains at the board's exposure, the mix before mastering, then the board's master. -> {"song" (the
+    mastered mixdown dict), "pre", "backing" [n, 2] (float32-exact), "gtr", "place", "sum_err", "pans", "lg", "lb"}."""
+    import numpy as np
+
+    from learn import direct_stems as DS
+    from learn import pipeline_fix as P
+    from learn import preset_ladder as L
+    from learn import pretrain_set as PS
+    from learn import song_aug as SA
+
+    amp = np.asarray(amp, np.float32).astype(np.float64)
+    n = len(amp)
+    parts = L.assemble(np.zeros(n), np.zeros(n), tracks, set(), RA.LAYOUT, L.backing_rng(tag, seed=RA.REALAMP_SEED),
+                       n)
+    backing = np.stack([parts["s"][0], parts["s"][1]], 1).astype(np.float32).astype(np.float64)
+    lg, lb = float(SA.lufs(amp)), float(SA.lufs(backing.mean(axis=1)))
+    gb, _, ga = PS.mix_gains_db(lg, lb, RA.EXPOSURE_DB, 0.0, RA.MIX_LUFS)
+    ex = RA.master_example(tag)
+    mastered = DS.master_draw(ex)[0]
+    place = {"schema": SCHEMAS_C2["place"], "tag": tag, "kind": "realamp", "n": n, "sr": PS.SR,
+             "exposure_db": RA.EXPOSURE_DB, "mix_lufs": RA.MIX_LUFS, "layout": RA.LAYOUT,
+             "gains_db": {"gb": float(gb), "ga": float(ga)}, "target_lufs": lg, "mastered": bool(mastered),
+             "master_example": ex, "mode": "realamp", "pans": parts["pans"]}
+    gtr, _ = P.dfix_level(amp, lg, SA.lufs)
+    tL, tR = L.place(gtr, 0.0)
+    z = (np.zeros(n), np.zeros(n))
+    pre = L.mixdown({"t": (tL, tR), "o": z, "a": z, "s": (backing[:, 0], backing[:, 1])}, gb, ga, with_others=False)
+    want = 10 ** (ga / 20) * (gtr[:, None] + 10 ** (gb / 20) * backing)
+    err = float(max(np.max(np.abs(pre["L"] - want[:, 0])), np.max(np.abs(pre["R"] - want[:, 1]))))
+    song = L.master(pre, mastered, DS.master_draw(ex)[1], PS.SR)
+    return {"song": song, "pre": pre, "backing": backing, "gtr": gtr, "place": place, "sum_err": err,
+            "pans": parts["pans"], "lg": lg, "lb": lb}
+
+
+def bleed_db(backing_mid, amp, sr=48000, max_ms=RA.BLEED_LAG_MS):
+    """The backing's bleed of the amp track (numpy, beside only): the largest least-squares gain of the amp track in
+    the backing's mid over lags within +-max_ms, in dB (None for a silent amp track)."""
+    import numpy as np
+
+    a, b = np.asarray(amp, np.float64), np.asarray(backing_mid, np.float64)
+    e = float(np.dot(a, a))
+    if e <= 0:
+        return None
+    n = len(a) + len(b)
+    m = 1 << (n - 1).bit_length()
+    xc = np.fft.irfft(np.fft.rfft(b, m) * np.conj(np.fft.rfft(a, m)), m)
+    k = int(round(max_ms * sr / 1000))
+    best = max(float(np.max(np.abs(xc[:k + 1]))), float(np.max(np.abs(xc[-k:]))) if k else 0.0)
+    return round(20 * np.log10(max(best / e, 1e-12)), 2)
+
+
+def build_song(s, root_dir):
+    """One intake song's Song and truth (numpy; zero renders): the DI levelled as every DI, the amp sum, the backing
+    tracks, the Song (`realamp_song`), its checks, its files; place.json written last (the resume marker). -> place."""
+    import numpy as np
+    import soundfile as sf
+
+    from learn import board_build as BB
+    from learn import pipeline_fix as P
+    from learn import pretrain_set as PS
+    from learn import sep_s0 as S0
+    from learn import song_aug as SA
+    from learn import song_bank as SB
+
+    t, sd = s["tag"], pathlib.Path(s["session_dir"])
+    for f in [s["files"]["di"]] + list(s["files"]["amps"]):
+        if sha_file(sd / f) != s["file_sha256"].get("di" if f == s["files"]["di"] else f):
+            raise SystemExit(f"{t}: {f} is not the intake's file (sha256): stop")
+    di32 = SB.measure(PS.section_audio(sd / s["files"]["di"], s["start_s"])).astype(np.float32)
+    amp = np.asarray(P.bare_backing(sd, s["files"]["amps"], s["start_s"]), np.float32)
+    tracks = [(name, *S0.load_track(sd / name, s["start_s"], PS.SR)) for name in s["backing_tracks"]]
+    got = realamp_song(amp, tracks, t)
+    if got["sum_err"] > 1e-6:
+        raise SystemExit(f"{t}: the mix before mastering is not backing + the placed amp track ({got['sum_err']:.3g})")
+    song, place = got["song"], got["place"]
+    if not (np.isfinite(song["L"]).all() and np.isfinite(song["R"]).all()):
+        raise SystemExit(f"{t}: the Song is not finite: stop")
+    sdir, tdir = B.song_dir(t, root_dir), B.truth_dir(t, root_dir)
+    sdir.mkdir(parents=True, exist_ok=True)
+    tdir.mkdir(parents=True, exist_ok=True)
+    np.save(sdir / B.SONG_FILES["backing"], got["backing"].astype(np.float32))
+    np.save(tdir / B.TRUTH_FILES["di"], di32)
+    np.save(tdir / B.TRUTH_FILES["guitar"], amp)
+    rm, _ = BB.place_mix(np.load(tdir / B.TRUTH_FILES["guitar"]), place, np.load(sdir / B.SONG_FILES["backing"]))
+    replay = BB.replay_refusal(BB.mid_sha(song), BB.mid_sha(rm))
+    if replay:
+        raise SystemExit(f"{t}: THE REPLAY CHECK FAILED ({replay}): stop (no Song written)")
+    sf.write(str(sdir / B.SONG_FILES["song"]), np.stack([song["L"], song["R"]], 1).astype(np.float32), PS.SR,
+             subtype="FLOAT")
+    mid = (song["L"] + song["R"]) / 2
+    np.save(sdir / B.SONG_FILES["ref"], np.asarray(mid, np.float32))
+    pm = (got["pre"]["L"] + got["pre"]["R"]) / 2
+    files = {f"songs/{k}": B.file_sha(sdir / B.SONG_FILES[k]) for k in ("song", "ref", "backing")}
+    files.update({f"truth/{k}": B.file_sha(tdir / B.TRUTH_FILES[k]) for k in ("di", "guitar")})
+    place.update({"cls": s["cls"], "fold": s["fold"], "lag": s["lag"], "start_s": s["start_s"],
+                  "backing_tracks": len(s["backing_tracks"]), "vocal_named_dropped": len(s["vocal_named_dropped"]),
+                  "checks": {"sum_max_abs": got["sum_err"], "sum_tol": 1e-6, "replay_mid_sha256": BB.mid_sha(rm),
+                             "song_mid_sha256": BB.mid_sha(song), "replay_equal": True},
+                  "session_balance_db": round(got["lg"] - got["lb"], 2),
+                  "target_to_rest_db": float(SA.lufs(got["pre"]["target"]) - SA.lufs(pm - got["pre"]["target"])),
+                  "song_mid_lufs": float(SA.lufs(mid)), "backing_bleed_db": bleed_db(got["backing"].mean(axis=1), amp),
+                  "census_bleed_db": s.get("census_bleed_db"), "files": files, "renders": 0,
+                  "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    (sdir / B.SONG_FILES["place"]).write_text(json.dumps(place, indent=1, default=float) + "\n")
+    return place
+
+
+def song_files_refusal(t, root_dir):
+    """Why a real-amp song's files are not its build's, or None (zero renders)."""
+    p = B.song_dir(t, root_dir) / B.SONG_FILES["place"]
+    if not p.exists():
+        return f"{t}: not built"
+    place = json.loads(p.read_text())
+    now = {}
+    for k in ("song", "ref", "backing"):
+        f = B.song_dir(t, root_dir) / B.SONG_FILES[k]
+        now[f"songs/{k}"] = B.file_sha(f) if f.exists() else None
+    for k in ("di", "guitar"):
+        f = B.truth_dir(t, root_dir) / B.TRUTH_FILES[k]
+        now[f"truth/{k}"] = B.file_sha(f) if f.exists() else None
+    want = place.get("files") or {}
+    bad = sorted(k for k in want if now.get(k) != want[k])
+    return f"{t}: {len(bad)} files differ from the build's record: {bad}" if bad else None
+
+
+def do_build(ctx):
+    """Every intake song's Song and truth (zero renders, CPU), then build.json once. -> (doc, sha256)."""
+    out = build_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: the build is written once")
+    intake = intake_doc(ctx)
+    rdir = root(ctx.data)
+    for t, s in intake["songs"].items():
+        if (B.song_dir(t, rdir) / B.SONG_FILES["place"]).exists():
+            continue
+        ctx.disk_guard()
+        pl = build_song(s, rdir)
+        ctx.log(f"{t} {s['cls']}: built; exposure {pl['target_to_rest_db']:.2f} dB; session balance "
+                f"{pl['session_balance_db']} dB; backing bleed {pl['backing_bleed_db']} dB; mastered {pl['mastered']}")
+    songs = {}
+    for t in intake["songs"]:
+        why = song_files_refusal(t, rdir)
+        if why:
+            raise SystemExit(why)
+        pp = B.song_dir(t, rdir) / B.SONG_FILES["place"]
+        pl = json.loads(pp.read_text())
+        songs[t] = {"place_sha256": B.file_sha(pp), "files": pl["files"], "sum_max_abs": pl["checks"]["sum_max_abs"],
+                    "target_to_rest_db": pl["target_to_rest_db"], "mastered": pl["mastered"]}
+    doc = {"schema": SCHEMAS_C2["build"], "commit": ctx.commit(), "intake_sha256": B.file_sha(intake_path(ctx.data)),
+           "rule": RA.SONG_RULE, "songs": songs, "renders": 0, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+def build_doc(ctx):
+    return sealed_doc(ctx, build_path(ctx.data), RA.KEY_BUILD, "the build")
+
+
+def build_seal(doc, sha):
+    """(Pure.) phase_board_realamp_build's row: hashes and counts only."""
+    s = doc["songs"].values()
+    return {"sha256": sha, "intake_sha256": doc["intake_sha256"], "commit": doc["commit"][:12], "songs": len(doc["songs"]),
+            "mastered": sum(1 for x in s if x["mastered"]),
+            "largest_sum_error": max((x["sum_max_abs"] for x in s), default=None), "replay_equal": True, "renders": 0}
+
+
+# --- the scope page (zero renders) -------------------------------------------------------------------------------------
+
+def scope_intro(count):
+    """The scope page's intro, in plain words (each drop says what it means)."""
+    from learn import board_page as P
+
+    return ('<h1>Keep or drop: the real-amp songs</h1>\n<p class="intro">'
+            f"{count} songs of about 10 seconds, looping. Each card names the song and the guitar part it is about. "
+            "<b>Keep</b> a song if that guitar is clearly heard and its tone is one you could judge. Otherwise tap the "
+            "reason: <b>singing</b> (a voice sings over any of it); <b>buried</b> (that guitar is hard to hear under "
+            "the rest); <b>processed or broken</b> (it sounds processed, glitchy or broken). Only Keep stays in. Tap "
+            "Song, or press R; Space stops. All songs are set to the same loudness. <b>Headphones, please.</b> "
+            f"{P.SAVE_LINE}</p>\n{P.device_html()}\n" + '<p class="intro" id="loader"></p>')
+
+
+def scope_heading(it):
+    import html as H
+
+    return f'<h3>Song {it["n"]}: {H.escape(it["title"])}</h3><p class="who">{H.escape(it["part"])}</p>'
+
+
+def do_scope(ctx):
+    """The Song-only scope page (zero renders): one card a built song, the regular layout, the answers Keep, Drop:
+    singing, Drop: buried, Drop: processed or broken. -> scope/key.json's body."""
+    import random
+
+    import numpy as np
+
+    from learn import board_page as P
+
+    d = scope_root(ctx.data)
+    if (d / "key.json").exists():
+        raise SystemExit(f"{d / 'key.json'} exists: a rebuild hides the listener's stored answers")
+    intake, build = intake_doc(ctx), build_doc(ctx)
+    order = sorted(intake["songs"])
+    random.Random(f"{RA.REALAMP_SEED}|scope").shuffle(order)
+    items, audio, levels = [], {}, {}
+    for n, t in enumerate(order, 1):
+        why = song_files_refusal(t, root(ctx.data))
+        if why or B.file_sha(B.song_dir(t, root(ctx.data)) / B.SONG_FILES["place"]) != build["songs"][t]["place_sha256"]:
+            raise SystemExit(f"{t}: the song is not the sealed build's ({why})")
+        s = intake["songs"][t]
+        lev, info, lufs, _ = P.level_group({"ref": np.load(B.song_dir(t, root(ctx.data)) / B.SONG_FILES["ref"])})
+        if lufs["ref"] is None:
+            raise SystemExit(f"{t}: the Song has no loudness to level: stop")
+        it = {"id": f"a{n}", "n": n, "tag": t, "cls": s["cls"], "title": s["title"], "part": s["part"]}
+        items.append(it)
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        audio[f"{it['id']}-ref"] = lev["ref"]
+    got = P.write_pages(d / "page", scope_intro(len(items)), P.scope_cards_html(items, RA.SCOPE_ANSWERS, scope_heading),
+                        items, audio, P.scope_js(), "Keep Or Drop", set(P.LEAK_WORDS), ladder=False)
+    key = {"schema": SCHEMAS_C2["scope"], "build": got["build"], "seed": RA.REALAMP_SEED, "items": items,
+           "levels": levels, "answers": [v for v, _ in RA.SCOPE_ANSWERS],
+           "build_sha256": B.file_sha(build_path(ctx.data)), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (d / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False) + "\n")
+    return key
+
+
+def do_scope_answers(ctx, answers_file):
+    """The scope page's verdicts (zero renders), once: every card answered; only Keep stays in. -> (doc, sha256)."""
+    from learn import board_page as P
+    from learn import ear_eat as EE
+
+    d = scope_root(ctx.data)
+    out = d / "verdicts.json"
+    if out.exists():
+        raise SystemExit(f"{out} exists: the scope page is read once")
+    key = json.loads((d / "key.json").read_text())
+    raw = pathlib.Path(answers_file).read_text()
+    ex = EE.stored_answers(raw)
+    if ex.get("build") != key["build"]:
+        raise SystemExit(f"{answers_file}: build {ex.get('build')}, this page's is {key['build']}")
+    got = P.scope_verdicts(ex["answers"], key["items"], RA.SCOPE_ANSWERS)
+    (d / "answers.json").write_text(raw)
+    doc = {"schema": SCHEMAS_C2["scope"], "build": key["build"], "key_sha256": B.file_sha(d / "key.json"),
+           "verdicts": dict(sorted(got.items())), "keep": sorted(t for t, v in got.items() if v == P.KEEP),
+           "drop": sorted(t for t, v in got.items() if v != P.KEEP), "device": ex["answers"].get("device"),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+def scope_seal(doc, sha, intake):
+    """(Pure.) phase_board_realamp_scope's row: the verdicts' sha256 and the kept counts by class."""
+    c = {}
+    for v in doc["verdicts"].values():
+        c[v] = c.get(v, 0) + 1
+    kept = {cls: sum(1 for t in doc["keep"] if intake["songs"][t]["cls"] == cls) for cls in RA.CLASSES}
+    return {"sha256": sha, "build": doc["build"], "answers": c, "kept": kept, "power": {
+        cls: v["power"] for cls, v in B.census_power(kept).items()}, "renders": 0}
+
+
+def kept_songs(ctx):
+    """The sealed set: the intake's songs the scope page kept (verdicts under phase_board_realamp_scope). -> {tag: row}."""
+    intake = intake_doc(ctx)
+    v = sealed_doc(ctx, scope_root(ctx.data) / "verdicts.json", RA.KEY_SCOPE, "the scope verdicts")
+    return {t: intake["songs"][t] for t in v["keep"]}
+
+
+def rows_running(ctx):
+    """{cls: (runs?, why)}: clean always (when it has songs); crunch only when brdp-1 called it and brd-split's search
+    is wired (`split_search_wired`)."""
+    called, why = RA.crunch_called(ctx.ledger())
+    if called and not split_search_wired():
+        called, why = False, why + "; brd-split's search (unit B1) is not wired into brda-1 yet"
+    return {"clean": (True, "the clean row runs"), "crunch": (called, why)}
+
+
+def running_songs(ctx):
+    """The kept songs of the rows that run. -> ({tag: row}, rows_running)."""
+    rr = rows_running(ctx)
+    return {t: s for t, s in kept_songs(ctx).items() if rr[s["cls"]][0]}, rr
+
+
+def split_search_wired():
+    """Is brd-split's search (unit B1, `learn/board_split.py`) available to brda-1's crunch row? Not until B1 merges
+    and this hook is wired: the crunch row stays BRDA-none until then."""
+    return False
+
+
+# --- separation and brd-model's presets (the product path) -------------------------------------------------------------
+
+def do_separate(ctx):
+    """Each running song separated by X-LANCE as the product does (`product_path separate --start 0` on song.wav), one
+    at a time, never beside renders. -> songs separated."""
+    from learn import board_model as BM
+    from learn import board_screen as SC
+
+    songs, _ = running_songs(ctx)
+    done = 0
+    for t in sorted(songs):
+        why = song_files_refusal(t, root(ctx.data))
+        if why:
+            raise SystemExit(why)
+        md = model_dir(t, ctx.data)
+        if (md / "window.json").exists():
+            continue
+        md.mkdir(parents=True, exist_ok=True)
+        BM.wait_renders(ctx.log)
+        SC._run([SC.MSST_PY, "-m", "learn.product_path", "separate",
+                 B.song_dir(t, root(ctx.data)) / B.SONG_FILES["song"], "--out", md, "--start", "0"], ctx.log)
+        done += 1
+    return done
+
+
+def do_model(ctx):
+    """brd-model's preset for each separated running song: the product's model path at 0.7.130 (`product_path answers`
+    under the demucs venv with the song's class, `render` under this interpreter, `pick` under the demucs venv). -> songs
+    done."""
+    import sys as _sys
+
+    from learn import board_screen as SC
+
+    songs, _ = running_songs(ctx)
+    ctx.code_check()
+    done = 0
+    for t in sorted(songs):
+        md = model_dir(t, ctx.data)
+        if not (md / "window.json").exists():
+            raise SystemExit(f"{t}: not separated")
+        if (md / "preset.json").exists():
+            continue
+        ctx.disk_guard()
+        if not (md / "answers.json").exists():
+            SC._run([SC.TORCH_PY, "-m", "learn.product_path", "answers", md, "--cls", songs[t]["cls"]], ctx.log)
+        if not (md / "renders.json").exists():
+            SC._run([_sys.executable, "-m", "learn.product_path", "render", md], ctx.log)
+        SC._run([SC.TORCH_PY, "-m", "learn.product_path", "pick", md], ctx.log)
+        done += 1
+    return done
+
+
+def do_models(ctx):
+    """models.json (zero renders), once: each running song's brd-model preset, window, answers and renders sha256, the
+    commit, the product files unchanged since 0.7.130, and the render path. -> (doc, sha256)."""
+    from learn import board_rebuild2 as R2
+
+    out = models_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    songs, rr = running_songs(ctx)
+    ctx.code_check()
+    commit = ctx.commit()
+    if ctx.guard:
+        r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, commit, "--", *R2.PRODUCT_FILES)
+        if r.returncode != 0:
+            raise SystemExit(f"{R2.PRODUCT_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
+    rows = {}
+    for t in sorted(songs):
+        md = model_dir(t, ctx.data)
+        files = {n: md / n for n in ("preset.json", "window.npz", "answers.json", "renders.json")}
+        miss = [n for n, f in files.items() if not f.exists()]
+        if miss:
+            raise SystemExit(f"{t}: {miss} missing (`separate`, then `model`)")
+        pre = json.loads(files["preset.json"].read_text())
+        rows[t] = {**{n.replace(".", "_") + "_sha256": B.file_sha(f) for n, f in files.items()}, "amp": pre["amp"],
+                   "select": pre["select"], "cls": songs[t]["cls"]}
+    doc = {"schema": SCHEMAS_C2["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
+           "product_unchanged_since": R2.PRODUCT_COMMIT, "scope_sha256": B.file_sha(scope_root(ctx.data) /
+                                                                                   "verdicts.json"),
+           "rows": {c: {"runs": v[0], "why": v[1]} for c, v in rr.items()}, "songs": rows,
+           "render_path": render_path_now(), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+def models_doc(ctx):
+    return sealed_doc(ctx, models_path(ctx.data), RA.KEY_MODELS, "brd-model's presets")
+
+
+# --- the carriers (CPU forward passes; zero renders) -------------------------------------------------------------------
+
+def stem_of(t, ctx):
+    import numpy as np
+
+    p = model_dir(t, ctx.data) / "window.npz"
+    return np.asarray(np.load(p)["stem"], np.float64), B.file_sha(p)
+
+
+def do_rebuild_di(ctx):
+    """Each running song's rebuilt DI through its leak-free C′ fold (the demucs venv, CPU, 2 threads; folds 1 and 3 by
+    their pins), each written once, then rebuild.json. -> (doc, sha256)."""
+    import numpy as np
+
+    from learn import board_rebuild_run as R
+    from learn import scratch_search as SS
+
+    P2 = _p2()
+    out = P2.rebuild_json(ctx.data, PAGE)
+    if out.exists():
+        raise SystemExit(f"{out} exists: the rebuilds are written once")
+    md, songs = models_doc(ctx), kept_songs(ctx)
+    tags = sorted(md["songs"])
+    for f in sorted({songs[t]["fold"] for t in tags}):
+        R.net_checked_pinned(f, ctx.data)
+    R.average_checked(ctx.data)
+    rows = {}
+    for t in tags:
+        ctx.disk_guard()
+        f = songs[t]["fold"]
+        stem, wsha = stem_of(t, ctx)
+        if wsha != md["songs"][t]["window_npz_sha256"]:
+            raise SystemExit(f"{t}: the window is not the one models.json names")
+        t0 = time.time()
+        x = np.asarray(ctx.recipe(f, stem), np.float64)
+        if len(x) != len(stem) or not np.isfinite(x).all():
+            raise SystemExit(f"{t}: the rebuild is not finite or not the stem's length")
+        p = P2.di_path(t, ctx.data, PAGE)
+        if p.exists():
+            raise SystemExit(f"{p} exists: written once")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        np.save(p, x)
+        rows[t] = {"fold": f, "net_sha256": RB.pinned_net(f), "window_sha256": wsha, "stem_sha256": SS.npy_sha(stem),
+                   "di_sha256": B.file_sha(p), "seconds": round(time.time() - t0, 3)}
+        ctx.log(f"{t}: fold {f}; {rows[t]['seconds']} s")
+    doc = {"schema": SCHEMAS_C2["rebuild"], "commit": ctx.commit(), "models_sha256": B.file_sha(models_path(ctx.data)),
+           "recipe": RB.RECIPE_RULE, "nets": {str(f): RB.pinned_net(f) for f in RA.FOLDS},
+           "re_eq_folds_0_1_3": RB.NETS_REAL_REEQ, "average_sha256": RB.AVERAGE_SHA,
+           "versions": getattr(ctx._recipe, "versions", None), "songs": rows,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+def do_carriers(ctx):
+    """The carriers (zero renders), once: the board's carrier rule on each rebuilt DI against its stem; a song whose
+    carrier fails keeps no carrier (it falls back to brd-model's preset and plays on one letter). -> (doc, sha256)."""
+    import numpy as np
+
+    from learn import board_rebuild_run as R
+    from learn import scratch_search as SS
+
+    P2 = _p2()
+    out = P2.carriers_json(ctx.data, PAGE)
+    if out.exists():
+        raise SystemExit(f"{out} exists: the carriers are written once")
+    rb = read_doc(P2.rebuild_json(ctx.data, PAGE))
+    if rb is None or rb.get("models_sha256") != B.file_sha(models_path(ctx.data)):
+        raise SystemExit("rebuild.json is missing or not made from the sealed models.json (`rebuild-di` first)")
+    rows, cars = {}, {}
+    for t, r in sorted(rb["songs"].items()):
+        if B.file_sha(P2.di_path(t, ctx.data, PAGE)) != r["di_sha256"]:
+            raise SystemExit(f"{t}: the rebuilt DI is not the one rebuild.json names")
+        stem, wsha = stem_of(t, ctx)
+        if wsha != r["window_sha256"]:
+            raise SystemExit(f"{t}: the window is not the one rebuilt")
+        car, chk = ctx.carrier_checks(R.silence_plus(np.load(P2.di_path(t, ctx.data, PAGE))), R.silence_plus(stem))
+        cars[t] = car
+        rows[t] = {"fold": r["fold"], "check": {k: chk.get(k) for k in ("why", "finite", "samples", "activity",
+                                                                        "placement_ms")},
+                   "carrier_sha256": None if car is None else SS.npy_sha(car)}
+    for t, car in cars.items():
+        if car is not None:
+            p = P2.carrier_path(t, ctx.data, PAGE)
+            if p.exists():
+                raise SystemExit(f"{p} exists: never overwritten")
+            p.parent.mkdir(parents=True, exist_ok=True)
+            np.save(p, np.asarray(car, np.float32))
+            if SS.npy_sha(np.load(p)) != rows[t]["carrier_sha256"]:
+                raise SystemExit(f"{t}: the stored carrier is not the checked one")
+    doc = {"schema": SCHEMAS_C2["carriers"], "commit": ctx.commit(), "rebuild_sha256": B.file_sha(
+        P2.rebuild_json(ctx.data, PAGE)), "songs": rows, "fallbacks": sorted(t for t, c in cars.items() if c is None),
+        "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, doc)
+    return doc, B.file_sha(out)
+
+
+# --- the plan (zero renders) -------------------------------------------------------------------------------------------
+
+def do_plan(ctx):
+    """brda-1's run plan (zero renders), written once: per running song its row, start (brd-model's preset), stem,
+    fold, carrier or fallback; the first two clean songs with a carrier; the rows and why. -> (plan, sha256)."""
+    import numpy as np
+
+    from learn import scratch_search as SS
+
+    P2 = _p2()
+    P2.require_no_stop(ctx)
+    out = P2.plan_path(ctx.data, PAGE)
+    if out.exists():
+        raise SystemExit(f"{out} exists: the run plan is written once")
+    why = declaration_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    ctx.code_check()
+    md, songs, build = models_doc(ctx), kept_songs(ctx), build_doc(ctx)
+    rb, cj = read_doc(P2.rebuild_json(ctx.data, PAGE)), read_doc(P2.carriers_json(ctx.data, PAGE))
+    if rb is None or cj is None or cj.get("rebuild_sha256") != B.file_sha(P2.rebuild_json(ctx.data, PAGE)):
+        raise SystemExit("rebuild.json and carriers.json are missing or not one chain (`rebuild-di`, then `carriers`)")
+    if rb.get("commit") != ctx.commit() or cj.get("commit") != ctx.commit():
+        raise SystemExit("rebuild.json or carriers.json was made at another commit than the plan's")
+    tags = sorted(md["songs"])
+    rows_now = rows_running(ctx)
+    if any(rows_now[c][0] != md["rows"][c]["runs"] for c in RA.CLASSES):
+        raise SystemExit(f"the rows that run changed since models.json ({rows_now}): stop and audit")
+    plan_songs = {}
+    for t in tags:
+        s, m, c = songs[t], md["songs"][t], cj["songs"][t]
+        stem, wsha = stem_of(t, ctx)
+        if wsha != m["window_npz_sha256"] or B.file_sha(model_dir(t, ctx.data) / "preset.json") != m["preset_json_sha256"]:
+            raise SystemExit(f"{t}: the window or brd-model's preset is not models.json's")
+        car = None
+        if c["carrier_sha256"] is not None:
+            if SS.npy_sha(np.load(P2.carrier_path(t, ctx.data, PAGE))) != c["carrier_sha256"]:
+                raise SystemExit(f"{t}: the stored carrier is not the checked one")
+            car = {"sha256": c["carrier_sha256"], "check": c["check"]}
+        doc = P2.model_doc(json.loads((model_dir(t, ctx.data) / "preset.json").read_text()))
+        sd = B.song_dir(t, root(ctx.data))
+        plan_songs[t] = {"cls": s["cls"], "entry": RA.ROW_ENTRY[s["cls"]], "amp": doc["amp"], "select": doc["select"],
+                         "start_sha256": hashlib.sha256(B.preset_bytes(doc)).hexdigest(),
+                         "preset_file_sha256": m["preset_json_sha256"],
+                         "files": {"window.npz": wsha, "place.json": build["songs"][t]["place_sha256"],
+                                   "ref.npy": B.file_sha(sd / B.SONG_FILES["ref"])},
+                         "stem_sha256": SS.npy_sha(stem), "fold": s["fold"], "flag": False, "why": None,
+                         "di_sha256": rb["songs"][t]["di_sha256"], "carrier": car,
+                         "fallback": None if car else RB.FALLBACK_REASONS[0]}
+    first = [t for t in tags if plan_songs[t]["carrier"] and plan_songs[t]["cls"] == "clean"][:FIRST]
+    plan = {"schema": SCHEMAS_C2["plan"], "read": B.READ_REALAMP, "commit": ctx.commit(),
+            "search_rule": RB.SEARCH_RULE, "budgets": {"step1": 200, "rooms": 16, "mics_eq": 48},
+            "tolerance": SS.START_TOL, "lag": RB.LAG, "half": B.SEARCH_HALF, "order": tags, "first": first,
+            "songs": plan_songs, "rows": {c: {"runs": v[0], "why": v[1]} for c, v in rows_now.items()},
+            "inputs": {"models": B.file_sha(models_path(ctx.data)), "build": B.file_sha(build_path(ctx.data)),
+                       "scope": B.file_sha(scope_root(ctx.data) / "verdicts.json"),
+                       "rebuild": B.file_sha(P2.rebuild_json(ctx.data, PAGE)),
+                       "carriers": B.file_sha(P2.carriers_json(ctx.data, PAGE)),
+                       "nets": {str(f): RB.pinned_net(f) for f in RA.FOLDS}, "average": RB.AVERAGE_SHA},
+            "fallbacks": cj["fallbacks"], "render_path": render_path_now(),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {RA.KEY_PLAN}"}
+    save_once(out, plan)
+    return plan, B.file_sha(out)
+
+
+# --- the searches (renders) --------------------------------------------------------------------------------------------
+
+def search_song(ctx, t, plan, out):
+    """One clean song's search: brd-rebuild's (`board_search_run.stage`, the J0 judge on the carrier against the stem
+    blanked outside half A, lag 0, START_TOL, budget 200), the record carrying its render path. -> the record."""
+    import math
+
+    from learn import board_rebuild as RBM
+    from learn import board_search_run as BSR
+    from learn import scratch_search as SS
+
+    P2 = _p2()
+    sr = plan["songs"][t]
+    if sr["cls"] != "clean":
+        return split_search_song(ctx, t, plan, out)
+    part, x32, ref, start_doc, stem = P2.song_inputs(ctx, t, plan)
+    base = {"schema": SCHEMAS_C2["run"], "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": SS.npy_sha(x32),
+            "fold": sr["fold"], "flag": False, "lag": RBM.LAG, "entry": sr["entry"],
+            "render_path": render_path_now(ctx.renderer())}
+    form, start, bad = BSR.choose_start(start_doc["settings"], part["amp"])
+    if form is None:
+        rec = {**base, "part": t, "refused": {"start_changes_what_sounds": bad}, "renders": 0, "start_renders": 0}
+        save_once(out, rec)
+        return rec
+    judge = BSR.j0_judge(x32, ref, RBM.LAG, B.SEARCH_HALF)
+    sref, used, lag = P2.start_reference(ctx, t, plan, part, x32, judge, start, stem)
+    if not (isinstance(sref, (int, float)) and math.isfinite(sref)):
+        raise SystemExit(f"{t}: the start's J0 is not finite ({sref}): stop")
+    rec = BSR.stage(part, x32, judge, ctx.renderer(), ctx.lists(), start, sref, SS.START_TOL, log=ctx.log,
+                    budget=SS.BUDGET)
+    rec = {**base, **rec, "start_form": form, "start_form_changes": bad, "start_renders": used, "lag_estimate": lag,
+           "lag_flagged": RBM.lag_flag(lag)}
+    save_once(out, rec)
+    return rec
+
+
+def split_search_song(ctx, t, plan, out):
+    """A crunch song's search: brd-split's (unit B1). Not wired until B1 merges; the crunch row stays BRDA-none."""
+    raise SystemExit(f"{t}: brd-split's search (unit B1) is not wired into brda-1: the crunch row does not run")
+
+
+def first_lag_stop(ctx, plan):
+    from learn import board_rebuild as RBM
+
+    P2 = _p2()
+    bad = {}
+    for t in plan["first"]:
+        s = read_doc(P2.start_path(t, ctx.data, PAGE))
+        if s is not None and RBM.lag_flag(s.get("lag_estimate")):
+            bad[t] = {"lag_estimate": s.get("lag_estimate"), "lag_error": s.get("lag_error")}
+    if bad:
+        rec = {**PAGE.stop_record(RA.STOP_REASONS[0], bad, "search --first 2"),
+               "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        save_once(P2.stop_path(ctx.data, PAGE), rec)
+        raise SystemExit(f"{RA.STOP_CODE}: {RA.STOP_REASONS[0]}; for the ledger's {RA.KEY_STOP}: sha256 "
+                         f"{B.file_sha(P2.stop_path(ctx.data, PAGE))}")
+
+
+def do_search(ctx, shard=(0, 1), first=0, rerun=False):
+    """One shard of brda-1's searches (renders); each record written once. -> (renders, refused tags)."""
+    from learn import board_rebuild_run as R
+    from learn import board_search_run as BSR
+
+    P2 = _p2()
+    plan, _ = P2.require_plan_seal(ctx)
+    ctx.code_check(plan)
+    P2.require_no_stop(ctx)
+    todo = R.mine(plan["order"], shard)
+    if first:
+        todo = [t for t in plan["first"] if t in todo][:first]
+    elif not rerun:
+        why = BSR.first_refusal(plan["first"], {t: P2.record_of(ctx, t)[0] for t in plan["first"]})
+        if why:
+            raise SystemExit(why)
+        first_lag_stop(ctx, plan)
+    ctx.machine_check()
+    total, refused, t0 = 0, [], time.time()
+    for t in todo:
+        if not plan["songs"][t].get("carrier"):
+            continue
+        out = P2.search_path(t, ctx.data, PAGE)
+        if rerun:
+            main_rec = read_doc(out)
+            if main_rec is None or not main_rec.get("refused") or P2.rerun_path(t, ctx.data, PAGE).exists():
+                continue
+            out = P2.rerun_path(t, ctx.data, PAGE)
+        if out.exists():
+            continue
+        ctx.disk_guard()
+        rec = search_song(ctx, t, plan, out)
+        n = int(rec.get("renders") or 0) + int(rec.get("start_renders") or 0)
+        total += n
+        if rec.get("refused"):
+            refused.append(t)
+        ctx.log(f"{t}: {n} renders; refused {rec.get('refused') and sorted(rec['refused'])}; lag estimate "
+                f"{rec.get('lag_estimate')}{' FLAGGED' if rec.get('lag_flagged') else ''}; {time.time() - t0:.0f} s")
+    if first:
+        first_lag_stop(ctx, plan)
+    return total, refused
+
+
+# --- the entries (zero renders) ----------------------------------------------------------------------------------------
+
+def row_board(songs):
+    """(Pure.) A board dict over some real-amp songs, for `board.write_entry`'s refusal (open, real)."""
+    return {"songs": [{"tag": t, "kind": "real", "status": "open", "class": s["cls"]} for t, s in sorted(songs.items())]}
+
+
+def do_answers(ctx):
+    """brda-1's entries (zero renders), written once under <data>/board-realamp/entries/: brd-model on every running
+    song, and each row's first (brd-rebuild clean, brd-split crunch): the searched answer, or brd-model's preset for a
+    fallback; each entry.json with its render path, fallbacks, folds and lag estimates; the move tally. -> report."""
+    from learn import board_rebuild_run as R
+
+    P2 = _p2()
+    plan, plan_sha = P2.require_plan_seal(ctx)
+    ctx.code_check(plan)
+    P2.require_no_stop(ctx)
+    ap = P2.answers_path(ctx.data, PAGE)
+    if ap.exists():
+        raise SystemExit(f"{ap} exists: the answers are written once")
+    md = models_doc(ctx)
+    rroot = root(ctx.data)
+    mdocs, firsts, fallbacks, report, paths = {}, {c: {} for c in RA.CLASSES}, {}, {}, {}
+    for t in plan["order"]:
+        sr = plan["songs"][t]
+        if B.file_sha(model_dir(t, ctx.data) / "preset.json") != sr["preset_file_sha256"]:
+            raise SystemExit(f"{t}: brd-model's preset is not the plan's start")
+        mdocs[t] = P2.model_doc(json.loads((model_dir(t, ctx.data) / "preset.json").read_text()))
+        rec, how, why = None, None, sr["fallback"]
+        if sr.get("carrier"):
+            rec, how = P2.record_of(ctx, t)
+            if rec is None:
+                raise SystemExit(f"{t}: not searched")
+            if rec.get("plan_sha256") != plan_sha:
+                raise SystemExit(f"{t}: searched under another plan")
+            why = R.refusal_reason(rec)
+            if why and how == "first" and any(k in rec["refused"] for k in R.TECHNICAL):
+                raise SystemExit(f"{t}: a technical refusal not yet rerun once: `search --rerun` first")
+            paths[f"search {t}"] = rec
+        doc = (B.preset_doc(mdocs[t]["select"], mdocs[t]["settings"]) if why else
+               B.preset_doc(rec["answer"]["select"], rec["answer"]["settings"]))
+        if why:
+            fallbacks[t] = RB.fallback_record(why, sr["start_sha256"])
+        for d in (doc, mdocs[t]):
+            on = B.time_effects_on(d["settings"])
+            if on:
+                raise SystemExit(f"{t}: time effects on {on}: stop, for the orchestrator")
+        firsts[sr["cls"]][t] = doc
+        report[t] = {"cls": sr["cls"], "entry": sr["entry"], "fold": sr["fold"], "record": how,
+                     "fallback": (fallbacks.get(t) or {}).get("reason"),
+                     "renders": int((rec or {}).get("renders") or 0) + int((rec or {}).get("start_renders") or 0),
+                     "final": ((rec or {}).get("final_fresh") or {}).get("value"),
+                     "lag_estimate": (rec or {}).get("lag_estimate"), "lag_flagged": (rec or {}).get("lag_flagged"),
+                     "moved": R.moved(doc["settings"], mdocs[t]["settings"]),
+                     "tally": RA.move_tally(doc["settings"], mdocs[t]["settings"], mdocs[t]["amp"])}
+    sp = {render_path_now()} if not paths else {B.render_path_of(r) for r in paths.values()}
+    why = B.render_path_refusal({**paths, "models.json": md})
+    if why or len(sp) != 1:
+        raise SystemExit(f"brda-1's entries: {why or sp}: stop (amendment 1)")
+    rp = md.get("render_path")
+    songs = {t: {"cls": plan["songs"][t]["cls"]} for t in plan["order"]}
+    written = {}
+    for name, docs in [(B.MODEL, mdocs)] + [(RA.ROW_ENTRY[c], firsts[c]) for c in RA.CLASSES if firsts[c]]:
+        brd = row_board({t: songs[t] for t in docs})
+        pres = {t: B.preset_doc(d["select"], d["settings"]) for t, d in docs.items()}
+        e, _ = B.write_entry(name, pres, ABOUT[name], plan["commit"], "all", True, brd, rroot,
+                             rebuilds_di=None if name == B.MODEL else RB.RECIPE)
+        full = {**e, "render_path": rp, "read": B.READ_REALAMP}
+        if name != B.MODEL:
+            full.update({"fallbacks": {t: fallbacks[t] for t in sorted(fallbacks) if t in docs},
+                         "folds": {t: plan["songs"][t]["fold"] for t in docs},
+                         "lag_samples": {t: report[t]["lag_estimate"] for t in docs}})
+        why = B.entry_refusal(full, brd)
+        if why:
+            raise SystemExit(f"{name}: the entry with its beside fields: {why}")
+        B.entry_json(name, rroot).write_text(json.dumps(full, indent=1) + "\n")
+        written[name] = {"presets_sha256": full["presets_sha256"], "sha256": B.file_sha(B.entry_json(name, rroot))}
+    tallies = {c: RA.tally_rows({t: r["tally"] for t, r in report.items() if r["cls"] == c and not r["fallback"]})
+               for c in RA.CLASSES}
+    rep = {"schema": SCHEMAS_C2["run"], "plan_sha256": plan_sha, "songs": report, "entries": written,
+           "renders": sum(r["renders"] for r in report.values()), "fallbacks": sorted(fallbacks), "tally": tallies,
+           "render_path": rp, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(ap, rep)
+    return rep
+
+
+def entries_sealed(ctx):
+    """The entries under phase_board_realamp_entry (each entry's presets_sha256 and entry.json sha256). -> {name:
+    (entry, docs)}."""
+    rec = (ctx.ledger() or {}).get(RA.KEY_ENTRY)
+    if not isinstance(rec, dict):
+        raise SystemExit(f"{B.BOARD_REF} has no {RA.KEY_ENTRY}: seal the entries first")
+    out = {}
+    for name, want in sorted((rec.get("entries") or {}).items()):
+        e, sha, docs = B.load_entry(name, root(ctx.data))
+        if want.get("presets_sha256") != e.get("presets_sha256") or want.get("sha256") != sha:
+            raise SystemExit(f"{name}: not the entry {RA.KEY_ENTRY} seals")
+        out[name] = (e, docs)
+    if B.MODEL not in out:
+        raise SystemExit(f"{RA.KEY_ENTRY} seals no brd-model entry")
+    return out
+
+
+# --- the cards (renders) and the score (zero renders) ------------------------------------------------------------------
+
+def shift(y, lag, n=None):
+    """(numpy.) A render moved by the measured lag (samples the amp track lags it): out[t] = y[t - lag], zero filled,
+    `n` samples (default len(y))."""
+    import numpy as np
+
+    y = np.asarray(y, np.float64)
+    n = len(y) if n is None else int(n)
+    out = np.zeros(n)
+    lag = int(lag)
+    if lag >= 0:
+        k = max(0, min(n - lag, len(y)))
+        out[lag:lag + k] = y[:k]
+    else:
+        k = max(0, min(n, len(y) + lag))
+        out[:k] = y[-lag:-lag + k]
+    return out
+
+
+def card_parts(t, root_dir):
+    """A real-amp song's stored parts (zero renders), every file the build's."""
+    import numpy as np
+
+    why = song_files_refusal(t, root_dir)
+    if why:
+        raise SystemExit(why)
+    sd, td = B.song_dir(t, root_dir), B.truth_dir(t, root_dir)
+    return {"place": json.loads((sd / B.SONG_FILES["place"]).read_text()),
+            "ref": np.load(sd / B.SONG_FILES["ref"]).astype(np.float64), "backing": np.load(sd / B.SONG_FILES["backing"]),
+            "di": np.load(td / B.TRUTH_FILES["di"]), "amp": np.load(td / B.TRUTH_FILES["guitar"]).astype(np.float64)}
+
+
+def judge_amp(amp, y, di32, lag):
+    """J0 against the amp track on both halves at the measured lag (beside only)."""
+    import math
+
+    import numpy as np
+
+    from learn import knob_ceiling as K
+    from learn import pretrain_set as PS
+
+    dj = np.asarray(di32, np.float64)[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)]
+    if not np.isfinite(y).all():
+        return {"A": math.inf, "B": math.inf}
+    return K.judge(np.asarray(amp, np.float64), np.asarray(y, np.float64), dj, int(lag))
+
+
+def card_song(name, t, doc, root_dir, render=None, judge=None, renderer=None):
+    """One card (2 renders): the preset through the true DI, J0 against the amp track beside, moved by the measured
+    lag, levelled to the amp track and placed in the exact backing (`board_build.place_mix`, the Song's place.json);
+    the card and the guitar alone level-checked; the clips, then the record (with its render path). -> the record."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import board_build as BB
+
+    parts = card_parts(t, root_dir)
+    place = parts["place"]
+    y, pre = (render or B.render_preset)(parts["di"], doc)
+    y = np.asarray(y, np.float64)
+    n = int(place["n"])
+    if len(y) != n or not np.isfinite(y).all():
+        raise SystemExit(f"{name} {t}: the render has {len(y)} samples for the Song's {n}, or a non-finite one: stop")
+    j0 = (judge or judge_amp)(parts["amp"], y, parts["di"], place["lag"])
+    g = shift(y, place["lag"], n)
+    mix, gtr = BB.mix_candidate(g, place, parts["backing"])
+    lufs, bad = B.level_check(parts["ref"], mix)
+    if bad:
+        raise SystemExit(f"{name} {t}: after levelling {bad} sit more than 0.5 LU off the Song ({lufs}): stop")
+    alone_lufs, bad = B.level_check(parts["amp"], gtr)
+    if bad:
+        raise SystemExit(f"{name} {t}: the guitar alone sits more than 0.5 LU off the amp track ({alone_lufs}): stop")
+    cp, ap, rp = B.clip_paths(name, t, root_dir)
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cp, np.asarray(mix, np.float32))
+    np.save(ap, np.asarray(gtr, np.float32))
+    rec = {"schema": SCHEMAS_C2["clip"], "entry": name, "tag": t, "kind": "realamp",
+           "preset_sha256": hashlib.sha256(B.preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
+           "preroll_s": pre, "time_effects": B.time_effects_on(doc["settings"]), "j0": j0, "lag": place["lag"],
+           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs, "renders": 2,
+           "render_path": render_path_now(renderer), "clip_sha256": B.file_sha(cp), "alone_sha256": B.file_sha(ap),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rec
+
+
+def do_render(ctx, shard=(0, 1)):
+    """One shard of the cards (renders): each running song through brd-model and its row's first, 2 renders each.
+    -> renders."""
+    from learn import board_rebuild_run as R
+
+    P2 = _p2()
+    P2.require_no_stop(ctx)
+    ents = entries_sealed(ctx)
+    plan, _ = P2.require_plan_seal(ctx)
+    ctx.machine_check()
+    total, t0 = 0, time.time()
+    for t in R.mine(plan["order"], shard):
+        for name in (plan["songs"][t]["entry"], B.MODEL):
+            if B.clip_paths(name, t, root(ctx.data))[2].exists():
+                continue
+            ctx.disk_guard()
+            rec = card_song(name, t, ents[name][1][t], root(ctx.data))
+            total += rec["renders"]
+            ctx.log(f"{name} {t}: J0 against the amp track A {rec['j0']['A']:.4f} B {rec['j0']['B']:.4f}; renders so "
+                    f"far {total}")
+    ctx.log(f"BRDA-1 RENDER DONE {shard[0]}/{shard[1]}: {total} renders in {time.time() - t0:.0f} s")
+    return total
+
+
+def score_body(entry, recs):
+    """(Pure.) An entry's score.json over its real-amp cards: per song J0 against the amp track on half B (held) and
+    both halves, by the score, beside only; one render path or refuse."""
+    miss = [t for t in entry["presets"] if t not in recs]
+    if miss:
+        raise SystemExit(f"{entry['name']}: {len(miss)} songs not rendered ({miss[:3]})")
+    paths = sorted({B.render_path_of(r) for r in recs.values()} | {B.render_path_of(entry)})
+    if len(paths) > 1:
+        raise SystemExit(f"{entry['name']}: its records and entry.json sit on more than one render path ({paths})")
+    return {"schema": SCHEMAS_C2["score"], "entry": entry["name"], "presets_sha256": entry["presets_sha256"],
+            "held": B.HELD_HALF, "j0_is": f"half {B.HELD_HALF}, against the amp track through the true DI (beside)",
+            "songs": {t: {"j0": recs[t]["j0"][B.HELD_HALF], "j0_by_half": dict(recs[t]["j0"]),
+                          "preset_sha256": recs[t]["preset_sha256"]} for t in sorted(entry["presets"])},
+            "render_path": paths[0]}
+
+
+def do_score(ctx):
+    """Each entry's score.json (zero renders), written once. -> {name: sha256}."""
+    out = {}
+    for name, (e, _) in entries_sealed(ctx).items():
+        p = B.score_json(name, root(ctx.data))
+        if p.exists():
+            raise SystemExit(f"{p} exists: written once")
+        recs = {t: json.loads(B.clip_paths(name, t, root(ctx.data))[2].read_text()) for t in e["presets"]
+                if B.clip_paths(name, t, root(ctx.data))[2].exists()}
+        p.write_text(json.dumps(score_body(e, recs), indent=1, default=float) + "\n")
+        out[name] = B.file_sha(p)
+    return out
+
+
+# --- the page and the read (zero renders) ------------------------------------------------------------------------------
+
+def path_docs(ctx, plan):
+    """{label: record} of everything brda-1 plays or was searched on, for `board.render_path_refusal` (amendment 1):
+    models.json, each search record, each entry, each clip record and each score."""
+    P2 = _p2()
+    out = {"models.json": json.loads(models_path(ctx.data).read_text())}
+    for t in plan["order"]:
+        r = P2.record_of(ctx, t)[0] if plan["songs"][t].get("carrier") else None
+        if r is not None:
+            out[f"search {t}"] = r
+    rroot = root(ctx.data)
+    for name in [B.MODEL] + [RA.ROW_ENTRY[c] for c in RA.CLASSES]:
+        if not B.entry_json(name, rroot).exists():
+            continue
+        out[f"{name}/entry.json"] = json.loads(B.entry_json(name, rroot).read_text())
+        if B.score_json(name, rroot).exists():
+            out[f"{name}/score.json"] = json.loads(B.score_json(name, rroot).read_text())
+        for t in plan["order"]:
+            rp = B.clip_paths(name, t, rroot)[2]
+            if rp.exists():
+                out[f"{name}/{t}"] = json.loads(rp.read_text())
+    return out
+
+
+def page_groups(plan, fallbacks, same):
+    """(Pure.) Each song's letter groups: one letter where it fell back or its two clips are identical (`same`: {tag:
+    bool}), else its row's first and brd-model apart. -> {tag: [tuple of names]}."""
+    out = {}
+    for t in plan["order"]:
+        first = plan["songs"][t]["entry"]
+        out[t] = [(first, B.MODEL)] if (t in fallbacks or same.get(t)) else [(first,), (B.MODEL,)]
+    return out
+
+
+def page_words(ctx, songs):
+    """What brda-1's page may not show: the board's words (entry names included) and every song's title, band,
+    session, part id and tag."""
+    from learn import board_page as P
+
+    words = set(P.LEAK_WORDS) | {B.MODEL, B.REBUILD, B.SPLIT}
+    try:
+        board = B.load_board(ctx.root)
+        words |= P.leak_words(board, ctx.root, (B.MODEL, B.REBUILD, B.SPLIT))
+    except (SystemExit, OSError, KeyError, ValueError):
+        pass
+    for t, s in songs.items():
+        words |= {t, str(s.get("title") or ""), str(s.get("band") or ""), str(s.get("session") or ""),
+                  str(s.get("id") or "")}
+    return {w for w in words if len(w) > 3}
+
+
+def do_page(ctx):
+    """Page brda-1 (zero renders): every running song once and 2 repeats, two letters (a fallback on one), blind, the
+    regular layout, the letters balanced within class; no hold. The key, the page and reads.jsonl under the board root.
+    -> the key."""
+    import numpy as np
+
+    from learn import board_page as P
+
+    P2 = _p2()
+    rid, broot = B.READ_REALAMP, ctx.root
+    kp = B.key_path(rid, broot)
+    if kp.exists():
+        raise SystemExit(f"{kp} exists: a page is built once")
+    P2.require_no_stop(ctx)
+    ents = entries_sealed(ctx)
+    plan, plan_sha = P2.require_plan_seal(ctx)
+    why = B.render_path_refusal(path_docs(ctx, plan))
+    if why:
+        raise SystemExit(f"{rid}: {why}: stop (amendment 1)")
+    kept = kept_songs(ctx)
+    rroot = root(ctx.data)
+    fb = set()
+    for name in {plan["songs"][t]["entry"] for t in plan["order"]}:
+        fb |= set((ents[name][0].get("fallbacks") or {}))
+    refs, clips, same = {}, {}, {}
+    for t in plan["order"]:
+        why = song_files_refusal(t, rroot)
+        if why or B.file_sha(B.song_dir(t, rroot) / B.SONG_FILES["place"]) != plan["songs"][t]["files"]["place.json"]:
+            raise SystemExit(f"{t}: the song's files are not the plan's ({why})")
+        first = plan["songs"][t]["entry"]
+        clips[t] = {}
+        for n in (first, B.MODEL):
+            ref, cp = P.clip_paths(t, n, rroot)
+            if not cp.exists():
+                raise SystemExit(f"{t}: {n}'s card is not rendered")
+            refs[t], clips[t][n] = np.load(ref), np.load(cp)
+        same[t] = bool(np.array_equal(clips[t][first], clips[t][B.MODEL]))
+    groups = page_groups(plan, fb, same)
+    songs = [{"tag": t, "kind": "real", "class": plan["songs"][t]["cls"]} for t in plan["order"]]
+    names = [B.MODEL] + [RA.ROW_ENTRY[c] for c in RA.CLASSES if any(s["class"] == c for s in songs)]
+    items = P.order_items_n(songs, names, groups, B.PAGE_SEED, P.sitting_of(rid))
+    audio, levels = {}, {}
+    for it in items:
+        card = {"ref": refs[it["tag"]], **{L: clips[it["tag"]][grp[0]] for L, grp in it["letters"].items()}}
+        lev, info, lufs, off = P.level_group(card)
+        if off:
+            raise SystemExit(f"{it['tag']}: letters {off} are off the Song's loudness after levelling: stop and audit")
+        levels[it["id"]] = {"levels": info, "lufs": lufs}
+        for k, y in lev.items():
+            audio[f"{it['id']}-{k}"] = y
+    shown = [{**it, "n": it["card"]} for it in items]
+    got = P.write_pages(B.page_dir(rid, broot), P.intro("read", len(items)), P.cards_html(shown, len(items)), shown,
+                        audio, P.read_js(), "Song Tone Check", page_words(ctx, kept))
+    rps = {B.render_path_of(d) for d in path_docs(ctx, plan).values()}
+    key = {"schema": B.SCHEMAS["key"], "read": rid, "names": names, "rows": {c: list(B.REALAMP_ROWS[c])
+                                                                             for c in RA.CLASSES},
+           "runs": plan["rows"], "seed": B.PAGE_SEED, "sitting": P.sitting_of(rid), "letters": 2, "build": got["build"],
+           "items": items, "levels": levels, "alone": False, "fallbacks": sorted(fb),
+           "groups": {t: [list(g) for g in v] for t, v in sorted(groups.items())},
+           "balance": P.letter_balance(items, names), "plan_sha256": plan_sha,
+           "render_path": sorted(rps)[0] if len(rps) == 1 else None, "roots": {t: "board-realamp" for t in plan["order"]}}
+    kp.parent.mkdir(parents=True, exist_ok=True)
+    kp.write_text(json.dumps(key, indent=1) + "\n")
+    B.append_read({"read": rid, "event": "page", "names": names, "key_sha256": B.file_sha(kp),
+                   "page_sha256": got["page_sha256"], "cards": len(items), "first_hearings": P.first_hearings(items)},
+                  broot)
+    return key
+
+
+def attach_scores(cards, key, rroot):
+    """Each card's J0 by the score (beside): {first: J0 half B, second: ...} and its halves from the entries'
+    score.json, the card's own row pair."""
+    docs = {}
+    for c in cards:
+        a, b = B.REALAMP_ROWS[c["cls"]]
+        for n in (a, b):
+            if n not in docs:
+                p = B.score_json(n, rroot)
+                docs[n] = json.loads(p.read_text()).get("songs", {}) if p.exists() else {}
+        ra, rb = docs[a].get(c["tag"]), docs[b].get(c["tag"])
+        if ra and rb:
+            c["j0"] = {a: ra["j0"], b: rb["j0"]}
+            c["j0_by_half"] = {h: {a: ra["j0_by_half"][h], b: rb["j0_by_half"][h]} for h in ("A", "B")}
+    return cards
+
+
+def read_groups(plan, songs, report):
+    """(Pure.) The beside rows' song groups: by fold, the fold-2-only row, by source, by tier, by brd-model's view of
+    the session, by bleed (the backing's, split at the median), the fallbacks out."""
+    tags = [t for t in plan["order"] if not (report.get(t) or {}).get("fallback")]
+    g = {}
+    for t in tags:
+        s = songs[t]
+        g.setdefault(f"fold {s['fold']}", []).append(t)
+        if s["fold"] == RA.PRODUCT_FOLD:
+            g.setdefault("fold-2-only row", []).append(t)
+        g.setdefault(f"source {s['source']}", []).append(t)
+        g.setdefault(f"tier {s['tier']}", []).append(t)
+        seen = ((s.get("seen_by") or {}).get("brd_model")) or "not seen"
+        g.setdefault(f"brd-model saw: {seen}", []).append(t)
+    bl = sorted((songs[t].get("backing_bleed_db"), t) for t in tags if songs[t].get("backing_bleed_db") is not None)
+    if bl:
+        mid = bl[len(bl) // 2][0]
+        g["bleed under the median"] = [t for v, t in bl if v < mid]
+        g["bleed at or over the median"] = [t for v, t in bl if v >= mid]
+    return g
+
+
+def seen_by_counts(songs, tags):
+    """(Pure.) seen_by over the deciding songs: how many each source saw (counts only)."""
+    out = {}
+    for t in tags:
+        for k, v in sorted((songs[t].get("seen_by") or {}).items()):
+            if v in (None, False, [], ""):
+                continue
+            label = f"{k}: {v}" if isinstance(v, str) and k == "brd_model" else k
+            out[label] = out.get(label, 0) + 1
+    return out
+
+
+def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
+    """brda-1's read (zero renders), once: per class row the deciding row at 90%, coded by BRDA_TABLE; no hold; beside
+    the power at the count, the clustered rows, the groups, seen_by, bleed, the tally and the score. -> read.json."""
+    from learn import board_page as P
+    from learn import ear_eat as EE
+
+    P2 = _p2()
+    rid, broot = B.READ_REALAMP, ctx.root
+    kp = B.key_path(rid, broot)
+    if not kp.exists():
+        raise SystemExit(f"{rid}: no key")
+    if B.read_json(rid, broot).exists():
+        raise SystemExit(f"{rid}: read.json exists: a page is read once")
+    why = B.read_once_refusal(B.read_log(broot), rid)
+    if why:
+        raise SystemExit(why)
+    why = B.seal_refusal(ctx.ledger(), RA.KEY_READ, B.file_sha(kp))
+    if why:
+        raise SystemExit(f"{rid}: {why}")
+    key = json.loads(kp.read_text())
+    plan, _ = P2.require_plan_seal(ctx)
+    why = B.render_path_refusal({"key": key, **path_docs(ctx, plan)})
+    if why:
+        raise SystemExit(f"{rid}: {why}: stop (amendment 1)")
+    raw = pathlib.Path(answers_file).read_text()
+    ex = EE.stored_answers(raw)
+    if ex.get("build") != key["build"]:
+        raise SystemExit(f"{answers_file}: build {ex.get('build')}, this page's is {key['build']}")
+    answers = ex.get("answers") or {}
+    cards = attach_scores(P.read_cards(key, answers, {}), key, root(ctx.data))
+    n_first = P.first_hearings(key["items"])
+    got, need = B.answered(cards), B.min_read(n_first)
+    if got < need:
+        B.append_read({"read": rid, "event": "void", "key_sha256": B.file_sha(kp), "first_hearings": n_first,
+                       "answered": got, "cant_judge": B.cant_judge(cards), "unanswered": B.unanswered(cards)}, broot)
+        raise SystemExit(f"BRDA-void ({rid}): {got} of {n_first} first hearings answered, under {need}: finish the page")
+    songs = kept_songs(ctx)
+    for t in songs:
+        pp = B.song_dir(t, root(ctx.data)) / B.SONG_FILES["place"]
+        if pp.exists():
+            songs[t] = {**songs[t], "backing_bleed_db": json.loads(pp.read_text()).get("backing_bleed_db")}
+    report = json.loads(P2.answers_path(ctx.data, PAGE).read_text())
+    runs = {c: bool((key.get("runs") or {}).get(c, {}).get("runs")) for c in RA.CLASSES}
+    groups = read_groups(plan, songs, report["songs"])
+    clusters = {"band": {t: songs[t]["band"] for t in plan["order"]},
+                "session": {t: songs[t]["session"] for t in plan["order"]}}
+    out = RA.brda1_outcome(cards, n_first, runs, groups=groups, clusters=clusters, sim_draws=sim_draws)
+    dec_tags = {c: sorted({x["tag"] for x in cards if x["cls"] == c and not x.get("repeat")} - set(key["fallbacks"]))
+                for c in RA.CLASSES}
+    B.answers_path(rid, broot).write_text(raw)
+    body = {"schema": SCHEMAS_C2["read"], "read": rid, "build": key["build"], **out,
+            "cells": {c: next(x for x in B.BRDA_TABLE if x["code"] == out["codes"][c]) for c in RA.CLASSES},
+            "bests": {c: B.brda_row_best(c, out["codes"][c]) for c in RA.CLASSES},
+            "deciding_songs": {c: len(v) for c, v in dec_tags.items()},
+            "seen_by": {c: seen_by_counts(songs, v) for c, v in dec_tags.items()},
+            "bleed": {t: {"backing_db": songs[t].get("backing_bleed_db"), "census_db": songs[t].get("census_bleed_db")}
+                      for t in plan["order"]},
+            "tally": report.get("tally"), "fallbacks": key["fallbacks"], "rows_run": key.get("runs"),
+            "residuals": RA.READ_RULE["beside"][-1], "key_sha256": B.file_sha(kp),
+            "answers_sha256": B.file_sha(B.answers_path(rid, broot)), "device": answers.get("device"),
+            "loader": answers.get("_loader"), "first_hearings": n_first, "answered": got,
+            "render_path": key.get("render_path"), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    B.read_json(rid, broot).write_text(json.dumps(body, indent=1, default=str) + "\n")
+    B.append_read({"read": rid, "event": "read", "names": key["names"], "codes": out["codes"],
+                   "rows": {c: out["rows"][c] for c in RA.CLASSES}, "key_sha256": body["key_sha256"],
+                   "first_hearings": n_first, "answered": got}, broot)
+    return body
+
+
+def outcome_lines(r):
+    """(Pure.) brda-1's outcome text per class row: the code, its cell's next, the row, the power at the count, the
+    note, and the beside rows (by the score where they say so)."""
+    out = []
+    for c in RA.CLASSES:
+        cell = (r.get("cells") or {}).get(c) or {}
+        row = (r.get("rows") or {}).get(c)
+        a, b = (r.get("pairs") or {}).get(c, B.REALAMP_ROWS[c])
+        out.append(f"{c} row ({a} over {b}): {r['codes'][c]}; {cell.get('then')}")
+        if row:
+            out.append(f"  heard: share {row.get('share')} (90% {row.get('lo90')} to {row.get('hi90')}) on "
+                       f"{row.get('cards')} songs; above/ties/below {row.get('above')}/{row.get('ties')}/"
+                       f"{row.get('below')}; closeness gap {row.get('closeness_gap')}; {row.get('reading')}")
+            out.append(f"  by the score (beside): ln(J0 first / J0 second) half B {row.get('j0_mean')} "
+                       f"[{row.get('j0_lo90')}, {row.get('j0_hi90')}]")
+        pw = (r.get("power") or {}).get(c)
+        if pw:
+            out.append(f"  power at the count ({pw['n']} songs, tie {pw['tie']}): {pw['power']}"
+                       f"{'; ' + pw['note'] if pw.get('note') else ''}")
+        for name, x in ((r.get("beside") or {}).get(c) or {}).items():
+            if x:
+                out.append(f"  beside, {name}: share {x.get('share')} [{x.get('lo90')}, {x.get('hi90')}] on "
+                           f"{x.get('cards')} songs; {x.get('reading')}")
+        t = (r.get("tally") or {}).get(c)
+        if t:
+            out.append(f"  the move tally (amendment 11): {t}")
+    out.append(f"residuals: {r.get('residuals')}")
+    return out
+
+
+def outcome_seal(r, sha):
+    """(Pure.) phase_board_read_brda-1_outcome's row: the codes, the rows' counts and shares, the power; no title."""
+    return {"read_sha256": sha, "codes": r["codes"], "bests": r.get("bests"),
+            "rows": {c: (None if not x else {k: x.get(k) for k in ("cards", "above", "ties", "below", "share", "lo90",
+                                                                     "hi90", "reading", "j0_mean", "closeness_gap")})
+                     for c, x in (r.get("rows") or {}).items()},
+            "power": {c: (None if not p else p["power"]) for c, p in (r.get("power") or {}).items()},
+            "notes": r.get("notes"), "deciding_songs": r.get("deciding_songs"), "render_path": r.get("render_path")}
+
+
+def do_outcome(ctx):
+    rj = B.read_json(B.READ_REALAMP, ctx.root)
+    if not rj.exists():
+        raise SystemExit(f"{B.READ_REALAMP} is not read yet")
+    r = json.loads(rj.read_text())
+    return "\n".join(outcome_lines(r)) + "\n" + json.dumps({RA.KEY_READ_OUT: outcome_seal(r, B.file_sha(rj))},
+                                                           indent=1)
+
+
+# --- the command line ----------------------------------------------------------------------------------------------------
+
+C2_STEPS = ("intake", "build", "scope", "scope-answers", "separate", "model", "models", "rebuild-di", "carriers",
+            "plan", "search", "answers", "render", "score", "page", "read", "outcome", "declare")
+
+
+def run_c2(a):
+    """One C2 step."""
+    if a.cmd == "declare":
+        print(json.dumps({RA.KEY_C2: RA.c2_declaration()}, indent=1, ensure_ascii=False))
+        return
+    ctx = make_ctx(a.data_dir)
+    if a.cmd == "intake":
+        tiers = tuple(RA.DEFAULT_TIERS) + tuple(t for t in (a.tier or []) if t not in RA.DEFAULT_TIERS)
+        doc, sha = do_intake(ctx, tiers, a.allow_released)
+        print(f"BRDA-1 INTAKE DONE: {doc['counts']} at tiers {doc['tiers']} (released allowed: {doc['allow_released']})")
+        print(json.dumps({RA.KEY_INTAKE: intake_seal(doc, sha)}, indent=1))
+    elif a.cmd == "build":
+        doc, sha = do_build(ctx)
+        print(json.dumps({RA.KEY_BUILD: build_seal(doc, sha)}, indent=1))
+    elif a.cmd == "scope":
+        key = do_scope(ctx)
+        print(f"BRDA-1 SCOPE PAGE DONE: {len(key['items'])} cards, build {key['build']} -> {scope_root(ctx.data)}/page "
+              f"(files.json); key sha256 {B.file_sha(scope_root(ctx.data) / 'key.json')}")
+    elif a.cmd == "scope-answers":
+        doc, sha = do_scope_answers(ctx, a.answers)
+        print(json.dumps({RA.KEY_SCOPE: scope_seal(doc, sha, json.loads(intake_path(ctx.data).read_text()))}, indent=1))
+    elif a.cmd == "separate":
+        print(f"BRDA-1 SEPARATE DONE: {do_separate(ctx)} songs separated")
+    elif a.cmd == "model":
+        print(f"BRDA-1 MODEL DONE: {do_model(ctx)} songs")
+    elif a.cmd == "models":
+        doc, sha = do_models(ctx)
+        print(f"BRDA-1 MODELS DONE: {len(doc['songs'])} presets at {doc['commit'][:12]}, rows {doc['rows']}; for "
+              f"{RA.KEY_MODELS}: sha256 {sha}")
+    elif a.cmd == "rebuild-di":
+        doc, sha = do_rebuild_di(ctx)
+        print(f"BRDA-1 REBUILD-DI DONE: {len(doc['songs'])} songs; rebuild.json sha256 {sha}")
+    elif a.cmd == "carriers":
+        doc, sha = do_carriers(ctx)
+        print(f"BRDA-1 CARRIERS DONE: fallbacks {len(doc['fallbacks'])}; carriers.json sha256 {sha}")
+    elif a.cmd == "plan":
+        plan, sha = do_plan(ctx)
+        print(f"BRDA-1 PLAN DONE: {len(plan['songs'])} songs ({len(plan['fallbacks'])} fallbacks), rows "
+              f"{plan['rows']}; for {RA.KEY_PLAN}: sha256 {sha}, commit {plan['commit']}")
+    elif a.cmd == "search":
+        n, refused = do_search(ctx, a.shard, a.first, a.rerun)
+        print(f"BRDA-1 SEARCH DONE {a.shard[0]}/{a.shard[1]}: {n} renders; refused {refused}", flush=True)
+    elif a.cmd == "answers":
+        rep = do_answers(ctx)
+        print(f"BRDA-1 ANSWERS: fallbacks {len(rep['fallbacks'])}, {rep['renders']} renders, tally {rep['tally']}; for "
+              f"{RA.KEY_ENTRY}: {json.dumps({'entries': rep['entries'], 'plan_sha256': rep['plan_sha256']})}")
+    elif a.cmd == "render":
+        do_render(ctx, a.shard)
+    elif a.cmd == "score":
+        print(f"BRDA-1 SCORE DONE: {do_score(ctx)}")
+    elif a.cmd == "page":
+        key = do_page(ctx)
+        print(f"BRDA-1 PAGE DONE: build {key['build']}, {len(key['items'])} cards; for {RA.KEY_READ}: key.json sha256 "
+              f"{B.file_sha(B.key_path(B.READ_REALAMP, ctx.root))}")
+    elif a.cmd == "read":
+        out = do_read(ctx, a.answers)
+        print(f"BRDA-1 READ DONE: {out['codes']}; read.json sha256 {B.file_sha(B.read_json(B.READ_REALAMP, ctx.root))}")
+    elif a.cmd == "outcome":
+        print(do_outcome(ctx))
+
+
 def main(argv=None):
+    from learn import board_build as BB
+
     ap = argparse.ArgumentParser(prog="learn.board_realamp_run", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("census")
@@ -523,6 +2020,22 @@ def main(argv=None):
     s = sub.add_parser("seal")
     s.add_argument("--data-dir", default=None)
     s.set_defaults(fn=cmd_seal)
+    for name in C2_STEPS:
+        p = sub.add_parser(name)
+        p.add_argument("--data-dir", default=None)
+        if name == "intake":
+            p.add_argument("--tier", action="append", choices=list(RA.FLAG_TIERS),
+                           help="add a tier beyond the default (the user's yes first)")
+            p.add_argument("--allow-released", action="store_true",
+                           help="ignore the 2026-10-28 release rule (the user's yes first)")
+        if name in ("search", "render"):
+            p.add_argument("--shard", type=BB.shard, default=(0, 1))
+        if name == "search":
+            p.add_argument("--first", type=int, default=0)
+            p.add_argument("--rerun", action="store_true")
+        if name in ("read", "scope-answers"):
+            p.add_argument("--answers", required=True)
+        p.set_defaults(fn=run_c2)
     a = ap.parse_args(argv)
     a.fn(a)
 

@@ -21587,6 +21587,110 @@
     "runtime_s": 30.1,
     "renders": 0,
     "downloads": 0
+   },
+   "phase_board_realamp_c2": {
+    "declared": "2026-12-05 (C2: code and tests only; nothing intaken, built, separated, searched, rendered or heard); zero renders, zero separations, zero downloads",
+    "after": "phase_board_realamp_census",
+    "plan": "handover plans/next-tracks-plan.md (sha256 26ded2ea), its review next-tracks-plan-review.md: PASS WITH AMENDMENTS, binding amendments 1 to 12",
+    "gate": {
+     "board_entry": "brd-rebuild's clean real row and brd-split's crunch real row, read brda-1: the first real-song read without the rebuilt-DI circle",
+     "product_change": "if heard above, clean real songs route to rebuild-then-search (the user's scope call)",
+     "cheapest": "code only now; runs wait for the X render merge and the user's answers on extra tiers",
+     "next": "the review, then intake, build and the scope page; then the entries, the page and the read",
+     "end_to_end": "by ear, each preset through the true DI in the real backing, against the real amp track in the same backing"
+    },
+    "keys": {
+     "this": "phase_board_realamp_c2",
+     "declared_for_later": [
+      "phase_board_realamp_intake",
+      "phase_board_realamp_build",
+      "phase_board_realamp_scope",
+      "phase_board_realamp_models",
+      "phase_board_realamp_plan",
+      "phase_board_realamp_entry",
+      "phase_board_realamp_stop",
+      "phase_board_read_brda-1",
+      "phase_board_read_brda-1_outcome"
+     ],
+     "read_from": "origin/board",
+     "new_in_c2": [
+      "phase_board_realamp_models",
+      "phase_board_realamp_entry",
+      "phase_board_realamp_stop"
+     ]
+    },
+    "tiers": {
+     "default": [
+      "label",
+      "held13"
+     ],
+     "flags": {
+      "--tier set45": "adds sets 4 and 5's kept parts",
+      "--allow-released": "ignores the 2026-10-28 release rule (cc_pool.refuse_test)"
+     },
+     "rule": "the flags wait on the user's yes; intake.json records the tiers and the flag"
+    },
+    "folds": "per song the leak-free C′ fold, fold 2 where it is leak-free (`chosen_fold`); folds 1 and 3 through board_rebuild.pinned_net (NETS_REAL, re-EQ none); the fold-2-only row beside",
+    "song": {
+     "song": "the part's amp tracks summed at their recorded balance (`pipeline_fix.bare_backing`: each folded to mono as a centred source), placed centred at the board's exposure (3 dB under everything else on the mid's LUFS: `pretrain_set.mix_gains_db` at ratio -3) in the session's other tracks, mastered by the board's own step (`preset_ladder.master` with `direct_stems.master_draw`, p 0.5, the draw seeded by the tag)",
+     "backing": "every mix track of the part's crop record less its vocal tracks (and any track named as a vocal), its own amp tracks and its DI: the session's other guitars stay in, as recorded (`preset_ladder.assemble` with no guitar-amp names, so `mixdown`'s with_others=False keeps them: the review's finding 7); each mono track at its seeded pan (`sep_s0.backing_pan`, as the ladder's backings), stereo tracks as recorded",
+     "check": "Song = master(backing + the placed amp track): the mix before mastering equals ga x (the placed amp + gb x the backing) to 1e-6, and `board_build.place_mix` (unchanged) on the stored parts read back from disk gives the Song's mid sha256 for sha256",
+     "window": "the census's window (`pick_window`: the middle of the longest run of 10-s windows with the DI active on both halves and the vocals silent); 10 s at 48 kHz",
+     "truth": "the truth folder's DI: the true DI, levelled as every DI is (`song_bank.measure`, 10.25 s with the 0.25-s lead); its guitar: the amp-track sum (10 s)",
+     "input_only": "the Song is an input file only: no render goes into it; an entry receives the Song's file and nothing else",
+     "calls": "technical calls, the implementer's (2026-12-05): the mix loudness -14 LUFS before mastering (about the built songs' median, -13.9; the page levels every clip to -23 LUFS and the master's threshold is relative, so it sets only the -1 dBFS clip); the mastering draw p 0.5, as every built song's; the part centred; the backing's pans seeded by the tag",
+     "beside": "the session's own balance (the amp sum against the backing at unity, dB), the backing's bleed of the amp track (`bleed_db`, lag-searched within +-10 ms) and the census's bleed"
+    },
+    "card": {
+     "card": "each preset through the true DI (`board.render_preset`: fresh, primed, 2 renders), moved by the measured lag (the census's judge lag, samples the amp track lags the render: card[t] = render[t - lag], zero filled), levelled to the amp track and placed in the exact backing by `board_build.place_mix` with the Song's place.json (the same gains, the same master); nothing on the card came from the search",
+     "checks": "the card within 0.5 LU of the Song after levelling; the guitar alone within 0.5 LU of the amp track",
+     "score": "beside only: J0 through the true DI against the amp track at the measured lag (`knob_ceiling.judge`), per half; half B in score.json",
+     "render_path": "every clip record, model record, search record, entry and key carries render_path (the renderer's: `morgan_edition.render_path()` once the X render path merges, else `board.RENDER_PATH`); the read refuses mixed paths"
+    },
+    "read": {
+     "page": "brda-1: one card a kept song in a row that runs, two letters, blind, the regular layout (one card a recording with its own play and answer buttons, answers saved in the page), 2 repeats; a fallback plays on one letter; the letters balanced within class",
+     "rows": "deciding, per class: clean (brd-rebuild over brd-model) and crunch (brd-split over brd-model), each the class's two-letter first hearings at 90% (delete-one-song), coded by BRDA_TABLE (keyed by brda-1); no hold: nothing on a card came from the search",
+     "void": "under 85% of the page's first hearings answered (`board.min_read`): BRDA-void on every row that runs",
+     "crunch": "the crunch row runs only on brdp-1's sealed BRDP-above, or BRDP-unknown with the share over 0.5 (else BRDA-none), and only once brd-split's search is wired (unit B1)",
+     "beside": [
+      "the power at the actual count (`board.census_power`, shares 0.70/0.75/0.80, tie 0.1)",
+      "clustered by band",
+      "by fold, and the fold-2-only row",
+      "by source",
+      "seen_by",
+      "bleed (the census's and the backing's)",
+      "the extreme-move tally (amendment 11)",
+      "J0 through the true DI against the amp track, its halves (by the score)",
+      "fallbacks",
+      "the residuals: live sessions' bleed narrows the gap; the separator may have trained on these sessions"
+     ]
+    },
+    "scope": {
+     "answers": [
+      "Keep",
+      "Drop: singing",
+      "Drop: buried",
+      "Drop: processed or broken"
+     ],
+     "rule": "Song-only cards in the regular layout; only Keep stays in; the set is sealed with the verdicts (phase_board_realamp_scope)"
+    },
+    "entries": "the song file only: the X-LANCE stem (`product_path separate`), brd-model by the product path (answers, render, pick), then brd-rebuild (clean) through the song's C′ fold, its carrier checked by the board's carrier rule (a failing carrier or start falls back to brd-model's preset and plays on one letter), searched as brd-rebuild (board_search_run.stage, the J0 judge on the carrier against the stem blanked outside half A, lag 0, START_TOL, 200/16/48); brd-split (crunch) by unit B1's search once wired",
+    "stops": {
+     "code": "BRDA-stopped",
+     "reasons": [
+      "a first-two song's lag estimate (its carrier against its stem) is beyond +-96 samples"
+     ],
+     "faults": "a failed build check, misaligned or broken audio, a leak, a crash, the disk guard; counts are reported, never a stop"
+    },
+    "seed": 20262109,
+    "exposure_db": -3.0,
+    "mix_lufs": -14.0,
+    "tally": {
+     "eq_limit_db": 12.0,
+     "input_move_db": 8.0
+    },
+    "render_path": "a read refuses unless the Song's build (built songs), the model presets' renders, the searches and the cards share one path (render_path_refusal over read_path_docs)",
+    "public": "intake.json, the build, the scope page and its verdicts, the entries and the read stay under <data>/board-realamp/ and the board's reads; the ledger gets sha256s and counts only"
    }
   }
  ],

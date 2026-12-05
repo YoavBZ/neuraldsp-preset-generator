@@ -1558,3 +1558,29 @@ of 18 (tie 0.1): 0.59 at a share of 0.70, 0.77 at 0.75, 0.91 at 0.80; the crunch
 with the vocals left to the scope page, 29 / 4 and 31 / 8; with the bands released into training on 2026-10-28
 allowed, 22 / 7 and 26 / 11. The fit records show no C′ checkpoint chosen on its own held-out bands; the pinned nets
 match; the sealed-list overlap of the counted parts is zero.
+
+### C2: intake, build, scope, entries, cards and the read brda-1 (code only, 2026-12-05, `phase_board_realamp_c2`)
+
+`learn/board_realamp_run.py` adds the steps after the census; `learn/board_realamp.py` holds the rules (`SONG_RULE`,
+`CARD_RULE`, `READ_RULE`) and `c2_declaration()`, which the ledger holds as `phase_board_realamp_c2`. Nothing intaken,
+built, separated, searched, rendered or heard yet.
+
+- **Tiers.** The default is the label table plus held-out sets 1 to 3 (18 clean / 3 crunch on the census). Sets 4 and
+  5 come in only with `--tier set45`, and the released bands only with `--allow-released`: both are the user's yes.
+- **The Song** (an input file only, no render): the part's amp tracks summed at their recorded balance, placed centred
+  3 dB under everything else (the board's exposure, on the mid's LUFS) in the session's other tracks (the other
+  guitars as recorded, no vocal track), mastered by the board's own step (p 0.5, the draw seeded by the tag). The mix
+  before mastering equals the backing plus the placed amp track to 1e-6, and `board_build.place_mix`, unchanged (its
+  source is pinned by a test), replays the Song from the stored parts sha256 for sha256 (amendment 9 c).
+- **The scope page:** Song-only cards in the regular layout, answers Keep, Drop: singing, Drop: buried, Drop: processed
+  or broken. Only Keep stays in; the verdicts seal the set.
+- **The entries** see the Song only: the X-LANCE stem, brd-model by the product path, then brd-rebuild (clean) through
+  the song's leak-free C′ fold, fold 2 where it is leak-free; folds 1 and 3 by their pins
+  (`board_rebuild_run.net_checked_pinned`). The crunch row runs only on brdp-1's call and once brd-split's search
+  (unit B1) is wired; until then it is BRDA-none.
+- **The card:** each preset through the true DI, moved by the measured lag, levelled to the amp track and placed in the
+  exact backing with the Song's gains and master. Nothing on the card came from the search. J0 against the amp track
+  sits beside, by the score.
+- **The read:** per class row at 90%, coded by `BRDA_TABLE`, no hold. Beside: the power at the actual count, clustered
+  by band and session, by fold with the fold-2-only row, by source and tier, seen_by, bleed, the move tally
+  (amendment 11), the score's halves. Every record carries `render_path`; the page and the read refuse mixed paths.
