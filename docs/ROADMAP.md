@@ -36,14 +36,6 @@ lives in the linked documents. Last updated 2026-12-05.
     2026-12-05. **BRDK-flips by the score** (a_m 0 / 10, lean 0.95); the user agreed the C′ real card is unfair, so
     no real read through it counts; next brdr-4 and the crunch split search. brd-rebuild's real-song presets go
     to the user for an A/B in the plugin (not a board read).
-- **The board renders on Morgan Amps Suite X** (2026-12-05; the user retires the original plugin): X rendered
-  silence until its engine got one turn of the host's main run loop, which learn's render server now gives it
-  ([measuring](measuring-against-the-plugin.md#the-x-editions-need-the-main-run-loop-to-turn-once)). Learn renders
-  X by default (`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads
-  presets from X's folder. Every sealed entry's presets re-rendered on X against their sealed scores
-  (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
-  recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
-  board preset uses them.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.
@@ -52,6 +44,14 @@ lives in the linked documents. Last updated 2026-12-05.
     fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).
   - The DI rebuild, and gap and oracle studies.
   - Work centred on starting presets, and the user choosing among candidates (rejected by the user).
+- **The board renders on Morgan Amps Suite X** (2026-12-05; the user retires the original plugin): X rendered
+  silence until its engine got one turn of the host's main run loop, which learn's render server now gives it
+  ([measuring](measuring-against-the-plugin.md#the-x-editions-need-the-main-run-loop-to-turn-once)). Learn renders
+  X by default (`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads
+  presets from X's folder. Every sealed entry's presets re-rendered on X against their sealed scores
+  (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
+  recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
+  board preset uses them.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

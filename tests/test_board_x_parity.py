@@ -77,7 +77,6 @@ class _RR:
 
 
 def test_check_recipe_reads_the_editions_own_recipe_and_the_ledger(monkeypatch, tmp_path):
-    from learn import board as B
     from learn import confirm_run as CR
     from learn import pretrain_set as PS
 
@@ -94,10 +93,16 @@ def test_check_recipe_reads_the_editions_own_recipe_and_the_ledger(monkeypatch, 
         DS.check_recipe(_RR("x", "1.0.0"))
     (tmp_path / "recipe-x.json").write_text(json.dumps({"plugin_version": "1.0.0", "average_sha256": sha}))
     xsha = PS.file_sha256(tmp_path / "recipe-x.json")
-    monkeypatch.setattr(B, "entry_of", lambda text, ledger_id="board": {})
+    monkeypatch.setattr(DS, "board_ledger_entry", lambda: {})
     with pytest.raises(SystemExit, match="not sealed"):
         DS.check_recipe(_RR("x", "1.0.0"))
-    monkeypatch.setattr(B, "entry_of", lambda text, ledger_id="board": {DS.RECIPE_X_PHASE: {"recipe_sha256": xsha}})
+    monkeypatch.setattr(DS, "board_ledger_entry", lambda: {DS.RECIPE_X_PHASE: {"recipe_sha256": xsha}})
     DS.check_recipe(_RR("x", "1.0.0"))
     with pytest.raises(SystemExit, match="1.1.1 vs 1.0.0"):
         DS.check_recipe(_RR("x", "1.1.1"))
+
+
+def test_the_checkouts_ledger_seals_the_x_recipe():
+    e = DS.board_ledger_entry()
+    assert e is not None and len(e[DS.RECIPE_X_PHASE]["recipe_sha256"]) == 64
+    assert e[DS.RECIPE_X_PHASE]["x_parity_sha256"] == e["phase_board_x_parity"]["sha256"]

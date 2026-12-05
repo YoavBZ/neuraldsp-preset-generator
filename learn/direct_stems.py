@@ -1620,6 +1620,13 @@ def recipe_path(edition_name):
     return PS.OUT / ("recipe.json" if edition_name == "original" else RECIPE_X_NAME)
 
 
+def board_ledger_entry():
+    """The ledger's `board` entry in this checkout (read here, not through learn/board.py, which the product's
+    import closure must not hold)."""
+    doc = json.loads((pathlib.Path(__file__).resolve().parents[1] / "docs" / "dev-test-ledger.json").read_text())
+    return next((t for t in doc.get("tests", []) if t.get("test_id") == "board"), None)
+
+
 def recipe_x_refusal(sha, entry):
     """(Pure.) Why X's recipe file (sha256 `sha`) may not be used, or None: the ledger's `board` entry must seal it
     (`phase_board_x_recipe`'s `recipe_sha256`)."""
@@ -1635,7 +1642,6 @@ def check_recipe(rr):
     """Refuse unless the renderer renders as part C's recipe did: isolating, on the recipe's plugin version, with
     the same average DI. On Morgan Amps Suite X the recipe is X's re-seal (recipe-x.json, sealed in the ledger after
     the board's X parity, phase_board_x_parity)."""
-    from learn import board as B
     from learn import confirm_run as CR
     from learn import pretrain_set as PS
 
@@ -1645,7 +1651,7 @@ def check_recipe(rr):
     if old is None:
         raise SystemExit(f"part C's recipe for the {ed} edition ({path.name}) is missing")
     if ed != "original":
-        why = recipe_x_refusal(PS.file_sha256(path), B.entry_of((B.REPO / B.LEDGER_PATH).read_text()))
+        why = recipe_x_refusal(PS.file_sha256(path), board_ledger_entry())
         if why:
             raise SystemExit(why)
     pv = rr.r.metadata().plugin_version
