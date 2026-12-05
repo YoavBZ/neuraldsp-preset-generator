@@ -20660,6 +20660,74 @@
     "best_after": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)",
     "limits": "A8: 4 clean truth-model songs (2 flagged); every known-truth song heard before; built stems separate more easily than real ones, so flips carries over to real songs",
     "sealed": "2026-12-05"
+   },
+   "phase_board_rebuild_real_presets": {
+    "sealed": "2026-12-05; presets for the user's own A/B in the plugin, not a board read",
+    "entry": "brd-rebuild",
+    "scope": "the 5 real songs of board version 2",
+    "plan_sha256": "df149a8c65a08d6dd20b042bc77a623135f664d506a22ba1c6ef9b06681b9f2a",
+    "answers_sha256": "5b3dfa10c2df285755c3b0cd41b3ee5cc14ead49f1c1a9b672b441e154d10e12",
+    "presets_sha256": "bbac7965870ecda1bd79c3ccece90798563a4dfd42dbee0d5120d6c709c0f8ac",
+    "presets": {
+     "0aa35f8558e8": {
+      "preset_sha256": "fe3d62602b846ad01ff4ac30961f5584dc8bbb2f088fb6ef2f18c1ee60f09262",
+      "xml_sha256": "b7bbff020b49712f414412c0018e471014758549feea98e09604307d3bbdfffa",
+      "renders": 255,
+      "fallback": null,
+      "moved": 37,
+      "j0_half_A_start": 3.9472,
+      "j0_half_A_final": 3.3661,
+      "lag_estimate": -1
+     },
+     "259c124f27b8": {
+      "preset_sha256": "7138efb27a5973ca0594467d37a6396fc24d9c7c67c6b7bfb5d13d12684dc1ad",
+      "xml_sha256": "2854cbf32d59de3ea8022647f208ed419e656f98cd28f58476f0bcd326b41d03",
+      "renders": 263,
+      "fallback": null,
+      "moved": 28,
+      "j0_half_A_start": 4.6211,
+      "j0_half_A_final": 4.1953,
+      "lag_estimate": -3
+     },
+     "8442bb1833b0": {
+      "preset_sha256": "82cd1c0817c1882448610072bc1b56e99f00b5476457569f0c1398cd105e3232",
+      "xml_sha256": "ea0d08e87a50105553ec5f42921e24006942790535cb664cdcbd3fc24664286d",
+      "renders": 255,
+      "fallback": null,
+      "moved": 41,
+      "j0_half_A_start": 7.3146,
+      "j0_half_A_final": 5.4474,
+      "lag_estimate": 1
+     },
+     "cd46415907dd": {
+      "preset_sha256": "ce2d440fc59078435520e9b3db7de44c58f549d75c306a04193914c7025cbbb1",
+      "xml_sha256": "a62254ebf5dd59d62e4b6c3d4f3ea46d70ec84127b9f6788f7c4ee7daebd13ad",
+      "renders": 266,
+      "fallback": null,
+      "moved": 35,
+      "j0_half_A_start": 4.9494,
+      "j0_half_A_final": 3.7385,
+      "lag_estimate": -3
+     },
+     "d33017144a46": {
+      "preset_sha256": "13162e5e7a6704ec350e3615520a21598a9644a59078605407a09e164388bc26",
+      "xml_sha256": "bba157a39d174ac7d5403c4270ac0362ea875fddcd20461cfd65891a550f23bd",
+      "renders": 269,
+      "fallback": null,
+      "moved": 37,
+      "j0_half_A_start": 5.0127,
+      "j0_half_A_final": 3.8288,
+      "lag_estimate": -2
+     }
+    },
+    "renders": 1308,
+    "runtime_s": {
+     "shard_0": 778,
+     "shard_1": 795,
+     "shard_2": 417
+    },
+    "recipe": "cprime-xlance fold 2 (cardcheck-1 card), the sealed excerpt stem blanked outside half A, brd-rebuild staging unchanged, from brd-model sealed preset on its amp",
+    "code": "learn/board_rebuild_real_run.py at 353a7e57"
    }
   }
  ],
