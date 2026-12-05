@@ -363,7 +363,7 @@ def do_install(ctx, dirs=PLUGIN_DIRS):
     for d in sorted({d for _, _, d, _ in todo}):
         if not pathlib.Path(d).is_dir():
             raise SystemExit(f"{d} is not a folder")
-    titles = {s["tag"]: s["title"] for s in board["songs"]}
+    titles = {s["tag"]: s["title"] for s in board["songs"] if s["kind"] == "real"}
     written = {}
     for t, which, d, n in todo:
         if which == "Rebuild":

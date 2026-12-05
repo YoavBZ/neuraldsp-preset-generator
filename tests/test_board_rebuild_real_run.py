@@ -107,3 +107,23 @@ def test_install_refuses_every_write_when_a_name_is_taken(planned, tmp_path):
     with pytest.raises(SystemExit, match="nothing written"):
         RR.do_install(ctx, (str(d1), str(d2)))
     assert list(d1.iterdir()) == [] and (d2 / "Made-Up Real - Model.xml").read_text() == "the user's own"
+
+
+def test_install_writes_both_presets_on_a_board_with_untitled_built_songs(planned, tmp_path, monkeypatch):
+    ctx, led, data, plan = planned
+    board = {"songs": [{"tag": REAL, "kind": "real", "status": "open", "title": "Made-Up Real"},
+                       {"tag": "made-up-built", "kind": "built", "status": "open"}]}       # built songs have no title
+    monkeypatch.setattr(ctx, "load_board", lambda: board)
+    pj = RR.preset_out(REAL, data)
+    pj.parent.mkdir(parents=True, exist_ok=True)
+    pj.write_bytes(B.preset_bytes(B.preset_doc(0, {"amp/gain": 0.5})))
+    RR.answers_path(data).write_text(json.dumps({"songs": {REAL: {"preset_sha256": B.file_sha(pj)}}}))
+    made = []
+
+    def fake_xml(template, settings, select, out, name):
+        out.write_text(json.dumps({"name": name, "settings": settings}))
+        made.append(name)
+        return []
+    monkeypatch.setattr(RR, "xml_with", fake_xml)
+    got = RR.do_install(ctx, (str(tmp_path / "X"),)) if (tmp_path / "X").mkdir() is None else None
+    assert sorted(made) == ["Made-Up Real - Model", "Made-Up Real - Rebuild"] and len(got) == 2
