@@ -22056,6 +22056,37 @@
      "how": "cc_build.new_renderer under PathGate: the path at open and after one render equal this record"
     },
     "sealed": "2026-12-05; brda-1 model, search and render run on this path only"
+   },
+   "phase_board_realamp_scope": {
+    "sha256": "3e490248df11bbc92a27f93638534824085d0cda6ada0c20cde0af2094f0111f",
+    "build": "b49c5e00dde8",
+    "answers": {
+     "keep": 24,
+     "buried": 1,
+     "processed": 1
+    },
+    "kept": {
+     "clean": 19,
+     "crunch": 5
+    },
+    "power": {
+     "clean": {
+      "0.70": 0.600325,
+      "0.75": 0.786905,
+      "0.80": 0.92145
+     },
+     "crunch": {
+      "0.70": 0.232795,
+      "0.75": 0.32258,
+      "0.80": 0.438685
+     }
+    },
+    "renders": 0,
+    "answers_sha256": "5ba24a1c7b8e48521e2c80c85a1fea66a54cffddd5c7a41f73ece7b9036ec5fc",
+    "device": "earbuds",
+    "resolution_a18": "card a18 (crunch) keep: the user answered keep on the condition the target is the clearly heard rhythm guitar, not the buried lead; the target part plays power chords with a double take, the lead is another part; the orchestrator's resolution, 2026-12-05",
+    "notes": "several keeps carry a bit-buried note: they stay keeps; dropped: one crunch song (buried), one clean song (processed: a single note)",
+    "sealed": "2026-12-05; zero renders"
    }
   }
  ],
