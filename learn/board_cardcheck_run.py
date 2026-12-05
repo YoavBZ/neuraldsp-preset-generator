@@ -573,15 +573,18 @@ def cardsets_doc(ctx):
 
 # --- the card (render_real_song's, with the card set's place.json) ------------------------------------------------------------
 
-def card_parts(t, croot):
-    """A card set's stored card (zero renders): songs/<tag>/place.json, ref, stem, backing, carrier, each file the
-    sha256 place.json names, the carrier passing its checks."""
+def card_parts(t, croot, place_sha=None):
+    """A card set's stored card (zero renders): songs/<tag>/place.json (its sha256 `place_sha`, cardsets.json's
+    `places`, where given), ref, stem, backing, carrier, each file the sha256 place.json names, the carrier passing
+    its checks."""
     import numpy as np
 
     d = B.song_dir(t, croot)
     pp = d / B.SONG_FILES["place"]
     if not pp.exists():
         raise SystemExit(f"{t}: no card in {croot.name}")
+    if place_sha is not None and B.file_sha(pp) != place_sha:
+        raise SystemExit(f"{t}: place.json is not the one cardsets.json pinned")
     place = json.loads(pp.read_text())
     if place.get("schema") != K.SCHEMAS["place"] or place.get("recipe") not in K.RECIPES:
         raise SystemExit(f"{t}: place.json is not a card set's card")
@@ -668,13 +671,13 @@ def _ln(a, b):
     return math.log(a / b) if (a and b and math.isfinite(a) and math.isfinite(b) and a > 0 and b > 0) else None
 
 
-def screen_song(ctx, t, which, truth_gtr):
+def screen_song(ctx, t, which, truth_gtr, place_sha=None):
     """One song through one card set (4 renders): both entries' cards, and per half ln J0 of brd-rebuild over brd-model
     for the card against the Song, the guitar alone against the stem, and the raw render against the true guitar."""
     import numpy as np
 
     croot = K.cardset_root(which, ctx.data)
-    parts = card_parts(t, croot)
+    parts = card_parts(t, croot, place_sha)
     place = parts["place"]
     carrier = parts["carrier"]
     j = {"card": {}, "alone_vs_stem": {}, "vs_truth": {}}
@@ -733,7 +736,7 @@ def do_screen(ctx):
         for which in (K.OWN, K.OTHER):
             if card_id(t, which) not in cs["cards"]:
                 continue
-            per_song[t][which] = screen_song(ctx, t, which, tg)
+            per_song[t][which] = screen_song(ctx, t, which, tg, cs["places"].get(card_id(t, which)))
             renders += 4
         save_once(sp, per_song[t])
         ctx.log(f"{t} ({s['side']}, {s['cls']}): card ln "
@@ -790,7 +793,7 @@ def do_render(ctx):
             if not cp.exists() or B.file_sha(cp) != rec.get("clip_sha256"):
                 raise SystemExit(f"{cid}: the stored clip is not its record's: stop and audit")
         else:
-            parts = card_parts(r["tag"], croot)
+            parts = card_parts(r["tag"], croot, cs["places"].get(cid))
             doc = preset_doc(ctx, K.MODEL, r["tag"], "board", parts["place"]["presets"][K.MODEL])
             rec = render_card(K.MODEL, r["tag"], doc, croot, ctx.render, parts)[0]
             renders += 2
@@ -840,6 +843,33 @@ def count_differences(doc):
     return [f"{k}: {v}, declared {want[k]}" for k, v in got.items() if want.get(k) != v]
 
 
+def _span(r):
+    lo, hi = r.get("lo90"), r.get("hi90")
+    return f"[{lo:.3f}, {hi:.3f}]" if lo is not None and hi is not None else "[no interval]"
+
+
+def prediction_lines(pred):
+    """(Pure.) The screen's aggregate prediction by the score (never per song: the listener sees this): per set, a_m,
+    a_r, agreement, the raw lean with its centring label, and the side-balanced lean (the code review's fix 1)."""
+    out = []
+    for name in ("page", "eligible", "other_fold"):
+        s = pred.get(name) or {}
+        rows = s.get("card") or {}
+        left = f", {s.get('left_out')} left out" if name == "other_fold" else ""
+        out.append(f"{name} ({s.get('songs')} songs{left}), by the score:")
+        for k in ("a_m", "a_r", "agreement", "lean"):
+            r = rows.get(k)
+            if r:
+                note = f" [{r['note']}]" if k == "lean" and r.get("note") else ""
+                out.append(f"  {k}: {r['share']:.3f} {_span(r)} ({r['above']}/{r['ties']}/{r['below']}): "
+                           f"{r['reading']}{note}")
+        b = rows.get("lean_balanced")
+        if b:
+            out.append(f"  lean, side-balanced (sides {b['sides'][0]}/{b['sides'][1]}): {b['share']:.3f} {_span(b)}: "
+                       f"{b['reading']}")
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_cardcheck_run", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -867,7 +897,8 @@ def main(argv=None):
     elif a.cmd == "screen":
         doc, sha = do_screen(ctx)
         print(f"SCREEN DONE: {doc['renders']} renders; for the ledger's {K.KEY_SCREEN}: screen.json sha256 {sha}")
-        print(json.dumps({k: v.get("card") for k, v in doc["prediction"].items()}, indent=1, default=str))
+        for line in prediction_lines(doc["prediction"]):
+            print(line)
     elif a.cmd == "render":
         doc, sha = do_render(ctx)
         print(f"RENDER DONE: {doc['renders']} renders; {len(doc['page_clips_checked'])} page clips checked; "

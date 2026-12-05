@@ -332,3 +332,33 @@ def test_the_twin_declares_cardcheck_and_stays_public_safe():
         assert w in sec, w
     assert "cardcheck-1" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
     assert "cardcheck-1" in (REPO / "docs" / "ROADMAP.md").read_text()[:15000]
+
+
+# --- the code review's amendments (phase_board_cardcheck_amend) -----------------------------------------------------------------
+
+def test_fix1_a_truthful_card_on_unbalanced_sides_has_a_balanced_lean_of_half():
+    truth = {f"m{i}": "model" for i in range(4)} | {f"r{i}": "rebuild" for i in range(9)}
+    lns = {t: ({"A": -0.2, "B": -0.1} if s == "rebuild" else {"A": 0.2, "B": 0.1}) for t, s in truth.items()}
+    p = K.screen_prediction(lns, truth)
+    assert p["agreement"]["share"] == 1.0 and abs(p["lean"]["share"] - 9 / 13) < 1e-12
+    assert p["lean"]["note"] == "not centred (sides 4/9)"
+    assert p["lean_balanced"]["share"] == 0.5 and p["lean_balanced"]["sides"] == [4, 9]
+    lean = K.screen_prediction({t: {"A": -0.2, "B": -0.1} for t in truth}, truth)       # always brd-rebuild
+    assert lean["lean_balanced"]["share"] == 1.0
+    even = K.card_rows(_cards(lambda t: "rebuild" if TRUTH[t] == "rebuild" else "model"), TRUTH)
+    assert even["lean"]["note"] == "centred (sides 6/6)" and even["lean_balanced"]["share"] == even["lean"]["share"]
+    assert K.balanced_lean([("m0", 0.0, 1.0)], {"m0": "model"}) is None                # one side only
+
+
+def test_the_amendment_is_in_the_ledger_after_the_declaration_and_before_any_run():
+    from tests.test_board_rebuild2 import _private_words
+
+    e = _ledger_entry()
+    a = e[K.KEY_AMEND]
+    for k, v in K.amendment().items():
+        assert a[k] == v, k
+    ks = list(e)
+    assert ks.index(K.KEY_AMEND) > ks.index(K.KEY) and K.KEY_AMEND not in K.KEYS
+    assert all(ks.index(k) > ks.index(K.KEY_AMEND) for k in K.KEYS[1:] if k in e)
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(a, ensure_ascii=False), _private_words(), patterns=hexless) == []

@@ -399,11 +399,11 @@ def test_the_screen_resumes_after_a_crash_with_the_songs_it_finished(made_up, mo
     real_song = KR.screen_song
     calls = []
 
-    def crash_on_the_third(ctx_, t, which, tg):
+    def crash_on_the_third(ctx_, t, which, tg, place_sha=None):
         calls.append(t)
         if t == BUILT[2][0]:
             raise RuntimeError("a made-up crash")
-        return real_song(ctx_, t, which, tg)
+        return real_song(ctx_, t, which, tg, place_sha)
     monkeypatch.setattr(KR, "screen_song", crash_on_the_third)
     with pytest.raises(RuntimeError):
         KR.do_screen(ctx)
@@ -411,3 +411,23 @@ def test_the_screen_resumes_after_a_crash_with_the_songs_it_finished(made_up, mo
     doc, _ = KR.do_screen(ctx)
     assert doc["resumed"] == [BUILT[0][0], BUILT[1][0]] and doc["renders"] == 4 * 4 + 4 * 3
     assert KR.screen_song_path(BUILT[0][0], data).exists()
+
+
+def test_the_screen_refuses_a_place_json_cardsets_did_not_pin(made_up, monkeypatch):
+    pytest.importorskip("numpy")
+    ctx, led, data = made_up
+    KR.do_rebuild_real(ctx)
+    KR.do_cardsets(ctx)
+    pp = B.song_dir(BUILT[0][0], K.cardset_root(K.OWN, data)) / "place.json"
+    pp.write_text(pp.read_text() + " ")
+    with pytest.raises(SystemExit, match="cardsets.json pinned"):
+        KR.do_screen(ctx)
+
+
+def test_the_prediction_lines_are_aggregate_with_the_balanced_lean(made_up, monkeypatch):
+    pytest.importorskip("numpy")
+    ctx, led, data = made_up
+    sc = run_to_screen(ctx, led, monkeypatch)
+    lines = KR.prediction_lines(sc["prediction"])
+    assert lines[0].startswith("page (6 songs)") and any("side-balanced" in ln for ln in lines)
+    assert not any(t in ln for ln in lines for t, *_ in BUILT)                     # never per song

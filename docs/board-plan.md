@@ -1457,6 +1457,15 @@ code, and follows without a_m.
 known-truth song before (1 to 3 times). Built stems separate more easily than real ones, so BRDK-flips carries over to
 real songs and BRDK-follows does not fully.
 
+**The code review's amendments (2026-12-05, `phase_board_cardcheck_amend`, before any step ran).**
+- Every row set carries a side-balanced lean beside the raw lean: the mean of brd-rebuild's share on the truth-rebuild
+  songs and on the truth-model songs. The raw lean is labelled "not centred (sides n_m/n_r)" where the sides differ
+  (the screen's eligible and other-fold sets). The page's sides are 10 / 10, so the lean BRDK_TABLE reads is centred.
+- The outcome prints the rows by class and by fold, as A2 says.
+- The page step checks the real cards first: with no passing real carrier it writes nothing.
+- Each card's place.json is pinned to cardsets.json. A crash inside one song's screen leaves that song's clips: move
+  them aside before the rerun. The user update before the sitting carries the aggregate prediction only.
+
 ### What runs when
 
 The code and its review come first. Then, from a frozen tree:

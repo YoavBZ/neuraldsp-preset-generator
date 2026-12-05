@@ -20540,6 +20540,23 @@
      "keep_key": "board-cardcheck-keep-key-1",
      "read": "board-cardcheck-read-1"
     }
+   },
+   "phase_board_cardcheck_amend": {
+    "declared": "2026-12-05, after the code review and before any step ran (zero renders)",
+    "keys": {
+     "this": "phase_board_cardcheck_amend",
+     "amends": "phase_board_cardcheck",
+     "before": "phase_board_cardcheck_songs"
+    },
+    "review": "the cardcheck-1 code review (2026-12-05, handover cardcheck-code-review.md): PASS WITH AMENDMENTS; binding fixes 1 to 3 applied here, before any step runs; the declaration (phase_board_cardcheck) is not edited",
+    "fix_1_balanced_lean": "every row set (the screen's page, eligible and other-fold sets, and the read's rows) carries beside its lean the side-balanced lean (balanced_lean: the mean of brd-rebuild's share on the truth-rebuild songs and on the truth-model songs, a 90% delete-one-song jackknife interval); the raw lean is labelled 'centred' or 'not centred (sides n_m/n_r)'. The page's sides are 10/10, so its lean, the one BRDK_TABLE reads, is centred and unchanged",
+    "fix_2_printout": "the outcome lines print the rows by class and by fold (agreement, a_m, a_r, lean, each marked beside), as A2 says",
+    "fix_3_write_once": "the page step checks the real cards (keep_items and its empty check) before anything is written: with no passing real carrier it refuses and writes nothing under reads/cardcheck-1/",
+    "non_binding": [
+     "each card's place.json is pinned to cardsets.json's `places` sha256 where the screen and render read it",
+     "a crash inside one song's screen leaves that song's clips: move them aside by hand before the rerun (the write-once refusal is correct)",
+     "the user update before the sitting carries the aggregate predicted rows only, never per-song predictions"
+    ]
    }
   }
  ],

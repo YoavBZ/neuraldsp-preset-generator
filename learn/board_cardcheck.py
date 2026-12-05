@@ -301,12 +301,55 @@ def card_values(cards, truth):
     return out
 
 
+def balanced_lean(values, truth):
+    """(Pure apart from `pretrain_set.t90`.) The code review's fix 1: the side-balanced lean, the mean of brd-rebuild's
+    share on the truth-rebuild songs and its share on the truth-model songs (0.5 for a truthful card whatever the
+    sides' sizes), with a 90% delete-one-song jackknife t interval (None when a side has under 2 songs). values:
+    [(tag, pref, agreement)]."""
+    import math
+
+    from learn import ladder_ear as LE
+    from learn import pretrain_set as PS
+
+    by = {}
+    for t, p, _ in values:
+        by.setdefault(t, []).append(p)
+    side = {t: truth[t] for t in by}
+
+    def point(tags):
+        m = [x for t in tags if side[t] == "model" for x in by[t]]
+        r = [x for t in tags if side[t] == "rebuild" for x in by[t]]
+        return None if not m or not r else (sum(r) / len(r) + sum(m) / len(m)) / 2
+    tags = sorted(by)
+    n_m, n_r = sum(side[t] == "model" for t in tags), sum(side[t] == "rebuild" for t in tags)
+    est = point(tags)
+    if est is None:
+        return None
+    lo = hi = None
+    if n_m >= 2 and n_r >= 2:
+        th = [point([x for x in tags if x != d]) for d in tags]
+        n = len(th)
+        mt = sum(th) / n
+        se = math.sqrt((n - 1) / n * sum((x - mt) ** 2 for x in th))
+        h = PS.t90(n - 1) * se
+        lo, hi = est - h, est + h
+    return {"share": est, "lo90": lo, "hi90": hi, "reading": LE.reading(lo, hi), "sides": [n_m, n_r],
+            "label": "side-balanced: the mean of the truth-rebuild and truth-model sides' shares for brd-rebuild"}
+
+
 def rows_of(values, truth):
-    """(Pure apart from the interval helpers.) values: [(tag, pref, agreement)] -> the four rows."""
-    return {"agreement": _row([(t, a) for t, _, a in values]),
-            "a_m": _row([(t, a) for t, _, a in values if truth[t] == "model"]),
-            "a_r": _row([(t, a) for t, _, a in values if truth[t] == "rebuild"]),
-            "lean": _row([(t, p) for t, p, _ in values])}
+    """(Pure apart from the interval helpers.) values: [(tag, pref, agreement)] -> the four rows, and beside them the
+    side-balanced lean (`balanced_lean`); the raw lean labelled centred or not by the sides' sizes."""
+    out = {"agreement": _row([(t, a) for t, _, a in values]),
+           "a_m": _row([(t, a) for t, _, a in values if truth[t] == "model"]),
+           "a_r": _row([(t, a) for t, _, a in values if truth[t] == "rebuild"]),
+           "lean": _row([(t, p) for t, p, _ in values])}
+    n_m = len({t for t, _, _ in values if truth[t] == "model"})
+    n_r = len({t for t, _, _ in values if truth[t] == "rebuild"})
+    if out["lean"] is not None:
+        out["lean"]["note"] = ("centred" if n_m == n_r else "not centred") + f" (sides {n_m}/{n_r})"
+    out["lean_balanced"] = balanced_lean(values, truth)
+    return out
 
 
 def card_rows(cards, truth, classes=None, folds=None):
@@ -567,6 +610,33 @@ def declaration(counts=None):
                           "BRDK_TABLE on the 90% rows",
          "implementer_calls": DECISIONS, "counts": counts or COUNTS, "schemas": SCHEMAS}
     return json.loads(json.dumps(d))
+
+
+# --- the code review's amendments (phase_board_cardcheck_amend; the declaration is not edited) ------------------------
+
+KEY_AMEND = KEY + "_amend"
+AMEND = {
+    "review": "the cardcheck-1 code review (2026-12-05, handover cardcheck-code-review.md): PASS WITH AMENDMENTS; binding "
+              "fixes 1 to 3 applied here, before any step runs; the declaration (phase_board_cardcheck) is not edited",
+    "fix_1_balanced_lean": "every row set (the screen's page, eligible and other-fold sets, and the read's rows) carries "
+                           "beside its lean the side-balanced lean (balanced_lean: the mean of brd-rebuild's share on "
+                           "the truth-rebuild songs and on the truth-model songs, a 90% delete-one-song jackknife "
+                           "interval); the raw lean is labelled 'centred' or 'not centred (sides n_m/n_r)'. The page's "
+                           "sides are 10/10, so its lean, the one BRDK_TABLE reads, is centred and unchanged",
+    "fix_2_printout": "the outcome lines print the rows by class and by fold (agreement, a_m, a_r, lean, each marked "
+                      "beside), as A2 says",
+    "fix_3_write_once": "the page step checks the real cards (keep_items and its empty check) before anything is "
+                        "written: with no passing real carrier it refuses and writes nothing under reads/cardcheck-1/",
+    "non_binding": ["each card's place.json is pinned to cardsets.json's `places` sha256 where the screen and render "
+                    "read it", "a crash inside one song's screen leaves that song's clips: move them aside by hand "
+                    "before the rerun (the write-once refusal is correct)", "the user update before the sitting "
+                    "carries the aggregate predicted rows only, never per-song predictions"],
+}
+
+
+def amendment():
+    """`phase_board_cardcheck_amend`'s code-built part (the ledger holds it; a test holds them equal)."""
+    return json.loads(json.dumps({"keys": {"this": KEY_AMEND, "amends": KEY, "before": KEY_SONGS}, **AMEND}))
 
 
 COUNTS = {

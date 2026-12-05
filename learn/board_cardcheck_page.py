@@ -167,16 +167,23 @@ def page_refusal(ctx):
     return None
 
 
-def build_keep_page(ctx, cs, board, words):
-    """Part 1's page and key (zero renders). -> (key, its sha256)."""
-    import numpy as np
-
+def checked_keep_items(ctx, cs):
+    """Part 1's items, refused (before anything is written: the code review's fix 3) when no real card passed."""
     from learn import board_real as BR
 
     real = {s["tag"]: s for s in BR.real_records(ctx.root)["songs"]}
     items = keep_items(cs["cards"], real)
     if not items:
-        raise SystemExit("no real card passed the carrier rule: nothing to ask (BRDK-bad's evidence, to the audit)")
+        raise SystemExit("no real card passed the carrier rule: nothing to ask; nothing written (BRDK-bad's evidence, "
+                         "to the audit)")
+    return items
+
+
+def build_keep_page(ctx, cs, board, words, items=None):
+    """Part 1's page and key (zero renders). -> (key, its sha256)."""
+    import numpy as np
+
+    items = items if items is not None else checked_keep_items(ctx, cs)
     audio, levels = {}, {}
     for it in items:
         croot = K.cardset_root(it["cardset"], ctx.data)
@@ -212,6 +219,7 @@ def do_page(ctx):
     why = page_refusal(ctx)
     if why:
         raise SystemExit(why)
+    items = checked_keep_items(ctx, cs)                    # fix 3: before anything is written
     board = ctx.load_board()
     words = private_words(ctx, sd, board)
     songs, strata = part2_songs(sd)
@@ -226,7 +234,7 @@ def do_page(ctx):
                                                    "before the sitting"})
     if key["balance"] is None:
         raise SystemExit("the key holds no letter balance")
-    kk, ksha = build_keep_page(ctx, cs, board, words)
+    kk, ksha = build_keep_page(ctx, cs, board, words, items)
     sha = B.file_sha(B.key_path(K.READ, ctx.root))
     print(f"for the ledger's {K.KEY_READ}, before publishing: key.json sha256 {sha} (field sha256); keep/key.json "
           f"sha256 {ksha} (field keep_sha256); {len(kk['items'])} real cards, {len(key['items'])} known-truth cards")
@@ -311,11 +319,34 @@ def _iv(row):
             f"{row['reading']}")
 
 
+def lean_note(rows, k):
+    """(Pure.) The raw lean's centring label (fix 1), else ''."""
+    note = ((rows or {}).get(k) or {}).get("note") if k == "lean" else None
+    return f" [{note}]" if note else ""
+
+
+def balanced_line(pad, rows):
+    """(Pure.) The side-balanced lean's line (fix 1), or none."""
+    b = (rows or {}).get("lean_balanced")
+    if not b:
+        return []
+    lo, hi = b.get("lo90"), b.get("hi90")
+    span = f"[{lo:.3f}, {hi:.3f}]" if lo is not None and hi is not None else "[no interval]"
+    return [f"{pad}lean, side-balanced (sides {b['sides'][0]}/{b['sides'][1]}): {b['share']:.3f} {span}: "
+            f"{b['reading']}"]
+
+
 def outcome_lines(r):
     """(Pure.) The cell, its next step, the four rows (the prediction by the score beside), the real cards, the limits."""
     lines = [f"{r['code']}: {r['then']}", f"current best: {r['best']}"]
     for k in ("agreement", "a_m", "a_r", "lean"):
-        lines.append(f"  {k}: {_iv(r['rows'][k])}")
+        lines.append(f"  {k}: {_iv(r['rows'][k])}{lean_note(r['rows'], k)}")
+    lines += balanced_line("  ", r["rows"])
+    for group in ("by_class", "by_fold"):                     # fix 2: A2's rows by class and by fold, beside
+        for name, rows in sorted((r["rows"].get(group) or {}).items()):
+            for k in ("agreement", "a_m", "a_r", "lean"):
+                lines.append(f"  beside, {name}, {k}: {_iv(rows.get(k))}{lean_note(rows, k)}")
+            lines += balanced_line(f"  beside, {name}, ", rows)
     pred = (r.get("prediction") or {}).get("page") or {}
     for k in ("agreement", "a_m", "a_r", "lean"):
         if pred.get(k):

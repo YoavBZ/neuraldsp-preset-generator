@@ -185,3 +185,30 @@ def test_a_stale_answers_file_is_refused(built, tmp_path):
     p.write_text(json.dumps({"build": "0" * 12, "answers": {}}))
     with pytest.raises(SystemExit, match="this page's is"):
         KP.do_read(ctx, _keep(tmp_path, kk), p)
+
+
+def test_fix2_the_outcome_lines_print_the_rows_by_class_and_fold_and_the_balanced_lean(built, tmp_path):
+    ctx, led, data, key, kk = built
+    r = KP.do_read(ctx, _keep(tmp_path, kk), _answers(tmp_path, key, "a.json"))
+    lines = KP.outcome_lines(r)
+    for name in ("clean", "crunch", "fold 0", "fold 2"):
+        for k in ("agreement", "a_m", "a_r", "lean"):
+            assert any(ln.startswith(f"  beside, {name}, {k}:") for ln in lines), (name, k)
+    assert any("lean, side-balanced (sides 3/3)" in ln for ln in lines)
+    assert any("[centred (sides 3/3)]" in ln for ln in lines)
+
+
+def test_fix3_with_every_real_carrier_failing_the_page_writes_nothing(made_up, monkeypatch):  # noqa: F811
+    pytest.importorskip("numpy")
+    ctx, led, data = made_up
+    ctx._carrier_checks = lambda x, gin: (None, {"why": "made-up failure", "finite": True, "samples": 0,
+                                                 "activity": None, "placement_ms": None})
+    run_to_screen(ctx, led, monkeypatch)
+    rd, _ = KR.do_render(ctx)
+    assert rd["real"] == {}
+    monkeypatch.setattr(P, "write_mp4", fake_mp4)
+    with pytest.raises(SystemExit, match="nothing written"):
+        KP.do_page(ctx)
+    d = B.read_dir(K.READ, ctx.root)
+    assert not d.exists() or not any(d.rglob("*"))
+    assert not any(r.get("read") == K.READ for r in B.read_log(ctx.root))
