@@ -50,6 +50,9 @@ was declared, what was measured, and the research behind it.
   gone).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
+- [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,
+  reads, writes and installs for Morgan Amps Suite X, Tone King moves to its X pack, the original Tone King's pack is
+  retired. Phase 2's checks are declared (`phase_masx_product_checks`, `research/masx_checks.py`), not yet run.
 
 **Measuring closeness: the judge** (current)
 - [measuring-closeness.md](measuring-closeness.md): what the judge is, and why it

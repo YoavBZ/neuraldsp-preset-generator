@@ -11882,5 +11882,158 @@
  "phase_fx_reader_e1d_outcome": "2026-11-03, F51. Targets, 402 wide delay-ons (prior 7.2%, picker 43.5%): plain 53.7% within 10% (+0.102 [+0.057, +0.128] vs picker; MAE vs prior -0.236 [-0.303, -0.170]); minus delay-off mean 57.2% (+0.137 [+0.086, +0.166]; MAE vs prior -0.305 [-0.391, -0.243], vs picker -0.166 [-0.229, -0.095]); strong third 80.6%/83.6%, Spearman 0.72/0.81; peak-height AUC strong third 0.91/0.92. Not stopped. E0 stems: plain 0/12 hits on every set (picks 60.8-84.9 ms on delay and S stems alike), not clearly; subtraction arm (descriptive) 2/12 at 300 ms. Positive control (renders without backing): crunch 300 ms hit, the other 3 mix-0.40 renders miss (72.8 ms). Step 2 mostly tested the chord DI (where the control reads, crunch 300 ms, stems 0/6: weak evidence in F50's direction); weak third error worse than the prior (+0.358 plain, +0.277 sub); amendment E1e (rebuild and re-separate the wide draws, zero renders) before the masking renders.",
  "phase_fx_reader_e1e": "Amendment 2026-11-03 after F51, zero renders. e1e-build (msst-venv, MPS): the 770 wide draws' mixes rebuilt by D_CC's build recipe and re-separated by X-LANCE, audio saved (~3 GB); mix uint8 half log-mels must equal the stored ones (else dropped, counted); stem feature difference logged. Build runs before the review (data only); scoring after. e1e-score: E1d step-1 readouts on stem and mix, both arms (subtraction offs: training songs' wide delay-offs of the same input, LOSO), paired vs F49's picker on that input and the wide-draw median. Primary: subtraction arm (chosen after F51). Rule: time reads on the stem if primary's within-10% diff vs picker interval above 0 and log2 MAE diff vs wide median interval below 0. Reads -> feedback readout next, E1b declared for the product case (stereo/mastered, more DIs, synced delays, confounders; audio stored). Mix reads, stem not -> separator (fine-tuning only). Neither -> masking renders (backing split, audio stored). Primary passes but plain's hit interval reaches 0 -> 'reads, arm-sensitive'. Picker on the stored features of the original separation (caveat). Review: 3 required changes (drop failed rebuilds in the scorer; soften step-2 reading; F51's weak third), all made.",
  "phase_fx_reader_e1e_outcome": "2026-11-03, F52. Rebuild: 770/770 mixes' stored features reproduced exactly; stem feature diff max 0.0099. Wide delay-ons (402; prior 7.2%): stem primary (minus delay-off mean) 22.1% within 10% (picker 13.7%; +0.085 [+0.029, +0.157]), log2 MAE vs prior +0.309 [+0.210, +0.383], Spearman 0.04; plain 19.4%; mix 12.7% / 16.4%, MAE +0.30/+0.31. Strong third stem 28.4%. Peak-height AUC strong third stem 0.589 (E1a reader 0.614). Rule: time does not read on stem or mix -> masking branch; masking renders proposed, not run; user's choice vs the main line. Audit (exploratory): hits by stem peak-height quartile 8/20/34/27%, 21% of offs reach the top quartile: the height does not pick out the hits. Stem minus mix (primary) +0.095 [+0.067, +0.141]; plain +0.030 [-0.010, +0.128]. Results review: 4 required changes, all made.",
- "phase_ear_vreal_outcome": "2026-11-04, F54. 12 of 12 answered, 10 first hearings, 7 bands, build 490e19bda8cb. Mean rank / closeness: S 1.93/1.36, FT 2.00/1.57, D_fix 2.36/1.36, W 3.71/0.07. Against S, rank: FT -0.07 [-0.86, +0.71], D_fix -0.43 [-1.00, +0.21], W -1.79 [-2.57, -0.79]; closeness: FT +0.21 [-0.29, +0.79], D_fix 0.00 [-0.50, +0.50], W -1.29 [-1.93, -0.64]. Parts above S by rank 5, 3, 2 of 10; equal ratings 6, 5, 2 of 10. J0 on these directions, ln(d_S/d_model): FT -0.080 [-0.172, +0.001], D_fix -0.052 [-0.110, +0.001], W -0.359 [-0.490, -0.237]. Map: W heard below S, one listener, score agrees; FT and D_fix not known by ear. Clean (4 parts, 2 bands) rank/closeness S 2.75/0.25, FT 1.75/1.75, D_fix 2.50/1.25, W 3.00/0.25; crunch (6, 5) S 1.60/1.80, FT 2.10/1.50, D_fix 2.30/1.40, W 4.00/0.00. Ear-J0 Spearman +0.50 [+0.31, +0.67], same side 19 of 30: the check before L1 is not triggered. Repeats Spearman 1.0, 0.8, same top. Audit (post hoc): rows re-derived from the raw export; Spearman without W +0.04 [-0.29, +0.39], shuffled 0.47; same side FT 5, D_fix 6, W 8 of 10; without the unsure item FT 0.00 [-0.79, +0.71], D_fix -0.50 [-1.14, +0.14]; W last on both effects-off parts; S 'not close' with FT 'very close' on 2 clean sw50r parts (one S setting, FT's amp knobs nearly one setting) where J0 stays within 8% of S. Class, amp and S setting are confounded (5 S settings on 10 parts): FT above S on 4 of 4 parts off the ac20, 1 of 6 on it; D_fix 2 of 4, 1 of 6. Crunch rank gaps (5 bands) FT -0.50 [-1.40, +0.50], D_fix -0.70 [-1.20, +0.10]. L2 size from the band spread: half-width 0.75 rank at about 5-10 bands, 0.5 at about 12-22, rough. Results review: 14 required changes, all made."
+ "phase_ear_vreal_outcome": "2026-11-04, F54. 12 of 12 answered, 10 first hearings, 7 bands, build 490e19bda8cb. Mean rank / closeness: S 1.93/1.36, FT 2.00/1.57, D_fix 2.36/1.36, W 3.71/0.07. Against S, rank: FT -0.07 [-0.86, +0.71], D_fix -0.43 [-1.00, +0.21], W -1.79 [-2.57, -0.79]; closeness: FT +0.21 [-0.29, +0.79], D_fix 0.00 [-0.50, +0.50], W -1.29 [-1.93, -0.64]. Parts above S by rank 5, 3, 2 of 10; equal ratings 6, 5, 2 of 10. J0 on these directions, ln(d_S/d_model): FT -0.080 [-0.172, +0.001], D_fix -0.052 [-0.110, +0.001], W -0.359 [-0.490, -0.237]. Map: W heard below S, one listener, score agrees; FT and D_fix not known by ear. Clean (4 parts, 2 bands) rank/closeness S 2.75/0.25, FT 1.75/1.75, D_fix 2.50/1.25, W 3.00/0.25; crunch (6, 5) S 1.60/1.80, FT 2.10/1.50, D_fix 2.30/1.40, W 4.00/0.00. Ear-J0 Spearman +0.50 [+0.31, +0.67], same side 19 of 30: the check before L1 is not triggered. Repeats Spearman 1.0, 0.8, same top. Audit (post hoc): rows re-derived from the raw export; Spearman without W +0.04 [-0.29, +0.39], shuffled 0.47; same side FT 5, D_fix 6, W 8 of 10; without the unsure item FT 0.00 [-0.79, +0.71], D_fix -0.50 [-1.14, +0.14]; W last on both effects-off parts; S 'not close' with FT 'very close' on 2 clean sw50r parts (one S setting, FT's amp knobs nearly one setting) where J0 stays within 8% of S. Class, amp and S setting are confounded (5 S settings on 10 parts): FT above S on 4 of 4 parts off the ac20, 1 of 6 on it; D_fix 2 of 4, 1 of 6. Crunch rank gaps (5 bands) FT -0.50 [-1.40, +0.50], D_fix -0.70 [-1.20, +0.10]. L2 size from the band spread: half-width 0.75 rank at about 5-10 bands, 0.5 at about 12-22, rough. Results review: 14 required changes, all made.",
+ "phase_masx_product_checks": {
+  "declared": "2026-12-05, before anything in Phase 2 renders (Stop 1 of the plan's single PR)",
+  "plan": "docs/masx-only-plan.md; the product session's plan (handover plans/masx-only-plan.md, sha256 4a21a49bd0bcdd4d87c9f3a798ff6e24ff3c586d88d522af6d882275bfa94ed0), v1 review FAIL with 10 amendments applied, v2 re-check PASS WITH AMENDMENTS: its amendments 1 to 4 are these rules and override the plan's table where they differ",
+  "user_calls": "2026-12-05: the product moves to the X editions only; Tone King moves to X too; the public plugin is X only; match on Tone King X refuses until measured",
+  "gate": "1 board entry: unblocks brd-now and brd-model (the user uninstalls the original plugins); 2 product change: Morgan reads, writes, renders and installs for aumf MASX NDSP, Tone King generate, edit and the listening page for toneking_x (NTKX), match on Tone King X refuses until measured; 3 cheapest: one server, no second renderer, no drive-curve re-measure, no Tone King calibration port; 4 next: every row has its fallback below; 5 end to end: enabling work with no deciding read of its own",
+  "code": "research/masx_checks.py (rows, measures, rules and codes; tests/test_masx_checks.py on synthetic arrays)",
+  "parts": "none: no song, development part or sealed set; the shipped CC BY riff samples/riffs/chords.flac, a 440 Hz sine, and the installed plugins' own factory presets (never copied into the repository)",
+  "learn_commit": "85fdbf41113bca7aa6f6966a89f63548e7270f38",
+  "order": [
+   "morgan-parity",
+   "bit-identity",
+   "warmup-tail",
+   "eq-basis",
+   "model-path",
+   "tk-first",
+   "tk-arms",
+   "tk-parity",
+   "tk-repeat",
+   "tk-chorus"
+  ],
+  "rows": {
+   "morgan-parity": {
+    "renders": 6,
+    "what": "the three dry clean baselines (Royally Ambient, Pedal Platform Clean, Low-Watt Americana from Morgan Amps Suite X's factory folder, dry/<amp> applied) through the listening page's path (a fresh process, isolate auto), on Morgan Amps Suite X and on the original (MASX against NMAS by a check-only triple override in research/masx_checks.py), the same settings, the shipped riff chords.flac",
+    "measure": "rel_diff_db: 20 log10(rms(X - original) / rms(original)) over the whole render",
+    "rule": "worse (higher) than -40 dB on any baseline: MQ-parity-stop, stop and report; else MQ-parity-holds",
+    "anchor": "ML's brd-model parity on the board's render path: worst -42.6 dB, mean -52.4 dB (phase_board_x_parity, origin/x-edition-render)"
+   },
+   "bit-identity": {
+    "renders": 8,
+    "what": "the product renderer against learn's EditionRenderer at 85fdbf41 (amendment 1): EditionRenderer('morgan', edition_name='x') built directly with the product's match-path kwargs (isolate True, amplitude 1, settle_ms 0, warmup_s 0, process_policy reuse), not knob_ceiling.Renderer, run from a separate worktree of 85fdbf41 (never the main checkout), on the same DI bytes; two presets (the PR12 and SW50R dry clean baselines), in two reused processes: each preset first in a new process and second as a changed state",
+    "measure": "numpy.array_equal per render",
+    "rule": "any render not bit-identical: MQ-differs-stop, stop and report; else MQ-same"
+   },
+   "warmup-tail": {
+    "renders": 4,
+    "what": "Royally Ambient as installed with its reverb on (and its delay), through the listening page's path (fresh process): warm-up alone, and a 1 s silent pre-roll plus warm-up; the reference is the same state rendered after a same-state repeat in one reused process (2 renders, amendment 2)",
+    "measure": "rel_diff_db over the first 0.5 s against the reference's RMS",
+    "rule": "warm-up alone above -40 dB: MQ-tail-preroll, the listening page takes a 1 s silent pre-roll on the X packs; else MQ-tail-quiet (the pre-roll arm's value is reported beside it)"
+   },
+   "eq-basis": {
+    "renders": 69,
+    "what": "scripts/measure_eq_basis.py --pack morgan (isolate True, reused process, Morgan Amps Suite X), into packs/morgan/eq_basis.json",
+    "measure": "loads through match.invert.measured_basis for every amp with the installed plugin version and passes _validate_basis_provenance against match_preset's Morgan renderer; floor = the largest repeat_verification.max_band_difference_db",
+    "rule": "does not load: MQ-basis-none, no basis ships (the file moves out to the run folder); loads with floor above 0.23 dB: MQ-basis-floor, the floor goes into Morgan's calibration.reused_instance_band_noise_db; else MQ-basis-ships"
+   },
+   "model-path": {
+    "renders": 12,
+    "what": "the model path resumed from an existing work folder on X",
+    "rule": "MQ-model-waits: not run in this PR; waits on the ML session's X recipe check (check_recipe refuses plugin 1.0.0 on main)"
+   },
+   "tk-first": {
+    "renders": 1,
+    "what": "Tone King X's first render in a fresh process (the clean dry baseline, isolate auto; its silent-first-render retry, if it runs, is a second render)",
+    "measure": "peak of the kept audio",
+    "rule": "below 1e-6 after the retry: MQ-tk-silent, the listening page refuses Tone King X, generate and edit ship, no other Tone King row runs; else MQ-tk-renders"
+   },
+   "tk-arms": {
+    "renders": 16,
+    "what": "run before tk-parity (amendment 3). Three arms, cheapest first: none; warm (change_warmup_s 1 s); preroll (1.5 s silent pre-roll). The two dry baselines (Vintage Trem, Squishy Lead from Tone King X's folder, dry/toneking). Per arm two reused processes, one per order of the baselines (12 renders); the reference is each baseline after a same-state repeat in one reused process, no arm (4 renders, amendment 2)",
+    "measure": "onset: the first render's leading run of exact zeros on every channel, ms; carry-over: the second (changed-state) render's first 0.5 s against the reference, rel_diff_db",
+    "rule": "the cheapest arm with every onset at most 10 ms and every carry-over at most -40 dB: MQ-arm-none, MQ-arm-warm or MQ-arm-preroll, which sets Tone King X's calibration.change_warmup_s (0, 1, 0) and the listening page's pre-roll for it (0, 0, 1.5 s); none passes: MQ-arm-fails, the listening page refuses Tone King X (amendment 2's fallback), generate and edit ship"
+   },
+   "tk-parity": {
+    "renders": 6,
+    "what": "the two dry baselines on Tone King X with the chosen arm (the preroll arm if none passed), and twice each on the original (ToneKingPresetRenderer, the exact dry preset state, its 1.5 s pre-roll), fresh processes",
+    "measure": "level-matched third-octave mean difference, 80 Hz-8 kHz (21 bands, the mean band difference taken out): X against the original's first render; the bound is the original's second render against its first in the same measure (amendment 3)",
+    "rule": "within the bound on both baselines: MQ-tk-carries, the baselines' evidence carries to X; else MQ-tk-unconfirmed, the generate skill says they are unconfirmed on X"
+   },
+   "tk-repeat": {
+    "renders": 2,
+    "what": "the clean dry baseline twice on Tone King X in fresh processes, the chosen arm",
+    "measure": "bit-exact; else the largest third-octave band difference, 80 Hz-8 kHz",
+    "rule": "bit-exact: MQ-repeat-exact, fresh_process_reproducible true; else MQ-repeat-noise, fresh_process_reproducible false and fresh_process_band_noise_db the measured largest band difference (amendment 4)"
+   },
+   "tk-chorus": {
+    "renders": 2,
+    "what": "a 440 Hz sine (amplitude 0.1, 6 s) through the clean dry baseline with the chorus on (mix 50): rate 90, depth 20; then rate 20, depth 90; fresh processes, the chosen arm",
+    "measure": "the amplitude envelope's modulation peak, 0.2-20 Hz, after the first 0.5 s (wobble_hz; an envelope whose standard deviation is under 0.5% of its mean, or a peak under 4 times the band's median, reads as none)",
+    "rule": "rate 90 wobbles faster: MQ-chorus-labels, the manifest stands; slower: MQ-chorus-crossed, report, the recipes change in a follow-up; unread or equal: MQ-chorus-unread, report, nothing changes"
+   }
+  },
+  "codes": {
+   "MQ-parity-holds": "morgan-parity: X within -40 dB of the original on all three baselines; go on",
+   "MQ-parity-stop": "morgan-parity: X worse than -40 dB from the original on a baseline; stop and report",
+   "MQ-same": "bit-identity: every product render equals learn's EditionRenderer's, bit for bit; go on",
+   "MQ-differs-stop": "bit-identity: a render differs; stop and report",
+   "MQ-tail-quiet": "warmup-tail: warm-up alone within -40 dB over the first 0.5 s; the page keeps no pre-roll",
+   "MQ-tail-preroll": "warmup-tail: warm-up alone above -40 dB; the listening page takes a 1 s silent pre-roll on the X packs",
+   "MQ-basis-ships": "eq-basis: loads through invert for every amp, floor at most 0.23 dB; the basis ships",
+   "MQ-basis-floor": "eq-basis: loads, floor above 0.23 dB; the basis ships and the floor goes into Morgan's calibration.reused_instance_band_noise_db",
+   "MQ-basis-none": "eq-basis: does not load (or was not measured); no basis ships, inversion uses textbook curves",
+   "MQ-model-waits": "model-path: not run in this PR; waits on the ML session's X recipe check",
+   "MQ-tk-renders": "tk-first: Tone King X renders sound; the other Tone King rows run",
+   "MQ-tk-silent": "tk-first: silent after the retry; the listening page refuses Tone King X, generate and edit ship; no other Tone King row runs",
+   "MQ-arm-none": "tk-arms: no warm-up and no pre-roll needed; change_warmup_s 0, page pre-roll 0",
+   "MQ-arm-warm": "tk-arms: the 1 s warm-up passes; change_warmup_s 1, page pre-roll 0",
+   "MQ-arm-preroll": "tk-arms: the 1.5 s silent pre-roll passes; change_warmup_s 0, page pre-roll 1.5 s",
+   "MQ-arm-fails": "tk-arms: no arm passes; the listening page refuses Tone King X (generate and edit ship)",
+   "MQ-tk-carries": "tk-parity: within the original's own repeat spread on both baselines; their evidence carries to X",
+   "MQ-tk-unconfirmed": "tk-parity: outside it on a baseline; the generate skill says the baselines are unconfirmed on X",
+   "MQ-repeat-exact": "tk-repeat: fresh processes bit-exact; fresh_process_reproducible true",
+   "MQ-repeat-noise": "tk-repeat: not bit-exact; fresh_process_reproducible false, fresh_process_band_noise_db the largest band difference measured",
+   "MQ-chorus-labels": "tk-chorus: the wobble follows the key named rate; the manifest stands",
+   "MQ-chorus-crossed": "tk-chorus: it follows the key named depth; report, the recipes change in a follow-up",
+   "MQ-chorus-unread": "tk-chorus: no wobble read on an arm; report, nothing changes"
+  },
+  "constants": {
+   "stop_rel_db": -40.0,
+   "carry_rel_db": -40.0,
+   "carry_window_s": 0.5,
+   "zero_run_ms": 10.0,
+   "basis_floor_db": 0.23,
+   "silence_peak": 1e-06,
+   "band_hz": [
+    80.0,
+    8000.0
+   ],
+   "arms": [
+    [
+     "none",
+     0.0,
+     0.0
+    ],
+    [
+     "warm",
+     1.0,
+     0.0
+    ],
+    [
+     "preroll",
+     0.0,
+     1.5
+    ]
+   ],
+   "morgan_page_preroll_s": 1.0,
+   "toneking_original_preroll_s": 1.5
+  },
+  "stops": "a row whose rule says stop (MQ-parity-stop, MQ-differs-stop) ends the run there and is reported; nothing after it runs",
+  "renders": {
+   "declared": 114,
+   "waiting": 12,
+   "note": "plus at most one auto-isolate retry per fresh Tone King X process; Phase 3's Morgan match smoke (about 45) is outside this declaration"
+  },
+  "machine": "one plugin process at a time; at most 3 render processes on the machine (checked with pgrep before the run); disk guard 15 GB; the PACE licence daemon is never touched",
+  "frozen_after_stop_1": [
+   "match/renderer_au.py",
+   "scripts/au_render_server.swift",
+   "scripts/au_probe.swift"
+  ],
+  "phase_3": "after Phase 2: crunch start from X's Hair Metal; the listening page with one Morgan and one Tone King X preset; Morgan match smoke (--budget 40); the user opens three presets (Morgan from a factory baseline; Morgan from the shipped sample with cab stereo on; Tone King X). Declared now (amendment 6): if X loads the legacy cab-stereo-on file as off, the writer refuses cab stereo on for a legacy-layout Morgan template, naming an X-layout template to use, and canonical_items reads legacy files as stereo off for X (a follow-up commit in this PR before Stop 2)",
+  "phase_0": "2026-12-05, zero renders: auval -v aumf MASX NDSP and auval -v aumf NTKX NDSP both AU VALIDATION SUCCEEDED (1.0.0 each); au_probe aumf MASX NDSP values cabParameters/leftRoomMicType 0,1,2 kept 0, 1, 2 (control R3, no labels), so reference/selectors-and-timing.md keeps its fenced command, on MASX"
+ }
 }
