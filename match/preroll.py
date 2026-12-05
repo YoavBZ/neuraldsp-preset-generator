@@ -59,7 +59,8 @@ class PrerolledRenderer(Renderer):
         An EQ basis measured without the pre-roll still describes this backend:
         the pre-roll is cut off and does not change what the equaliser does.
         """
-        return self.inner.metadata()
+        inner = self.inner
+        return getattr(inner, "basis_metadata", inner.metadata)()
 
     def _render(self, di, settings: Optional[Mapping]):
         import numpy as np

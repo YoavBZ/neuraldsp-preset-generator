@@ -193,3 +193,18 @@ def test_a_run_from_before_the_preroll_is_named_as_such():
     assert not predates_preroll(new, new)
     assert not predates_preroll(dict(old, plugin_version="1.0.2"), new)
     assert not predates_preroll(old, old)
+
+
+def test_the_prerolled_basis_identity_is_the_backends_own():
+    """A wrapped fresh-policy backend offers its reuse identity for a basis, as it does unwrapped."""
+    from match.renderer_au import AudioUnitRenderer
+
+    inner = AudioUnitRenderer("morgan", process_policy="fresh", isolate=True)
+    inner._ensure_server = lambda: None
+    inner._plugin_version = "1.0.0"
+    try:
+        wrapped = PrerolledRenderer(inner)
+        assert wrapped.basis_metadata() == inner.basis_metadata()
+        assert "process=reuse" in wrapped.basis_metadata().quality_mode
+    finally:
+        inner.close()

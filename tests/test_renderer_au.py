@@ -862,3 +862,15 @@ def test_a_fresh_process_offers_the_reuse_identity_for_an_eq_basis():
     assert fresh.basis_metadata().quality_mode == reused.metadata().quality_mode
     assert fresh.basis_metadata().renderer_build == reused.metadata().renderer_build
     assert reused.basis_metadata() == reused.metadata()
+
+
+def test_the_layout_fold_is_part_of_the_build_identity(tmp_path, monkeypatch):
+    """`_exchange` folds edits through packs/layout.py, so editing it changes what reaches the plugin."""
+    from match import renderer_au
+
+    assert renderer_au.LAYOUT_SOURCE == ROOT / "packs" / "layout.py"
+    before = renderer()._renderer_build()
+    copy = tmp_path / "layout.py"
+    copy.write_bytes(renderer_au.LAYOUT_SOURCE.read_bytes() + b"\n# edited\n")
+    monkeypatch.setattr(renderer_au, "LAYOUT_SOURCE", copy)
+    assert renderer()._renderer_build() != before

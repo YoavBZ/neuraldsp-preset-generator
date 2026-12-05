@@ -11906,14 +11906,14 @@
   "rows": {
    "morgan-parity": {
     "renders": 6,
-    "what": "the three dry clean baselines (Royally Ambient, Pedal Platform Clean, Low-Watt Americana from Morgan Amps Suite X's factory folder, dry/<amp> applied) through the listening page's path (a fresh process, isolate auto), on Morgan Amps Suite X and on the original (MASX against NMAS by a check-only triple override in research/masx_checks.py), the same settings, the shipped riff chords.flac",
+    "what": "the three dry clean baselines (Royally Ambient, Pedal Platform Clean, Low-Watt Americana from Morgan Amps Suite X's factory folder, dry/<amp> applied) through the listening page's path (a fresh process, isolate auto), on Morgan Amps Suite X (with its 1 s changed-state warm-up, as the product renders) and on the original (MASX against NMAS by a check-only triple override in research/masx_checks.py, with change_warmup_s 0: the original as it always rendered, and as ML's anchor compared it), the same settings, the shipped riff chords.flac",
     "measure": "rel_diff_db: 20 log10(rms(X - original) / rms(original)) over the whole render",
     "rule": "worse (higher) than -40 dB on any baseline: MQ-parity-stop, stop and report; else MQ-parity-holds",
     "anchor": "ML's brd-model parity on the board's render path: worst -42.6 dB, mean -52.4 dB (phase_board_x_parity, origin/x-edition-render)"
    },
    "bit-identity": {
-    "renders": 8,
-    "what": "the product renderer against learn's EditionRenderer at 85fdbf41 (amendment 1): EditionRenderer('morgan', edition_name='x') built directly with the product's match-path kwargs (isolate True, amplitude 1, settle_ms 0, warmup_s 0, process_policy reuse), not knob_ceiling.Renderer, run from a separate worktree of 85fdbf41 (never the main checkout), on the same DI bytes; two presets (the PR12 and SW50R dry clean baselines), in two reused processes: each preset first in a new process and second as a changed state",
+    "renders": 12,
+    "what": "the product renderer against learn's EditionRenderer at 85fdbf41 (amendment 1): EditionRenderer('morgan', edition_name='x') built directly with the product's match-path kwargs (isolate True, amplitude 1, settle_ms 0, warmup_s 0, process_policy reuse), not knob_ceiling.Renderer, run from a separate worktree of 85fdbf41 (never the main checkout), on the same DI bytes; two presets (the PR12 and SW50R dry clean baselines), in two reused processes: each preset first in a new process, then as a changed state, then as a same-state repeat (the branch with no warm-up, compared with learn too)",
     "measure": "numpy.array_equal per render",
     "rule": "any render not bit-identical: MQ-differs-stop, stop and report; else MQ-same"
    },
@@ -11921,7 +11921,7 @@
     "renders": 4,
     "what": "Royally Ambient as installed with its reverb on (and its delay), through the listening page's path (fresh process): warm-up alone, and a 1 s silent pre-roll plus warm-up; the reference is the same state rendered after a same-state repeat in one reused process (2 renders, amendment 2)",
     "measure": "rel_diff_db over the first 0.5 s against the reference's RMS",
-    "rule": "warm-up alone above -40 dB: MQ-tail-preroll, the listening page takes a 1 s silent pre-roll on the X packs; else MQ-tail-quiet (the pre-roll arm's value is reported beside it)"
+    "rule": "warm-up alone at most -40 dB: MQ-tail-quiet. Above it: the listening page takes a 1 s silent pre-roll on the X packs, as MQ-tail-preroll when the pre-roll arm itself is at most -40 dB, or as MQ-tail-unproven when it is not (the declared fallback adopted without evidence that it helps; reported)"
    },
    "eq-basis": {
     "renders": 69,
@@ -11955,8 +11955,8 @@
    "tk-repeat": {
     "renders": 2,
     "what": "the clean dry baseline twice on Tone King X in fresh processes, the chosen arm",
-    "measure": "bit-exact; else the largest third-octave band difference, 80 Hz-8 kHz",
-    "rule": "bit-exact: MQ-repeat-exact, fresh_process_reproducible true; else MQ-repeat-noise, fresh_process_reproducible false and fresh_process_band_noise_db the measured largest band difference (amendment 4)"
+    "measure": "bit-exact; else the largest third-octave band difference by analysis.features.third_octave_bands on the channel mean, levels as rendered: the bands and method of scripts/measure_eq_basis.py's repeat check, which is how the renderer's band-noise floors are read (repeat_floor_db)",
+    "rule": "bit-exact: MQ-repeat-exact, fresh_process_reproducible true; else MQ-repeat-noise, fresh_process_reproducible false and fresh_process_band_noise_db the measured largest band difference, never below 1e-6 dB, so a non-bit-exact result always records a positive floor (amendment 4)"
    },
    "tk-chorus": {
     "renders": 2,
@@ -11971,7 +11971,8 @@
    "MQ-same": "bit-identity: every product render equals learn's EditionRenderer's, bit for bit; go on",
    "MQ-differs-stop": "bit-identity: a render differs; stop and report",
    "MQ-tail-quiet": "warmup-tail: warm-up alone within -40 dB over the first 0.5 s; the page keeps no pre-roll",
-   "MQ-tail-preroll": "warmup-tail: warm-up alone above -40 dB; the listening page takes a 1 s silent pre-roll on the X packs",
+   "MQ-tail-preroll": "warmup-tail: warm-up alone above -40 dB, the 1 s pre-roll arm within it; the listening page takes a 1 s silent pre-roll on the X packs",
+   "MQ-tail-unproven": "warmup-tail: both arms above -40 dB; the listening page takes the 1 s silent pre-roll on the X packs as the declared fallback, adopted without evidence that it helps; report",
    "MQ-basis-ships": "eq-basis: loads through invert for every amp, floor at most 0.23 dB; the basis ships",
    "MQ-basis-floor": "eq-basis: loads, floor above 0.23 dB; the basis ships and the floor goes into Morgan's calibration.reused_instance_band_noise_db",
    "MQ-basis-none": "eq-basis: does not load (or was not measured); no basis ships, inversion uses textbook curves",
@@ -11985,7 +11986,7 @@
    "MQ-tk-carries": "tk-parity: within the original's own repeat spread on both baselines; their evidence carries to X",
    "MQ-tk-unconfirmed": "tk-parity: outside it on a baseline; the generate skill says the baselines are unconfirmed on X",
    "MQ-repeat-exact": "tk-repeat: fresh processes bit-exact; fresh_process_reproducible true",
-   "MQ-repeat-noise": "tk-repeat: not bit-exact; fresh_process_reproducible false, fresh_process_band_noise_db the largest band difference measured",
+   "MQ-repeat-noise": "tk-repeat: not bit-exact; fresh_process_reproducible false, fresh_process_band_noise_db the largest band difference measured (at least 1e-6 dB)",
    "MQ-chorus-labels": "tk-chorus: the wobble follows the key named rate; the manifest stands",
    "MQ-chorus-crossed": "tk-chorus: it follows the key named depth; report, the recipes change in a follow-up",
    "MQ-chorus-unread": "tk-chorus: no wobble read on an arm; report, nothing changes"
@@ -12019,11 +12020,12 @@
     ]
    ],
    "morgan_page_preroll_s": 1.0,
-   "toneking_original_preroll_s": 1.5
+   "toneking_original_preroll_s": 1.5,
+   "repeat_floor_min_db": 1e-06
   },
   "stops": "a row whose rule says stop (MQ-parity-stop, MQ-differs-stop) ends the run there and is reported; nothing after it runs",
   "renders": {
-   "declared": 114,
+   "declared": 118,
    "waiting": 12,
    "note": "plus at most one auto-isolate retry per fresh Tone King X process; Phase 3's Morgan match smoke (about 45) is outside this declaration"
   },
@@ -12031,9 +12033,12 @@
   "frozen_after_stop_1": [
    "match/renderer_au.py",
    "scripts/au_render_server.swift",
-   "scripts/au_probe.swift"
+   "scripts/au_probe.swift",
+   "packs/layout.py",
+   "packs/morgan/manifest.json: the x_layout block"
   ],
   "phase_3": "after Phase 2: crunch start from X's Hair Metal; the listening page with one Morgan and one Tone King X preset; Morgan match smoke (--budget 40); the user opens three presets (Morgan from a factory baseline; Morgan from the shipped sample with cab stereo on; Tone King X). Declared now (amendment 6): if X loads the legacy cab-stereo-on file as off, the writer refuses cab stereo on for a legacy-layout Morgan template, naming an X-layout template to use, and canonical_items reads legacy files as stereo off for X (a follow-up commit in this PR before Stop 2)",
-  "phase_0": "2026-12-05, zero renders: auval -v aumf MASX NDSP and auval -v aumf NTKX NDSP both AU VALIDATION SUCCEEDED (1.0.0 each); au_probe aumf MASX NDSP values cabParameters/leftRoomMicType 0,1,2 kept 0, 1, 2 (control R3, no labels), so reference/selectors-and-timing.md keeps its fenced command, on MASX"
+  "phase_0": "2026-12-05, zero renders: auval -v aumf MASX NDSP and auval -v aumf NTKX NDSP both AU VALIDATION SUCCEEDED (1.0.0 each); au_probe aumf MASX NDSP values cabParameters/leftRoomMicType 0,1,2 kept 0, 1, 2 (control R3, no labels), so reference/selectors-and-timing.md keeps its fenced command, on MASX",
+  "stop_1_review": "2026-12-05, PASS WITH AMENDMENTS, before any render; taken here: the match seed reads an X template through packs/layout.py; tk-repeat measures with analysis.features.third_octave_bands and never records a zero floor; packs/layout.py is hashed into the renderer build and frozen with Morgan's x_layout block; the original renders unwarmed in morgan-parity; and (non-binding) a same-state render per bit-identity process (+4 renders, 118 declared) and warmup-tail's MQ-tail-unproven"
  }
 }

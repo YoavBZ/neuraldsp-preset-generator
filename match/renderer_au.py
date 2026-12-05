@@ -70,6 +70,9 @@ PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 RENDERER_SOURCE = pathlib.Path(__file__).resolve()
 SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server.swift"
 PROBE_SOURCE = PLUGIN_ROOT / "scripts" / "au_probe.swift"
+# `_exchange` folds edits into an X edition's layout through this module, so it is part
+# of what reaches the plugin and of the build identity.
+LAYOUT_SOURCE = PLUGIN_ROOT / "packs" / "layout.py"
 
 # The server renders in fixed blocks, so its output runs to the next whole block
 # past the input. Trimming back to the DI's own length is what makes this backend
@@ -769,13 +772,14 @@ class AudioUnitRenderer(Renderer):
     def _renderer_build(self) -> str:
         """The harness's own identity, so a change to it invalidates the cache.
 
-        The Python state translation and both Swift helpers can all change what
-        reaches the plugin. Hash their sources for the normal build; a caller that
+        The Python state translation (this module and `packs/layout.py`, the X
+        editions' fold) and both Swift helpers can all change what reaches the
+        plugin. Hash their sources for the normal build; a caller that
         supplies a custom binary gets that binary's bytes in the identity instead
         of being mislabeled as the repository server.
         """
         digest = hashlib.sha256()
-        sources = [RENDERER_SOURCE, PROBE_SOURCE]
+        sources = [RENDERER_SOURCE, PROBE_SOURCE, LAYOUT_SOURCE]
         if self._binary is None:
             sources.append(SERVER_SOURCE)
         else:

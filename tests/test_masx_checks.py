@@ -64,10 +64,24 @@ def test_bands_cover_80_hz_to_8_khz():
 def test_a_level_change_is_matched_out_and_a_tilt_is_not():
     noise = _noise(seconds=4.0)
     assert M.level_matched_mean_diff_db(noise * 2.0, noise) == pytest.approx(0.0, abs=1e-9)
-    assert M.max_band_diff_db(noise * 2.0, noise) == pytest.approx(20 * math.log10(2), abs=1e-6)
     tilted = np.convolve(noise, np.ones(8) / 8, mode="same")          # a low-pass, its first null at 6 kHz
     assert M.level_matched_mean_diff_db(tilted, noise) > 1.0
-    assert M.max_band_diff_db(noise, noise) == 0.0
+
+
+def test_the_repeat_floor_is_measure_eq_basis_s_band_difference():
+    """tk-repeat reads its floor the way the renderer's band-noise floors are measured."""
+    for module in ("scipy", "soundfile", "pyloudnorm"):
+        pytest.importorskip(module)
+    from analysis.features import third_octave_bands
+
+    noise = np.stack([_noise(seconds=4.0)] * 2, axis=1)
+    assert M.repeat_floor_db(noise * 2.0, noise) == pytest.approx(20 * math.log10(2), abs=1e-6)
+    assert M.repeat_floor_db(noise, noise.copy()) == 0.0
+    nudged = noise.copy()
+    nudged[1000:2000] *= 1.05
+    a, b = (third_octave_bands(x.mean(axis=1), SR) for x in (nudged, noise))
+    want = max(abs(x - y) for x, y in zip(a["band_db"], b["band_db"]))
+    assert M.repeat_floor_db(nudged, noise) == pytest.approx(want) and want > 0
 
 
 def test_the_wobble_rate_of_a_chorused_sine():
@@ -108,6 +122,11 @@ def test_the_warm_up_tail_decides_the_pages_pre_roll():
     assert quiet["code"] == "MQ-tail-quiet" and quiet["page_preroll_s"] == 0.0
     loud = M.warmup_tail_rule(-30.0, -70.0)
     assert loud["code"] == "MQ-tail-preroll" and loud["page_preroll_s"] == 1.0 and loud["preroll_arm_db"] == -70.0
+    assert loud["preroll_arm_passes"] is True
+    both = M.warmup_tail_rule(-30.0, -35.0)                          # the fallback, without evidence that it helps
+    assert both["code"] == "MQ-tail-unproven" and both["page_preroll_s"] == 1.0 and not both["preroll_arm_passes"]
+    assert "without evidence" in both["means"]
+    assert M.warmup_tail_rule(-40.0, -40.0)["code"] == "MQ-tail-quiet"   # at the bound passes
 
 
 def test_the_eq_basis_ships_records_its_floor_or_does_not_ship():
@@ -163,6 +182,10 @@ def test_the_fresh_repeat_sets_reproducibility_or_its_band_noise():
     noisy = M.tk_repeat_rule(False, 1.2345678)
     assert noisy["code"] == "MQ-repeat-noise"
     assert noisy["calibration"] == {"fresh_process_reproducible": False, "fresh_process_band_noise_db": 1.234568}
+    # not bit-exact never records a zero floor (the renderer refuses one), however small the difference
+    for tiny in (0.0, 1e-9, 4e-7):
+        floor = M.tk_repeat_rule(False, tiny)["calibration"]["fresh_process_band_noise_db"]
+        assert floor > 0 and floor == M.REPEAT_FLOOR_MIN_DB
 
 
 def test_the_chorus_follows_its_labels_or_is_crossed():
@@ -186,7 +209,7 @@ def test_every_code_is_reachable_and_named_once():
     produced = set()
     produced |= {M.morgan_parity_rule({"a": v})["code"] for v in (-50, -30)}
     produced |= {M.bit_identity_rule({"a": (x, y)})["code"] for x, y in ((_tone(), _tone()), (_tone(), _tone() * 2))}
-    produced |= {M.warmup_tail_rule(v, -70)["code"] for v in (-50, -30)}
+    produced |= {M.warmup_tail_rule(v, w)["code"] for v, w in ((-50, -70), (-30, -70), (-30, -30))}
     produced |= {M.eq_basis_rule(*v)["code"] for v in ((True, 0.1), (True, 0.5), (False, None))}
     produced |= {M.decide("model-path", {})["code"]}
     produced |= {M.tk_first_rule(v)["code"] for v in (0.0, 0.5)}
@@ -215,9 +238,11 @@ def test_the_ledger_declares_these_rows_codes_and_bounds():
         M.STOP_REL_DB, M.CARRY_REL_DB, M.CARRY_WINDOW_S, M.ZERO_RUN_MS, M.BASIS_FLOOR_DB)
     assert [tuple(a) for a in c["arms"]] == list(M.ARMS)
     assert d["learn_commit"] == M.LEARN_COMMIT
-    assert d["renders"]["declared"] == 114 and d["renders"]["waiting"] == 12
+    assert d["renders"]["declared"] == 118 and d["renders"]["waiting"] == 12
     assert set(d["frozen_after_stop_1"]) == {"match/renderer_au.py", "scripts/au_render_server.swift",
-                                             "scripts/au_probe.swift"}
+                                             "scripts/au_probe.swift", "packs/layout.py",
+                                             "packs/morgan/manifest.json: the x_layout block"}
+    assert d["constants"]["repeat_floor_min_db"] == M.REPEAT_FLOOR_MIN_DB
 
 
 def test_the_baselines_are_generates_and_the_riff_ships():
@@ -235,6 +260,16 @@ def test_the_run_refuses_an_out_folder_in_the_repository_and_needs_the_learn_wor
         M.main(["run", "--out", str(tmp_path)])          # bit-identity runs by default: it needs the worktree
     with pytest.raises(SystemExit, match="checkout of"):
         M._check_learn_worktree(ROOT)                    # this branch is not 85fdbf41
+
+
+def test_the_original_renders_unwarmed_in_morgan_parity():
+    """ML's anchor compared X against the original as it always rendered: no changed-state warm-up."""
+    original = M._original_morgan_class()("morgan", process_policy="fresh")
+    try:
+        assert original.change_warmup_s == 0.0 and original._au_triple()["subtype"] == "NMAS"
+        assert "change_warmup_s" not in original._quality_identity()
+    finally:
+        original.close()
 
 
 def test_rules_prints_without_rendering(capsys):

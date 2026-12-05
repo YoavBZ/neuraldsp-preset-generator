@@ -255,3 +255,27 @@ def test_show_prints_the_retired_note(tmp_path):
     shown = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(x)],
                            capture_output=True, text=True)
     assert "retired" not in json.loads(shown.stdout)
+
+
+def test_show_reads_a_morgan_x_file_without_noise(tmp_path):
+    """X's own keys are annotated: cabStereo stands for both switches, the tags are no controls, and the tags'
+    repeated `value` is not reported as a duplicate path."""
+    import json
+    import subprocess
+    import sys
+
+    from tests import morgan_x_fixture as F
+
+    path = tmp_path / "x.xml"
+    path.write_bytes(F.x_bytes("true"))
+    shown = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(path)],
+                           capture_output=True, text=True)
+    assert shown.returncode == 0, shown.stderr
+    report = json.loads(shown.stdout)
+    assert "duplicate_parameters" not in report
+    assert not [p for p in report["parameters"] if p["kind"] == "unknown"]
+    cab = next(p for p in report["parameters"] if p["key"] == "cabStereo")
+    assert cab["stands_for"] == ["cabParameters/leftCabStereo", "cabParameters/rightCabStereo"]
+    assert cab["kind"] == "switch"
+    tags = [p for p in report["parameters"] if p["key"] == "value"]
+    assert len(tags) == 2 and all(p["not_a_control"] for p in tags)

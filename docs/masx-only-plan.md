@@ -65,15 +65,15 @@ render has run.
 
 | Row | Renders | Rule (fallback) |
 |---|---|---|
-| `morgan-parity`: 3 dry clean baselines, the listening path, X against the original (a check-only triple override) | 6 | worse than −40 dB relative on any: stop and report |
-| `bit-identity`: the product renderer against learn's `EditionRenderer` at 85fdbf41, built with the product's kwargs, from a separate worktree, same DI bytes; 2 presets × new process and changed state | 8 | not bit-identical: stop and report |
-| `warmup-tail`: one preset with its reverb on, warm-up alone against a 1 s silent pre-roll plus warm-up; reference: the same state after a same-state repeat in one process | 4 | first 0.5 s above −40 dB: the listening page takes a 1 s silent pre-roll on the X packs |
+| `morgan-parity`: 3 dry clean baselines, the listening path, X against the original (a check-only triple override, rendering unwarmed as it always did) | 6 | worse than −40 dB relative on any: stop and report |
+| `bit-identity`: the product renderer against learn's `EditionRenderer` at 85fdbf41, built with the product's kwargs, from a separate worktree, same DI bytes; 2 presets × new process, changed state and same-state repeat | 12 | not bit-identical: stop and report |
+| `warmup-tail`: one preset with its reverb on, warm-up alone against a 1 s silent pre-roll plus warm-up; reference: the same state after a same-state repeat in one process | 4 | first 0.5 s above −40 dB: the listening page takes a 1 s silent pre-roll on the X packs (if the pre-roll arm is above it too, that is reported as adopted without evidence) |
 | `eq-basis`: `measure_eq_basis.py --pack morgan` | 69 | loads through `invert`; floor above 0.23 dB goes into `calibration`; if it does not load, no basis ships |
 | `model-path`: resumed from an existing work folder | 12 | waits on the ML session's X recipe check; not run in this PR |
 | `tk-first`: Tone King X's first render (auto-isolate reports) | 1 | silent after the retry: the listening page refuses Tone King X; generate and edit still ship |
 | `tk-arms` (before `tk-parity`): none, 1 s warm-up, 1.5 s silent pre-roll; 2 baselines; onset and carry-over; reference as above | 16 | the cheapest arm with no leading zero run over 10 ms and the changed-state render within −40 dB in the first 0.5 s sets `change_warmup_s` and the page's pre-roll; none: the listening page refuses Tone King X |
 | `tk-parity`: Tone King X (the chosen arm) against the original, 2 dry baselines, the original twice | 6 | level-matched third-octave mean difference, 80 Hz–8 kHz, within the original's own repeat spread: the baselines' evidence carries; else the skill says unconfirmed on X |
-| `tk-repeat`: a fresh repeat | 2 | bit-exact sets `fresh_process_reproducible`; else `fresh_process_band_noise_db` is the largest band difference measured |
+| `tk-repeat`: a fresh repeat | 2 | bit-exact sets `fresh_process_reproducible`; else `fresh_process_band_noise_db` is the largest band difference by `analysis.features.third_octave_bands` (measure_eq_basis's method), never below 1e-6 dB |
 | `tk-chorus`: a sine, rate and depth swapped | 2 | the wobble follows the key named rate: the manifest stands; else report, and the recipes change in a follow-up |
 
 - **Phase 3:** the crunch start from X's Hair Metal; the listening page with one Morgan and one Tone King X preset; a
@@ -82,6 +82,10 @@ render has run.
   if X loads the legacy cab-stereo-on file as off, the writer refuses cab stereo on for a legacy-layout Morgan
   template and names an X-layout template to use, and `canonical_items` reads legacy files as stereo off for X (a
   follow-up commit in this PR before Stop 2).
+- **Stop 1 review (2026-12-05, PASS WITH AMENDMENTS), taken before any render:** the match seed reads an X template
+  through `packs/layout.py`; `packs/layout.py` is hashed into the renderer build and frozen with Morgan's `x_layout`
+  block; tk-repeat measures as above; the original renders unwarmed in morgan-parity; bit-identity adds a same-state
+  render per process (118 renders declared, 12 waiting).
 - **Stop 2:** review, then merge.
 - Time effects: no shipped calibration or skill rule depends on delay, reverb or doubler sound.
 

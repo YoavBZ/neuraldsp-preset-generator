@@ -17,16 +17,18 @@ packs/morgan/eq_basis.json, the file it decides on (moved out to OUT when it doe
 Rows, in the order they run (the amendments are the plan's v2 re-check, binding):
 
 - `morgan-parity` (6 renders): the three dry clean baselines through the product's listening path (a fresh process),
-  on Morgan Amps Suite X and on the original (a check-only triple override, `_OriginalMorgan`). Relative difference
-  of X from the original over the whole render; worse than -40 dB on any: stop and report.
-- `bit-identity` (8 renders, amendment 1): the product renderer against learn's `EditionRenderer` at 85fdbf41, built
+  on Morgan Amps Suite X and on the original (a check-only triple override, `_OriginalMorgan`, which renders with no
+  changed-state warm-up, as the original always rendered and as ML's anchor compared it). Relative difference of X
+  from the original over the whole render; worse than -40 dB on any: stop and report.
+- `bit-identity` (12 renders, amendment 1): the product renderer against learn's `EditionRenderer` at 85fdbf41, built
   with the same kwargs (pack, isolate, amplitude, settle_ms, warmup_s, process_policy), run from a separate worktree
-  of that commit, on the same DI bytes: two presets, each in a new process and as a changed state. Not bit-identical:
-  stop and report.
+  of that commit, on the same DI bytes: two presets, each in a new process, as a changed state and as a same-state
+  repeat (the branch with no warm-up). Not bit-identical: stop and report.
 - `warmup-tail` (4 renders, amendment 2): one preset with its reverb on (a factory preset as installed), warm-up
   alone against a 1 s silent pre-roll plus warm-up, each as the listening page renders; the reference is the same
   state rendered after a same-state repeat in one process. The warm-up-alone render's first 0.5 s above -40 dB
-  relative to the reference: the listening page takes a 1 s silent pre-roll on the X packs.
+  relative to the reference: the listening page takes a 1 s silent pre-roll on the X packs; if the pre-roll arm is
+  above -40 dB too, the outcome says that fallback is adopted without evidence that it helps.
 - `eq-basis` (69 renders): `scripts/measure_eq_basis.py --pack morgan`. It must load through `match.invert` for
   every amp; its measured floor above 0.23 dB goes into Morgan's `calibration.reused_instance_band_noise_db`; if it
   does not load, no basis ships.
@@ -46,7 +48,8 @@ Rows, in the order they run (the amendments are the plan's v2 re-check, binding)
   in the same measure: within it on both, the baselines' evidence carries to X; else the skill says unconfirmed on X.
 - `tk-repeat` (2 renders, amendment 4): the clean dry baseline twice in fresh processes on Tone King X. Bit-exact:
   `fresh_process_reproducible` true; else false, with `fresh_process_band_noise_db` the largest third-octave band
-  difference measured.
+  difference measured by `analysis.features.third_octave_bands` (the bands and method of measure_eq_basis's repeat
+  check, which is how the renderer's band-noise floor is read), never below 1e-6 dB.
 - `tk-chorus` (2 renders): a 440 Hz sine through the clean dry baseline with the chorus on (mix 50), rate 90 and
   depth 20, then rate 20 and depth 90. The faster wobble with the key named rate high: the manifest stands; else
   report, and the recipes change in a follow-up.
@@ -84,6 +87,7 @@ STOP_REL_DB = -40.0          # morgan-parity: worse (higher) than this on any ba
 CARRY_REL_DB = -40.0         # warmup-tail and tk-arms: the first 0.5 s against the reference
 CARRY_WINDOW_S = 0.5
 ZERO_RUN_MS = 10.0           # tk-arms: the longest leading run of exact zeros allowed
+REPEAT_FLOOR_MIN_DB = 1e-6  # tk-repeat: the smallest floor a non-bit-exact repeat records
 BASIS_FLOOR_DB = 0.23        # eq-basis: the reused-instance band-noise floor the renderer assumes today
 SILENCE_PEAK = 1e-6          # tk-first: render_listening_guitar.SILENCE_PEAK
 BAND_LO_HZ, BAND_HI_HZ = 80.0, 8000.0
@@ -104,7 +108,7 @@ CHORUS_ARMS = (("rate-high", 90, 20), ("rate-low", 20, 90))   # (arm, chorusRate
 
 ROW_ORDER = ("morgan-parity", "bit-identity", "warmup-tail", "eq-basis", "model-path",
              "tk-first", "tk-arms", "tk-parity", "tk-repeat", "tk-chorus")
-RENDERS = {"morgan-parity": 6, "bit-identity": 8, "warmup-tail": 4, "eq-basis": 69, "model-path": 12,
+RENDERS = {"morgan-parity": 6, "bit-identity": 12, "warmup-tail": 4, "eq-basis": 69, "model-path": 12,
            "tk-first": 1, "tk-arms": 16, "tk-parity": 6, "tk-repeat": 2, "tk-chorus": 2}
 NOT_RUN = ("model-path",)
 
@@ -115,8 +119,10 @@ CODES = {
     "MQ-same": "bit-identity: every product render equals learn's EditionRenderer's, bit for bit; go on",
     "MQ-differs-stop": "bit-identity: a render differs; stop and report",
     "MQ-tail-quiet": "warmup-tail: warm-up alone within -40 dB over the first 0.5 s; the page keeps no pre-roll",
-    "MQ-tail-preroll": "warmup-tail: warm-up alone above -40 dB; the listening page takes a 1 s silent pre-roll "
-                       "on the X packs",
+    "MQ-tail-preroll": "warmup-tail: warm-up alone above -40 dB, the 1 s pre-roll arm within it; the listening "
+                       "page takes a 1 s silent pre-roll on the X packs",
+    "MQ-tail-unproven": "warmup-tail: both arms above -40 dB; the listening page takes the 1 s silent pre-roll on "
+                        "the X packs as the declared fallback, adopted without evidence that it helps; report",
     "MQ-basis-ships": "eq-basis: loads through invert for every amp, floor at most 0.23 dB; the basis ships",
     "MQ-basis-floor": "eq-basis: loads, floor above 0.23 dB; the basis ships and the floor goes into Morgan's "
                       "calibration.reused_instance_band_noise_db",
@@ -135,7 +141,7 @@ CODES = {
                          "unconfirmed on X",
     "MQ-repeat-exact": "tk-repeat: fresh processes bit-exact; fresh_process_reproducible true",
     "MQ-repeat-noise": "tk-repeat: not bit-exact; fresh_process_reproducible false, fresh_process_band_noise_db "
-                       "the largest band difference measured",
+                       "the largest band difference measured (at least 1e-6 dB)",
     "MQ-chorus-labels": "tk-chorus: the wobble follows the key named rate; the manifest stands",
     "MQ-chorus-crossed": "tk-chorus: it follows the key named depth; report, the recipes change in a follow-up",
     "MQ-chorus-unread": "tk-chorus: no wobble read on an arm; report, nothing changes",
@@ -220,10 +226,18 @@ def level_matched_mean_diff_db(audio, reference, sr: int = SR) -> float:
     return float(np.mean(np.abs(d - d.mean())))
 
 
-def max_band_diff_db(audio, reference, sr: int = SR) -> float:
-    """The largest |band difference|, 80 Hz-8 kHz, levels as rendered."""
+def repeat_floor_db(audio, reference, sr: int = SR) -> float:
+    """The largest |band difference| between two renders of one state, levels as rendered, by
+    `analysis.features.third_octave_bands` on the channel mean: the bands and method of measure_eq_basis's repeat
+    check, which sets the band-noise floors the renderer reports."""
+    from analysis.features import third_octave_bands
+
     np = _np()
-    return float(np.max(np.abs(third_octave_db(audio, sr) - third_octave_db(reference, sr))))
+    a = third_octave_bands(_mono(audio), sr)
+    b = third_octave_bands(_mono(reference), sr)
+    if a["band_centres_hz"] != b["band_centres_hz"]:
+        raise ValueError("the two renders gave different analysis bands")
+    return float(np.max(np.abs(np.asarray(a["band_db"]) - np.asarray(b["band_db"]))))
 
 
 def wobble_hz(audio, sr: int = SR, skip_s: float = 0.5, lo: float = 0.2, hi: float = 20.0,
@@ -296,10 +310,12 @@ def bit_identity_rule(pairs: Mapping[str, tuple]) -> Dict:
 
 def warmup_tail_rule(warm_alone_db: float, preroll_db: float) -> Dict:
     """The first 0.5 s against the reference, dB, for warm-up alone and for pre-roll plus warm-up."""
-    if warm_alone_db > CARRY_REL_DB:
-        return _row("MQ-tail-preroll", stop=False, page_preroll_s=MORGAN_PAGE_PREROLL_S,
-                    preroll_arm_db=preroll_db)
-    return _row("MQ-tail-quiet", stop=False, page_preroll_s=0.0, preroll_arm_db=preroll_db)
+    preroll_passes = preroll_db <= CARRY_REL_DB
+    if warm_alone_db <= CARRY_REL_DB:
+        return _row("MQ-tail-quiet", stop=False, page_preroll_s=0.0, preroll_arm_db=preroll_db,
+                    preroll_arm_passes=preroll_passes)
+    return _row("MQ-tail-preroll" if preroll_passes else "MQ-tail-unproven", stop=False,
+                page_preroll_s=MORGAN_PAGE_PREROLL_S, preroll_arm_db=preroll_db, preroll_arm_passes=preroll_passes)
 
 
 def eq_basis_rule(loads: bool, floor_db: Optional[float]) -> Dict:
@@ -348,8 +364,10 @@ def tk_parity_rule(per_baseline: Mapping[str, Mapping[str, float]]) -> Dict:
 def tk_repeat_rule(bit_exact: bool, max_band_db: float) -> Dict:
     if bit_exact:
         return _row("MQ-repeat-exact", stop=False, calibration={"fresh_process_reproducible": True})
+    # Not bit-exact is a positive floor, however small: the renderer refuses a non-reproducible policy at 0.
     return _row("MQ-repeat-noise", stop=False, calibration={
-        "fresh_process_reproducible": False, "fresh_process_band_noise_db": round(float(max_band_db), 6)})
+        "fresh_process_reproducible": False,
+        "fresh_process_band_noise_db": max(round(float(max_band_db), 6), REPEAT_FLOOR_MIN_DB)})
 
 
 def tk_chorus_rule(rate_high_hz: Optional[float], rate_low_hz: Optional[float]) -> Dict:
@@ -433,6 +451,12 @@ def _original_morgan_class():
     from match.renderer_au import AudioUnitRenderer
 
     class _OriginalMorgan(AudioUnitRenderer):
+        def __init__(self, *args, **kw):
+            super().__init__(*args, **kw)
+            # The original settles within 0.5 s and always rendered unwarmed; ML's -42.6/-52.4 dB anchor compared X
+            # against it that way.
+            self.change_warmup_s = 0.0
+
         def _au_triple(self):
             return {"type": "aumf", "subtype": "NMAS", "manufacturer": "NDSP"}
 
@@ -546,7 +570,9 @@ def run_bit_identity(out, di, state):
     first, second = (_settings(presets[a], "morgan") for a in ("pr12", "sw50r"))
     # The product renderer's kwargs: match_preset._renderer for Morgan (the path the basis and a search render on).
     kwargs = {"isolate": True, "amplitude": 1.0, "settle_ms": 0.0, "warmup_s": 0.0, "process_policy": "reuse"}
-    processes = [[("p1-new", first), ("p2-changed", second)], [("p2-new", second), ("p1-changed", first)]]
+    # Each preset first in a new process (warmed), then as a changed state (warmed), then repeated (not warmed).
+    processes = [[("p1-new", first), ("p2-changed", second), ("p2-same", second)],
+                 [("p2-new", second), ("p1-changed", first), ("p1-same", first)]]
     di_path = out / "audio" / "di.wav"
     di_path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(di_path), di, SR, subtype="FLOAT")
@@ -730,7 +756,7 @@ def run_tk_repeat(out, di, state):
             r.close()
         _save(out, f"tkrepeat-{i}", renders[-1])
     return {"arm": arm, "bit_exact": bool(np.array_equal(renders[0], renders[1])),
-            "max_band_db": max_band_diff_db(renders[1], renders[0])}
+            "max_band_db": repeat_floor_db(renders[1], renders[0])}
 
 
 def run_tk_chorus(out, di, state):
