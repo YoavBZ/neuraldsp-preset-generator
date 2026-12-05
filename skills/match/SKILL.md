@@ -123,7 +123,10 @@ template and run each setting as its own match.
 
 Use `--renderer swift` when macOS has the licensed Audio Unit installed. Its
 numbers are facts about that plugin version, but the reused instance reports
-`reproducible=false`; preserve that warning beside every reported number.
+`reproducible=false`; preserve that warning beside every reported number. It renders
+Morgan Amps Suite X (0.7.131): a render whose settings changed first plays and drops
+1 s of its own DI, because X carries the last setting for about 1.5 s. The figures
+below were measured on Morgan's original edition.
 
 **When matching Morgan's AC20, pass `--process-policy fresh`.** A reused
 instance's AC20 output depends on what it rendered before, so the same candidate
@@ -231,15 +234,15 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/match_preset.py" \
 When the user named a time, add the `--excerpt-start SECONDS` you fingerprinted with;
 otherwise the match measures its own automatic window, which may be another one.
 
-Tone King X presets are not matched: renders run on the original plugin, so ask for a
-template from it (`match_preset.py` refuses a `toneking_x` template).
+Match is Morgan's only, for now: Tone King X is not measured yet, and the original Tone
+King is retired (`match_preset.py` refuses both). Say so; generate and edit work on it.
 
-`--amp` names the signal path being matched: a Morgan amp (`sw50r`) or a Tone
-King channel (`lead`, `rhythm`), with the plugin's own display label accepted
-too. It is applied to the template before the first render, so the path it names
-is the one measured, inverted and searched. Omit it and the template's selector
-decides. Both packs invert; use `--no-invert` only to measure what the search
-alone does from the template.
+`--amp` names the signal path being matched: a Morgan amp (`sw50r`), with the
+plugin's own display label accepted too. It is applied to the template before the
+first render, so the path it names is the one measured, inverted and searched. Omit
+it and the template's selector decides. Use `--no-invert` only to measure what the
+search alone does from the template. Morgan X's EQ basis was measured on X 1.0.0
+(2026-12-05); a fresh-policy match uses it too.
 
 Read `RUN_DIR/summary.json`, not the SVG-heavy HTML, to prepare the response. Also
 give the user `RUN_DIR/report.html` for the full plots. Surface all of the following:

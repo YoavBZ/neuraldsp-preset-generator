@@ -33,7 +33,8 @@ def verified_fresh_render(source: dict, audio_spec: dict) -> bool:
     if source.get("process_policy") != "fresh":
         raise ValueError("render provenance declaration conflicts with its fresh-process record")
     pack_id = source.get("pack", "morgan")
-    if pack_id not in ("morgan", "toneking"):
+    # "toneking" stays for records made on the original Tone King, before 0.7.131.
+    if pack_id not in ("morgan", "toneking", "toneking_x"):
         raise ValueError(f"unknown pack in fresh render provenance: {pack_id!r}")
     import json
     record_path = Path(binding["path"]).expanduser().resolve()
@@ -341,7 +342,8 @@ def score_record(record: dict, cache: dict | None = None, *, include_match_v2: b
             target, alternative_fps)
     provenance = record.get("render_provenance") or {}
     known_models = {"morgan": {"AC20", "PR12", "SW50R"},
-                    "toneking": {"Rhythm Channel", "Lead Channel"}}
+                    "toneking": {"Rhythm Channel", "Lead Channel"},
+                    "toneking_x": {"Rhythm", "Lead"}}
     result["objective_scoring"]["amp_model_unknown"] = [
         label for label in ("A", "B")
         if provenance.get(label, {}).get("amp_model") != "non-Morgan"

@@ -15,7 +15,9 @@ becomes the default.
   compare; a shorter section the user names is fine at 10 s or more): the section the user names,
   else the song's main guitar part from step 2's research (its time from synced lyrics, timestamped tabs or the
   song's structure, kept a second or two inside the section's edges).
-- **Morgan Amps Suite (original) only.** It is not on Morgan X or Tone King.
+- **Morgan only (Morgan Amps Suite X), not Tone King.** It writes onto X's own factory starts, in X's layout. Its
+  render step waits on the ML session's recipe check for X: until that lands, the script stops there (part C's recipe
+  names the original plugin's version), and the research path is the answer.
 - The machine the model lives on: `~/ndsp-presets` with the model's data and its environments (msst-venv, the torch
   venv and the main `.venv`). Elsewhere the script refuses, and the research path is the answer.
   - From the installed plugin, set `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no

@@ -756,6 +756,28 @@ def test_tone_king_template_seeds_top_level_controls_and_the_selected_channel(tm
     assert "rhythmAmpVolume" not in live
 
 
+def test_the_retired_tone_king_is_refused_on_the_plugin_backend(capsys):
+    """The original Tone King is retired (0.7.131): nothing renders it, and the refusal says what to use."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import match_preset
+
+    with pytest.raises(SystemExit):
+        match_preset._renderer("swift", "toneking")
+    err = capsys.readouterr().err
+    assert "is retired" in err and "Tone King Imperial MKII X" in err
+
+
+def test_tone_king_x_is_refused_as_not_measured_yet(capsys):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import match_preset
+
+    with pytest.raises(SystemExit):
+        match_preset._require_signal_paths("toneking_x")
+    err = capsys.readouterr().err
+    assert "not measured yet" in err and "generate and edit work" in err
+    match_preset._require_signal_paths("morgan")        # Morgan's paths derive from its amps
+
+
 def test_the_pack_comes_from_the_template_when_not_named(tmp_path):
     """show.py and apply_spec.py detect the pack from the header; so does this.
 
@@ -1661,3 +1683,47 @@ def test_a_trim_failure_goes_behind_the_passes_and_ahead_of_the_checks_failures(
     assert "match-3 (the search's choice 3) was 30 dB under" in caveat
     assert "except that a candidate the trim silenced moved to the end" in (
         cli._guitar_level_caveat(check)[0])
+
+
+def test_an_x_template_seeds_its_cab_stereo_as_both_switches(tmp_path):
+    """The seed scored must be the state apply_spec writes back: X's one cabStereo reads as both per-side switches
+    (Stop 1 review, item 1)."""
+    from match import space as space_module
+    from scripts.match_preset import _seed_from_template
+    from tests import morgan_x_fixture as F
+
+    space = space_module.build("morgan")
+    x, legacy = tmp_path / "x.xml", tmp_path / "legacy.xml"
+    x.write_bytes(F.x_bytes("true"))
+    legacy.write_bytes(F.legacy_bytes("true"))
+    seed, _ = _seed_from_template(x, space, "morgan")
+    assert seed[("cabParameters", "leftCabStereo")] is True
+    assert seed[("cabParameters", "rightCabStereo")] is True
+    assert seed == _seed_from_template(legacy, space, "morgan")[0]
+    off, _ = _seed_from_template(_write(tmp_path / "off.xml", F.x_bytes("false")), space, "morgan")
+    assert off[("cabParameters", "leftCabStereo")] is False
+
+
+def _write(path, data):
+    path.write_bytes(data)
+    return path
+
+
+def test_not_measured_is_keyed_on_missing_signal_paths(monkeypatch, capsys):
+    """A pack with a calibration block but no signal paths (Tone King X with a warm-up, say) is still unmeasured."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import match_preset
+    from packs import loader
+
+    real = loader.load_pack
+
+    def with_warmup(pack_id="morgan"):
+        pack = real(pack_id)
+        if pack_id == "toneking_x":
+            pack.calibration = {"change_warmup_s": 1.0}
+        return pack
+
+    monkeypatch.setattr(loader, "load_pack", with_warmup)
+    with pytest.raises(SystemExit):
+        match_preset._require_signal_paths("toneking_x")
+    assert "not measured yet" in capsys.readouterr().err

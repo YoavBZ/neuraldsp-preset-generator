@@ -8,7 +8,22 @@
     "type": "aumf",
     "subtype": "NTKX",
     "manufacturer": "NDSP",
-    "note": "`scripts/audit_manifest.py --pack toneking_x` reads the plugin's XML state; 97 keys reach the 97 published controls, the other two being host-only Preset Previous/Next actions. EQ HPF and Reverb Pre-Delay sit at their floor in the default state, so `values` probes settled them. Presets are not rendered through this edition: renders stay on the original plugin."
+    "note": "`scripts/audit_manifest.py --pack toneking_x` reads the plugin's XML state; 97 keys reach the 97 published controls, the other two being host-only Preset Previous/Next actions. EQ HPF and Reverb Pre-Delay sit at their floor in the default state, so `values` probes settled them. Since 0.7.131 this is the Tone King pack the product renders, edits and writes (the original, `packs/toneking/`, is retired). Its renders are not yet measured against the original's, and match refuses it until its signal paths are measured (docs/masx-only-plan.md)."
+  },
+  "preset_name_rule": {
+    "note": "The names this plugin accepts, for a preset's stored name and for its file name in the preset browser: 4 to 35 characters of letters, digits, spaces and these specials. Others raise an \"Invalid Preset Name(s)\" dialog at start-up and the plugin does not use the preset (checked in the app, 2026-12-05). The writers sanitize to it (packs/preset_names.py).",
+    "min": 4,
+    "max": 35,
+    "specials": "#%()~'-^_$!{}@&"
+  },
+  "calibration": {
+    "note": "Measured 2026-12-05 (docs/masx-only-plan.md, Phase 2; ledger phase_masx_product_checks_outcome): two fresh processes rendering the same preset were bit-exact (tk-repeat), so fresh_process_reproducible holds. A changed state needs no warm-up (change_warmup_s 0): on the two dry baselines a changed-state render matched the same preset's first render in a new process at -62 to -71 dB over its first 0.5 s, with the 1.5 s silent pre-roll the listening page uses (tk-arms, amendment 2). No signal paths are measured, so match refuses this pack.",
+    "fresh_process_reproducible": true,
+    "change_warmup_s": 0.0
+  },
+  "x_layout": {
+    "note": "Read through packs/layout.py. X files hold browser tags, each a top-level `value`: not a control, skipped on read. Every control keeps the key this manifest declares, so nothing is merged.",
+    "not_controls": ["/value"]
   },
   "custom_ir": {
     "note": "What --strip-irs clears. The path is the file, `selector` at `custom` makes the cab play it and `flag` says the side uses a file. The selector goes back to `default`, what a fresh plugin and Default.xml hold on that side (Dynamic 57 E33 left, Ribbon 121 E33 right). No X factory preset uses an IR, so `custom` comes from probing the selector and `flag` from X's key name; neither has been seen on a real file.",

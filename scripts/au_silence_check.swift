@@ -1,12 +1,15 @@
 // Does this plugin produce audio at all in a headless process?
 //
 //   swiftc -swift-version 5 -O scripts/au_silence_check.swift -o /tmp/silence
-//   /tmp/silence aumf NMAS NDSP     # Morgan: produces audio
-//   /tmp/silence aumf TKI2 NDSP     # Tone King: exact zeros
+//   /tmp/silence aumf MASX NDSP
+//   /tmp/silence aumf NTKX NDSP
 //
-// This exists because `scripts/au_render.swift` gets audio out of Morgan and
-// silence out of Tone King, and the difference had to be attributed to the
-// plugin rather than to the harness. It deliberately shares nothing with
+// This exists because `scripts/au_render.swift` got audio out of the original
+// Morgan and silence out of the original Tone King, and the difference had to be
+// attributed to the plugin rather than to the harness. The X editions render exact
+// zeros in any host that never turns its main run loop after their first render
+// (measured 2026-12-05), and this check does not turn it either; the render server
+// does (scripts/au_render_server.swift, MAIN-LOOP-PRIME). It deliberately shares nothing with
 // au_render: no state is set, no document is edited, no parameter is touched.
 // It instantiates, feeds noise, and reports the peak — through the v2
 // `AudioUnitRender` path, which is what `auval` uses.

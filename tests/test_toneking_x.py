@@ -149,7 +149,8 @@ def test_match_refuses_a_pack_it_cannot_render(tmp_path):
          "--renderer", "synthetic", "--out-dir", str(tmp_path / "out")],
         capture_output=True, text=True)
     assert result.returncode != 0
-    assert "original plugin" in result.stderr and "Traceback" not in result.stderr
+    assert "not measured yet" in result.stderr and "generate and edit work" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_strip_irs_clears_all_three_fields_and_only_the_side_that_used_a_file():
@@ -201,3 +202,80 @@ def test_installed_x_presets_hold_the_originals_values():
         for key, old in SAME.items():
             assert float(ours[key].value) == pytest.approx(float(theirs[("", old)].value), abs=1e-3), \
                 (x.name, key)
+
+
+def _original_tone_king(tmp_path):
+    from tests.test_records import preset, record
+
+    path = tmp_path / "original.xml"
+    path.write_bytes(preset(record("ampType", 1)))
+    return path
+
+
+def test_the_listening_page_refuses_an_original_tone_king_preset(tmp_path):
+    """Its pack is retired (0.7.131): the refusal names the re-save in X, before any plugin starts."""
+    import sys
+
+    pytest.importorskip("numpy")                    # audition's render imports it first
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import audition
+
+    with pytest.raises(ValueError, match="retired") as raised:
+        audition.render(_original_tone_king(tmp_path), di=None)
+    assert "Tone King Imperial MKII X" in str(raised.value)
+
+
+def test_the_listening_page_reads_a_tone_king_x_preset_as_knob_edits(tmp_path):
+    from scripts.render_listening_guitar import _amp, _settings_from_preset
+
+    pack = load_pack("toneking_x")
+    path = tmp_path / "x.xml"
+    path.write_bytes(_preset())
+    with pytest.raises(ValueError, match="preset omits"):    # the fixture holds a few controls only
+        _settings_from_preset(path, pack, None)
+    assert _amp({"ampParameters/ampChannel": "false"}, pack) == "Rhythm"
+
+
+def test_show_prints_the_retired_note(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    path = _original_tone_king(tmp_path)
+    shown = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(path)],
+                           capture_output=True, text=True)
+    assert shown.returncode == 0, shown.stderr
+    assert "save it again there" in json.loads(shown.stdout)["retired"]
+    text = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(path), "--text"],
+                          capture_output=True, text=True)
+    assert "(!) retired:" in text.stdout
+    x = tmp_path / "x.xml"
+    x.write_bytes(_preset())
+    shown = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(x)],
+                           capture_output=True, text=True)
+    assert "retired" not in json.loads(shown.stdout)
+
+
+def test_show_reads_a_morgan_x_file_without_noise(tmp_path):
+    """X's own keys are annotated: cabStereo stands for both switches, the tags are no controls, and the tags'
+    repeated `value` is not reported as a duplicate path."""
+    import json
+    import subprocess
+    import sys
+
+    from tests import morgan_x_fixture as F
+
+    path = tmp_path / "x.xml"
+    path.write_bytes(F.x_bytes("true"))
+    shown = subprocess.run([sys.executable, str(ROOT / "scripts" / "show.py"), str(path)],
+                           capture_output=True, text=True)
+    assert shown.returncode == 0, shown.stderr
+    report = json.loads(shown.stdout)
+    assert "duplicate_parameters" not in report
+    assert not [p for p in report["parameters"] if p["kind"] == "unknown"]
+    cab = next(p for p in report["parameters"] if p["key"] == "cabStereo")
+    assert cab["stands_for"] == ["cabParameters/leftCabStereo", "cabParameters/rightCabStereo"]
+    assert cab["kind"] == "switch"
+    tags = [p for p in report["parameters"] if p["key"] == "value"]
+    assert len(tags) == 2 and all(p["not_a_control"] for p in tags)

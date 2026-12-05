@@ -82,3 +82,17 @@ def test_on_the_shipped_template_the_start_differs_from_the_centre_only_in_switc
             continue
         assert C.same(got.get((m, k)), v), (m, k, got.get((m, k)), v)
     assert got[("delay", "delayActive")] == got[("reverb", "reverbActive")] == got[("tremolo", "tremoloActive")] == "false"
+
+
+def test_the_crunch_starts_read_from_morgan_x_in_the_packs_names(tmp_path):
+    """X's factory folder (0.7.131); an X-layout file reads with both per-side switches, like the original's."""
+    from learn import cen_crunch_start as C
+    from tests import morgan_x_fixture as F
+
+    assert C.FACTORY.name == "Morgan Amps Suite X"
+    x, legacy = tmp_path / "x.xml", tmp_path / "legacy.xml"
+    x.write_bytes(F.x_bytes("true"))
+    legacy.write_bytes(F.legacy_bytes("true"))
+    got, want = C.settings_of(x), C.settings_of(legacy)
+    got.pop(("", "version")), want.pop(("", "version"))
+    assert got == want and got[("cabParameters", "rightCabStereo")] == "true"

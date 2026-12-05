@@ -15,8 +15,12 @@ the neck, CC BY 4.0, see `riffs.json`). `--riff` picks others by name: `chords-m
     python scripts/audition.py --add DIR --preset C2.xml --note "C, darker" [--open]
 
 Every preset is rendered as it is, time effects included, each in a fresh plugin
-process. A Tone King one gets a second of silence first, cut from the output, because a
-fresh Tone King process starts muted. The song excerpt and every render play at one
+process, on Morgan Amps Suite X or Tone King Imperial MKII X. Every render gets 1.5 s of
+silence first, cut from the output (docs/masx-only-plan.md, Phase 2): a fresh process warms
+on the first second of its own input and then starts that input again with no reset, so
+without the silence the tail of that warm-up plays under the DI's opening; and Tone King X,
+unwarmed, opens with about 27 ms of exact zeros. A preset saved by the original Tone King
+is refused: open it in Tone King X and save it there first. The song excerpt and every render play at one
 loudness, so the page compares tone, not level: -20 LUFS, or lower when a clip could
 not reach it without peaking above -1 dBFS, since every clip moves to the same level.
 The raw renders are kept in `raw/`, so a page re-levels itself when a candidate is
@@ -46,7 +50,12 @@ sys.path.insert(0, str(PLUGIN_ROOT))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from _cli import die, guarded
-from match.preroll import TONEKING_PREROLL_S  # shared with the match path (D-M1)
+# Silence rendered before every DI on the page and cut off. Phase 2 (2026-12-05): on Tone King X
+# only the 1.5 s pre-roll passed both the onset and the lead-in checks (tk-arms, amendment 2); on
+# Morgan X a warmed render's first 20 ms carried its warm-up's tail (-6.5 dB, -145 dB with a
+# pre-roll). 1.5 s and not 1 s: the warm-up renders whole 512-frame blocks (48,128 frames for 1 s),
+# so a 1 s pre-roll would let the DI's own opening into the warm-up.
+LISTENING_PREROLL_S = 1.5
 
 SCHEMA = "audition-v1"
 TARGET_LUFS = -20.0
@@ -67,26 +76,21 @@ def render(preset: pathlib.Path, di):
     from format.structured import build
     from match.renderer import _hash_audio
     from match.renderer_au import AudioUnitRenderer
-    from match.renderer_preset import ToneKingPresetRenderer, toneking_channel
     from packs.loader import detect_pack
-    from render_listening_guitar import SILENCE_PEAK, _amp, _settings_from_preset, _silent_preroll
+    from render_listening_guitar import PACKS, SILENCE_PEAK, _amp, _settings_from_preset, _silent_preroll
 
     blob = preset.read_bytes()
     pack = detect_pack(build(parse(blob)).file_header)
     if pack is None:
         raise ValueError(f"{preset} is not a preset of any known pack")
-    if pack.pack_id == "toneking":
-        renderer = ToneKingPresetRenderer(preset, process_policy="fresh")
-        settings, amp, preroll = {}, toneking_channel(blob), TONEKING_PREROLL_S
-    elif pack.pack_id == "morgan":
-        renderer = AudioUnitRenderer("morgan", process_policy="fresh")
-        settings = _settings_from_preset(preset, pack, None)
-        amp, preroll = _amp(settings, pack), 0.0
-    else:
-        raise ValueError(f"auditions render Morgan and Tone King presets, not {pack.display_name}")
+    if pack.pack_id not in PACKS:
+        raise ValueError(f"auditions render Morgan Amps Suite X and Tone King Imperial MKII X presets, not "
+                         f"{pack.display_name}" + (f". {pack.retired['note']}" if pack.retired else ""))
+    settings = _settings_from_preset(preset, pack, None)
+    amp = _amp(settings, pack)
+    preroll = LISTENING_PREROLL_S
+    renderer = AudioUnitRenderer(pack.pack_id, process_policy="fresh")
     try:
-        if pack.pack_id == "toneking":
-            renderer.verify_preset_state()
         rate = renderer.metadata().sample_rate
         if rate != di.sample_rate:
             raise ValueError(f"the DI is at {di.sample_rate} Hz and the plugin renders at {rate}")

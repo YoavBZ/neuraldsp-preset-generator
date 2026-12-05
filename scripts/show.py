@@ -53,10 +53,21 @@ def main() -> None:
 
     observed = observed_catalog.index(pack.pack_id)
 
+    from packs import layout
+
+    merged = layout.merged(pack)
+    not_controls = layout.not_controls(pack)
     params = []
     for p in preset.parameters:
         spec = pack.get(p.module_path, p.key)
-        kind = spec.kind if spec else "unknown"
+        path = layout.path_of(p.module_path, p.key)
+        # An X edition's own keys (packs/layout.py): a merged switch reads as the
+        # control it stands for; its tags and custom-IR flags are no controls.
+        stands_for = merged.get(path) if spec is None else None
+        if stands_for:
+            spec = pack.parameters.get(stands_for[0])
+        not_a_control = spec is None and path in not_controls
+        kind = spec.kind if spec else ("string" if not_a_control else "unknown")
         unit = spec.unit if spec else None
 
         entry = {
@@ -77,6 +88,10 @@ def main() -> None:
             entry["unreadable"] = f"stored value {p.value!r} does not read as {kind}"
         if unit:
             entry["unit"] = unit
+        if stands_for:
+            entry["stands_for"] = list(stands_for)
+        if not_a_control:
+            entry["not_a_control"] = True
         if spec:
             if spec.ui:
                 entry["ui"] = spec.ui
@@ -108,6 +123,10 @@ def main() -> None:
         "name": preset.preset_name,
         "parameters": params,
     }
+    if pack.retired:
+        # The original Tone King: its files read, but the product renders and edits on
+        # its X edition (the note says how to move a preset across).
+        out["retired"] = pack.retired["note"]
 
     note = observed_catalog.summary(pack.pack_id)
     if note:
@@ -127,9 +146,12 @@ def main() -> None:
     out["tone_knowledge"] = {"path": str(tone), "exists": tone.exists()}
     out["learned_notes"] = {"path": str(notes), "exists": notes.exists()}
 
-    if preset.duplicates:
+    # X's browser tags each read as a top-level `value`: many by design, not a fault.
+    duplicates = {(m, k) for m, k in preset.duplicates
+                  if layout.path_of(m, k) not in not_controls}
+    if duplicates:
         out["duplicate_parameters"] = sorted(
-            f"{m}/{k}" if m else k for m, k in set(preset.duplicates)
+            f"{m}/{k}" if m else k for m, k in duplicates
         )
 
     # Named in the file but carrying no value: real parameters of the plugin
@@ -150,6 +172,8 @@ def main() -> None:
 def print_text(out: dict, pack) -> None:
     print(f"{out['name']}   [{out['plugin']}]")
     print(f"{out['file']}\n")
+    if out.get("retired"):
+        print(f"  (!) retired: {out['retired']}\n")
     current = None
     for p in out["parameters"]:
         if p["module"] != current:

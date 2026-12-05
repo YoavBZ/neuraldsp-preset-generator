@@ -523,6 +523,120 @@ explanation.
 **Do not read silence as a measurement.** A control that appears to do nothing
 on a silent render has not been shown to do nothing.
 
+## The X editions need the main run loop to turn once
+
+Morgan Amps Suite X (`aumf MASX NDSP`, 1.0.0) and Tone King Imperial MKII X
+(`aumf NTKX NDSP`, 1.0.0) render **exact zeros** through every host here — the
+Swift server, `au_silence_check.swift`, and `pedalboard` — and the cause is the
+host, not the licence (measured 2026-12-05). The engine starts only when the
+process's main run loop turns **after** the plugin's first render call. The
+Swift server blocks its main thread on stdin and `pedalboard` never runs the
+loop, so neither ever turns it. Evidence:
+
+- Silent renders cost ~9 ms of DSP for 2 s of audio; once the engine runs the
+  same render costs ~150 ms. The plugin is skipping its processing, not muting
+  its output.
+- Turning the main run loop for 50 ms *before* the first render does not help.
+  One rendered block followed by a turn of 5 ms or more does, every time. In
+  `pedalboard`, three renders came back at peak 0.0; one
+  `CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false)` call later the next
+  render peaked at 0.913.
+- After that one turn nothing else needs it: renders after state writes, amp,
+  mic and cab-stereo changes and the `isolate` reallocation were bit-identical
+  with and without a further turn.
+- Bypass is 0, latency 1.08 ms, and channel capabilities are stereo/mono like
+  the original's, so none of those is the explanation. The original Tone King's
+  silence (above) is a different fault: a run-loop turn does not fix it.
+
+`learn/au_render_server_bounded.swift` does this turn for the two X subtypes
+only (its MAIN-LOOP-PRIME block): one block of silence, then the main run loop
+for 50 ms, before the first command. The original plugins skip the block, so
+their renders are unchanged (checked bit-identical on Morgan through the
+board's render path). `learn/knob_ceiling.Renderer` renders through X when
+`NDSP_MORGAN_EDITION=x` (or `Renderer("x")`) and stops if X's first render is
+exact silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries
+the same block byte for byte, so the product's `AudioUnitRenderer` renders X too
+(docs/masx-only-plan.md).
+
+X keeps the original's state document with one difference that matters for
+rendering: the per-side `leftCabStereo` and `rightCabStereo` switches are one
+`cabStereo`. X drops the per-side keys when handed an original-layout state (all
+four combinations came back `cabStereo="false"`), so the learn renderer sets
+`cabStereo` from the left switch. Through the board's mono render on the
+original, (left true, right false) rendered bit-identical to (true, true) and
+(false, true) the same as (false, false); X with `cabStereo="true"` matched the
+(true, false) preset at -50 dB (one preset, 2026-12-05).
+
+### Parity with the original (2026-12-05)
+
+Through the board's own render path (`learn.board.render_preset`: a fresh
+process, one priming render, `isolate`, 0.25 s trimmed, mono), for brd-model's
+15 presets on the self-built songs with their true DIs:
+
+- The original through the changed server stayed bit-identical to the old
+  server (2 of 2 checked), and reproduced every sealed J0 exactly (15 of 15).
+- X against the original: lag 0; level -0.007 dB mean (-0.057 to +0.007 LUFS);
+  difference -52.4 dB relative mean (-42.6 to -59.1); third-octave bands 0.02 dB
+  mean absolute, 0.18 dB at most; J0 of X's render scored against the
+  original's 0.009 mean (0.005 to 0.015). Every per-song J0 moved by 0.0075 or
+  less, and the entry's mean ln against Cen moved by 0.0001 on each half.
+- The true presets re-rendered on X against the stored truths: -51.0 dB
+  relative mean, J0 0.010 mean (13 songs; the two with unequal cab stereo
+  sides, rendered with the left-switch rule: -50.0 and -52.4 dB, J0 0.011 and
+  0.010).
+
+By the score these are below what the score can read (0.05). Fresh processes
+were bit-exact on both editions, with and without time effects.
+
+**The time effects are not at parity.** With one effect turned on in three of
+those presets (the board's 6 s preroll): tremolo stayed at parity (J0 at most
+0.015); delay moved J0 by 0.03 to 0.09; reverb by 0.05 to 1.21; the doubler by
+0.008 to 3.95 (for one preset the difference was as loud as the render itself,
++0.7 dB relative).
+Both editions repeat bit-exact, so this is X's DSP, not noise. No board preset
+has a time effect on, so none of the board's numbers above is affected; anything
+that turns them on (effects work, the product's presets) has to be measured on X.
+
+Two process properties carry over and one changes. Fresh processes are
+bit-exact on X, as on the original, so the board's fresh-and-primed render is
+reproducible. A reused instance does not repeat itself on X either, but the
+carry-over after a state change lasts longer: on a 4 s section, a second preset
+in the same process differed from its fresh-and-primed render by -16.5 dB in
+the first 0.5 s, -41 dB in the next 0.5 s and -71 dB in the next, against
+-53 dB then the floor on the original. One second of `warmup` brings X to the
+original's floor after the first 0.5 s.
+
+### The product on X: the reference and the warm-up's tail (0.7.131 Phase 2, 2026-12-05)
+
+`match/renderer_au.py` warms every render whose state changed (or the first in a new
+process) with Morgan's `calibration.change_warmup_s`, 1 s: the server renders and
+discards that much of the render's **own input**, then starts the input again with
+**no reset**. Learn's `EditionRenderer` does the same; the product's renders matched
+it bit for bit (12 of 12; ledger `phase_masx_product_checks_outcome`). Two things
+follow, both measured in that phase:
+
+- **A same-state repeat after `reset()` is not a clean reference on X.** Rendered
+  again in the same reused process, a preset's second render starts 8 to 10 dB soft
+  in its first 50 ms. Measured against it, every start looked like carry-over (−12 to
+  −16 dB in the first 0.5 s, even for a first render with nothing before it to carry).
+  Carry-over checks on X compare against the same preset's first render in a **new**
+  process, pre-rolled: Tone King X then carried nothing (−62 to −71 dB over the first
+  0.5 s).
+- **Warmed renders start with the warm-up's tail.** In the DI's exact-zero first 20 ms,
+  a warmed render put out about −8 dB (Tone King X, −4 to −8) and −6.5 dB (Morgan X,
+  a preset with reverb and delay on) relative to its steady level; a silent pre-roll
+  before the DI removes it (−126 to −163 dB). The listening page therefore renders
+  1.5 s of silence first on both X packs (1.5 s, not 1 s: the warm-up runs in whole
+  512-frame blocks, 48,128 frames for 1 s, so a 1 s pre-roll would let the DI's
+  opening into it). Match and search renders, in a reused process, keep the tail: it
+  is there in every candidate's render alike, so it does not change which candidate
+  is closer, but it is part of every score's audio.
+
+Two more readings from the same phase: the original Morgan, unwarmed in a fresh
+process, starts with about 21 ms of exact zeros and reaches full level by 60 to
+100 ms (so X and the original are compared from 0.25 s on, as the board's parity
+was); and Tone King X, unwarmed, opens with about 27 ms of exact zeros.
+
 ## Method limits
 
 - Audio Unit metadata covers only published controls.

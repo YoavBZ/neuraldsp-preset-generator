@@ -1,5 +1,10 @@
 # Tone knowledge — Tone King Imperial MKII
 
+> **Retired (0.7.131).** The product now writes, edits and renders Tone King
+> Imperial MKII X (pack `toneking_x`, [`../toneking_x/tone.md`](../toneking_x/tone.md)).
+> This page still describes the instrument both editions share; the value
+> convention below is the original's.
+
 Use this pack for vintage clean, edge-of-breakup, blues, classic-rock lead,
 spring-reverb, and tremolo sounds. Recipes are starting points: stack the
 layers that match the role, then adjust input gain, amp volume, cabinet balance,

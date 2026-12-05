@@ -10,7 +10,9 @@ Runs the model path's four stages (`learn/product_path.py`), each in the environ
   render    each amp's answer through the class's two stock DIs, 12 renders (the main venv);
   pick      the amp whose renders sound closest to the song's guitar, and the output gain that plays it
             at the factory start's loudness (torch).
-Then it writes the picked settings onto that amp's factory starting preset. Time effects stay off (but for
+Then it writes the picked settings onto that amp's factory starting preset, from Morgan Amps Suite X's own
+factory folder, in X's layout (the answer's two per-side cab stereo switches become X's one `cabStereo`,
+which follows the left; packs/layout.py). Time effects stay off (but for
 the delay reader's delay, below): the generate skill adds the song research's effects afterwards with apply_spec.
 
 `--delay-reader` (off by default; the real-song test's third arm, a candidate) adds product_path's `delay` stage
@@ -43,7 +45,8 @@ from format.writer import write_file
 
 DATA = pathlib.Path("~/ndsp-presets").expanduser()
 TOOLS = DATA / "tools"
-FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite")
+# Morgan Amps Suite X's factory folder: the same 108 presets at the same paths as the original's (2026-12-05).
+FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X")
 ADOPTED = DATA / "learn/trusted-data/pipeline-fix/adopted-model.json"
 DELAY_DEFAULT_FROM = "the declared default (no song research given)"   # product_path's record of the default
 VERSIONS = ("stem", "stem_C", "stem_L", "stem_R", "stem_S", "xlst_mdxc")   # learn/product_path.VERSIONS
@@ -148,27 +151,71 @@ def template_for(amp: str, cls: str) -> pathlib.Path:
     return p
 
 
+def installed_path(out: pathlib.Path) -> pathlib.Path:
+    """`out`, with its file name made one Morgan X accepts when it goes into a plugin's preset folder (the browser
+    shows the file name; packs/preset_names.py), and said."""
+    from packs import preset_names
+    from packs.loader import load_pack
+
+    rule = load_pack("morgan").preset_name_rule
+    fixed, why = preset_names.sanitize(out.stem, rule) if rule else (out.stem, [])
+    if not why or not preset_names.in_preset_folder(out):
+        return out
+    renamed = out.with_name(fixed + out.suffix)
+    print(f"warning: writing {renamed.name!r} instead of {out.name!r}: Morgan Amps Suite X refuses a preset file "
+          f"name {'; '.join(why)}.", file=sys.stderr)
+    return renamed
+
+
 def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
-    """The picked settings (stored values) onto the amp's factory start. -> [(path, before, after)] changed."""
+    """The picked settings (stored values) onto the amp's factory start. -> [(path, before, after)] changed.
+
+    Written in the start's own layout: on an X-layout start a control X keeps under another key is written
+    to that key, and one X has no switch for is checked against it, with a warning when they differ."""
+    from packs import layout
+    from packs.loader import load_pack
+
+    pack = load_pack("morgan")
     template = template or template_for(result["amp"], result["cls"])
     preset = build(parse_file(str(template)))
     amp = preset.by_path.get(("", "selectedAmp"))
     if amp is None or int(float(amp.value)) != int(result["select"]):
         die(f"{template.name} plays amp {amp and amp.value}, the model's answer amp {result['select']}.")
-    changes = []
+    present = {layout.path_of(m, k) for m, k in preset.by_path}
+    followers = layout.followers(pack)
+    changes, unwritten = [], []
     for path, value in sorted(result["settings"].items()):
-        module, _, key = path.rpartition("/")
-        param = preset.by_path.get((module, key))
-        if param is None:
+        held = layout.holder(pack, path, present)
+        if held is None:
             die(f"{path} is not in {template.name}; the answer and the start disagree.")
         stored = str(value)
+        if held != path and path in followers:
+            unwritten.append((path, held, stored))
+            continue
+        module, key = layout.split(held)
+        param = preset.by_path[(module, key)]
         if stored != param.value:
-            changes.append((path, param.value, stored))
+            changes.append((held, param.value, stored))
             set_parameter(preset, module, key, stored)
+    for path, held, stored in unwritten:
+        now = preset.by_path[layout.split(held)].value
+        if now != stored:
+            print(f"warning: {path} = {stored} was not written: {template.name} is in the X layout, whose one "
+                  f"{held} follows the left switch ({now}).", file=sys.stderr)
     if name:
         key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
         if key:
             set_parameter(preset, "", key, str(name))
+    key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
+    if key and pack.preset_name_rule:          # Morgan X refuses some names (packs/preset_names.py)
+        from packs import preset_names
+
+        current = preset.by_path[("", key)].value
+        fixed, why = preset_names.sanitize(current, pack.preset_name_rule)
+        if why:
+            set_parameter(preset, "", key, fixed)
+            print(f"warning: the name {current!r} becomes {fixed!r}: {pack.display_name} refuses a preset name "
+                  f"{'; '.join(why)}.", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_file(str(out), preset.tokens)
     return changes
@@ -231,7 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run(args) -> None:
     args.work = args.work.expanduser().resolve()      # the stages run from the plugin root, not the caller's folder
-    out = args.out.expanduser().resolve()
+    out = installed_path(args.out.expanduser().resolve())
     if args.song:
         args.song = pathlib.Path(args.song).expanduser().resolve()
     if out.exists() and not args.force:
