@@ -93,7 +93,7 @@ def augment(x, rng):
 # --- the menu and the renderer -------------------------------------------------------
 
 def renderer():
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     pack = load_pack("morgan")

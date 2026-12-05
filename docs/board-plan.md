@@ -1486,3 +1486,22 @@ the crunch split search. Meanwhile brd-rebuild's presets for the 5 real songs (`
 fold 2's C′ card as the carrier, the excerpt's X-LANCE stem as the target, from brd-model's sealed preset on its amp;
 `phase_board_rebuild_real_presets`) go to the user, who compares them with brd-model's in the plugin. That is not a
 board read.
+
+## The board renders on Morgan Amps Suite X (2026-12-05)
+
+The user retires the original Morgan Amps Suite, so every board render moves to Morgan Amps Suite X (MASX 1.0.0).
+X rendered exact silence through our host until its engine got one turn of the main run loop after its first render;
+learn's bounded server now gives it that turn (docs/measuring-against-the-plugin.md). Learn renders X by default
+(`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads presets from X's
+folder. Records rendered from now on carry `render_path` "x"; sealed records keep "original".
+
+- **Carry-over** (`learn/board_x_parity.py`, ledger `phase_board_x_parity`, 272 renders): every sealed entry's presets
+  (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2; 77 entry-songs) re-rendered on X by the board's own render
+  and judged against the stored truths. Every J0 moved by under 0.011 (at most 2% of the song's J0) and each entry's
+  mean ln against Cen by under 0.001, below what the score reads; the sealed scores and reads stand. brd-model on X
+  against the original: -52.4 dB relative, -0.007 LU, J0 0.009 between them.
+- **Recipe** (`phase_board_x_recipe`): part C's render recipe re-sealed for X; `direct_stems.check_recipe` reads it on X.
+- **Change warmup:** on X a render after a setting change in a reused process first renders 1 s of its input and
+  discards it; the board's kept render repeats its priming state and is not warmed.
+- **Not at parity:** reverb, doubler and delay sound different on X (J0 up to 1.2, 3.95 and 0.09 on three presets).
+  No board preset turns them on; anything that does (brd-fx, T5) is measured on X.

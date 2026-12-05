@@ -65,7 +65,7 @@ def work(job):
     import numpy as np
     import soundfile as sf
 
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
 
     out_dir, jobs, wid = job
     template = pr12.template_state()
