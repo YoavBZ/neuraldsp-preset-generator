@@ -22087,6 +22087,24 @@
     "resolution_a18": "card a18 (crunch) keep: the user answered keep on the condition the target is the clearly heard rhythm guitar, not the buried lead; the target part plays power chords with a double take, the lead is another part; the orchestrator's resolution, 2026-12-05",
     "notes": "several keeps carry a bit-buried note: they stay keeps; dropped: one crunch song (buried), one clean song (processed: a single note)",
     "sealed": "2026-12-05; zero renders"
+   },
+   "phase_board_realamp_models": {
+    "sha256": "1c27070902b80504539938625e948d552de788799038b749f9c3dfd0af73b22d",
+    "commit": "4327f576792a",
+    "songs": 19,
+    "amps": {
+     "ac20": 10,
+     "sw50r": 5,
+     "pr12": 4
+    },
+    "rows": {
+     "clean": true,
+     "crunch": false
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "product_unchanged_since": "d0f6f87b49f7",
+    "renders": "6 kept renders a song (each fresh and primed), 114 in all; 19 X-LANCE separations before them",
+    "sealed": "2026-12-06; the product path at 0.7.130 (answers, render, pick), every renderer under the render-path gate"
    }
   }
  ],
