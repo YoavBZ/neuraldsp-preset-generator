@@ -145,7 +145,9 @@ def test_a_silent_tone_king_x_skips_its_other_rows():
 
 
 def _arms(none=(0.0, -60.0), warm=(0.0, -60.0), preroll=(0.0, -60.0)):
-    return {name: {"onset_ms": [v[0], v[0]], "carry_db": [v[1], v[1] - 1]}
+    """(onset ms, carry-over dB[, lead-in dB]) per arm; the lead-in defaults to silent."""
+    return {name: {"onset_ms": [v[0], v[0]], "carry_db": [v[1], v[1] - 1],
+                   "lead_in_db": [v[2] if len(v) > 2 else -math.inf] * 4}
             for name, v in (("none", none), ("warm", warm), ("preroll", preroll))}
 
 
@@ -164,6 +166,33 @@ def test_the_cheapest_passing_arm_sets_the_warm_up_and_the_pre_roll():
     assert failed["code"] == "MQ-arm-fails" and failed["arm"] is None
     assert M.parity_arm(failed) == "preroll" and M.parity_arm(out) == "preroll"
     assert M.parity_arm(M.tk_arm_rule(_arms())) == "none"
+
+
+def test_amendment_2_adds_the_lead_in_and_expects_the_audits_reading():
+    """The audit's figures (first attempt, read after the data): none 27.3 ms of zeros, warm -8 dB in the lead-in,
+    preroll passing everything -> MQ-arm-preroll. A lead-in at -40 dB passes; above fails the arm."""
+    audit = _arms(none=(27.3, -21.2, -33.6), warm=(0.0, -61.6, -8.2), preroll=(0.0, -62.5, -126.3))
+    out = M.tk_arm_rule(audit)
+    assert out["code"] == "MQ-arm-preroll" and out["page_preroll_s"] == 1.5
+    assert out["calibration"] == {"change_warmup_s": 0.0}
+    assert M.tk_arm_rule(_arms(warm=(0.0, -60.0, -40.0)))["code"] == "MQ-arm-none"
+    assert M.tk_arm_rule(_arms(none=(0.0, -60.0, -39.0)))["code"] == "MQ-arm-warm"
+    with pytest.raises(ValueError, match="before amendment 2"):
+        M.tk_arm_rule({a: {"onset_ms": [0], "carry_db": [-60]} for a in ("none", "warm", "preroll")})
+
+
+def test_the_lead_in_reads_output_in_the_dis_silent_start():
+    di = _tone(seconds=2.0, channels=1)
+    di[:961] = 0.0
+    assert M.di_lead_frames(di) == 961 and M.di_lead_frames(np.zeros(10)) == 10
+    clean = _tone(seconds=2.0)
+    clean[:961] = 0.0
+    assert M.lead_in_db(clean, 961) == -math.inf
+    tail = _tone(seconds=2.0)
+    tail[:961] *= 10 ** (-8 / 20)                                     # a warm-up tail 8 dB under steady
+    assert M.lead_in_db(tail, 961) == pytest.approx(-8.0, abs=0.05)   # a 20 ms window of a tone
+    with pytest.raises(ValueError):
+        M.lead_in_db(tail, 0)
 
 
 def test_tone_king_parity_is_bounded_by_the_originals_own_repeat():
@@ -304,3 +333,11 @@ def test_the_ledger_amendment_declares_the_window_and_keeps_the_rule():
     assert amendment["new_measure"]["start_s"] == M.PARITY_START_S
     assert amendment["rule"]["stop_rel_db"] == M.STOP_REL_DB
     assert "after" in amendment["decided"] and "orchestrator" in amendment["decided"]
+
+
+def test_the_ledger_declares_amendment_2_before_the_re_run():
+    ledger = json.loads((ROOT / "docs" / "dev-test-ledger.json").read_text(encoding="utf-8"))
+    amendment = ledger[M.PHASE + "_amendment_2"]
+    assert "after" in amendment["decided"] and "2026-11-23" in amendment["decided"]
+    assert "lead-in" in amendment["rule"] and "refuses Tone King X" in amendment["rule"]
+    assert (M.LEAD_IN_REL_DB, M.CARRY_REL_DB, M.ZERO_RUN_MS) == (-40.0, -40.0, 10.0)

@@ -12078,5 +12078,20 @@
   "kept": "item 4's unwarmed original (change_warmup_s 0 on the check-only NMAS override)",
   "rerun": "the row runs again from 6 fresh renders; the stopped attempt's renders are kept aside, not re-scored",
   "code": "research/masx_checks.py PARITY_START_S; tests/test_masx_checks.py"
+ },
+ "phase_masx_product_checks_amendment_2": {
+  "decided": "2026-12-05, by the orchestrator after the U8 data and its audit (CONFIRMED WITH CORRECTIONS), a technical call under the user's standing instruction on technical calls (2026-11-23); chosen after seeing the data",
+  "amends": "phase_masx_product_checks.rows.tk-arms (measure and rule)",
+  "reason": "amendment 1's reference (each baseline after a same-state repeat in one reused process) starts 8-10 dB soft in its first 50 ms on Tone King X, so MQ-arm-fails measured the reference, not carry-over (audit: NOT SUPPORTED). Against the same arm's first render in a new process, carry-over was preroll -62.5/-70.5 dB and warm -61.6/-70.7 dB. Separately, the server's warm-up plays the input's first 1 s and restarts the input with no reset, so a warmed render starts with the warm-up's tail: in the DI's exact-zero first 20 ms warmed renders put out about -8 dB relative to steady, and a silent pre-roll removes it (-126 to -163 dB)",
+  "new_measure": {
+   "carry_db": "each changed-state render against the same arm's first render of that baseline in a new process, rel_diff_db over the first 0.5 s",
+   "lead_in_db": "every render's RMS over the DI's exact-zero lead-in (961 frames of the shipped riff) against its RMS from 0.5 s on",
+   "onset_ms": "unchanged",
+   "recorded_beside": "carry-over against amendment 1's same-state reference (the 4 reference renders still run: 16 renders), not ruled on"
+  },
+  "rule": "the cheapest arm with every onset at most 10 ms, every carry-over at most -40 dB and every lead-in at most -40 dB: MQ-arm-none, MQ-arm-warm or MQ-arm-preroll; none: MQ-arm-fails, the listening page refuses Tone King X (generate and edit ship)",
+  "expected_not_assumed": "the preroll arm (change_warmup_s 0, page pre-roll 1.5 s); the re-run's rule decides",
+  "rerun": "tk-arms only, from 16 fresh renders; the other rows stand as run (attempt 2); tk-parity, tk-repeat and tk-chorus rendered with the preroll arm, the arm this expects",
+  "code": "research/masx_checks.py (tk_arm_rule, di_lead_frames, lead_in_db, run_tk_arms; LEAD_IN_REL_DB, STEADY_FROM_S); tests/test_masx_checks.py"
  }
 }

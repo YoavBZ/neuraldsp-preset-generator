@@ -39,10 +39,13 @@ Rows, in the order they run (the amendments are the plan's v2 re-check, binding)
   runs.
 - `tk-arms` (16 renders, amendment 2; run before `tk-parity`, amendment 3): three arms, cheapest first: none, a 1 s
   changed-state warm-up, a 1.5 s silent pre-roll; on the two dry baselines. For each arm, two processes (one per
-  order of the baselines): the first render's leading run of exact zeros (onset) and the second render's first
-  0.5 s against the reference (carry-over). Reference: each baseline after a same-state repeat in one process, no
-  arm. The cheapest arm with every onset at most 10 ms and every carry-over at most -40 dB sets Tone King X's
-  `change_warmup_s` and the page's pre-roll; if none passes, the listening page refuses Tone King X.
+  order of the baselines): the first render's leading run of exact zeros (onset); the changed-state render's first
+  0.5 s against the same arm's first render of that baseline in a new process (carry-over, amendment 2); and every
+  render's output during the DI's exact-zero lead-in against its steady level (amendment 2). The cheapest arm with
+  every onset at most 10 ms, every carry-over at most -40 dB and every lead-in at most -40 dB sets Tone King X's
+  `change_warmup_s` and the page's pre-roll; if none passes, the listening page refuses Tone King X. The 4 renders of
+  each baseline after a same-state repeat in one process (amendment 1's reference, which starts soft on X) are
+  recorded beside, not ruled on.
 - `tk-parity` (6 renders, amendment 3): the two dry baselines on Tone King X (the chosen arm; the pre-roll arm if
   none passed) and twice each on the original (its exact preset state, its own 1.5 s pre-roll). Level-matched
   third-octave mean difference, 80 Hz-8 kHz, X against the original, bounded by the original's own repeat spread
@@ -92,6 +95,8 @@ PARITY_START_S = 0.25
 CARRY_REL_DB = -40.0         # warmup-tail and tk-arms: the first 0.5 s against the reference
 CARRY_WINDOW_S = 0.5
 ZERO_RUN_MS = 10.0           # tk-arms: the longest leading run of exact zeros allowed
+LEAD_IN_REL_DB = -40.0       # tk-arms (amendment 2): output in the DI's exact-zero lead-in, against steady
+STEADY_FROM_S = 0.5          # ... the steady level is the render's RMS from here to its end
 REPEAT_FLOOR_MIN_DB = 1e-6  # tk-repeat: the smallest floor a non-bit-exact repeat records
 BASIS_FLOOR_DB = 0.23        # eq-basis: the reused-instance band-noise floor the renderer assumes today
 SILENCE_PEAK = 1e-6          # tk-first: render_listening_guitar.SILENCE_PEAK
@@ -205,6 +210,28 @@ def leading_zero_ms(audio, sr: int = SR) -> float:
     live = np.abs(a) > 0.0 if a.ndim == 1 else np.any(np.abs(a) > 0.0, axis=1)
     first = int(np.argmax(live)) if live.any() else len(a)
     return 1000.0 * first / sr
+
+
+def di_lead_frames(di) -> int:
+    """How many exact-zero frames the DI starts with (the shipped riff: 961, 20 ms)."""
+    np = _np()
+    a = _array(di)
+    live = np.abs(a) > 0.0 if a.ndim == 1 else np.any(np.abs(a) > 0.0, axis=1)
+    return int(np.argmax(live)) if live.any() else len(a)
+
+
+def lead_in_db(audio, lead_frames: int, sr: int = SR) -> float:
+    """The render's RMS over the DI's exact-zero lead-in against its RMS from `STEADY_FROM_S` on, dB. A warmed X
+    render starts with the tail of its warm-up there (the warm-up restarts the input with no reset); -inf when the
+    lead-in is silent."""
+    a = _array(audio)
+    if lead_frames <= 0:
+        raise ValueError("the DI has no exact-zero lead-in to read")
+    steady = _rms(a[int(STEADY_FROM_S * sr):])
+    if steady == 0.0:
+        raise ValueError("the render is silent from its steady point on")
+    lead = _rms(a[:lead_frames])
+    return -math.inf if lead == 0.0 else 20.0 * math.log10(lead / steady)
 
 
 def band_centres() -> List[float]:
@@ -343,12 +370,19 @@ def tk_first_rule(peak: float) -> Dict:
 
 
 def tk_arm_rule(results: Mapping[str, Mapping[str, Sequence[float]]]) -> Dict:
-    """{arm: {"onset_ms": [...], "carry_db": [...]}} -> the cheapest arm that passes on every baseline, or none."""
+    """{arm: {"onset_ms", "carry_db", "lead_in_db": [...]}} -> the cheapest arm that passes on every render, or none.
+
+    Amendment 2: `carry_db` is the changed-state render against the same arm's first render of that baseline in a
+    new process (first 0.5 s), and `lead_in_db` (every render's output during the DI's exact-zero lead-in, against
+    its steady level) must be at most -40 dB too."""
     for name, warm, preroll in ARMS:
         r = results[name]
-        if not r["onset_ms"] or not r["carry_db"]:
+        if "lead_in_db" not in r:
+            raise ValueError(f"arm {name} was measured before amendment 2 (no lead-in)")
+        if not r["onset_ms"] or not r["carry_db"] or not r["lead_in_db"]:
             raise ValueError(f"arm {name} has no measures")
-        if max(r["onset_ms"]) <= ZERO_RUN_MS and max(r["carry_db"]) <= CARRY_REL_DB:
+        if (max(r["onset_ms"]) <= ZERO_RUN_MS and max(r["carry_db"]) <= CARRY_REL_DB
+                and max(r["lead_in_db"]) <= LEAD_IN_REL_DB):
             return _row(f"MQ-arm-{name}", stop=False, arm=name,
                         calibration={"change_warmup_s": warm}, page_preroll_s=preroll)
     return _row("MQ-arm-fails", stop=False, arm=None, calibration={}, page_preroll_s=None)
@@ -705,21 +739,28 @@ def run_tk_arms(out, di, state):
         finally:
             r.close()
         _save(out, f"arms-reference-{name}", reference[name])
+    lead = di_lead_frames(di)
     arms = {}
     for arm, _, _ in ARMS:
-        onset, carry = [], []
+        first_of, changed_of = {}, {}
         for first, then in ((names[0], names[1]), (names[1], names[0])):
             r = _tk_renderer(arm, "reuse")
             try:
-                a = _render(r, di, settings[first], _arm_preroll(arm))
-                b = _render(r, di, settings[then], _arm_preroll(arm))
+                first_of[first] = _render(r, di, settings[first], _arm_preroll(arm))
+                changed_of[then] = _render(r, di, settings[then], _arm_preroll(arm))
             finally:
                 r.close()
-            onset.append(leading_zero_ms(a))
-            carry.append(rel_diff_db(b, reference[then], CARRY_WINDOW_S))
-            _save(out, f"arms-{arm}-{first}-first", a)
-            _save(out, f"arms-{arm}-{then}-changed", b)
-        arms[arm] = {"onset_ms": onset, "carry_db": carry}
+            _save(out, f"arms-{arm}-{first}-first", first_of[first])
+            _save(out, f"arms-{arm}-{then}-changed", changed_of[then])
+        # Amendment 2: each changed-state render against the same arm's first render of that baseline in a new
+        # process (no state before it to carry), over the first 0.5 s; the same-state-after-reset reference starts
+        # soft on X, so it is recorded beside, not ruled on.
+        arms[arm] = {
+            "onset_ms": [leading_zero_ms(first_of[n]) for n in names],
+            "carry_db": [rel_diff_db(changed_of[n], first_of[n], CARRY_WINDOW_S) for n in names],
+            "lead_in_db": [lead_in_db(x, lead) for n in names for x in (first_of[n], changed_of[n])],
+            "carry_db_against_reference": [rel_diff_db(changed_of[n], reference[n], CARRY_WINDOW_S) for n in names],
+            "baselines": names, "lead_in_frames": lead}
     return {"arms": arms}
 
 
