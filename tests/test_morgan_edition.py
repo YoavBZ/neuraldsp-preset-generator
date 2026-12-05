@@ -98,3 +98,24 @@ def test_the_original_edition_sends_the_commands_unchanged(monkeypatch):
                                                        "value": "true"}]}
     r._exchange(a)
     assert sent == [a] and sent[0] is a
+
+
+def test_tone_kings_learn_renderers_retire_with_the_original(tmp_path):
+    there = tmp_path / "there"
+    there.mkdir()
+    assert ME.tone_king_retired_refusal(there, there) is None
+    why = ME.tone_king_retired_refusal(tmp_path / "gone.component", there)
+    assert "retired" in why and "gone.component" in why and "toneking_x" in why
+
+
+def test_every_tone_king_render_path_in_learn_checks_for_the_original():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1] / "learn"
+    ec = (root / "every_control.py").read_text()
+    init = ec[ec.index("class ToneKingRenderer:"):ec.index("def render(self, di32, x):")]
+    assert "require_original_tone_king()" in init
+    tb = (root / "tk_baseline.py").read_text()
+    for fn in ("def menu():", "def render(split, i, n):", "def repeat():"):
+        body = tb[tb.index(fn):]
+        assert body.index("require_original_tone_king()") < body.index("\ndef ", 1)

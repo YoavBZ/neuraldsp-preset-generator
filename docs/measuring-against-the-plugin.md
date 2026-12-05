@@ -573,6 +573,17 @@ original, (left true, right false) rendered bit-identical to (true, true) and
 (false, true) the same as (false, false); X with `cabStereo="true"` matched the
 (true, false) preset at -50 dB (one preset, 2026-12-05).
 
+### Tone King stays on the original, and retires with it
+
+Learn's Tone King renderers (`learn/every_control.ToneKingRenderer`,
+`learn/tk_baseline`) drive the original Tone King Imperial MKII, whose state and
+presets are binary PARAM records. Tone King X keeps XML in the `toneking_x`
+pack's layout, with chorus depth and rate stored crossed, so moving them is a
+translation, not a repoint. No board entry renders Tone King, so they are not
+ported (2026-12-05): once the original Tone King is uninstalled they stop with
+a message saying so (`morgan_edition.require_original_tone_king`). Port them
+when a board entry needs Tone King. The bounded server already primes NTKX.
+
 ### Parity with the original (2026-12-05)
 
 Through the board's own render path (`learn.board.render_preset`: a fresh

@@ -108,7 +108,34 @@ def build_bounded_server(directory):
     return output
 
 
-STATE_FIELDS_IGNORED = ("out", "input", "amplitude", "warmup", "settle")
+# Tone King: learn's renderers (every_control.ToneKingRenderer, tk_baseline) drive the original Tone King Imperial
+# MKII (TKI2), whose state and presets are binary PARAM records. Tone King X (NTKX) keeps XML in the `toneking_x`
+# pack's layout, with chorus depth and rate stored crossed, so porting them is a translation, not a repoint. They
+# are retired once the original is uninstalled (the orchestrator's call by the gate, 2026-12-05: no board entry
+# renders Tone King) and ported only when a board entry needs Tone King.
+ORIGINAL_TONE_KING_COMPONENT = pathlib.Path("/Library/Audio/Plug-Ins/Components/Tone King Imperial MKII.component")
+ORIGINAL_TONE_KING_PRESETS = PRESETS_ROOT / "Tone King Imperial MKII"
+
+
+def tone_king_retired_refusal(component=None, presets=None):
+    """Why learn's Tone King renderers cannot run, or None: they need the original Tone King, plugin and presets."""
+    component = ORIGINAL_TONE_KING_COMPONENT if component is None else pathlib.Path(component)
+    presets = ORIGINAL_TONE_KING_PRESETS if presets is None else pathlib.Path(presets)
+    missing = [str(p) for p in (component, presets) if not p.exists()]
+    if not missing:
+        return None
+    return ("learn's Tone King renderers are retired: they drive the original Tone King Imperial MKII, which is not "
+            f"installed ({', '.join(missing)} missing). Tone King X keeps another state layout (the toneking_x pack); "
+            "port them when a board entry needs Tone King (learn/morgan_edition.py, docs/measuring-against-the-plugin.md)")
+
+
+def require_original_tone_king():
+    why = tone_king_retired_refusal()
+    if why:
+        raise SystemExit(why)
+
+
+STATE_FIELDS_IGNORED =("out", "input", "amplitude", "warmup", "settle")
 
 
 def state_key(command):
