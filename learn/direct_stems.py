@@ -1609,11 +1609,51 @@ def example_audio(ctx, primer, menu, r):
             "draw": {"ratio_db": ratio, "vocals": v, "target_lufs": target, "gains_db": [gb, ga]}}
 
 
+RECIPE_X_NAME = "recipe-x.json"          # part C's recipe re-sealed for Morgan Amps Suite X (phase_board_x_recipe)
+RECIPE_X_PHASE = "phase_board_x_recipe"
+
+
+def recipe_path(edition_name):
+    """Part C's recipe for a renderer's edition: the original's recipe.json, or X's recipe-x.json."""
+    from learn import pretrain_set as PS
+
+    return PS.OUT / ("recipe.json" if edition_name == "original" else RECIPE_X_NAME)
+
+
+def board_ledger_entry():
+    """The ledger's `board` entry in this checkout (read here, not through learn/board.py, which the product's
+    import closure must not hold)."""
+    doc = json.loads((pathlib.Path(__file__).resolve().parents[1] / "docs" / "dev-test-ledger.json").read_text())
+    return next((t for t in doc.get("tests", []) if t.get("test_id") == "board"), None)
+
+
+def recipe_x_refusal(sha, entry):
+    """(Pure.) Why X's recipe file (sha256 `sha`) may not be used, or None: the ledger's `board` entry must seal it
+    (`phase_board_x_recipe`'s `recipe_sha256`)."""
+    rec = (entry or {}).get(RECIPE_X_PHASE)
+    if not isinstance(rec, dict) or not rec.get("recipe_sha256"):
+        return f"the ledger's board entry has no {RECIPE_X_PHASE} recipe_sha256: X's recipe is not sealed"
+    if rec["recipe_sha256"] != sha:
+        return f"{RECIPE_X_NAME}'s sha256 {sha[:12]} is not {RECIPE_X_PHASE}'s {rec['recipe_sha256'][:12]}"
+    return None
+
+
 def check_recipe(rr):
+    """Refuse unless the renderer renders as part C's recipe did: isolating, on the recipe's plugin version, with
+    the same average DI. On Morgan Amps Suite X the recipe is X's re-seal (recipe-x.json, sealed in the ledger after
+    the board's X parity, phase_board_x_parity)."""
     from learn import confirm_run as CR
     from learn import pretrain_set as PS
 
-    old = PS._load(PS.OUT / "recipe.json")
+    ed = getattr(rr, "edition", "original")
+    path = recipe_path(ed)
+    old = PS._load(path)
+    if old is None:
+        raise SystemExit(f"part C's recipe for the {ed} edition ({path.name}) is missing")
+    if ed != "original":
+        why = recipe_x_refusal(PS.file_sha256(path), board_ledger_entry())
+        if why:
+            raise SystemExit(why)
     pv = rr.r.metadata().plugin_version
     if rr.r.isolate is not True:
         raise SystemExit("the renderer is not isolating renders")

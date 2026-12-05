@@ -590,7 +590,7 @@ def test_intake_to_the_read_on_a_made_up_root(tmp_path, monkeypatch):
     assert set(rep["tally"]) == {"clean", "crunch"} and rep["tally"]["clean"]["songs"] == 4
     led[RA.KEY_ENTRY] = {"entries": rep["entries"]}
     er = json.loads(B.entry_json(B.REBUILD, rroot).read_text())
-    assert er["render_path"] == R.render_path_now() and er["folds"][RA.song_tag("made-up-part-1")] == 1
+    assert er["render_path"] == "original" and er["folds"][RA.song_tag("made-up-part-1")] == 1
 
     monkeypatch.setattr(R, "judge_amp", lambda amp, y, di, lag: {"A": 1.0, "B": 1.0 + float(np.mean(np.abs(y)))})
     with pytest.raises(SystemExit, match="renders on 'x'"):       # the decision is "original": an X renderer refuses

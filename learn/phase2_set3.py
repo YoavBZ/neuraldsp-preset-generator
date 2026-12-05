@@ -261,7 +261,7 @@ def render(kinds, model, shard=(0, 1), *, config=None):
 
     import render_preset_panel as RP
     from learn import direc as D
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     usable = stem_usable(config) if any(REBUILT.get(k) == "stem" for k in kinds) else set()

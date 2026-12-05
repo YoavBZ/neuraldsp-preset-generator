@@ -37,7 +37,7 @@ GATE_ON_DB = "-80"                   # the factory threshold: the median of the 
                                      # C1a's start turns an off gate on here (`gate_on`, as `every_control.group_plan`
                                      # does), and an off gate's canonical threshold stays here
 GATE_FALLBACK_DB = -60.0
-FACTORY = "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite"
+FACTORY = "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X"   # learn/morgan_edition.FACTORY
 ABLATIONS = ("pedals_reset", "eq_reset", "pedals_eq_reset", "gate_reset")
 SETS = ("n12", "bks")
 OUT_DIRS = {"n12": ("captures2", "search-c1a"), "bks": ("real", "search-c1a")}

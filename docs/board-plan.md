@@ -1487,6 +1487,29 @@ fold 2's C′ card as the carrier, the excerpt's X-LANCE stem as the target, fro
 `phase_board_rebuild_real_presets`) go to the user, who compares them with brd-model's in the plugin. That is not a
 board read.
 
+## The board renders on Morgan Amps Suite X (2026-12-05)
+
+The user retires the original Morgan Amps Suite, so every board render moves to Morgan Amps Suite X (MASX 1.0.0).
+X rendered exact silence through our host until its engine got one turn of the main run loop after its first render;
+learn's bounded server now gives it that turn (docs/measuring-against-the-plugin.md). Learn renders X by default
+(`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads presets from X's
+folder. Records rendered from now on carry `render_path` "x"; sealed records keep "original".
+
+- **Carry-over** (`learn/board_x_parity.py`, ledger `phase_board_x_parity`, 272 renders): the five sealed entries'
+  presets (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2) on their 77 built entry-songs, re-rendered on X by
+  the board's own render and judged against the stored truths. On the ln scale the largest per-song shift is 0.019 and
+  each entry's mean ln against Cen moved by at most 0.0006, against the 0.05 ln floor of what the score reads (the
+  largest absolute J0 shift is 0.0101); the sealed scores and reads stand. brd-model on X against the original:
+  -52.4 dB relative, -0.007 LU, J0 0.009 between them. Real-song clips and the brdr/brdt page renders were not
+  re-rendered: they carry over by the same render path. The ledger declares the carry-over (`phase_board_x_carry`):
+  a read may play sealed "original" records beside new X ones (`board.path_carry`); new records carry X's
+  `render_path` {bundle, version, server_sha256} (`board.RENDER_PATH`, from `morgan_edition.render_path`).
+- **Recipe** (`phase_board_x_recipe`): part C's render recipe re-sealed for X; `direct_stems.check_recipe` reads it on X.
+- **Change warmup:** on X a render after a setting change in a reused process first renders 1 s of its input and
+  discards it; the board's kept render repeats its priming state and is not warmed.
+- **Not at parity:** reverb, doubler and delay sound different on X (J0 up to 1.2, 3.95 and 0.09 on three presets).
+  No board preset turns them on; anything that does (brd-fx, T5) is measured on X.
+
 ## Next tracks (2026-12-05)
 
 Declared 2026-12-05 (U0) from the next-tracks plan and its independent review (PASS WITH AMENDMENTS, binding
