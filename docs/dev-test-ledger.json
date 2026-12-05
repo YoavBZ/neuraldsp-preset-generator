@@ -20231,6 +20231,315 @@
     },
     "decision": "BRDR-above by the declared rule at the narrowest margin: brd-rebuild is the current best for clean built songs; the product scope is the user's call; next the real-song step (its judging method planned first, since the rebuilt-DI real-song cards were heard as bad on 2026-11-30); no further built-song confirmation on these two sessions; no product routing before real songs unless the declared confound-breaking page runs first",
     "sealed": "2026-12-05, after the audit; zero renders"
+   },
+   "phase_board_cardcheck": {
+    "declared": "2026-12-05 (the real-song step, Phase 1); nothing selected, staged, rebuilt, rendered or heard for cardcheck-1; zero renders",
+    "after": "phase_board_read_brdr-3_outcome (BRDR-above, brd-rebuild the current best for clean built songs only); the real-song plan (handover plans/real-song-plan.md) and its review, PASS WITH AMENDMENTS (binding A1 to A9)",
+    "keys": {
+     "this": "phase_board_cardcheck",
+     "declared_for_later": [
+      "phase_board_cardcheck_songs",
+      "phase_board_cardcheck_screen",
+      "phase_board_read_cardcheck-1",
+      "phase_board_read_cardcheck-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "read": "cardcheck-1",
+     "entries": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "recipes": [
+      "cprime-xlance",
+      "cprime-moises"
+     ],
+     "cardsets": {
+      "own": "<board root>/cardsets/cprime-xlance",
+      "other": "<board root>/cardsets/cprime-xlance-otherfold",
+      "moises": "<board root>/cardsets/cprime-moises"
+     },
+     "work": "<board root>/cardcheck",
+     "page_root": "<board root>/reads/cardcheck-1",
+     "keep_page": "<board root>/reads/cardcheck-1/keep",
+     "code": [
+      "learn/board_cardcheck.py",
+      "learn/board_cardcheck_run.py",
+      "learn/board_cardcheck_page.py"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild's real-song row: cardcheck-1 directly unblocks it by testing whether a C′ real-song card is fair (no real read of this entry can be interpreted through a circular card)",
+     "product_change": "none by itself; if the later real read is heard above, generate gains rebuild-then-search for clean songs (the scope is the user's call)",
+     "cheapest": "about 210 renders (the screen and the real cards) and one sitting of two short pages, before any real search",
+     "next": "BRDK_TABLE: follows -> Phase 2 (brdr-r1); flips or bad -> brdr-4 and the DI-free options to the user",
+     "end_to_end": "the card is judged by ear against known truth; the later real read is by ear against the real song"
+    },
+    "plan": "handover plans/real-song-plan.md, its review's binding amendments A1 to A9",
+    "sources": {
+     "reads": [
+      "brdr-1",
+      "brdr-2",
+      "brdr-3",
+      "brdt-1"
+     ],
+     "holds": [
+      "brdr-1",
+      "brdr-2",
+      "brdr-3"
+     ],
+     "roots": {
+      "board": "<data>/board",
+      "screen": "<data>/board-screen",
+      "clean3": "<data>/board-clean3"
+     },
+     "not_yet_scoped": {
+      "e387c6e0ae1e": "Autumn Leaves"
+     }
+    },
+    "selection": {
+     "hearings": "every card of brdr-1, brdr-2, brdr-3 and brdt-1 that holds brd-rebuild and brd-model on two letters (first hearings, re-hearings and repeats), unblinded from the sealed key and answers; an unanswered or can't-judge card is no hearing (counted); a shared letter is no hearing",
+     "known_truth": "a song is known truth only if every hearing picked the same entry with no tie and the sealed half-B score (hold.json's ln_B, J0 brd-rebuild over brd-model against the true guitar) agrees in sign: truth-model (every hearing brd-model, ln_B > 0) or truth-rebuild (every hearing brd-rebuild, ln_B < 0)",
+     "take": "every eligible truth-model song",
+     "pair": "each truth-model song paired with a truth-rebuild song of the same class nearest in |ln_B|, without replacement: repeatedly the nearest such pair over all classes (ties: the smaller difference, then the tags); where a class runs out, the nearest of the other class; the residual class imbalance recorded. No 'largest gaps first'",
+     "page": "the selected songs as first hearings, and 2 repeats (one clean, one crunch: the board's page order); the letters balanced within class and side",
+     "screen": "every eligible known-truth song (both sides, paired or not) is scored by the screen"
+    },
+    "cards": {
+     "built": "the song's Song (its root's stored ref, by sha256), its X-LANCE stem (brd-model's sealed run window, key 'stem'; sha256 the plan's stem_sha256), the backing the Song less the stem (float32; the Song equals backing plus stem within 1e-6, board_real.song_of_parts), brd-rebuild's own carrier (its stored rebuild carrier; sha256 the carriers.json and plan.json entry: A9)",
+     "real": "the sealed song's Song, stem and backing (board version 2, songs/<tag>/, each by place.json's sha256); Autumn Leaves' staged c1 files (loudar-xlance's and loudar-moises' stem and backing, by source.json's sha256); the carrier C′ fold 2 rebuilt from that stem at the run's commit (the demucs venv, CPU, 2 threads, the nets and the average pinned by sha256: board_rebuild_run.torch_recipe), its largest difference from D0's saved real rebuild recorded where D0 made one",
+     "carrier": "board_build.carrier_checks(silence + rebuild, silence + stem), unchanged (brd-rebuild's form); a failing real carrier leaves its card off part 1, reported",
+     "other_fold": "the screen only: the fold brd-rebuild did not use, from D0's saved rebuilds (board and screen roots, by D0's record) or page 3's preview rebuilds (by its record), through the same carrier rule",
+     "clip": "board.render_real_song's card unchanged (render_card: the preset through the carrier, fresh and primed, brought to the stem's loudness, added to the backing; both clips level-checked within 0.5 LU); a test holds the two equal on a stub renderer",
+     "layout": "<board root>/cardsets/<card set>/ in the board's layout (songs/<tag>/, entries/<name>/clips/); no sealed song is changed"
+    },
+    "real_fold": 2,
+    "keep": {
+     "rule": "one card a real song: the Song and one Version (brd-model's sealed preset through the C′ fold-2 carrier, levelled to the separated guitar, in the Song less the separated guitar); one answer of KEEP_ANSWERS and an optional note; only Keep keeps (Not sure and an unanswered card count as not kept). The 5 real songs of board version 2 (recipe cprime-xlance) and Autumn Leaves twice (cprime-xlance and cprime-moises, from the staged Moises files), the latter marked 'not yet scoped' in the key (never on the page)",
+     "answers": [
+      "keep",
+      "notes",
+      "others",
+      "processed",
+      "unsure"
+     ],
+     "labels": [
+      "Keep",
+      "Drop: missing or wrong notes",
+      "Drop: other instruments changed",
+      "Drop: guitar processed or broken",
+      "Not sure"
+     ]
+    },
+    "rows": {
+     "cards": "the known-truth page's first hearings with an answer (a can't-judge card counts as answered and never enters a row; a repeat never enters a row); one song one cluster; the 90% delete-one-song jackknife t interval (`ladder_ear.mean_interval`) against 0.5",
+     "agreement": "the card's answer matches the song's truth: 1, the other entry 0, a tie 0.5",
+     "a_m": "agreement on the truth-model songs alone (the side where circularity shows)",
+     "a_r": "agreement on the truth-rebuild songs alone",
+     "lean": "the share for brd-rebuild over every card: 0.5 if the card is fair (equal sides cancel retest noise)",
+     "beside": "each row by class and by fold (the entry's carrier fold); the screen's prediction by the score"
+    },
+    "screen": {
+     "renders": "brd-rebuild's and brd-model's sealed presets through each known-truth song's carrier (its own, and the other fold where that fold saw neither the song's DI nor its backing session), placed in the Song less the stem exactly as the card plays them",
+     "card_order": "per song and half, ln(J0(the brd-rebuild card vs the Song) / J0(the brd-model card vs the Song)) (A6 a: the card's own order); the predicted pick is brd-rebuild where the sum over both halves is below zero, brd-model where above, a tie at zero; each half's prediction beside",
+     "prediction": "the predicted a_m, a_r, agreement and lean (the rows of ROWS_RULE on the predicted picks), into the user update before the sitting; the ear decides",
+     "beside": "the same order on the guitar alone against the stem (half A is the search's own objective) and against the true guitar (truth's direction through the carrier); the screen alone reads truth/",
+     "other_fold": "the other fold's row leaves out the songs that fold saw (D0's leak table; page 3's preview leak rows) and says how many (A6 b); a song whose other-fold carrier fails the carrier rule is left out, counted",
+     "carrier_pick": "the page plays brd-rebuild's own carrier on every song (A9, binding: each card's carrier sha256 is the one the search used); the other fold's row is beside only"
+    },
+    "table": {
+     "order": [
+      "BRDK-void",
+      "BRDK-bad",
+      "BRDK-inverted",
+      "BRDK-flips",
+      "BRDK-follows",
+      "BRDK-unknown"
+     ],
+     "cells": {
+      "BRDK-void": {
+       "match": {
+        "read": false
+       },
+       "when": "under 85% of either page's cards answered (board.min_read)",
+       "then": "finish the page",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      },
+      "BRDK-bad": {
+       "match": {
+        "read": true,
+        "keep": false
+       },
+       "when": "no X-LANCE-backed real card (cprime-xlance) is Keep",
+       "then": "if the Moises card is Keep: ask the user for Moises stems and rebuild part 1. Otherwise there is no rebuilt-DI real card: brdr-4 (re-run the gate when it comes up), and the DI-free options go to the user",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      },
+      "BRDK-inverted": {
+       "match": {
+        "read": true,
+        "keep": true,
+        "agreement": "heard below"
+       },
+       "when": "agreement heard below 0.5",
+       "then": "a fault audit of clips and letters; if no fault is found, the card is not truthful: the BRDK-flips next (brdr-4 (re-run the gate when it comes up), and the DI-free options go to the user)",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      },
+      "BRDK-flips": {
+       "match": {
+        "read": true,
+        "keep": true,
+        "agreement": [
+         "heard above",
+         "not known by ear"
+        ],
+        "lean": "heard above"
+       },
+       "when": "the lean heard above 0.5",
+       "then": "the card favours the entry that searched through it, so no real read through it counts: brdr-4 (re-run the gate when it comes up), and the DI-free options go to the user",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      },
+      "BRDK-follows": {
+       "match": {
+        "read": true,
+        "keep": true,
+        "agreement": "heard above",
+        "a_m": "heard above",
+        "lean": [
+         "heard below",
+         "not known by ear"
+        ]
+       },
+       "when": "agreement heard above 0.5, a_m heard above 0.5, and the lean not heard above",
+       "then": "Phase 2 (brdr-r1) on the Keep songs (A7: no real song enters without a Keep on its C′ card)",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      },
+      "BRDK-unknown": {
+       "match": [
+        {
+         "read": true,
+         "keep": true,
+         "agreement": "not known by ear",
+         "lean": [
+          "heard below",
+          "not known by ear"
+         ]
+        },
+        {
+         "read": true,
+         "keep": true,
+         "agreement": "heard above",
+         "a_m": [
+          "heard below",
+          "not known by ear"
+         ],
+         "lean": [
+          "heard below",
+          "not known by ear"
+         ]
+        }
+       ],
+       "when": "otherwise: agreement not known, or agreement heard above with a_m not heard above, and the lean not heard above",
+       "then": "report both rows; a decision agent picks: more known-truth cards, or Phase 2 with the real row beside, marked unverified (A4: a brdr-r1 cell then never changes the current best and never routes the product)",
+       "best": "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+      }
+     },
+     "bests": [
+      "unchanged (brd-rebuild for clean built songs only, brd-model elsewhere)"
+     ],
+     "guard": "brdk_table_problems over the 108 states (read, keep, agreement, a_m, lean): each hits exactly one cell, every cell reached, codes unique, the current best unchanged in every cell; tested to fail on a removed cell, a doubled code, and follows without a_m"
+    },
+    "limits": "A8: the clean truth-model count (and how many flagged), the familiarity confound, and that built stems separate more easily than real ones, printed with every cell (limits())",
+    "run_order": [
+     "select (zero renders), then seal phase_board_cardcheck_songs",
+     "rebuild-real (the demucs venv, CPU: 7 forward passes)",
+     "cardsets (zero renders: the card sets, the carrier rule, A9)",
+     "screen (renders: both entries through each known-truth song's carriers; J0), then seal phase_board_cardcheck_screen; the prediction into the user update",
+     "render (renders: brd-model on the real cards; part 2's clips checked against the screen's)",
+     "page (zero renders: both pages), then seal phase_board_read_cardcheck-1 before publishing",
+     "the sitting, read (once), the audit, then phase_board_read_cardcheck-1_outcome"
+    ],
+    "fault_stops": [
+     "a seal or sha256 that differs (a sealed read, hold, plan, carrier, stem, net or average)",
+     "a truth, score or clip reader outside the screen (tests patch them to raise)",
+     "broken audio (non-finite, wrong length, a clip off the Song by more than 0.5 LU), a crash, the disk guard (board.DISK_GUARD_GB)"
+    ],
+    "reported": [
+     "a real carrier failing the carrier rule: its card left off part 1, named",
+     "an other-fold carrier failing the carrier rule, or a song that fold saw: out of the other-fold row, counted",
+     "the selection's exclusions, unpaired songs and residual class imbalance"
+    ],
+    "standing_rule": "the user's (memory learn-from-improvements): no arbitrary predefined limits; stop only on real faults; count and threshold checks are reported; the only declared decision rule is BRDK_TABLE on the 90% rows",
+    "implementer_calls": {
+     "two_pages": "part 1 and part 2 are two pages of one sitting (their layouts differ); one read id, cardcheck-1; part 1's key under reads/cardcheck-1/keep/, both keys' sha256 in phase_board_read_cardcheck-1",
+     "carrier_pick": "A9 binds the page to brd-rebuild's own carrier; the screen's other-fold row is beside only, so the plan's 'record the carrier pick' step records 'own (A9)'",
+     "no_answer": "an unanswered or can't-judge card on a source page is no hearing (counted); it neither qualifies nor disqualifies a song",
+     "pairing": "the nearest pair over all classes first (greedy, deterministic), then across classes",
+     "screen_songs": "the screen scores every eligible known-truth song, paired or not; its prediction is reported on the page's songs (deciding) and on all eligible songs (beside)",
+     "screen_clips": "the screen's own-carrier clips are the page's clips; render renders part 1 and checks part 2's against the screen's records",
+     "keep_void": "BRDK-void applies board.min_read to each page: part 1 over its cards, part 2 over its first hearings",
+     "layout": "card sets in the board's layout (cardsets/<set>/songs/<tag>/) so the board's page builders and render_real_song's steps read them unchanged; board_real.stage_recipe writes only under real-v2/, so its checks (song_of_parts) and its write-once saver are reused"
+    },
+    "counts": {
+     "selection": {
+      "heard": 41,
+      "eligible": 29,
+      "truth_model": {
+       "clean": 4,
+       "crunch": 6
+      },
+      "truth_rebuild": {
+       "clean": 16,
+       "crunch": 3
+      },
+      "excluded": {
+       "the score disagrees in sign": 5,
+       "the hearings disagree": 4,
+       "a tie": 3
+      },
+      "page": 20,
+      "page_truth_rebuild": {
+       "clean": 7,
+       "crunch": 3
+      },
+      "cross_class_pairs": 3,
+      "residual_imbalance": {
+       "clean": -3,
+       "crunch": 3
+      },
+      "clean_truth_model_flagged": 2,
+      "heard_before": [
+       1,
+       3
+      ],
+      "from": "`select --dry-run` on the sealed reads at origin/board 449f2a20 (zero renders, nothing written); `select` reports any difference, it never stops on one"
+     },
+     "renders": {
+      "screen_own": "4 a song on 29 songs: 116",
+      "screen_other": "4 a song on the 20 songs whose other fold is clean: 80 (9 left out by A6 b)",
+      "real_cards": "2 a card on 7 cards: 14",
+      "total": "about 210",
+      "rate": "measured render rates: minutes on one process"
+     },
+     "rebuilds": "7 forward passes on the CPU (C′ fold 2 on the real cards' stems)",
+     "pages": {
+      "keep": "7 cards (5 real songs, Autumn Leaves twice)",
+      "read": "20 first hearings and 2 repeats"
+     },
+     "separations": 0,
+     "downloads": 0,
+     "training": 0
+    },
+    "schemas": {
+     "songs": "board-cardcheck-songs-1",
+     "rebuild": "board-cardcheck-rebuild-1",
+     "cardsets": "board-cardcheck-cardsets-1",
+     "place": "board-cardcheck-place-1",
+     "screen": "board-cardcheck-screen-1",
+     "render": "board-cardcheck-render-1",
+     "keep_key": "board-cardcheck-keep-key-1",
+     "read": "board-cardcheck-read-1"
+    }
    }
   }
  ],

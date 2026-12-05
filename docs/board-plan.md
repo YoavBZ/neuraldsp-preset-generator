@@ -1388,3 +1388,82 @@ The code and a short review come first. Then, from a frozen tree:
 9. `render --shard k/3`, `score`, `hold`.
 10. `page`, then seal `phase_board_read_brdr-3`.
 11. The sitting, `read`, the audit, and `phase_board_read_brdr-3_outcome`.
+
+## Real-song step: cardcheck-1, the card check (declared 2026-12-05)
+
+**Declared 2026-12-05** (ledger `board` `phase_board_cardcheck`). Nothing selected, staged, rebuilt, rendered or heard
+yet. Phase 1 of the real-song plan, with its review's binding amendments A1 to A9.
+- **Why.** brd-rebuild chose each preset by rendering through a C′ DI rebuilt from the song's X-LANCE stem and matching
+  that stem. A real-song card through the same C′ DI, placed in "Song minus stem", plays exactly the audio the search
+  optimised (`REAL_CONFOUNDS` item 5). So before any real read of this entry counts, the card itself is checked by ear
+  on built songs whose answer is known.
+- **Code.** `learn/board_cardcheck.py` (the core: the selection, the rows, `BRDK_TABLE` and its guard, the limits, the
+  declaration), `learn/board_cardcheck_run.py` (select, rebuild-real, cardsets, screen, render) and
+  `learn/board_cardcheck_page.py` (the two pages and the read).
+- **Tests.** `tests/test_board_cardcheck.py`, `tests/test_board_cardcheck_run.py`, `tests/test_board_cardcheck_page.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild's real-song row. cardcheck-1 directly unblocks it: no real read of this entry can be
+   interpreted through a circular card.
+2. **Product change.** None by itself. If the later real read is heard above, generate gains rebuild-then-search for
+   clean songs (the scope is the user's call).
+3. **Cheapest.** About 210 renders and one sitting of two short pages, before any real search.
+4. **Next.** `BRDK_TABLE`: follows leads to Phase 2 (`brdr-r1`); flips or bad lead to `brdr-4`, and the DI-free options
+   go to the user.
+5. **End to end.** The card is judged by ear against known truth; the later real read is by ear against the real song.
+
+### Part 1, the real cards (Keep/Drop, the scope layout)
+
+One card a real song: the Song and one Version, brd-model's sealed preset through the C′ fold-2 carrier in "Song minus
+stem". The 5 real songs of board version 2 (recipe `cprime-xlance`), and Autumn Leaves twice, X-LANCE-backed and
+Moises-backed (recipe `cprime-moises`, from the staged Moises files), marked "not yet scoped" in the key only. The
+answers: Keep; Drop: missing or wrong notes; Drop: other instruments changed; Drop: guitar processed or broken; Not sure;
+and a note. Only Keep keeps.
+
+### Part 2, the known-truth check (the read layout, two letters, blind)
+
+Built songs carded the real way: the X-LANCE stem, the backing the Song less the stem, brd-rebuild's own C′ carrier
+(A9: each card's carrier and stem are the ones the search used, by sha256), brd-rebuild against brd-model.
+- **Known truth (A1).** A song counts only if every hearing on brdr-1, brdr-2, brdr-3 and brdt-1 picked the same entry
+  with no tie (re-hearings and repeats included) and the half-B score agrees in sign. Every truth-model song is taken
+  (10: 4 clean, 6 crunch); each is paired with a truth-rebuild song of the same class nearest in |ln J0| on half B,
+  without replacement, then across classes where a class runs out. 20 songs on the page (truth-rebuild 7 clean, 3
+  crunch; 3 cross-class pairs; the residual class imbalance, clean -3 and crunch +3, recorded), and 2 repeats. The
+  letters are balanced within class and side.
+- **Rows (A2).** Agreement (the card's answer matches the song's truth), a_m (the truth-model side, where circularity
+  shows), a_r (the truth-rebuild side) and the lean (the share for brd-rebuild over every card; 0.5 if the card is
+  fair). Each has the 90% delete-one-song jackknife interval against 0.5, by class and by fold beside.
+- **The score screen first (A6).** Zero listening: both entries through each known-truth song's own carrier and, where
+  that fold saw neither the DI nor the backing session, the other fold's (9 of 29 left out). The card's own order by
+  the score, ln J0(card vs Song) on each half, predicts a_m, a_r, the agreement and the lean before the sitting; the
+  prediction goes into the user update. The ear decides. The page plays the own carrier (A9).
+
+### BRDK_TABLE (precedence top to bottom; the current best unchanged in every cell)
+
+| Code | When | Next |
+|---|---|---|
+| BRDK-void | Under 85% of either page answered | Finish the page |
+| BRDK-bad | No X-LANCE-backed real card is Keep | If the Moises card is Keep: ask for Moises stems and rebuild part 1. Otherwise `brdr-4`, and the DI-free options go to the user |
+| BRDK-inverted | Agreement heard below 0.5 | A fault audit of clips and letters; if no fault is found, the BRDK-flips next (A3) |
+| BRDK-flips | The lean heard above 0.5 | No real read through this card counts: `brdr-4`, and the DI-free options go to the user |
+| BRDK-follows | Agreement and a_m heard above 0.5, the lean not above | Phase 2 on the Keep songs (A7) |
+| BRDK-unknown | Otherwise | Both rows reported; a decision agent picks more known-truth cards or Phase 2 marked unverified, which never changes the best or routes the product (A4) |
+
+The guard covers all 108 states (read, keep, agreement, a_m, lean) and is tested to fail on a removed cell, a doubled
+code, and follows without a_m.
+
+**Printed limits (A8).** Only 4 clean truth-model songs exist, 2 of them flagged. The listener has heard every
+known-truth song before (1 to 3 times). Built stems separate more easily than real ones, so BRDK-flips carries over to
+real songs and BRDK-follows does not fully.
+
+### What runs when
+
+The code and its review come first. Then, from a frozen tree:
+1. `select` (zero renders), then seal `phase_board_cardcheck_songs`.
+2. `rebuild-real` (the demucs venv, CPU: 7 forward passes).
+3. `cardsets` (zero renders).
+4. `screen` (196 renders), then seal `phase_board_cardcheck_screen`; the prediction goes into the user update.
+5. `render` (14 renders: the real cards).
+6. `page`, then seal `phase_board_read_cardcheck-1` (both keys) before publishing.
+7. The sitting, `read`, the audit, and `phase_board_read_cardcheck-1_outcome`.

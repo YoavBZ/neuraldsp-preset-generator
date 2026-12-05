@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-02.
+lives in the linked documents. Last updated 2026-12-05.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -30,6 +30,10 @@ lives in the linked documents. Last updated 2026-12-02.
     retrained on X-LANCE stems; **BRDT-unknown** on brdt-1 (14 / 1 / 14).
   - **T4b, brdr-3** ([plan](board-plan.md#t4b-brdr-3-a-confirmation-page-on-fresh-clean-songs-declared-2026-12-03)):
     the user's confirmation page on 12 fresh clean songs (confounds: sessions 7 / 5, folds 7 / 5, true presets mostly heard before): **BRDR-above** (7 / 0 / 2 on 9 deciding songs, by one answer), audited; brd-rebuild is the current best for clean built songs only; the win sits on one backing session; next the real-song step.
+  - **Real-song step, cardcheck-1** ([plan](board-plan.md#real-song-step-cardcheck-1-the-card-check-declared-2026-12-05)):
+    the card check before any real read of brd-rebuild (a C′ card plays what the search optimised): real cards
+    Keep/Drop, and a known-truth check on 20 built songs (agreement, a_m, a_r, lean; `BRDK_TABLE`). Declared
+    2026-12-05; about 210 renders and one sitting; not run.
 - **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
   No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
   by how much? `BRD_TABLE` decides what follows.

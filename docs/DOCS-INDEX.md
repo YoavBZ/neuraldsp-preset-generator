@@ -92,6 +92,11 @@ was declared, what was measured, and the research behind it.
   `_read_brdr-3_outcome`): brd-rebuild's confirmation page on 12 fresh clean songs. Their own draw, build, separation
   and model path are sealed, and a zero-render preview is the gate. It decides alone at 90%, with the pooled clean row
   of the four pages at 95% beside. Read 2026-12-05: BRDR-above (7 / 0 / 2 on 9 deciding songs), audited; current best for clean built songs only.
+  **Real-song step, cardcheck-1** (declared 2026-12-05, its own section of the same plan; code
+  `learn/board_cardcheck.py`, `learn/board_cardcheck_run.py` and `learn/board_cardcheck_page.py`; ledger
+  `phase_board_cardcheck`, then `_songs`, `_screen`, `_read_cardcheck-1`, `_read_cardcheck-1_outcome`): is a real-song
+  card through a C′ rebuilt DI fair to brd-rebuild? Real cards (Keep/Drop) and a known-truth check on 20 built songs
+  carded the real way (agreement, a_m, a_r, lean; `BRDK_TABLE`), a score screen first. Not run.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
