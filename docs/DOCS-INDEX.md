@@ -109,7 +109,9 @@ was declared, what was measured, and the research behind it.
   real-amp songs with the power at the count. C2 (the same two files; declared `phase_board_realamp_c2`): intake at
   the default tiers, the Songs (the amp track in its own session's backing, placed by `place_mix`), the Song-only
   scope page, the entries through each song's leak-free C′ fold, the cards (each preset through the true DI at the
-  measured lag) and the read per class row.
+  measured lag) and the read per class row. brd-split's space (B1, `learn/board_split.py`; its runs not built: the
+  scope change of 2026-12-06); brdr-4's backing builder (A1, `learn/board_backing.py`) and page (A2,
+  `learn/board_rebuild4.py`, `learn/board_rebuild4_run.py`; declared `phase_board_rebuild_page4_code`).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

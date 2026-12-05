@@ -1542,6 +1542,26 @@ T-D starts only on the user's yes (amendment 3).
   songs), BRDA-unknown, BRDA-below. No hold. `CLEAN_ROUTING` holds the plan's routing table for the user.
 - **brdq-1** (`READ_SCORECHECK`): declared by name only.
 
+### The code after U0 (2026-12-06)
+
+- **B1, brd-split's space** (`learn/board_split.py`): the gain and linear blocks split C1a's step-1 space exactly; V1,
+  V1', the composites and the variant screen's rule are coded and tested. `board_search_run.stage` and `step1` take a
+  `space` (none: the pinned search, the record unchanged) and `step1_answer`; the rebuild pages' adapter supplies the
+  entry, the pair and the space. The orchestrator's scope change of 2026-12-06 (after an independent crunch-route
+  review, and the user: "I don't want to rely on heuristics"): brd-split's search run, its screen and any half-way
+  composite are not built or run.
+- **A1, the backing builder** (`learn/board_backing.py`): the session rule, the window rule, a donor's stored parts on
+  a section no page has used, a new session's parts by the ladder's own mix code (it rebuilds stored builds sha256
+  for sha256: `learn.board_rebuild4_run backing-check`), the song with its first check, the scope cards.
+- **A2, brdr-4** (`learn/board_rebuild4.py`, `learn/board_rebuild4_run.py`; ledger `phase_board_rebuild_page4_code`):
+  the sessions (`sessions`, `scope`, `scope-answers`, sealed `_sessions`), the draw (24 songs, 4 sessions of 6, the DI
+  files balanced over their former session, amps 2/2/2 a session, no (DI, label) pair of an earlier page, fold 2 for
+  every song), the build, then page 3's steps and the shared steps through `Page4`: the letters balanced within
+  session (`board_page.balance_letters_n` with `restart`), the move tally, the sessions' rows at 95% and amendment
+  10's line, the five-page pooled clean row. Separations, searches and the page wait for `phase_board_rebuild_page4_go`
+  (amendment 8). Open: BRDR_TABLE's BRDR-unknown names brd-model as the best after, so a brdr-4 BRDR-unknown would
+  return built clean to brd-model; the plan's brdr-4 text keeps brd-rebuild's one-session claim.
+
 ### The current best, per class
 
 `board.current_bests` keeps one best per (kind, class) slot: built clean, built crunch, real clean, real crunch. A read

@@ -733,13 +733,14 @@ def _shape(it):
     return tuple(sorted(tuple(v) for v in it["letters"].values()))
 
 
-def balance_letters_n(items, seed=B.PAGE_SEED, strata=None):
+def balance_letters_n(items, seed=B.PAGE_SEED, strata=None, restart=False):
     """(Pure apart from `random`.) The letters balanced within each class: the first hearings of one class that hold the
     same letter groups (most cards hold one entry a letter; a card where two clips are identical has one letter fewer,
     so its balance is its own), in a seeded order (sorted by `strata` first where given, {tag: stratum}: the review's
     note N5, class x session), take `latin_orders` of their groups in turn: each entry sits on each letter floor(n/k)
     or ceil(n/k) times over those n cards of k letters. A repeat takes its first hearing's letters moved one letter on
-    (every group on another letter). -> new items (order, ids and cards kept)."""
+    (every group on another letter). With `restart` (brdr-4: the letters balanced within session) the turn restarts at
+    each stratum, so each stratum's cards are balanced on their own. -> new items (order, ids and cards kept)."""
     import random
 
     from learn import ladder_ear as LE
@@ -753,7 +754,12 @@ def balance_letters_n(items, seed=B.PAGE_SEED, strata=None):
         if strata:
             mine.sort(key=lambda it: str(strata.get(it["tag"]) or ""))     # stable: seeded within a stratum
         orders = latin_orders([list(g) for g in shape])
+        pos = {}
         for i, it in enumerate(mine):
+            if restart and strata:
+                st = str(strata.get(it["tag"]) or "")
+                i = pos.get(st, 0)
+                pos[st] = i + 1
             it["letters"] = {LE.LETTERS[j]: list(g) for j, g in enumerate(orders[i % len(orders)])}
     by_card = {it["card"]: it for it in out}
     for it in out:
@@ -778,7 +784,7 @@ def letter_balance(items, names):
     return out
 
 
-def order_items_n(songs, names, groups, seed=B.PAGE_SEED, sitting=0, strata=None):
+def order_items_n(songs, names, groups, seed=B.PAGE_SEED, sitting=0, strata=None, restart=False):
     """The n-entry page's items (pure apart from `random`): `order_items` with each song's letter groups (`groups`:
     {tag: [tuple of names]}, `clip_groups`), then `balance_letters_n`."""
     from learn import ladder_ear as LE
@@ -790,7 +796,7 @@ def order_items_n(songs, names, groups, seed=B.PAGE_SEED, sitting=0, strata=None
     out = [{"card": it["n"], "id": it["id"], "tag": it["key"], "kind": by[it["key"]]["kind"],
             "cls": by[it["key"]]["class"], "letters": {k: list(v) for k, v in sorted(it["letters"].items())},
             "repeat_of": num[it["repeat_of"]] if it["repeat_of"] else None} for it in got]
-    return balance_letters_n(out, seed, strata)
+    return balance_letters_n(out, seed, strata, restart)
 
 
 def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0, render_path=None):
@@ -806,12 +812,13 @@ def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0, r
 
 def key_problems_n(key, songs, groups, strata=None):
     """(Pure.) An n-entry key re-derived from its seed: [] when its letters and order are the seed's."""
-    again = order_items_n(songs, key["names"], groups, key["seed"], key["sitting"], strata)
+    again = order_items_n(songs, key["names"], groups, key["seed"], key["sitting"], strata,
+                          bool(key.get("strata_restart")))
     return [] if again == key["items"] else ["the key's letters or order are not its seed's"]
 
 
 def build_read_page_n(rid, names, deciding, songs, board, broot, roots=None, shared=None, extra=None, words=(),
-                      strata=None):
+                      strata=None, restart=False):
     """An n-entry read page and its key (zero renders). names: the entries; deciding: (first, second); songs: [board
     song]; roots: {tag: the root holding the song's Song and clips} where not `broot`; shared: {tag: [names that hold one
     preset]} (identical presets play on one letter even where two renders differ by a sample); words: more words no page
@@ -839,7 +846,7 @@ def build_read_page_n(rid, names, deciding, songs, board, broot, roots=None, sha
         groups[t] = clip_groups(names, lambda a, b, t=t, tied=tied: bool(np.array_equal(clips[t][a], clips[t][b]))
                                 or any(a in g and b in g for g in tied))
     sitting = sitting_of(rid)
-    items = order_items_n(songs, names, groups, B.PAGE_SEED, sitting, strata)
+    items = order_items_n(songs, names, groups, B.PAGE_SEED, sitting, strata, restart)
     audio, levels = {}, {}
     for it in items:
         card = {"ref": refs[it["tag"]], **{L: clips[it["tag"]][grp[0]] for L, grp in it["letters"].items()}}
@@ -856,6 +863,8 @@ def build_read_page_n(rid, names, deciding, songs, board, broot, roots=None, sha
     key = key_doc_n(rid, names, deciding, items, got["build"], B.PAGE_SEED, sitting)
     key.update({"levels": levels, "alone": False, "groups": {t: [list(g) for g in v] for t, v in sorted(groups.items())},
                 "clip_sha256": csha, "strata": strata, "balance": letter_balance(items, names)})
+    if restart:
+        key["strata_restart"] = True                 # brdr-4: the turn restarts at each stratum (key_problems_n)
     key.update(extra or {})
     kp.parent.mkdir(parents=True, exist_ok=True)
     kp.write_text(json.dumps(key, indent=1) + "\n")

@@ -51,7 +51,7 @@ MODES = ("stored", "section", "new-session")
 SCOPE_ANSWERS = (("keep", "Keep"), ("heard", "Drop: a guitar or voice is heard"), ("broken", "Drop: broken"))
 SESSION_RULE = {
     "k3": "the session's band is in no K3 fold (D0's k3.json; board_rebuild3's band match): fold 2 is leak-free",
-    "bands": f"not S5's or S7's band ({', '.join(S5_S7_BANDS)})",
+    "bands": "not S5's or S7's band (S5_S7_BANDS)",
     "sealed": "not on a sealed list (V-real, the reserve, NS, R1, ladder-ear sitting 2, the route-3 fresh draw)",
     "metal": "not catalogue metal", "out": "not Silent Waves or Drowning",
     "timeline": "its tracks share one timeline: one sample rate and one length",

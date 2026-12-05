@@ -43,32 +43,42 @@ save_once, read_json = R.save_once, R.read_json
 
 # --- paths -----------------------------------------------------------------------------------------------------------------
 
-def draw_path(data=None):
-    return R3.root3(data) / "draw.json"
+# Every path takes the page (`pg`: page 3's `PAGE3` by default; brdr-4's `Page4` passes its own root and keys).
+
+def _page(pg):
+    return pg or PAGE3
 
 
-def model_dir(t, data=None):
-    return R3.root3(data) / "screen" / t / "model"
+def draw_path(data=None, pg=None):
+    return _page(pg).screen_root(data) / "draw.json"
 
 
-def models_path(data=None):
-    return R3.work_root(data) / "models.json"
+def model_dir(t, data=None, pg=None):
+    return _page(pg).screen_root(data) / "screen" / t / "model"
 
 
-def preview_dir(t, data=None):
-    return R3.work_root(data) / "preview" / t
+def models_path(data=None, pg=None):
+    return _page(pg).work_root(data) / "models.json"
 
 
-def preview_file(t, fold, data=None):
-    return preview_dir(t, data) / f"rebuilt-f{fold}.npy"
+def preview_dir(t, data=None, pg=None):
+    return _page(pg).work_root(data) / "preview" / t
 
 
-def preview_record_path(data=None):
-    return R3.work_root(data) / "preview-record.json"
+def preview_file(t, fold, data=None, pg=None):
+    return preview_dir(t, data, pg) / f"rebuilt-f{fold}.npy"
 
 
-def preview_path(data=None):
-    return R3.work_root(data) / "preview.json"
+def preview_record_path(data=None, pg=None):
+    return _page(pg).work_root(data) / "preview-record.json"
+
+
+def preview_path(data=None, pg=None):
+    return _page(pg).work_root(data) / "preview.json"
+
+
+def _pg(ctx):
+    return getattr(ctx, "pg", None) or PAGE3
 
 
 def k3_path(data=None):
@@ -208,11 +218,11 @@ def do_draw(ctx):
 
 
 def draw_doc(ctx):
-    """draw.json under its seal (phase_board_rebuild_page3_draw, field draw_sha256)."""
-    p = draw_path(ctx.data)
-    why = B.seal_refusal(ctx.ledger(), R3.KEY3_DRAW, B.file_sha(p) if p.exists() else None, "draw_sha256")
+    """draw.json under its seal (the page's draw key, page 3's phase_board_rebuild_page3_draw; field draw_sha256)."""
+    p = draw_path(ctx.data, _pg(ctx))
+    why = B.seal_refusal(ctx.ledger(), _pg(ctx).KEY_DRAW, B.file_sha(p) if p.exists() else None, "draw_sha256")
     if why:
-        raise SystemExit(f"page 3's draw: {why}")
+        raise SystemExit(f"{_pg(ctx).READ}'s draw: {why}")
     return json.loads(p.read_text())
 
 
@@ -262,7 +272,7 @@ def do_separate(ctx):
         t = s["tag"]
         if BB.song_files_refusal(t, ctx.sroot):
             raise SystemExit(f"{t}: not built")
-        md = model_dir(t, ctx.data)
+        md = model_dir(t, ctx.data, _pg(ctx))
         if (md / "window.json").exists():
             continue
         md.mkdir(parents=True, exist_ok=True)
@@ -283,7 +293,7 @@ def do_model(ctx):
     ctx.code_check()                               # the amendment: the presets made at the commit models.json records
     done = 0
     for s in sorted(draw["songs"], key=lambda x: x["tag"]):
-        md = model_dir(s["tag"], ctx.data)
+        md = model_dir(s["tag"], ctx.data, _pg(ctx))
         if not (md / "window.json").exists():
             raise SystemExit(f"{s['tag']}: not separated")
         if (md / "preset.json").exists():
@@ -301,7 +311,7 @@ def do_model(ctx):
 def do_models(ctx):
     """models.json (zero renders), once: each song's brd-model preset, window, answers and renders sha256, the code
     commit, and product_path.py and model_preset.py unchanged since d0f6f87b. -> (doc, sha256)."""
-    out = models_path(ctx.data)
+    out = models_path(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: written once")
     draw = draw_doc(ctx)
@@ -313,7 +323,7 @@ def do_models(ctx):
             raise SystemExit(f"{R2.PRODUCT_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
     songs = {}
     for s in sorted(draw["songs"], key=lambda x: x["tag"]):
-        md = model_dir(s["tag"], ctx.data)
+        md = model_dir(s["tag"], ctx.data, _pg(ctx))
         files = {n: md / n for n in ("preset.json", "window.npz", "answers.json", "renders.json")}
         miss = [n for n, f in files.items() if not f.exists()]
         if miss:
@@ -321,19 +331,19 @@ def do_models(ctx):
         pre = json.loads(files["preset.json"].read_text())
         songs[s["tag"]] = {**{n.replace(".", "_") + "_sha256": B.file_sha(f) for n, f in files.items()},
                            "amp": pre["amp"], "select": pre["select"]}
-    doc = {"schema": R3.SCHEMAS3["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
-           "product_unchanged_since": R2.PRODUCT_COMMIT, "draw_sha256": B.file_sha(draw_path(ctx.data)),
+    doc = {"schema": _pg(ctx).SCHEMAS["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
+           "product_unchanged_since": R2.PRODUCT_COMMIT, "draw_sha256": B.file_sha(draw_path(ctx.data, _pg(ctx))),
            "songs": songs, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)
 
 
 def models_doc(ctx):
-    """models.json under its seal (phase_board_rebuild_page3_models, field sha256)."""
-    p = models_path(ctx.data)
-    why = B.seal_refusal(ctx.ledger(), R3.KEY3_MODELS, B.file_sha(p) if p.exists() else None)
+    """models.json under its seal (the page's models key, page 3's phase_board_rebuild_page3_models; field sha256)."""
+    p = models_path(ctx.data, _pg(ctx))
+    why = B.seal_refusal(ctx.ledger(), _pg(ctx).KEY_MODELS, B.file_sha(p) if p.exists() else None)
     if why:
-        raise SystemExit(f"page 3's model presets: {why}")
+        raise SystemExit(f"{_pg(ctx).READ}'s model presets: {why}")
     return json.loads(p.read_text())
 
 
@@ -346,7 +356,7 @@ def do_preview(ctx):
 
     from learn import scratch_search as SS
 
-    out = preview_record_path(ctx.data)
+    out = preview_record_path(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: written once")
     draw = draw_doc(ctx)
@@ -363,7 +373,7 @@ def do_preview(ctx):
             raise SystemExit(f"{t}: the window is not the one models.json names")
         folds = {}
         for f in (0, 2):
-            p = preview_file(t, f, ctx.data)
+            p = preview_file(t, f, ctx.data, _pg(ctx))
             if p.exists():
                 raise SystemExit(f"{p} exists: written once")
             x = np.asarray(ctx.recipe(f, stem), np.float64)
@@ -374,8 +384,8 @@ def do_preview(ctx):
             folds[str(f)] = {"sha256": B.file_sha(p)}
         songs[t] = {"stem_npz_sha256": wsha, "stem_sha256": SS.npy_sha(stem), "folds": folds}
         ctx.log(f"{t}: folds 0 and 2 rebuilt")
-    doc = {"schema": R3.SCHEMAS3["preview_record"], "commit": ctx.commit(), "models_sha256": B.file_sha(
-        models_path(ctx.data)), "nets": {str(k): v for k, v in RB.NETS.items()}, "average_sha256": RB.AVERAGE_SHA,
+    doc = {"schema": _pg(ctx).SCHEMAS["preview_record"], "commit": ctx.commit(), "models_sha256": B.file_sha(
+        models_path(ctx.data, _pg(ctx))), "nets": {str(k): v for k, v in RB.NETS.items()}, "average_sha256": RB.AVERAGE_SHA,
         "versions": getattr(ctx._recipe, "versions", None), "songs": songs, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)
@@ -392,12 +402,12 @@ def do_preview_gate(ctx):
     """preview.json (zero renders), once: per song D0's leak rule extended (`board_rebuild3.leak_row`), the fold rule
     with amendment 1 on the preview's rebuilds, and the board's carrier rule on the chosen fold: the gate the run must
     reproduce. -> (doc, sha256)."""
-    out = preview_path(ctx.data)
+    out = preview_path(ctx.data, _pg(ctx))
     if out.exists():
         raise SystemExit(f"{out} exists: written once")
     draw = draw_doc(ctx)
     k3 = k3_doc(ctx)
-    rec = read_json(preview_record_path(ctx.data))
+    rec = read_json(preview_record_path(ctx.data, _pg(ctx)))
     if rec is None:
         raise SystemExit("no preview-record.json (`preview` first)")
     leak, songs = {}, {}
@@ -418,8 +428,9 @@ def do_preview_gate(ctx):
         c = checks[row["fold"]]
         songs[t] = {**row, "check": c, "checks": {str(k): v for k, v in checks.items()},
                     "preview": list(R3.preview_tuple(c))}
-    doc = {"schema": R3.SCHEMAS3["preview"], "k3_sha256": R3.K3_SHA,
-           "preview_record_sha256": B.file_sha(preview_record_path(ctx.data)), "models_sha256": rec["models_sha256"],
+    doc = {"schema": _pg(ctx).SCHEMAS["preview"], "k3_sha256": R3.K3_SHA,
+           "preview_record_sha256": B.file_sha(preview_record_path(ctx.data, _pg(ctx))),
+           "models_sha256": rec["models_sha256"],
            "leak": leak, "songs": songs, "counts": RB.fold_counts({"songs": songs}),
            "fallbacks": sorted(t for t, r in songs.items() if not r["preview"][3]),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -431,7 +442,7 @@ def preview_rebuild(ctx, rec, t, fold):
     """A preview rebuild (numpy), refused unless it is the file preview-record.json names."""
     import numpy as np
 
-    p = preview_file(t, fold, ctx.data)
+    p = preview_file(t, fold, ctx.data, _pg(ctx))
     want = (((rec.get("songs") or {}).get(t) or {}).get("folds") or {}).get(str(fold), {}).get("sha256")
     if not p.exists() or B.file_sha(p) != want:
         raise SystemExit(f"{t}: the preview's fold-{fold} rebuild is missing or not the one its record names")
@@ -439,11 +450,11 @@ def preview_rebuild(ctx, rec, t, fold):
 
 
 def preview_doc(ctx):
-    """preview.json under its seal (phase_board_rebuild_page3_preview, field sha256)."""
-    p = preview_path(ctx.data)
-    why = B.seal_refusal(ctx.ledger(), R3.KEY3_PREVIEW, B.file_sha(p) if p.exists() else None)
+    """preview.json under its seal (the page's preview key, page 3's phase_board_rebuild_page3_preview; sha256)."""
+    p = preview_path(ctx.data, _pg(ctx))
+    why = B.seal_refusal(ctx.ledger(), _pg(ctx).KEY_PREVIEW, B.file_sha(p) if p.exists() else None)
     if why:
-        raise SystemExit(f"page 3's preview: {why}")
+        raise SystemExit(f"{_pg(ctx).READ}'s preview: {why}")
     return json.loads(p.read_text())
 
 
@@ -455,6 +466,7 @@ class Page3(P2.Page2):
     within class x session, the pooled clean row across the four pages, and no count stop."""
     READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = R3.READ3, R3.KEY3, R3.KEY3_PLAN, R3.KEY3_STOP, R3.KEY3_ENTRY
     KEY_READ, KEY_READ_OUT, KEY_DRAW = R3.KEY3_READ, R3.KEY3_READ_OUT, R3.KEY3_DRAW
+    KEY_MODELS, KEY_PREVIEW = R3.KEY3_MODELS, R3.KEY3_PREVIEW
     SCHEMAS, SPARES, HOLD_RULE, STOP_REASONS = R3.SCHEMAS3, 0, R3.HOLD_RULE3, R3.STOP_REASONS3
     BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = True, True, True
     ABOUT_REBUILD = R.ABOUT + "; page 3 (brdr-3): fresh clean songs, under their own root"
@@ -508,8 +520,8 @@ class Page3(P2.Page2):
         return preview_doc(ctx)["leak"]
 
     def d0_record(self, ctx):
-        rec = read_json(preview_record_path(ctx.data))
-        if rec is None or B.file_sha(preview_record_path(ctx.data)) != preview_doc(ctx)["preview_record_sha256"]:
+        rec = read_json(preview_record_path(ctx.data, self))
+        if rec is None or B.file_sha(preview_record_path(ctx.data, self)) != preview_doc(ctx)["preview_record_sha256"]:
             raise SystemExit("preview-record.json is missing or not the one the sealed preview names")
         return rec["songs"]
 
@@ -517,8 +529,8 @@ class Page3(P2.Page2):
         return preview_rebuild(ctx, {"songs": record}, t, fold)
 
     def fold_sources(self, ctx):
-        return {"k3_sha256": R3.K3_SHA, "preview_sha256": B.file_sha(preview_path(ctx.data)),
-                "preview_record_sha256": B.file_sha(preview_record_path(ctx.data))}
+        return {"k3_sha256": R3.K3_SHA, "preview_sha256": B.file_sha(preview_path(ctx.data, self)),
+                "preview_record_sha256": B.file_sha(preview_record_path(ctx.data, self))}
 
     def check_sources(self, ctx):
         k3_doc(ctx)
@@ -526,9 +538,9 @@ class Page3(P2.Page2):
         models_doc(ctx)
 
     def plan_inputs(self, ctx):
-        return {"k3": R3.K3_SHA, "preview": B.file_sha(preview_path(ctx.data)),
-                "preview_record": B.file_sha(preview_record_path(ctx.data)),
-                "models": B.file_sha(models_path(ctx.data))}
+        return {"k3": R3.K3_SHA, "preview": B.file_sha(preview_path(ctx.data, self)),
+                "preview_record": B.file_sha(preview_record_path(ctx.data, self)),
+                "models": B.file_sha(models_path(ctx.data, self))}
 
     def pooled_cards(self, ctx):
         return pooled_clean_cards(ctx)

@@ -22126,6 +22126,143 @@
     "carriers_sha256": "d8c5616a4f03185e067d90a353bce59850503fe9e81dc49d1fe1eea72455654f",
     "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
     "sealed": "2026-12-06; zero renders; 19 CPU rebuilds (folds by their pins), every carrier passes the board rule"
+   },
+   "phase_board_rebuild_page4_code": {
+    "declared": "2026-12-06 (A2: code and tests only; nothing drawn, built, separated, searched, rendered or heard); zero renders",
+    "after": "phase_board_rebuild_page4",
+    "keys": {
+     "this": "phase_board_rebuild_page4_code",
+     "declared_for_later": [
+      "phase_board_rebuild_page4_sessions",
+      "phase_board_rebuild_page4_draw",
+      "phase_board_rebuild_page4_go",
+      "phase_board_rebuild_page4_models",
+      "phase_board_rebuild_page4_preview",
+      "phase_board_rebuild_page4_plan",
+      "phase_board_rebuild_page4_stop",
+      "phase_board_rebuild_page4_entry",
+      "phase_board_read_brdr-4",
+      "phase_board_read_brdr-4_outcome"
+     ],
+     "read_from": "origin/board",
+     "new_in_a2": [
+      "phase_board_rebuild_page4_code",
+      "phase_board_rebuild_page4_go",
+      "phase_board_rebuild_page4_stop"
+     ]
+    },
+    "names": {
+     "read": "brdr-4",
+     "entries": [
+      "brd-rebuild",
+      "brd-model"
+     ],
+     "recipe": "cprime-xlance",
+     "root": "<data>/board-clean4",
+     "folder": "<data>/board-clean4/rebuild",
+     "page_root": "<board root>/reads/brdr-4",
+     "code": [
+      "learn/board_backing.py",
+      "learn/board_rebuild4.py",
+      "learn/board_rebuild4_run.py",
+      "learn/board_rebuild3_run.py (page 3's steps, through the page adapter)",
+      "learn/board_rebuild2_run.py (the shared steps)"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-rebuild, read brdr-4 (it confirms an existing entry: a drift signal, named)",
+     "product_change": "on a pass, clean songs route to rebuild-then-search (fold 2); the scope is the user's call",
+     "cheapest": "24 clean songs on backing sessions the product's net never saw; about 6.7k renders, 24 separations, one sitting of 26 cards; the code and the builds go ahead, the separations, searches and sitting wait for the orchestrator's written answer with C1's count in hand (amendment 8, phase_board_rebuild_page4_go)",
+     "next": "BRDR_TABLE (by its pair) with brdr-4's own next text (NEXT4) and amendment 10's session split",
+     "end_to_end": "by ear, in the song, against brd-model; the score beside"
+    },
+    "seed": {
+     "draw": 20262110
+    },
+    "songs": {
+     "sessions": 4,
+     "per_session": 6,
+     "songs": 24,
+     "earlier_pages": [
+      "board",
+      "screen",
+      "brdr-3"
+     ],
+     "runs_on_what_passes": "if fewer sessions pass, the page runs on those and says so"
+    },
+    "draw": {
+     "dis": "every clean DI file an earlier page drew (the board's, the screen's, brdr-3's), at the unit it was drawn at, eligible by the board's pool (board.draw_pool) and fold-2 clean on the DI (board_rebuild3.leak_row); one song a DI file",
+     "sessions": "4 sessions of 6 songs (the sealed sessions.json: the rule and the scope page's Keep); inside each session the DI files balanced over their former lender session: a round over the former sessions in a seeded order, each session's round starting at the next former session",
+     "labels": "a stored clean label of another DI file and player (board.label_fits), kept by the board's truth-label exclusions (board_screen.truth_labels), never a label the DI file had on an earlier page, no label twice; amps 2/2/2 a session; retried while a song has no label",
+     "backing": "a stored session's slot: a section no page has used, through a donor unit's stored build (its lend has no drawn vocals and is not metal; one section a song); a new session's slot: one of its six windows",
+     "fold": "fold 2 for every song: board_rebuild3.leak_row on the drawn song must list fold 2 (a fault otherwise)",
+     "overlap": "the true presets an earlier page also used are counted (true_preset_overlap), not excluded"
+    },
+    "sessions": {
+     "k3": "the session's band is in no K3 fold (D0's k3.json; board_rebuild3's band match): fold 2 is leak-free",
+     "bands": "not S5's or S7's band (S5_S7_BANDS)",
+     "sealed": "not on a sealed list (V-real, the reserve, NS, R1, ladder-ear sitting 2, the route-3 fresh draw)",
+     "metal": "not catalogue metal",
+     "out": "not Silent Waves or Drowning",
+     "timeline": "its tracks share one timeline: one sample rate and one length",
+     "windows": "6 windows of 10 s, starts at least 20 s apart, the backing active on both halves (each half's 100-ms frames within 25 dB of the window's loudest at least 0.8 of the time, the loudest over -60 dBFS: board_realamp.di_active's rule on the backing)",
+     "backing": "the session's tracks less every vocal, guitar, click or talkback track by name (data_cleaning.track_class, pretrain_set.is_vocal_name, verify_tracks.NON_MUSICAL); the scope card is the ear's check (Keep; Drop: a guitar or voice is heard; Drop: broken)"
+    },
+    "mix": {
+     "stored": "a donor unit's stored ladder build (board_build.ladder_parts, its ladder check) on a section of the main crunch lender session no page has used",
+     "new_session": "board_backing.new_session_parts: the backing tracks at the window, the gains at exposure -3 by preset_ladder.ladder_gains with the DI's former unit's lender draw, its layout and mastering (the review's non-binding note, taken); the mix code rebuilds stored builds sha256 for sha256 (board_backing.recipe_check, `backing-check`)",
+     "song": "board_backing.build_song: the truth through the DI (2 renders), the song by the assembling path, place_mix replaying its mid exactly (the first check); guitar-to-rest recorded"
+    },
+    "entry": "brd-rebuild unchanged: X-LANCE stem, C′ fold 2 for every song, the aligned J0 search from brd-model's preset on brd-model's amp, 200/16/48; a song whose carrier fails falls back, plays on one letter and is counted",
+    "read": {
+     "page": "two letters, blind, the songs as first hearings and 2 repeats, the letters balanced within session (board_page.build_read_page_n's strata)",
+     "deciding_row": "all two-letter songs at 90% (delete-one-song), BRDR_TABLE",
+     "hold": "by the score, before the page, the BRDS rule unchanged: ln(J0 brd-rebuild / J0 brd-model) on half B over the page's songs; a hold (the 90% interval wholly above zero, the mean +0.10 or beyond) goes to the user, it is not a result",
+     "beside": [
+      "by session at 95%",
+      "clustered by session",
+      "by amp",
+      "by the DI's former session",
+      "beside, never deciding: brd-rebuild over brd-model on the clean songs of all five pages (brdr-1's deciding, brdr-2's, brdt-1's beside pair, brdr-3's and brdr-4's), one song one cluster, 95%; the earlier pages rendered on the original path (carried to Morgan Amps Suite X by phase_board_x_carry), brdr-4 on X: printed by path (amendment 1 d)",
+      "the score with its halves",
+      "fallbacks",
+      "the true-preset overlap",
+      "the move tally (amendment 11)",
+      "the power at the count read"
+     ],
+     "next": {
+      "BRDR-held": "the effect size by the score goes to the user; no page unless asked. The clean claim stays one session",
+      "BRDR-void": "finish the page",
+      "BRDR-above": "the clean win holds off S5 on the product's net on the sessions it is heard above on (amendment 10: each session's share and its row are printed, and the board line names any session not above); clean routing goes to the user as a scope call, with brda-1's clean row beside if read; then T5",
+      "BRDR-unknown": "share, interval, closeness gap, power at the upper end. Board line: clean heard above on one session, not known on others. No routing from built songs; brda-1's clean row is the next evidence",
+      "BRDR-below": "board line: clean not settled; brd-model is the product's answer. brda-1's clean row decides; if that is not above either, the DI branch is parked and option 2 is next"
+     }
+    },
+    "order": "amendment 8: the code and the builds go ahead; separate, model, search and the page refuse until origin/board holds phase_board_rebuild_page4_go (the orchestrator's written answer to the gate's question 3 with C1's count in hand)",
+    "render_path": "render_path on every render record, build, entry, plan, score and page key: 'original' or {bundle, version, server_sha256}; a record with none is 'original' (every sealed record before 2026-12-05; sealed files are never edited)",
+    "counts": {
+     "build": "24 x 2 = 48, and 24 x 4 = 96 for the truth controls",
+     "separations": 24,
+     "model_path": "about 24 x 6 = 144",
+     "search": "about 24 x 265 = about 6,400",
+     "board": "96 (both entries, 2 each)",
+     "total": "about 6,700 to 6,800"
+    },
+    "open": "BRDR_TABLE's BRDR-unknown cell names brd-model as the best after, so board.current_bests returns built clean to brd-model on a brdr-4 BRDR-unknown, while the plan's brdr-4 text keeps brd-rebuild's one-session claim; U0's tests pin brdr-4 to BRDR_TABLE by its pair. Not changed here: the orchestrator's call (a brdr-4 table keyed by read id would change U0's two pinned assertions)",
+    "schemas": {
+     "folds": "board-rebuild4-folds-1",
+     "rebuild": "board-rebuild4-di-1",
+     "carriers": "board-rebuild4-carriers-1",
+     "plan": "board-rebuild4-plan-1",
+     "run": "board-rebuild4-run-1",
+     "stop": "board-rebuild4-stop-1",
+     "hold": "board-rebuild4-hold-1",
+     "draw": "board-rebuild4-draw-1",
+     "models": "board-rebuild4-models-1",
+     "preview_record": "board-rebuild4-preview-record-1",
+     "preview": "board-rebuild4-preview-1",
+     "sessions": "board-rebuild4-sessions-1"
+    }
    }
   }
  ],

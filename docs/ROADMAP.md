@@ -61,6 +61,10 @@ lives in the linked documents. Last updated 2026-12-05.
   Amps Suite X path is checked or the user names the path. The census is sealed (18 clean / 3 crunch at the default
   tiers); brda-1's code (C2: intake, the Songs, the scope page, the entries, the cards and the read) is written and
   tested, nothing run (`phase_board_realamp_c2`).
+- **2026-12-06:** brd-split is not run (a crunch-route review found, by the score, neither half of it carries a gain
+  on crunch; the user does not want heuristic composites). brdr-4's code is written and tested (the backing builder,
+  the sessions and their scope page, the draw, the page); it waits for the orchestrator's go once brda-1's clean count
+  is in hand. Nothing run.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

@@ -891,6 +891,7 @@ def hold_beside(ctx, songs, roots, scores, draw, board):
         for t in tags:
             ses = (draw.get(t) or {}).get("lender", {}).get("session") or "spare"
             groups.setdefault(f"session {ses} | {cls[t]}", []).append(t)
+    groups.update(_pg(ctx).extra_groups(ctx, tags, draw))     # a page's own beside groups (brdr-4: amp, former session)
     out = {"groups": RB.hold_groups(scores[a], scores[b], groups), "group_tags": groups, "spares": None,
            "per_song": per, "real_line": RB.REAL_LINE}
     if _pg(ctx).TALLY:                                        # amendment 11: the move tally, zero renders, beside
@@ -1029,7 +1030,7 @@ def do_page(ctx):
         pair = _pg(ctx).PAIR
         return P.build_read_page_n(_pg(ctx).READ, pair, pair, songs, board, ctx.root, roots=roots,
                                    shared={t: [list(pair)] for t in fb}, extra=extra, words=leak_words2(draw),
-                                   strata=strata)
+                                   strata=strata, **({"restart": True} if _pg(ctx).LETTERS_PER_STRATUM else {}))
     P.build_read_page(None, _pg(ctx).READ, _pg(ctx).ENTRY, B.MODEL, songs, board, ctx.root, one_letter=fb, extra=extra,
                       roots=roots, words=leak_words2(draw))
     return json.loads(B.key_path(_pg(ctx).READ, ctx.root).read_text())
@@ -1174,6 +1175,7 @@ class Page2:
     # default). brd-split's page (`learn/board_split_run.py`) supplies its own, with its space (`search_kw`).
     ENTRY, PAIR, RECIPE, ENTRY_FIELD = RB.REBUILD, RB.REBUILD_PAIR, RB.RECIPE, "rebuild"
     TALLY = False                                  # amendment 11's move tally beside (the pages after 2026-12-05)
+    LETTERS_PER_STRATUM = False                    # brdr-4: the letters balanced within each session on its own
 
     def search_kw(self, ctx):
         """`board_search_run.stage`'s extra arguments: none (C1a's space, the pinned step 1, step 2 and the final)."""
@@ -1182,6 +1184,10 @@ class Page2:
     def answer_problems(self, ctx, rec, amp):
         """Why a searched answer may not stand (a held key moved): none for brd-rebuild (nothing is held)."""
         return []
+
+    def extra_groups(self, ctx, tags, draw):
+        """The page's own beside groups by the score and by ear ({name: tags}): none on pages 2 and 3."""
+        return {}
 
     def preview(self, ctx):
         return R2.PREVIEW2
