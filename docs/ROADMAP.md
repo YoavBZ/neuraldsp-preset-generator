@@ -56,8 +56,7 @@ lives in the linked documents. Last updated 2026-12-05.
   ships; the listening page pre-rolls 1.5 s on both X packs; Tone King X's starting presets are unconfirmed on X
   ([plan and results](masx-only-plan.md)). Phase 3: the three presets load in X (legacy cab stereo kept on); X refuses some preset names, so the writers now keep to its rule. Next: Stop 2; the model path's
   row. The ML session's X recipe check is on main (2026-12-05): `check_recipe` accepts a renderer on learn's `x`
-  edition against X's sealed recipe; learn's default edition is still "original" (which on main loads MASX and
-  refuses), so the model path renders with `NDSP_MORGAN_EDITION=x` until that default moves.
+  edition against X's sealed recipe, and X is learn's default edition, so the model path's renders pass it.
 - **`generate`'s model path (2026-11-13, behind a flag; Morgan only, on X since 0.7.131; its renders pass the X recipe
   check on learn's `x` edition):** on request, the adopted model sets the
   input gain, amp, mics, EQ, pedals, gate and output from the song file, with research's effects on top

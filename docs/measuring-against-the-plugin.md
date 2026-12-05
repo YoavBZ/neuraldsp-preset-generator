@@ -552,9 +552,9 @@ loop, so neither ever turns it. Evidence:
 only (its MAIN-LOOP-PRIME block): one block of silence, then the main run loop
 for 50 ms, before the first command. The original plugins skip the block, so
 their renders are unchanged (checked bit-identical on Morgan through the
-board's render path). `learn/knob_ceiling.Renderer` renders through X when
-`NDSP_MORGAN_EDITION=x` (or `Renderer("x")`) and stops if X's first render is
-exact silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries
+board's render path). `learn/knob_ceiling.Renderer` renders through X by
+default since 2026-12-05 (`NDSP_MORGAN_EDITION=original` names the original's
+recipe and layout) and stops if X's first render is exact silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries
 the same block byte for byte, so the product's `AudioUnitRenderer` renders X too
 (docs/masx-only-plan.md).
 
