@@ -22335,6 +22335,41 @@
      "tests/test_board.py: table_of_read(brdr-4) is BRDR4_TABLE"
     ],
     "unchanged": "BRDR_TABLE and every earlier read's coding (brdr-1, brdr-2, brdr-3 by their pair)"
+   },
+   "phase_board_realamp_entry": {
+    "entries": {
+     "brd-model": {
+      "presets_sha256": "65cc0356b16bdef71d4fb58ec5d45f8092f5ea82ed9f098da4337546273819b0",
+      "sha256": "986ef591d52465762a2a13a91fb4391e0bd295048f30625973bc83f64cfb8033"
+     },
+     "brd-rebuild": {
+      "presets_sha256": "ae525850ed5b02e4528012eea83be1e349578bf2c90d3ea3347c0b5b6fd67da5",
+      "sha256": "66e488a121591b1f70482c138a9c7503186812068d067ddbb3c26497d1825952"
+     }
+    },
+    "plan_sha256": "ab82fe0c3dc67a08deee7abf294e17ec70ad50ae4c747edabfdbb20dee7a9128",
+    "answers_sha256": "40cc157f23f613bd88fcbb17b5eb021a1b50391c6a918379190c9456eac68f5e",
+    "searched": 19,
+    "fallbacks": 0,
+    "renders": 5003,
+    "tally": {
+     "clean": {
+      "songs": 19,
+      "eq_at_limit": 17,
+      "compressor_on": 12,
+      "input_8db": 8,
+      "any": 19
+     },
+     "crunch": {
+      "songs": 0,
+      "eq_at_limit": 0,
+      "compressor_on": 0,
+      "input_8db": 0,
+      "any": 0
+     }
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "sealed": "2026-12-06; 5,003 search renders on X (the first two alone, then 3 shards); no refusal, no stop; before any card render"
    }
   }
  ],
