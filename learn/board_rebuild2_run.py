@@ -1036,6 +1036,9 @@ def do_read(ctx, answers_file, sim_draws=B.POWER_DRAWS):
         raise SystemExit(why)
     B.require_seal(_pg(ctx).KEY_READ, kp)
     key = json.loads(kp.read_text())
+    why = B.read_path_refusal(key, [broot, ctx.sroot])
+    if why:
+        raise SystemExit(f"{rid}: {why}: stop (amendment 1)")
     raw = pathlib.Path(answers_file).read_text()
     ex = EE.stored_answers(raw)
     if ex.get("build") != key["build"]:

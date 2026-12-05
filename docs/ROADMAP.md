@@ -52,6 +52,15 @@ lives in the linked documents. Last updated 2026-12-05.
   (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
   recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
   board preset uses them.
+- **Next tracks, declared 2026-12-05** ([plan section](board-plan.md#next-tracks-2026-12-05)): brdr-4 (brd-rebuild,
+  clean, other backings, fold 2), **brd-split** (a new crunch entry: brd-rebuild's search on brd-model's linear block;
+  read brdp-1), **brda-1** (real-amp songs with a true DI: each preset through the true DI in the real backing,
+  against the real amp track; the first real read with no circle), and brdq-1 (a DI-free measure, only on the user's
+  yes). The current best is now per class: brd-rebuild for clean built songs, brd-model for crunch and real songs.
+  First the census of usable real-amp songs (zero renders), then T-B's code, then T-A. No render until the Morgan
+  Amps Suite X path is checked or the user names the path. The census is sealed (18 clean / 3 crunch at the default
+  tiers); brda-1's code (C2: intake, the Songs, the scope page, the entries, the cards and the read) is written and
+  tested, nothing run (`phase_board_realamp_c2`).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

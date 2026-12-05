@@ -1772,8 +1772,95 @@ BRDT_TABLE = (
               "Section 7 by the beside row brd-rebuild-2 over brd-rebuild: heard above, item 3; otherwise item 1"),
      "best": MODEL},
 )
+# The next tracks (2026-12-05; the next-tracks plan and its review's binding amendments 1 to 12; U0). T-A, brdr-4:
+# brd-rebuild over brd-model on backings fold 2 never saw (BRDR_TABLE by its pair). T-B, brd-split: a new entry, read
+# brdp-1 (BRDP_TABLE). T-C, brda-1: real-amp songs with a true DI, two pairs on one page, one per class row (BRDA_TABLE,
+# keyed by its read id, amendment 7: a brda-1 code never resolves through BRDR_TABLE). T-D's BRDQ table lives in
+# `learn/board_scorecheck.py` (unit D1), declared here by name only: T-D starts only on the user's yes (amendment 3).
+# The current best is per kind and class (`current_bests`, amendment 7). The ledger declarations:
+# `next_tracks_declarations`.
+SPLIT = "brd-split"                    # T-B: brd-rebuild's search on brd-model's linear block only (V1; V1' the mirror)
+SPLIT_PAIR = (SPLIT, MODEL)            # first over second: brd-split over brd-model
+SPLIT_BESTS = (SPLIT, MODEL)           # every BRDP cell's "current best after" is one of these
+READ_REBUILD4 = "brdr-4"               # T-A: brd-rebuild over brd-model, clean, other backings, fold 2
+READ_SPLIT = "brdp-1"                  # T-B: brd-split over brd-model, crunch built songs
+READ_REALAMP = "brda-1"                # T-C: real-amp songs, the preset through the true DI in the real backing
+READ_SCORECHECK = "brdq-1"             # T-D: declared by name only; its table and code are unit D1's
+REALAMP_ROWS = {"clean": REBUILD_PAIR, "crunch": SPLIT_PAIR}   # brda-1: each class row's pair, first over second
+ROW_FIRST, ROW_SECOND = "the row's first entry", "the row's second entry"   # a BRDA cell's best, resolved per row
+BRDP_TABLE = (
+    {"code": "BRDP-held", "match": {"held": True},
+     "when": "the score holds the page (brd-split decided worse on the held half B: the 90% interval of ln(J0 "
+             "brd-split / J0 brd-model) wholly above zero and the mean at +0.10 or beyond) and the user has not asked "
+             "to hear it",
+     "then": "the effect size by the score goes to the user; no page unless asked. Not an ear result", "best": MODEL},
+    {"code": "BRDP-void", "match": {"held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": MODEL},
+    {"code": "BRDP-above", "match": {"held": False, "read": True, "reading": HEARD_ABOVE},
+     "when": "brd-split heard above brd-model (the all row)",
+     "then": ("brd-split becomes the current best for crunch built songs, on one backing session (declared); "
+              "brda-1's crunch row plays brd-split; crunch routing waits for that row; then T5 (brd-fx)"),
+     "best": SPLIT},
+    {"code": "BRDP-unknown", "match": {"held": False, "read": True, "reading": NOT_KNOWN},
+     "when": "brd-split over brd-model not known by ear (the all row)",
+     "then": ("report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the "
+              "score beside. If the share is over 0.5, brda-1's crunch row still plays brd-split; otherwise crunch "
+              "stays brd-model and option 2 is next for crunch. Never 'failed'"), "best": MODEL},
+    {"code": "BRDP-below", "match": {"held": False, "read": True, "reading": HEARD_BELOW},
+     "when": "brd-split heard below brd-model (the all row)",
+     "then": "dropped with its effect size; crunch stays brd-model; brda-1's crunch songs are not searched",
+     "best": MODEL},
+)
+# One BRDA cell a class row (amendment 2: no song bar; amendment 12: the "underpowered at n" note). No hold: nothing on
+# a brda-1 card came from the search, so the score cannot hold it.
+BRDA_TABLE = (
+    {"code": "BRDA-none", "match": {"run": False},
+     "when": "the row has no song: its class count is zero, or (crunch) brdp-1 did not call it (it runs only on "
+             "BRDP-above, or BRDP-unknown with the share over 0.5)",
+     "then": "no read for this class; the count and the reason are printed", "best": ROW_SECOND},
+    {"code": "BRDA-void", "match": {"run": True, "read": False},
+     "when": "the page has under 85% of its first hearings answered",
+     "then": "the page is not read; finish it", "best": ROW_SECOND},
+    {"code": "BRDA-above", "match": {"run": True, "read": True, "reading": HEARD_ABOVE},
+     "when": "the row's first entry heard above brd-model on this class's real-amp songs (its 90% row)",
+     "then": ("that entry becomes the current best for its class on real-amp songs; routing for the class goes to the "
+              "user (clean: with brdr-4's cell, by CLEAN_ROUTING); 'underpowered at n' is printed where the power at "
+              "a share of 0.75 is under 0.5"), "best": ROW_FIRST},
+    {"code": "BRDA-unknown", "match": {"run": True, "read": True, "reading": NOT_KNOWN},
+     "when": "the row's first entry over brd-model not known by ear on this class's real-amp songs",
+     "then": ("report the share, its 90% interval, the closeness gap and the power at the interval's upper end and at "
+              "the count; no routing from this row; more songs (downloads) or T-D: the user's call. Never 'failed'"),
+     "best": ROW_SECOND},
+    {"code": "BRDA-below", "match": {"run": True, "read": True, "reading": HEARD_BELOW},
+     "when": "the row's first entry heard below brd-model on this class's real-amp songs",
+     "then": "no routing for the class; for clean, the DI branch is parked for the product and option 2 is next",
+     "best": ROW_SECOND},
+)
+# Clean routing, brdr-4's cell and brda-1's clean cell together (the plan's table): a recommendation to the user, never
+# coded into the product here.
+CLEAN_ROUTING = (
+    ({"brdr-4": "above", "brda-1 clean": "above"}, "recommend routing clean songs"),
+    ({"brdr-4": "above", "brda-1 clean": "unknown"}, "a scope call with both effect sizes and the plugin A/B"),
+    ({"brdr-4": "above", "brda-1 clean": "below"}, "no routing: a home-ground win"),
+    ({"brdr-4": "unknown or below", "brda-1 clean": "above"}, "audit first; more real songs before routing"),
+    ({"brdr-4": "unknown or below", "brda-1 clean": "unknown or below"}, "no routing; park the DI branch; option 2"),
+)
+UNDERPOWERED_SHARE, UNDERPOWERED_POWER, CENSUS_TIE = 0.75, 0.5, 0.1   # amendment 12's note; amendment 2's tie rate
+CENSUS_SHARES = (0.70, 0.75, 0.80)                                       # amendment 2's power table at the count
 READ_TABLES = {DAY1_PAIR: BRD_TABLE, MODEL_PAIR: BRDM_TABLE,   # a read of this pair takes its cell's current best
-               SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE, REBUILD2_PAIR: BRDT_TABLE}
+               SEARCH_PAIR: BRDS_TABLE, REBUILD_PAIR: BRDR_TABLE, REBUILD2_PAIR: BRDT_TABLE,
+               SPLIT_PAIR: BRDP_TABLE,
+               READ_REALAMP: BRDA_TABLE}                       # keyed by read id: two pairs on one page (amendment 7)
+READ_ID_TABLES = tuple(k for k in READ_TABLES if isinstance(k, str))
+# The board's current best, per kind and class (amendment 7; CLAUDE.local.md's board shows them apart). A read moves
+# the slots its page covered: declared here by read id (the reads so far, and the new tracks'), else the read row's
+# "slots", else every slot (the rule before 2026-12-05).
+SLOTS = (("built", "clean"), ("built", "crunch"), ("real", "clean"), ("real", "crunch"))
+READ_SLOTS = {DAY1: SLOTS, READ_MODEL: SLOTS,
+              "brds-1": SLOTS[:2], "brdr-1": SLOTS[:2], "brdr-2": SLOTS[:2], "brdt-1": SLOTS[:2],   # built pages
+              "brdr-3": (("built", "clean"),), READ_REBUILD4: (("built", "clean"),),
+              READ_SPLIT: (("built", "crunch"),)}                   # brda-1: per class row, ("real", class)
 # What T3 does after day one's read, by day one's cell (plan section 5)
 T3_BY_DAY1 = {
     "BRD-heard": "the version-2 seal, the real renders, page model-1 and its read go ahead",
@@ -1803,10 +1890,371 @@ def table_code(state, table):
     return got[0]
 
 
-def coded_cell(first, second, code):
-    """(Pure.) The cell a read's code names in its pair's table (`READ_TABLES`), or None."""
-    t = READ_TABLES.get((first, second))
+def coded_cell(first, second, code, rid=None):
+    """(Pure.) The cell a read's code names in its table (`READ_TABLES`), or None. A read keyed by its id (brda-1) is
+    looked up in its own table only, never by pair; without `rid` only pair tables are searched."""
+    t = READ_TABLES.get(rid) if rid in READ_ID_TABLES else READ_TABLES.get((first, second))
     return next((c for c in t if c["code"] == code), None) if t and code else None
+
+
+def table_of_read(rid, first=None, second=None):
+    """(Pure.) The outcome table a read is coded by: its own (keyed by read id: brda-1's BRDA_TABLE), day one's
+    BRD_TABLE, its pair's, else None (an uncoded read: its rows only)."""
+    if rid in READ_ID_TABLES:
+        return READ_TABLES[rid]
+    return BRD_TABLE if rid == DAY1 else READ_TABLES.get((first, second))
+
+
+def brdp_states():
+    """Every reachable state of BRDP_TABLE: the hold; the page's read states with no real card (brdp-1 holds built
+    crunch songs only)."""
+    return [{"held": True}] + [{"held": False, "read": r, "reading": x, "real": NO_REAL}
+                               for r in (False, True) for x in READINGS]
+
+
+def brdp_table_problems(table=BRDP_TABLE):
+    """(Pure.) BRDP_TABLE's guard over its 7 states, the current bests brd-split and brd-model."""
+    return table_problems(table, SPLIT_BESTS, brdp_states())
+
+
+def brda_states():
+    """Every reachable state of one BRDA class row: not run; run, with the page read or not, by its reading."""
+    return [{"run": False}] + [{"run": True, "read": r, "reading": x} for r in (False, True) for x in READINGS]
+
+
+def brda_table_problems(table=BRDA_TABLE):
+    """(Pure.) BRDA_TABLE's guard over its 7 row states; a cell's best is the row's first or second entry."""
+    return table_problems(table, (ROW_FIRST, ROW_SECOND), brda_states())
+
+
+def brda_row_best(cls, code):
+    """(Pure.) The current best a BRDA code leaves on one class row (its pair from REALAMP_ROWS), or None."""
+    pair = REALAMP_ROWS.get(cls)
+    cell = next((c for c in BRDA_TABLE if c["code"] == code), None)
+    if pair is None or cell is None:
+        return None
+    return pair[0] if cell["best"] == ROW_FIRST else pair[1]
+
+
+def census_power(counts, tie=CENSUS_TIE, shares=CENSUS_SHARES, draws=POWER_DRAWS, seed=SIM_SEED):
+    """Amendment 2's table (numpy): {name: {"n", "tie", "power": {share: power}, "note"}} for each count (clean,
+    crunch, ...), at tie rate 0.1 and the shares 0.70, 0.75 and 0.80; the note is amendment 12's "underpowered at n"
+    where the power at 0.75 is under 0.5. No bar: the read runs on every usable song."""
+    out = {}
+    for name, n in counts.items():
+        pw = {f"{s:.2f}": (power(n, s, tie, draws, seed) if n >= 3 else 0.0) for s in shares}
+        out[name] = {"n": n, "tie": tie, "power": pw,
+                     "note": f"underpowered at {n}" if pw[f"{UNDERPOWERED_SHARE:.2f}"] < UNDERPOWERED_POWER else None}
+    return out
+
+
+# --- the render path (amendment 1; zero renders) ---------------------------------------------------------------------
+# Every render record, entry, score and page key records `render_path`; a read refuses when what it plays was rendered
+# on more than one path. A record with none is "original" (the original plugin through the bounded AU server,
+# `knob_ceiling.Renderer`): every sealed record before 2026-12-05. Sealed files are never edited.
+RENDER_PATH_ORIGINAL = "original"
+RENDER_PATH = RENDER_PATH_ORIGINAL     # the path this code renders on; a move to Morgan Amps Suite X changes it here
+RENDER_PATH_FIELDS = ("bundle", "version", "server_sha256")   # a new path's record: the plugin bundle, its version and
+#                                                               the render server binary's sha256
+RENDER_PATH_RULE = {
+    "field": "render_path on every render record, build, entry, plan, score and page key: 'original' or {bundle, "
+             "version, server_sha256}; a record with none is 'original' (every sealed record before 2026-12-05; "
+             "sealed files are never edited)",
+    "guard": "a read refuses unless the Song's build (built songs), the model presets' renders, the searches and the "
+             "cards share one path (render_path_refusal over read_path_docs)",
+    "x_check": "before any render on Morgan Amps Suite X counts: the sealed true presets and brd-model's presets "
+               "through their true DIs (the 16 board and screen crunch songs and 8 clean songs) on X; level, ln J0 "
+               "against the stored guitar and the null residual beside the original path's repeat-render spread. "
+               "Inside it: sealed songs, scores and records carry over, declared in the ledger. Outside: steps that "
+               "read sealed built songs run on the original path with the user's yes for that step, or wait for "
+               "those songs rebuilt on X; new builds are built on X from the start",
+    "truth_control": "a failed truth control on an old-path song rendered on X is a path mismatch: it goes to the X "
+                     "check, it is not a fault stop",
+    "pooled_rows": "pooled and beside rows print by path",
+    "x_controls": "any control X adds is held at its default, listed, and part of the product's XML",
+    "order": "code, T-C's count and the scope pages go ahead now; no render step starts until the X check has run or "
+             "the user names the path for that step",
+}
+
+
+def render_path_id(rp):
+    """(Pure.) A render path's one-line id: None -> 'original'; a string as given; a dict by RENDER_PATH_FIELDS."""
+    if rp is None:
+        return RENDER_PATH_ORIGINAL
+    if isinstance(rp, str) and rp:
+        return rp
+    if isinstance(rp, dict) and all(rp.get(k) for k in RENDER_PATH_FIELDS):
+        return "|".join(str(rp[k]) for k in RENDER_PATH_FIELDS)
+    raise SystemExit(f"a render path is 'original' or {{{', '.join(RENDER_PATH_FIELDS)}}}, not {rp!r}")
+
+
+def render_path_of(doc):
+    """(Pure.) A record's render path id; a record with no `render_path` is 'original'."""
+    return render_path_id((doc or {}).get("render_path"))
+
+
+def render_path_refusal(docs):
+    """(Pure.) Why a read may not go ahead, or None: everything it plays ({label: record}) shares one render path."""
+    paths = {}
+    for label, d in sorted(docs.items()):
+        paths.setdefault(render_path_of(d), []).append(label)
+    if len(paths) <= 1:
+        return None
+    return "a read mixes render paths: " + "; ".join(f"{p}: {', '.join(v[:4])}{' ...' if len(v) > 4 else ''}"
+                                                     for p, v in sorted(paths.items()))
+
+
+def read_path_docs(key, roots):
+    """{label: record} of what a page plays, for `render_path_refusal`: the key; under each root, board.json and each
+    of the key's entries' entry.json, score.json and clip records of the key's songs (the files that exist)."""
+    out = {"key": key}
+    names = [n for n in (key.get("names") or [key.get("first"), key.get("second")]) if n]
+    tags = sorted({it["tag"] for it in key.get("items") or [] if it.get("tag")})
+    for i, root in enumerate(r for r in roots if r is not None):
+        files = [(f"board.json@{i}", board_json(root))] + [(f"{n}/entry.json@{i}", entry_json(n, root)) for n in names]
+        files += [(f"{n}/score.json@{i}", score_json(n, root)) for n in names]
+        files += [(f"{n}/{t}@{i}", clip_paths(n, t, root)[2]) for n in names for t in tags]
+        for label, p in files:
+            if p.exists():
+                out[label] = json.loads(p.read_text())
+    return out
+
+
+def read_path_refusal(key, roots):
+    """Why a page's read may not go ahead (it mixes render paths), or None."""
+    return render_path_refusal(read_path_docs(key, roots))
+
+
+# --- the next tracks' declarations (U0; the ledger holds them; tests hold them equal) ---------------------------------
+KEY_REBUILD4 = "phase_board_rebuild_page4"
+KEY_SPLIT = "phase_board_split"
+KEY_REALAMP = "phase_board_realamp"
+KEY_SCORECHECK = "phase_board_scorecheck"
+KEY_REALAMP_CENSUS = KEY_REALAMP + "_census"
+NEXT_KEYS = (KEY_REBUILD4, KEY_SPLIT, KEY_REALAMP, KEY_SCORECHECK)
+NEXT_AFTER = "phase_board_rebuild_real_presets"   # the ledger's last key when U0 was declared
+NEXT_PLAN = ("handover plans/next-tracks-plan.md (sha256 26ded2ea), its review next-tracks-plan-review.md: PASS WITH "
+             "AMENDMENTS, binding amendments 1 to 12")
+NEXT_ORDER = ("U0 (amendments 1 and 7)", "C1, the census (zero renders)", "T-B's code (B1, then B2)",
+              "T-A's code (A1, then A2 after B1 merged: amendment 9a); T-A's separations, searches and sitting wait "
+              "for C1's sealed count (amendment 8)", "no render starts until the X check has run or the user names "
+              "the path (amendment 1 f)", "T-D only on the user's yes (amendment 3)")
+
+
+def _cells(table):
+    return {c["code"]: {k: c[k] for k in ("match", "when", "then", "best")} for c in table}
+
+
+def _later(*keys):
+    return {"declared_for_later": list(keys), "read_from": BOARD_REF}
+
+
+def next_tracks_declarations():
+    """{ledger key: body} of the four next-track declarations (U0). Public-safe: no title, band, session or path."""
+    tally = ("the move tally, zero renders (amendment 11): EQ bands moved to the limit, the compressor switched on, "
+             "input-gain moves of 8 dB or more, brd-rebuild or brd-split against brd-model, by class")
+    rebuild4 = {
+        "declared": "2026-12-05 (U0); nothing drawn, built, separated, searched or heard for brdr-4; zero renders",
+        "after": NEXT_AFTER, "plan": NEXT_PLAN, "order": list(NEXT_ORDER),
+        "keys": {"this": KEY_REBUILD4, **_later(KEY_REBUILD4 + "_draw", KEY_REBUILD4 + "_sessions",
+                                                KEY_REBUILD4 + "_models", KEY_REBUILD4 + "_preview",
+                                                KEY_REBUILD4 + "_plan", KEY_REBUILD4 + "_entry",
+                                                READ_KEY_PREFIX + READ_REBUILD4,
+                                                READ_KEY_PREFIX + READ_REBUILD4 + "_outcome")},
+        "gate": {"board_entry": "brd-rebuild, read brdr-4 (it confirms an existing entry: a drift signal, named)",
+                 "product_change": "on a pass, clean songs route to rebuild-then-search (fold 2); the scope is the "
+                                   "user's call",
+                 "cheapest": "24 clean songs on backing sessions the product's net never saw; about 6.7k renders, 24 "
+                             "separations, one sitting of 26 cards; asked again in writing once C1's count is sealed "
+                             "(amendment 8): if brda-1's clean row runs with a usable count, brdr-4 runs after "
+                             "brda-1's clean cell, otherwise as planned",
+                 "next": "BRDR_TABLE (by its pair), with brdr-4's own next text and amendment 10's session split",
+                 "end_to_end": "by ear, in the song, against brd-model; the score beside"},
+        "names": {"read": READ_REBUILD4, "entry": REBUILD, "pair": list(REBUILD_PAIR), "table": "BRDR_TABLE",
+                  "root": "<data>/board-clean4", "code": ["learn/board_backing.py", "learn/board_rebuild4.py",
+                                                          "learn/board_rebuild4_run.py"]},
+        "songs": "24 clean songs: 4 backing sessions of 6 (the page runs on the sessions that pass, and says so); one "
+                 "DI file a song from the 32 clean DI files in seeded order, balanced over the DI's former session "
+                 "inside each new session; the true preset a stored clean label of another DI file and player, never "
+                 "the label that DI had before, amps 2/2/2 a session; no (DI, label) pair repeats an earlier page's; "
+                 "overlap with earlier pages' true presets counted, not excluded",
+        "sessions": "a backing session qualifies when its band is in no K3 fold (fold 2 leak-free: "
+                    "board_rebuild3.leak_row), it is not S5's or S7's band, not on a sealed list, "
+                    "not catalogue metal, not Silent Waves or Drowning, its tracks share one timeline, and it has 6 "
+                    "windows of 10 s at least 20 s apart with the backing active on both halves at ACTIVE; the backing "
+                    "is the session's tracks without vocals and without any guitar; T-C has first call on sessions "
+                    "with usable guitar pairs; one scope card a new session (Keep, Drop: a guitar or voice is heard, "
+                    "Drop: broken)",
+        "mix": "the truth guitar levelled and placed by board_build.place_mix; a new session's gains from "
+               "preset_ladder.ladder_gains at exposure -3 with the DI's former unit's stored draw, layout and "
+               "mastering; only the stems change",
+        "entry": "brd-rebuild unchanged: X-LANCE stem, C′ fold 2 for every song, the aligned J0 search from "
+                 "brd-model's preset on brd-model's amp, 200/16/48; a song whose carrier fails falls back, plays on "
+                 "one letter and is counted",
+        "read": "two letters, blind, 24 first hearings and 2 repeats, letters balanced within session; the deciding "
+                "row all two-letter songs at 90% (delete-one-song); the hold rule unchanged (a hold goes to the user, "
+                "it is not a result)",
+        "beside": ["by session at 95%", "clustered by session", "by amp", "by the DI's former session",
+                   "the five-page pooled clean row, by render path (amendment 1 d)", "the score with its halves",
+                   "fallbacks", "the true-preset overlap", tally],
+        "brdr_above_text": "amendment 10: the cell prints each session's share and the rows by session; the board line "
+                           "names any session not above and claims 'holds off the first session' only for the "
+                           "sessions it holds on",
+        "render_path": RENDER_PATH_RULE,
+        "open": "BRDR_TABLE's BRDR-unknown cell names brd-model as the best after; with the best per class, a brdr-4 "
+                "BRDR-unknown would return built clean to brd-model. A2 decides with its own next text (a brdr-4 table "
+                "keyed by read id, if needed)",
+    }
+    split = {
+        "declared": "2026-12-05 (U0); no variant screened, nothing drawn, built, searched or heard for brdp-1; zero "
+                    "renders",
+        "after": NEXT_AFTER, "plan": NEXT_PLAN, "order": list(NEXT_ORDER),
+        "keys": {"this": KEY_SPLIT, **_later(KEY_SPLIT + "_screen", KEY_SPLIT + "_draw", KEY_SPLIT + "_plan",
+                                             entry_key(SPLIT), READ_KEY_PREFIX + READ_SPLIT,
+                                             READ_KEY_PREFIX + READ_SPLIT + "_outcome")},
+        "gate": {"board_entry": "the new entry brd-split, read brdp-1",
+                 "product_change": "if heard above brd-model, crunch songs get the split preset",
+                 "cheapest": "a score screen of about 56 renders picks the variant; then every fresh crunch DI file "
+                             "plus reused ones with new true presets, sized to decide (amendment 5)",
+                 "next": "BRDP_TABLE", "end_to_end": "by ear, in the song, against brd-model"},
+        "names": {"entry": SPLIT, "read": READ_SPLIT, "pair": list(SPLIT_PAIR), "bests": list(SPLIT_BESTS),
+                  "rebuilds_di": "cprime-xlance", "code": ["learn/board_split.py", "learn/board_split_run.py"],
+                  "note": "-split is already a cell suffix (BRDM-split, BRDS-split, BRDR-split): no BRDP cell ends in "
+                          "-split"},
+        "table": {"order": [c["code"] for c in BRDP_TABLE], "cells": _cells(BRDP_TABLE),
+                  "guard": "brdp_table_problems over 7 states (the hold; read? by reading, no real card): each hits "
+                           "exactly one cell, every cell reached, codes unique, the best brd-split or brd-model"},
+        "variants": {"V1": "searched: the amp EQ (9 bands, 2 filters), the cab's mic position, distance, right level "
+                           "and right-cab switch, rooms, mic types; held at the start (brd-model's preset, the gate as "
+                           "choose_start sets it): input gain, the amp's knobs and switches, pedals, gate. The default",
+                     "V1'": "the mirror: searched input gain, the amp's knobs and switches, pedals, gate; held EQ, cab, "
+                            "rooms, mics; step1_only at a budget of 200 (amendment 4)",
+                     "rejected": {"V2": "not first: the tone stack sits before the drive", "V3": "a made-up weight",
+                                  "EQ only": "drops the cab and mics", "start elsewhere": "more code, no reason"},
+                     "budgets": "200/16/48 for V1; V1' step 1 only, 200",
+                     "copy_path": "with a space set, step 1 runs the copy path and the record says so (amendment 9 d)"},
+        "screen": {"songs": "the 14 searched crunch songs of the board and the screen; the two brd-rebuild fallbacks "
+                            "excluded and counted",
+                   "composites": "brd-model with brd-rebuild's linear block, and brd-model with brd-rebuild's gain "
+                                 "block, each through the true DI, J0 against the true guitar on half B; the "
+                                 "composites transplant blocks that were fitted together, so the screen measures "
+                                 "which block of the joint answer helps through the true DI: an approximation, for a "
+                                 "pick only",
+                   "statistic": "per composite ln(J0 composite / J0 brd-model) on half B, its 90% jackknife over songs",
+                   "decided": "the interval wholly on one side of zero and the mean at +-0.10 or beyond",
+                   "rule": ["1. linear block decided worse and gain block not: V1'",
+                            "2. gain block decided worse and linear block not: V1",
+                            "3. both decided worse: neither; a decision agent picks among V1, V1' and dropping "
+                            "brd-split, with the numbers",
+                            "4. gain block decided better and linear block not: V1'", "5. otherwise: V1"],
+                   "printed": ["both rows", tally], "never": "a result: it only picks the variant"},
+        "songs": "every fresh crunch DI file, then reused crunch DI files with new true presets (a label of another "
+                 "DI file and player; no (DI, label) pair repeats an earlier page's; new sections of the stored "
+                 "lender session), to about T-A's count; the power at the count reached is printed (amendment 5). All "
+                 "on one stored lender session (declared privately); fold 2 for all, leak_row clean for every drawn "
+                 "song (amendment 9 b)",
+        "read": "brd-split against brd-model, two letters, blind, 2 repeats, the hold rule unchanged",
+        "accept": "the entry is named brd-split with rebuilds_di 'cprime-xlance'; a fallback plays on one letter; "
+                  "every held key of every answer equals the start's",
+        "render_path": RENDER_PATH_RULE,
+    }
+    realamp = {
+        "declared": "2026-12-05 (U0); the census is C1, zero renders and zero downloads; nothing built, searched or "
+                    "heard for brda-1",
+        "after": NEXT_AFTER, "plan": NEXT_PLAN, "order": list(NEXT_ORDER),
+        "keys": {"this": KEY_REALAMP, **_later(KEY_REALAMP_CENSUS, KEY_REALAMP + "_intake", KEY_REALAMP + "_build",
+                                               KEY_REALAMP + "_scope", KEY_REALAMP + "_plan",
+                                               READ_KEY_PREFIX + READ_REALAMP,
+                                               READ_KEY_PREFIX + READ_REALAMP + "_outcome")},
+        "gate": {"board_entry": "brd-rebuild's clean real row and brd-split's crunch real row, read brda-1; the census "
+                                "makes no entry, it decides whether the row can exist",
+                 "product_change": "with brdr-4, it settles whether clean routing reaches real recordings",
+                 "cheapest": "the census is zero renders and zero downloads; then about 275 renders a song, no build "
+                             "renders",
+                 "next": "the count and its power table to the orchestrator (no bar, amendment 2); then BRDA_TABLE",
+                 "end_to_end": "by ear: each preset through the true DI in the real backing, against the real amp "
+                               "track in the same backing"},
+        "names": {"read": READ_REALAMP, "rows": {k: list(v) for k, v in REALAMP_ROWS.items()},
+                  "table": "BRDA_TABLE, keyed by the read id (amendment 7): a brda-1 code never resolves through "
+                           "BRDR_TABLE", "root": "<data>/board-realamp", "census": "<data>/board-realamp/census.json",
+                  "code": ["learn/board_realamp.py", "learn/board_realamp_run.py"]},
+        "table": {"order": [c["code"] for c in BRDA_TABLE], "cells": _cells(BRDA_TABLE),
+                  "row_bests": [ROW_FIRST, ROW_SECOND],
+                  "guard": "brda_table_problems over 7 row states (not run; run, read? by reading): each hits exactly "
+                           "one cell, every cell reached, codes unique",
+                  "no_hold": "nothing on the card came from the search"},
+        "census": {"tiers": {"label": "the label table's parts (docs/label-table-parts.json)",
+                             "held13": "the kept parts of the older held-out sets 1 to 3",
+                             "set45": "the kept parts of sets 4 and 5: counted in their own tier, unspent until the "
+                                      "user says yes (the orchestrator's call, 2026-12-05)"},
+                   "rules": ["one guitar part: its DI and at least one real amp or mic track of the same take (the "
+                             "stored waveform test; the lag recorded)", "class clean or crunch",
+                             "a 10-s window with the DI active on both halves at ACTIVE and the vocal tracks silent "
+                             "(board_realamp.VOCAL_RULE, bleed-relative; the count with the vocals left to the scope "
+                             "page printed beside)",
+                             "a free multitrack source with its backing tracks on disk",
+                             "not on a sealed list (V-real, the reserve, NS, R1, ladder-ear sitting 2, the route-3 "
+                             "fresh draw): the overlap is zero",
+                             "not released into training (cc_pool.refuse_test: the user's rule of 2026-10-28, never a "
+                             "test again; the count if allowed printed beside)",
+                             "not Silent Waves or Drowning, not catalogue metal, not on the plan's left-out list",
+                             "a C′ fold that saw neither its DI nor its session",
+                             "no label of its amp track in brd-model's training rows; seen_by recorded (brd-model, the "
+                             "separator's training membership where known, the board's lender sessions, earlier "
+                             "held-out uses)", "at most GROUP_MAX songs a session"],
+                   "no_bar": "amendment 2: no song bar; brda-1 runs on every usable song in each class; the count's "
+                             "output is census_power at the count (shares 0.70, 0.75, 0.80; tie 0.1) for clean and "
+                             "crunch; an underpowered count goes to the user with that table (more songs or T-D)",
+                   "folds": "amendment 6: C′ folds 1 and 3 pinned by sha256 (board_rebuild.NETS_REAL), re-EQ none, as "
+                            "fold 0's; before relying on them the fit records are checked that no checkpoint was "
+                            "chosen on its own held-out bands; the count is printed with and without folds 1 and 3, "
+                            "and by fold; brda-1 prints a fold-2-only row beside",
+                   "public": "census.json stays private; the ledger holds its sha256 and counts only"},
+        "song": "the part's amp tracks summed at their recorded balance, placed at the board's exposure (3 dB under "
+                "everything else) in its own session's other tracks, the session's other guitars as recorded and no "
+                "vocal track, mastered as every board song: Song = master(backing + the placed amp track); the sum "
+                "before mastering equals backing plus the placed amp track to 1e-6 (amendments 7, 9 c); the "
+                "session's own balance printed beside; a Song-only scope page by the user, then the set is sealed",
+        "card": "each preset through the true DI, moved by the measured lag, levelled to the amp track, placed in the "
+                "exact backing, through the same master as the Song; nothing on the card came from the search",
+        "entries": "the song file only: X-LANCE stem, brd-model by the product path, then brd-rebuild (clean) or "
+                   "brd-split (crunch) through the C′ fold leak-free for that song (fold 2 where it is)",
+        "rows": "deciding: clean (brd-rebuild over brd-model) and crunch (brd-split over brd-model), each at 90%, no "
+                "hold; the crunch row runs only on BRDP-above or BRDP-unknown with the share over 0.5 (else "
+                "BRDA-none); beside: J0 through the true DI against the amp track on half B, clustered by band, by "
+                "source, by fold, the fold-2-only row, seen_by, bleed",
+        "residuals": "printed with every row: live sessions' bleed of the real amp in the backing narrows the gap; the "
+                     "separator may have trained on these sessions, which helps the rebuild route more than brd-model",
+        "clean_routing": [{"when": w, "to_user": t} for w, t in CLEAN_ROUTING],
+        "render_path": "the Song involves no render; the searches and the cards share one path (RENDER_PATH_RULE)",
+    }
+    scorecheck = {
+        "declared": "2026-12-05 (U0), by name only; nothing built or run. T-D starts only after the user answers "
+                    "decision 4 (whether a row 'by the measure' may move the board) or asks for it (amendment 3 a): "
+                    "until then it feeds no entry",
+        "after": NEXT_AFTER, "plan": NEXT_PLAN,
+        "keys": {"this": KEY_SCORECHECK, **_later(KEY_SCORECHECK + "_records", READ_KEY_PREFIX + READ_SCORECHECK,
+                                                  READ_KEY_PREFIX + READ_SCORECHECK + "_outcome")},
+        "gate": {"board_entry": "none by itself; it would unblock a real-song row for brd-rebuild and brd-split where "
+                                "no true DI exists, once the user rules a row by the measure may move the board",
+                 "product_change": "none by itself", "cheapest": "a zero-render pass over stored records, then 116 "
+                                                                 "renders",
+                 "next": "BRDQ_TABLE, in learn/board_scorecheck.py (unit D1)",
+                 "end_to_end": "no: its read is a score; on real songs it reads 'by the measure', never 'heard'"},
+        "names": {"read": READ_SCORECHECK, "table": "BRDQ_TABLE in learn/board_scorecheck.py (unit D1)",
+                  "code": ["learn/board_scorecheck.py", "learn/board_scorecheck_run.py"]},
+        "primary_row": {"row": "ts-hand|matched-4|stem",
+                        "why": "fixed before any validation number; ts-both's higher rho on the brd-search screen was "
+                               "seen and passed over because ts-embed is brd-model's own feature (amendment 3 f)"},
+        "follows": "BRDQ-follows needs a_m and a_r each decided above 0.5 (90% jackknife) and pooled agreement above "
+                   "0.5; the side-balanced lean printed beside; the power of a_m at its count printed (amendment 3 b)",
+        "d1": "independent of the carrier; shares the stem target (amendment 3 c); scored on the same renders against "
+              "the true guitar as well as the stem on the built songs, the difference in lean pricing the shared "
+              "target (amendment 3 d); T-C's usable songs with both entries searched join the validation (3 e)",
+        "d2": "beside only, or dropped; no step depends on it",
+    }
+    return json.loads(json.dumps({KEY_REBUILD4: rebuild4, KEY_SPLIT: split, KEY_REALAMP: realamp,
+                                  KEY_SCORECHECK: scorecheck}, ensure_ascii=False))
 
 
 def model_page_refusal(day1_code):
@@ -2477,11 +2925,15 @@ def entry_seal_refusal(ledger, entry, entry_sha):
         seal_refusal(ledger, key, entry_sha, "sha256")
 
 
-def entry_doc(name, about, commit, date, scope, candidate, rebuilds_di, presets):
-    """(Pure.) entry.json's body; presets: {tag: sha256 of the preset file}."""
+def entry_doc(name, about, commit, date, scope, candidate, rebuilds_di, presets, render_path=None):
+    """(Pure.) entry.json's body; presets: {tag: sha256 of the preset file}; render_path: the path its presets were
+    rendered and searched on (amendment 1; default this code's RENDER_PATH)."""
     pre = dict(sorted(presets.items()))
+    rp = RENDER_PATH if render_path is None else render_path
+    render_path_id(rp)
     return {"schema": SCHEMAS["entry"], "name": name, "about": about, "commit": commit, "date": date, "scope": scope,
-            "product_candidate": candidate, "rebuilds_di": rebuilds_di, "presets": pre, "presets_sha256": presets_sha(pre)}
+            "product_candidate": candidate, "rebuilds_di": rebuilds_di, "presets": pre, "presets_sha256": presets_sha(pre),
+            "render_path": rp}
 
 
 def existing_entries(root=None):
@@ -2708,8 +3160,8 @@ def render_song(name, t, doc, root=None):
            "ln_vs_cen": {h: (math.log(j0[h] / ctl["cen"][h]) if math.isfinite(j0[h]) and j0[h] > 0 else None)
                          for h in ("A", "B")},
            "knobs": knob_record(doc, parts["truth_preset"]), "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
-           "mix_mode": place["mode"], "renders": 2, "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap),
-           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "mix_mode": place["mode"], "renders": 2, "render_path": RENDER_PATH, "clip_sha256": file_sha(cp),
+           "alone_sha256": file_sha(ap), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
     return rec
 
@@ -2779,7 +3231,8 @@ def render_real_song(name, t, doc, root=None):
            "preroll_s": pre, "time_effects": time_effects_on(doc["settings"]), "j0": None,
            "guitar_lufs": place["guitar_lufs"], "gain_db": gain, "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
            "carrier_sha256": place["files"]["carrier"], "latency": REAL_RENDER_NOTE, "renders": 2,
-           "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "render_path": RENDER_PATH, "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
     return rec
 
@@ -2880,8 +3333,12 @@ def score_doc(entry, recs, board):
     for h in ("A", "B"):
         v = [per[t]["ln_vs_cen"][h] for t in want if per[t]["ln_vs_cen"][h] is not None]
         out[h] = {"songs": len(v), "mean_ln_vs_cen": sum(v) / len(v) if v else None}
+    paths = sorted({render_path_of(recs[t]) for t in want} | {render_path_of(entry)})
+    if len(paths) > 1:
+        raise SystemExit(f"{entry['name']}: its records and entry.json sit on more than one render path ({paths})")
     return {"entry": entry["name"], "presets_sha256": entry["presets_sha256"], "held": HELD_HALF,
-            "searched": SEARCH_HALF, "j0_is": f"half {HELD_HALF} (held)", "halves": out, "songs": per}
+            "searched": SEARCH_HALF, "j0_is": f"half {HELD_HALF} (held)", "halves": out, "songs": per,
+            "render_path": paths[0]}
 
 
 def cmd_score(args):
@@ -2910,6 +3367,8 @@ def current_best(reads, candidates, start=NOW):
     above, the real row heard below) leaves brd-now."""
     best = start
     for r in reads:
+        if r.get("event") == "read" and r.get("read") in READ_ID_TABLES:
+            raise SystemExit(f"{r['read']} is coded per class row: the board's best is per class (current_bests)")
         if r.get("event") != "read" or r.get("second") != best or r.get("first") not in candidates:
             continue
         cell = coded_cell(r.get("first"), r.get("second"), r.get("code"))
@@ -2921,22 +3380,75 @@ def current_best(reads, candidates, start=NOW):
     return best
 
 
+def read_slots(r):
+    """(Pure.) The (kind, class) slots a read moves: READ_SLOTS by its id, else the row's own "slots", else all."""
+    if r.get("read") in READ_SLOTS:
+        return READ_SLOTS[r["read"]]
+    own = r.get("slots")
+    return tuple(tuple(s) for s in own) if own else SLOTS
+
+
+def current_bests(reads, candidates, start=NOW):
+    """(Pure.) The current best per (kind, class) slot after the reads in order (amendment 7). A coded read moves each
+    slot it covers (`read_slots`) whose current best is one of its pair to its cell's "current best after" (a product
+    candidate, or the slot's own best); an uncoded read moves a slot whose best is its second when heard above. brda-1
+    (keyed by read id) moves ("real", class) by each class row's code: its row holds "codes" {class: code}; a code
+    resolves only through BRDA_TABLE. -> {(kind, class): entry}."""
+    best = {s: start for s in SLOTS}
+    for r in reads:
+        if r.get("event") != "read":
+            continue
+        rid = r.get("read")
+        if rid in READ_ID_TABLES:
+            for cls, code in sorted((r.get("codes") or {}).items()):
+                pair = REALAMP_ROWS.get(cls)
+                if pair is None or coded_cell(*pair, code, rid=rid) is None:
+                    raise SystemExit(f"{rid}: {cls} row's code {code!r} is not a {rid} cell")
+                new, slot = brda_row_best(cls, code), ("real", cls)
+                if best[slot] in pair and (new in candidates or new == best[slot]):
+                    best[slot] = new
+            continue
+        first, second = r.get("first"), r.get("second")
+        cell = coded_cell(first, second, r.get("code"))
+        heard = ((r.get("rows") or {}).get("reading") or r.get("reading")) == HEARD_ABOVE
+        for s in read_slots(r):
+            cur = best[s]
+            if cell is not None:
+                if cur in (first, second) and (cell["best"] in candidates or cell["best"] == cur):
+                    best[s] = cell["best"]
+            elif cur == second and first in candidates and heard:
+                best[s] = first
+    return best
+
+
+def slot_words(slots):
+    """(Pure.) "built clean and real crunch songs" for a list of (kind, class) slots."""
+    w = [f"{k} {c}" for k, c in slots]
+    return (", ".join(w[:-1]) + " and " + w[-1] if len(w) > 1 else w[0]) + " songs"
+
+
 def board_table(entries, reads):
     """(Pure.) CLAUDE.local.md's board table: | Entry | What it is | Result against the current best |.
     entries: [entry.json bodies]; reads: reads.jsonl rows."""
     cands = {e["name"] for e in entries if e.get("product_candidate")}
-    best = current_best(reads, cands) if entries else None
     lines = ["| Entry | What it is | Result against the current best |", "|---|---|---|"]
     if not entries:
         return "\n".join(lines + ["| (none yet) | The board is being built (T1) | — |"])
+    bests = current_bests(reads, cands)
+    held = {n: [s for s in SLOTS if bests[s] == n] for n in set(bests.values())}
     last = {}
     for r in reads:
-        if r.get("event") == "read":
+        if r.get("event") == "read" and r.get("first"):
             last[r.get("first")] = r
-    for e in sorted(entries, key=lambda x: (x["name"] != best, x["date"], x["name"])):
+    for e in sorted(entries, key=lambda x: (x["name"] not in held, x["date"], x["name"])):
         name = e["name"]
-        if name == best:
+        if len(held.get(name) or ()) == len(SLOTS):
             res = "the current best"
+        elif name in held and name in last:
+            r = last[name]
+            res = f"the current best for {slot_words(held[name])}; last read {r.get('code') or ''} over {r.get('second')}"
+        elif name in held:
+            res = f"the current best for {slot_words(held[name])}"
         elif name in last:
             r = last[name]
             row = r.get("rows") or {}

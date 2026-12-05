@@ -137,6 +137,18 @@ def test_the_stored_parts_replay_lender_mix_sha256_for_sha256():
     assert np.array_equal(mid, (m["L"] + m["R"]) / 2) and np.array_equal(g2, gtr)
 
 
+PLACE_MIX_SHA = "cddcdce150189b603c4e5204c05df4bfbbae91796240fbce14156f392607e4ab"   # its source at origin/board 8c6a374f
+
+
+def test_place_mix_is_unchanged():
+    """brda-1 (C2) places every card and its Song through `place_mix` as it is: its source is pinned (the next-tracks
+    review's amendment 9 c; a real-amp Song's other guitars ride in the backing passed in, never in place_mix)."""
+    import inspect
+
+    src = inspect.getsource(BB.place_mix).rstrip("\n")
+    assert hashlib.sha256(src.encode()).hexdigest() == PLACE_MIX_SHA
+
+
 def test_a_different_guitar_changes_the_mix_but_not_the_backing():
     np = pytest.importorskip("numpy")
     y, m, place, backing = _lender_like()

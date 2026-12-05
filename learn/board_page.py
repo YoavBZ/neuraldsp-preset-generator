@@ -203,9 +203,10 @@ def order_items(songs, first, second, same, seed=B.PAGE_SEED, sitting=0):
     return out
 
 
-def key_doc(rid, first, second, items, build, seed=B.PAGE_SEED, sitting=0):
+def key_doc(rid, first, second, items, build, seed=B.PAGE_SEED, sitting=0, render_path=None):
     return {"schema": B.SCHEMAS["key"], "read": rid, "first": first, "second": second, "seed": seed, "sitting": sitting,
-            "letters": B.DAY1_LETTERS, "build": build, "items": items}
+            "letters": B.DAY1_LETTERS, "build": build, "items": items,
+            "render_path": B.RENDER_PATH if render_path is None else render_path}
 
 
 def key_problems(key, songs, same):
@@ -792,7 +793,7 @@ def order_items_n(songs, names, groups, seed=B.PAGE_SEED, sitting=0, strata=None
     return balance_letters_n(out, seed, strata)
 
 
-def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0):
+def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0, render_path=None):
     """An n-entry page's key: the entries (`names`), the deciding pair as `first` over `second` (what `read_cards`,
     `repeats_agree` and `board.read_rows` read), the seed, the sitting, the letters, the build and the items."""
     a, b = deciding
@@ -800,7 +801,7 @@ def key_doc_n(rid, names, deciding, items, build, seed=B.PAGE_SEED, sitting=0):
         raise SystemExit(f"the deciding pair {deciding} is not two of {names}")
     return {"schema": B.SCHEMAS["key"], "read": rid, "names": list(names), "first": a, "second": b,
             "others": [n for n in names if n not in (a, b)], "seed": seed, "sitting": sitting, "letters": len(names),
-            "build": build, "items": items}
+            "build": build, "items": items, "render_path": B.RENDER_PATH if render_path is None else render_path}
 
 
 def key_problems_n(key, songs, groups, strata=None):
@@ -1273,9 +1274,10 @@ def j0_of(key, broot):
 
 
 def read_table(rid, first, second):
-    """The outcome table a read is coded by: day one's BRD_TABLE, a coded pair's (`board.READ_TABLES`: model-1's
-    BRDM_TABLE, brds-1's BRDS_TABLE), else None (an uncoded read: its rows only)."""
-    return B.BRD_TABLE if rid == B.DAY1 else B.READ_TABLES.get((first, second))
+    """The outcome table a read is coded by (`board.table_of_read`): its own by read id (brda-1's BRDA_TABLE), day
+    one's BRD_TABLE, a coded pair's (`board.READ_TABLES`: model-1's BRDM_TABLE, brds-1's BRDS_TABLE), else None (an
+    uncoded read: its rows only)."""
+    return B.table_of_read(rid, first, second)
 
 
 def void_code(table):
@@ -1367,6 +1369,9 @@ def cmd_read(args):
         raise SystemExit(why)
     B.require_seal(seal_key(rid), kp)
     key = json.loads(kp.read_text())
+    why = B.read_path_refusal(key, [broot])
+    if why:
+        raise SystemExit(f"{rid}: {why}: stop (amendment 1)")
     raw = pathlib.Path(args.answers).read_text()
     ex = EE.stored_answers(raw)
     if ex.get("build") != key["build"]:

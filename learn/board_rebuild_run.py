@@ -173,9 +173,11 @@ class Ctx(BSR.Ctx):
         return BB.carrier_checks(x, gin)
 
 
-def torch_recipe(data):
+def torch_recipe(data, net_check=None):
     """The recipe in the demucs venv (CPU, 2 threads; OMP_NUM_THREADS must be 2): each fold's net loaded once from its
-    pinned path (sha256 checked), fold 2's average pinned. -> recipe(fold, stem) -> float64 rebuild."""
+    pinned path (sha256 checked by `net_check`, default `net_checked`: folds 0 and 2; brda-1 passes
+    `net_checked_pinned`, which takes folds 1 and 3 too), fold 2's average pinned. -> recipe(fold, stem) -> float64
+    rebuild."""
     import numpy as np
     import torch
 
@@ -191,7 +193,7 @@ def torch_recipe(data):
 
     def recipe(fold, stem):
         if fold not in nets:
-            nets[fold] = D.load_model(net_checked(fold, data)).eval()
+            nets[fold] = D.load_model((net_check or net_checked)(fold, data)).eval()
         x = D.rebuild(nets[fold], np.asarray(stem, np.float32), device=torch.device("cpu")).astype(np.float64)
         if fold == 2:
             return to_lufs(eq_to(x, avg - avg))               # the recipe's re-EQ: fold 2's average less its own
@@ -209,6 +211,18 @@ def net_checked(fold, data=None):
     p = net_path(fold, data)
     if not p.exists() or B.file_sha(p) != RB.NETS[fold]:
         raise SystemExit(f"fold {fold}'s net is missing or not the pinned one ({RB.NETS[fold][:12]})")
+    return p
+
+
+def net_checked_pinned(fold, data=None):
+    """A fold's net path, refused unless its sha256 is the pinned one (`board_rebuild.pinned_net`: NETS, then the next
+    tracks' NETS_REAL for folds 1 and 3, amendment 6). brda-1's path; the built pages keep `net_checked`."""
+    want = RB.pinned_net(fold)
+    if want is None:
+        raise SystemExit(f"fold {fold} has no pinned net")
+    p = net_path(fold, data)
+    if not p.exists() or B.file_sha(p) != want:
+        raise SystemExit(f"fold {fold}'s net is missing or not the pinned one ({want[:12]})")
     return p
 
 
