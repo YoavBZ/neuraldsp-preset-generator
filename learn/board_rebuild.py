@@ -71,6 +71,22 @@ def rebuild_root(data=None):
 NET_PATH = "learn/direc-sep/models-ctl-f{f}/fold{f}.pt"     # under the data root: C′ itself (D0, section 1)
 NETS = {0: "103f9a304a237c9bf85b53750e6d0dbb606dd6f22a3e4753a57d3b3bafaf668e",
         2: "7b8b83f2349f287dcbd987eb77c0b089f9f88acf8a713c6087d650b1f8f81a92"}   # any other hash refuses
+# The next tracks' amendment 6 (T-C, brda-1): C′ folds 1 and 3, pinned for real-amp songs whose band only they left out.
+# Kept apart from NETS, which sealed declarations and plans (folds 0 and 2) print as they were. Their re-EQ is none, as
+# fold 0's (their averages were not kept; the board's levelling step absorbs the balance). The fit records show no
+# checkpoint chosen on its own held-out bands: each fold's net is its last C′ weights after the fixed-step schedule
+# (no best-by-validation in that path), and the ctl stage's pick (step 0, its start) scored only two other folds'
+# bands (`direc.fit`'s assertion; the fit logs name them). `pinned_net(f)` gives any pinned fold's sha256.
+NETS_REAL = {1: "4b879c3e120e34b8063a05adae39867d244a82c85b27445acde02146fb318f5d",
+             3: "14e088b9e78cd9d31bda3c58c71bca47dc1bc619dff6a2825d385333c80967f7"}   # any other hash refuses
+NETS_REAL_REEQ = "none, as fold 0's: the folds' averages were not kept; the board's levelling step absorbs the balance"
+
+
+def pinned_net(fold):
+    """(Pure.) The pinned sha256 of a C′ fold's net (NETS, then NETS_REAL), or None."""
+    return NETS.get(fold) or NETS_REAL.get(fold)
+
+
 AVERAGE_SHA = "9aa3c3bfefc2bc5ba21394be29876b5ef5e0120ad2f55f0b890e599ec3bee9a8"   # `confirm_run.AVERAGE` (fold 2's)
 AVERAGE_PATH = "learn/direc/cache/average-fold2.npy"   # under the data root (protected: read, never moved)
 D0_HASHES = {"record.json": "ab2669dd8a77bb7a0b66e36adf22065a668f2d893bfe8892c31c5f153e90522e",

@@ -1510,3 +1510,190 @@ def test_the_twin_declares_t3_and_stays_public_safe():
         assert w in t3, w
     assert "brd-model" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
     assert "T3" in (REPO / "docs" / "ROADMAP.md").read_text()[:5000]
+
+
+# --- the next tracks (U0, 2026-12-05; the next-tracks plan, its review's amendments 1 and 7) ---------------------------
+
+def _all_codes():
+    from learn import board_cardcheck as K
+    from learn import board_search as S
+
+    old = [c["code"] for t in (B.BRD_TABLE, B.BRDM_TABLE, B.BRDS_TABLE, B.BRDR_TABLE, B.BRDT_TABLE, K.BRDK_TABLE,
+                               S.BRDS_SCREEN_TABLE, S.BRDS_TRANSFER_TABLE) for c in t]
+    new = [c["code"] for t in (B.BRDP_TABLE, B.BRDA_TABLE) for c in t]
+    return old, new
+
+
+def test_the_next_tracks_names_are_new_and_well_formed():
+    old, new = _all_codes()
+    assert not set(old) & set(new) and len(set(new)) == len(new)
+    assert not [c for c in B.BRDP_TABLE if c["code"].endswith("-split")]            # -split is a cell suffix already
+    assert B.ENTRY_RE.match(B.SPLIT) and B.SPLIT == "brd-split" and B.SPLIT_PAIR == (B.SPLIT, B.MODEL)
+    for rid in (B.READ_REBUILD4, B.READ_SPLIT, B.READ_REALAMP, B.READ_SCORECHECK):
+        assert B.READ_RE.match(rid)
+    assert {B.READ_REBUILD4, B.READ_SPLIT, B.READ_REALAMP, B.READ_SCORECHECK} == {"brdr-4", "brdp-1", "brda-1",
+                                                                                  "brdq-1"}
+    assert B.REALAMP_ROWS == {"clean": B.REBUILD_PAIR, "crunch": B.SPLIT_PAIR}
+
+
+def test_brdp_and_brda_guards_pass_and_fail_on_a_removed_or_doubled_cell():
+    assert B.brdp_table_problems() == [] and B.brda_table_problems() == []
+    for problems, table in ((B.brdp_table_problems, B.BRDP_TABLE), (B.brda_table_problems, B.BRDA_TABLE)):
+        for i in range(len(table)):
+            assert problems(table[:i] + table[i + 1:]), i
+        assert problems(table + (table[0],))
+    assert B.brdp_table_problems(tuple({**c, "best": B.NOW} if c["code"] == "BRDP-above" else c
+                                       for c in B.BRDP_TABLE))
+    assert [c["best"] for c in B.BRDA_TABLE if c["best"] == B.ROW_FIRST] and len(B.brdp_states()) == 7
+    assert {c["code"]: c["best"] for c in B.BRDP_TABLE}["BRDP-above"] == B.SPLIT
+
+
+def test_read_tables_key_brda1_by_its_read_id_and_never_through_brdr():
+    from learn import board_page as P
+
+    assert B.READ_TABLES[B.SPLIT_PAIR] is B.BRDP_TABLE and B.READ_TABLES[B.READ_REALAMP] is B.BRDA_TABLE
+    assert B.READ_TABLES[B.REBUILD_PAIR] is B.BRDR_TABLE and B.READ_ID_TABLES == (B.READ_REALAMP,)
+    for first, second in B.REALAMP_ROWS.values():
+        assert B.table_of_read(B.READ_REALAMP, first, second) is B.BRDA_TABLE
+        assert P.read_table(B.READ_REALAMP, first, second) is B.BRDA_TABLE
+    assert B.table_of_read(B.READ_REBUILD4, *B.REBUILD_PAIR) is B.BRDR_TABLE
+    assert B.table_of_read(B.READ_SPLIT, *B.SPLIT_PAIR) is B.BRDP_TABLE
+    assert B.table_of_read(B.DAY1, *B.DAY1_PAIR) is B.BRD_TABLE
+    for c in B.BRDA_TABLE:
+        assert B.coded_cell(*B.REBUILD_PAIR, c["code"]) is None                # a brda-1 code never resolves by pair
+        assert B.coded_cell(*B.REBUILD_PAIR, c["code"], rid=B.READ_REALAMP) == c
+    for c in B.BRDR_TABLE:
+        assert B.coded_cell(*B.REBUILD_PAIR, c["code"], rid=B.READ_REALAMP) is None
+    assert B.brda_row_best("clean", "BRDA-above") == B.REBUILD and B.brda_row_best("crunch", "BRDA-above") == B.SPLIT
+    assert B.brda_row_best("clean", "BRDA-below") == B.MODEL and B.brda_row_best("clean", "BRDR-above") is None
+
+
+def _rd(rid, first, second, code, reading=B.NOT_KNOWN):
+    return {"event": "read", "read": rid, "first": first, "second": second, "code": code, "rows": {"reading": reading}}
+
+
+HISTORY = [_rd(B.DAY1, B.CEIL, B.NOW, "BRD-heard", B.HEARD_ABOVE),
+           _rd(B.READ_MODEL, B.MODEL, B.NOW, "BRDM-above", B.HEARD_ABOVE),
+           _rd("brdr-1", B.REBUILD, B.MODEL, "BRDR-unknown"), _rd("brdr-2", B.REBUILD, B.MODEL, "BRDR-unknown"),
+           _rd("brdt-1", B.REBUILD2, B.MODEL, "BRDT-unknown"),
+           _rd("brdr-3", B.REBUILD, B.MODEL, "BRDR-above", B.HEARD_ABOVE)]
+CANDS = {B.NOW, B.MODEL, B.REBUILD, B.REBUILD2, B.SPLIT}
+
+
+def test_current_bests_are_per_class_and_match_the_north_stars_board():
+    got = B.current_bests(HISTORY, CANDS)
+    assert got == {("built", "clean"): B.REBUILD, ("built", "crunch"): B.MODEL, ("real", "clean"): B.MODEL,
+                   ("real", "crunch"): B.MODEL}
+    for c in B.BRDM_TABLE:                                     # a whole-board read: every slot takes its cell's best
+        assert set(B.current_bests([_rd(B.READ_MODEL, B.MODEL, B.NOW, c["code"])], CANDS).values()) == {c["best"]}
+
+
+def test_a_brdp1_above_moves_the_crunch_best():
+    got = B.current_bests(HISTORY + [_rd(B.READ_SPLIT, B.SPLIT, B.MODEL, "BRDP-above", B.HEARD_ABOVE)], CANDS)
+    assert got[("built", "crunch")] == B.SPLIT and got[("built", "clean")] == B.REBUILD
+    assert got[("real", "crunch")] == B.MODEL
+    for code in ("BRDP-held", "BRDP-void", "BRDP-unknown", "BRDP-below"):
+        assert B.current_bests(HISTORY + [_rd(B.READ_SPLIT, B.SPLIT, B.MODEL, code)], CANDS)[
+            ("built", "crunch")] == B.MODEL
+
+
+def test_a_brdr4_below_returns_the_clean_best_to_brd_model():
+    got = B.current_bests(HISTORY + [_rd(B.READ_REBUILD4, B.REBUILD, B.MODEL, "BRDR-below")], CANDS)
+    assert got[("built", "clean")] == B.MODEL and got[("built", "crunch")] == B.MODEL
+    up = B.current_bests(HISTORY + [_rd(B.READ_REBUILD4, B.REBUILD, B.MODEL, "BRDR-above", B.HEARD_ABOVE)], CANDS)
+    assert up[("built", "clean")] == B.REBUILD
+
+
+def test_brda1_moves_the_real_slots_by_its_class_rows_only():
+    row = {"event": "read", "read": B.READ_REALAMP, "codes": {"clean": "BRDA-above", "crunch": "BRDA-none"}}
+    got = B.current_bests(HISTORY + [row], CANDS)
+    assert got[("real", "clean")] == B.REBUILD and got[("real", "crunch")] == B.MODEL
+    assert got[("built", "crunch")] == B.MODEL
+    crunch = {"event": "read", "read": B.READ_REALAMP, "codes": {"clean": "BRDA-below", "crunch": "BRDA-above"}}
+    assert B.current_bests(HISTORY + [crunch], CANDS)[("real", "crunch")] == B.SPLIT
+    with pytest.raises(SystemExit, match="not a brda-1 cell"):
+        B.current_bests([{"event": "read", "read": B.READ_REALAMP, "codes": {"clean": "BRDR-above"}}], CANDS)
+    with pytest.raises(SystemExit, match="per class"):
+        B.current_best([{**row, "first": B.REBUILD, "second": B.MODEL, "code": "BRDA-above"}], CANDS)
+
+
+def test_the_board_table_prints_a_best_per_class():
+    ents = [{"name": n, "about": n, "date": "2026-11-30", "product_candidate": True} for n in (B.NOW, B.MODEL,
+                                                                                            B.REBUILD)]
+    lines = B.board_table(ents, HISTORY).splitlines()
+    model = next(ln for ln in lines if ln.startswith(f"| {B.MODEL} |"))
+    rebuild = next(ln for ln in lines if ln.startswith(f"| {B.REBUILD} |"))
+    assert "the current best for built crunch, real clean and real crunch songs" in model
+    assert "the current best for built clean songs; last read BRDR-above over brd-model" in rebuild
+    assert B.slot_words([("built", "clean")]) == "built clean songs"
+
+
+def test_the_render_path_is_recorded_and_a_mixed_read_refuses(tmp_path):
+    x = {"bundle": "made-up.vst3", "version": "9.9", "server_sha256": "f" * 64}
+    assert B.render_path_id(None) == B.RENDER_PATH_ORIGINAL == B.RENDER_PATH == "original"
+    assert B.render_path_id(x) == "made-up.vst3|9.9|" + "f" * 64
+    with pytest.raises(SystemExit):
+        B.render_path_id({"bundle": "x"})
+    assert B.render_path_refusal({"a": {}, "b": {"render_path": "original"}}) is None
+    assert "mixes render paths" in B.render_path_refusal({"a": {}, "b": {"render_path": x}})
+    e = B.entry_doc(B.MODEL, "made up", "c" * 40, "2026-12-05", "all", True, None, {"t": "1" * 64})
+    assert e["render_path"] == "original" and B.entry_doc(B.MODEL, "m", "c" * 40, "2026-12-05", "all", True, None,
+                                                          {}, render_path=x)["render_path"] == x
+    from learn import board_page as P
+
+    key = P.key_doc("made-up-1", B.MODEL, B.NOW, [{"tag": "a" * 12, "kind": "built"}], "b" * 12)
+    assert key["render_path"] == "original" and P.key_doc_n("made-up-2", [B.MODEL, B.NOW], (B.MODEL, B.NOW), [],
+                                                            "b")["render_path"] == "original"
+    assert B.read_path_refusal(key, [tmp_path]) is None                       # nothing written: the key alone
+    B.entry_json(B.MODEL, tmp_path).parent.mkdir(parents=True)
+    B.entry_json(B.MODEL, tmp_path).write_text(json.dumps({**e, "render_path": x}))
+    assert "mixes render paths" in B.read_path_refusal(key, [tmp_path])
+    rp = B.clip_paths(B.NOW, "a" * 12, tmp_path)[2]
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    rp.write_text(json.dumps({"render_path": x}))
+    assert f"{B.NOW}/{'a' * 12}@0" in B.read_path_docs(key, [tmp_path])
+
+
+def test_census_power_reproduces_the_reviews_figures_and_notes_underpower():
+    pytest.importorskip("numpy")
+    got = B.census_power({"clean": 12, "small": 6, "none": 0}, draws=50000)
+    assert abs(got["clean"]["power"]["0.70"] - 0.453) < 0.02 and abs(got["clean"]["power"]["0.75"] - 0.621) < 0.02
+    assert abs(got["clean"]["power"]["0.80"] - 0.783) < 0.02 and got["clean"]["note"] is None
+    assert got["small"]["note"] == "underpowered at 6" and got["none"]["power"]["0.75"] == 0.0
+
+
+def test_the_next_tracks_declarations_are_in_the_ledger_after_the_real_presets():
+    from tests.test_board_rebuild2 import _private_words
+
+    e = _ledger_entry()
+    d = B.next_tracks_declarations()
+    for k in B.NEXT_KEYS:
+        assert e[k] == d[k], k
+        assert set(e[k]["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}, k
+    ks = list(e)
+    assert all(ks.index(k) > ks.index(B.NEXT_AFTER) for k in B.NEXT_KEYS)
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d, ensure_ascii=False), _private_words(), patterns=hexless) == []
+    sp, ra = d[B.KEY_SPLIT], d[B.KEY_REALAMP]
+    assert sp["table"]["order"] == [c["code"] for c in B.BRDP_TABLE] and ra["table"]["order"] == [
+        c["code"] for c in B.BRDA_TABLE]
+    assert "V1'" in sp["screen"]["rule"][0] and len(sp["screen"]["rule"]) == 5                      # amendment 4
+    assert "no song bar" in ra["census"]["no_bar"] and "unspent" in ra["census"]["tiers"]["set45"]  # amendment 2
+    assert "folds 1 and 3" in ra["census"]["folds"] and "fold-2-only" in ra["census"]["folds"]     # amendment 6
+    assert "user's yes" in d[B.KEY_SCORECHECK]["declared"] or "user answers" in d[B.KEY_SCORECHECK]["declared"]
+    assert "ts-embed" in d[B.KEY_SCORECHECK]["primary_row"]["why"]
+    assert "amendment 8" in d[B.KEY_REBUILD4]["gate"]["cheapest"] and "session" in d[B.KEY_REBUILD4]["brdr_above_text"]
+    assert all("x_check" in d[k]["render_path"] for k in (B.KEY_REBUILD4, B.KEY_SPLIT))           # amendment 1
+    assert B.KEY_REALAMP_CENSUS in ra["keys"]["declared_for_later"]
+
+
+def test_the_twin_declares_the_next_tracks_and_stays_public_safe():
+    doc = (REPO / B.PLAN).read_text()
+    assert B.leaks(doc) == []
+    sec = doc[doc.index("## Next tracks (2026-12-05)"):]
+    for w in ("brdr-4", "brdp-1", "brda-1", "brd-split", "BRDP_TABLE", "BRDA_TABLE", "BRDA-none", "current_bests",
+              "render_path", "phase_board_realamp_census", "brdq-1", "no song bar"):
+        assert w in sec, w
+    for f in ("DOCS-INDEX.md", "ROADMAP.md"):
+        text = (REPO / "docs" / f).read_text()
+        assert "brda-1" in text and "brd-split" in text, f

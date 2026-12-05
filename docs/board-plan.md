@@ -1486,3 +1486,65 @@ the crunch split search. Meanwhile brd-rebuild's presets for the 5 real songs (`
 fold 2's C′ card as the carrier, the excerpt's X-LANCE stem as the target, from brd-model's sealed preset on its amp;
 `phase_board_rebuild_real_presets`) go to the user, who compares them with brd-model's in the plugin. That is not a
 board read.
+
+## Next tracks (2026-12-05)
+
+Declared 2026-12-05 (U0) from the next-tracks plan and its independent review (PASS WITH AMENDMENTS, binding
+amendments 1 to 12). Ledger: `phase_board_rebuild_page4`, `phase_board_split`, `phase_board_realamp`,
+`phase_board_scorecheck` (`board.next_tracks_declarations()`; a test holds the ledger equal to the code). Nothing
+drawn, built, rendered or heard by U0.
+
+### The gate, per track
+
+| Track | Board entry | Product change | Cheapest | Next | End to end |
+|---|---|---|---|---|---|
+| T-A, brdr-4 | brd-rebuild (confirms an existing entry: a drift signal, named) | clean songs route to rebuild-then-search (fold 2), the user's scope | 24 clean songs on backings fold 2 never saw; asked again once the census is sealed (amendment 8) | `BRDR_TABLE`, with brdr-4's own next text and the session split (amendment 10) | by ear, against brd-model |
+| T-B, brd-split | the new entry brd-split, read brdp-1 | crunch songs get the split preset | a score screen of about 56 renders picks the variant, then a page sized to decide (amendment 5) | `BRDP_TABLE` | by ear, against brd-model |
+| T-C, brda-1 | brd-rebuild's clean real row and brd-split's crunch real row | settles whether clean routing reaches real recordings | the census: zero renders, zero downloads | the count and its power, then `BRDA_TABLE` | by ear: the preset through the true DI in the real backing |
+| T-D, brdq-1 | none until the user rules a row "by the measure" may move the board | none | stage 0 zero renders | `BRDQ_TABLE` (in `learn/board_scorecheck.py`, unit D1) | no: a score |
+
+T-D starts only on the user's yes (amendment 3).
+
+### Names and tables
+
+- **brd-split** (`board.SPLIT`, pair `SPLIT_PAIR` over brd-model): brd-rebuild's search on brd-model's linear block
+  (V1; V1' the mirror, `step1_only` at 200). Its read **brdp-1** is coded by `BRDP_TABLE`: BRDP-held, BRDP-void,
+  BRDP-above (brd-split the current best for crunch built songs), BRDP-unknown, BRDP-below; 7 states, guarded by
+  `brdp_table_problems`. No BRDP cell ends in `-split` (already a cell suffix).
+- **brdr-4** (`READ_REBUILD4`): brd-rebuild over brd-model, coded by `BRDR_TABLE` by its pair.
+- **brda-1** (`READ_REALAMP`): two pairs on one page, one per class row (`REALAMP_ROWS`: clean brd-rebuild over
+  brd-model, crunch brd-split over brd-model). Its table `BRDA_TABLE` is keyed by the read id in `READ_TABLES`
+  (amendment 7), so a brda-1 code never resolves through `BRDR_TABLE`: BRDA-none (the row has no song, or brdp-1 did
+  not call the crunch row), BRDA-void, BRDA-above (the row's first entry the current best for its class on real-amp
+  songs), BRDA-unknown, BRDA-below. No hold. `CLEAN_ROUTING` holds the plan's routing table for the user.
+- **brdq-1** (`READ_SCORECHECK`): declared by name only.
+
+### The current best, per class
+
+`board.current_bests` keeps one best per (kind, class) slot: built clean, built crunch, real clean, real crunch. A read
+moves the slots its page covered (`READ_SLOTS` by read id: model-1 every slot, brdr-3 and brdr-4 built clean, brdp-1
+built crunch; brda-1 by class row). A coded read moves a slot only when the slot's best is one of its pair. On the
+reads so far it gives brd-rebuild for built clean songs and brd-model for the rest, as the north star's board says.
+The old `current_best` refuses a brda-1 row. The board table prints the slots each best holds.
+
+### The render path (amendment 1)
+
+Every render record, entry, score and page key records `render_path` ("original" or {bundle, version,
+server_sha256}); a record with none is "original", so sealed files are never edited. A read refuses when the key,
+the entries, their scores and the clip records do not share one path (`render_path_refusal` over `read_path_docs`,
+called by `board_page` and the rebuild pages' read). No render starts until the X check has run or the user names
+the path for that step.
+
+### The census (C1)
+
+`learn/board_realamp.py` (rules) and `learn/board_realamp_run.py` (`census`, `seal`): zero renders, zero downloads.
+Tiers: the label table's parts; the kept parts of held-out sets 1 to 3; sets 4 and 5 in their own tier, unspent until
+the user says yes. There is no song bar (amendment 2): the census reports the count by tier, class and fold, and the
+power at the count (`census_power`, shares 0.70, 0.75 and 0.80, tie 0.1, "underpowered at n" where the power at 0.75
+is under 0.5). C′ folds 1 and 3 are pinned (`board_rebuild.NETS_REAL`, re-EQ none) after the fit records show no
+checkpoint was chosen on its own held-out bands (amendment 6); the count is printed with and without them, with a
+fold-2-only row beside. Vocals are silent by a bleed-relative rule (`VOCAL_RULE`); the count with the vocal rule
+left to the scope page is printed beside. Parts of sessions or bands released into training on 2026-10-28
+(`cc_pool.refuse_test`: never a test again, the user's rule) are out; the count if they were allowed is printed
+beside. census.json stays private; `phase_board_realamp_census` holds its sha256
+and counts only.

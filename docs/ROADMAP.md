@@ -44,6 +44,13 @@ lives in the linked documents. Last updated 2026-12-05.
     fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).
   - The DI rebuild, and gap and oracle studies.
   - Work centred on starting presets, and the user choosing among candidates (rejected by the user).
+- **Next tracks, declared 2026-12-05** ([plan section](board-plan.md#next-tracks-2026-12-05)): brdr-4 (brd-rebuild,
+  clean, other backings, fold 2), **brd-split** (a new crunch entry: brd-rebuild's search on brd-model's linear block;
+  read brdp-1), **brda-1** (real-amp songs with a true DI: each preset through the true DI in the real backing,
+  against the real amp track; the first real read with no circle), and brdq-1 (a DI-free measure, only on the user's
+  yes). The current best is now per class: brd-rebuild for clean built songs, brd-model for crunch and real songs.
+  First the census of usable real-amp songs (zero renders), then T-B's code, then T-A. No render until the Morgan
+  Amps Suite X path is checked or the user names the path.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

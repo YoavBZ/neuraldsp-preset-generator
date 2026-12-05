@@ -99,6 +99,14 @@ was declared, what was measured, and the research behind it.
   carded the real way (agreement, a_m, a_r, lean; `BRDK_TABLE`), a score screen first. BRDK-flips by the score
   (2026-12-05). Then `learn/board_rebuild_real_run.py` (ledger `phase_board_rebuild_real_presets`): brd-rebuild's
   presets on the 5 real songs for the user's own A/B in the plugin.
+  **Next tracks** (declared 2026-12-05, U0, its own section of the same plan; ledger `phase_board_rebuild_page4`,
+  `phase_board_split`, `phase_board_realamp`, `phase_board_scorecheck`): brdr-4 (brd-rebuild on backings fold 2 never
+  saw), brd-split (a new crunch entry, read brdp-1, `BRDP_TABLE`), brda-1 (real-amp songs with a true DI, each preset
+  through the true DI in the real backing; `BRDA_TABLE` keyed by its read id), and brdq-1 (a DI-free measure,
+  declared only, the user's yes first). The current best is per kind and class (`board.current_bests`); every render
+  record, entry and page key carries `render_path`, and a read refuses mixed paths. The census (C1,
+  `learn/board_realamp.py` and `learn/board_realamp_run.py`; sealed `phase_board_realamp_census`) counts the
+  real-amp songs with the power at the count.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
