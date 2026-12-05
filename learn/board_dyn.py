@@ -294,6 +294,9 @@ STOP_REASONS = ("the carrier rule on brd-rebuild's stored rebuilt DI does not re
                 f"the level oracle misses the DI's 5-ms level by more than {LEVEL_TOL_DB:g} dB (median, before the rule)",
                 "the start reference with October's stored carrier is not reproduced within the X floor (A6)",
                 f"a first-two song's lag estimate beyond +-{LAG_FLAG_SAMPLES} samples")
+STOP_REASONS_V1 = STOP_REASONS           # phase_board_dyn's five; the code review's amendment 4 adds the sixth
+STOP_REASONS = STOP_REASONS_V1 + ("a scored song's J0 through the true DI is not finite or not positive (no song "
+                                  "leaves a row unseen: the code review's amendment 4)",)
 
 
 # --- P1's table, DYNP (A4, A5; the orchestrator's calls) --------------------------------------------------------------------
@@ -311,7 +314,7 @@ def premise_mark(row):
     return AT if m <= PREMISE_BAR + 1e-12 else ABOVE
 
 
-DYNP_TABLE = (
+DYNP_TABLE_V1 = (                        # as phase_board_dyn declared it; DYNP_TABLE is the amended one (below)
     {"code": "DYNP-stopped", "match": {"stopped": True},
      "when": "a coded P1 stop (STOP_REASONS)",
      "then": "nothing proceeds; to the orchestrator with stop.json (sealed under phase_board_dyn_premise_stop)",
@@ -346,6 +349,31 @@ DYNP_TABLE = (
      "then": ("P2 (U2 to U5 are built; A13: the user is told before any training). Whether each row is decided, and the "
               "level row's share of the true-DI row, are printed"), "best": UNCHANGED},
 )
+
+# The code review's amendment 1 (2026-12-06, phase_board_dyn_amend): dyn-true-di's carrier is the true DI after the
+# carrier rule's levelling, which is also a whole-signal EQ toward the average guitar (song_bank.measure), not the raw
+# DI brd-ceil and the score use. The drop cells say so and offer the raw-DI row (priced, never run automatically)
+# before route 1 is called dropped. Matches and codes are unchanged.
+ROW_RAW_DI = "dyn-raw-di"                # offered only: runs on the user's yes (KEY_RAW_DI)
+RAW_DI_NOTE = ("dyn-true-di's carrier is the true DI after the carrier rule's levelling, which re-EQs it toward the "
+               "average guitar (song_bank.measure: a whole-signal EQ, then the LUFS step), not the raw DI brd-ceil and "
+               "the score use; on the stored songs that rule alone adds about +2.8 dB (median) of quiet-frame fill to a "
+               "perfect carrier, so a miss here may be the rule's and not the carrier content's")
+RAW_DI_OFFER = ("before route 1 is called dropped, the priced option (about 3.45k renders, never run automatically): "
+                "the raw-DI row dyn-raw-di, the stored true DI with the LUFS step only (no EQ), the same search and "
+                "score; it runs only on the user's yes, sealed as phase_board_dyn_raw_di")
+_AMENDED_THEN = {
+    "DYNP-no-carrier": ("route 1 is not yet dropped for crunch: dyn-true-di, the true DI through the carrier rule, does "
+                        "not reach the size the ear follows, with brd-model's amp held and the stem as the target. "
+                        + RAW_DI_NOTE + ". No training. To the user: " + RAW_DI_OFFER + "; else route 2 (a learned "
+                        "tone measure); and one more row (the true DI on the true amp) would say whether the amp pick "
+                        "is the lever"),
+    "DYNP-no-carrier-amp": ("no training. " + RAW_DI_NOTE + ". To the user, not route 2 alone: a faithful carrier may "
+                            "need a song-only amp choice through it (the priced option: each amp's start rendered "
+                            "through the carrier against the stem, then a search on the songs whose amp changes); and "
+                            + RAW_DI_OFFER + "; or route 2"),
+}
+DYNP_TABLE = tuple({**c, "then": _AMENDED_THEN.get(c["code"], c["then"])} for c in DYNP_TABLE_V1)
 
 
 def dynp_states():
@@ -787,13 +815,48 @@ IMPLEMENTER_CALLS = [
 ]
 
 
+KEY_AMEND = KEY + "_amend"               # the code review's amendments (2026-12-06), before the premise seal
+KEY_RAW_DI = KEY + "_raw_di"             # the user's yes for the offered raw-DI row (only then may it run)
+RAW_DI_RULE = ("dyn-raw-di's carrier: the stored true DI with the LUFS step only (direc_check.to_lufs, no EQ), checked "
+               "for finite, length and activity, exempt from placement as dyn-true-di (Q2); built at zero renders "
+               "beside the other two in rows.json but never under the paired drop rule; searched and scored as the "
+               "other rows only once origin/board holds phase_board_dyn_raw_di (the user's yes); printed beside DYNP, "
+               "never deciding it")
+RENDER_PATH_RULE = ("the code review's amendment 2: every start, search and score record carries render_path; repro, "
+                    "search and score refuse unless this process's render path (board.render_path_id) is the plan's; "
+                    "outcome refuses unless board.render_path_refusal passes (the carry mapped) over the plan, repro, "
+                    "every start, search and score record and brd-model's stored score.json files")
+ROWS_BESIDE = ("the code review's amendment 1 and its note: beside each song in rows.json, zero renders: the true-DI "
+               "carrier (measure(DI)) against the raw DI (quiet, loud, crest, correlation, rank_margin.band_levels); "
+               "brd-rebuild's stored carrier against raw C′ (the same); the oracle gain's range and its largest "
+               "frame-to-frame step")
+MODEL_X_RULE = ("the code review's non-binding note, taken: beside each row, ln(J0 of the row / brd-model's X-rendered "
+                "J0) on half B where phase_board_x_parity's sealed x-parity.json holds brd-model's song (the board "
+                "root's), so that part of the ratio has no path mix; never deciding")
+CODE_REVIEW = {
+    "verdict": "PASS WITH AMENDMENTS (2026-12-06), four binding; taken through phase_board_dyn_amend before any seal",
+    "1": "the drop cells name the carrier rule's re-EQ and offer the raw-DI row (priced, never run automatically); "
+         "the zero-render figures beside in rows.json",
+    "2": "the render-path guard (RENDER_PATH_RULE)",
+    "3": "the chain records every PID it starts (itself, caffeinate, every python step) and names still-running "
+         "shards in STOPPED.json without killing them",
+    "4": "no silent song loss: a scored song whose J0 is not finite or not positive stops P1 (STOP_REASONS[5])",
+    "not_binding_taken": "the oracle gain's range and largest step in rows.json; brd-model's X-rendered half-B J0 "
+                         "beside (MODEL_X_RULE)",
+}
+
+
 def _cells(table):
     return {c["code"]: {k: c[k] for k in ("match", "when", "then", "best")} for c in table}
 
 
-def declaration():
-    """`phase_board_dyn`'s code-built part (the ledger holds it; a test holds them equal)."""
-    d = {"keys": {"this": KEY, "declared_for_later": list(DYN_KEYS[1:]), "read_from": B.BOARD_REF},
+def declaration(v1=False):
+    """The code-built declaration. v1: `phase_board_dyn` as declared (the ledger holds it; a test holds them equal);
+    otherwise the amended one `phase_board_dyn_amend` holds (the code review's amendments; `declaration_refusal`
+    compares against it)."""
+    table, reasons = (DYNP_TABLE_V1, STOP_REASONS_V1) if v1 else (DYNP_TABLE, STOP_REASONS)
+    later = list(DYN_KEYS[1:]) + ([] if v1 else [KEY_AMEND, KEY_RAW_DI])
+    d = {"keys": {"this": KEY, "declared_for_later": later, "read_from": B.BOARD_REF},
          "names": {"entry": DYN, "reads": {READ_CRUNCH: "crunch", READ_CLEAN: "clean"},
                    "pairs": {k: list(v) for k, v in DYN_PAIRS.items()},
                    "seconds": {k: list(v) for k, v in DYN_SECONDS.items()}, "recipe": RECIPE, "nets": list(NETS),
@@ -812,9 +875,9 @@ def declaration():
                                    "fallback_stop": FALLBACK_STOP, "lag_flag_samples": LAG_FLAG_SAMPLES,
                                    "premise_bar": PREMISE_BAR},
                      "search": SEARCH_RULE, "score": SCORE_RULE, "repro": REPRO_RULE, "drops": DROP_RULE,
-                     "stop_reasons": list(STOP_REASONS), "rule": PREMISE_RULE,
+                     "stop_reasons": list(reasons), "rule": PREMISE_RULE,
                      "order": "dyn-true-di, then dyn-true-level only on DYNP's call (level_runs)",
-                     "table": {"order": [c["code"] for c in DYNP_TABLE], "cells": _cells(DYNP_TABLE),
+                     "table": {"order": [c["code"] for c in table], "cells": _cells(table),
                                "states": len(dynp_states())}},
          "fit": {"stage": STAGE, "seed_split": SEED_SPLIT, "keep_rel": KEEP_REL, "lift": LIFT_RULE,
                  "lift_bins": LIFT_BINS, "thin_share": THIN_SHARE, "leak": {"kinds": list(LEAK_KINDS),
@@ -832,6 +895,14 @@ def declaration():
                    "slots": {READ_CRUNCH: [list(s) for s in B.READ_SLOTS[READ_CRUNCH]],
                              READ_CLEAN: [list(s) for s in B.READ_SLOTS[READ_CLEAN]]}},
          "schemas": SCHEMAS}
+    if not v1:
+        d["keys"]["this"] = KEY_AMEND
+        d["premise"]["code_review"] = CODE_REVIEW
+        d["premise"]["raw_di"] = {"row": ROW_RAW_DI, "note": RAW_DI_NOTE, "offer": RAW_DI_OFFER, "rule": RAW_DI_RULE,
+                                  "key": KEY_RAW_DI}
+        d["premise"]["render_path"] = RENDER_PATH_RULE
+        d["premise"]["rows_beside"] = ROWS_BESIDE
+        d["premise"]["model_x"] = MODEL_X_RULE
     return json.loads(json.dumps(d))
 
 

@@ -39,6 +39,16 @@ Every file lives under <data>/board-dyn/premise/ (`board_dyn.premise_root`) and 
 - **need-level**, **outcome --phase premise** (zero renders): the rows (board_dyn.PREMISE_RULE) and DYNP's cell;
   outcome.json once. `outcome --phase stored` refuses until U3 (O1).
 
+After the code review (PASS WITH AMENDMENTS, 2026-12-06; ledger `phase_board_dyn_amend`, which `plan` compares):
+- rows.json also holds, at zero renders, the offered raw-DI carrier (dyn-raw-di: the stored true DI with the LUFS step
+  only; searched and scored only once origin/board holds `phase_board_dyn_raw_di`, the user's yes; never deciding),
+  and beside each song: the true-DI carrier against the raw DI, brd-rebuild's stored carrier against raw C′, and the
+  oracle gain's range and largest step (amendment 1 and its note).
+- Every start, search and score record carries `render_path`; repro, search and score refuse a render path other than
+  the plan's; outcome refuses unless `board.render_path_refusal` passes over everything it reads (amendment 2).
+- A scored song whose J0 is not finite or not positive writes stop.json: no song leaves a row unseen (amendment 4).
+- Beside each row: ln against brd-model's X-rendered half-B J0 where phase_board_x_parity holds it (the note).
+
 No module on the entry's path imports this one (tests/test_board_dyn_check.py). No numpy or torch at import.
 """
 
@@ -70,6 +80,7 @@ FIRST = 2
 TECHNICAL = R.TECHNICAL                   # ("start",): a start-check miss reruns once
 REFUSED_KEYS = R.REFUSED_KEYS
 CHECK_KEYS = ("why", "finite", "samples", "activity", "placement_ms")   # a carrier check's record
+ALL_ROWS = D.ROWS + (D.ROW_RAW_DI,)        # the two premise rows and the offered raw-DI row
 LEVEL_EXIT = {True: 0, False: 10}         # need-level's exit codes: the level row runs, or the cell is final
 ROOT_SEALS = {"board": {"plan": RB.KEY_PLAN, "entry": (RB.KEY_ENTRY, None)},
               "screen": {"plan": R2.KEY2_PLAN, "entry": (R2.KEY2_ENTRY, "rebuild")}}
@@ -148,11 +159,21 @@ class Ctx(BSR.Ctx):
     `board_build.carrier_checks`), `measure` (the carrier rule's levelling, default `song_bank.measure`) and `parts`
     (the truth reader, default `board.song_parts`)."""
 
-    def __init__(self, *a, roots=None, carrier_checks=None, measure=None, parts=None, **k):
+    def __init__(self, *a, roots=None, carrier_checks=None, measure=None, parts=None, lufs=None, **k):
         super().__init__(*a, **k)
         self.sroot = S.screen_root(self.data)
         self.roots = tuple(roots or D.PREMISE_ROOTS)
-        self._carrier_checks, self._measure, self._parts = carrier_checks, measure, parts
+        self._carrier_checks, self._measure, self._parts, self._lufs = carrier_checks, measure, parts, lufs
+
+    def lufs(self, x):
+        """The LUFS step alone (`direc_check.to_lufs`, -22.9 LUFS, no EQ): the raw-DI row's levelling."""
+        import numpy as np
+
+        if self._lufs is not None:
+            return np.asarray(self._lufs(x), np.float32)
+        from learn.direc_check import to_lufs
+
+        return np.asarray(to_lufs(np.asarray(x, np.float64)), np.float32)
 
     def root_of(self, which):
         return self.root if which == "board" else self.sroot
@@ -301,7 +322,44 @@ def level_row(c, di):
     lag = int(RM.gcc_lag(c, np.asarray(di, np.float64)[D.LEAD:], below_hz=D.LAG_BELOW_HZ, maxlag=D.LAG_MAX))
     da = D.aligned_section(di, lag, len(c))
     g, tgt, act, hist = D.oracle_gain(c, da)
-    return c * D.gain_curve(g, len(c)), lag, da, tgt, act, hist
+    return c * D.gain_curve(g, len(c)), lag, da, tgt, act, hist, g
+
+
+def raw_di_carrier(ctx, di):
+    """The offered raw-DI row's carrier (board_dyn.RAW_DI_RULE): the stored true DI with the LUFS step only, checked
+    for finite, length and activity (placement exempt, as Q2). -> (carrier or None, check)."""
+    import numpy as np
+
+    from learn import ear_vreal as E
+
+    x = ctx.lufs(di)
+    rec = {"finite": bool(np.isfinite(x).all()), "samples": int(len(x)), "activity": None, "placement_ms": None}
+    if rec["finite"] and len(x) > D.LEAD and np.any(x):
+        rec["activity"] = E.activity(np.asarray(x[D.LEAD:], np.float64))
+    rec["why"] = B.carrier_refusal({**rec, "placement_ms": 0.0}) if rec["activity"] else "silent or not finite"
+    return (x if rec["why"] is None else None), rec
+
+
+def versus(x, ref):
+    """(numpy.) x against ref at unit RMS, same timing: the review's stats, the correlation and the three-band
+    long-term difference (`rank_margin.band_levels`)."""
+    import numpy as np
+
+    from learn import rank_margin as RM
+
+    n = min(len(x), len(ref))
+    a, b = np.asarray(x, np.float64)[:n], np.asarray(ref, np.float64)[:n]
+    return {**D.level_stats(a, b), "correlation": float(np.corrcoef(a, b)[0, 1]),
+            "bands_db": {f"{lo}-{hi} Hz": v for (lo, hi), v in zip(RM.BANDS, RM.band_levels(a, b))}}
+
+
+def gain_figures(g):
+    """(numpy.) The oracle gain's range and its largest frame-to-frame step, in dB (the review's note)."""
+    import numpy as np
+
+    g = np.asarray(g, np.float64)
+    return {"min_db": float(g.min()), "max_db": float(g.max()),
+            "largest_step_db": float(np.max(np.abs(np.diff(g)))) if len(g) > 1 else 0.0}
 
 
 def beside(cprime_car, level_car, true_car, da, lag, tgt, act):
@@ -353,7 +411,8 @@ def do_rows(ctx):
         parts = ctx.parts(t, s["root"])
         di = np.asarray(parts["di"], np.float64)
         tcar, tchk, exempt = true_di_carrier(ctx, di, gin)
-        y, lag, da, tgt, act, hist = level_row(c, di)
+        rcar, rchk = raw_di_carrier(ctx, di)
+        y, lag, da, tgt, act, hist, g = level_row(c, di)
         pre = D.level_error(y, tgt, act)
         if not pre["median"] <= D.LEVEL_TOL_DB:
             miss_level[t] = pre
@@ -361,7 +420,12 @@ def do_rows(ctx):
         drop = [w for w, x in ((D.ROW_TRUE_DI, tcar), (D.ROW_TRUE_LEVEL, lcar)) if x is None]
         if drop:
             dropped.append(t)
-        cars[t] = {D.ROW_TRUE_DI: tcar, D.ROW_TRUE_LEVEL: lcar}
+        cars[t] = {D.ROW_TRUE_DI: tcar, D.ROW_TRUE_LEVEL: lcar, D.ROW_RAW_DI: rcar}
+        side = beside(stored, lcar, tcar, da, lag, tgt, act)
+        side["oracle_gain"] = gain_figures(g)
+        side["raw_cprime_vs_stored_carrier"] = versus(np.asarray(stored, np.float64)[D.LEAD:], c)
+        if tcar is not None:
+            side["true_di_carrier_vs_raw_di"] = versus(np.asarray(tcar, np.float64)[D.LEAD:], di[D.LEAD:])
         recs[t] = {"root": s["root"], "session": s["session"], "fold": pr.get("fold"),
                    "amp": pr["amp"], "truth_amp": parts["truth_preset"]["amp"],
                    "right_amp": pr["amp"] == parts["truth_preset"]["amp"],
@@ -371,11 +435,12 @@ def do_rows(ctx):
                    "lag_samples": lag, "level_check": {**pre, "refinements": hist, "tol_db": D.LEVEL_TOL_DB},
                    "checks": {D.ROW_TRUE_DI: {**{k: tchk.get(k) for k in CHECK_KEYS},
                                               "placement_exempt": exempt},
-                              D.ROW_TRUE_LEVEL: {k: lchk.get(k) for k in CHECK_KEYS}},
+                              D.ROW_TRUE_LEVEL: {k: lchk.get(k) for k in CHECK_KEYS},
+                              D.ROW_RAW_DI: {**{k: rchk.get(k) for k in CHECK_KEYS}, "placement_exempt": True}},
                    "carriers": {w: (None if x is None else npy_sha(np.asarray(x, np.float32)))
                                 for w, x in cars[t].items()},
                    "dropped": drop or None,
-                   "beside": beside(stored, lcar, tcar, da, lag, tgt, act)}
+                   "beside": side}
         ctx.log(f"{t} ({s['root']}): lag {lag}; level before the rule {pre['median']:.3f} dB (p95 {pre['p95']:.2f}); "
                 f"true DI {tchk.get('why') or 'passes'}{' (placement exempt)' if exempt else ''}; level carrier "
                 f"{lchk.get('why') or 'passes'}")
@@ -389,6 +454,8 @@ def do_rows(ctx):
         if t in dropped:
             continue
         for w, x in by.items():
+            if x is None:                                  # the raw-DI row's carrier only: no drop rule (an offer)
+                continue
             p = carrier_path(w, t, ctx.data)
             if p.exists():
                 raise SystemExit(f"{p} exists: never overwritten")
@@ -411,14 +478,29 @@ def do_rows(ctx):
 # --- the plan ---------------------------------------------------------------------------------------------------------------------
 
 def declaration_refusal(led):
-    """(Pure.) Why P1 may not be planned from origin/board's ledger entry, or None."""
-    d = (led or {}).get(D.KEY)
-    if not isinstance(d, dict):
-        return f"{B.BOARD_REF} has no {D.KEY}: the declaration first"
-    diff = sorted(k for k, v in D.declaration().items() if d.get(k) != v)
-    if diff:
-        return f"{D.KEY} on {B.BOARD_REF} is not the code's declaration ({diff})"
+    """(Pure.) Why P1 may not be planned from origin/board's ledger entry, or None: `phase_board_dyn` holds the
+    declaration as declared, and `phase_board_dyn_amend` (the code review's amendments) the code's current one."""
+    for key, want in ((D.KEY, D.declaration(v1=True)), (D.KEY_AMEND, D.declaration())):
+        d = (led or {}).get(key)
+        if not isinstance(d, dict):
+            return f"{B.BOARD_REF} has no {key}: the declaration first"
+        diff = sorted(k for k, v in want.items() if d.get(k) != v)
+        if diff:
+            return f"{key} on {B.BOARD_REF} is not the code's declaration ({diff})"
     return None
+
+
+def model_x(ctx, which):
+    """brd-model's X-rendered J0 per song from phase_board_x_parity's sealed x-parity.json (the board root only; the
+    review's note, beside). -> ({tag: {"preset_sha256", "j0_x"}}, sha256) or ({}, None)."""
+    if which != "board":
+        return {}, None
+    p = pathlib.Path(ctx.root) / "x-parity.json"
+    if not p.exists() or B.seal_refusal(ctx.ledger(), "phase_board_x_parity", B.file_sha(p)):
+        return {}, None
+    rows = json.loads(p.read_text()).get("rows") or []
+    return ({r["tag"]: {"preset_sha256": r.get("preset_sha256"), "j0_x": r.get("j0_x")} for r in rows
+             if r.get("entry") == B.MODEL}, B.file_sha(p))
 
 
 def j0_of(score_doc, t, half):
@@ -448,6 +530,7 @@ def do_plan(ctx):
     srcs = {w: sources(ctx, w) for w in ctx.roots}
     if {w: {k: v[1] for k, v in srcs[w].items()} for w in ctx.roots} != rows["sources"]:
         raise SystemExit("a sealed source changed since rows.json")
+    xs = {w: model_x(ctx, w) for w in ctx.roots}
     songs = {}
     for t in rows["order"]:
         if t in rows["dropped"]:
@@ -455,9 +538,12 @@ def do_plan(ctx):
         r = rows["songs"][t]
         src = srcs[r["root"]]
         pr = src["rebuild_plan"][0]["songs"][t]
-        for w in D.ROWS:
-            if npy_sha(np.load(carrier_path(w, t, ctx.data))) != r["carriers"][w]:
+        for w in ALL_ROWS:
+            if r["carriers"].get(w) is not None and \
+                    npy_sha(np.load(carrier_path(w, t, ctx.data))) != r["carriers"][w]:
                 raise SystemExit(f"{t}: the stored {w} carrier is not the one rows.json names")
+        xr = xs[r["root"]][0].get(t) or {}
+        mx = xr.get("j0_x") if xr.get("preset_sha256") == pr["start_sha256"] else None
         mB, rB = j0_of(src[f"score:{B.MODEL}"][0], t, "B"), j0_of(src[f"score:{B.REBUILD}"][0], t, "B")
         if mB is None:
             raise SystemExit(f"{t}: brd-model's stored half-B J0 is missing")
@@ -466,14 +552,17 @@ def do_plan(ctx):
                     "stem_sha256": pr["stem_sha256"], "stored_carrier_sha256": pr["carrier"]["sha256"],
                     "carriers": r["carriers"], "model_j0": {h: j0_of(src[f"score:{B.MODEL}"][0], t, h) for h in "AB"},
                     "rebuild_j0": {h: j0_of(src[f"score:{B.REBUILD}"][0], t, h) for h in "AB"},
-                    "rebuild_plan_sha256": src["rebuild_plan"][1], "rebuild_j0B": rB}
+                    "rebuild_plan_sha256": src["rebuild_plan"][1], "rebuild_j0B": rB, "model_j0_x": mx}
     order = [t for t in rows["order"] if t in songs]
+    rows_order = {w: list(order) for w in D.ROWS}
+    rows_order[D.ROW_RAW_DI] = [t for t in order if songs[t]["carriers"].get(D.ROW_RAW_DI)]
     plan = {"schema": D.SCHEMAS["plan"], "commit": ctx.commit(), "rows_sha256": B.file_sha(rows_path(ctx.data)),
             "search_rule": D.SEARCH_RULE, "score_rule": D.SCORE_RULE,
             "budgets": {"step1": RB.SEARCH_RULE["step1"], "rooms": RB.SEARCH_RULE["rooms"],
                         "mics_eq": RB.SEARCH_RULE["mics_eq"]},
             "tolerance": SS.START_TOL, "lag": RB.LAG, "lag_flag_samples": D.LAG_FLAG_SAMPLES, "half": B.SEARCH_HALF,
             "held_half": B.HELD_HALF, "x_floor": D.X_FLOOR, "order": order, "first": order[:FIRST], "songs": songs,
+            "rows_order": rows_order, "model_x_sha256": {w: xs[w][1] for w in ctx.roots},
             "dropped": rows["dropped"], "sources": rows["sources"], "render_path": B.RENDER_PATH,
             "time": time.strftime("%Y-%m-%d %H:%M:%S"), "ledger": f"{B.LEDGER_ID} {D.KEY_PREMISE}"}
     save_once(out, json.loads(json.dumps(plan, default=float)))
@@ -537,21 +626,71 @@ def row_carrier(ctx, row, t, plan):
     return x32
 
 
+def start_reference(ctx, t, plan, part, x32, judge, start, stem, path):
+    """`board_rebuild_run.start_reference`, line for line, with the record's `render_path` (the code review's
+    amendment 2): the first evaluation step 1 asks for, rendered once in a fresh primed process through the carrier and
+    judged as the search judges; the lag estimate beside (never used). Written once. -> (value, renders, lag)."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+
+    path = pathlib.Path(path)
+    sha = npy_sha(x32)
+    if path.exists():
+        rec = json.loads(path.read_text())
+        if rec["input_sha256"] != sha or rec["plan_sha256"] != plan["sha256"]:
+            raise SystemExit(f"{t}: start.json was made for another carrier or plan")
+        return rec["value"], 0, rec.get("lag_estimate")
+    xs = BSR.first_evaluation(start, part["amp"])
+    if xs != LO.tdict(LO.sdict(start)):
+        raise SystemExit(f"{t}: the first evaluation is not the priming sx1(start)")
+    y = np.asarray(AM.fresh_render(ctx.renderer(), x32, part["select"], xs, xs), np.float64)
+    v, pk, rsha = judge(y, xs)
+    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
+    lag, err = None, None
+    try:
+        from analysis.aligned import estimate_lag
+
+        lag = int(estimate_lag(np.asarray(stem, np.float64), [y[trim[0]:trim[1]]]))
+    except Exception as ex:                       # noqa: BLE001  (beside only: an estimate that refuses is flagged)
+        err = repr(ex)[:300]
+    save_once(path, {"tag": t, "plan_sha256": plan["sha256"], "input_sha256": sha, "value": v, "peak_dbfs": pk,
+                     "render_sha256": rsha, "renders": 2, "lag_estimate": lag, "lag_error": err,
+                     "lag_flagged": RB.lag_flag(lag), "render_path": B.RENDER_PATH,
+                     "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return v, 2, lag
+
+
+def path_refusal(plan):
+    """(Pure.) Amendment 2: this process's render path must be the plan's."""
+    now, want = B.render_path_id(B.RENDER_PATH), B.render_path_id(plan.get("render_path"))
+    return None if now == want else f"this process renders on {now}, the plan on {want}: refused (render path)"
+
+
+def require_path(plan):
+    why = path_refusal(plan)
+    if why:
+        raise SystemExit(why)
+
+
 def run_song(ctx, t, plan, x32, out, start_out, base):
     """One song's search through the carrier x32 (renders), its record written once to `out`: brd-rebuild's
     (`board_search_run.stage`, the J0 judge on the carrier against the blanked stem, lag 0, START_TOL, budget 200);
-    the start reference by `board_rebuild_run.start_reference` at `start_out`. -> the record."""
+    the start reference by `start_reference` at `start_out`. -> the record (with its render_path)."""
     from learn import scratch_search as SS
 
     part, ref, sdoc, stem = song_inputs(ctx, t, plan)
-    base = {**base, "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": npy_sha(x32), "lag": RB.LAG}
+    base = {**base, "tag": t, "plan_sha256": plan["sha256"], "carrier_sha256": npy_sha(x32), "lag": RB.LAG,
+            "render_path": B.RENDER_PATH}
     form, start, bad = BSR.choose_start(sdoc["settings"], part["amp"])
     if form is None:
         rec = {**base, "part": t, "refused": {"start_changes_what_sounds": bad}, "renders": 0, "start_renders": 0}
         save_once(out, rec)
         return rec
     judge = BSR.j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF)
-    sref, used, lag = R.start_reference(ctx, t, plan, part, x32, judge, start, stem, path=start_out)
+    sref, used, lag = start_reference(ctx, t, plan, part, x32, judge, start, stem, start_out)
     rec = BSR.stage(part, x32, judge, ctx.renderer(), ctx.lists(), start, sref, SS.START_TOL, log=ctx.log,
                     budget=SS.BUDGET)
     rec = {**base, **rec, "start_form": form, "start_form_changes": bad, "start_renders": used, "lag_estimate": lag,
@@ -580,6 +719,7 @@ def do_repro(ctx):
     plan = require_plan_seal(ctx)
     ctx.code_check(plan)
     require_no_stop(ctx.data)
+    require_path(plan)
     if repro_path(ctx.data).exists():
         return read_json(repro_path(ctx.data))
     ctx.machine_check()
@@ -599,7 +739,7 @@ def do_repro(ctx):
             continue
         ctx.disk_guard()
         judge = BSR.j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF)
-        v, used, lag = R.start_reference(ctx, t, plan, part, x32, judge, start, stem, path=repro_start_path(t, ctx.data))
+        v, used, lag = start_reference(ctx, t, plan, part, x32, judge, start, stem, repro_start_path(t, ctx.data))
         d = abs(math.log(v / st["value"])) if v > 0 and st["value"] > 0 else math.inf
         songs[t] = {"value": v, "stored": st["value"], "abs_ln": d, "renders": used, "lag_estimate": lag,
                     "passed": d <= D.X_FLOOR}
@@ -631,9 +771,18 @@ def refusal_reason(rec):
     return R.refusal_reason(rec)
 
 
+def row_order(plan, row):
+    """(Pure.) A row's songs in run order: the plan's; the raw-DI row's, those whose raw carrier passed."""
+    return list((plan.get("rows_order") or {}).get(row) or ([] if row == D.ROW_RAW_DI else plan["order"]))
+
+
+def first_of(plan, row):
+    return row_order(plan, row)[:FIRST]
+
+
 def first_lag_stop(ctx, row, plan):
     bad = {}
-    for t in plan["first"]:
+    for t in first_of(plan, row):
         s = read_json(start_path(row, t, ctx.data))
         if s is not None and RB.lag_flag(s.get("lag_estimate")):
             bad[t] = {"lag_estimate": s.get("lag_estimate"), "lag_error": s.get("lag_error")}
@@ -642,9 +791,15 @@ def first_lag_stop(ctx, row, plan):
 
 
 def row_refusal(ctx, row, plan):
-    """Why a row may not search, or None: the level row runs only on DYNP's call."""
-    if row not in D.ROWS:
-        return f"no row {row!r}: {D.ROWS}"
+    """Why a row may not search, or None: the level row runs only on DYNP's call; the raw-DI row only on the user's
+    yes (origin/board holds phase_board_dyn_raw_di)."""
+    if row not in ALL_ROWS:
+        return f"no row {row!r}: {ALL_ROWS}"
+    if row == D.ROW_RAW_DI:
+        if not isinstance((ctx.ledger() or {}).get(D.KEY_RAW_DI), dict):
+            return f"dyn-raw-di is an offer: it runs only once {B.BOARD_REF} holds {D.KEY_RAW_DI} (the user's yes)"
+        if not row_order(plan, row):
+            return "dyn-raw-di has no song with a passing carrier"
     if row == D.ROW_TRUE_LEVEL:
         di = row_view(ctx, D.ROW_TRUE_DI, plan)
         if di is None:
@@ -660,14 +815,15 @@ def do_search(ctx, row, shard=(0, 1), first=0, rerun=False):
     ctx.code_check(plan)
     require_no_stop(ctx.data)
     require_repro(ctx, plan)
+    require_path(plan)
     why = row_refusal(ctx, row, plan)
     if why:
         raise SystemExit(why)
-    todo = R.mine(plan["order"], shard)
+    todo = R.mine(row_order(plan, row), shard)
     if first:
-        todo = [t for t in plan["first"] if t in todo][:first]
+        todo = [t for t in first_of(plan, row) if t in todo][:first]
     elif not rerun:
-        why = BSR.first_refusal(plan["first"], {t: record_of(ctx, row, t)[0] for t in plan["first"]})
+        why = BSR.first_refusal(first_of(plan, row), {t: record_of(ctx, row, t)[0] for t in first_of(plan, row)})
         if why:
             raise SystemExit(why)
         first_lag_stop(ctx, row, plan)
@@ -713,9 +869,14 @@ def do_score(ctx, row, shard=(0, 1)):
     plan = require_plan_seal(ctx)
     ctx.code_check(plan)
     require_no_stop(ctx.data)
-    if row not in D.ROWS:
+    require_path(plan)
+    if row not in ALL_ROWS:
         raise SystemExit(f"no row {row!r}")
-    todo = R.mine(plan["order"], shard)
+    if row == D.ROW_RAW_DI:
+        why = row_refusal(ctx, row, plan)
+        if why:
+            raise SystemExit(why)
+    todo = R.mine(row_order(plan, row), shard)
     recs = {}
     for t in todo:
         rec, how = record_of(ctx, row, t)
@@ -754,10 +915,15 @@ def do_score(ctx, row, shard=(0, 1)):
         j0 = B.judge_truth(parts["truth"], y, parts["di"])
         ln = {h: (math.log(j0[h] / sr["model_j0"][h]) if sr["model_j0"].get(h) and math.isfinite(j0[h]) and j0[h] > 0
                   else None) for h in "AB"}
+        if ln["B"] is None:                              # amendment 4: no song leaves a row unseen
+            write_stop(ctx, D.STOP_REASONS[5], {"row": row, "tag": t, "j0": j0, "model_j0": sr["model_j0"]},
+                       f"score --row {row}")
+        mx = (sr.get("model_j0_x") or {}).get("B")
         from learn import audibility_measure as AM
 
         save_once(out, json.loads(json.dumps(
             {**base, "fallback": None, "j0": j0, "ln_B": ln["B"], "ln_A": ln["A"], "renders": 2, "preroll_s": pre,
+             "ln_B_model_x": math.log(j0["B"] / mx) if mx else None,
              "preset_sha256": hashlib.sha256(B.preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
              "knobs": B.knob_record(doc, parts["truth_preset"])}, default=float)))
         total += 2
@@ -775,9 +941,14 @@ def row_view(ctx, row, plan):
     """A row's read (board_dyn.PREMISE_RULE) when every plan song is scored, else None: "all" (deciding), and beside
     "by_amp", "by_session", "half_A", "search_view" (the search's own half-A view through its carrier: ln(final /
     start reference)), "rebuild_stored" (brd-rebuild / brd-model on the same songs), "fallbacks", "songs"."""
-    recs = {t: read_json(score_path(row, t, ctx.data)) for t in plan["order"]}
-    if any(r is None for r in recs.values()):
+    order = row_order(plan, row)
+    recs = {t: read_json(score_path(row, t, ctx.data)) for t in order}
+    if not order or any(r is None for r in recs.values()):
         return None
+    gone = sorted(t for t, r in recs.items() if not isinstance(r.get("ln_B"), (int, float)) or
+                  not math.isfinite(r["ln_B"]))
+    if gone:                                              # amendment 4: never left out of the mean unseen
+        raise SystemExit(f"{row}: songs with no finite ln on half B {gone}: stop and audit")
     songs = plan["songs"]
     pairs = [(t, r["ln_B"]) for t, r in recs.items()]
     out = {"all": _jk(pairs),
@@ -796,6 +967,8 @@ def row_view(ctx, row, plan):
     out["search_view"] = _jk(view)
     out["rebuild_stored"] = _jk([(t, math.log(songs[t]["rebuild_j0"]["B"] / songs[t]["model_j0"]["B"]))
                                  for t in recs if songs[t]["rebuild_j0"].get("B")])
+    out["model_x"] = _jk([(t, r.get("ln_B_model_x")) for t, r in recs.items()
+                          if r.get("ln_B_model_x") is not None])     # the review's note: no path mix, beside
     out["songs"] = {t: {"ln_B": r["ln_B"], "ln_A": r["ln_A"], "fallback": r.get("fallback"),
                         "right_amp": songs[t]["right_amp"], "session": songs[t]["session"],
                         "search_view": dict(view)[t]} for t, r in recs.items()}
@@ -820,11 +993,53 @@ def do_need_level(ctx):
     return D.level_runs(di["all"]), di["all"]
 
 
-def do_outcome(ctx, phase):
-    """P1's coded cell (zero renders): outcome.json once. -> (outcome, sha256)."""
-    if phase != "premise":
+def path_docs(ctx, plan):
+    """{label: record} of everything P1's read rests on, for `board.render_path_refusal` (amendment 2): the plan, the
+    repro and its start records, every row's start, search and score records that exist, and brd-model's stored
+    score.json on each root (no render_path: 'original', carried to X by the ledger's phase_board_x_carry)."""
+    docs = {"plan": plan}
+    rp = read_json(repro_path(ctx.data))
+    if rp is not None:
+        docs["repro"] = rp
+    for t in plan["first"]:
+        s = read_json(repro_start_path(t, ctx.data))
+        if s is not None:
+            docs[f"repro/{t}"] = s
+    for row in ALL_ROWS:
+        for t in row_order(plan, row):
+            for name, p in (("start", start_path(row, t, ctx.data)), ("search", search_path(row, t, ctx.data)),
+                            ("rerun", rerun_path(row, t, ctx.data)), ("score", score_path(row, t, ctx.data))):
+                r = read_json(p)
+                if r is not None:
+                    docs[f"{row}/{name}/{t}"] = r
+    for w in sorted({s["root"] for s in plan["songs"].values()}):
+        p = B.score_json(B.MODEL, ctx.root_of(w))
+        if p.exists():
+            docs[f"{B.MODEL}/score.json@{w}"] = json.loads(p.read_text())
+    return docs
+
+
+def do_outcome(ctx, phase, carry=None):
+    """P1's coded cell (zero renders): outcome.json once (phase premise); or the offered raw-DI row's read beside it,
+    raw-outcome.json once (phase raw: after the user's yes; DYNP's cell unchanged). -> (outcome, sha256)."""
+    if phase not in ("premise", "raw"):
         raise SystemExit("`outcome --phase stored` waits for U3 (O1: no code beyond P1 before its cell)")
     plan = require_plan_seal(ctx)
+    why = B.render_path_refusal(path_docs(ctx, plan), carry)
+    if why:
+        raise SystemExit(f"P1's records: {why}")
+    if phase == "raw":
+        out = proot(ctx.data) / "raw-outcome.json"
+        if out.exists():
+            raise SystemExit(f"{out} exists: written once")
+        why = row_refusal(ctx, D.ROW_RAW_DI, plan)
+        view = None if why else row_view(ctx, D.ROW_RAW_DI, plan)
+        if view is None:
+            raise SystemExit(why or "dyn-raw-di is not scored on every song")
+        doc = {"schema": D.SCHEMAS["outcome"], "phase": "raw", "plan_sha256": plan["sha256"], "row": view,
+               "rule": D.RAW_DI_RULE, "oracle_note": D.DRIFT_SIGNALS[0], "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        save_once(out, json.loads(json.dumps(doc, default=float)))
+        return doc, B.file_sha(out)
     out = outcome_path(ctx.data)
     if out.exists():
         raise SystemExit(f"{out} exists: written once")
@@ -892,6 +1107,11 @@ def cmd_need_level(args):
 
 def cmd_outcome(args):
     doc, sha = do_outcome(_ctx(args), args.phase)
+    if args.phase == "raw":
+        a = doc["row"]["all"]
+        print(f"BOARD-DYN RAW-DI ROW (beside DYNP, never deciding): mean {a['mean']:+.4f} [{a.get('lo90')}, "
+              f"{a.get('hi90')}] over {a['songs']} songs; raw-outcome.json sha256 {sha}")
+        return
     c = doc["cell"]
     print(f"BOARD-DYN OUTCOME {c['code']}: {c['then']}\nstate {json.dumps(c['state'])}")
     for w, v in doc["rows"].items():
@@ -911,13 +1131,13 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=str(B.DATA))
         if name in ("search", "score"):
-            p.add_argument("--row", required=True, choices=D.ROWS)
+            p.add_argument("--row", required=True, choices=ALL_ROWS)
             p.add_argument("--shard", type=BB.shard, default=(0, 1))
         if name == "search":
             p.add_argument("--first", type=int, default=0)
             p.add_argument("--rerun", action="store_true")
         if name == "outcome":
-            p.add_argument("--phase", required=True, choices=("premise", "stored"))
+            p.add_argument("--phase", required=True, choices=("premise", "raw", "stored"))
         p.set_defaults(fn=fn)
     a = ap.parse_args(argv)
     a.fn(a)

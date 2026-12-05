@@ -91,14 +91,16 @@ class _Dyn:
         self.checks = w.carrier_checks
 
     def ctx(self, logs=None, carrier_checks=None):
-        w = self.w
+        w, np = self.w, self.np
         return C.Ctx(data=self.data, ledger=w.ledger, new_renderer=w.ctx().new_renderer, lists=w.ctx()._lists,
                      commit=w.commit, load_board=lambda: w.board, log=(logs.append if logs is not None else lambda m: None),
                      guard=False, roots=("board",), carrier_checks=carrier_checks or self.checks,
-                     measure=lambda x: x, parts=lambda t, which: self.truth[t])
+                     measure=lambda x: x, parts=lambda t, which: self.truth[t],
+                     lufs=lambda x: 0.5 * np.asarray(x))
 
     def declare(self):
-        self.w.ledger[D.KEY] = D.declaration()
+        self.w.ledger[D.KEY] = D.declaration(v1=True)
+        self.w.ledger[D.KEY_AMEND] = D.declaration()
 
     def seal(self, ctx):
         self.w.ledger[D.KEY_PREMISE] = {"sha256": B.file_sha(C.plan_path(self.data)),
@@ -345,3 +347,103 @@ def test_a_refused_song_scores_ln_zero_with_no_render(dyn, monkeypatch):
     assert C.do_score(ctx, D.ROW_TRUE_DI) == 0
     sc = json.loads(C.score_path(D.ROW_TRUE_DI, plan["first"][0], dyn.data).read_text())
     assert sc["ln_B"] == 0.0 and sc["fallback"] == RB.FALLBACK_REASONS[1] and sc["renders"] == 0
+
+
+# --- the code review's amendments ----------------------------------------------------------------------------------------------
+
+def _through_repro(dyn):
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.declare()
+    C.do_plan(ctx)
+    plan = dyn.seal(ctx)
+    C.do_repro(ctx)
+    return ctx, plan
+
+
+def test_the_plan_needs_the_amendment_too(dyn):
+    ctx = dyn.ctx()
+    C.do_rows(ctx)
+    dyn.w.ledger[D.KEY] = D.declaration(v1=True)
+    with pytest.raises(SystemExit, match=D.KEY_AMEND):
+        C.do_plan(ctx)
+    dyn.w.ledger[D.KEY_AMEND] = {**D.declaration(), "premise": {}}
+    with pytest.raises(SystemExit, match="not the code's declaration"):
+        C.do_plan(ctx)
+
+
+def test_rows_hold_the_raw_di_carrier_and_the_figures_beside(dyn):
+    np = dyn.np
+    rows, _ = C.do_rows(dyn.ctx())
+    for t in dyn.used:
+        r = rows["songs"][t]
+        raw = np.load(C.carrier_path(D.ROW_RAW_DI, t, dyn.data))
+        assert np.allclose(raw, 0.5 * dyn.truth[t]["di"]) and r["checks"][D.ROW_RAW_DI]["placement_exempt"]
+        assert r["carriers"][D.ROW_RAW_DI] == C.npy_sha(raw) and r["checks"][D.ROW_RAW_DI]["why"] is None
+        b = r["beside"]
+        assert set(b["oracle_gain"]) == {"min_db", "max_db", "largest_step_db"}
+        assert b["oracle_gain"]["min_db"] <= b["oracle_gain"]["max_db"]
+        for k in ("raw_cprime_vs_stored_carrier", "true_di_carrier_vs_raw_di"):
+            assert {"quiet_db", "loud_db", "crest_db", "correlation", "bands_db"} <= set(b[k]), k
+        assert b["true_di_carrier_vs_raw_di"]["correlation"] == pytest.approx(1.0)   # the stub levels nothing
+    dyn.declare()
+    plan, _ = C.do_plan(dyn.ctx())
+    assert plan["rows_order"] == {D.ROW_TRUE_DI: dyn.used, D.ROW_TRUE_LEVEL: dyn.used, D.ROW_RAW_DI: dyn.used}
+    assert all(plan["songs"][t]["model_j0_x"] is None for t in dyn.used)     # no x-parity.json in the made-up world
+
+
+def test_the_raw_di_row_runs_only_on_the_users_yes(dyn):
+    ctx, plan = _through_repro(dyn)
+    for step in (lambda: C.do_search(ctx, D.ROW_RAW_DI, first=2), lambda: C.do_score(ctx, D.ROW_RAW_DI),
+                 lambda: C.do_outcome(ctx, "raw")):
+        with pytest.raises(SystemExit, match=D.KEY_RAW_DI):
+            step()
+    dyn.w.ledger[D.KEY_RAW_DI] = {"yes": "made up"}
+    C.do_search(ctx, D.ROW_RAW_DI, first=2)
+    assert C.do_score(ctx, D.ROW_RAW_DI) == 4
+    out, _ = C.do_outcome(ctx, "raw")
+    assert out["row"]["all"]["songs"] == 2 and out["phase"] == "raw"
+
+
+def test_records_carry_the_render_path_and_a_mismatch_refuses(dyn, monkeypatch):
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    t = dyn.used[0]
+    for p in (C.start_path(D.ROW_TRUE_DI, t, dyn.data), C.search_path(D.ROW_TRUE_DI, t, dyn.data),
+              C.repro_start_path(t, dyn.data)):
+        assert json.loads(p.read_text())["render_path"] == B.RENDER_PATH
+    monkeypatch.setattr(B, "RENDER_PATH", "made-up-path")
+    for step in (lambda: C.do_search(ctx, D.ROW_TRUE_DI), lambda: C.do_score(ctx, D.ROW_TRUE_DI)):
+        with pytest.raises(SystemExit, match="render path"):
+            step()
+
+
+def test_the_outcome_refuses_a_planted_mixed_render_path(dyn):
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    C.do_score(ctx, D.ROW_TRUE_DI)
+    p = C.score_path(D.ROW_TRUE_DI, dyn.used[1], dyn.data)
+    p.write_text(json.dumps({**json.loads(p.read_text()), "render_path": "made-up-path"}))
+    with pytest.raises(SystemExit, match="mixes render paths"):
+        C.do_outcome(ctx, "premise")
+    assert not C.outcome_path(dyn.data).exists()
+
+
+def test_a_score_with_no_finite_j0_stops(dyn):
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    dyn.judge = math.inf
+    with pytest.raises(SystemExit, match="DYNP-stopped"):
+        C.do_score(ctx, D.ROW_TRUE_DI)
+    stop = json.loads(C.stop_path(dyn.data).read_text())
+    assert stop["reason"] == D.STOP_REASONS[5] and stop["numbers"]["tag"] == dyn.used[0]
+
+
+def test_a_row_view_never_leaves_a_song_out_unseen(dyn):
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    C.do_score(ctx, D.ROW_TRUE_DI)
+    p = C.score_path(D.ROW_TRUE_DI, dyn.used[1], dyn.data)
+    p.write_text(json.dumps({**json.loads(p.read_text()), "ln_B": None}))
+    with pytest.raises(SystemExit, match="no finite ln"):
+        C.row_view(ctx, D.ROW_TRUE_DI, plan)

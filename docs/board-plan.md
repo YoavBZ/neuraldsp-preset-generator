@@ -1693,11 +1693,30 @@ from both rows: P1 runs on 13 songs.
 | Cell | When | Then |
 |---|---|---|
 | DYNP-stopped | a coded P1 stop | nothing proceeds; to the orchestrator |
-| DYNP-no-carrier | dyn-true-di above -0.10, also on the right-amp songs | route 1 dropped for crunch; to the user: route 2, and the true-amp row as the amp lever's test |
-| DYNP-no-carrier-amp | dyn-true-di above -0.10, but at -0.10 or beyond on the right-amp songs (A4) | to the user: a faithful carrier may need a song-only amp choice through it (priced), or route 2 |
+| DYNP-no-carrier | dyn-true-di above -0.10, also on the right-amp songs | no training; route 1 is not yet called dropped: dyn-true-di is the true DI after the carrier rule's re-EQ toward the average guitar, not the raw DI. To the user: the raw-DI row (priced, about 3.45k renders, on a yes only), else route 2; the true-amp row as the amp lever's test |
+| DYNP-no-carrier-amp | dyn-true-di above -0.10, but at -0.10 or beyond on the right-amp songs (A4) | no training; the same note on the carrier rule; to the user: a song-only amp choice through the carrier (priced), the raw-DI row (priced), or route 2 |
 | DYNP-carrier-only | dyn-true-di at -0.10 or beyond, dyn-true-level above it (also on the right-amp songs) | no level stage; to the user: a crunch-led whole-net fine-tune or route 2 |
 | DYNP-carrier-only-amp | as above, the level row at -0.10 or beyond on the right-amp songs | to the user: the amp choice through the carrier, the fine-tune, or route 2 |
 | DYNP-level | both at -0.10 or beyond | P2 (A13: the user told first) |
+
+### After the code review (PASS WITH AMENDMENTS, 2026-12-06; `phase_board_dyn_amend`)
+`phase_board_dyn` stays as declared; `phase_board_dyn_amend` holds the code's declaration after the review, and the
+plan step compares both.
+- **The carrier rule's re-EQ (amendment 1).** The board's carrier rule levels every carrier with a whole-signal EQ
+  toward the average guitar and the LUFS step. dyn-true-di therefore searches the true DI after that EQ, while brd-ceil
+  and the score use the raw DI; on the stored songs the rule alone adds about +2.8 dB (median) of quiet-frame fill to
+  a perfect carrier. The two drop cells now say so, and offer the raw-DI row **dyn-raw-di** (the stored true DI with
+  the LUFS step only, the same search and score, about 3.45k renders) before route 1 is called dropped. It runs only
+  once `phase_board_dyn_raw_di` holds the user's yes, is never run by the chain, and is printed beside DYNP, never
+  deciding it. rows.json also holds, at zero renders, the true-DI carrier against the raw DI, brd-rebuild's stored
+  carrier against raw C′, and the oracle gain's range and largest frame-to-frame step.
+- **Render path (amendment 2).** Every start, search and score record carries its render path; repro, search and score
+  refuse a path other than the plan's; the outcome refuses mixed paths over everything it reads (the X carry mapped).
+- **PIDs (amendment 3).** The chain records its own PID, its caffeinate's and every python step's; a failing shard
+  stops the chain, and STOPPED.json names the still-running sibling shards, which are not killed.
+- **No silent song loss (amendment 4).** A scored song with no finite J0 stops P1.
+- **Beside (the review's note).** ln against brd-model's X-rendered half-B J0, where phase_board_x_parity holds it (the
+  board root's 8 crunch songs), so that part of the ratio has no path mix.
 
 ### Later phases, declared now (built only after DYNP-level: O1)
 - **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on

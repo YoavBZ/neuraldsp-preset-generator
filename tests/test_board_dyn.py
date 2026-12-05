@@ -316,10 +316,34 @@ def test_the_power_figures_are_the_boards():
         assert B.POWER_FIGURES[(s, t, 12)] == v
 
 
+def test_the_amendment_is_in_the_ledger_after_the_declaration_and_matches_the_code():
+    e = _ledger_entry()
+    a = e[D.KEY_AMEND]
+    for k, v in D.declaration().items():
+        assert a[k] == v, k
+    ks = list(e)
+    assert ks.index(D.KEY_AMEND) > ks.index(D.KEY) and D.KEY_PREMISE not in ks[:ks.index(D.KEY_AMEND)]
+    assert a["keys"]["this"] == D.KEY_AMEND and D.KEY_RAW_DI in a["keys"]["declared_for_later"]
+    assert set(a["premise"]["code_review"]) == {"verdict", "1", "2", "3", "4", "not_binding_taken"}
+    assert B.SHA.match(a["review_sha256"])
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(a), patterns=hexless) == []
+    # amendment 1 changes the drop cells' words only: codes, matches and every other cell as declared
+    assert [(c["code"], c["match"], c["when"]) for c in D.DYNP_TABLE] == [(c["code"], c["match"], c["when"])
+                                                                           for c in D.DYNP_TABLE_V1]
+    changed = [c["code"] for c, o in zip(D.DYNP_TABLE, D.DYNP_TABLE_V1) if c["then"] != o["then"]]
+    assert changed == ["DYNP-no-carrier", "DYNP-no-carrier-amp"]
+    for c in D.DYNP_TABLE:
+        if c["code"] in changed:
+            assert "re-EQs it toward the average guitar" in c["then"] and D.ROW_RAW_DI in c["then"]
+            assert "3.45k renders" in c["then"] and "never run automatically" in c["then"]
+    assert D.STOP_REASONS[:5] == D.STOP_REASONS_V1 and len(D.STOP_REASONS) == 6
+
+
 def test_the_declaration_is_in_the_ledger_and_matches_the_code():
     e = _ledger_entry()
     d = e[D.KEY]
-    for k, v in D.declaration().items():
+    for k, v in D.declaration(v1=True).items():
         assert d[k] == v, k
     assert set(d["amendments"]) == {f"A{i}" for i in range(1, 14)}
     assert set(d["orchestrator"]) == {"O1", "O2", "O3", "O4", "Q1", "Q2", "small"}
@@ -342,7 +366,8 @@ def test_the_twin_declares_brd_dyn_and_stays_public_safe():
     for w in ("brd-dyn", "brdd-1", "brdd-2", "phase_board_dyn", "phase_board_dyn_premise", "dyn-true-di",
               "dyn-true-level", "cprime-dynfit", "dynfit-no1", "dynfit-no24", *[c["code"] for c in D.DYNP_TABLE],
               "DYNF-learned", "DYNF-flat", "DYNS-crunch-lean", "DYNS-crunch-round", "DYNS-clean-worse", "BRDD1_TABLE",
-              "BRDD2_TABLE", "0.0194", "Q2", "Q1", "home ground", "oracle"):
+              "BRDD2_TABLE", "0.0194", "Q2", "Q1", "home ground", "oracle", "dyn-raw-di", "phase_board_dyn_amend",
+              "phase_board_dyn_raw_di", "re-EQ", "render path", "STOPPED.json", "no finite J0"):
         assert w.lower() in sec.lower(), w
     assert "brd-dyn" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
     assert "brd-dyn" in (REPO / "docs" / "ROADMAP.md").read_text()[:12000]

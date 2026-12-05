@@ -23096,6 +23096,720 @@
      "stop": "board-dyn-stop-1",
      "outcome": "board-dyn-outcome-1"
     }
+   },
+   "phase_board_dyn_amend": {
+    "declared": "2026-12-06, after the code review of 345e7ad0 (PASS WITH AMENDMENTS, four binding), before rows, plan or any seal; zero renders",
+    "review_sha256": "f520162fb686c1790513c2b7f89fb3794547858dbf5bd08a0908587d9ea744c6",
+    "note": "phase_board_dyn stays as declared; this key holds the code's declaration after the review's amendments 1 to 4 and the two non-binding notes taken; board_dyn_check.declaration_refusal compares both",
+    "keys": {
+     "this": "phase_board_dyn_amend",
+     "declared_for_later": [
+      "phase_board_dyn_premise",
+      "phase_board_dyn_premise_stop",
+      "phase_board_dyn_premise_outcome",
+      "phase_board_dyn_fit",
+      "phase_board_dyn_nets",
+      "phase_board_dyn_fit_outcome",
+      "phase_board_dyn_data_round",
+      "phase_board_dyn_stored",
+      "phase_board_dyn_stored_outcome",
+      "phase_board_dyn_stop",
+      "phase_board_entry_brd-dyn",
+      "phase_board_read_brdd-1",
+      "phase_board_read_brdd-1_outcome",
+      "phase_board_read_brdd-2",
+      "phase_board_read_brdd-2_outcome",
+      "phase_board_dyn_amend",
+      "phase_board_dyn_raw_di"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-dyn",
+     "reads": {
+      "brdd-1": "crunch",
+      "brdd-2": "clean"
+     },
+     "pairs": {
+      "crunch": [
+       "brd-dyn",
+       "brd-model"
+      ],
+      "clean": [
+       "brd-dyn",
+       "brd-rebuild"
+      ]
+     },
+     "seconds": {
+      "crunch": [
+       "brd-model",
+       "brd-split"
+      ],
+      "clean": [
+       "brd-rebuild",
+       "brd-model"
+      ]
+     },
+     "recipe": "cprime-dynfit",
+     "nets": [
+      "dynfit-no1",
+      "dynfit-no24"
+     ],
+     "rows": [
+      "dyn-true-di",
+      "dyn-true-level"
+     ],
+     "data_folder": "<data>/board-dyn",
+     "parts": [
+      "premise",
+      "stored",
+      "crunch",
+      "clean"
+     ],
+     "level_folder": "<data>/learn/dyn-level",
+     "grepped_free": [
+      "brd-dyn",
+      "brdd-",
+      "BRDD",
+      "board_dyn",
+      "board-dyn",
+      "dynfit",
+      "dyn_level",
+      "dyn-level",
+      "phase_board_dyn",
+      "DYNP",
+      "DYNF",
+      "DYNS",
+      "dyn-true",
+      "cprime-dynfit"
+     ],
+     "code_now": [
+      "learn/board_dyn.py",
+      "learn/board_dyn_check.py",
+      "learn/board_dyn_chain.zsh"
+     ],
+     "code_after_p1": [
+      "learn/dyn_level.py",
+      "learn/board_dyn_run.py",
+      "learn/board_dyn_songs.py",
+      "learn/board_dyn_read.py"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-dyn: brd-rebuild's pipeline with a level stage learned on a frozen C′; reads brdd-1 (crunch, against the crunch slot's best) and brdd-2 (clean, against the clean slot's best). This declaration builds P1, which decides whether the entry can exist before any training",
+     "product_change": "heard above on crunch: crunch songs get brd-dyn's preset; clean changes only on a heard win, else it keeps its best; shipping weights stays the user's D4 call",
+     "cheapest": "P1: two oracle rows on the 14 stored crunch songs (at most about 7.5k renders) before any trainer code (O1)",
+     "next": "DYNP: no-carrier (or -amp) drops the route for crunch, to the user; carrier-only (or -amp) to the user; level runs P2 (DYNF), then P3 (DYNS), then the pages (BRDD)",
+     "end_to_end": "P1's rows are oracle rows: drift-signal diagnostics that gate the training, never results; the entry is judged by ear on fresh songs against the class's current best"
+    },
+    "drift_signals": [
+     "P1's two rows are oracle rows (the true DI), one bounded run that only gates the training, never quoted as a result",
+     "P2 and P3 are component reads by the score",
+     "component work on the rebuild net, allowed only because its read is the board",
+     "the 14 stored crunch songs are scored again",
+     "real songs get no ear evidence from this plan until a built-song win"
+    ],
+    "orchestrator": {
+     "O1": "P1 is a strict gate: no trainer code before P1's cell; U2 to U5 are not built now",
+     "O2": "two level nets split by GOAT player, as brd-rebuild-2: each song rebuilt by the net that never trained on its player",
+     "O3": "the base is the October fold brd-rebuild would use for the song (fold 2 where the session is in no K3 fold); C′ is not retrained in this round",
+     "O4": "brdr-4's session order puts the stem-pairs bank's sessions last (A7: a requirement)",
+     "Q1": "(a′): g refined before the carrier rule until the stage's output carries the stored DI's 5-ms level; then the carrier rule as for every carrier; the 0.5-dB check read before the rule; the carrier figures beside (its level against the stored DI and against the dyn-true-di carrier; quiet, loud, crest, 1-ms spread). Reason: the stage's own loss optimum (its ceiling), and both rows go through the same levelling",
+     "Q2": "(ii): the true DI is exempt from the carrier rule's placement check only (aligned by construction: brd-ceil searches it at lag 0; the check exists to catch misplaced rebuilt carriers); it must pass finite, length and activity; all 14 run in both rows; the placement figures printed beside; the level row's carrier keeps the full rule",
+     "small": "P1 in the plan's order (dyn-true-di first: running the level row first saves renders only if a passing level row stood in for the true-DI row, which changes the drop logic); BRDD as two tables keyed by read id with the clean-slot resolver (board.row_best in current_bests); DYNP's -amp and -stopped cells; FALLBACK_STOP reused; each row against brd-model's stored half-B J0 with brd-rebuild's stored row beside; `outcome --phase stored` refuses until U3"
+    },
+    "amendments": {
+     "A1": "dyn-true-level is the stage's own oracle: 5-ms frames, the same interpolation, floor and RMS scaling, before the carrier rule, no transplant re-EQ or LUFS (with Q1's refinement); the acceptance: the DI's 5-ms level within 0.5 dB on active frames; the long-term-spectrum change reported, not forced; carrier stats beside",
+     "A2": "equal-width lift bins with a thin-bin merge rule, from training pairs only (LIFT_RULE)",
+     "A3": "selection half and read half per validation player, by DI file (STAGE['selection'])",
+     "A4": "P1's rows split by amp (right 5, wrong 9) and by session (13 and 1) beside; the -amp cells",
+     "A5": "each cell names its rule: P1 lenient on the mean; P3 crunch the house 'passes' with DYNS-crunch-lean; P3 clean three-way with the decided-worse row reported",
+     "A6": "U1's start-reference reproduction within phase_board_x_carry's per-song floor (REPRO_RULE)",
+     "A7": "brdd-2's second is the clean slot's best at the page; the count outside the bank and its power printed; O4 a requirement (BRDD2_RULE)",
+     "A8": "every leak kind against each net's training rows; each DI file once a page; reused P1/P3 DIs beside",
+     "A9": "ROADMAP, DOCS-INDEX, the plan doc and the ledger change in U0 and in one post-merge docs commit only",
+     "A10": "the data-round trigger coded (DATA_ROUND_RULE, data_round_trigger)",
+     "A11": "the target aligned per pair by the measured lag; its distribution recorded; a planted-lag test",
+     "A12": "the bit-exact apply under $TORCH_PY, OMP_NUM_THREADS=2, the CPU; a skip is a failure",
+     "A13": "the user told before P2 trains: the design (a learned level stage on a frozen C′), the routing (P3's clean row is what a clean song routed as crunch would get), the lift caveat"
+    },
+    "implementer_calls": [
+     "the level target's sub-floor frames use the floor (the DI's loudest less 50 dB) rather than no gain, so the oracle also lowers C′'s fill where the DI is near-silent; the active frames (at or above the floor) carry the check",
+     "a song a row's search leaves at brd-model's preset (a refusal after its one rerun) scores ln 0 with no render (it is brd-model's preset); counted toward FALLBACK_STOP",
+     "P1's rows use the same paired songs: a song dropped from either row is dropped from both",
+     "the 1-ms spread beside is the review's measure (the std of the 1-ms levels inside the DI's loud 10-ms frames, the carrier's less the DI's, median)"
+    ],
+    "stored": {
+     "roots": {
+      "board": "the board root",
+      "screen": "brd-search's screen root",
+      "clean3": "brdr-3's clean root"
+     },
+     "premise_roots": [
+      "board",
+      "screen"
+     ],
+     "rule": "a stored song is a song of the root's draw.json of the class whose brd-rebuild entry (sealed: phase_board_entry_brd-rebuild, phase_board_rebuild_page2_entry, brdr-3's) holds a searched preset: in its presets, not in its fallbacks, not flagged. Crunch: the board and screen roots (14: 13 on one backing session, 1 on another); clean: the board, screen and clean3 roots (24)",
+     "counts": {
+      "crunch": 14,
+      "clean": 24
+     }
+    },
+    "premise": {
+     "rows": {
+      "dyn-true-di": "the song's stored true DI (the song's truth folder, the board's DI form with its own lead-in) through board_build.carrier_checks against silence + the stem, as every carrier; Q2: exempt from the placement check only (aligned by construction; brd-ceil searches it at lag 0), it must pass finite, length and activity; its placement is printed beside. A ceiling for any rebuild net in this pipeline",
+      "dyn-true-level": "brd-rebuild's stored C′ output times 10^(g/20), g the oracle gain (LEVEL_RULE), with silence in front, through board_build.carrier_checks with the full rule (placement included). A ceiling for a level-only fix: the stage's own oracle (A1, Q1)"
+     },
+     "level": {
+      "frames": "240 samples (5 ms at 48 kHz), not overlapping, from the clip's first sample; a frame's level is 10 log10 of its mean square",
+      "scaling": "each signal at unit RMS over its 10 s before its frames are measured (the usual RMS scaling)",
+      "target": "the stored true DI's frame level, time-aligned to C′'s output (A11), floored at its loudest frame less 50 dB; the active frames are those at or above the floor",
+      "gain": "g in dB a frame, linearly interpolated between frame centres to every sample (held at the ends); the output is C′'s output times 10^(g/20)",
+      "oracle": "Q1 (a′), the orchestrator's call: g starts at target - C′'s frame level and is refined 3 times (g += target - the output's frame level) so the output carries the target's 5-ms level: the stage's own loss optimum (its loss is L1 on the level after the gain), applied before the carrier rule; then the carrier rule as for every carrier",
+      "check": "before the carrier rule, the median over active frames of |output level - target| is at most 0.5 dB on every song, else P1 stops (DYNP-stopped: the oracle was not built)",
+      "lag": "A11: the lag of C′'s output against the DI's 10 s (GCC-PHAT below 2000 Hz, at most 2000 samples); the DI is shifted onto C′'s timing before its frames are measured (its lead-in and zeros past its end fill the shift); the lags are recorded",
+      "c_prime": "C′'s output is brd-rebuild's stored rebuilt DI (its file under brd-rebuild's run folder, its sha256 in brd-rebuild's sealed plan): C′'s forward pass, fold 2's eq_to with a zero curve (identity) and the LUFS step, one scalar from the raw output, which the unit-RMS scaling removes",
+      "no_transplant_steps": "A1: no re-EQ and no LUFS step of rank_margin.transplant's; the carrier rule's levelling (song_bank.measure) is the board's, as for every carrier"
+     },
+     "constants": {
+      "frame": 240,
+      "floor_db": 50.0,
+      "refine": 3,
+      "level_tol_db": 0.5,
+      "lag_below_hz": 2000.0,
+      "lag_max": 2000,
+      "x_floor": 0.0194,
+      "fallback_stop": 3,
+      "lag_flag_samples": 96,
+      "premise_bar": -0.1
+     },
+     "search": "brd-rebuild's search, unchanged, through the row's carrier: the stem blanked outside half A as the target (board_ceil.blank_truth), the J0 judge on half A at lag 0 (board_search_run.j0_judge), brd-model's sealed preset on brd-model's amp as the start (board_search_run.choose_start), START_TOL, budgets 200 / 16 / 48 (board_search_run.stage); the start reference rendered once in a fresh process (board_rebuild_run.start_reference); the first two songs alone (--first 2); a technical refusal reruns once; a song still refused keeps brd-model's preset (counted; its ln is 0, no render)",
+     "score": "each row's preset through the song's stored true DI (board.render_preset, 2 renders a song, on this code's render path, X), J0 against the stored true guitar on both halves (board.judge_truth); the row's number a song is ln(J0 of the row / J0 of brd-model) on half B, brd-model's from its stored score.json (the original path, carried to X by phase_board_x_carry: at most 0.0194 ln a song)",
+     "repro": "A6: before any row's search, the path reproduces brd-rebuild's start reference on the plan's first two songs with October's stored carrier: |ln(J0 now / J0 stored)| at most phase_board_x_carry's per-song floor 0.0194 (2 renders a song); a miss or a skip stops P1 (DYNP-stopped). The search's own START_TOL start check is unchanged. Zero-render beside it: the carrier rule on brd-rebuild's stored rebuilt DI reproduces its stored carrier bit-exact on every song, else P1 stops",
+     "drops": "a song whose true-DI carrier fails finite, length or activity, or whose level carrier fails the carrier rule, is dropped from both rows (paired songs) and counted; 3 or more dropped stops P1 (brd-rebuild's FALLBACK_STOP, reused); the same for songs a row's search leaves at brd-model's preset",
+     "stop_reasons": [
+      "the carrier rule on brd-rebuild's stored rebuilt DI does not reproduce its stored carrier",
+      "3 or more songs dropped (a carrier failing) or fallen back (a refused search)",
+      "the level oracle misses the DI's 5-ms level by more than 0.5 dB (median, before the rule)",
+      "the start reference with October's stored carrier is not reproduced within the X floor (A6)",
+      "a first-two song's lag estimate beyond +-96 samples",
+      "a scored song's J0 through the true DI is not finite or not positive (no song leaves a row unseen: the code review's amendment 4)"
+     ],
+     "rule": "each row: ln(J0 of the row / J0 of brd-model) on half B through the true DI, one song one cluster, the mean with its 90% delete-one-song jackknife (board_search.jk_row); a row's mark is its mean alone, at -0.10 or beyond or above it (A5: a lenient premise gate, not 'passes'); beside, never deciding: whether it is decided (the interval wholly below 0), the split by amp (brd-model's amp is the truth's or not: the -amp cells, A4) and by session, half A, the search's own view through its carrier against the true DI's, brd-rebuild's stored row on the same songs, the level row's share of the true-DI row",
+     "order": "dyn-true-di, then dyn-true-level only on DYNP's call (level_runs)",
+     "table": {
+      "order": [
+       "DYNP-stopped",
+       "DYNP-no-carrier",
+       "DYNP-no-carrier-amp",
+       "DYNP-carrier-only",
+       "DYNP-carrier-only-amp",
+       "DYNP-level"
+      ],
+      "cells": {
+       "DYNP-stopped": {
+        "match": {
+         "stopped": true
+        },
+        "when": "a coded P1 stop (STOP_REASONS)",
+        "then": "nothing proceeds; to the orchestrator with stop.json (sealed under phase_board_dyn_premise_stop)",
+        "best": "unchanged"
+       },
+       "DYNP-no-carrier": {
+        "match": {
+         "stopped": false,
+         "true_di": "above -0.10",
+         "true_di_amp": [
+          "above -0.10",
+          "no song"
+         ]
+        },
+        "when": "dyn-true-di's mean is above -0.10, and so is its mean on the songs where brd-model's amp is the truth's",
+        "then": "route 1 is not yet dropped for crunch: dyn-true-di, the true DI through the carrier rule, does not reach the size the ear follows, with brd-model's amp held and the stem as the target. dyn-true-di's carrier is the true DI after the carrier rule's levelling, which re-EQs it toward the average guitar (song_bank.measure: a whole-signal EQ, then the LUFS step), not the raw DI brd-ceil and the score use; on the stored songs that rule alone adds about +2.8 dB (median) of quiet-frame fill to a perfect carrier, so a miss here may be the rule's and not the carrier content's. No training. To the user: before route 1 is called dropped, the priced option (about 3.45k renders, never run automatically): the raw-DI row dyn-raw-di, the stored true DI with the LUFS step only (no EQ), the same search and score; it runs only on the user's yes, sealed as phase_board_dyn_raw_di; else route 2 (a learned tone measure); and one more row (the true DI on the true amp) would say whether the amp pick is the lever",
+        "best": "unchanged"
+       },
+       "DYNP-no-carrier-amp": {
+        "match": {
+         "stopped": false,
+         "true_di": "above -0.10",
+         "true_di_amp": "at -0.10 or beyond"
+        },
+        "when": "dyn-true-di's mean is above -0.10, but at -0.10 or beyond on the songs where brd-model's amp is the truth's (A4)",
+        "then": "no training. dyn-true-di's carrier is the true DI after the carrier rule's levelling, which re-EQs it toward the average guitar (song_bank.measure: a whole-signal EQ, then the LUFS step), not the raw DI brd-ceil and the score use; on the stored songs that rule alone adds about +2.8 dB (median) of quiet-frame fill to a perfect carrier, so a miss here may be the rule's and not the carrier content's. To the user, not route 2 alone: a faithful carrier may need a song-only amp choice through it (the priced option: each amp's start rendered through the carrier against the stem, then a search on the songs whose amp changes); and before route 1 is called dropped, the priced option (about 3.45k renders, never run automatically): the raw-DI row dyn-raw-di, the stored true DI with the LUFS step only (no EQ), the same search and score; it runs only on the user's yes, sealed as phase_board_dyn_raw_di; or route 2",
+        "best": "unchanged"
+       },
+       "DYNP-carrier-only": {
+        "match": {
+         "stopped": false,
+         "true_di": "at -0.10 or beyond",
+         "true_level": "above -0.10",
+         "true_level_amp": [
+          "above -0.10",
+          "no song"
+         ]
+        },
+        "when": "dyn-true-di at -0.10 or beyond; dyn-true-level above -0.10, on all songs and on the right-amp songs",
+        "then": "the carrier matters, its level alone does not. No level stage. To the user with both numbers: a crunch-led fine-tune of the whole net (October's 1a terms; low odds by the October record; a 1-ms oracle row first is the review's non-binding suggestion) or route 2",
+        "best": "unchanged"
+       },
+       "DYNP-carrier-only-amp": {
+        "match": {
+         "stopped": false,
+         "true_di": "at -0.10 or beyond",
+         "true_level": "above -0.10",
+         "true_level_amp": "at -0.10 or beyond"
+        },
+        "when": "dyn-true-di at -0.10 or beyond; dyn-true-level above -0.10, but at -0.10 or beyond on the right-amp songs (A4)",
+        "then": "no level stage yet. To the user with both numbers: the level fix may need a song-only amp choice through the carrier (the priced option as in DYNP-no-carrier-amp), a crunch-led fine-tune, or route 2",
+        "best": "unchanged"
+       },
+       "DYNP-level": {
+        "match": {
+         "stopped": false,
+         "true_di": "at -0.10 or beyond",
+         "true_level": "at -0.10 or beyond"
+        },
+        "when": "both rows at -0.10 or beyond",
+        "then": "P2 (U2 to U5 are built; A13: the user is told before any training). Whether each row is decided, and the level row's share of the true-DI row, are printed",
+        "best": "unchanged"
+       }
+      },
+      "states": 22
+     },
+     "code_review": {
+      "verdict": "PASS WITH AMENDMENTS (2026-12-06), four binding; taken through phase_board_dyn_amend before any seal",
+      "1": "the drop cells name the carrier rule's re-EQ and offer the raw-DI row (priced, never run automatically); the zero-render figures beside in rows.json",
+      "2": "the render-path guard (RENDER_PATH_RULE)",
+      "3": "the chain records every PID it starts (itself, caffeinate, every python step) and names still-running shards in STOPPED.json without killing them",
+      "4": "no silent song loss: a scored song whose J0 is not finite or not positive stops P1 (STOP_REASONS[5])",
+      "not_binding_taken": "the oracle gain's range and largest step in rows.json; brd-model's X-rendered half-B J0 beside (MODEL_X_RULE)"
+     },
+     "raw_di": {
+      "row": "dyn-raw-di",
+      "note": "dyn-true-di's carrier is the true DI after the carrier rule's levelling, which re-EQs it toward the average guitar (song_bank.measure: a whole-signal EQ, then the LUFS step), not the raw DI brd-ceil and the score use; on the stored songs that rule alone adds about +2.8 dB (median) of quiet-frame fill to a perfect carrier, so a miss here may be the rule's and not the carrier content's",
+      "offer": "before route 1 is called dropped, the priced option (about 3.45k renders, never run automatically): the raw-DI row dyn-raw-di, the stored true DI with the LUFS step only (no EQ), the same search and score; it runs only on the user's yes, sealed as phase_board_dyn_raw_di",
+      "rule": "dyn-raw-di's carrier: the stored true DI with the LUFS step only (direc_check.to_lufs, no EQ), checked for finite, length and activity, exempt from placement as dyn-true-di (Q2); built at zero renders beside the other two in rows.json but never under the paired drop rule; searched and scored as the other rows only once origin/board holds phase_board_dyn_raw_di (the user's yes); printed beside DYNP, never deciding it",
+      "key": "phase_board_dyn_raw_di"
+     },
+     "render_path": "the code review's amendment 2: every start, search and score record carries render_path; repro, search and score refuse unless this process's render path (board.render_path_id) is the plan's; outcome refuses unless board.render_path_refusal passes (the carry mapped) over the plan, repro, every start, search and score record and brd-model's stored score.json files",
+     "rows_beside": "the code review's amendment 1 and its note: beside each song in rows.json, zero renders: the true-DI carrier (measure(DI)) against the raw DI (quiet, loud, crest, correlation, rank_margin.band_levels); brd-rebuild's stored carrier against raw C′ (the same); the oracle gain's range and its largest frame-to-frame step",
+     "model_x": "the code review's non-binding note, taken: beside each row, ln(J0 of the row / brd-model's X-rendered J0) on half B where phase_board_x_parity's sealed x-parity.json holds brd-model's song (the board root's), so that part of the ratio has no path mix; never deciding"
+    },
+    "fit": {
+     "stage": {
+      "what": "output = C′(stem) x 10^(g(t)/20); C′ frozen (October fold by folds.json, O3); g in dB on 5-ms frames, interpolated to samples (LEVEL_RULE); applied to C′'s output before the board's carrier rule",
+      "input": "frame rate 5 ms: the stem's log-mel (64 bands), the stem's frame level, C′'s output frame level; from the stem alone",
+      "net": "three 1-D convolutions and a two-layer bidirectional GRU (128 units) over the 2,000 frames, one output a frame; declared in code before training, never changed on board songs",
+      "target": "Q1 (a′): the gain that makes C′'s output carry the DI's 5-ms target level (LEVEL_RULE's oracle, the stage's own loss optimum), the DI time-aligned to C′'s output per pair (A11: the lag measured per pair and its distribution recorded; a planted-lag test)",
+      "loss": "L1 on the output's level in dB after the gain, at 10 ms and at 50 ms, on the active frames; each scale weighted to an equal share at step 0 (October's share rule), computed on training pairs only; no STFT; the CPU",
+      "sampling": "half crunch, half clean; inside crunch the A2 lift bins drawn equally (LIFT_RULE)",
+      "nets": {
+       "dynfit-no1": "trains on GOAT player group two, validates on group one (player 1)",
+       "dynfit-no24": "trains on group one, validates on group two (players 2 and 4)"
+      },
+      "bases": "each net sees C′'s outputs from October folds 0 and 2, so it works on either base",
+      "selection": "A3: each net's validation player's DI files split (seeded, by DI file) into a selection half and a read half; the kept step, the share rule's step-0 calibration where it uses validation data, and the 0.2% rule use the selection half only; DYNF reads the read half only, clustered by DI file",
+      "kept": "the lowest selection-half level error, step 0 (g = 0, C′ exactly) included; a later step replaces it only when lower by more than 0.2%; a kept step 0 on either net is DYNF-flat",
+      "stops": "a non-finite loss, a fold or data hash mismatch, the disk guard; output under learn/direc-sep/, learn/rebuild-gap/ or learn/stem-pairs/ refused; fit and features wait until no render or separation runs",
+      "bit_exact": "A12: apply with a zeroed stage reproduces brd-rebuild's stored rebuilt DI bit-exact on two songs, under $TORCH_PY with OMP_NUM_THREADS=2 on the CPU; a skip is a failure of the check",
+      "features_disk": "the stem's log-mel stored once a pair, not once a fold (about 1.5 GB at float32 per the review)",
+      "pairs": "learn/stem-pairs (2,941 pairs: 1,787 crunch, 1,154 clean; sealed by phase_board_retrain_pairs), zero renders, zero separations for the first fit"
+     },
+     "seed_split": 20262113,
+     "keep_rel": 0.002,
+     "lift": "A2: 4 equal-width lift bins over the training crunch pairs' own range (min to max of the lift measured on each training pair, stem against its DI); a bin holding under 5% of them merges into its neighbour toward the middle (an end bin into its only neighbour; an inner bin into the smaller neighbour), repeated until none is thin. Computed from the training pairs only; never from a board song. Inside crunch the bins are drawn equally; crunch and clean half each",
+     "lift_bins": 4,
+     "thin_share": 0.05,
+     "leak": {
+      "kinds": [
+       "di_file",
+       "session",
+       "player",
+       "lender_session",
+       "label",
+       "own_session",
+       "fold",
+       "backing"
+      ],
+      "rule": "A8: the stem-pairs leak kinds (DI file, session, player, lender session, label, own session) re-run against each dynfit net's actual training rows for every P3 song and every brdd song, plus the fold row (a pair is used with a base fold only if that fold never saw its DI band: board_rebuild3.leak_row) and the backing row (a fresh song's backing session is never a session of the stem-pairs bank); any hit stops; re-run after a data round"
+     },
+     "table": {
+      "order": [
+       "DYNF-learned",
+       "DYNF-flat"
+      ],
+      "cells": {
+       "DYNF-learned": {
+        "match": {
+         "crunch_lower_both": true,
+         "kept_zero": false
+        },
+        "when": "on crunch, the mean level error of C′ + stage is decided lower than C′'s for both nets (each net's read half, clustered by DI file, 90%), and neither kept step is 0",
+        "then": "P3 (the stored songs through brd-dyn's path)",
+        "best": "unchanged"
+       },
+       "DYNF-flat": {
+        "match": [
+         {
+          "crunch_lower_both": false
+         },
+         {
+          "kept_zero": true
+         }
+        ],
+        "when": "otherwise (a kept step 0 on either net included)",
+        "then": "no board run. To the user: the stem alone does not reveal the compression. Options: a level stage that is also told the candidate preset's gain block, or the measured average DI's dynamics as the carrier's level (both need a yes), or route 2",
+        "best": "unchanged"
+       }
+      }
+     }
+    },
+    "stored_run": {
+     "data_round": {
+      "pairs": 1500,
+      "labels": "crunch labels whose existing pairs sit in the upper half of the measured lift",
+      "launch_free_gb": 25.0,
+      "renders_min": 38,
+      "separations_min": 70,
+      "gb": 7.0,
+      "note": "the 'upper half of the lift' was motivated by the stored board crunch songs sitting at the 89th lift percentile: a training-distribution choice informed by board songs, not an entry parameter (the review's section 1 caveat, told to the user)"
+     },
+     "data_round_rule": "A10: the stage's residual quiet-frame error (dB, frames 20 to 40 dB under the DI's loudest) on P2's read half, a value a pair, clustered by DI file; the top lift bin (A2) against the rest; decided worse when the 90% delete-one-DI-file interval of (top mean - rest mean) lies wholly above 0. Only then, and only when P3's crunch row is not at -0.10 or beyond, the one data round runs (DYNS)",
+     "table": {
+      "order": [
+       "DYNS-crunch-page",
+       "DYNS-crunch-lean",
+       "DYNS-crunch-round",
+       "DYNS-crunch-none",
+       "DYNS-clean-page",
+       "DYNS-clean-lean",
+       "DYNS-clean-worse",
+       "DYNS-clean-none"
+      ],
+      "cells": {
+       "DYNS-crunch-page": {
+        "match": {
+         "cls": "crunch",
+         "rule": "passes"
+        },
+        "when": "crunch, brd-dyn / brd-model on the 14 stored songs passes (decided better, the mean at -0.10 or beyond)",
+        "then": "brdd-1",
+        "best": "unchanged"
+       },
+       "DYNS-crunch-lean": {
+        "match": {
+         "cls": "crunch",
+         "rule": "lean"
+        },
+        "when": "crunch: the mean at -0.10 or beyond, not decided (A5)",
+        "then": "brdd-1 only on the user's yes (undecided is not failed); the numbers to the user",
+        "best": "unchanged"
+       },
+       "DYNS-crunch-round": {
+        "match": {
+         "cls": "crunch",
+         "rule": [
+          "decided worse",
+          "other"
+         ],
+         "top_bin_worse": true,
+         "round_done": false
+        },
+        "when": "crunch: otherwise, and P2's top lift bin is decided worse than the rest (A10), and the data round has not run",
+        "then": "the one data round (1,500 crunch pairs; 25 GB free at launch), then P2 and P3 once more",
+        "best": "unchanged"
+       },
+       "DYNS-crunch-none": {
+        "match": [
+         {
+          "cls": "crunch",
+          "rule": [
+           "decided worse",
+           "other"
+          ],
+          "top_bin_worse": false
+         },
+         {
+          "cls": "crunch",
+          "rule": [
+           "decided worse",
+           "other"
+          ],
+          "round_done": true
+         }
+        ],
+        "when": "crunch: otherwise, with no data-round trigger, or after the round",
+        "then": "no crunch page; crunch keeps its best; route 2 is next",
+        "best": "unchanged"
+       },
+       "DYNS-clean-page": {
+        "match": {
+         "cls": "clean",
+         "rule": "passes"
+        },
+        "when": "clean, brd-dyn / the clean slot's best on the 24 stored songs passes",
+        "then": "brdd-2",
+        "best": "unchanged"
+       },
+       "DYNS-clean-lean": {
+        "match": {
+         "cls": "clean",
+         "rule": "lean"
+        },
+        "when": "clean: the mean at -0.10 or beyond, not decided (A5)",
+        "then": "brdd-2 only on the user's yes; clean keeps its best",
+        "best": "unchanged"
+       },
+       "DYNS-clean-worse": {
+        "match": {
+         "cls": "clean",
+         "rule": "decided worse"
+        },
+        "when": "clean: decided worse (the interval wholly above 0)",
+        "then": "no clean page; clean keeps its best; the size is reported as the routing cost (A13: what a clean song routed as crunch would get)",
+        "best": "unchanged"
+       },
+       "DYNS-clean-none": {
+        "match": {
+         "cls": "clean",
+         "rule": "other"
+        },
+        "when": "clean: otherwise",
+        "then": "no clean page; clean keeps its best; the size reported",
+        "best": "unchanged"
+       }
+      }
+     }
+    },
+    "pages": {
+     "brdd-1": {
+      "songs": "every fresh crunch DI file first, then crunch DI files used before with a new true preset (a stored mild-crunch label of another DI file and player, never one that DI had) and a new backing, up to 24 songs; each DI file at most once a page (A8)",
+      "backings": "at least three sessions, 6 to 8 songs each, amps balanced: the stored crunch session, the stored clean session in no K3 fold, and the backing builder's new sessions outside the stem-pairs bank; one scope card a new session",
+      "beside": "fresh-DI songs only; reused DIs that were P1 or P3 songs (A8); by session at 95% and clustered by session; by net; by whether brd-model's amp is the truth's; the score with its halves; the carrier's view against the true DI's; fallbacks"
+     },
+     "brdd-2": "A7: the second letter is board.current_bests(...)[('built', 'clean')] when the page is made (brd-rebuild or brd-model); brdr-4's clean songs on sessions outside the stem-pairs bank (bank sessions last in brdr-4's session order: a requirement passed to brdr-4, O4); before the page, brdd-2's song count outside the bank and its power (board.power) are printed; if too few, brdd-2 builds its own clean songs by U4's rules. If brdr-4's key is not sealed yet, brd-dyn joins it as a third letter and brdr-4's deciding row stays byte-equal (the page notice names the three-letter context)",
+     "page": {
+      "letters": 2,
+      "repeats": 2,
+      "layout": "the regular layout, ranks with ties, letters balanced within session",
+      "deciding": "brd-dyn over the page's second, all two-letter songs, 90% delete-one-song interval",
+      "hold": "the score's 90% interval of ln(J0 brd-dyn / J0 the second) on half B wholly above 0 with the mean at +0.10 or beyond: no page unless the user asks (BRDD-held)",
+      "min_share": 0.85
+     },
+     "power": {
+      "24": [
+       {
+        "share": 0.75,
+        "tie": 0.0,
+        "power": 0.77
+       },
+       {
+        "share": 0.75,
+        "tie": 0.2,
+        "power": 0.91
+       },
+       {
+        "share": 0.8,
+        "tie": 0.0,
+        "power": 0.91
+       },
+       {
+        "share": 0.8,
+        "tie": 0.2,
+        "power": 0.98
+       }
+      ],
+      "12": [
+       {
+        "share": 0.75,
+        "tie": 0.0,
+        "power": 0.65
+       },
+       {
+        "share": 0.75,
+        "tie": 0.2,
+        "power": 0.69
+       }
+      ]
+     },
+     "home_ground": [
+      "built songs only;",
+      "truths reachable in the plugin;",
+      "C′'s weights predate the trusted-data rule;",
+      "training guitars come from the same dataset as most songs, never the same player for a song;",
+      "P1 and P3 used the 14 stored crunch songs, the page uses others;",
+      "reused DIs are counted."
+     ],
+     "tables": {
+      "brdd-1": {
+       "order": [
+        "BRDD-stopped",
+        "BRDD-held",
+        "BRDD-void",
+        "BRDD-above",
+        "BRDD-unknown",
+        "BRDD-below"
+       ],
+       "cells": {
+        "BRDD-stopped": {
+         "match": {
+          "stopped": true
+         },
+         "when": "a coded stop of phase_board_dyn (P1 to P3's tables, or a run stop)",
+         "then": "by P1 to P3's tables (DYNP, DYNF, DYNS); no page",
+         "best": "the row's second entry"
+        },
+        "BRDD-held": {
+         "match": {
+          "stopped": false,
+          "held": true
+         },
+         "when": "the score holds the crunch page (brd-dyn decided worse on the held half B: the 90% interval of ln(J0 brd-dyn / J0 of the second) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+         "then": "the effect size by the score goes to the user; no page unless asked. Not an ear result",
+         "best": "the row's second entry"
+        },
+        "BRDD-void": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": false
+         },
+         "when": "the page has under 85% of its first hearings answered",
+         "then": "the page is not read; finish it",
+         "best": "the row's second entry"
+        },
+        "BRDD-above": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "heard above"
+         },
+         "when": "brd-dyn heard above the crunch slot's best on the page (the all row, 90%)",
+         "then": "brd-dyn becomes the current best for crunch built songs (with the home-ground note); brda-1's crunch real-amp row plays brd-dyn; then one net fitted on all players for the product (the user's D4 call), then T5 (brd-fx)",
+         "best": "the row's first entry"
+        },
+        "BRDD-unknown": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "not known by ear"
+         },
+         "when": "brd-dyn over the crunch slot's best not known by ear (the all row)",
+         "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside. If the share is over 0.5, brda-1's crunch row still plays brd-dyn (a point-estimate routing rule, for a beside venue only); otherwise crunch keeps its best and route 2 (a learned tone measure) is next. Never 'failed'",
+         "best": "the row's second entry"
+        },
+        "BRDD-below": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "heard below"
+         },
+         "when": "brd-dyn heard below the crunch slot's best (the all row)",
+         "then": "dropped for crunch with its effect size; where the score said closer, the clips and the score are audited first. The crunch slot is unchanged",
+         "best": "the row's second entry"
+        }
+       }
+      },
+      "brdd-2": {
+       "order": [
+        "BRDD-stopped",
+        "BRDD-held",
+        "BRDD-void",
+        "BRDD-above",
+        "BRDD-unknown",
+        "BRDD-below"
+       ],
+       "cells": {
+        "BRDD-stopped": {
+         "match": {
+          "stopped": true
+         },
+         "when": "a coded stop of phase_board_dyn (P1 to P3's tables, or a run stop)",
+         "then": "by P1 to P3's tables (DYNP, DYNF, DYNS); no page",
+         "best": "the row's second entry"
+        },
+        "BRDD-held": {
+         "match": {
+          "stopped": false,
+          "held": true
+         },
+         "when": "the score holds the clean page (brd-dyn decided worse on the held half B: the 90% interval of ln(J0 brd-dyn / J0 of the second) wholly above zero and the mean at +0.10 or beyond) and the user has not asked to hear it",
+         "then": "the effect size by the score goes to the user; no page unless asked. Not an ear result",
+         "best": "the row's second entry"
+        },
+        "BRDD-void": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": false
+         },
+         "when": "the page has under 85% of its first hearings answered",
+         "then": "the page is not read; finish it",
+         "best": "the row's second entry"
+        },
+        "BRDD-above": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "heard above"
+         },
+         "when": "brd-dyn heard above the clean slot's best on the page (the all row, 90%)",
+         "then": "brd-dyn becomes the current best for clean built songs (with the home-ground note); clean routing stays the user's scope call",
+         "best": "the row's first entry"
+        },
+        "BRDD-unknown": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "not known by ear"
+         },
+         "when": "brd-dyn over the clean slot's best not known by ear (the all row)",
+         "then": "report the share, its 90% interval, the closeness gap, the power at the interval's upper end and the score beside; clean keeps its best (brd-rebuild or brd-model, whichever the page played). Never 'failed'",
+         "best": "the row's second entry"
+        },
+        "BRDD-below": {
+         "match": {
+          "stopped": false,
+          "held": false,
+          "read": true,
+          "reading": "heard below"
+         },
+         "when": "brd-dyn heard below the clean slot's best (the all row)",
+         "then": "dropped for clean with its effect size; where the score said closer, the clips and the score are audited first. The clean slot is unchanged",
+         "best": "the row's second entry"
+        }
+       }
+      }
+     },
+     "slots": {
+      "brdd-1": [
+       [
+        "built",
+        "crunch"
+       ]
+      ],
+      "brdd-2": [
+       [
+        "built",
+        "clean"
+       ]
+      ]
+     }
+    },
+    "schemas": {
+     "rows": "board-dyn-rows-1",
+     "plan": "board-dyn-plan-1",
+     "repro": "board-dyn-repro-1",
+     "run": "board-dyn-run-1",
+     "score": "board-dyn-score-1",
+     "stop": "board-dyn-stop-1",
+     "outcome": "board-dyn-outcome-1"
+    }
    }
   }
  ],

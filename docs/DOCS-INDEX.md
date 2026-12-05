@@ -116,7 +116,7 @@ was declared, what was measured, and the research behind it.
   `learn/board_dyn_check.py`, `learn/board_dyn_chain.zsh`; ledger `phase_board_dyn`, `_premise`,
   `_premise_outcome`): a level stage learned on a frozen C′ for crunch dynamics; reads brdd-1 and brdd-2
   (`BRDD1_TABLE`, `BRDD2_TABLE`, keyed by read id). Its premise check P1 (`DYNP_TABLE`) runs first and can drop the
-  route before any training.
+  route before any training. The code review's amendments: `phase_board_dyn_amend`.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

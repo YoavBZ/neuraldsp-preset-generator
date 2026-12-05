@@ -69,7 +69,7 @@ lives in the linked documents. Last updated 2026-12-05.
   the user's route 1 for crunch: a level stage learned on a frozen C′ so the rebuilt DI's crunch dynamics come out
   right, reads brdd-1 (crunch) and brdd-2 (clean). First the premise check P1 (two oracle rows on the 14 stored
   crunch songs, `DYNP_TABLE`), which can drop the route before any training; its code is written and tested, nothing
-  run (`phase_board_dyn`).
+  run (`phase_board_dyn`; the code review's amendments in `phase_board_dyn_amend`, with the offered raw-DI row).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
