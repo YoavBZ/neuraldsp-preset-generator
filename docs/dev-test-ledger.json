@@ -21981,6 +21981,55 @@
      "move_tally_amp": "the tally reads brd-model's amp; the search runs on brd-model's amp (the start's select)",
      "lead_inc_lag": "re-checked before the crunch row ever runs"
     }
+   },
+   "phase_board_realamp_intake": {
+    "sha256": "6467451bc36a12330d6de5157c96bbbfc749adc5f102027513d461e3d086b29d",
+    "census_sha256": "40bab67fba42d6b25be173f24a4c44a8bb6aee7af1e0dc4d5a9fec256f2aea68",
+    "commit": "73c216fc030b",
+    "tiers": [
+     "label",
+     "held13",
+     "set45"
+    ],
+    "allow_released": false,
+    "counts": {
+     "clean": 20,
+     "crunch": 6
+    },
+    "by_fold": {
+     "clean": {
+      "0": 1,
+      "1": 6,
+      "2": 9,
+      "3": 4
+     },
+     "crunch": {
+      "0": 0,
+      "1": 0,
+      "2": 6,
+      "3": 0
+     }
+    },
+    "power": {
+     "clean": {
+      "0.70": 0.610985,
+      "0.75": 0.798365,
+      "0.80": 0.929145
+     },
+     "crunch": {
+      "0.70": 0.17784,
+      "0.75": 0.261005,
+      "0.80": 0.376985
+     }
+    },
+    "notes": {
+     "clean": null,
+     "crunch": "underpowered at 6"
+    },
+    "sessions_capped": 1,
+    "downloads": 0,
+    "renders": 0,
+    "sealed": "2026-12-05; zero renders, zero downloads; tiers label, held13 and set45 (the user's yes for sets 4 and 5); the released bands out"
    }
   }
  ],
