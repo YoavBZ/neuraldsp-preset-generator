@@ -169,6 +169,7 @@ def test_the_scope_cards(tmp_path, monkeypatch):
 
 
 def test_a_lend_with_rendered_other_guitars_is_not_checkable():
+    pytest.importorskip("numpy")      # BK.checkable reads numpy (CI's light runner has none)
     class R:
         kept = {1: {"draw": {"vocals_drawn": False}, "stems": {"v": [], "n": []}, "others": ["x"]},
                 2: {"draw": {"vocals_drawn": True}, "stems": {"v": ["v"], "n": []}, "others": []},

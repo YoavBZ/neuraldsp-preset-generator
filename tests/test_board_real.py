@@ -287,11 +287,26 @@ def made_up_real(tmp_path):
     return root, rec, p
 
 
+RAMP_PER_S = 1e-7          # the made-up separator's gain falls by this fraction a second
+
+
+def made_up_separator(m):
+    """Half the mix, times a gain falling by RAMP_PER_S a second. With a flat half every window's exposure is -6.0206 dB
+    and the rank fell to the last bits of the LUFS arithmetic (windows 3.6e-15 dB apart), which differ between macOS and
+    Linux numerics: on one CI runner c1 landed at 5.5 s, where no window lies 10 s away. The ramp makes the earlier
+    window the more exposed by about 4e-7 dB a 0.5-s hop, far above that noise and far below the 1e-6 sample tolerance
+    the staging checks use, so the rule's order is defined everywhere."""
+    import numpy as np
+
+    m = np.asarray(m, np.float64)
+    return 0.5 * m * (1.0 - RAMP_PER_S * np.arange(len(m)) / BR.SR)
+
+
 def staged_real(tmp_path):
-    """made_up_real with its excerpts staged by a made-up separator (half the mix) and excerpts.json written."""
-    np = pytest.importorskip("numpy")
+    """made_up_real with its excerpts staged by a made-up separator (about half the mix) and excerpts.json written."""
+    pytest.importorskip("numpy")
     root, rec, p = made_up_real(tmp_path)
-    out = BR.excerpt_song(rec, root, lambda m: 0.5 * np.asarray(m), log=lambda m: None)
+    out = BR.excerpt_song(rec, root, made_up_separator, log=lambda m: None)
     ex = {"schema": B.MODEL_SCHEMAS["excerpts"], "rule": {**B.EXCERPT_RULE, "second_call": BR.SECOND_CALL},
           "songs": {rec["tag"]: {k: v for k, v in out.items() if k != "rows"}}}
     BR.excerpts_path(root).write_text(json.dumps(ex))
@@ -304,6 +319,7 @@ def test_excerpt_song_stages_its_candidates_inside_the_span(tmp_path):
     assert out["windows"] == len(BR.window_starts(rec["span"])) == 25 and out["read"]["lead_in_s"] == B.LEAD_IN_S
     assert [c["id"] for c in out["candidates"]] == ["c1", "c2"]
     a, b = (c["excerpt"][0] for c in out["candidates"])
+    assert (a, b) == (1.0, 11.0) and out["second_gap_s"] == 10.0      # the earliest, then the first 10 s on
     assert abs(a - b) >= 10.0 and all(BR.inside_span(c["excerpt"], rec["span"]) for c in out["candidates"])
     for c in out["candidates"]:
         cd = BR.cand_dir(rec["tag"], c["id"], root)
@@ -317,7 +333,7 @@ def test_excerpt_song_stages_its_candidates_inside_the_span(tmp_path):
         assert -1.0 < c["mono_fold_loss_db"] <= 0.01 and c["files"]["ref"] == B.file_sha(cd / "ref.npy")
     assert (BR.real_v2_dir(root) / rec["tag"] / BR.EXCERPT_JSON).exists()
     with pytest.raises(SystemExit, match="never overwritten"):
-        BR.excerpt_song(rec, root, lambda m: 0.5 * np.asarray(m), log=lambda m: None)
+        BR.excerpt_song(rec, root, made_up_separator, log=lambda m: None)
 
 
 def test_the_moises_check_passes_the_true_parts_and_reports_a_miss(tmp_path):

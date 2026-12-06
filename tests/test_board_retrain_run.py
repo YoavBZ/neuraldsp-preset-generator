@@ -752,8 +752,12 @@ def test_the_timing_band_is_40_to_120_samples_early(early, ok):
 
 
 def _need_data(*paths):
-    """Real-data checks run wherever numpy is (the plan's R3: a skip counts as a failure); CI has no numpy."""
+    """Real-data checks run on this Mac wherever numpy is (the plan's R3: a skip counts as a failure). CI's runners
+    (`CI` set, as GitHub Actions does) have numpy on the analysis jobs but never the local data, so there, and only
+    there, missing data is a skip."""
     missing = [str(p) for p in paths if not pathlib.Path(p).exists()]
+    if missing and os.environ.get("CI"):
+        pytest.skip(f"CI holds no local data: {len(missing)} real-data file(s) absent")
     assert not missing, f"the real-data check needs {missing}"
 
 

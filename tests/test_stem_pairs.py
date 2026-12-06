@@ -362,6 +362,7 @@ def test_the_mix_meets_its_drawn_ratio_and_level_and_rebuilds_bit_exact():
 # --- the stop record, the guards, the render slot ------------------------------------------------------------------------
 
 def test_a_failed_check_writes_stopped_json_and_every_step_then_refuses(tmp_path):
+    pytest.importorskip("numpy")      # the steps import numpy before they refuse (CI's light runner has none)
     with pytest.raises(P.Stopped):
         P.stop(tmp_path, "P1", "made up", {"n": 1})
     doc = json.loads((tmp_path / "STOPPED.json").read_text())
@@ -375,6 +376,7 @@ def test_a_failed_check_writes_stopped_json_and_every_step_then_refuses(tmp_path
 
 
 def test_render_takes_a_render_slot_before_its_first_render_and_refuses_without_the_seal(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")      # the render step imports numpy (CI's light runner has none)
     from learn import local_objective as LO
 
     plan = {"smoke": None, "pairs": [{"id": "made-up-p", "window": "w", "label": {"key": "k", "sha": "s"}}]}
