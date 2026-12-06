@@ -24539,6 +24539,42 @@
       }
      }
     }
+   },
+   "phase_board_dyn_page_draw": {
+    "sealed": "2026-12-06, before any build render: brdd-1's draw.json; zero renders",
+    "draw_sha256": "6cd88baba2a4638c280fb4c31b8b0edf7f10caaf99e3904944df4d4bbfe1bde5",
+    "code": "627df8b0",
+    "sessions_sha256": "43f68efb61243093d4a177675bee24d2fd03d90595a626099af6da05b11e8ba4",
+    "counts": {
+     "songs": 18,
+     "class": "crunch",
+     "fresh": 10,
+     "reused": 8,
+     "fresh_available": 10,
+     "reused_available": 16,
+     "attempts": 1,
+     "sessions": {
+      "s1": 6,
+      "s2": 6,
+      "n4": 6
+     },
+     "amps": {
+      "ac20": 6,
+      "pr12": 6,
+      "sw50r": 6
+     },
+     "true_preset_overlap": 6,
+     "truth_label_exclusions": {
+      "Silent Waves or Drowning (by path)": 3
+     },
+     "drawn_on_sealed_lists": 0
+    },
+    "beside_rows": {
+     "reused_earlier_crunch_dis": 8,
+     "selection_set_dis": 6,
+     "shared_truths": 6
+    },
+    "confound": "fresh DI files first fills Forkupines (6 fresh) and Hazael (4 fresh, 2 reused); North To Alaska carries 6 reused: the fresh-DI row and the session rows are confounded on this page (beside only; the all row decides)"
    }
   }
  ],
