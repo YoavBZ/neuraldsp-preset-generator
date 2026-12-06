@@ -119,6 +119,12 @@ was declared, what was measured, and the research behind it.
   (`BRDD1_TABLE`, `BRDD2_TABLE`, keyed by read id). Its premise check P1 (`DYNP_TABLE`) runs first and can drop the
   route before any training. The code review's amendments: `phase_board_dyn_amend`.
   The crunch page brdd-1 (`learn/board_dyn_page.py`, `learn/board_dyn_page_run.py`; `phase_board_dyn_page`).
+  **The clean route** (declared 2026-12-06, its own section of the same plan; code `learn/product_rebuild.py`, the
+  stage, and `learn/product_parity.py`, the parity check; tests `tests/test_product_rebuild.py` and
+  `tests/test_product_parity.py`; ledger `phase_product_clean_route`, later `_parity_plan` and `_parity_outcome`,
+  on the render path `phase_product_render_path`): brd-rebuild's chain for clean songs in the product, crunch on the
+  model path, brd-model's preset on any declared failure; parity on brda-1's 8 fold-2 songs by content hash
+  (`PCR_TABLE`). Code only.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the

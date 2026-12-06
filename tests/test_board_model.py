@@ -149,7 +149,11 @@ def test_the_real_closure_holds_the_scripts_stages_and_their_modules():
               "learn/full_controls_c3.py", "learn/loudness_step.py", "learn/knob_ceiling.py", "format/parser.py",
               "learn/direct_stems.py", "learn/amp_di_compare.py"):
         assert f in got
+    # The clean route's review, A3 option (a): brd-model's frozen recipe (learn/product_path.py's closure) stays free
+    # of the board's modules. The rebuild route (learn/product_rebuild.py) may import them; it sits outside this
+    # closure, and tests/test_product_rebuild.py's no-git, no-ledger test covers it instead.
     assert "learn/board.py" not in got and "learn/board_model.py" not in got
+    assert "learn/product_rebuild.py" not in got and "learn/product_parity.py" not in got
 
 
 def test_files_refusal_wants_every_file_equal_to_mains():
