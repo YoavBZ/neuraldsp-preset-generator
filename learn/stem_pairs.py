@@ -2,7 +2,7 @@
 `learn/board_retrain.py`). A pair's input is the X-LANCE stem of a self-built mix; its target is the levelled DI window
 (the board's DI form). Every exclusion and every P1-P4 check is a tested function (tests/test_stem_pairs.py).
 
-    MAIN=/Users/yoavbz/projects/neuraldsp-preset-generator/.venv/bin/python
+    MAIN=$HOME/projects/neuraldsp-preset-generator/.venv/bin/python
     MSST=~/ndsp-presets/tools/msst-venv/bin/python
     $MAIN -m learn.stem_pairs pool   [--root R] [--smoke N]   # zero renders: windows, labels, backing sections
     $MAIN -m learn.stem_pairs plan   [--root R]               # zero renders: plan.json and leak.json (seeded)

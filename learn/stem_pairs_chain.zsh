@@ -45,7 +45,7 @@ done
 [[ -n "${ROOT}" ]] || ROOT="${DATA}/learn/stem-pairs"
 [[ -n "${PIDS}" ]] || PIDS="${ROOT}/pids.txt"
 REPO="${0:A:h:h}"
-MAIN="${CHAIN_MAIN:-/Users/yoavbz/projects/neuraldsp-preset-generator/.venv/bin/python}"
+MAIN="${CHAIN_MAIN:-${HOME}/projects/neuraldsp-preset-generator/.venv/bin/python}"
 MSST="${CHAIN_MSST:-${DATA}/tools/msst-venv/bin/python}"
 TORCH_PY="${CHAIN_TORCH:-${DATA}/tools/demucs-venv/bin/python}"
 LOGS="${ROOT}/logs"

@@ -43,7 +43,7 @@ done
 [[ -n "${ROOT}" ]] || ROOT="${DATA}/board-dyn"
 [[ -n "${PIDS}" ]] || PIDS="${DATA}/handover/$(date '+%Y-%m-%d')/brd-dyn-pids.txt"
 REPO="${0:A:h:h}"
-MAIN="${CHAIN_MAIN:-/Users/yoavbz/projects/neuraldsp-preset-generator/.venv/bin/python}"
+MAIN="${CHAIN_MAIN:-${HOME}/projects/neuraldsp-preset-generator/.venv/bin/python}"
 LOGS="${ROOT}/logs"
 mkdir -p "${ROOT}" "${LOGS}" "${PIDS:h}"
 cd "${REPO}" || exit 70
