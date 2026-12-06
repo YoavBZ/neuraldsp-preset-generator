@@ -24006,6 +24006,19 @@
       }
      }
     }
+   },
+   "phase_board_dyn_cprime_lufs_plan": {
+    "sealed": "2026-12-06, before any dyn-cprime-lufs render; zero renders so far (cprime-rows, cprime-plan)",
+    "sha256": "cfd94befe7c60867cbc319a40bb3db1a9a74a65d671a41b1a4e8397e82fed8d3",
+    "rows_sha256": "18dfe6f1a38ea38519634ef972a8e23ee80d552743f1ef6a5511bff2c2e260b1",
+    "commit": "76d416656b7e62cf790eb2afc74e74b55bf5d7f7",
+    "parent_plan_sha256": "0b1ed3d40c898a55267493a94cb1e524274f2c3c136e17f885c6fffcdc79a8d2",
+    "songs": 12,
+    "dropped": {
+     "P1": 1,
+     "this row": 1
+    },
+    "drop_reason": "4292aa's LUFS-levelled C′ carrier is placed -4.0 ms off (the carrier rule's placement check, kept)"
    }
   }
  ],
