@@ -24457,6 +24457,28 @@
      "note": "an onset-envelope check could not separate a 10-ms shifted track from this spread"
     },
     "unchanged": "the BRDD cells and matches; the draw, the entry and the read"
+   },
+   "phase_board_dyn_page_sessions": {
+    "sealed": "2026-12-06, before the draw: brdd-1's sessions-sealed.json with the scope page's verdicts; zero renders",
+    "sha256": "43f68efb61243093d4a177675bee24d2fd03d90595a626099af6da05b11e8ba4",
+    "sessions_json_sha256": "02361b3d17dded3b04a3bcc94e7adc0f34964d377184b621959b21228d1490f7",
+    "scope_page": {
+     "build": "a14e3628bd51",
+     "answers_sha256_prefix": "6c98de5b",
+     "verdicts": {
+      "n4 North To Alaska": "keep",
+      "n3 Goran Levi": "heard (a guitar is heard): dropped"
+     },
+     "listener_note_n4": "the bass's high parts are not the electric guitar"
+    },
+    "sessions": [
+     "s1 Forkupines (stored, crunch)",
+     "s2 Hazael A Mi Lado (stored, clean; set 5)",
+     "n4 North To Alaska (new, trimmed to its shortest kept track by phase_board_dyn_page_trim)"
+    ],
+    "count": 3,
+    "songs": 18,
+    "note": "the declared one-keep case (final_sessions: the stored sessions, then the kept new ones in the candidates' order): 3 sessions of 6, 18 songs; n1 and n2 refused by the session rule before the scope page"
    }
   }
  ],
