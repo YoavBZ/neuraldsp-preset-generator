@@ -24479,6 +24479,66 @@
     "count": 3,
     "songs": 18,
     "note": "the declared one-keep case (final_sessions: the stored sessions, then the kept new ones in the candidates' order): 3 sessions of 6, 18 songs; n1 and n2 refused by the session rule before the scope page"
+   },
+   "phase_board_read_brda-1_outcome": {
+    "read_sha256": "065123bcd8a836ac4dc8611c7f37aba025198da40c35e598ef4235e807521a09",
+    "codes": {
+     "clean": "BRDA-above",
+     "crunch": "BRDA-none"
+    },
+    "bests": {
+     "clean": "brd-rebuild",
+     "crunch": "brd-model"
+    },
+    "rows": {
+     "clean": {
+      "cards": 19,
+      "above": 16,
+      "ties": 3,
+      "below": 0,
+      "share": 0.9210526315789473,
+      "lo90": 0.8465365751932274,
+      "hi90": 0.9955686879646672,
+      "reading": "heard above",
+      "j0_mean": -0.17782792510279705,
+      "closeness_gap": 1.3157894736842106
+     },
+     "crunch": null
+    },
+    "power": {
+     "clean": {
+      "0.70": 0.600325,
+      "0.75": 0.786905,
+      "0.80": 0.92145
+     },
+     "crunch": null
+    },
+    "notes": {
+     "clean": null,
+     "crunch": null
+    },
+    "deciding_songs": {
+     "clean": 19,
+     "crunch": 0
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "board_lines": {
+     "clean": "BRDA-above; heard above by song; by band above (the largest band 6 of 19)",
+     "crunch": "BRDA-none"
+    },
+    "bands": {
+     "clean": {
+      "bands": 9,
+      "largest_songs": 6,
+      "songs": 19,
+      "agrees": true,
+      "power_at_band_count": {
+       "0.70": 0.393275,
+       "0.75": 0.535085,
+       "0.80": 0.68677
+      }
+     }
+    }
    }
   }
  ],
