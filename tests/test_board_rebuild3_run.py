@@ -314,3 +314,95 @@ def test_the_plan_refuses_without_the_earlier_outcomes_or_on_a_changed_preset(wo
     p.write_text(p.read_text().replace('"select": 2', '"select": 1'))
     with pytest.raises(SystemExit, match="models.json seals"):
         P2.do_plan(ctx)
+
+
+# --- brdd-1's preview amendment: a near-silent stem's non-finite rebuild (phase_board_dyn_page_preview_amend) -------------
+
+class _PageNoRebuild(P3.Page3):
+    """Page 3 with brdd-1's opt-in (board_dyn_page_run.PageDyn.NO_REBUILD_FALLBACK)."""
+    NO_REBUILD_FALLBACK = True
+
+
+def _nan_on_silence(np):
+    def recipe(fold, s):
+        s = np.asarray(s, np.float64)
+        if np.sqrt(np.mean(s ** 2)) < 1e-3:
+            return np.full(len(s), np.nan)
+        return 0.5 * s + 1e-3 * fold
+    return recipe
+
+
+def _near_silent(world, t, scale=1e-5):
+    np = world.np
+    md = P3.model_dir(t, world.data)
+    stem = (np.asarray(world.stems[t]) * scale).astype(np.float32)
+    np.savez(md / "window.npz", mix=np.asarray(world.stems[t], np.float32) * 1.5, stem=stem, sep_mix=stem)
+    world.stems[t] = np.asarray(stem, np.float64)
+    world.recipe = _nan_on_silence(np)
+
+
+def _ctx_with(world, pg):
+    return P2.Ctx(data=world.data, ledger=world.ledger, new_renderer=_Scaled, lists=LISTS, commit=world.commit,
+                  load_board=lambda: world.board, log=lambda m: None, guard=False, recipe=world.recipe,
+                  carrier_checks=world.carrier_checks, pg=pg)
+
+
+def test_earlier_pages_still_stop_on_a_non_finite_rebuild(world):
+    from learn import board_rebuild4_run as P4
+
+    _near_silent(world, world.tags[1])
+    ctx = _ctx_with(world, P3.PAGE3)
+    _, msha = P3.do_models(ctx)
+    world.ledger[R3.KEY3_MODELS] = {"sha256": msha}
+    with pytest.raises(SystemExit, match="not finite"):
+        P3.do_preview(ctx)
+    assert P2.PAGE2.NO_REBUILD_FALLBACK is False and P3.PAGE3.NO_REBUILD_FALLBACK is False
+    assert P4.PAGE4.NO_REBUILD_FALLBACK is False
+
+
+def test_the_opt_in_still_stops_on_a_non_finite_rebuild_of_an_audible_stem(world):
+    np = world.np
+    world.recipe = lambda fold, s: np.full(len(s), np.nan)
+    ctx = _ctx_with(world, _PageNoRebuild())
+    _, msha = P3.do_models(ctx)
+    world.ledger[R3.KEY3_MODELS] = {"sha256": msha}
+    with pytest.raises(SystemExit, match="not finite"):
+        P3.do_preview(ctx)
+
+
+def test_the_opt_in_carries_a_no_rebuild_song_as_the_entrys_fallback(world):
+    t = world.tags[1]
+    _near_silent(world, t)
+    pg = _PageNoRebuild()
+    ctx = _ctx_with(world, pg)
+    _, msha = P3.do_models(ctx)
+    world.ledger[R3.KEY3_MODELS] = {"sha256": msha}
+    rec, _ = P3.do_preview(ctx)
+    nr = {"sha256": None, "why": P3.R2.NO_REBUILD}
+    assert rec["songs"][t]["folds"] == {"0": nr, "2": nr}
+    assert rec["songs"][t]["no_rebuild"]["stem_rms_db"] < P3.R2.NO_REBUILD_STEM_DB
+    assert not P3.preview_file(t, 0, world.data, pg).exists()
+    gate, gsha = P3.do_preview_gate(ctx)
+    world.ledger[R3.KEY3_PREVIEW] = {"sha256": gsha}
+    assert gate["fallbacks"] == sorted([world.fail, t])
+    assert tuple(gate["songs"][t]["preview"]) == (None, None, None, False)
+    plan, rep = _through_answers(world, ctx)
+    rb = json.loads(P2.rebuild_json(world.data, pg).read_text())
+    cj = json.loads(P2.carriers_json(world.data, pg).read_text())
+    assert rb["songs"][t]["di_sha256"] is None and not P2.di_path(t, world.data, pg).exists()
+    assert cj["songs"][t]["carrier_sha256"] is None and cj["songs"][t]["check"]["why"] == P3.R2.NO_REBUILD
+    assert plan["fallbacks"] == sorted([world.fail, t]) and plan["songs"][t]["carrier"] is None
+    assert t not in plan["first"]
+    assert rep["fallbacks"] == sorted([world.fail, t]) and rep["searched"] == 4
+
+
+def test_preview_problems_match_a_no_rebuild_row_only_to_a_no_rebuild_preview():
+    from learn import board_rebuild2 as R2
+
+    rec = R2.no_rebuild_check()
+    assert R2.preview2_problems("t", rec, {"t": (None, None, None, False)}) == []
+    assert R2.preview2_problems("t", rec, {"t": (-1, 1.0, 1.0, True)})
+    assert R2.no_rebuild_refusal(True, False, -76.0) is None
+    assert "finite" in R2.no_rebuild_refusal(True, True, -76.0)
+    assert "length" in R2.no_rebuild_refusal(False, False, -76.0)
+    assert "dB" in R2.no_rebuild_refusal(True, False, -20.0)

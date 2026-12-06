@@ -111,11 +111,37 @@ GATE2 = {
 }
 
 
+NO_REBUILD = ("no rebuild: the rebuild of a near-silent separator stem is not finite; the song keeps brd-model's preset "
+              "(the entry's fallback)")
+NO_REBUILD_STEM_DB = -50.0               # the stem's rms in dBFS under which a non-finite rebuild is a fallback, not a fault
+
+
+def no_rebuild_check():
+    """(Pure.) The carrier-check record of a song with no rebuild: it fails, with no placement and no activity."""
+    return {"why": NO_REBUILD, "finite": False, "samples": None, "activity": None, "placement_ms": None}
+
+
+def no_rebuild_refusal(same_length, finite, stem_rms_db):
+    """(Pure.) Why a non-finite rebuild may not count as a no-rebuild fallback (a fault), or None: only a rebuild of the
+    stem's length from a stem under NO_REBUILD_STEM_DB rms. Used only by a page that declares NO_REBUILD_FALLBACK."""
+    if finite:
+        return "the rebuild is finite"
+    if not same_length:
+        return "the rebuild is not the stem's length"
+    if not (isinstance(stem_rms_db, (int, float)) and stem_rms_db < NO_REBUILD_STEM_DB):
+        return f"the stem is at {stem_rms_db} dB rms, not under {NO_REBUILD_STEM_DB} dB"
+    return None
+
+
 def preview2_problems(t, rec, preview=None, tol=RB.ACTIVITY_TOL):
-    """(Pure.) How one screen song's carrier check differs from PREVIEW2, or []. rec: `carrier_checks`' record."""
+    """(Pure.) How one screen song's carrier check differs from PREVIEW2, or []. rec: `carrier_checks`' record. A
+    no-rebuild song (NO_REBUILD) matches only a preview row with no placement, no activity and a fail."""
     preview = PREVIEW2 if preview is None else preview
     if t not in preview:
         return [f"{t}: not in page 2's preview"]
+    if rec.get("why") == NO_REBUILD:
+        return [] if tuple(preview[t]) == (None, None, None, False) else [
+            f"{t}: no rebuild; the preview {tuple(preview[t])} had one"]
     pl, a, b, passes = preview[t]
     out = []
     if (rec.get("why") is None) != passes:

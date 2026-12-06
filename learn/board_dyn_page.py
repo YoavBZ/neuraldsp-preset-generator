@@ -123,6 +123,39 @@ def trim_declaration():
         "unchanged": "the BRDD cells and matches; the draw, the entry and the read"}, ensure_ascii=False))
 
 
+KEY_PREVIEW_AMEND = KEY + "_preview_amend"  # the preview's no-rebuild fallback (the orchestrator's option A), before the
+#                                             preview re-runs
+NO_REBUILD_SONG = "8fbd62e887e3"
+
+
+def preview_amend_declaration():
+    """`phase_board_dyn_page_preview_amend`'s code-built part: a non-finite rebuild of a near-silent separator stem is
+    the entry's declared fallback (board_rebuild2.NO_REBUILD; PageDyn.NO_REBUILD_FALLBACK, an opt-in: earlier pages
+    still stop on it)."""
+    from learn import board_rebuild2 as R2
+
+    return json.loads(json.dumps({
+        "keys": {"this": KEY_PREVIEW_AMEND, "after": KEY_TRIM, "read_from": B.BOARD_REF},
+        "decision": "the orchestrator's option A (2026-12-06, a delegated technical call under the user's standing "
+                    "instruction of 2026-11-23): a near-silent separator stem's non-finite rebuild counts as the "
+                    "entry's declared fallback: brd-dyn keeps brd-model's preset, the card is counted and shown on one "
+                    "letter, out of the deciding read; the sealed draw stays; the product falls back the same way when "
+                    "separation fails",
+        "rule": {"why": R2.NO_REBUILD, "stem_rms_db_under": R2.NO_REBUILD_STEM_DB,
+                 "only": "a rebuild of the stem's length, not finite, from a stem under that level; any other "
+                         "non-finite rebuild still stops the step",
+                 "carried": "preview (no file, the fold row names no sha256), preview-gate and folds (a failing check "
+                            "with no placement and no activity), rebuild-di (reproduced: still not finite, no file), "
+                            "carriers (no carrier: the fallback), plan (the fallback)"},
+        "song": {"tag": NO_REBUILD_SONG, "session": "North To Alaska", "stem_lufs": -66.8, "mix_lufs": -13.3,
+                 "stem_rms_db": -76.0, "repeat_separation": "the same stem (-66.8 LUFS): deterministic",
+                 "guitar_in_mix": "song minus backing -16.7 dB rms against the backing's -17.1 dB; bass-heavy "
+                                  "(40-250 Hz)"},
+        "deciding": 17,
+        "unchanged": "the BRDD cells and matches; the draw, the sessions, the entry's other songs and the read"},
+        ensure_ascii=False))
+
+
 # --- the draw (pure apart from `random`) -------------------------------------------------------------------------------------
 
 DRAW_RULE = {

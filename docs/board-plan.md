@@ -1826,6 +1826,17 @@ inside the trimmed span. There is no envelope alignment check: the scope card is
 the stored sessions, whose tracks also differ in length. An onset-envelope check was measured: it could not
 separate a 10-ms shifted track from the stored sessions' own spread of 11 to 91 ms. No one-shot track is left out.
 
+**The scope answers and the draw.** North To Alaska was kept and Goran Levi dropped (a guitar is heard), so the page
+has 3 sessions and 18 songs. Forkupines holds 6 fresh DI files, Hazael 4 fresh and 2 reused, North To Alaska 6
+reused: the fresh-DI row and the session rows are confounded, beside only.
+
+**No rebuild (`phase_board_dyn_page_preview_amend`, the orchestrator's option A).** On one North To Alaska song the
+X-LANCE stem is almost silent (−66.8 LUFS against the mix's −13.3; a repeat separation gives the same stem), though the
+guitar sits level with the backing. C′'s rebuild of it is not finite. Such a song (non-finite, the stem's length, the
+stem under −50 dB rms) now counts as the entry's declared fallback: brd-dyn keeps brd-model's preset, the card plays on
+one letter, out of the deciding read (17 deciding). The page opts in (`NO_REBUILD_FALLBACK`); every earlier page still
+stops on a non-finite rebuild. The product falls back the same way when separation fails.
+
 **The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
 orchestrator's go after the code review.
 

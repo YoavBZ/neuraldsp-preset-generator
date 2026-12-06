@@ -378,12 +378,21 @@ def do_preview(ctx):
                 raise SystemExit(f"{p} exists: written once")
             x = np.asarray(ctx.recipe(f, stem), np.float64)
             if len(x) != len(stem) or not np.isfinite(x).all():
-                raise SystemExit(f"{t}: fold {f}'s rebuild is not finite or not the stem's length")
+                why = R2.no_rebuild_refusal(len(x) == len(stem), False, P2.stem_rms_db(stem))
+                if not P2.no_rebuild_allowed(ctx) or why:
+                    raise SystemExit(f"{t}: fold {f}'s rebuild is not finite or not the stem's length")
+                folds[str(f)] = {"sha256": None, "why": R2.NO_REBUILD}    # brdd-1: the entry's fallback, no file
+                continue
             p.parent.mkdir(parents=True, exist_ok=True)
             np.save(p, x)
             folds[str(f)] = {"sha256": B.file_sha(p)}
         songs[t] = {"stem_npz_sha256": wsha, "stem_sha256": SS.npy_sha(stem), "folds": folds}
-        ctx.log(f"{t}: folds 0 and 2 rebuilt")
+        if any(v["sha256"] is None for v in folds.values()):
+            songs[t]["no_rebuild"] = {"stem_rms_db": round(P2.stem_rms_db(stem), 2), "why": R2.NO_REBUILD}
+            ctx.log(f"{t}: no rebuild on folds {[k for k, v in folds.items() if v['sha256'] is None]} (the stem at "
+                    f"{P2.stem_rms_db(stem):.1f} dB rms): the entry's fallback")
+        else:
+            ctx.log(f"{t}: folds 0 and 2 rebuilt")
     doc = {"schema": _pg(ctx).SCHEMAS["preview_record"], "commit": ctx.commit(), "models_sha256": B.file_sha(
         models_path(ctx.data, _pg(ctx))), "nets": {str(k): v for k, v in RB.NETS.items()}, "average_sha256": RB.AVERAGE_SHA,
         "versions": getattr(ctx._recipe, "versions", None), "songs": songs, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -420,7 +429,10 @@ def do_preview_gate(ctx):
         checks = {}
         for f in (0, 2):
             x = preview_rebuild(ctx, rec, t, f)
-            _, chk = ctx.carrier_checks(R.silence_plus(x), R.silence_plus(stem))
+            if x is None:                                  # brdd-1's no-rebuild fallback
+                chk = R2.no_rebuild_check()
+            else:
+                _, chk = ctx.carrier_checks(R.silence_plus(x), R.silence_plus(stem))
             checks[f] = {k: chk.get(k) for k in ("why", "activity", "placement_ms")}
         pref = RB.preferred_fold(leak[t]["folds_clean_di_and_session"])
         row = RB.fold_choice(leak[t]["folds_clean_di_and_session"], leak[t]["folds_clean_di"],
@@ -443,7 +455,10 @@ def preview_rebuild(ctx, rec, t, fold):
     import numpy as np
 
     p = preview_file(t, fold, ctx.data, _pg(ctx))
-    want = (((rec.get("songs") or {}).get(t) or {}).get("folds") or {}).get(str(fold), {}).get("sha256")
+    row = (((rec.get("songs") or {}).get(t) or {}).get("folds") or {}).get(str(fold), {})
+    want = row.get("sha256")
+    if want is None and row.get("why") == R2.NO_REBUILD and P2.no_rebuild_allowed(ctx) and not p.exists():
+        return None                                        # brdd-1: no rebuild, the entry's fallback
     if not p.exists() or B.file_sha(p) != want:
         raise SystemExit(f"{t}: the preview's fold-{fold} rebuild is missing or not the one its record names")
     return np.load(p)

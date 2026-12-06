@@ -24611,6 +24611,32 @@
      "separations": 18,
      "model_path_renders": 216
     }
+   },
+   "phase_board_dyn_page_preview_amend": {
+    "declared": "2026-12-06, before the preview re-runs (the first preview stopped on the song, 9 songs' rebuilds moved aside, not deleted); 324 renders so far (108 build, 216 model path), none since",
+    "keys": {
+     "this": "phase_board_dyn_page_preview_amend",
+     "after": "phase_board_dyn_page_trim",
+     "read_from": "origin/board"
+    },
+    "decision": "the orchestrator's option A (2026-12-06, a delegated technical call under the user's standing instruction of 2026-11-23): a near-silent separator stem's non-finite rebuild counts as the entry's declared fallback: brd-dyn keeps brd-model's preset, the card is counted and shown on one letter, out of the deciding read; the sealed draw stays; the product falls back the same way when separation fails",
+    "rule": {
+     "why": "no rebuild: the rebuild of a near-silent separator stem is not finite; the song keeps brd-model's preset (the entry's fallback)",
+     "stem_rms_db_under": -50.0,
+     "only": "a rebuild of the stem's length, not finite, from a stem under that level; any other non-finite rebuild still stops the step",
+     "carried": "preview (no file, the fold row names no sha256), preview-gate and folds (a failing check with no placement and no activity), rebuild-di (reproduced: still not finite, no file), carriers (no carrier: the fallback), plan (the fallback)"
+    },
+    "song": {
+     "tag": "8fbd62e887e3",
+     "session": "North To Alaska",
+     "stem_lufs": -66.8,
+     "mix_lufs": -13.3,
+     "stem_rms_db": -76.0,
+     "repeat_separation": "the same stem (-66.8 LUFS): deterministic",
+     "guitar_in_mix": "song minus backing -16.7 dB rms against the backing's -17.1 dB; bass-heavy (40-250 Hz)"
+    },
+    "deciding": 17,
+    "unchanged": "the BRDD cells and matches; the draw, the sessions, the entry's other songs and the read"
    }
   }
  ],

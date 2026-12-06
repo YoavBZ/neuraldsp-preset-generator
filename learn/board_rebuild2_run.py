@@ -134,6 +134,12 @@ class Ctx(R.Ctx):
         return super().carrier_checks(x, gin)
 
 
+def no_rebuild_allowed(ctx):
+    """Whether the page counts a near-silent stem's non-finite rebuild as the entry's fallback (brdd-1's preview
+    amendment); every earlier page stops on it."""
+    return bool(getattr(_pg(ctx), "NO_REBUILD_FALLBACK", False))
+
+
 def _pg(ctx):
     """The context's page adapter: `ctx.pg` where it has one (this module's Ctx), else page 2's (a context of another
     module calling these helpers, as board_retrain_run's)."""
@@ -255,7 +261,11 @@ def do_folds(ctx):
             if wsha != rec[t].get("stem_npz_sha256"):
                 raise SystemExit(f"{t}: the window is not the one D0 rebuilt")
             for f in (0, 2):
-                _, chk = ctx.carrier_checks(R.silence_plus(_pg(ctx).d0_file(ctx, rec, t, f)), R.silence_plus(stem))
+                x = _pg(ctx).d0_file(ctx, rec, t, f)
+                if x is None and no_rebuild_allowed(ctx):
+                    chk = R2.no_rebuild_check()
+                else:
+                    _, chk = ctx.carrier_checks(R.silence_plus(x), R.silence_plus(stem))
                 checks[str(f)] = {k: chk.get(k) for k in ("why", "activity", "placement_ms")}
             f0, f2 = checks["0"]["why"], checks["2"]["why"]
         r = RB.fold_choice(clean, clean_di, f0, f2)
@@ -317,6 +327,15 @@ def do_rebuild_di(ctx):
         t0 = time.time()
         x = np.asarray(ctx.recipe(f, stem), np.float64)
         secs = time.time() - t0
+        if d0s[t] is None and no_rebuild_allowed(ctx):   # the preview's no-rebuild fallback, reproduced
+            why = R2.no_rebuild_refusal(len(x) == len(stem), bool(np.isfinite(x).all()), stem_rms_db(stem))
+            if why:
+                raise SystemExit(f"{t}: the preview had no rebuild, but {why}")
+            songs[t] = {"fold": f, "net_sha256": RB.NETS[f], "window_sha256": wsha, "stem_sha256": SS.npy_sha(stem),
+                        "di_sha256": None, "samples": int(len(x)), "seconds": round(secs, 3), "max_abs_diff_d0": None,
+                        "no_rebuild": R2.NO_REBUILD}
+            ctx.log(f"{t}: fold {f}; no rebuild (the stem at {stem_rms_db(stem):.1f} dB rms): the entry's fallback")
+            continue
         if len(x) != len(stem) or not np.isfinite(x).all():
             raise SystemExit(f"{t}: the rebuild is not finite or not the stem's length")
         p = di_path(t, ctx.data, _pg(ctx))
@@ -329,10 +348,26 @@ def do_rebuild_di(ctx):
     doc = {"schema": _pg(ctx).SCHEMAS["rebuild"], "commit": ctx.commit(), "folds_sha256": fsha, "recipe": RB.RECIPE_RULE,
            "nets": {str(k): v for k, v in RB.NETS.items()}, "average_sha256": RB.AVERAGE_SHA,
            "versions": getattr(ctx._recipe, "versions", None), "songs": songs,
-           "max_abs_diff_d0": max(s["max_abs_diff_d0"] for s in songs.values()),
+           "max_abs_diff_d0": max(s["max_abs_diff_d0"] for s in songs.values() if s["max_abs_diff_d0"] is not None),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)
+
+
+def stem_rms_db(stem):
+    import numpy as np
+
+    x = np.asarray(stem, np.float64)
+    return float(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12))
+
+
+def di_refusal(ctx, t, r):
+    """Whether song t's rebuilt DI is not the one its rebuild.json row names (True: refuse). A no-rebuild row (the
+    page's fallback) names no file, and none may exist."""
+    p = di_path(t, ctx.data, _pg(ctx))
+    if r.get("di_sha256") is None:
+        return not (no_rebuild_allowed(ctx) and r.get("no_rebuild") == R2.NO_REBUILD and not p.exists())
+    return B.file_sha(p) != r["di_sha256"]
 
 
 def do_carriers(ctx, offsets=True):
@@ -355,12 +390,16 @@ def do_carriers(ctx, offsets=True):
     cars, rows = {}, {}
     for t in draw:
         r = rb["songs"][t]
-        if B.file_sha(di_path(t, ctx.data, _pg(ctx))) != r["di_sha256"]:
+        if di_refusal(ctx, t, r):
             raise SystemExit(f"{t}: the rebuilt DI is not the one rebuild.json names")
         stem, wsha = stem_of(t, ctx)
         if wsha != r["window_sha256"]:
             raise SystemExit(f"{t}: the window is not the one rebuilt")
-        car, chk = ctx.carrier_checks(R.silence_plus(np.load(di_path(t, ctx.data, _pg(ctx)))), R.silence_plus(stem))
+        if r["di_sha256"] is None:                    # no rebuild: no carrier, the entry's fallback
+            car, chk = None, R2.no_rebuild_check()
+        else:
+            car, chk = ctx.carrier_checks(R.silence_plus(np.load(di_path(t, ctx.data, _pg(ctx)))),
+                                          R.silence_plus(stem))
         cars[t] = car
         rows[t] = {"fold": r["fold"], "flag": folds["songs"][t]["flag"], "cls": draw[t]["cls"],
                    "check": {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")},
@@ -452,7 +491,7 @@ def do_plan(ctx):
     for t in tags:                                   # the song-side hashes only: truth/ is checked at the page
         stem, wsha = stem_of(t, ctx)
         r, c = rb["songs"][t], cj["songs"][t]
-        if B.file_sha(di_path(t, ctx.data, _pg(ctx))) != r["di_sha256"] or wsha != r["window_sha256"]:
+        if di_refusal(ctx, t, r) or wsha != r["window_sha256"]:
             raise SystemExit(f"{t}: the rebuilt DI or the window changed since rebuild-di")
         car = None
         if c["carrier_sha256"] is not None:
@@ -1187,6 +1226,7 @@ class Page2:
     ENTRY, PAIR, RECIPE, ENTRY_FIELD = RB.REBUILD, RB.REBUILD_PAIR, RB.RECIPE, "rebuild"
     TALLY = False                                  # amendment 11's move tally beside (the pages after 2026-12-05)
     LETTERS_PER_STRATUM = False                    # brdr-4: the letters balanced within each session on its own
+    NO_REBUILD_FALLBACK = False                    # brdd-1: a near-silent stem's non-finite rebuild is a fallback
 
     def search_kw(self, ctx):
         """`board_search_run.stage`'s extra arguments: none (C1a's space, the pinned step 1, step 2 and the final)."""

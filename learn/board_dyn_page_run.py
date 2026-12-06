@@ -61,6 +61,19 @@ def scope_dir(data=None):
 
 # --- the gates ------------------------------------------------------------------------------------------------------------
 
+AFTER_PREVIEW_AMEND = ("preview", "preview-gate") + P2.STEPS    # the steps that may meet a no-rebuild song
+
+
+def preview_amend_refusal(led):
+    """(Pure.) Why a step from the preview on may not run, or None: origin/board holds
+    phase_board_dyn_page_preview_amend equal to the code's (the no-rebuild fallback, PageDyn.NO_REBUILD_FALLBACK)."""
+    d = (led or {}).get(PD.KEY_PREVIEW_AMEND)
+    if not isinstance(d, dict):
+        return f"{B.BOARD_REF} has no {PD.KEY_PREVIEW_AMEND}: the preview's amendment first"
+    diff = sorted(k for k, v in PD.preview_amend_declaration().items() if d.get(k) != v)
+    return f"{PD.KEY_PREVIEW_AMEND} on {B.BOARD_REF} is not the code's ({diff})" if diff else None
+
+
 def go_refusal(led):
     """(Pure.) Why a render step may not start, or None: origin/board holds phase_board_dyn_page_go (the
     orchestrator's go after the code review)."""
@@ -346,6 +359,7 @@ class PageDyn(P4.Page4):
     SCHEMAS, SPARES, HOLD_RULE = PD.SCHEMAS, 0, PD.HOLD_RULE
     ENTRY, PAIR, RECIPE, ENTRY_FIELD = PD.ENTRY, PD.PAIR, PD.RECIPE, "dyn"
     LEVELLING = PD.LEVELLING
+    NO_REBUILD_FALLBACK = True                 # phase_board_dyn_page_preview_amend: a near-silent stem's rebuild
     ABOUT_REBUILD = ("brd-dyn: brd-rebuild's search (C2's staging, the J0 judge on half A, lag 0, 200 / 16 / 48) through "
                      "a dry guitar rebuilt from the song's own X-LANCE stem by October C′ (brd-rebuild's fold rules), "
                      "levelled by the LUFS step only (crunch; the carrier rule's other checks unchanged), against that "
@@ -434,6 +448,10 @@ def main(argv=None):
     ctx = P2.Ctx(data=a.data_dir, log=lambda m: print(m, flush=True), pg=PAGE)
     if a.cmd in GATED:
         why = prior_refusal(ctx.ledger()) or go_refusal(ctx.ledger())
+        if why:
+            raise SystemExit(why)
+    if a.cmd in AFTER_PREVIEW_AMEND:
+        why = preview_amend_refusal(ctx.ledger())
         if why:
             raise SystemExit(why)
     if a.cmd == "page":

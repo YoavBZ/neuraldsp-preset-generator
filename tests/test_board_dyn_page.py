@@ -302,3 +302,26 @@ def test_the_trim_declaration_is_in_the_ledger():
     ks = list(e)
     assert ks.index(PD.KEY_TRIM) > ks.index(PD.KEY_AMEND) and "no envelope alignment check" in BK.TRIM_RULE["check"]
     assert PD.declaration()["keys"]["this"] == PD.KEY_AMEND                            # the page's declaration unchanged
+
+
+def test_the_preview_amendment_gates_the_steps_from_the_preview_on():
+    from learn import board_rebuild2 as R2
+
+    assert M.PAGE.NO_REBUILD_FALLBACK is True
+    assert PD.KEY_PREVIEW_AMEND in M.preview_amend_refusal({})
+    good = {PD.KEY_PREVIEW_AMEND: PD.preview_amend_declaration()}
+    assert M.preview_amend_refusal(good) is None
+    bad = {PD.KEY_PREVIEW_AMEND: {**PD.preview_amend_declaration(), "deciding": 18}}
+    assert "deciding" in M.preview_amend_refusal(bad)
+    d = PD.preview_amend_declaration()
+    assert d["song"]["tag"] == PD.NO_REBUILD_SONG and d["deciding"] == 17
+    assert d["rule"]["why"] == R2.NO_REBUILD and d["rule"]["stem_rms_db_under"] == R2.NO_REBUILD_STEM_DB
+    assert {"preview", "preview-gate", "folds", "rebuild-di", "carriers", "plan"} <= set(M.AFTER_PREVIEW_AMEND)
+    assert not {"build", "separate", "model", "models", "draw"} & set(M.AFTER_PREVIEW_AMEND)
+
+
+def test_the_preview_amendment_is_in_the_ledger():
+    e = _ledger_entry()
+    assert M.preview_amend_refusal(e) is None
+    ks = list(e)
+    assert ks.index(PD.KEY_PREVIEW_AMEND) > ks.index(PD.KEY_MODELS)
