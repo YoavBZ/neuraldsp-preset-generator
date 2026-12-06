@@ -5,17 +5,17 @@
 // grew each server by about 1.7 MB per DI. This copy keeps only the EXCITATION_CACHE_KEPT most
 // recently used entries. Decoding is deterministic, so an evicted DI that comes back is
 // decoded to the same samples and renders are unchanged (docs/pretrain-set-plan.md,
-// amendment 2). A third marked block (MAIN-LOOP-PRIME) makes the X editions render at all;
-// it runs for those components only. The shipped server carries the same block, byte for
-// byte, since 0.7.131. Everything outside the two BOUNDED-CACHE blocks must stay identical to
-// the shipped server (tests/test_bounded_render_server.py checks it, and that both
-// MAIN-LOOP-PRIME blocks are equal).
+// amendment 2). The shipped file is not edited because its bytes are part of the renderer
+// build that Tone King's measurements record. A third marked block (MAIN-LOOP-PRIME) makes
+// the X editions render at all; it runs for those components only. Everything outside the
+// marked blocks must stay identical to the shipped server (tests/test_bounded_render_server.py
+// checks it).
 // END OF LEARN-OWNED HEADER
 // Render many parameter sets through one plugin instance, so a search can
 // afford to ask what a preset sounds like.
 //
 //   swiftc -swift-version 5 -O scripts/au_render_server.swift -o /tmp/au_render_server
-//   /tmp/au_render_server aumf MASX NDSP < commands.jsonl
+//   /tmp/au_render_server aumf NMAS NDSP < commands.jsonl
 //
 // scripts/au_render.swift renders once and exits. Measured on Morgan, that
 // costs 1.25 s to instantiate and 0.18 s to write state before any audio is

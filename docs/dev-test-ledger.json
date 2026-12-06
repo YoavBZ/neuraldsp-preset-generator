@@ -24694,25 +24694,20 @@
     "note": "the sealed preview reproduced exactly (rebuild max difference 0; the carriers matched); 13 songs to search"
    },
    "phase_product_render_path": {
-    "declared": "2026-12-06, at the board->main milestone (clean-route plan U0; its review's amendment A1, option (b), the orchestrator's call); zero renders",
-    "from": {
+    "declared": "2026-12-06, at the board->main milestone (clean-route plan U0; its review's amendment A1, option (a), the orchestrator's delegated call after option (b) was found to break the board's read guard); zero renders",
+    "path": {
      "bundle": "Morgan Amps Suite X.component",
      "version": "1.0.0",
      "server_sha256": "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"
     },
-    "to": {
-     "bundle": "Morgan Amps Suite X.component",
-     "version": "1.0.0",
-     "server_sha256": "52f25cca5023779426eb7b930915b69b666a112cc1476e5c1272dd9cd4e6e1b8"
-    },
-    "change": "learn/au_render_server_bounded.swift takes main's bytes (0.7.131). The two copies differ in comments only: the learn-owned header's sentence on the shipped server, and the usage line after the header (NMAS on board, MASX on main). With // comments, trailing blanks and blank lines stripped, the diff is empty; the compiled code is the same, so no audio changes",
-    "why": "main's tests/test_bounded_render_server.py checks that the bounded server is the shipped one plus the marked blocks, and the shipped server (0.7.131) carries the same MAIN-LOOP-PRIME block",
-    "records": "every sealed X record (phase_board_x_carry's 'to', phase_board_realamp_render_path, brda-1, brdd-1) carries a4bff511; code on main renders with id ...|52f25cca. board.path_carry maps only phase_board_x_carry's one row, so a board read run from main that mixes a4bff511 records with new renders refuses until this row is honoured in code. The clean route's parity runner gates on 52f25cca and records this row's ids; brdd-1 keeps rendering and reading on origin/board's bytes",
+    "choice": "learn/au_render_server_bounded.swift keeps board's bytes (a4bff511), not main's (52f25cca). main's tests/test_bounded_render_server.py now normalises the one differing comment line outside the learn-owned header (the usage example's plugin subtype: NMAS in learn's copy, MASX in the shipped server) and still compares every other byte with the shipped server; the learn-owned header was already stripped before the comparison",
+    "why": "the two copies differ in comments only, so no audio changes either way; keeping a4bff511 leaves every sealed render-path id valid (phase_board_x_carry's 'to', phase_board_realamp_render_path, brda-1, brdd-1) and touches no sealed board code. With main's bytes the id on main became ...|52f25cca, board.path_carry maps one row only, and every board read mixing sealed records with new renders refused (31 tests)",
+    "parity": "the clean route's parity runner gates on this id and its outcome records it",
     "renders": 0
    },
    "phase_board_milestone_main": {
     "declared": "2026-12-06: origin/board merged into main as one squash-merged PR (the user's decision of 2026-12-02: squash-merge, then delete the remote board branch). The deletion waits until brdd-1's outcome is sealed and merged by a second PR (clean-route plan D4 and review amendment A2); no tag or other ref keeping board's history is pushed; no force-push",
-    "merge": "origin/main 556b7d5e (0.7.131, #671 and #672) merged into origin/board 8f0e3435. The ledger's `board` entry is board's (main held only the phase_board_x_parity and phase_board_x_recipe subset, verbatim); main's phase_masx_product_checks* rows kept; preset-ladder is board's (main's equals the merge base); learn/knob_ceiling.py takes board's form (the learn/morgan_edition.py import)",
+    "merge": "origin/main 556b7d5e (0.7.131, #671 and #672) merged into origin/board 8f0e3435. The ledger's `board` entry is board's (main held only the phase_board_x_parity and phase_board_x_recipe subset, verbatim); main's phase_masx_product_checks* rows kept; preset-ladder is board's (main's equals the merge base); learn/au_render_server_bounded.swift keeps board's bytes (phase_product_render_path); learn/knob_ceiling.py takes board's form (the learn/morgan_edition.py import)",
     "product_guard": "the runners' guard (board_realamp_run, board_rebuild2_run, board_rebuild3_run) diffs board_rebuild2.GUARD_FILES = (learn/product_path.py,) against PRODUCT_COMMIT (d0f6f87b, unchanged); PRODUCT_FILES stays as sealed in the declarations. The board's brd-model chains (brdr-2, brdr-3, brda-1) run product_path's stages directly, product_path.py is byte-equal from d0f6f87b to this merge, and #671 changed scripts/model_preset.py (the review's note: narrow rather than repoint twice)",
     "warmup": "since 0.7.131 match/renderer_au.py applies Morgan's change warmup itself; learn's EditionRenderer then leaves it to the parent (morgan_edition.base_applies_change_warmup), so it is applied once. tests/test_morgan_edition.py's own-warmup test pins that switch off to test this class's path",
     "twin": "docs/board-plan.md's brdd-1 paragraph named drawn sessions (board.leaks, test_the_twin_declares_brdr2_and_stays_public_safe); reworded to name none",

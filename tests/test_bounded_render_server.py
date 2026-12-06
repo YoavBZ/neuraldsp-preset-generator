@@ -23,6 +23,17 @@ def _without_prime(text):
     return PRIME.sub("", text)
 
 
+# The one comment line the two copies may differ in: the usage example's plugin subtype. Learn's copy keeps its
+# a4bff511 bytes (the original's NMAS), so every sealed render-path id stays valid (ledger phase_product_render_path);
+# the shipped server names MASX since 0.7.131. Only this line is normalised; every other byte is compared.
+USAGE = re.compile(r"^//   /tmp/au_render_server aumf (?:NMAS|MASX) NDSP < commands\.jsonl$", re.M)
+
+
+def _usage_normalised(text):
+    assert len(USAGE.findall(text)) == 1
+    return USAGE.sub("//   /tmp/au_render_server aumf <subtype> NDSP < commands.jsonl", text)
+
+
 def _without_bounded_blocks(text):
     text = re.sub(r"\A// LEARN-OWNED COPY.*?// END OF LEARN-OWNED HEADER\n", "", text, count=1, flags=re.S)
     text = re.sub(r"[ \t]*// BOUNDED-CACHE BEGIN.*?// BOUNDED-CACHE END[^\n]*\n", "", text, flags=re.S)
@@ -31,7 +42,8 @@ def _without_bounded_blocks(text):
 
 def test_bounded_server_is_the_shipped_server_plus_the_marked_cache_blocks():
     bounded = K.BOUNDED_SERVER_SOURCE.read_text()
-    assert _without_bounded_blocks(bounded) == _without_prime(SHIPPED.read_text()).replace(
+    assert _usage_normalised(_without_bounded_blocks(bounded)) == _usage_normalised(_without_prime(
+        SHIPPED.read_text())).replace(
         "var excitationCache: [String: [[Float]]] = [:]\n", "", 1)
     assert bounded.count("// BOUNDED-CACHE BEGIN") == 2
     assert bounded.count("// MAIN-LOOP-PRIME BEGIN") == 1
