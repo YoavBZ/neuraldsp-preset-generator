@@ -24637,6 +24637,35 @@
     },
     "deciding": 17,
     "unchanged": "the BRDD cells and matches; the draw, the sessions, the entry's other songs and the read"
+   },
+   "phase_board_dyn_page_preview": {
+    "sealed": "2026-12-06, before the plan: brdd-1's zero-render preview (both C′ folds rebuilt for every song, the leak rule, the fold rule, brdd-1's carrier check (LUFS-only levelling) on the chosen fold), after phase_board_dyn_page_preview_amend: the gate folds, rebuild-di and carriers must reproduce",
+    "sha256": "6cd84011ab69bf43dbc598e60d95eaa0f290be65a08c9ffb2d0d2d081e6f5a51",
+    "preview_record_sha256": "eba10db65574a071138e33eb18c30ea249265058ca346fba85b8361aa60a9470",
+    "models_sha256": "b2af77d7836834fb27cd7ec9c8d2eb6c58347f8bfa160e3c0fb20fa10616eada",
+    "code": "8097f136",
+    "torch": "2.14.0",
+    "counts": {
+     "songs": 18,
+     "preferred": {
+      "fold_2": 18
+     },
+     "chosen": {
+      "fold_0": 0,
+      "fold_2": 18
+     },
+     "flagged": 0,
+     "fallbacks": 5,
+     "fallback_why": {
+      "8fbd62e887e3": "no rebuild (the near-silent stem; the preview amendment)",
+      "0445c76d197b": "placed -3 ms, outside +-2 ms",
+      "8a64ed9e8177": "placed -4 ms, outside +-2 ms",
+      "b4e3699d0013": "placed 12 ms, outside +-2 ms",
+      "b8b74bdbd731": "placed 3 ms, outside +-2 ms"
+     },
+     "deciding_songs_expected": 13
+    },
+    "note": "the four placement fallbacks are the entry's declared fallback rule (the carrier fails its checks: brd-model's preset, one letter, out of the read); no count stop on this page (stop only on real faults; counts are reported); deciding 13, not the 17 the preview amendment wrote before the gate ran"
    }
   }
  ],
