@@ -1070,6 +1070,48 @@ CPRIME_BESIDE = ("never deciding: the decided interval; the right- and wrong-amp
                  "dyn-true-di and dyn-true-level rows and the dyn-raw-di row on the same songs")
 
 
+def level_step(levelling):
+    """The levelling step a LEVELLINGS name stands for (numpy when called): "rule" song_bank.measure, "lufs"
+    direc_check.to_lufs. -> f(x float64) -> float64."""
+    if levelling == "rule":
+        from learn import song_bank as SB
+
+        return SB.measure
+    if levelling == "lufs":
+        from learn.direc_check import to_lufs
+
+        return to_lufs
+    raise SystemExit(f"no levelling {levelling!r}: {sorted(LEVELLINGS)}")
+
+
+def carrier_check(raw, gin, levelling, level=None):
+    """`board_build.carrier_checks` with its levelling step a declared parameter (LEVELLINGS; `level` overrides the
+    step, for tests): "rule" equals carrier_checks (tested); every other check unchanged: finite, length, both halves
+    active, placed within 2 ms of the input. Entry-path safe (reads no truth). -> (carrier float32 or None, check)."""
+    import numpy as np
+
+    from learn import ear_vreal as E
+    from learn import scratch_codec as SC
+
+    if levelling not in LEVELLINGS:
+        raise SystemExit(f"no levelling {levelling!r}: {sorted(LEVELLINGS)}")
+    step = level or level_step(levelling)
+    raw = np.asarray(raw, np.float64)
+    rec = {"finite": bool(np.isfinite(raw).all()), "samples": int(len(raw)), "activity": None, "placement_ms": None,
+           "levelling": levelling}
+    car = None
+    if rec["finite"] and np.any(raw):
+        car = np.asarray(step(raw), np.float32)
+        rec["finite"] = bool(np.isfinite(car).all())
+    if car is not None and rec["finite"] and len(car) > LEAD:
+        rec["activity"] = E.activity(np.asarray(car[LEAD:], np.float64))
+        gin = np.asarray(gin, np.float64)
+        if len(gin) == len(car):
+            rec["placement_ms"] = float(SC.envelope_lag_ms(gin[LEAD:], np.asarray(car[LEAD:], np.float64)))
+    rec["why"] = B.carrier_refusal(rec) if car is not None else ("silent" if rec["finite"] else "not finite")
+    return (car if rec["why"] is None else None), rec
+
+
 def dync_table_problems(table=DYNC_TABLE):
     return B.table_problems(table, (UNCHANGED,), [{"mark": m} for m in (AT, ABOVE, NONE)])
 

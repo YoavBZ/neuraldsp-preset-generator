@@ -627,31 +627,11 @@ LEVEL_STEPS = {"rule": lambda ctx, x: ctx.measure(x), "lufs": lambda ctx, x: ctx
 
 
 def checked_carrier(ctx, raw, gin, levelling):
-    """`board_build.carrier_checks` with its levelling step a declared parameter (board_dyn.LEVELLINGS): "rule" is the
-    board's carrier rule (song_bank.measure) and equals carrier_checks (tested); "lufs" is the LUFS step alone. Every
-    other check unchanged: finite, length, both halves active, placed within 2 ms of the input. -> (carrier or None,
-    check)."""
-    import numpy as np
-
-    from learn import ear_vreal as E
-    from learn import scratch_codec as SC
-
+    """`board_dyn.carrier_check` (board_build.carrier_checks with its levelling step a declared parameter) with the
+    context's levelling steps (ctx.measure, ctx.lufs: injectable for tests). -> (carrier or None, check)."""
     if levelling not in D.LEVELLINGS:
         raise SystemExit(f"no levelling {levelling!r}: {sorted(D.LEVELLINGS)}")
-    raw = np.asarray(raw, np.float64)
-    rec = {"finite": bool(np.isfinite(raw).all()), "samples": int(len(raw)), "activity": None, "placement_ms": None,
-           "levelling": levelling}
-    car = None
-    if rec["finite"] and np.any(raw):
-        car = np.asarray(LEVEL_STEPS[levelling](ctx, raw), np.float32)
-        rec["finite"] = bool(np.isfinite(car).all())
-    if car is not None and rec["finite"] and len(car) > D.LEAD:
-        rec["activity"] = E.activity(np.asarray(car[D.LEAD:], np.float64))
-        gin = np.asarray(gin, np.float64)
-        if len(gin) == len(car):
-            rec["placement_ms"] = float(SC.envelope_lag_ms(gin[D.LEAD:], np.asarray(car[D.LEAD:], np.float64)))
-    rec["why"] = B.carrier_refusal(rec) if car is not None else ("silent" if rec["finite"] else "not finite")
-    return (car if rec["why"] is None else None), rec
+    return D.carrier_check(raw, gin, levelling, level=lambda x: LEVEL_STEPS[levelling](ctx, x))
 
 
 def do_cprime_rows(ctx):

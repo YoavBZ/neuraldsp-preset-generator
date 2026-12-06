@@ -1779,6 +1779,47 @@ The orchestrator's technical call after the audit. A diagnostic: no entry, no bo
   - Holds: page brdd-1 on fresh crunch songs from more than one backing session.
   - Flips: crunch stays brd-model; to the user.
 
+### The crunch page brdd-1 (`phase_board_dyn_page`, declared 2026-12-06; code only)
+The 14-song cell held (DYNC-candidate, -0.119 [-0.235, -0.002], by the score), so the coded next step is the page.
+Code: `learn/board_dyn_page.py` and `learn/board_dyn_page_run.py`.
+
+**The entry, brd-dyn.** brd-rebuild's run unchanged (X-LANCE stem, October C′ by brd-rebuild's fold rules, the aligned
+J0 search from brd-model's preset, 200/16/48), with one declared parameter: the carrier is levelled by the LUFS step only
+(recipe `cprime-xlance-lufs`, crunch only). The carrier rule's other checks stay, and clean keeps the carrier rule. A song
+whose carrier fails keeps brd-model's preset and is counted.
+
+**The songs.** 24 crunch songs, 4 backing sessions of 6, at least 3, all fresh to this page:
+- every fresh crunch DI file first (10 by the zero-render count);
+- then the crunch DI files of P1's stored songs, each with a new true preset and a session other than its former one.
+
+No DI file appears twice, no (DI, label) pair of an earlier page is reused, no label appears twice, and the amps are
+2/2/2 a session.
+
+**The labels.** The plan's rule: a mild crunch label of another DI file and player. brdr-4's extra truth-label
+exclusions are not applied: with them only 13 songs could hold a distinct true preset. This is recorded as the
+orchestrator's delegated call.
+
+**The sessions:**
+- the stored crunch session's unused sections;
+- the stored clean session in no K3 fold;
+- new sessions outside the stem-pairs bank (A7, O4), each heard on a scope card.
+
+**The read.** Two letters, blind, against brd-model, which `page` checks is the crunch slot's best (A7). The songs play
+once, plus 2 repeats, with the letters balanced within session. BRDD1_TABLE decides, keyed by brdd-1, and the hold rule is
+unchanged. Beside, never deciding:
+- by session at 95%, and clustered by session;
+- the fresh-DI songs;
+- the reused DIs that were P1 or P3 songs (A8);
+- by amp;
+- the score with its halves;
+- the fallbacks;
+- the move tally.
+
+**The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
+orchestrator's go after the code review.
+
+**The cost.** About 6,650 renders and about 75 min of machine time at measured rates, plus one sitting of 26 cards.
+
 ### Later phases, declared now (built only after DYNP-level: O1)
 - **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
   their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.

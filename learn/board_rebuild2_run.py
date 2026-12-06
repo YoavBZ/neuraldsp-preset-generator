@@ -125,6 +125,14 @@ class Ctx(R.Ctx):
         self.pg = pg or PAGE2
         self.sroot = self.pg.screen_root(self.data)
 
+    def carrier_checks(self, x, gin):
+        """The carrier check: an injected one first (the tests), else the page's own where it supplies one (brd-dyn's
+        brdd-1: the levelling a declared parameter), else the board's (`board_build.carrier_checks`). Default-preserving:
+        no earlier page supplies one."""
+        if self._carrier_checks is None and hasattr(self.pg, "carrier_checks"):
+            return self.pg.carrier_checks(x, gin)
+        return super().carrier_checks(x, gin)
+
 
 def _pg(ctx):
     """The context's page adapter: `ctx.pg` where it has one (this module's Ctx), else page 2's (a context of another

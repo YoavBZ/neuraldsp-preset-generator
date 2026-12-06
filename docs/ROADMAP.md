@@ -70,6 +70,8 @@ lives in the linked documents. Last updated 2026-12-05.
   right, reads brdd-1 (crunch) and brdd-2 (clean). First the premise check P1 (two oracle rows on the 14 stored
   crunch songs, `DYNP_TABLE`), which can drop the route before any training; its code is written and tested, nothing
   run (`phase_board_dyn`; the code review's amendments in `phase_board_dyn_amend`, with the offered raw-DI row).
+  By the score the deployable carrier (C′ levelled by the LUFS step only, crunch) held on 14 stored songs; the page
+  brdd-1 on fresh crunch songs is coded (`phase_board_dyn_page`), nothing rendered; it waits for the go after review.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

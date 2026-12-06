@@ -1,0 +1,210 @@
+"""brdd-1's page path (`learn/board_dyn_page.py`, `learn/board_dyn_page_run.py`): names and keys, the draw (fresh DI
+files first, reused DIs never on their former session, the plan's label rule, amps 2/2/2, at least 3 sessions) and its
+refusal, the bank rule (A7), the outcome on BRDD1_TABLE with its beside rows, the gates (the 14-song cell, the go, the
+crunch slot's best), the adapter (the carrier's levelling as the one change, through the shared steps' context), and the
+ledger and docs twins. Test keys are plainly made up; numpy behind importorskip."""
+
+import json
+import pathlib
+
+import pytest
+
+from learn import board as B
+from learn import board_dyn as D
+from learn import board_dyn_page as PD
+from learn import board_dyn_page_run as M
+from learn import board_rebuild2_run as P2
+from learn import board_rebuild4 as R4
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+
+
+def _ledger_entry():
+    doc = json.loads((REPO / B.LEDGER_PATH).read_text())
+    return next(t for t in doc["tests"] if t["test_id"] == B.LEDGER_ID)
+
+
+def test_names_keys_and_no_numpy_at_import():
+    import subprocess
+    import sys
+
+    assert PD.READ == "brdd-1" and PD.ENTRY == D.DYN and PD.PAIR == (D.DYN, B.MODEL)
+    assert PD.KEY == "phase_board_dyn_page" and PD.KEY_ENTRY == D.KEY_ENTRY and PD.KEY_READ == D.KEY_READ_CRUNCH
+    assert PD.LEVELLING == "lufs" and PD.RECIPE == "cprime-xlance-lufs" and len(set(PD.KEYS)) == len(PD.KEYS)
+    assert PD.root("/made/up") == pathlib.Path("/made/up/board-dyn/crunch") and PD.SONGS == 24
+    assert set(R4.SCHEMAS4) <= set(PD.SCHEMAS) and PD.DRAW_SEED not in (R4.DRAW_SEED, D.SEED_SPLIT)
+    code = ("import sys; import learn.board_dyn_page, learn.board_dyn_page_run; "
+            "print('numpy' in sys.modules, 'torch' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=REPO)
+    assert out.stdout.strip() == "False False", out.stderr
+    src = (REPO / "learn" / "board_dyn_page_run.py").read_text() + (REPO / "learn" / "board_dyn_page.py").read_text()
+    assert "board_dyn_check" not in src.replace("`board_dyn_check`", "")          # the entry path reads no truth
+
+
+def test_the_bank_rule():
+    assert PD.bank_refusal("Peter White - Crazy Girl") and PD.bank_refusal("ChrisDurban_Celebrate_Full")
+    assert PD.bank_refusal("GoranLevi_QueSeYo_Full") is None and PD.bank_refusal(None) is None
+
+
+# --- the draw -------------------------------------------------------------------------------------------------------------------
+
+def _lab(i, amp, who="w"):
+    return {"unit": f"lab{i}", "amp": amp, "source": "made-up", "key": f"k{i}", "sha": f"s{i}", "cluster": f"lc{i}",
+            "who": f"{who}{i}"}
+
+
+LABS = [_lab(i, B.AMPS[i % 3]) for i in range(60)]
+
+
+def _rows():
+    fresh = [{"unit": f"f{i}", "cluster": f"fc{i}", "set": "goat", "group": "g", "who": "p1", "fit": list(LABS)}
+             for i in range(6)]
+    reused = [{"unit": f"r{i}", "cluster": f"rc{i}", "set": "goat", "group": "g", "who": f"p{i}", "fit": list(LABS),
+               "former": {"session": "sets/OldSession" if i < 10 else "sets/Other", "tag": f"t{i}", "page": "board"}}
+              for i in range(18)]
+    return fresh, reused
+
+
+def _sessions(names=("OldSession", "Stored2", "New1", "New2")):
+    return [{"id": f"x{i}", "mode": "stored" if i < 2 else "new-session", "session": n, "band": None,
+             "slots": [{"section": f"{n}-{j}", "start_s": 20.0 * j} for j in range(6)]} for i, n in enumerate(names)]
+
+
+def test_the_draw_takes_every_fresh_di_first_and_keeps_reused_dis_off_their_former_session():
+    fresh, reused = _rows()
+    used = {("rc0", "lab0", B.AMPS[0])}
+    d = PD.draw_page(fresh, reused, _sessions(), used)
+    assert PD.draw_refusal(d, used) is None and len(d["songs"]) == 24
+    assert d["counts"]["fresh"] == 6 and d["counts"]["reused"] == 18
+    for s in d["songs"]:
+        assert not (s["former_session"] or "").endswith(s["lender"]["session"])    # a new backing for reused DIs
+        assert (s["cluster"], s["label"]["unit"], s["label"]["amp"]) not in used
+    again = PD.draw_page(fresh, reused, _sessions(), used)
+    assert again["songs"] == d["songs"]                                            # seeded
+    with pytest.raises(SystemExit, match="DI files for"):
+        PD.draw_page(fresh[:2], reused[:2], _sessions(), used)
+
+
+def test_the_draw_refusal_catches_each_break():
+    fresh, reused = _rows()
+    d = PD.draw_page(fresh, reused, _sessions(), set())
+
+    def broke(mut):
+        dd = json.loads(json.dumps(d))
+        mut(dd["songs"])
+        return PD.draw_refusal(dd, set())
+    assert "DI file twice" in broke(lambda ss: ss[1].update(cluster=ss[0]["cluster"]))
+    assert "true preset twice" in broke(lambda ss: ss[1].update(label=ss[0]["label"], amp=ss[0]["amp"]))
+
+    def on_former(ss):
+        s = next(x for x in ss if not x["fresh"])
+        s["former_session"] = s["lender"]["session"]
+    assert "former lender session" in broke(on_former)
+    assert "not crunch" in broke(lambda ss: ss[0].update(cls="clean"))
+    s0 = d["songs"][0]
+    assert "earlier page used" in PD.draw_refusal(d, {(s0["cluster"], s0["label"]["unit"], s0["label"]["amp"])})
+    three = PD.draw_page(fresh, reused, _sessions()[:3], set())
+    assert PD.draw_refusal(three, set()) is None and len(three["songs"]) == 18
+    two = PD.draw_page(fresh, reused, _sessions()[:2], set())
+    assert "under 3" in PD.draw_refusal(two, set())
+
+
+def test_the_crunch_rows_are_fresh_then_reused():
+    units = [{"unit": "u1", "cluster": "c1", "cls": "crunch", "fit": []}, {"unit": "u2", "cluster": "c2", "cls": "crunch",
+                                                                            "fit": []},
+             {"unit": "u3", "cluster": "c3", "cls": "clean", "fit": []}, {"unit": "u4", "cluster": "c1", "cls": "crunch",
+                                                                          "fit": []}]
+    pages = {"board": [{"tag": "t2", "unit": "u2", "cluster": "c2", "cls": "crunch", "lender": {"session": "S"}},
+                       {"tag": "t9", "unit": "gone", "cluster": "c9", "cls": "crunch", "lender": {"session": "S"}}]}
+    fresh, reused, left = M.crunch_rows(pages, units)
+    assert [r["unit"] for r in fresh] == ["u1"] and [r["unit"] for r in reused] == ["u2"]
+    assert reused[0]["former"] == {"session": "S", "tag": "t2", "page": "board"} and left == {"no longer eligible": 1}
+
+
+# --- the read ---------------------------------------------------------------------------------------------------------------------
+
+def _card(i, fr, sr):
+    a, b = PD.PAIR
+    item = {"letters": {"A": [a], "B": [b]} if i % 2 else {"A": [b], "B": [a]}}
+    return {"tag": B.tag(f"made-up-brdd-{i}"), "kind": "built", "cls": "crunch", "artist": None, "repeat": False,
+            "item": item, "heard": {a: {"rank": fr, "close": 2}, b: {"rank": sr, "close": 1}}, "j0": {a: 0.8, b: 1.0}}
+
+
+def test_the_outcome_codes_brdd1_with_its_beside_rows():
+    cards = [_card(i, 1, 2) for i in range(24)]
+    tags = [c["tag"] for c in cards]
+    out = PD.brdd1_outcome(cards, 24, sessions={t: f"s{i % 4}" for i, t in enumerate(tags)}, fresh=tags[:10],
+                           reused_p1=tags[10:], groups={"amp ac20": tags[:8]}, sim_draws=0, tally={"moved": 1})
+    assert out["code"] == "BRDD-above" and out["best"] == D.DYN and "home ground" in out["home_ground"]
+    bs = out["beside"]
+    assert set(bs["sessions_95"]) == {"s0", "s1", "s2", "s3"} and bs["fresh_dis"]["cards"] == 10
+    assert bs["reused_p1_p3_dis"]["cards"] == 14 and bs["move_tally"] == {"moved": 1} and "groups" in bs
+    held = PD.brdd1_outcome([], 0, held=True)
+    assert held["code"] == "BRDD-held" and held["best"] == B.MODEL
+    void = PD.brdd1_outcome(cards[:10], 24, sim_draws=0)
+    assert void["code"] == "BRDD-void" and void["best"] == B.MODEL
+
+
+# --- the gates and the adapter ---------------------------------------------------------------------------------------------------
+
+def test_the_gates():
+    assert "phase_board_dyn_page_go" in M.go_refusal({}) and M.go_refusal({PD.KEY_GO: {"decision": "made up"}}) is None
+    assert M.prior_refusal({D.KEY_CPRIME14_OUT: {"code": "DYNC-candidate"}}) is None
+    assert "DYNC-candidate" in M.prior_refusal({D.KEY_CPRIME14_OUT: {"code": "DYNC-none"}})
+
+    def rd(rid, first, second, code, reading=B.NOT_KNOWN):
+        return {"event": "read", "read": rid, "first": first, "second": second, "code": code,
+                "rows": {"reading": reading}}
+    today = [rd(B.READ_MODEL, B.MODEL, B.NOW, "BRDM-above", B.HEARD_ABOVE),
+             rd("brdr-3", B.REBUILD, B.MODEL, "BRDR-above", B.HEARD_ABOVE)]
+    assert M.slot_refusal(today) is None
+    moved = today + [rd(B.READ_SPLIT, B.SPLIT, B.MODEL, "BRDP-above", B.HEARD_ABOVE)]
+    assert "brd-split" in M.slot_refusal(moved)
+    page = M.PAGE
+    assert page.prior_refusal({D.KEY_CPRIME14_OUT: {"code": "DYNC-candidate"}, PD.KEY_GO: {"decision": "x"}}) is None
+    assert P2.declaration_refusal({}, page).startswith(B.BOARD_REF)
+    assert page.declaration() == PD.declaration() and page.ENTRY_FIELD == "dyn" and page.RECIPE == PD.RECIPE
+    from learn import board_rebuild3 as R3
+    assert page.stop_record(R3.STOP_REASONS3[0], {}, "s")["code"] == "BRDD-stopped"
+    assert {"fresh DI", "amp ac20", "session x1"} <= set(page.extra_groups(None, ["t"], {"t": {
+        "amp": "ac20", "session_id": "x1", "fresh": True}}))
+
+
+def test_the_levelling_is_the_pages_one_change(monkeypatch):
+    np = pytest.importorskip("numpy")
+    import learn.direc_check as DC
+
+    from learn import board_build as BB
+
+    monkeypatch.setattr(DC, "to_lufs", lambda x: 3.0 * np.asarray(x, np.float64))
+    rng = np.random.default_rng(4)
+    body = rng.standard_normal(480000) * np.repeat(rng.uniform(0.3, 1.0, 1000), 480)
+    x = np.concatenate([np.zeros(D.LEAD), body])
+    car, rec = M.PAGE.carrier_checks(x, x)
+    assert np.allclose(car, 3.0 * x) and rec["levelling"] == "lufs" and rec["why"] is None
+    ctx = P2.Ctx(data="/made/up", guard=False, pg=M.PAGE)
+    car2, _ = ctx.carrier_checks(x, x)
+    assert np.array_equal(car, car2)                                       # the shared steps' context uses the page's
+    monkeypatch.setattr(BB, "carrier_checks", lambda a, b: ("board", None))
+    assert P2.Ctx(data="/made/up", guard=False).carrier_checks(x, x) == ("board", None)   # earlier pages: unchanged
+    stub = P2.Ctx(data="/made/up", guard=False, pg=M.PAGE, carrier_checks=lambda a, b: ("stub", None))
+    assert stub.carrier_checks(x, x) == ("stub", None)                     # an injected check first (the tests)
+
+
+# --- the ledger and the docs -----------------------------------------------------------------------------------------------------
+
+def test_the_declaration_is_in_the_ledger_and_the_docs_name_it():
+    e = _ledger_entry()
+    d = e[PD.KEY]
+    for k, v in PD.declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(PD.KEY) > ks.index(D.KEY_CPRIME14_OUT) and PD.KEY_GO not in ks[:ks.index(PD.KEY)]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    doc = (REPO / B.PLAN).read_text()
+    assert B.leaks(doc) == []
+    sec = doc[doc.index("### The crunch page brdd-1"):]
+    for w in ("brdd-1", "phase_board_dyn_page", "phase_board_dyn_page_go", "cprime-xlance-lufs", "fresh", "former",
+              "BRDD1_TABLE", "the stem-pairs bank", "13 songs"):
+        assert w in sec, w

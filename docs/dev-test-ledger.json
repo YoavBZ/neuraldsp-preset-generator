@@ -24151,6 +24151,135 @@
     "runtime": "4 min 3 s",
     "then": "the cell holds on 14 songs: page brdd-1 on fresh crunch songs from more than one backing session (the entry: October C′ levelled by the LUFS step only for crunch songs, the carrier rule unchanged for clean, C4), declared and sealed before any of its renders; the fresh-song expectation is about -0.12 to -0.145 by the score (C5)",
     "note": "by the score on the 14 stored crunch songs (scored again: a drift signal); the main backing session's 13 songs alone sit at -0.091, above the bar, beside and never deciding; the page decides by ear"
+   },
+   "phase_board_dyn_page": {
+    "declared": "2026-12-06, code and tests only; nothing drawn, built, separated, searched, rendered or heard; zero renders",
+    "keys": {
+     "this": "phase_board_dyn_page",
+     "declared_for_later": [
+      "phase_board_dyn_page_sessions",
+      "phase_board_dyn_page_draw",
+      "phase_board_dyn_page_go",
+      "phase_board_dyn_page_models",
+      "phase_board_dyn_page_preview",
+      "phase_board_dyn_page_plan",
+      "phase_board_dyn_page_stop",
+      "phase_board_entry_brd-dyn",
+      "phase_board_read_brdd-1",
+      "phase_board_read_brdd-1_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "after": "phase_board_dyn_cprime_lufs_amend_outcome",
+    "names": {
+     "read": "brdd-1",
+     "entry": "brd-dyn",
+     "pair": [
+      "brd-dyn",
+      "brd-model"
+     ],
+     "recipe": "cprime-xlance-lufs",
+     "levelling": "lufs",
+     "root": "<data>/board-dyn/crunch",
+     "grepped_free": [
+      "board_dyn_page",
+      "phase_board_dyn_page",
+      "cprime-xlance-lufs",
+      "board-dyn/crunch"
+     ],
+     "code": [
+      "learn/board_dyn_page.py",
+      "learn/board_dyn_page_run.py",
+      "learn/board_rebuild4_run.py and learn/board_rebuild3_run.py (sessions, build, separate, model, preview, through the page adapter)",
+      "learn/board_rebuild2_run.py (the shared steps; one default-preserving hook: a page may supply its carrier check)"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-dyn (crunch): October C′'s rebuilt DI (brd-rebuild's fold rules) levelled by the LUFS step only for crunch songs (the carrier rule unchanged for clean, C4), then brd-rebuild's search from brd-model's preset; read brdd-1 against brd-model",
+     "product_change": "crunch songs get it if heard above brd-model",
+     "cheapest": "the plan's P4 page sized for power (24 songs, 4 sessions of 6, at least 3), fresh songs only",
+     "next": "BRDD1_TABLE (coded, keyed by brdd-1)",
+     "end_to_end": "by ear, in the song, against brd-model; the score beside"
+    },
+    "seed": 20262114,
+    "songs": {
+     "sessions": 4,
+     "min_sessions": 3,
+     "per_session": 6,
+     "songs": 24
+    },
+    "session_plan": {
+     "stored": "the stored crunch session (the board's main crunch lender session) and the stored clean session in no K3 fold: each its sections no page has used, through a donor unit's stored build (board_rebuild4_run.stored_slots)",
+     "new": "new sessions by board_backing.SESSION_RULE, outside the stem-pairs bank (BANK_SESSIONS: A7, O4), in the plan's order of preference less the bank: each heard on one scope card (Keep; Drop: a guitar or voice is heard; Drop: broken)",
+     "count": "4 sessions of 6 songs, at least 3; the page runs on those that pass (stored first, then the kept new sessions in order) and says so"
+    },
+    "session_rule": {
+     "k3": "the session's band is in no K3 fold (D0's k3.json; board_rebuild3's band match): fold 2 is leak-free",
+     "bands": "not S5's or S7's band (S5_S7_BANDS)",
+     "sealed": "not on a sealed list (V-real, the reserve, NS, R1, ladder-ear sitting 2, the route-3 fresh draw)",
+     "metal": "not catalogue metal",
+     "out": "not Silent Waves or Drowning",
+     "timeline": "its tracks share one timeline: one sample rate and one length",
+     "windows": "6 windows of 10 s, starts at least 20 s apart, the backing active on both halves (each half's 100-ms frames within 25 dB of the window's loudest at least 0.8 of the time, the loudest over -60 dBFS: board_realamp.di_active's rule on the backing)",
+     "backing": "the session's tracks less every vocal, guitar, click or talkback track by name (data_cleaning.track_class, pretrain_set.is_vocal_name, verify_tracks.NON_MUSICAL); the scope card is the ear's check (Keep; Drop: a guitar or voice is heard; Drop: broken)"
+    },
+    "bank": [
+     "Silona",
+     "Hannes Keseberg",
+     "Chris Durban",
+     "Peter White",
+     "Ronnie Jones",
+     "Saturn Syndicate",
+     "Boogie Snakes"
+    ],
+    "draw": {
+     "fresh": "every crunch DI file of the board's eligible pool (board.draw_pool) that no earlier page drew (the board's, the screen's, brdr-3's draws): one song a DI file at its eligible unit",
+     "reused": "then the crunch DI files an earlier page drew (P1's and P3's stored songs), at the unit drawn, each with a new true preset and a new backing session, up to the page's count",
+     "labels": "the plan's rule: a board-eligible (mild) crunch label of another DI file and player (board.label_fits; Silent Waves and Drowning out by path: board_screen.trusted_labels); never a (DI file, label) pair an earlier page used (none of P1's 14 (DI, truth) pairs); no label twice; amps 2/2/2 a session. brdr-4's extra truth-label exclusions (board_screen.truth_labels) are not applied: with them 13 songs at most can hold a distinct true preset (the zero-render count of 2026-12-06), without them 26 (CALLS)",
+     "sessions": "the rows taken fresh first (seeded), then the reused ones balanced over their former lender session; each session in order takes the next rows it may hold: a reused DI never on its former lender session (a new backing); the slots in each session's sealed order",
+     "folds": "brd-rebuild's fold rules on each song (board_rebuild3.leak_row and fold_choice in the preview gate)",
+     "retries": "seeded (20262114); retried while a session lacks rows or a song lacks a label, at most 4000"
+    },
+    "entry": "brd-rebuild's run unchanged (X-LANCE stem, C′ by the fold rules, the aligned J0 search from brd-model's preset on brd-model's amp, 200/16/48) with the carrier's levelling LEVELLING; a song whose carrier fails keeps brd-model's preset, plays on one letter and is counted",
+    "read": {
+     "page": "two letters, blind, the songs once and 2 repeats, the letters balanced within session",
+     "deciding": "all two-letter songs at 90% (delete-one-song), BRDD1_TABLE keyed by brdd-1",
+     "hold": "by the score, before the page, the BRDS rule unchanged: ln(J0 brd-dyn / J0 brd-model) on half B over the page's songs; a hold (the 90% interval wholly above zero, the mean +0.10 or beyond) goes to the user, it is not a result (BRDD-held)",
+     "beside": "by session at 95% and clustered by session; the fresh-DI songs; the reused DIs that were P1 or P3 songs (A8); by amp; the score with its halves; the fallbacks; the move tally; the power at the count read",
+     "home_ground": "home ground: built songs only; truths reachable in the plugin; C′'s weights predate the trusted-data rule; training guitars come from the same dataset as most songs, never the same player for a song; P1 and P3 used the 14 stored crunch songs, the page uses others; reused DIs are counted."
+    },
+    "order": "zero-render steps (sessions, scope, scope-answers, draw, models, preview, preview-gate) may run on their seals; every render step (build, separate, model, search, render, page) refuses until origin/board holds phase_board_dyn_page_go, the orchestrator's go after the code review",
+    "counts": {
+     "build": "24 x 2 = 48, and 24 x 4 = 96 for the truth controls",
+     "separations": "24 (MPS, never beside renders)",
+     "model_path": "about 24 x 6 = 144",
+     "search": "about 24 x 263 = about 6,300",
+     "board": "96 (both entries, 2 each)",
+     "total": "about 6,650",
+     "runtime": "measured rates: the searches about 381 s a song a process on 3 processes after the first two alone (about 8 min): about 55 min; builds, controls, model renders and card renders about 6 min (fresh processes, about 4,300 an hour); 24 separations about 10 min: about 75 min of machine time, then one sitting of 26 cards (about 39 min)"
+    },
+    "calls": [
+     "the sessions: the stored crunch session (Forkupines) and the stored clean session in no K3 fold, then new sessions outside the stem-pairs bank in the plan's order of preference less the bank (Jeff Hirata, Nova-One, Goran Levi, North To Alaska): the plan's named option, recorded as the orchestrator's delegated call; whether set-5 sessions may be spent as backings is open (split-code hand-back)",
+     "the draw takes every fresh crunch DI file (10 by the zero-render count) and reused crunch DI files of P1's 16 stored songs for the rest, never on their former session",
+     "24 songs: 4 sessions of 6, as brdr-4 (the plan's 6 to 8 a session, 24 in all); at least 3 sessions or no page",
+     "the labels: the plan's rule (a mild crunch label of another DI file and player, never one that DI had), without brdr-4's extra truth-label exclusions, which leave at most 13 songs a distinct true preset (all 10 fresh DI files are one GOAT player's and share 6 labels); recorded as the orchestrator's delegated call (the plan's named option)",
+     "the second letter is brd-model, the crunch slot's best when the page is built: `page` refuses otherwise (A7)",
+     "A8 for these nets: brd-rebuild's leak rows (board_rebuild3.leak_row) choose a clean C′ fold per song; the dynfit nets are not used"
+    ],
+    "schemas": {
+     "carriers": "board-dyn-page-carriers-1",
+     "draw": "board-dyn-page-draw-1",
+     "folds": "board-dyn-page-folds-1",
+     "hold": "board-dyn-page-hold-1",
+     "models": "board-dyn-page-models-1",
+     "plan": "board-dyn-page-plan-1",
+     "preview": "board-dyn-page-preview-1",
+     "preview_record": "board-dyn-page-preview-record-1",
+     "rebuild": "board-dyn-page-di-1",
+     "run": "board-dyn-page-run-1",
+     "sessions": "board-dyn-page-sessions-1",
+     "stop": "board-dyn-page-stop-1"
+    }
    }
   }
  ],
