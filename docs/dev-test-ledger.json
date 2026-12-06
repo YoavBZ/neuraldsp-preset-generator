@@ -24422,6 +24422,41 @@
      "6": "a test that no other page adapter supplies carrier_checks",
      "deciding_row": "the all row, as declared (the orchestrator's call; the user is told about the reused DIs)"
     }
+   },
+   "phase_board_dyn_page_trim": {
+    "declared": "2026-12-06, before `sessions` re-runs; zero renders",
+    "keys": {
+     "this": "phase_board_dyn_page_trim",
+     "after": "phase_board_dyn_page_amend",
+     "read_from": "origin/board"
+    },
+    "decision": "the orchestrator's option A (2026-12-06, technical): trim to the shortest kept track, no envelope check; the scope card (Drop: broken) is the check, as with the stored sessions of differing lengths; no one-shot exclusion (Nova-One stays out)",
+    "rule": {
+     "when": "a session whose tracks share one sample rate and differ only in length (an opt-in of a page: brdd-1's phase_board_dyn_page_trim; brdr-4 keeps the one-timeline rule unchanged)",
+     "trim": "every kept backing track read from sample 0 up to the shortest kept backing track's length (the tracks the backing reads; the vocal, guitar and click tracks are never read); no one-shot track is left out",
+     "windows": "the windows are taken inside the trimmed span only",
+     "check": "no envelope alignment check (the orchestrator's option A, 2026-12-06): the scope card is the check (Drop: broken), as with the stored sessions, whose tracks also differ in length and whose builds are trusted; an onset-envelope check was measured and could not separate a shifted track from the stored sessions' own spread (11 to 91 ms)"
+    },
+    "session_rule": {
+     "k3": "the session's band is in no K3 fold (D0's k3.json; board_rebuild3's band match): fold 2 is leak-free",
+     "bands": "not S5's or S7's band (S5_S7_BANDS)",
+     "sealed": "not on a sealed list (V-real, the reserve, NS, R1, ladder-ear sitting 2, the route-3 fresh draw)",
+     "metal": "not catalogue metal",
+     "out": "not Silent Waves or Drowning",
+     "timeline": "its tracks share one timeline: one sample rate and one length",
+     "windows": "6 windows of 10 s, starts at least 20 s apart, the backing active on both halves (each half's 100-ms frames within 25 dB of the window's loudest at least 0.8 of the time, the loudest over -60 dBFS: board_realamp.di_active's rule on the backing)",
+     "backing": "the session's tracks less every vocal, guitar, click or talkback track by name (data_cleaning.track_class, pretrain_set.is_vocal_name, verify_tracks.NON_MUSICAL); the scope card is the ear's check (Keep; Drop: a guitar or voice is heard; Drop: broken)"
+    },
+    "measured": {
+     "stored_sessions_differ_in_length": "Forkupines 10,181,688 to 20,168,430 frames",
+     "envelope_check_spread_ms": {
+      "Forkupines": 11,
+      "The Travelling Band": 12,
+      "Hazael A Mi Lado": 91
+     },
+     "note": "an onset-envelope check could not separate a 10-ms shifted track from this spread"
+    },
+    "unchanged": "the BRDD cells and matches; the draw, the entry and the read"
    }
   }
  ],

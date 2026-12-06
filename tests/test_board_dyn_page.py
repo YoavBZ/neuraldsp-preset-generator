@@ -262,3 +262,43 @@ def test_the_declaration_is_in_the_ledger_and_the_docs_name_it():
               "BRDD1_TABLE", "the stem-pairs bank", "13 songs", "phase_board_dyn_page_amend", "selection set",
               "10 fresh DI files and 14 reused"):
         assert w in sec, w
+
+
+# --- the trim amendment (phase_board_dyn_page_trim) ----------------------------------------------------------------------
+
+def _session(d, lengths_s, sr=8000):
+    np = pytest.importorskip("numpy")
+    sf = pytest.importorskip("soundfile")
+    rng = np.random.default_rng(2)
+    d.mkdir(parents=True)
+    for name, sec in lengths_s.items():
+        n = int(sec * sr)
+        x = 0.1 * rng.standard_normal(n) * (1 + 0.5 * np.sin(np.arange(n) / sr * 2 * np.pi * 2))
+        sf.write(str(d / name), x, sr)
+    return d
+
+
+def test_the_trim_reads_a_session_to_its_shortest_kept_track(tmp_path):
+    from learn import board_backing as BK
+
+    d = _session(tmp_path / "a", {"01_Kick.wav": 150.0, "02_Bass.wav": 140.0, "03_ElecGtr.wav": 30.0})
+    plain = BK.session_meta(d, "Made Up", False, False)
+    assert plain["timeline"].startswith("the tracks differ in length") and plain["windows"] == []   # brdr-4: unchanged
+    m = BK.session_meta(d, "Made Up", False, False, trim=True)
+    assert m["timeline"] is None and m["trim"]["to_frames"] == 140 * 8000 and "03_ElecGtr.wav" not in m["backing"]
+    assert len(m["windows"]) == BK.WINDOWS_NEED and all(w + BK.WINDOW_S <= 140.0 for w in m["windows"])
+    assert set(m["trim"]["lengths"]) == {"01_Kick.wav", "02_Bass.wav"}
+    short = _session(tmp_path / "b", {"01_Kick.wav": 150.0, "02_FX.wav": 10.0})
+    ms = BK.session_meta(short, "Made Up", False, False, trim=True)
+    assert ms["trim"]["to_frames"] == 10 * 8000 and len(ms["windows"]) < BK.WINDOWS_NEED   # no one-shot exclusion
+
+
+def test_the_trim_declaration_is_in_the_ledger():
+    from learn import board_backing as BK
+
+    e = _ledger_entry()
+    for k, v in PD.trim_declaration().items():
+        assert e[PD.KEY_TRIM][k] == v, k
+    ks = list(e)
+    assert ks.index(PD.KEY_TRIM) > ks.index(PD.KEY_AMEND) and "no envelope alignment check" in BK.TRIM_RULE["check"]
+    assert PD.declaration()["keys"]["this"] == PD.KEY_AMEND                            # the page's declaration unchanged

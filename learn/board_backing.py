@@ -186,9 +186,28 @@ def session_refusal(meta, k3, need=WINDOWS_NEED):
     return None
 
 
-def session_meta(session_dir, band, sealed, metal, k3=None, need=WINDOWS_NEED):
+TRIM_RULE = {
+    "when": "a session whose tracks share one sample rate and differ only in length (an opt-in of a page: brdd-1's "
+            "phase_board_dyn_page_trim; brdr-4 keeps the one-timeline rule unchanged)",
+    "trim": "every kept backing track read from sample 0 up to the shortest kept backing track's length (the tracks the "
+            "backing reads; the vocal, guitar and click tracks are never read); no one-shot track is left out",
+    "windows": "the windows are taken inside the trimmed span only",
+    "check": "no envelope alignment check (the orchestrator's option A, 2026-12-06): the scope card is the check (Drop: "
+             "broken), as with the stored sessions, whose tracks also differ in length and whose builds are trusted; an "
+             "onset-envelope check was measured and could not separate a shifted track from the stored sessions' own "
+             "spread (11 to 91 ms)",
+}
+
+
+def length_only(infos):
+    """(Pure.) The tracks share one sample rate and differ only in length."""
+    return bool(infos) and len({i["sr"] for i in infos}) == 1 and len({i["frames"] for i in infos}) > 1
+
+
+def session_meta(session_dir, band, sealed, metal, k3=None, need=WINDOWS_NEED, trim=False):
     """A new session's record (reads the files, zero renders): its tracks, the backing's names and the dropped ones,
-    the timeline check, the passing starts and the windows taken, and (with k3) the rule's verdict."""
+    the timeline check, the passing starts and the windows taken, and (with k3) the rule's verdict. trim (TRIM_RULE, a
+    page's opt-in; off by default): a session differing only in length is read to its shortest kept track's length."""
     import numpy as np
     import soundfile as sf
 
@@ -200,11 +219,18 @@ def session_meta(session_dir, band, sealed, metal, k3=None, need=WINDOWS_NEED):
     kept, dropped = backing_names(names)
     meta = {"session": sd.name, "band": band, "sealed": bool(sealed), "metal": metal, "tracks": len(names),
             "backing": kept, "dropped": dropped, "timeline": timeline_refusal(infos), "starts": [], "windows": []}
+    frames = infos[0]["frames"] if infos else 0
+    if trim and meta["timeline"] is not None and length_only(infos) and kept:
+        frames = min(i["frames"] for i in infos if i["name"] in kept)
+        meta["trim"] = {"rule": "TRIM_RULE", "to_frames": frames,
+                        "lengths": {i["name"]: i["frames"] for i in infos if i["name"] in kept},
+                        "timeline_before": meta["timeline"]}
+        meta["timeline"] = None
     if meta["timeline"] is None and kept:
         sr = infos[0]["sr"]
-        mono = np.zeros(infos[0]["frames"])
+        mono = np.zeros(frames)
         for n in kept:
-            x, _ = sf.read(str(sd / n), dtype="float64", always_2d=True)
+            x, _ = sf.read(str(sd / n), dtype="float64", always_2d=True, frames=frames)
             mono += x.mean(axis=1)
         db = frame_db(mono, sr)
         meta["starts"] = active_starts(db)

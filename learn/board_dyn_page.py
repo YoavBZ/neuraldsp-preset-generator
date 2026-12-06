@@ -102,6 +102,27 @@ def bank_refusal(session_name):
     return f"a stem-pairs bank session ({hit[0]})" if hit else None
 
 
+KEY_TRIM = KEY + "_trim"                    # the session rule's trim amendment (the orchestrator's option A), before
+#                                             `sessions` re-runs
+
+
+def trim_declaration():
+    """`phase_board_dyn_page_trim`'s code-built part: brdd-1's sessions read a session whose tracks differ only in
+    length to its shortest kept track (board_backing.TRIM_RULE, an opt-in: brdr-4 unchanged); cells and matches
+    unchanged."""
+    return json.loads(json.dumps({
+        "keys": {"this": KEY_TRIM, "after": KEY_AMEND, "read_from": B.BOARD_REF},
+        "decision": "the orchestrator's option A (2026-12-06, technical): trim to the shortest kept track, no envelope "
+                    "check; the scope card (Drop: broken) is the check, as with the stored sessions of differing "
+                    "lengths; no one-shot exclusion (Nova-One stays out)",
+        "rule": BK.TRIM_RULE, "session_rule": BK.SESSION_RULE,
+        "measured": {"stored_sessions_differ_in_length": "Forkupines 10,181,688 to 20,168,430 frames",
+                     "envelope_check_spread_ms": {"Forkupines": 11, "The Travelling Band": 12,
+                                                  "Hazael A Mi Lado": 91},
+                     "note": "an onset-envelope check could not separate a 10-ms shifted track from this spread"},
+        "unchanged": "the BRDD cells and matches; the draw, the entry and the read"}, ensure_ascii=False))
+
+
 # --- the draw (pure apart from `random`) -------------------------------------------------------------------------------------
 
 DRAW_RULE = {

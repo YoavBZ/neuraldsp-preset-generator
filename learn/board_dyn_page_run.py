@@ -96,6 +96,9 @@ def do_sessions(ctx, candidates_file):
     out = sessions_path(ctx.data)
     if out.exists():
         raise SystemExit(f"{out} exists: written once")
+    d = (ctx.ledger() or {}).get(PD.KEY_TRIM)
+    if not isinstance(d, dict) or any(d.get(k) != v for k, v in PD.trim_declaration().items()):
+        raise SystemExit(f"{PD.KEY_TRIM} on {B.BOARD_REF} is missing or not the code's declaration")
     cand = json.loads(pathlib.Path(candidates_file).read_text())
     k3 = P3.k3_doc(ctx)
     pages = P4.earlier_songs(ctx)
@@ -122,10 +125,11 @@ def do_sessions(ctx, candidates_file):
         if why:
             new.append({"id": f"n{i + 1}", "dir": c["dir"], "session": name, "refusal": why})
             continue
-        m = BK.session_meta(c["dir"], c.get("band"), c.get("sealed"), c.get("metal"), k3)
+        m = BK.session_meta(c["dir"], c.get("band"), c.get("sealed"), c.get("metal"), k3, trim=True)   # TRIM_RULE
         new.append({"id": f"n{i + 1}", "dir": c["dir"], "mode": "new-session", **m,
                     "slots": [{"start_s": s} for s in m.get("windows") or []]})
-    doc = {"schema": PD.SCHEMAS["sessions"], "rule": BK.SESSION_RULE, "plan": PD.SESSION_PLAN, "stored": stored,
+    doc = {"schema": PD.SCHEMAS["sessions"], "rule": BK.SESSION_RULE, "trim_rule": BK.TRIM_RULE,
+           "plan": PD.SESSION_PLAN, "stored": stored,
            "new": new, "candidates_sha256": B.file_sha(candidates_file), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)
     return doc, B.file_sha(out)

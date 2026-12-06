@@ -1820,6 +1820,12 @@ up the read's table by read id. brdr-4's fold-2 guard runs at the draw, and a fl
 beside, never deciding: the selection set (songs on the 14-song cell's DI files) and the songs whose true preset an
 earlier page used. The deciding row stays the all row.
 
+**The trim (`phase_board_dyn_page_trim`, the orchestrator's option A).** A new session whose tracks differ only in
+length is read to its shortest kept track's length (an opt-in of this page; brdr-4 is unchanged). The windows lie
+inside the trimmed span. There is no envelope alignment check: the scope card is the check (Drop: broken), as with
+the stored sessions, whose tracks also differ in length. An onset-envelope check was measured: it could not
+separate a 10-ms shifted track from the stored sessions' own spread of 11 to 91 ms. No one-shot track is left out.
+
 **The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
 orchestrator's go after the code review.
 
