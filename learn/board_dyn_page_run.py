@@ -39,6 +39,7 @@ from learn import board_dyn_page as PD  # noqa: E402
 from learn import board_rebuild2_run as P2  # noqa: E402
 from learn import board_rebuild3 as R3  # noqa: E402
 from learn import board_rebuild3_run as P3  # noqa: E402
+from learn import board_rebuild4 as R4  # noqa: E402
 from learn import board_rebuild4_run as P4  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 
@@ -199,6 +200,30 @@ def sealed_sessions(ctx):
 
 # --- the draw (zero renders) ----------------------------------------------------------------------------------------------------
 
+def draw_gate_refusal(led):
+    """(Pure.) The draw's gate (the review's amendment 1): the page's amended declaration on origin/board equal to the
+    code's, and the 14-song cell's sealed DYNC-candidate; not the go (the draw's counts come before it)."""
+    d = (led or {}).get(PD.KEY_AMEND)
+    if not isinstance(d, dict):
+        return f"{B.BOARD_REF} has no {PD.KEY_AMEND}: the declaration first"
+    diff = sorted(k for k, v in PD.declaration().items() if d.get(k) != v)
+    if diff:
+        return f"{PD.KEY_AMEND} on {B.BOARD_REF} is not the code's declaration ({diff})"
+    return prior_refusal(led)
+
+
+def cell_files(ctx, pages):
+    """The DI files of the 14-song cell's songs (board_dyn.STORED_RULE on the board and screen roots' sealed brd-rebuild
+    entries; no score is read): the selection set of the review's amendment 4 i."""
+    from learn import board_search as S
+
+    out = set()
+    for page, root in (("board", ctx.root), ("screen", S.screen_root(ctx.data))):
+        e = json.loads(B.entry_json(B.REBUILD, root).read_text())
+        tags = set(D.stored_songs(pages[page], e, "crunch"))
+        out |= {s["cluster"] for s in pages[page] if s["tag"] in tags}
+    return out
+
 def crunch_rows(pages, units):
     """(Pure.) The draw's DI rows: fresh (a crunch DI file no earlier page drew, at its first eligible unit) and reused
     (an earlier page's crunch song's DI file at the unit drawn, still eligible; its former lender session). -> (fresh,
@@ -234,7 +259,7 @@ def do_draw(ctx):
     if p.exists():
         raise SystemExit(f"{p} exists: the draw is written once")
     led = ctx.ledger()
-    why = P2.declaration_refusal(led, ctx.pg)
+    why = draw_gate_refusal(led)
     if why:
         raise SystemExit(why)
     ses = sealed_sessions(ctx)["sessions"]
@@ -247,7 +272,7 @@ def do_draw(ctx):
     earlier = [s for ss in pages.values() for s in ss]
     used_pairs = {(s["cluster"], s["label"]["unit"], s["label"]["amp"]) for s in earlier}
     d = PD.draw_page(fresh, reused, ses, used_pairs, {(s["label"]["unit"], s["label"]["amp"]) for s in earlier})
-    why = PD.draw_refusal(d, used_pairs)
+    why = PD.draw_refusal(d, used_pairs) or R4.fold2_refusal(d["songs"], P3.k3_doc(ctx))   # amendment 3
     if why:
         raise SystemExit(f"brdd-1's draw breaks its rule: {why}")
     over = B.drawn_overlap(d["songs"], pool, {u["unit"]: u["sealed"] for u in pool})
@@ -256,6 +281,9 @@ def do_draw(ctx):
     p1 = {s["cluster"] for s in earlier if s.get("cls") == "crunch"}
     d.update({"schema": PD.SCHEMAS["draw"], "page": PD.READ, "inventory": info, "left_out": left,
               "reused_p1_p3": sorted(s["tag"] for s in d["songs"] if s["cluster"] in p1),
+              "selection_set": sorted(s["tag"] for s in d["songs"] if s["cluster"] in cell_files(ctx, pages)),
+              "shared_truths": sorted(s["tag"] for s in d["songs"] if (s["label"]["unit"], s["label"]["amp"]) in
+                                      {(x["label"]["unit"], x["label"]["amp"]) for x in earlier}),
               "truth_label_exclusions": {"Silent Waves or Drowning (by path)": n_out, **tcounts},
               "sessions_sha256": B.file_sha(sealed_sessions_path(ctx.data)),
               "ledger": f"{B.LEDGER_ID} {PD.KEY_DRAW}", "time": time.strftime("%Y-%m-%d %H:%M:%S")})
@@ -308,7 +336,7 @@ class PageDyn(P4.Page4):
     """brdd-1 for brdr-3's steps and the shared steps: its keys, root, schemas and declaration, the entry brd-dyn with
     its recipe, the carrier's levelling (LEVELLING, the one change), its gate (the 14-song cell, then the go), its
     outcome (BRDD1_TABLE, keyed by brdd-1) with its beside rows, and no pooled row."""
-    READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = PD.READ, PD.KEY, PD.KEY_PLAN, PD.KEY_STOP, PD.KEY_ENTRY
+    READ, KEY, KEY_PLAN, KEY_STOP, KEY_ENTRY = PD.READ, PD.KEY_AMEND, PD.KEY_PLAN, PD.KEY_STOP, PD.KEY_ENTRY
     KEY_READ, KEY_READ_OUT, KEY_DRAW = PD.KEY_READ, PD.KEY_READ_OUT, PD.KEY_DRAW
     KEY_MODELS, KEY_PREVIEW = PD.KEY_MODELS, PD.KEY_PREVIEW
     SCHEMAS, SPARES, HOLD_RULE = PD.SCHEMAS, 0, PD.HOLD_RULE
@@ -348,7 +376,22 @@ class PageDyn(P4.Page4):
         hold = json.loads(hp.read_text()) if hp.exists() else {}
         return {"sessions": {s["tag"]: s["session_id"] for s in d["songs"]},
                 "fresh": [s["tag"] for s in d["songs"] if s["fresh"]], "reused_p1": d.get("reused_p1_p3") or [],
-                "tally": (hold.get("beside") or {}).get("move_tally")}
+                "tally": (hold.get("beside") or {}).get("move_tally"), "flagged": sorted(key.get("flagged") or []),
+                "selection": d.get("selection_set") or [], "shared_truths": d.get("shared_truths") or []}
+
+    def outcome_lines(self, r):
+        """brdd-1's beside rows next to the cell (the review's amendment 4): the fresh-DI songs, the selection set, the
+        earlier pages' crunch DI files and the shared truths, each never deciding."""
+        out = [f"home ground: {PD.PAGE_HOME_GROUND}"]
+        for name, label in (("fresh_dis", "fresh DI files (one GOAT player's)"),
+                            ("selection_set_dis", "the 14-song cell's DI files (the selection set)"),
+                            ("reused_earlier_crunch_dis", "any earlier page's crunch DI files"),
+                            ("shared_truths", "true presets an earlier page also used")):
+            row = (r.get("beside") or {}).get(name)
+            if row:
+                out.append(f"{label}, beside, never deciding (90%): share {row.get('share')} [{row.get('lo90')}, "
+                           f"{row.get('hi90')}] on {row.get('cards')} songs; {row.get('reading')}")
+        return out
 
     def extra_groups(self, ctx, tags, draw):
         out = {}

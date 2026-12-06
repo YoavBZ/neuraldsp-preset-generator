@@ -1788,7 +1788,7 @@ J0 search from brd-model's preset, 200/16/48), with one declared parameter: the 
 (recipe `cprime-xlance-lufs`, crunch only). The carrier rule's other checks stay, and clean keeps the carrier rule. A song
 whose carrier fails keeps brd-model's preset and is counted.
 
-**The songs.** 24 crunch songs, 4 backing sessions of 6, at least 3, all fresh to this page:
+**The songs.** 24 crunch songs, 4 backing sessions of 6, at least 3: fresh pages, not all fresh DIs (10 fresh DI files and 14 reused with a new truth and a new backing, about 12 of them on the 14-song cell's DI files):
 - every fresh crunch DI file first (10 by the zero-render count);
 - then the crunch DI files of P1's stored songs, each with a new true preset and a session other than its former one.
 
@@ -1814,6 +1814,11 @@ unchanged. Beside, never deciding:
 - the score with its halves;
 - the fallbacks;
 - the move tally.
+
+**After the code review (`phase_board_dyn_page_amend`).** The draw runs without the go. The hold's refusal looks
+up the read's table by read id. brdr-4's fold-2 guard runs at the draw, and a flagged song is refused. Two rows sit
+beside, never deciding: the selection set (songs on the 14-song cell's DI files) and the songs whose true preset an
+earlier page used. The deciding row stays the all row.
 
 **The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
 orchestrator's go after the code review.

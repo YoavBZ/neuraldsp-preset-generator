@@ -138,9 +138,17 @@ def test_the_outcome_codes_brdd1_with_its_beside_rows():
     assert out["code"] == "BRDD-above" and out["best"] == D.DYN and "home ground" in out["home_ground"]
     bs = out["beside"]
     assert set(bs["sessions_95"]) == {"s0", "s1", "s2", "s3"} and bs["fresh_dis"]["cards"] == 10
-    assert bs["reused_p1_p3_dis"]["cards"] == 14 and bs["move_tally"] == {"moved": 1} and "groups" in bs
+    assert bs["reused_earlier_crunch_dis"]["cards"] == 14 and bs["move_tally"] == {"moved": 1} and "groups" in bs
     held = PD.brdd1_outcome([], 0, held=True)
-    assert held["code"] == "BRDD-held" and held["best"] == B.MODEL
+    assert held["code"] == "BRDD-held" and held["best"] == B.MODEL and PD.PAGE_HOME_GROUND in held["home_ground"]
+    with pytest.raises(SystemExit, match="flags no song"):
+        PD.brdd1_outcome(cards, 24, sim_draws=0, flagged=[tags[0]])              # amendment 3
+    full = PD.brdd1_outcome(cards, 24, sim_draws=0, selection=tags[10:22], shared_truths=tags[:7], fresh=tags[:10],
+                            reused_p1=tags[10:])
+    assert full["beside"]["selection_set_dis"]["cards"] == 12 and full["beside"]["shared_truths"]["cards"] == 7
+    lines = M.PAGE.outcome_lines(full)
+    assert any("selection set" in x for x in lines) and any("one GOAT player" in x for x in lines)
+    assert any("also used" in x for x in lines) and lines[0].startswith("home ground")
     void = PD.brdd1_outcome(cards[:10], 24, sim_draws=0)
     assert void["code"] == "BRDD-void" and void["best"] == B.MODEL
 
@@ -168,6 +176,47 @@ def test_the_gates():
     assert page.stop_record(R3.STOP_REASONS3[0], {}, "s")["code"] == "BRDD-stopped"
     assert {"fresh DI", "amp ac20", "session x1"} <= set(page.extra_groups(None, ["t"], {"t": {
         "amp": "ac20", "session_id": "x1", "fresh": True}}))
+    assert page.KEY == PD.KEY_AMEND
+
+
+def test_the_draw_runs_without_the_go_and_every_render_step_waits_for_it():
+    led = {PD.KEY_AMEND: PD.declaration(), D.KEY_CPRIME14_OUT: {"code": "DYNC-candidate"}}
+    assert M.draw_gate_refusal(led) is None                                     # amendment 1
+    assert "phase_board_dyn_page_go" in M.go_refusal(led)
+    assert M.prior_refusal(led) is None and M.PAGE.prior_refusal(led)           # the shared steps wait for the go
+    assert "not the code's declaration" in M.draw_gate_refusal({**led, PD.KEY_AMEND: {**PD.declaration(),
+                                                                                        "gate": {}}})
+    assert "DYNC-candidate" in M.draw_gate_refusal({PD.KEY_AMEND: PD.declaration()})
+    assert set(M.GATED) == {"build", "separate", "model", "search", "render", "page"} and "draw" not in M.GATED
+
+
+def test_the_hold_refusal_by_read_id_then_by_pair(monkeypatch, tmp_path):
+    from learn import board_page as P
+    from learn import board_rebuild3_run as P3
+    from learn import board_rebuild4_run as P4
+
+    monkeypatch.setattr(B, "model_page_refusal", lambda code: None)
+    monkeypatch.setattr(P, "day1_code", lambda broot: "BRD-heard")
+    monkeypatch.setattr(P, "model1_code", lambda broot: "BRDM-above")
+    hold = {"hold": True, "half": "B", "row": {"mean": 0.2, "lo90": 0.1, "hi90": 0.3, "songs": 20}}
+    got = {}
+    for name, pg in (("dyn", M.PAGE), ("p2", P2.PAGE2), ("p3", P3.PAGE3), ("p4", P4.PAGE4)):
+        monkeypatch.setattr(type(pg), "prior_refusal", lambda self, led: None)
+        ctx = P2.Ctx(data=str(tmp_path), guard=False, pg=pg, ledger={})
+        got[name] = P2.page_refusal(ctx, hold)
+    assert got["dyn"].startswith("BRDD-held (brdd-1)")                           # amendment 2: no KeyError
+    assert got["p2"].startswith("BRDR-held (brdr-2)") and got["p3"].startswith("BRDR-held (brdr-3)")
+    assert got["p4"].startswith("BRDR-held (brdr-4)")
+
+
+def test_no_other_adapter_supplies_a_carrier_check():
+    from learn import board_realamp_run as RA
+    from learn import board_rebuild3_run as P3
+    from learn import board_rebuild4_run as P4
+
+    for pg in (P2.PAGE2, P3.PAGE3, P4.PAGE4, RA.PAGE):                          # amendment 6: the hook preserves them
+        assert not hasattr(pg, "carrier_checks"), type(pg).__name__
+    assert hasattr(M.PAGE, "carrier_checks")
 
 
 def test_the_levelling_is_the_pages_one_change(monkeypatch):
@@ -195,16 +244,21 @@ def test_the_levelling_is_the_pages_one_change(monkeypatch):
 
 def test_the_declaration_is_in_the_ledger_and_the_docs_name_it():
     e = _ledger_entry()
-    d = e[PD.KEY]
+    for k, v in PD.declaration(v1=True).items():
+        assert e[PD.KEY][k] == v, k
+    d = e[PD.KEY_AMEND]
     for k, v in PD.declaration().items():
         assert d[k] == v, k
+    assert set(d["review"]) == {"verdict", "1", "2", "3", "4", "5", "6", "deciding_row"}
     ks = list(e)
-    assert ks.index(PD.KEY) > ks.index(D.KEY_CPRIME14_OUT) and PD.KEY_GO not in ks[:ks.index(PD.KEY)]
+    assert ks.index(PD.KEY) > ks.index(D.KEY_CPRIME14_OUT) and PD.KEY_GO not in ks[:ks.index(PD.KEY_AMEND)]
+    assert ks.index(PD.KEY_AMEND) > ks.index(PD.KEY)
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(d), patterns=hexless) == []
     doc = (REPO / B.PLAN).read_text()
     assert B.leaks(doc) == []
     sec = doc[doc.index("### The crunch page brdd-1"):]
     for w in ("brdd-1", "phase_board_dyn_page", "phase_board_dyn_page_go", "cprime-xlance-lufs", "fresh", "former",
-              "BRDD1_TABLE", "the stem-pairs bank", "13 songs"):
+              "BRDD1_TABLE", "the stem-pairs bank", "13 songs", "phase_board_dyn_page_amend", "selection set",
+              "10 fresh DI files and 14 reused"):
         assert w in sec, w

@@ -985,7 +985,8 @@ def page_refusal(ctx, hold):
     if hold is None:
         return f"{_pg(ctx).READ}: the hold is not checked: run `hold` first (zero renders)"
     if S.held_state(hold, bool(hold.get("user_yes"))):
-        held = next(c["code"] for c in B.READ_TABLES[_pg(ctx).PAIR] if c["match"] == {"held": True})
+        table = B.READ_TABLES.get(_pg(ctx).READ) or B.READ_TABLES[_pg(ctx).PAIR]   # by read id, then by pair
+        held = next(c["code"] for c in table if isinstance(c["match"], dict) and c["match"].get("held") is True)
         e = _pg(ctx).ENTRY
         return (f"{held} ({_pg(ctx).READ}): by the score {e} reads decided worse than brd-model on half "
                 f"{hold.get('half')}: ln(J0 {e} / J0 brd-model) {P._iv(hold.get('row'))}. The page is not built "
@@ -1165,7 +1166,9 @@ def do_outcome(ctx):
         raise SystemExit(f"{_pg(ctx).READ} is not read yet")
     r = json.loads(rj.read_text())
     cell = B.coded_cell(r["first"], r["second"], r["code"], rid=_pg(ctx).READ)    # brdr-4: by its read id
-    return P.outcome_text(r, cell, B.file_sha(rj), _pg(ctx).KEY_READ_OUT) + "\n" + "\n".join(outcome_lines(r))
+    extra = getattr(_pg(ctx), "outcome_lines", None)                              # a page's own beside lines (brdd-1)
+    return P.outcome_text(r, cell, B.file_sha(rj), _pg(ctx).KEY_READ_OUT) + "\n" + "\n".join(
+        outcome_lines(r) + (extra(r) if extra else []))
 
 
 # --- the command line -----------------------------------------------------------------------------------------------------------

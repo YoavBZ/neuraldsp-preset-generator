@@ -7,7 +7,7 @@ The gate, as the orchestrator wrote it for this unit:
    only for crunch songs (the carrier rule unchanged for clean, C4), then brd-rebuild's search from brd-model's preset;
    read brdd-1 against brd-model.
 2. Product change: crunch songs get it if heard above.
-3. Cheapest: the plan's P4 page sized for power, fresh songs only (none of P1's 14 (DI, truth) pairs).
+3. Cheapest: the plan's P4 page sized for power, fresh pages (10 fresh DI files, 14 reused with a new truth and backing; none of P1's 14 (DI, truth) pairs).
 4. Next: BRDD1_TABLE (coded).
 5. End to end: by ear, in the song.
 
@@ -257,20 +257,30 @@ def draw_refusal(d, used_pairs, per=PER_SESSION):
 HOLD_RULE = ("by the score, before the page, the BRDS rule unchanged: ln(J0 brd-dyn / J0 brd-model) on half B over the "
              "page's songs; a hold (the 90% interval wholly above zero, the mean +0.10 or beyond) goes to the user, it "
              "is not a result (BRDD-held)")
-BESIDE = ("by session at 95% and clustered by session; the fresh-DI songs; the reused DIs that were P1 or P3 songs (A8); "
-          "by amp; the score with its halves; the fallbacks; the move tally; the power at the count read")
+BESIDE_V1 = ("by session at 95% and clustered by session; the fresh-DI songs; the reused DIs that were P1 or P3 songs "
+             "(A8); by amp; the score with its halves; the fallbacks; the move tally; the power at the count read")
+BESIDE = ("by session at 95% and clustered by session; the fresh-DI songs (one GOAT player's DIs); the songs on a DI file "
+          "of the 14-song cell that chose the LUFS step (the selection set: the review's amendment 4 i); the songs on any "
+          "earlier page's crunch DI file (A8); the songs whose true preset an earlier page also used (amendment 4 ii); by "
+          "amp; the score with its halves; the fallbacks; the move tally; the power at the count read")
+PAGE_HOME_GROUND = ("10 fresh DI files (one GOAT player's) and 14 reused with a new truth and a new backing, about 12 of "
+                    "them on DI files of the 14-song cell that chose the LUFS step: a selection set, read beside")
 
 
 def brdd1_outcome(cards, n_first, held=False, hold=None, sessions=None, fresh=(), reused_p1=(), groups=None,
-                  clusters=None, sim_draws=B.POWER_DRAWS, tally=None, **_):
+                  clusters=None, sim_draws=B.POWER_DRAWS, tally=None, flagged=(), selection=(), shared_truths=(), **_):
     """(Pure apart from the interval helpers and the power simulation.) brdd-1's coded outcome: BRDD1_TABLE on its
     deciding row (`board_dyn.brdd_outcome`, keyed by read id), with BESIDE, never deciding."""
     from learn import board_rebuild as RB
     from learn import board_rebuild2 as R2
 
     out = D.brdd_outcome(READ, [] if held else cards, n_first, *PAIR, held=held, sim_draws=sim_draws)
+    out["home_ground"] = out.get("home_ground", "") + " " + PAGE_HOME_GROUND
     if held or not (out.get("state") or {}).get("read"):
         return out
+    if flagged:
+        raise SystemExit("brdd-1 flags no song (brd-rebuild's fold rule: a flagged song would count in the deciding "
+                         "row): stop and audit")
     beside = {}
     if sessions:
         by = {}
@@ -279,7 +289,8 @@ def brdd1_outcome(cards, n_first, held=False, hold=None, sessions=None, fresh=()
         beside["sessions_95"] = {sid: R2.pooled_row([c for c in cards if c["tag"] in tags], PAIR)
                                  for sid, tags in sorted(by.items())}
         beside["clustered_by_session"] = R2.cluster_row(cards, sessions, PAIR)
-    for name, tags in (("fresh_dis", fresh), ("reused_p1_p3_dis", reused_p1)):
+    for name, tags in (("fresh_dis", fresh), ("reused_earlier_crunch_dis", reused_p1),
+                       ("selection_set_dis", selection), ("shared_truths", shared_truths)):
         sub = [c for c in cards if c["tag"] in set(tags)]
         beside[name] = B.read_rows(sub, *PAIR)["all"] if sub else None
     if groups:
@@ -329,9 +340,37 @@ CALLS = [
 ]
 
 
-def declaration():
-    """`phase_board_dyn_page`'s code-built part (the ledger holds it; a test holds them equal)."""
-    d = {"keys": {"this": KEY, "declared_for_later": list(KEYS[1:]), "read_from": B.BOARD_REF},
+KEY_AMEND = KEY + "_amend"                  # the code review's amendments (2026-12-06), before any brdd-1 step
+GATE_V1 = dict(GATE)
+GATE = {**GATE, "cheapest": ("the plan's P4 page sized for power (24 songs, 4 sessions of 6, at least 3), fresh pages: "
+                             "10 fresh DI files and 14 reused with a new truth and a new backing, about 12 of them on "
+                             "the 14-song cell's DI files")}
+CALLS_V1 = list(CALLS)
+CALLS = ["the sessions: the stored crunch session (Forkupines) and the stored clean session in no K3 fold, then new "
+         "sessions outside the stem-pairs bank in the plan's order of preference less the bank (Jeff Hirata, Nova-One, "
+         "Goran Levi, North To Alaska): the plan's named option, the orchestrator's delegated call; set-5 sessions as "
+         "backings (Nova-One's backing only is a new spend): the orchestrator's delegated data-set call, written into "
+         f"{KEY_GO}'s decision before any render (not covered by the user's brda-1 yes)"] + CALLS_V1[1:]
+REVIEW = {
+    "verdict": "PASS WITH AMENDMENTS (2026-12-06), six binding",
+    "1": "the draw runs on the declaration and the 14-song cell, not on the go (do_draw's gate)",
+    "2": "the hold's refusal looks up the read's table by read id, then by pair (board_rebuild2_run.page_refusal; "
+         "earlier pages' text byte-equal)",
+    "3": "brdr-4's fold-2 guard at the draw (board_rebuild4.fold2_refusal) and a flagged-song refusal in brdd1_outcome",
+    "4": "the selection-set row and the shared-truth row beside (BESIDE); the wording of 'fresh' corrected "
+         "(PAGE_HOME_GROUND, GATE's cheapest)",
+    "5": "the run brief: every PID recorded, kill only those, no_bg_nice, caffeinate, at most 3 render processes, no "
+         "separation beside renders; the set-5 call in the go key",
+    "6": "a test that no other page adapter supplies carrier_checks",
+    "deciding_row": "the all row, as declared (the orchestrator's call; the user is told about the reused DIs)",
+}
+
+
+def declaration(v1=False):
+    """The code-built declaration. v1: `phase_board_dyn_page` as declared (the ledger holds it); otherwise the amended
+    one `phase_board_dyn_page_amend` holds (the code review's amendments), which the page's plan step compares."""
+    later = list(KEYS[1:]) + ([] if v1 else [KEY_AMEND])
+    d = {"keys": {"this": KEY if v1 else KEY_AMEND, "declared_for_later": later, "read_from": B.BOARD_REF},
          "after": D.KEY_CPRIME14_OUT,
          "names": {"read": READ, "entry": ENTRY, "pair": list(PAIR), "recipe": RECIPE, "levelling": LEVELLING,
                    "root": f"<data>/{D.DATA_DIR}/{ROOT_PART}", "grepped_free": list(NAMES_GREPPED),
@@ -339,7 +378,7 @@ def declaration():
                             "learn/board_rebuild4_run.py and learn/board_rebuild3_run.py (sessions, build, separate, "
                             "model, preview, through the page adapter)", "learn/board_rebuild2_run.py (the shared "
                             "steps; one default-preserving hook: a page may supply its carrier check)"]},
-         "gate": GATE, "seed": DRAW_SEED,
+         "gate": GATE_V1 if v1 else GATE, "seed": DRAW_SEED,
          "songs": {"sessions": SESSIONS, "min_sessions": MIN_SESSIONS, "per_session": PER_SESSION, "songs": SONGS},
          "session_plan": SESSION_PLAN, "session_rule": BK.SESSION_RULE, "bank": list(BANK_SESSIONS), "draw": DRAW_RULE,
          "entry": ("brd-rebuild's run unchanged (X-LANCE stem, C′ by the fold rules, the aligned J0 search from "
@@ -347,9 +386,12 @@ def declaration():
                    "whose carrier fails keeps brd-model's preset, plays on one letter and is counted"),
          "read": {"page": "two letters, blind, the songs once and 2 repeats, the letters balanced within session",
                   "deciding": "all two-letter songs at 90% (delete-one-song), BRDD1_TABLE keyed by brdd-1",
-                  "hold": HOLD_RULE, "beside": BESIDE, "home_ground": D.HOME_GROUND_NOTE},
+                  "hold": HOLD_RULE, "beside": BESIDE_V1 if v1 else BESIDE,
+                  "home_ground": D.HOME_GROUND_NOTE if v1 else D.HOME_GROUND_NOTE + " " + PAGE_HOME_GROUND},
          "order": ("zero-render steps (sessions, scope, scope-answers, draw, models, preview, preview-gate) may run on "
                    "their seals; every render step (build, separate, model, search, render, page) refuses until "
                    f"origin/board holds {KEY_GO}, the orchestrator's go after the code review"),
-         "counts": COUNTS, "calls": CALLS, "schemas": SCHEMAS}
+         "counts": COUNTS, "calls": CALLS_V1 if v1 else CALLS, "schemas": SCHEMAS}
+    if not v1:
+        d["review"] = REVIEW
     return json.loads(json.dumps(d, ensure_ascii=False))
