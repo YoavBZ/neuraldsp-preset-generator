@@ -24575,6 +24575,24 @@
      "shared_truths": 6
     },
     "confound": "fresh DI files first fills Forkupines (6 fresh) and Hazael (4 fresh, 2 reused); North To Alaska carries 6 reused: the fresh-DI row and the session rows are confounded on this page (beside only; the all row decides)"
+   },
+   "phase_board_dyn_page_go": {
+    "sealed": "2026-12-06, after the code review (PASS WITH AMENDMENTS, applied as phase_board_dyn_page_amend), the sealed sessions and the sealed draw; before any brdd-1 render",
+    "decision": "the orchestrator's go for brdd-1's render steps (build, separate, model, search, render, page), on 18 crunch songs over 3 sessions; recorded as the orchestrator's delegated calls (the user's standing instruction of 2026-11-23: technical and data-set calls go to the orchestrator)",
+    "delegated_calls": {
+     "set_5": "Hazael A Mi Lado's stored backing sections (a set-5 session) are spent as backings on this page: the orchestrator's delegated data-set call. Nova-One (set 5) is refused by the session rule, so no new set-5 backing is spent; not covered by the user's brda-1 yes",
+     "trim": "the option-A trim rule (phase_board_dyn_page_trim, board_backing.TRIM_RULE): a session whose tracks differ only in length is read to its shortest kept track, with no envelope check; the scope card is the check (North To Alaska kept on it)"
+    },
+    "gate": {
+     "board_entry": "brd-dyn (crunch, the LUFS-only C′ carrier) against brd-model, read brdd-1",
+     "product_change": "if heard above, the product's crunch preset comes from brd-dyn's route (crunch only; clean keeps the rule)",
+     "cheapest": "one page on the sealed sessions and draw, as declared and reviewed",
+     "next": "BRDD1_TABLE decides: above, brd-dyn the current best for crunch; else crunch stays brd-model",
+     "end_to_end": "heard against the song, by ear, the score beside"
+    },
+    "sessions_sha256": "43f68efb61243093d4a177675bee24d2fd03d90595a626099af6da05b11e8ba4",
+    "draw_sha256": "6cd88baba2a4638c280fb4c31b8b0edf7f10caaf99e3904944df4d4bbfe1bde5",
+    "machine": "every PID into the handover pid file at launch, kill only those; no_bg_nice and caffeinate; at most 3 render processes; no separation beside renders; disk guard 15 GB"
    }
   }
  ],
