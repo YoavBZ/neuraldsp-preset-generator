@@ -52,6 +52,12 @@ lives in the linked documents. Last updated 2026-12-06.
   (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
   recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
   board preset uses them.
+- **The clean route, declared 2026-12-06** ([plan section](board-plan.md#the-clean-route-brd-rebuild-into-the-product-declared-2026-12-06);
+  ledger `phase_product_clean_route`): a clean song gets brd-rebuild's preset in the product, a crunch song
+  brd-model's; any declared failure falls back to brd-model's preset with its reason. The stage is
+  `learn/product_rebuild.py` (the board's code imported, not copied); the parity check `learn/product_parity.py`
+  must reproduce brda-1's 8 sealed fold-2 presets (`PCR_TABLE`) before the product session wires it in. Code only,
+  zero renders.
 - **Next tracks, declared 2026-12-05** ([plan section](board-plan.md#next-tracks-2026-12-05)): brdr-4 (brd-rebuild,
   clean, other backings, fold 2), **brd-split** (a new crunch entry: brd-rebuild's search on brd-model's linear block;
   read brdp-1), **brda-1** (real-amp songs with a true DI: each preset through the true DI in the real backing,

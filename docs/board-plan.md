@@ -1862,3 +1862,90 @@ orchestrator's go after the code review.
 Home ground: built songs only; truths reachable in the plugin; C′'s weights predate the trusted-data rule; training
 guitars come from the same dataset as most songs, never the same player for a song; P1 and P3 used the 14 stored crunch
 songs, the page uses others; reused DIs are counted.
+
+
+## The clean route: brd-rebuild into the product (declared 2026-12-06)
+
+**Declared 2026-12-06** (ledger `board` `phase_product_clean_route`; the render path `phase_product_render_path`).
+From the orchestrator's clean-route plan and its independent review (PASS WITH 11 BINDING AMENDMENTS, A1 to A11, all
+applied). Nothing in it is run. The user said "Plan and ship" for the clean route (2026-12-06). On crunch, by the
+score, brd-model leads research, so crunch defaults to the model path (D1, the user's "whichever measured with a higher
+score").
+
+**Gate.**
+1. Board entry: brd-rebuild, the current best for clean songs (brdr-3; brda-1 16/3/0 on 19 real-amp clean songs,
+   audited). No new entry.
+2. Product change: with a song file, a clean part gets brd-rebuild's preset and a crunch part brd-model's. Any declared
+   failure of the rebuild route gives brd-model's preset, with the reason printed.
+3. Cheapest: the board's own functions are imported, not copied (`learn/product_rebuild.py`). Parity runs on brda-1's
+   8 songs that used the product's fold-2 net.
+4. Next: PCR-exact or PCR-within, then the product session wires the route in (U3). Otherwise the failing stage is
+   found and fixed.
+5. End to end: the product's output must reproduce the sealed presets that were heard.
+
+**The stage** (`learn/product_rebuild.py`, after the model path's four stages in the same folder):
+- `rebuild` (the demucs venv, CPU, 2 threads): C′ fold 2 on the window's X-LANCE stem, then fold 2's recipe (the net's
+  and the average's sha256 pinned).
+- `search` (the main venv): the carrier first (zero renders), then the search.
+  - The carrier: `silence_plus` on the DI and the stem, then `board_build.carrier_checks`. That step applies the
+    average-guitar balance re-EQ (bins clipped to ±15 dB) and −22.9 LUFS, then the activity and placement checks.
+    The average it reads is checked against `AVERAGE_SHA` first.
+  - The search: brda-1's `start_reference` and `board_search_run.stage` (budget 200, then 16 rooms and 48 mics and EQ;
+    lag 0; `START_TOL`; half A). A technical start miss is rerun once.
+- It writes `route.json` and prints `Route: ...`.
+- brd-dyn's LUFS-only levelling is crunch only and is not in this route.
+
+**The route** is decided before any stage (A5): clean → rebuild, crunch → model. Only `--version stem` (the version
+heard) and no delay reader take the rebuild route.
+
+**Fallbacks**, each giving brd-model's preset with its reason:
+- the rebuild's assets are missing or not the pinned ones;
+- the rebuild is not finite;
+- the average is not the pinned one;
+- the carrier failed its checks;
+- the stem's search half is blank;
+- both start forms change what sounds;
+- the start's score is not finite;
+- the start check missed (after one rerun);
+- time effects are on in the answer.
+
+**Inert effects (A8; the smaller option):** `route.json`'s settings take brd-model's values for every parameter of each
+time effect that is off in the answer. So a research spec that switches one on gets the model route's parameters.
+Parity compares the answer before this reset (`answer_sha256`). The effects are off there, so the reset does not
+sound.
+
+**No git, no ledger (A2):** the stage and the route read no ledger, call no git and never read origin/board. A test runs
+them with git refused. The import-closure rule (A3, option a, which leaves every sealed `learn/board*.py` unchanged):
+`tests/test_board_model.py` keeps `learn/board.py` out of `learn/product_path.py`'s closure (brd-model's frozen recipe).
+The rebuild route may import the board's modules, and the no-git test covers it.
+
+**Parity** (`learn/product_parity.py`, U2). Each of the 8 songs runs from its song file with `--start 0`, brda-1's
+command.
+- Every comparison is by content hash (A6): the stem array, brd-model's start preset, the rebuilt DI file, the carrier
+  array, and the final preset's bytes.
+- The order:
+  1. the separations, after zero live renders;
+  2. the rebuild and the carriers (zero renders);
+  3. brd-model's 12 renders, only on songs whose stem is equal;
+  4. the searches, only on songs whose every input is equal (two first);
+  5. cards (2 renders) for songs whose preset differs.
+- Every render goes through brda-1's render-path gate on `phase_product_render_path`'s path.
+- Seals come from origin/main's ledger.
+- About 2,200 renders.
+
+| Code | When | Then |
+|---|---|---|
+| `PCR-stopped` | a sealed file missing, or a technical stop before every song has a final | fix and rerun |
+| `PCR-differs` | an input to the search differs on a song | do not ship; the differing stage is named; fix; a new row |
+| `PCR-exact` | every input equal and all 8 finals equal the sealed presets | ship; the reads carry over |
+| `PCR-within` | inputs equal, not all finals equal; mean ln(J0 product / J0 sealed), half B through the true DI, 90% interval inside ±0.05 and no song beyond ±0.10 | ship; "equal by the score, N of 8 exact" |
+| `PCR-draw` | inputs equal, a final differs, PCR-within not met | do not ship; one song searched twice more (`repeat`, about 530 renders); if the search does not repeat, the product path is the same method but not the same draw and goes to its own board page (the orchestrator's call) |
+
+**Not covered by parity (A11).** Parity shows that the product runs the heard entry's chain from a given 10-s window
+onward. These were not heard:
+- the selector's window;
+- research's class;
+- research's effects;
+- any matched-gain step.
+
+The docs say "heard better on real-amp clean songs", never "real songs".

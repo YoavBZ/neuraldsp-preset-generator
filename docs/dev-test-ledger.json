@@ -24742,6 +24742,92 @@
     "declared": "2026-12-06, at the board->main milestone; no value changes",
     "field": "phase_board_day1_outcome.made says 'on speakers'",
     "correct": "heard on good earbuds (the user's correction in chat, 2026-11-30; the outcome's own device and device_note fields already say so); the page's stored 'speakers' was a mis-tap; the read and its rows are unchanged"
+   },
+   "phase_product_clean_route": {
+    "declared": "2026-12-06, the clean-route plan (orchestrator), its review PASS WITH 11 BINDING AMENDMENTS (A1-A11) and the orchestrator's decisions; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-rebuild, the current best for clean songs (brdr-3; brda-1 16/3/0 on 19 real-amp clean songs, audited); no new entry",
+     "product_change": "a clean song file gives brd-rebuild's preset, a crunch one brd-model's; any declared failure gives brd-model's with its reason",
+     "cheapest": "the board's code imported, not copied; parity on brda-1's 8 fold-2 songs",
+     "next": "PCR-exact or PCR-within: the product session wires the route (U3); otherwise the failing stage is found and fixed",
+     "end_to_end": "the product's output must reproduce the sealed presets that were heard"
+    },
+    "routes": {
+     "clean": "rebuild",
+     "crunch": "model"
+    },
+    "heard_version": "stem",
+    "fold": 2,
+    "not_routed": {
+     "class": "the class routes to the model",
+     "forced": "the model route was asked for (--route model)",
+     "version": "version not heard",
+     "delay_reader": "the delay reader is on (not heard with the rebuild route)"
+    },
+    "fallbacks": {
+     "assets": "the rebuild's assets are missing or not the pinned ones",
+     "rebuild": "the rebuild is not finite or not the stem's length",
+     "average": "the carrier's average guitar is not the pinned one",
+     "carrier": "the carrier failed its checks",
+     "reference": "the stem's search half is blank",
+     "start_forms": "both start forms change what sounds",
+     "start_score": "the start's score is not finite",
+     "start_miss": "the start check missed",
+     "time_effects": "time effects are on in the answer"
+    },
+    "inert_effects": "A8, the smaller option: route.json's settings take brd-model's values for every key of each time effect that is off in the answer (reverb, delay, tremolo, the doubler); answer_sha256 is the board preset before it",
+    "code": "learn/product_rebuild.py (the stage), learn/product_parity.py (the check); learn/product_path.py unchanged",
+    "parity": {
+     "songs": [
+      "14561c71fa72",
+      "27af973299e3",
+      "535de94945fc",
+      "635f78ef5f20",
+      "8e2aa53f8d9f",
+      "95311fb9adb6",
+      "be845a7cf64b",
+      "ef92319b966b"
+     ],
+     "first": 2,
+     "inputs": [
+      "stem",
+      "start",
+      "di",
+      "carrier"
+     ],
+     "table": [
+      {
+       "code": "PCR-stopped",
+       "when": "a sealed file missing, or a technical stop before every song has a final",
+       "then": "fix and rerun"
+      },
+      {
+       "code": "PCR-differs",
+       "when": "an input to the search (stem, start, rebuilt DI, carrier) differs on a song",
+       "then": "do not ship; the differing stage is named by the comparisons; fix it; a new row"
+      },
+      {
+       "code": "PCR-exact",
+       "when": "every search input equal and all 8 final presets equal the sealed ones",
+       "then": "ship; the reads carry over as they are"
+      },
+      {
+       "code": "PCR-within",
+       "when": "every search input equal, not all finals equal; the mean ln(J0 product / J0 sealed) on half B through the true DI has its 90% interval inside +-0.05 and no song beyond +-0.10",
+       "then": "ship; say 'equal by the score, N of 8 exact'"
+      },
+      {
+       "code": "PCR-draw",
+       "when": "every search input equal, at least one final not equal, PCR-within not met",
+       "then": "do not ship; one song's sealed inputs searched twice more in fresh processes (`repeat`, about 530 renders): if the search does not repeat, the product path is the same method but not the same draw and goes to its own board page (the orchestrator's call, recorded)"
+      }
+     ],
+     "within_ln": 0.05,
+     "song_ln": 0.1,
+     "renders": "about 2,200: 12 model renders and about 263 search renders a song, at most 16 card renders; 8 separations"
+    },
+    "not_covered": "parity shows the product runs the heard entry's chain from a given 10-s window onward; not heard: the selector's window, research's class, research's effects, any matched-gain step (A11). Docs say 'heard better on real-amp clean songs', never 'real songs'",
+    "seals": "read from origin/main's ledger; the plan's and the outcome's sha256 under _parity_plan and _parity_outcome"
    }
   }
  ],
