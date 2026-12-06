@@ -581,12 +581,20 @@ def do_plan(ctx):
     return plan, B.file_sha(out)
 
 
-def require_plan_seal(ctx, row=None):
-    """Refuse unless origin/board's `phase_board_dyn_premise` names plan.json's and rows.json's sha256 (for the
-    dyn-cprime-lufs row: `phase_board_dyn_cprime_lufs_plan`, cprime-plan.json's and cprime-rows.json's). -> plan."""
+EXT_PLANS = {"cprime": ("cprime-plan.json", "cprime-rows.json", D.KEY_CPRIME_PLAN),           # the row's 12 songs
+             "cprime-add": ("cprime-add-plan.json", "cprime-add-rows.json", D.KEY_CPRIME_ADD_PLAN)}   # the amendment
+
+
+def require_plan_seal(ctx, row=None, ext=None):
+    """Refuse unless origin/board's `phase_board_dyn_premise` names plan.json's and rows.json's sha256. For the
+    dyn-cprime-lufs row, its own plans (EXT_PLANS: "cprime" by default, sealed as `phase_board_dyn_cprime_lufs_plan`;
+    "cprime-add", the amendment's added songs, as `phase_board_dyn_cprime_lufs_amend_plan`). -> plan."""
     p, rp, key = plan_path(ctx.data), rows_path(ctx.data), D.KEY_PREMISE
     if row == D.ROW_CPRIME_LUFS:
-        p, rp, key = cprime_plan_path(ctx.data), cprime_rows_path(ctx.data), D.KEY_CPRIME_PLAN
+        name, rows_name, key = EXT_PLANS[ext or "cprime"]
+        p, rp = proot(ctx.data) / name, proot(ctx.data) / rows_name
+    elif ext is not None:
+        raise SystemExit(f"the plan {ext!r} is the dyn-cprime-lufs row's only")
     if not p.exists():
         raise SystemExit(f"{p}: no plan (`plan` first)")
     sha = B.file_sha(p)
@@ -946,7 +954,7 @@ def row_refusal(ctx, row, plan):
     if row not in ALL_ROWS:
         return f"no row {row!r}: {ALL_ROWS}"
     if row == D.ROW_CPRIME_LUFS:
-        if not is_cprime(plan) or not isinstance((ctx.ledger() or {}).get(D.KEY_CPRIME_PLAN), dict):
+        if not is_cprime(plan) or not isinstance((ctx.ledger() or {}).get(plan.get("seal_key", D.KEY_CPRIME_PLAN)), dict):
             return f"dyn-cprime-lufs runs only on its own plan, sealed as {D.KEY_CPRIME_PLAN}"
     elif is_cprime(plan):
         return f"the dyn-cprime-lufs plan runs that row only, not {row}"
@@ -964,9 +972,9 @@ def row_refusal(ctx, row, plan):
     return None
 
 
-def do_search(ctx, row, shard=(0, 1), first=0, rerun=False):
+def do_search(ctx, row, shard=(0, 1), first=0, rerun=False, ext=None):
     """One shard of a row's searches (renders); each record written once. -> (renders, refused tags)."""
-    plan = require_plan_seal(ctx, row)
+    plan = require_plan_seal(ctx, row, ext)
     ctx.code_check(plan)
     require_no_stop(ctx.data, plan)
     require_repro(ctx, plan)
@@ -1019,9 +1027,9 @@ def control_refusal(ctx, t, which):
     return None
 
 
-def do_score(ctx, row, shard=(0, 1)):
+def do_score(ctx, row, shard=(0, 1), ext=None):
     """One shard of a row's scores (renders, 2 a song), each written once. -> renders."""
-    plan = require_plan_seal(ctx, row)
+    plan = require_plan_seal(ctx, row, ext)
     ctx.code_check(plan)
     require_no_stop(ctx.data, plan)
     require_path(plan)
@@ -1388,6 +1396,203 @@ def do_cprime_outcome(ctx, carry=None):
     return doc, B.file_sha(out)
 
 
+# --- the amendment: the deployable row's own song set (phase_board_dyn_cprime_lufs_amend) ---------------------------------------
+
+def cprime_add_rows_path(data=None):
+    return proot(data) / EXT_PLANS["cprime-add"][1]
+
+
+def cprime14_outcome_path(data=None):
+    return proot(data) / "cprime14-outcome.json"
+
+
+def amend_refusal(led):
+    """(Pure.) The amendment must be on origin/board, equal to the code's, before its renders."""
+    d = (led or {}).get(D.KEY_CPRIME_AMEND)
+    if not isinstance(d, dict) or any(d.get(k) != v for k, v in D.cprime_amend_declaration().items()):
+        return f"{D.KEY_CPRIME_AMEND} on {B.BOARD_REF} is missing or not the code's declaration"
+    return None
+
+
+def do_cprime_add_rows(ctx):
+    """The amendment's song set (zero renders), once: every stored crunch song of P1's rows by this row's own carrier
+    check; those the row has not yet searched get their carrier (3655ef); a song whose carrier fails is brd-model's
+    fallback. -> (doc, sha256)."""
+    import numpy as np
+
+    why = amend_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    base = require_plan_seal(ctx)
+    cp = require_plan_seal(ctx, D.ROW_CPRIME_LUFS, "cprime")
+    ctx.code_check()
+    out = cprime_add_rows_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    rows, cprows = read_json(rows_path(ctx.data)), read_json(cprime_rows_path(ctx.data))
+    srcs, songs, added, failed = {}, {}, [], []
+    for t in rows["order"]:
+        if t in cprows["songs"]:
+            continue
+        r = rows["songs"][t]
+        if r["root"] not in srcs:
+            srcs[r["root"]] = sources(ctx, r["root"])
+        pr = srcs[r["root"]]["rebuild_plan"][0]["songs"][t]
+        if pr["stem_sha256"] != r["inputs"]["stem_sha256"] or pr["di_sha256"] != r["inputs"]["rebuilt_di_sha256"]:
+            raise SystemExit(f"{t}: brd-rebuild's plan is not the one P1's rows name")
+        stem = stem_of(ctx, {"tag": t, "root": r["root"]}, pr["stem_sha256"])
+        c, _ = stored_rebuild(ctx, {"tag": t, "root": r["root"]}, pr)
+        car, chk = checked_carrier(ctx, silence_plus(c), silence_plus(stem), D.CPRIME_LEVELLING)
+        songs[t] = {"check": chk, "rebuilt_di_sha256": pr["di_sha256"],
+                    "carrier_sha256": None if car is None else npy_sha(car)}
+        if car is None:
+            failed.append(t)
+            continue
+        p = carrier_path(D.ROW_CPRIME_LUFS, t, ctx.data)
+        if p.exists():
+            raise SystemExit(f"{p} exists: never overwritten")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        np.save(p, np.asarray(car, np.float32))
+        if npy_sha(np.load(p)) != songs[t]["carrier_sha256"]:
+            raise SystemExit(f"{t}: the stored carrier is not the checked one")
+        added.append(t)
+        ctx.log(f"{t}: dyn-cprime-lufs carrier {chk['why'] or 'passes'} (placement {chk['placement_ms']} ms)")
+    fallbacks = sorted(set(cprows["dropped"]) | set(failed))
+    doc = {"schema": "board-dyn-cprime-add-rows-1", "commit": ctx.commit(), "parent_plan_sha256": base["sha256"],
+           "cprime_plan_sha256": cp["sha256"], "cprime_rows_sha256": B.file_sha(cprime_rows_path(ctx.data)),
+           "rule": D.CPRIME14_RULE, "order": list(rows["order"]), "added": added, "fallbacks": fallbacks,
+           "songs": songs, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if len(rows["order"]) != D.CPRIME14_SONGS and tuple(ctx.roots) == D.PREMISE_ROOTS:
+        raise SystemExit(f"{len(rows['order'])} stored songs, declared {D.CPRIME14_SONGS}: stop and audit")
+    if len(fallbacks) >= D.FALLBACK_STOP:
+        save_once(cprime_stop_path(ctx.data), {"code": "DYNC-stopped", "reason": D.STOP_REASONS[1],
+                                                "fallbacks": fallbacks})
+        raise SystemExit(f"dyn-cprime-lufs: {len(fallbacks)} fallbacks: stopped (cprime-stop.json)")
+    save_once(out, json.loads(json.dumps(doc, default=float)))
+    return doc, B.file_sha(out)
+
+
+def do_cprime_add_plan(ctx):
+    """The added songs' plan (zero renders), once: the row's first plan with the added songs only, at this commit.
+    -> (plan, sha256)."""
+    import numpy as np
+
+    out = proot(ctx.data) / EXT_PLANS["cprime-add"][0]
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    why = amend_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    ctx.code_check()
+    base = require_plan_seal(ctx)
+    cp = require_plan_seal(ctx, D.ROW_CPRIME_LUFS, "cprime")
+    add = read_json(cprime_add_rows_path(ctx.data))
+    if add is None or add.get("commit") != ctx.commit() or add.get("cprime_plan_sha256") != cp["sha256"]:
+        raise SystemExit("cprime-add-rows.json is missing, or not made from the row's plan at this commit")
+    rows = read_json(rows_path(ctx.data))
+    srcs, songs = {}, {}
+    for t in add["added"]:
+        r = rows["songs"][t]
+        if r["root"] not in srcs:
+            srcs[r["root"]] = (sources(ctx, r["root"]), model_x(ctx, r["root"])[0])
+        src, xs = srcs[r["root"]]
+        pr = src["rebuild_plan"][0]["songs"][t]
+        sha = add["songs"][t]["carrier_sha256"]
+        if npy_sha(np.load(carrier_path(D.ROW_CPRIME_LUFS, t, ctx.data))) != sha:
+            raise SystemExit(f"{t}: the stored dyn-cprime-lufs carrier is not the one cprime-add-rows.json names")
+        mB = j0_of(src[f"score:{B.MODEL}"][0], t, "B")
+        if mB is None:
+            raise SystemExit(f"{t}: brd-model's stored half-B J0 is missing")
+        xr = xs.get(t) or {}
+        songs[t] = {"root": r["root"], "session": r["session"], "amp": pr["amp"], "select": pr["select"],
+                    "truth_amp": r["truth_amp"], "right_amp": r["right_amp"], "start_sha256": pr["start_sha256"],
+                    "stem_sha256": pr["stem_sha256"], "stored_carrier_sha256": pr["carrier"]["sha256"],
+                    "carriers": {D.ROW_CPRIME_LUFS: sha},
+                    "model_j0": {h: j0_of(src[f"score:{B.MODEL}"][0], t, h) for h in "AB"},
+                    "rebuild_j0": {h: j0_of(src[f"score:{B.REBUILD}"][0], t, h) for h in "AB"},
+                    "rebuild_plan_sha256": src["rebuild_plan"][1],
+                    "rebuild_j0B": j0_of(src[f"score:{B.REBUILD}"][0], t, "B"),
+                    "model_j0_x": xr.get("j0_x") if xr.get("preset_sha256") == pr["start_sha256"] else None}
+    order = list(add["added"])
+    plan = {**{k: v for k, v in cp.items() if k != "sha256"}, "schema": "board-dyn-cprime-add-plan-1",
+            "commit": ctx.commit(), "parent_plan_sha256": base["sha256"], "cprime_plan_sha256": cp["sha256"],
+            "seal_key": D.KEY_CPRIME_ADD_PLAN, "rows_sha256": B.file_sha(cprime_add_rows_path(ctx.data)),
+            "rule": D.CPRIME14_RULE, "order": order, "first": order[:FIRST],
+            "rows_order": {D.ROW_CPRIME_LUFS: order}, "songs": songs, "dropped": [],
+            "fallbacks": add["fallbacks"], "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "ledger": f"{B.LEDGER_ID} {D.KEY_CPRIME_ADD_PLAN}"}
+    save_once(out, json.loads(json.dumps(plan, default=float)))
+    return plan, B.file_sha(out)
+
+
+def do_cprime14_outcome(ctx, carry=None):
+    """The 14-song cell (zero renders), cprime14-outcome.json once: the row's scored songs under both its plans, the
+    carrier fallbacks at brd-model's preset (ln 0), DYNC by the amendment's rule; the 13- and 12-song figures, the amp
+    and session splits and brd-rebuild's stored row beside. -> (doc, sha256)."""
+    why = amend_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    base = require_plan_seal(ctx)
+    cp = require_plan_seal(ctx, D.ROW_CPRIME_LUFS, "cprime")
+    ap = require_plan_seal(ctx, D.ROW_CPRIME_LUFS, "cprime-add")
+    require_no_stop(ctx.data, ap)
+    out = cprime14_outcome_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    add = read_json(cprime_add_rows_path(ctx.data))
+    docs = {**{f"cprime/{k}": v for k, v in path_docs(ctx, cp).items()},
+            **{f"cprime-add/{k}": v for k, v in path_docs(ctx, ap).items()}}
+    why = B.render_path_refusal(docs, carry)
+    if why:
+        raise SystemExit(f"the dyn-cprime-lufs records: {why}")
+    scored, meta, search_fb = {}, {}, []
+    for plan in (cp, ap):
+        for t in plan["order"]:
+            r = read_json(score_path(D.ROW_CPRIME_LUFS, t, ctx.data))
+            if r is None or r.get("plan_sha256") != plan["sha256"]:
+                raise SystemExit(f"{t}: not scored under its plan")
+            if not isinstance(r.get("ln_B"), (int, float)) or not math.isfinite(r["ln_B"]):
+                raise SystemExit(f"{t}: no finite ln on half B: stop and audit")
+            scored[t] = float(r["ln_B"])
+            if r.get("fallback"):
+                search_fb.append(t)
+            s = plan["songs"][t]
+            meta[t] = {"right_amp": s["right_amp"], "session": s["session"], "rebuild_j0B": s["rebuild_j0"].get("B"),
+                       "model_j0B": s["model_j0"]["B"], "plan": "cprime" if plan is cp else "cprime-add"}
+    for t in add["fallbacks"]:
+        s = base["songs"].get(t) or {}
+        meta[t] = {"right_amp": s.get("right_amp"), "session": s.get("session"),
+                   "rebuild_j0B": (s.get("rebuild_j0") or {}).get("B"), "model_j0B": (s.get("model_j0") or {}).get("B"),
+                   "plan": "fallback (brd-model's preset)"}
+    if len(add["fallbacks"]) + len(search_fb) >= D.FALLBACK_STOP:
+        write_stop(ctx, D.STOP_REASONS[1], {"fallbacks": add["fallbacks"], "search_fallbacks": search_fb},
+                   "cprime14-outcome", ap)
+    pairs = D.cprime14_pairs(scored, add["fallbacks"])
+    if len(pairs) != D.CPRIME14_SONGS and tuple(ctx.roots) == D.PREMISE_ROOTS:
+        raise SystemExit(f"{len(pairs)} songs, declared {D.CPRIME14_SONGS}: stop and audit")
+    v = dict(pairs)
+
+    def sub(keep):
+        return _jk([(t, x) for t, x in pairs if keep(t)])
+
+    added = set(ap["order"])
+    rows = {"all14": _jk(pairs), "without_added_13": sub(lambda t: t not in added),
+            "row_first_plan_12": sub(lambda t: t in cp["order"]),
+            "right_amp": sub(lambda t: meta[t]["right_amp"]), "wrong_amp": sub(lambda t: not meta[t]["right_amp"]),
+            "by_session": {s: sub(lambda t, s=s: meta[t]["session"] == s) for s in sorted({m["session"]
+                                                                                       for m in meta.values()})},
+            "rebuild_stored": _jk([(t, math.log(m["rebuild_j0B"] / m["model_j0B"])) for t, m in meta.items()
+                                   if m["rebuild_j0B"] and m["model_j0B"]])}
+    cell = D.cprime14_outcome(rows["all14"])
+    doc = {"schema": "board-dyn-cprime14-outcome-1", "cell": cell, "rows": rows, "rule": D.CPRIME14_RULE,
+           "songs": {t: {**meta[t], "ln_B": v[t]} for t in sorted(meta)}, "fallbacks": add["fallbacks"],
+           "search_fallbacks": search_fb, "added": ap["order"],
+           "plans_sha256": {"premise": base["sha256"], "cprime": cp["sha256"], "cprime-add": ap["sha256"]},
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, json.loads(json.dumps(doc, default=float)))
+    return doc, B.file_sha(out)
+
+
 def cmd_cprime_rows(args):
     doc, sha = do_cprime_rows(_ctx(args))
     print(f"BOARD-DYN CPRIME ROWS: {len(doc['order']) - len(doc['dropped'])} used, dropped {doc['dropped']}; "
@@ -1425,12 +1630,12 @@ def cmd_repro(args):
 
 
 def cmd_search(args):
-    n, refused = do_search(_ctx(args), args.row, args.shard, args.first, args.rerun)
+    n, refused = do_search(_ctx(args), args.row, args.shard, args.first, args.rerun, args.plan)
     print(f"BOARD-DYN SEARCH DONE {args.row} {args.shard[0]}/{args.shard[1]}: {n} renders; refused {refused}", flush=True)
 
 
 def cmd_score(args):
-    n = do_score(_ctx(args), args.row, args.shard)
+    n = do_score(_ctx(args), args.row, args.shard, args.plan)
     print(f"BOARD-DYN SCORE DONE {args.row} {args.shard[0]}/{args.shard[1]}: {n} renders", flush=True)
 
 
@@ -1463,6 +1668,26 @@ def cmd_outcome(args):
     print(f"for {D.KEY_PREMISE_OUT}: {json.dumps({'code': c['code'], 'sha256': sha})}")
 
 
+def cmd_cprime_add_rows(args):
+    doc, sha = do_cprime_add_rows(_ctx(args))
+    print(f"BOARD-DYN CPRIME ADD ROWS: searched {doc['added']}, fallbacks {doc['fallbacks']}; cprime-add-rows.json "
+          f"sha256 {sha}")
+
+
+def cmd_cprime_add_plan(args):
+    plan, sha = do_cprime_add_plan(_ctx(args))
+    print(f"BOARD-DYN CPRIME ADD PLAN: {plan['order']}; for {D.KEY_CPRIME_ADD_PLAN}: "
+          f"{json.dumps({'sha256': sha, 'rows_sha256': plan['rows_sha256'], 'commit': plan['commit']})}")
+
+
+def cmd_cprime14_outcome(args):
+    doc, sha = do_cprime14_outcome(_ctx(args))
+    a, c = doc["rows"]["all14"], doc["cell"]
+    print(f"BOARD-DYN CPRIME14 {c['code']}: mean {a['mean']:+.4f} [{a.get('lo90')}, {a.get('hi90')}] over {a['songs']} "
+          f"songs; decided {c['decided_better']}\n{c['then']}\nfor {D.KEY_CPRIME14_OUT}: "
+          f"{json.dumps({'code': c['code'], 'sha256': sha})}")
+
+
 def main(argv=None):
     from learn import board_build as BB
 
@@ -1471,11 +1696,15 @@ def main(argv=None):
     for name, fn in (("rows", cmd_rows), ("plan", cmd_plan), ("repro", cmd_repro), ("search", cmd_search),
                      ("score", cmd_score), ("need-level", cmd_need_level), ("outcome", cmd_outcome),
                      ("ruleflip", cmd_ruleflip), ("ruleflip-outcome", cmd_ruleflip_outcome),
-                     ("cprime-rows", cmd_cprime_rows), ("cprime-plan", cmd_cprime_plan)):
+                     ("cprime-rows", cmd_cprime_rows), ("cprime-plan", cmd_cprime_plan),
+                     ("cprime-add-rows", cmd_cprime_add_rows), ("cprime-add-plan", cmd_cprime_add_plan),
+                     ("cprime14-outcome", cmd_cprime14_outcome)):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=str(B.DATA))
         if name in ("search", "score"):
             p.add_argument("--row", required=True, choices=ALL_ROWS)
+            p.add_argument("--plan", default=None, choices=sorted(EXT_PLANS),
+                           help="the dyn-cprime-lufs row's plan (default its first, 'cprime')")
         if name in ("search", "score", "ruleflip"):
             p.add_argument("--shard", type=BB.shard, default=(0, 1))
         if name == "search":

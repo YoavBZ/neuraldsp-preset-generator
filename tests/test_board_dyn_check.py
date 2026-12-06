@@ -568,3 +568,56 @@ def test_a_deployable_row_stop_leaves_p1_alone(dyn, monkeypatch):
     monkeypatch.setattr(AL, "estimate_lag", lambda rec, renders, **k: 7)
     n, _ = C.do_search(ctx, D.ROW_TRUE_DI, first=2)                     # P1's rows are untouched by that stop
     assert n > 0
+
+
+def test_the_amendment_adds_a_song_p1_dropped_and_reads_the_cell_on_every_song(dyn):
+    np = dyn.np
+    t0, t2 = dyn.used
+    rebuilt = {t: 0.5 * dyn.w.stems[t] + 2e-3 for t in dyn.tags}
+
+    def checks(x, gin):                                    # P1's level carrier fails for t2 only (as 3655ef's did)
+        x = np.asarray(x)
+        body = np.asarray(x, np.float64)[D.LEAD:]
+        if not np.any(x[:D.LEAD]) and not any(np.array_equal(body, r) for r in rebuilt.values()):
+            near = max(dyn.tags, key=lambda t: abs(np.corrcoef(body, dyn.w.stems[t])[0, 1]))
+            if near == t2:
+                return None, {"why": "half B under 0.8 active", "finite": True, "samples": len(x),
+                              "activity": {"A": 0.9, "B": 0.7}, "placement_ms": -1.0}
+        return dyn.checks(x, gin)
+    ctx = dyn.ctx(carrier_checks=checks)
+    rows, _ = C.do_rows(ctx)
+    assert rows["dropped"] == [t2]
+    dyn.declare()
+    C.do_plan(ctx)
+    dyn.seal(ctx)
+    C.do_repro(ctx)
+    _, rsha = C.do_cprime_rows(ctx)
+    dyn.w.ledger[D.KEY_CPRIME] = D.cprime_declaration()
+    _, psha = C.do_cprime_plan(ctx)
+    dyn.w.ledger[D.KEY_CPRIME_PLAN] = {"sha256": psha, "rows_sha256": rsha}
+    C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2)
+    C.do_score(ctx, D.ROW_CPRIME_LUFS)
+    with pytest.raises(SystemExit, match=D.KEY_CPRIME_AMEND):
+        C.do_cprime_add_rows(ctx)
+    dyn.w.ledger[D.KEY_CPRIME_AMEND] = D.cprime_amend_declaration()
+    add, asha = C.do_cprime_add_rows(ctx)
+    assert add["added"] == [t2] and add["fallbacks"] == [] and add["order"] == [t0, t2]
+    car = np.load(C.carrier_path(D.ROW_CPRIME_LUFS, t2, dyn.data))
+    assert np.allclose(car[D.LEAD:], 0.5 * np.load(R.di_path(t2, dyn.data)))
+    ap, apsha = C.do_cprime_add_plan(ctx)
+    assert ap["order"] == [t2] and ap["seal_key"] == D.KEY_CPRIME_ADD_PLAN and ap["parent_plan_sha256"]
+    with pytest.raises(SystemExit, match=D.KEY_CPRIME_ADD_PLAN):
+        C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2, ext="cprime-add")
+    dyn.w.ledger[D.KEY_CPRIME_ADD_PLAN] = {"sha256": apsha, "rows_sha256": asha}
+    n, refused = C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2, ext="cprime-add")
+    assert n > 0 and refused == []
+    assert C.do_search(ctx, D.ROW_CPRIME_LUFS, ext="cprime-add") == (0, [])
+    assert C.do_score(ctx, D.ROW_CPRIME_LUFS, ext="cprime-add") == 2
+    rec = json.loads(C.score_path(D.ROW_CPRIME_LUFS, t2, dyn.data).read_text())
+    assert rec["plan_sha256"] == apsha
+    out, _ = C.do_cprime14_outcome(ctx)
+    assert out["cell"]["code"] == "DYNC-candidate" and out["rows"]["all14"]["songs"] == 2
+    assert out["rows"]["without_added_13"]["songs"] == 1 and out["added"] == [t2]
+    assert out["songs"][t2]["plan"] == "cprime-add" and out["songs"][t0]["plan"] == "cprime"
+    with pytest.raises(SystemExit, match="written once"):
+        C.do_cprime14_outcome(ctx)

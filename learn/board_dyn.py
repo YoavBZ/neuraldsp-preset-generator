@@ -1097,6 +1097,63 @@ def cprime_declaration():
     return json.loads(json.dumps(d))
 
 
+# --- the deployable row's song set, amended (ledger phase_board_dyn_cprime_lufs_amend) ---------------------------------------
+#
+# The audit of dyn-raw-di and dyn-cprime-lufs (CONFIRMED WITH CORRECTIONS, C1): the deployable row's songs are decided by
+# its own carrier checks, not by P1's truth-built level carrier. Over P1's 14 stored crunch songs: 3655ef (dropped in P1
+# by the level oracle's activity) rejoins and is searched; 4292aa (its own C′-LUFS carrier fails placement) counts as
+# brd-model's fallback, ln 0, as a deployed product falls back. The cell is read on 14 songs by the same DYNC rule.
+
+KEY_CPRIME_AMEND = KEY_CPRIME + "_amend"              # this declaration, before 3655ef's renders
+KEY_CPRIME_ADD_PLAN = KEY_CPRIME_AMEND + "_plan"      # the added song's plan and rows, sealed before its renders
+KEY_CPRIME14_OUT = KEY_CPRIME_AMEND + "_outcome"      # the 14-song cell
+CPRIME14_SONGS = 14
+CPRIME14_RULE = ("the song set: every stored crunch song of P1's rows (14), each by this row's own carrier checks "
+                 "(CPRIME_RULE): a song whose carrier passes is searched and scored under the row's plans (the 12 "
+                 "already scored under phase_board_dyn_cprime_lufs_plan; the songs not yet searched, 3655ef, under the "
+                 "added plan phase_board_dyn_cprime_lufs_amend_plan, the same search and score); a song whose carrier "
+                 "fails (4292aa: placement) counts as brd-model's fallback, ln 0, and toward the stop at 3. The cell: "
+                 "DYNC_TABLE on the 14 songs' mean (mean-only, -0.10); the decided interval, the 13-song figure without "
+                 "the added song, the 12-song figure, the amp and session splits beside, never deciding")
+CPRIME14_NEXT = {
+    "DYNC-candidate": ("the cell holds on 14 songs: page brdd-1 on fresh crunch songs from more than one backing "
+                       "session (the entry: October C′ levelled by the LUFS step only for crunch songs, the carrier "
+                       "rule unchanged for clean, C4), declared and sealed before any of its renders; the fresh-song "
+                       "expectation is about -0.12 to -0.145 by the score (C5)"),
+    "DYNC-none": ("the cell flips on 14 songs: crunch stays brd-model; to the user with the 14-, 13- and 12-song "
+                  "figures and dyn-raw-di's beside; no page"),
+}
+
+
+def cprime14_pairs(scored, fallbacks):
+    """(Pure.) The 14-song values: scored {tag: ln B} for searched songs, fallbacks (tags at brd-model's preset: ln
+    0). A tag twice refuses."""
+    both = set(scored) & set(fallbacks)
+    if both:
+        raise SystemExit(f"a song both searched and fallen back: {sorted(both)}")
+    return sorted(scored.items()) + [(t, 0.0) for t in sorted(fallbacks)]
+
+
+def cprime14_outcome(row):
+    """(Pure.) The 14-song cell: DYNC on the 14 songs' row, with the amendment's next step."""
+    out = dync_outcome(row)
+    out["then"] = CPRIME14_NEXT[out["code"]]
+    return out
+
+
+def cprime_amend_declaration():
+    """`phase_board_dyn_cprime_lufs_amend`'s code-built part (in the ledger before 3655ef's renders)."""
+    d = {"keys": {"this": KEY_CPRIME_AMEND, "declared_for_later": [KEY_CPRIME_ADD_PLAN, KEY_CPRIME14_OUT],
+                  "read_from": B.BOARD_REF},
+         "row": ROW_CPRIME_LUFS, "songs": CPRIME14_SONGS, "rule": CPRIME14_RULE, "next": CPRIME14_NEXT,
+         "bar": CPRIME_BAR, "table": {"order": [c["code"] for c in DYNC_TABLE]},
+         "why": ("the audit's C1: the deployable row's song set inherited a drop that depended on the truth (3655ef's "
+                 "level-oracle carrier); C2: 4292aa at brd-model's fallback is the deployable treatment"),
+         "clean": "no clean row; the carrier rule stays the clean default (the audit's C4)",
+         "decision": "the orchestrator's call (2026-12-06), under the user's approval of renders for this crunch route"}
+    return json.loads(json.dumps(d))
+
+
 # --- the command line (zero renders) ---------------------------------------------------------------------------------------
 
 def cmd_table(_args):

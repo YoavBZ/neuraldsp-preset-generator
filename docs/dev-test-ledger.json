@@ -24051,6 +24051,35 @@
      "C5": "selection: the hypothesis was built on these songs' losses; quote the fresh-song expectation as about -0.12 to -0.145; the page uses fresh crunch songs from more than one backing session"
     },
     "drift": "the 13 stored crunch songs scored again; component reads by the score; no board change"
+   },
+   "phase_board_dyn_cprime_lufs_amend": {
+    "declared": "2026-12-06, after the audit of dyn-raw-di and dyn-cprime-lufs (C1), before any render of the added song",
+    "audit_sha256": "dbad7306dbfccce2bbdd08defe9d462152526237e784774d7b1d83f6621a99fe",
+    "keys": {
+     "this": "phase_board_dyn_cprime_lufs_amend",
+     "declared_for_later": [
+      "phase_board_dyn_cprime_lufs_amend_plan",
+      "phase_board_dyn_cprime_lufs_amend_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "row": "dyn-cprime-lufs",
+    "songs": 14,
+    "rule": "the song set: every stored crunch song of P1's rows (14), each by this row's own carrier checks (CPRIME_RULE): a song whose carrier passes is searched and scored under the row's plans (the 12 already scored under phase_board_dyn_cprime_lufs_plan; the songs not yet searched, 3655ef, under the added plan phase_board_dyn_cprime_lufs_amend_plan, the same search and score); a song whose carrier fails (4292aa: placement) counts as brd-model's fallback, ln 0, and toward the stop at 3. The cell: DYNC_TABLE on the 14 songs' mean (mean-only, -0.10); the decided interval, the 13-song figure without the added song, the 12-song figure, the amp and session splits beside, never deciding",
+    "next": {
+     "DYNC-candidate": "the cell holds on 14 songs: page brdd-1 on fresh crunch songs from more than one backing session (the entry: October C′ levelled by the LUFS step only for crunch songs, the carrier rule unchanged for clean, C4), declared and sealed before any of its renders; the fresh-song expectation is about -0.12 to -0.145 by the score (C5)",
+     "DYNC-none": "the cell flips on 14 songs: crunch stays brd-model; to the user with the 14-, 13- and 12-song figures and dyn-raw-di's beside; no page"
+    },
+    "bar": -0.1,
+    "table": {
+     "order": [
+      "DYNC-candidate",
+      "DYNC-none"
+     ]
+    },
+    "why": "the audit's C1: the deployable row's song set inherited a drop that depended on the truth (3655ef's level-oracle carrier); C2: 4292aa at brd-model's fallback is the deployable treatment",
+    "clean": "no clean row; the carrier rule stays the clean default (the audit's C4)",
+    "decision": "the orchestrator's call (2026-12-06), under the user's approval of renders for this crunch route"
    }
   }
  ],

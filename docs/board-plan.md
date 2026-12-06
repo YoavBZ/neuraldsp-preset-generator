@@ -1764,6 +1764,21 @@ The orchestrator's technical call after the audit. A diagnostic: no entry, no bo
     mean-only gate, with the decided interval and the amp split reported beside. It makes the row the candidate crunch
     entry for a page. Otherwise DYNC-none.
 
+### dyn-cprime-lufs on its own song set (`phase_board_dyn_cprime_lufs_amend`, declared before its renders)
+- **Where this stands.** The 12-song cell is sealed: DYNC-candidate, -0.157 [-0.282, -0.031], by the score. The audit's
+  C1 to C5 are its note:
+  - C1: the song set must be decided by the row's own carrier checks;
+  - C2: 4292aa counts as brd-model's fallback;
+  - C3: the average-guitar EQ is wrong for crunch DIs;
+  - C4: clean keeps the carrier rule, so there is no clean row;
+  - C5: the fresh-song expectation is about -0.12 to -0.145.
+- **The amendment.** Over P1's 14 stored crunch songs, each song's own C′-LUFS check decides:
+  - 3655ef rejoins and is searched under an added plan (`_amend_plan`);
+  - 4292aa counts as brd-model's fallback (ln 0).
+- **The cell.** DYNC on the 14-song mean, with the 13- and 12-song figures and the splits beside.
+  - Holds: page brdd-1 on fresh crunch songs from more than one backing session.
+  - Flips: crunch stays brd-model; to the user.
+
 ### Later phases, declared now (built only after DYNP-level: O1)
 - **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
   their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.

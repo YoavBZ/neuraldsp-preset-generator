@@ -454,3 +454,30 @@ def test_the_deployable_rows_declaration_is_in_the_ledger():
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(d), patterns=hexless) == []
     assert "NOT the user's yes" in e[D.KEY_RAW_DI]["decision"] and "not the user's yes" in d["decision"]
+
+
+# --- the amendment: the deployable row's own song set -------------------------------------------------------------------------
+
+def test_the_14_song_values_and_cell():
+    pairs = D.cprime14_pairs({"a": -0.2, "b": 0.1}, ["c"])
+    assert pairs == [("a", -0.2), ("b", 0.1), ("c", 0.0)]
+    with pytest.raises(SystemExit, match="both searched and fallen back"):
+        D.cprime14_pairs({"a": -0.2}, ["a"])
+    hold = D.cprime14_outcome({"mean": -0.10, "hi90": 0.01})
+    assert hold["code"] == "DYNC-candidate" and "page brdd-1" in hold["then"] and "more than one backing" in hold["then"]
+    flip = D.cprime14_outcome({"mean": -0.0999, "hi90": 0.2})
+    assert flip["code"] == "DYNC-none" and "crunch stays brd-model" in flip["then"]
+    assert set(D.CPRIME14_NEXT) == {c["code"] for c in D.DYNC_TABLE} and D.CPRIME14_SONGS == 14
+
+
+def test_the_amendment_is_in_the_ledger_before_its_renders():
+    e = _ledger_entry()
+    d = e[D.KEY_CPRIME_AMEND]
+    for k, v in D.cprime_amend_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(D.KEY_CPRIME_AMEND) > ks.index(D.KEY_CPRIME_OUT)
+    assert D.KEY_CPRIME_ADD_PLAN not in ks[:ks.index(D.KEY_CPRIME_AMEND)]
+    assert set(e[D.KEY_CPRIME_OUT]["note_audit_corrections"]) == {"C1", "C2", "C3", "C4", "C5"}
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
