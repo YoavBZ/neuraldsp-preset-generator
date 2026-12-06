@@ -295,7 +295,7 @@ def test_the_repeat_table_is_total_and_each_cell():
     assert PP.repeat_table_problems() == []
     assert PP.REPEAT_CODES == ("PCRR-stopped", "PCRR-fault", "PCRR-renderer", "PCRR-varies")
     assert PP.repeat_code("f", "s", ["f", None]) == "PCRR-stopped"
-    assert PP.repeat_code("f", "s", ["s", "s"]) == "PCRR-fault"
+    assert PP.repeat_code("f", "s", ["s", "s"], cause="a named render fault") == "PCRR-fault"
     assert PP.repeat_code("f", "s", ["f", "f"]) == "PCRR-renderer"
     assert PP.repeat_code("f", "s", ["x", "x"]) == "PCRR-varies"
     assert PP.repeat_code("f", "s", ["f", "s"]) == "PCRR-varies"
@@ -341,3 +341,28 @@ def test_the_outcome_refuses_another_render_path(tmp_path, monkeypatch):
 def test_repeat_runs_only_after_a_sealed_draw(tmp_path):
     with pytest.raises(SystemExit, match="PCR-draw"):
         PP.do_repeat(_plan(1), "000000000000", tmp_path)
+
+
+def test_r1_repeats_that_match_without_a_named_cause_read_varies_never_fault():
+    assert PP.repeat_code("f", "s", ["s", "s"]) == "PCRR-varies"
+    assert PP.repeat_code("f", "s", ["s", "s"], cause="") == "PCRR-varies"
+    then = next(c["then"] for c in PP.REPEAT_TABLE if c["code"] == "PCRR-fault")
+    assert "no ship" in then and "until it matches" in then
+
+
+def test_r1_an_exact_song_is_never_repeated(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="never repeated"):
+        PP.repeat_code("s", "s", ["s", "s"])
+    plan = _plan(1)
+    t = plan["order"][0]
+    _write(PP.root(tmp_path) / "outcome.json", {"code": "PCR-draw"})
+    _write(PP.work(t, tmp_path) / "route.json", {"route": "rebuild"})
+    calls = _no_machine(monkeypatch)
+    monkeypatch.setattr(PP, "finals_of", lambda plan, data=None: {t: "a" + t})      # the sealed answer
+    with pytest.raises(SystemExit, match="never repeated"):
+        PP.do_repeat(plan, t, tmp_path)
+    monkeypatch.setattr(PP, "finals_of", lambda plan, data=None: {t: "other"})
+    _write(PP.work(t, tmp_path) / "route.json", {"route": "model"})
+    with pytest.raises(SystemExit, match="did not search"):
+        PP.do_repeat(plan, t, tmp_path)
+    assert calls == []                                                              # refused before any render

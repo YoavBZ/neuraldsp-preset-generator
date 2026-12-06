@@ -1956,12 +1956,12 @@ command.
 | `PCR-within` | inputs equal, not all finals equal; mean ln(J0 product / J0 sealed), half B through the true DI, 90% interval inside ±0.05, no song beyond ±0.10, and no search fell back | ship; "equal by the score, N of 8 exact" |
 | `PCR-draw` | inputs equal, a final differs, PCR-within not met | do not ship; the start renders read first (`starts`, zero renders); then one song searched twice more (`repeat`, about 530 renders), read by `REPEAT_TABLE` |
 
-`REPEAT_TABLE` (coded and tested before any run; precedence top to bottom). "First" is the song's first product run.
+`REPEAT_TABLE` (coded and tested before any run; precedence top to bottom). "First" is the song's first product run. `repeat` refuses, at zero renders, a song whose first run already equals the sealed preset, and one whose first run fell back (read `starts` first, or pick a differing song that searched).
 
 | Code | When | Then |
 |---|---|---|
 | `PCRR-stopped` | a repeat has no answer (a fallback or a technical stop) | fix and rerun the repeat |
-| `PCRR-fault` | every repeat equals the sealed preset | the first product run was a fault: the song searched again in a fresh folder, then a new outcome row |
+| `PCRR-fault` | every repeat equals the sealed preset, and a technical cause in the first run's records (its log, `starts`, its render path) was named before the repeat (`repeat --cause`) | no ship until that cause is fixed, then a new parity row on every song; never "search again until it matches": without a named cause these answers read `PCRR-varies` |
 | `PCRR-renderer` | the repeats equal each other and the first run, not the sealed preset | the search repeats, but the render environment differs from brda-1's: do not ship; `starts` localises it; fix, then a new parity row |
 | `PCRR-varies` | otherwise: the repeats and the first run are not all equal | the search does not repeat: the same method, not the same draw; do not ship on parity; its own board page (the orchestrator's call) |
 

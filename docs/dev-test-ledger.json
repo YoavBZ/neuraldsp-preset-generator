@@ -24830,8 +24830,8 @@
       },
       {
        "code": "PCRR-fault",
-       "when": "every repeat equals the sealed preset",
-       "then": "the first product run was a fault, not the method: its song searched again in a fresh folder, then the outcome again (a new outcome row)"
+       "when": "every repeat equals the sealed preset, and a technical cause in the first run's records (its log, `starts`, its render path) was named before the repeat",
+       "then": "no ship until that cause is fixed; then a new parity row on every song. Never 'search again until it matches': without a named cause the same answers read PCRR-varies"
       },
       {
        "code": "PCRR-renderer",

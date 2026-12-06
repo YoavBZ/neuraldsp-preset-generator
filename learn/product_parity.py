@@ -74,9 +74,10 @@ PCR_CODES = tuple(c["code"] for c in PCR_TABLE)
 REPEAT_TABLE = (
     {"code": "PCRR-stopped", "when": "a repeat has no answer (a fallback or a technical stop)",
      "then": "fix and rerun the repeat"},
-    {"code": "PCRR-fault", "when": "every repeat equals the sealed preset",
-     "then": "the first product run was a fault, not the method: its song searched again in a fresh folder, then the "
-             "outcome again (a new outcome row)"},
+    {"code": "PCRR-fault", "when": "every repeat equals the sealed preset, and a technical cause in the first run's "
+                                   "records (its log, `starts`, its render path) was named before the repeat",
+     "then": "no ship until that cause is fixed; then a new parity row on every song. Never 'search again until it "
+             "matches': without a named cause the same answers read PCRR-varies"},
     {"code": "PCRR-renderer", "when": "the repeats equal each other and the first product run, not the sealed preset",
      "then": "the search repeats but the render environment differs from brda-1's, not the draw: do not ship; the "
              "start renders (`starts`) localise it (0.7.131's change warm-up and edit folding are not in the render "
@@ -118,29 +119,33 @@ def pcr_table_problems():
     return out
 
 
-def repeat_code(first, sealed, repeats):
+def repeat_code(first, sealed, repeats, cause=None):
     """(Pure.) The one REPEAT_TABLE cell: first, the first product run's answer sha256; sealed, brd-rebuild's;
-    repeats, the repeats' answers (None where a repeat has none)."""
+    repeats, the repeats' answers (None where a repeat has none); cause, a technical cause named from the first run's
+    records before the repeat, or None. A song whose first run already matched is never repeated (the review's R1)."""
+    if first == sealed:
+        raise ValueError("the first run already equals the sealed preset: an exact song is never repeated")
     if not repeats or any(r is None for r in repeats):
         return "PCRR-stopped"
     if all(r == sealed for r in repeats):
-        return "PCRR-fault"
+        return "PCRR-fault" if cause else "PCRR-varies"     # renders that varied once are a non-repeat (R1)
     if len(set(repeats) | {first}) == 1:
         return "PCRR-renderer"
     return "PCRR-varies"
 
 
 def repeat_table_problems():
-    """(Pure.) The guard: every (first, two repeats) state over {none, sealed, first's, two others} hits one known cell,
-    and every cell is hit. -> [problems]."""
+    """(Pure.) The guard: every (first, two repeats, cause) state over {none, sealed, first's, two others} and {no
+    cause, a named one} hits one known cell, and every cell is hit. -> [problems]."""
     vals = (None, "s", "f", "x", "y")
     out, hit = [], set()
     for a in vals:
         for b in vals:
-            c = repeat_code("f", "s", [a, b])
-            if c not in REPEAT_CODES:
-                out.append(f"{(a, b)} -> unknown {c}")
-            hit.add(c)
+            for cause in (None, "named"):
+                c = repeat_code("f", "s", [a, b], cause)
+                if c not in REPEAT_CODES:
+                    out.append(f"{(a, b, cause)} -> unknown {c}")
+                hit.add(c)
     out += [f"{c} is never hit" for c in REPEAT_CODES if c not in hit]
     return out
 
@@ -754,9 +759,12 @@ def do_outcome(plan, data=None):
     return doc, file_sha(root(data) / "outcome.json")
 
 
-def do_repeat(plan, t, data=None, log=print, make=None, times=2):
+def do_repeat(plan, t, data=None, log=print, make=None, times=2, cause=None):
     """PCR-draw's next step: the song's search run again `times` times in fresh folders from its own equal inputs (the
-    window, brd-model's preset, the rebuild and the carrier copied; their hashes the sealed ones). -> repeat.json."""
+    window, brd-model's preset, the rebuild and the carrier copied; their hashes the sealed ones). Refused at zero
+    renders for a song whose first run already equals the sealed preset, and for one whose first run fell back (its
+    repeats would fall back too: read `starts` first, or pick a differing song that searched). `cause`: a technical
+    cause named from the first run's records before the repeat (REPEAT_TABLE's PCRR-fault). -> repeat.json."""
     import shutil
 
     from learn import product_rebuild as PR
@@ -766,6 +774,12 @@ def do_repeat(plan, t, data=None, log=print, make=None, times=2):
         raise SystemExit("repeat runs only after a sealed PCR-draw")
     if t not in plan["order"]:
         raise SystemExit(f"{t} is not a parity song")
+    first0 = finals_of(plan, data)[t]
+    if first0 == plan["songs"][t]["answer_sha256"]:
+        raise SystemExit(f"{t}: its first run already equals the sealed preset: an exact song is never repeated")
+    if (read(work(t, data) / "route.json") or {}).get("route") != "rebuild":
+        raise SystemExit(f"{t}: its first run did not search (a fallback or none): read `starts`, or pick a differing "
+                         "song that searched")
     src, rows = work(t, data), {}
     for k in range(1, times + 1):
         d = root(data) / "repeat" / t / str(k)
@@ -781,9 +795,9 @@ def do_repeat(plan, t, data=None, log=print, make=None, times=2):
                         "renders": r.get("renders")}
     first, sealed = finals_of(plan, data)[t], plan["songs"][t]["answer_sha256"]
     answers = [r["answer_sha256"] for r in rows.values()]
-    code = repeat_code(first, sealed, answers)
+    code = repeat_code(first, sealed, answers, cause)
     doc = {"schema": SCHEMA["repeat"], "tag": t, "first": first, "sealed": sealed, "repeats": rows,
-           "repeats_equal": len(set(answers) | {first}) == 1, "code": code,
+           "repeats_equal": len(set(answers) | {first}) == 1, "code": code, "cause": cause,
            "then": next(c["then"] for c in REPEAT_TABLE if c["code"] == code),
            "start_renders": start_rows([t], data)[t]}
     save_once(root(data) / "repeat" / t / "repeat.json", doc)
@@ -812,6 +826,8 @@ def main(argv=None):
             p.add_argument("--first", type=int, default=0)
         if name == "repeat":
             p.add_argument("tag")
+            p.add_argument("--cause", default=None, help="a technical cause named from the first run's records "
+                                                          "before the repeat (PCRR-fault needs one)")
     a = ap.parse_args(argv)
     log = lambda m: print(m, flush=True)            # noqa: E731
     if a.cmd == "table":
@@ -847,7 +863,7 @@ def main(argv=None):
         print(f"PARITY {doc['code']}: {doc['exact']} of {doc['songs']} exact; read {doc['read']}; then: {doc['then']}")
         print(f"for the ledger's {KEY_OUTCOME}: {json.dumps({'code': doc['code'], 'sha256': sha})}")
     elif a.cmd == "repeat":
-        print(json.dumps(do_repeat(plan, a.tag, a.data_dir, log), indent=1))
+        print(json.dumps(do_repeat(plan, a.tag, a.data_dir, log, cause=a.cause), indent=1))
 
 
 if __name__ == "__main__":
