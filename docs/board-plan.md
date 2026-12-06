@@ -1749,6 +1749,21 @@ The orchestrator's technical call after the audit. A diagnostic: no entry, no bo
 - **Beside, never deciding:** brd-rebuild's preset is read the same way. The audit's amp-ranking renders are not in this
   batch.
 
+### After DYNR-flip: the raw-DI row and the deployable row (2026-12-06)
+- **The rule-flip result** (`phase_board_dyn_ruleflip_outcome`): DYNR-flip on 4 of 4 deciding songs.
+- **dyn-raw-di** (`phase_board_dyn_raw_di`) runs as declared. This is the orchestrator's decision under the user's
+  approval of renders for this crunch route; it is not the user's yes by name.
+- **dyn-cprime-lufs** (`phase_board_dyn_cprime_lufs`, declared before any of its renders) is the deployable variant:
+  no truth in the carrier.
+  - **The carrier:** October C′'s stored rebuilt DI, levelled by the LUFS step only (no re-EQ). The carrier rule's
+    other checks stay: finite, length, activity and placement.
+  - **The path:** the levelling is a declared, tested parameter of one carrier check (`levellings`; "rule" equals the
+    board's carrier check). P1's search and score are unchanged, on the same 13 songs, under the row's own plan sealed
+    before its first render (`_plan`).
+  - **What decides:** `DYNC_TABLE`. DYNC-candidate needs the mean against brd-model on half B at -0.10 or beyond: a
+    mean-only gate, with the decided interval and the amp split reported beside. It makes the row the candidate crunch
+    entry for a page. Otherwise DYNC-none.
+
 ### Later phases, declared now (built only after DYNP-level: O1)
 - **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
   their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.

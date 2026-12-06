@@ -1029,6 +1029,74 @@ def ruleflip_declaration():
     return json.loads(json.dumps(d))
 
 
+# --- the deployable row dyn-cprime-lufs (ledger phase_board_dyn_cprime_lufs) ------------------------------------------------
+#
+# The orchestrator's call of 2026-12-06 after DYNR-flip, under the user's approval of renders for this crunch route (the
+# orchestrator's decision, not the user's yes by name): C′'s stored rebuilt DI (the same one brd-rebuild used: no truth in
+# the carrier) levelled by the LUFS step only, no re-EQ, then P1's search and score on the same 13 songs. The levelling is
+# a declared parameter of one carrier check (LEVELLINGS), not a fork of the path.
+
+ROW_CPRIME_LUFS = "dyn-cprime-lufs"
+KEY_CPRIME = KEY + "_cprime_lufs"           # this declaration, before any of its renders
+KEY_CPRIME_PLAN = KEY_CPRIME + "_plan"      # the row's plan (cprime-plan.json) and rows (cprime-rows.json) sealed
+KEY_CPRIME_OUT = KEY_CPRIME + "_outcome"
+LEVELLINGS = {"rule": "song_bank.measure: the board's carrier rule (the average-guitar EQ, then -22.9 LUFS)",
+              "lufs": "direc_check.to_lufs only: -22.9 LUFS, no EQ"}
+CPRIME_LEVELLING = "lufs"
+CPRIME_RULE = ("dyn-cprime-lufs's carrier: brd-rebuild's stored rebuilt DI (October C′'s output for the song, its "
+               "sha256 in brd-rebuild's sealed plan) with silence in front, levelled by the LUFS step only (LEVELLINGS "
+               "'lufs'), then the carrier rule's other checks unchanged: finite, length, both halves active at 0.8, "
+               "placed within 2 ms of the stem. The same 13 songs as P1 (a song failing a check is dropped and counted; 3 "
+               "or more stop the row); P1's search and score unchanged (SEARCH_RULE, SCORE_RULE); its own plan, sealed "
+               "before its first render, carries P1's sealed plan's songs, starts and scores; P1's A6 reproduction "
+               "stands for the path. No truth enters the carrier: it is the deployable variant")
+CPRIME_BAR = PREMISE_BAR
+DYNC_TABLE = (
+    {"code": "DYNC-candidate", "match": {"mark": AT},
+     "when": "dyn-cprime-lufs against brd-model on half B: the mean at -0.10 or beyond (a mean-only gate, not 'passes'; "
+             "the decided interval is reported beside)",
+     "then": ("the candidate crunch entry for a page: brd-dyn's rebuilt DI becomes October C′ levelled by the LUFS step "
+              "only (no level stage), declared as an entry with its own plan, its fresh crunch songs and brdd-1 against "
+              "the crunch slot's best (U3 to U5's path); the orchestrator and the user decide the page"),
+     "best": UNCHANGED},
+    {"code": "DYNC-none", "match": {"mark": (ABOVE, NONE)},
+     "when": "the mean above -0.10",
+     "then": ("not a candidate: the deployable carrier does not carry the raw-DI row's gain; to the user with "
+              "dyn-raw-di's and this row's numbers: route 1 continues only with a new carrier idea, else route 2"),
+     "best": UNCHANGED},
+)
+CPRIME_BESIDE = ("never deciding: the decided interval; the right- and wrong-amp split; by session; half A; the "
+                 "search's own view; brd-rebuild's stored row and brd-model's X J0 row on the same songs; P1's "
+                 "dyn-true-di and dyn-true-level rows and the dyn-raw-di row on the same songs")
+
+
+def dync_table_problems(table=DYNC_TABLE):
+    return B.table_problems(table, (UNCHANGED,), [{"mark": m} for m in (AT, ABOVE, NONE)])
+
+
+def dync_outcome(row):
+    """(Pure.) The row's cell from its 'all' row (the mean alone; decided beside)."""
+    state = {"mark": premise_mark(row)}
+    code = B.table_code(state, DYNC_TABLE)
+    cell = next(c for c in DYNC_TABLE if c["code"] == code)
+    return {"code": code, "state": state, "when": cell["when"], "then": cell["then"],
+            "decided_better": bool(row and row.get("hi90") is not None and row["hi90"] < 0), "beside": CPRIME_BESIDE}
+
+
+def cprime_declaration():
+    """`phase_board_dyn_cprime_lufs`'s code-built part (in the ledger before any of the row's renders)."""
+    d = {"keys": {"this": KEY_CPRIME, "declared_for_later": [KEY_CPRIME_PLAN, KEY_CPRIME_OUT],
+                  "read_from": B.BOARD_REF},
+         "row": ROW_CPRIME_LUFS, "levellings": LEVELLINGS, "levelling": CPRIME_LEVELLING, "rule": CPRIME_RULE,
+         "bar": CPRIME_BAR, "search": SEARCH_RULE, "score": SCORE_RULE, "beside": CPRIME_BESIDE,
+         "decision": ("the orchestrator's call (2026-12-06) after DYNR-flip, under the user's approval of renders for "
+                      "this crunch route; not the user's yes by name"),
+         "review": ("the orchestrator's quick check is skipped for this row: it reuses P1's reviewed path with the "
+                    "levelling step swapped, a declared and tested parameter"),
+         "table": {"order": [c["code"] for c in DYNC_TABLE], "cells": _cells(DYNC_TABLE)}}
+    return json.loads(json.dumps(d))
+
+
 # --- the command line (zero renders) ---------------------------------------------------------------------------------------
 
 def cmd_table(_args):

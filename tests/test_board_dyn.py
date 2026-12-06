@@ -428,3 +428,29 @@ def test_the_ruleflip_declaration_is_in_the_ledger_before_any_render():
     assert B.leaks(json.dumps(d), patterns=hexless) == []
     assert e[D.KEY_PREMISE_OUT]["code"] == "DYNP-carrier-only"
     assert set(e[D.KEY_PREMISE_OUT]["note_audit_corrections"]) == {"C1", "C2", "C3", "C4"}
+
+
+# --- the deployable row dyn-cprime-lufs ---------------------------------------------------------------------------------------
+
+def test_the_deployable_rows_table_on_its_edges():
+    assert D.dync_table_problems() == [] and [c["code"] for c in D.DYNC_TABLE] == ["DYNC-candidate", "DYNC-none"]
+    assert D.dync_table_problems(D.DYNC_TABLE[:1])
+    assert D.dync_outcome({"mean": -0.10, "hi90": 0.05})["code"] == "DYNC-candidate"
+    assert not D.dync_outcome({"mean": -0.10, "hi90": 0.05})["decided_better"]
+    assert D.dync_outcome({"mean": -0.2, "hi90": -0.01})["decided_better"]
+    assert D.dync_outcome({"mean": -0.0999, "hi90": -0.01})["code"] == "DYNC-none"
+    assert D.dync_outcome(None)["code"] == "DYNC-none"
+    assert D.ROW_CPRIME_LUFS not in D.ROWS and D.CPRIME_BAR == -0.10 and "mean-only" in D.DYNC_TABLE[0]["when"]
+
+
+def test_the_deployable_rows_declaration_is_in_the_ledger():
+    e = _ledger_entry()
+    d = e[D.KEY_CPRIME]
+    for k, v in D.cprime_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(D.KEY_CPRIME) > ks.index(D.KEY_RAW_DI)
+    assert D.KEY_CPRIME_PLAN not in ks[:ks.index(D.KEY_CPRIME)]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    assert "NOT the user's yes" in e[D.KEY_RAW_DI]["decision"] and "not the user's yes" in d["decision"]

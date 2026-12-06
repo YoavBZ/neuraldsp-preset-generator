@@ -491,3 +491,80 @@ def test_a_row_view_never_leaves_a_song_out_unseen(dyn):
     p.write_text(json.dumps({**json.loads(p.read_text()), "ln_B": None}))
     with pytest.raises(SystemExit, match="no finite ln"):
         C.row_view(ctx, D.ROW_TRUE_DI, plan)
+
+
+# --- the deployable row dyn-cprime-lufs (phase_board_dyn_cprime_lufs) --------------------------------------------------------------
+
+def test_the_levelling_is_a_parameter_and_rule_equals_the_boards_carrier_check(monkeypatch):
+    np = pytest.importorskip("numpy")
+    from learn import board_build as BB
+    from learn import song_bank as SB
+
+    monkeypatch.setattr(SB, "measure", lambda x: 0.25 * np.asarray(x, np.float64))     # stands in for the levelling
+    rng = np.random.default_rng(11)
+    body = rng.standard_normal(480000) * np.repeat(rng.uniform(0.3, 1.0, 1000), 480)
+    x, gin = np.concatenate([np.zeros(D.LEAD), body]), np.concatenate([np.zeros(D.LEAD), body])
+    ctx = C.Ctx(data="/made/up", guard=False, lufs=lambda v: 2.0 * np.asarray(v))
+    car, rec = C.checked_carrier(ctx, x, gin, "rule")
+    want, wrec = BB.carrier_checks(x, gin)
+    assert np.array_equal(car, want) and {k: rec[k] for k in wrec} == wrec and rec["levelling"] == "rule"
+    car, rec = C.checked_carrier(ctx, x, gin, "lufs")
+    assert np.allclose(car, 2.0 * x) and rec["why"] is None and rec["placement_ms"] == 0.0
+    lag = np.concatenate([np.zeros(D.LEAD + 480), body[:-480]])          # 10 ms late: the placement check still holds
+    car, rec = C.checked_carrier(ctx, lag, gin, "lufs")
+    assert car is None and "placed" in rec["why"]
+    with pytest.raises(SystemExit, match="no levelling"):
+        C.checked_carrier(ctx, x, gin, "made-up")
+    assert set(D.LEVELLINGS) == set(C.LEVEL_STEPS) and D.CPRIME_LEVELLING == "lufs"
+
+
+def test_the_deployable_row_on_its_own_sealed_plan(dyn):
+    np = dyn.np
+    ctx, base = _through_repro(dyn)
+    rows, rsha = C.do_cprime_rows(ctx)
+    assert rows["dropped"] == [] and rows["parent_plan_sha256"] == base["sha256"]
+    for t in dyn.used:
+        car = np.load(C.carrier_path(D.ROW_CPRIME_LUFS, t, dyn.data))
+        stored = np.load(R.di_path(t, dyn.data))
+        assert np.allclose(car[D.LEAD:], 0.5 * stored) and not np.any(car[:D.LEAD])   # C′'s stored DI, LUFS only
+        assert rows["songs"][t]["check"]["levelling"] == "lufs" and rows["songs"][t]["check"]["why"] is None
+    with pytest.raises(SystemExit, match=D.KEY_CPRIME):
+        C.do_cprime_plan(ctx)
+    dyn.w.ledger[D.KEY_CPRIME] = D.cprime_declaration()
+    plan, psha = C.do_cprime_plan(ctx)
+    assert plan["order"] == dyn.used and plan["rows_order"] == {D.ROW_CPRIME_LUFS: dyn.used}
+    assert plan["parent_plan_sha256"] == base["sha256"] and plan["songs"][dyn.used[0]]["model_j0"] == {"A": 2.0, "B": 2.0}
+    with pytest.raises(SystemExit, match=D.KEY_CPRIME_PLAN):
+        C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2)
+    dyn.w.ledger[D.KEY_CPRIME_PLAN] = {"sha256": psha, "rows_sha256": rsha}
+    assert "runs only on its own plan" in C.row_refusal(ctx, D.ROW_CPRIME_LUFS, base)
+    assert "not dyn-true-di" in C.row_refusal(ctx, D.ROW_TRUE_DI, C.require_plan_seal(ctx, D.ROW_CPRIME_LUFS))
+    n, refused = C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2)
+    assert n > 0 and refused == []
+    rec = json.loads(C.search_path(D.ROW_CPRIME_LUFS, dyn.used[0], dyn.data).read_text())
+    assert rec["plan_sha256"] == psha and rec["row"] == D.ROW_CPRIME_LUFS
+    assert C.do_score(ctx, D.ROW_CPRIME_LUFS) == 4
+    out, _ = C.do_outcome(ctx, "cprime")
+    assert out["cell"]["code"] == "DYNC-candidate" and out["row"]["all"]["mean"] == pytest.approx(math.log(0.5))
+    assert out["row"]["rebuild_stored"] is not None and out["plan_sha256"] == psha
+    with pytest.raises(SystemExit, match="written once"):
+        C.do_outcome(ctx, "cprime")
+
+
+def test_a_deployable_row_stop_leaves_p1_alone(dyn, monkeypatch):
+    import analysis.aligned as AL
+
+    ctx, base = _through_repro(dyn)
+    _, rsha = C.do_cprime_rows(ctx)
+    dyn.w.ledger[D.KEY_CPRIME] = D.cprime_declaration()
+    _, psha = C.do_cprime_plan(ctx)
+    dyn.w.ledger[D.KEY_CPRIME_PLAN] = {"sha256": psha, "rows_sha256": rsha}
+    monkeypatch.setattr(AL, "estimate_lag", lambda rec, renders, **k: 120)
+    with pytest.raises(SystemExit, match="DYNC-stopped"):
+        C.do_search(ctx, D.ROW_CPRIME_LUFS, first=2)
+    assert C.cprime_stop_path(dyn.data).exists() and not C.stop_path(dyn.data).exists()
+    with pytest.raises(SystemExit, match=D.KEY_CPRIME):
+        C.do_search(ctx, D.ROW_CPRIME_LUFS)
+    monkeypatch.setattr(AL, "estimate_lag", lambda rec, renders, **k: 7)
+    n, _ = C.do_search(ctx, D.ROW_TRUE_DI, first=2)                     # P1's rows are untouched by that stop
+    assert n > 0

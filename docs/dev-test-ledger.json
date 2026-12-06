@@ -23955,6 +23955,57 @@
     "renders": "about 3.45k",
     "plan_sha256": "0b1ed3d40c898a55267493a94cb1e524274f2c3c136e17f885c6fffcdc79a8d2",
     "rule": "board_dyn.RAW_DI_RULE as declared in phase_board_dyn_amend: the same search and score as P1's rows; beside DYNP, never deciding it; an oracle row (the true DI), a drift signal, never a result"
+   },
+   "phase_board_dyn_cprime_lufs": {
+    "declared": "2026-12-06, before any dyn-cprime-lufs carrier or render",
+    "keys": {
+     "this": "phase_board_dyn_cprime_lufs",
+     "declared_for_later": [
+      "phase_board_dyn_cprime_lufs_plan",
+      "phase_board_dyn_cprime_lufs_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "row": "dyn-cprime-lufs",
+    "levellings": {
+     "rule": "song_bank.measure: the board's carrier rule (the average-guitar EQ, then -22.9 LUFS)",
+     "lufs": "direc_check.to_lufs only: -22.9 LUFS, no EQ"
+    },
+    "levelling": "lufs",
+    "rule": "dyn-cprime-lufs's carrier: brd-rebuild's stored rebuilt DI (October C′'s output for the song, its sha256 in brd-rebuild's sealed plan) with silence in front, levelled by the LUFS step only (LEVELLINGS 'lufs'), then the carrier rule's other checks unchanged: finite, length, both halves active at 0.8, placed within 2 ms of the stem. The same 13 songs as P1 (a song failing a check is dropped and counted; 3 or more stop the row); P1's search and score unchanged (SEARCH_RULE, SCORE_RULE); its own plan, sealed before its first render, carries P1's sealed plan's songs, starts and scores; P1's A6 reproduction stands for the path. No truth enters the carrier: it is the deployable variant",
+    "bar": -0.1,
+    "search": "brd-rebuild's search, unchanged, through the row's carrier: the stem blanked outside half A as the target (board_ceil.blank_truth), the J0 judge on half A at lag 0 (board_search_run.j0_judge), brd-model's sealed preset on brd-model's amp as the start (board_search_run.choose_start), START_TOL, budgets 200 / 16 / 48 (board_search_run.stage); the start reference rendered once in a fresh process (board_rebuild_run.start_reference); the first two songs alone (--first 2); a technical refusal reruns once; a song still refused keeps brd-model's preset (counted; its ln is 0, no render)",
+    "score": "each row's preset through the song's stored true DI (board.render_preset, 2 renders a song, on this code's render path, X), J0 against the stored true guitar on both halves (board.judge_truth); the row's number a song is ln(J0 of the row / J0 of brd-model) on half B, brd-model's from its stored score.json (the original path, carried to X by phase_board_x_carry: at most 0.0194 ln a song)",
+    "beside": "never deciding: the decided interval; the right- and wrong-amp split; by session; half A; the search's own view; brd-rebuild's stored row and brd-model's X J0 row on the same songs; P1's dyn-true-di and dyn-true-level rows and the dyn-raw-di row on the same songs",
+    "decision": "the orchestrator's call (2026-12-06) after DYNR-flip, under the user's approval of renders for this crunch route; not the user's yes by name",
+    "review": "the orchestrator's quick check is skipped for this row: it reuses P1's reviewed path with the levelling step swapped, a declared and tested parameter",
+    "table": {
+     "order": [
+      "DYNC-candidate",
+      "DYNC-none"
+     ],
+     "cells": {
+      "DYNC-candidate": {
+       "match": {
+        "mark": "at -0.10 or beyond"
+       },
+       "when": "dyn-cprime-lufs against brd-model on half B: the mean at -0.10 or beyond (a mean-only gate, not 'passes'; the decided interval is reported beside)",
+       "then": "the candidate crunch entry for a page: brd-dyn's rebuilt DI becomes October C′ levelled by the LUFS step only (no level stage), declared as an entry with its own plan, its fresh crunch songs and brdd-1 against the crunch slot's best (U3 to U5's path); the orchestrator and the user decide the page",
+       "best": "unchanged"
+      },
+      "DYNC-none": {
+       "match": {
+        "mark": [
+         "above -0.10",
+         "no song"
+        ]
+       },
+       "when": "the mean above -0.10",
+       "then": "not a candidate: the deployable carrier does not carry the raw-DI row's gain; to the user with dyn-raw-di's and this row's numbers: route 1 continues only with a new carrier idea, else route 2",
+       "best": "unchanged"
+      }
+     }
+    }
    }
   }
  ],
