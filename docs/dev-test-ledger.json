@@ -23823,6 +23823,40 @@
     "placement_exempt": 2,
     "first": 2,
     "oracle_note": "both rows read the true DI: drift-signal diagnostics that gate the training, never results"
+   },
+   "phase_board_dyn_premise_outcome": {
+    "sealed": "2026-12-06, after the independent audit (CONFIRMED WITH CORRECTIONS); the cell as coded",
+    "code": "DYNP-carrier-only",
+    "sha256": "ecba8cf0bc83e5c7ed7653c810678ce8374a96ad344875db41eaad79c863ca2f",
+    "audit_sha256": "03cedf63f9391a3a2f323c6039359b599a49f305294c3d9ef9a1b9e792bdb287",
+    "rows_by_the_score": {
+     "dyn-true-di": {
+      "mean": -0.1373,
+      "lo90": -0.3262,
+      "hi90": 0.0515,
+      "songs": 13,
+      "mark": "at -0.10 or beyond",
+      "decided": false
+     },
+     "dyn-true-level": {
+      "mean": 0.0186,
+      "lo90": -0.2371,
+      "hi90": 0.2743,
+      "songs": 13,
+      "mark": "above -0.10",
+      "decided": false
+     }
+    },
+    "renders": 6870,
+    "runtime": "60 min 43 s (one chain, X, render path a4bff511 on every record)",
+    "oracle_note": "both rows read the true DI: drift-signal diagnostics that gate the training, never results",
+    "note_audit_corrections": {
+     "C1": "'the carrier matters' means: the true DI's fine structure and dynamics on the carrier rule's average-guitar spectrum; against brd-model -0.137 [-0.326, +0.051], not decided, at the lenient bar only; against brd-rebuild -0.180 [-0.337, -0.024], decided; all of it on the 8 wrong-amp songs, the right-amp songs +0.015 against brd-rebuild",
+     "C2": "'its level alone does not' reads 'was not shown to': level - brd-rebuild -0.024 [-0.193, +0.144] (13% of the true-DI gain); level - true DI +0.156 [-0.007, +0.319], 9 of 13; about 55% power for the whole true-DI gain; the share against brd-rebuild is +0.13 (the hand-back's -0.135 is against brd-model)",
+     "C3": "the carrier-rule note and the raw-DI offer apply to DYNP-carrier-only as to the no-carrier cells: the rule puts all three carriers on one long-term spectrum, 0.4 to 6.4 dB rms an octave from the raw true DI; the raw-DI row still needs the user's yes",
+     "C4": "the hand-back's 'the stem-target search moves away from the truth where the start was already on the right amp' names the wrong suspect: through the raw DI the stem target ranks brd-model above brd-rebuild on all four first-session right-amp songs; the likelier cause is the rule's re-EQ in the carrier. The 'vs brd-model's X J0' column is an 8-song subset; its gap is the subset, not the path"
+    },
+    "next": "the orchestrator's technical call: the rule-flip check (phase_board_dyn_ruleflip), then dyn-raw-di offered on a flip, route 2 on none"
    }
   }
  ],
