@@ -24019,6 +24019,38 @@
      "this row": 1
     },
     "drop_reason": "4292aa's LUFS-levelled C′ carrier is placed -4.0 ms off (the carrier rule's placement check, kept)"
+   },
+   "phase_board_dyn_cprime_lufs_outcome": {
+    "sealed": "2026-12-06, after the independent audit (CONFIRMED WITH CORRECTIONS); the cell as coded, on 12 songs",
+    "code": "DYNC-candidate",
+    "sha256": "39c66a7fd9575cef185185811999970ffdc045aaad651db826e995bc88379cb9",
+    "audit_sha256": "dbad7306dbfccce2bbdd08defe9d462152526237e784774d7b1d83f6621a99fe",
+    "row_by_the_score": {
+     "mean": -0.1568,
+     "lo90": -0.2823,
+     "hi90": -0.0313,
+     "songs": 12,
+     "decided": true
+    },
+    "renders": 3177,
+    "runtime": "30 min 37 s",
+    "beside_raw_di": {
+     "sha256": "1293ceea5b2e86256eb8af1f9796ee2f0c0844ba4f9972b455080915639f4ffe",
+     "mean": -0.4039,
+     "lo90": -0.4789,
+     "hi90": -0.3289,
+     "songs": 13,
+     "renders": 3470,
+     "note": "an oracle row (the true DI as the carrier): a drift signal, never a result"
+    },
+    "note_audit_corrections": {
+     "C1": "the song set inherited a truth-built drop: 3655ef left P1 because its level-oracle carrier failed activity; under this row's own checks its C′-LUFS carrier passes (activity 0.89 / 1.00, placement -2.0 ms). A deployed product would search it: declare the amendment and run it before the page (phase_board_dyn_cprime_lufs_amend)",
+     "C2": "with 4292aa at brd-model's fallback (ln 0, the deployable treatment) the 13-song cell is -0.145 [-0.261, -0.028]; its drop is a placement-measure artefact of the EQ (-2.0 ms under the rule, -4.0 with LUFS only), not a C′ failure; the cell holds under every fallback considered",
+     "C3": "say 'the average-guitar EQ is wrong for crunch DIs', not 'a faithful carrier': LUFS-only C′ is on average further from the true DI's spectrum (3.9 against 2.7 dB rms an octave; closer on 7 of 13); the gain comes where it is closer, and partly from something outside the octave measure",
+     "C4": "clean: the evidence runs the other way (the rule's re-EQ likely carried part of brd-rebuild's clean win); any product or board change is crunch-only, the clean default untouched; no clean row",
+     "C5": "selection: the hypothesis was built on these songs' losses; quote the fresh-song expectation as about -0.12 to -0.145; the page uses fresh crunch songs from more than one backing session"
+    },
+    "drift": "the 13 stored crunch songs scored again; component reads by the score; no board change"
    }
   }
  ],
