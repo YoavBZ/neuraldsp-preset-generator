@@ -49,6 +49,10 @@ REBUILD_DIR = "rebuild"                  # under the screen root
 SCHEMAS2 = {k: v.replace("board-rebuild-", "board-rebuild2-") for k, v in RB.SCHEMAS.items()}
 PRODUCT_FILES = ("learn/product_path.py", "scripts/model_preset.py")   # brd-model's recipe files, unchanged since:
 PRODUCT_COMMIT = B.MODEL_MAIN_COMMIT     # 0.7.130 (d0f6f87b), brd-model's sealed recipe
+# The files the runners' guard diffs against PRODUCT_COMMIT (board->main milestone, phase_board_milestone_main). The
+# board's brd-model chains run product_path's stages directly, so scripts/model_preset.py (changed by the product at
+# 0.7.131) is not on them; PRODUCT_FILES stays as sealed in the declarations.
+GUARD_FILES = ("learn/product_path.py",)
 SCREEN_MODEL_COMMIT = "f4e2e0dc4aba45cb8aef4d555f4ec9402f8e47c0"   # the screen's transfer start (phase_board_search_transfer)
 
 

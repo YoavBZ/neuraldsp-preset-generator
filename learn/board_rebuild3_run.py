@@ -318,9 +318,9 @@ def do_models(ctx):
     ctx.code_check()
     commit = ctx.commit()
     if ctx.guard:
-        r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, commit, "--", *R2.PRODUCT_FILES)
+        r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, commit, "--", *R2.GUARD_FILES)
         if r.returncode != 0:
-            raise SystemExit(f"{R2.PRODUCT_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
+            raise SystemExit(f"{R2.GUARD_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
     songs = {}
     for s in sorted(draw["songs"], key=lambda x: x["tag"]):
         md = model_dir(s["tag"], ctx.data, _pg(ctx))
@@ -331,7 +331,7 @@ def do_models(ctx):
         pre = json.loads(files["preset.json"].read_text())
         songs[s["tag"]] = {**{n.replace(".", "_") + "_sha256": B.file_sha(f) for n, f in files.items()},
                            "amp": pre["amp"], "select": pre["select"]}
-    doc = {"schema": _pg(ctx).SCHEMAS["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
+    doc = {"schema": _pg(ctx).SCHEMAS["models"], "commit": commit, "product_files": list(R2.GUARD_FILES),
            "product_unchanged_since": R2.PRODUCT_COMMIT, "draw_sha256": B.file_sha(draw_path(ctx.data, _pg(ctx))),
            "songs": songs, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, doc)

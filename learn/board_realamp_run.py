@@ -1180,9 +1180,9 @@ def do_models(ctx):
     ctx.code_check()
     commit = ctx.commit()
     if ctx.guard:
-        r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, commit, "--", *R2.PRODUCT_FILES)
+        r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, commit, "--", *R2.GUARD_FILES)
         if r.returncode != 0:
-            raise SystemExit(f"{R2.PRODUCT_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
+            raise SystemExit(f"{R2.GUARD_FILES} differ from {R2.PRODUCT_COMMIT[:12]}: not brd-model's recipe")
     rows = {}
     for t in sorted(songs):
         md = model_dir(t, ctx.data)
@@ -1200,7 +1200,7 @@ def do_models(ctx):
     paths = sorted({r["render_path"] for r in rows.values()})
     if len(paths) > 1:
         raise SystemExit(f"brd-model's renders sit on more than one render path ({paths}): stop (amendment 1)")
-    doc = {"schema": SCHEMAS_C2["models"], "commit": commit, "product_files": list(R2.PRODUCT_FILES),
+    doc = {"schema": SCHEMAS_C2["models"], "commit": commit, "product_files": list(R2.GUARD_FILES),
            "product_unchanged_since": R2.PRODUCT_COMMIT, "scope_sha256": B.file_sha(scope_root(ctx.data) /
                                                                                    "verdicts.json"),
            "rows": {c: {"runs": v[0], "why": v[1]} for c, v in rr.items()}, "songs": rows,

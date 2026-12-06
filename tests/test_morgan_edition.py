@@ -72,6 +72,8 @@ def test_x_writes_x_edits_and_warms_only_after_a_state_change(monkeypatch):
     sent = []
     monkeypatch.setattr(AudioUnitRenderer, "_exchange", lambda self, command, timeout=None: sent.append(
         (command, timeout)) or {"ok": True})
+    # this class's own warmup; since 0.7.131 the shipped renderer warms from the pack instead (the next tests)
+    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: False)
     r = _bare("x")
     a = {"out": "/o1.wav", "input": "/d.wav", "amplitude": 1.0, "selectAmp": 1,
          "edits": [{"module": "cabParameters", "key": "leftCabStereo", "value": "true"}]}

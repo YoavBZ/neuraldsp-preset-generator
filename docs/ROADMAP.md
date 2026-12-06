@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-05.
+lives in the linked documents. Last updated 2026-12-06.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -14,13 +14,13 @@ lives in the linked documents. Last updated 2026-12-05.
   song, paired per song, ties allowed, against the current best; effect sizes reported, no made-up bars. Component
   reads (floors, losses, oracle rows, gap splits) are diagnostics only.
 - **Entries:**
-  - **brd-now**, today's product output: the current best, and every later entry's opponent.
+  - **brd-now**, the product's output at 0.7.129: the first current best and the first entries' opponent.
   - **brd-ceil**, the true-DI search preset, on self-built songs only: a ceiling, never a product candidate.
   - Next: brd-model (the settings model as it is, T3), brd-search (song-direct search over every setting, T4),
     brd-fx (effects from the song, on the best entry, T5).
   - **T3, brd-model, declared 2026-11-30** ([plan section](board-plan.md#t3-brd-model-on-the-board-declared-2026-11-30);
     ledger `phase_board_model`, `BRDM_TABLE`): read once against brd-now on board version 2 (built and real songs).
-    Not run.
+    model-1 (audited): **BRDM-above** on 12 built songs (8 / 3 / 1); the 5 real cards all can't-judge.
   - **T4, brd-search** ([plan](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01)): stock-guitar search;
     not launched (the transfer effect adverse by the score).
   - **T4b, brd-rebuild** ([plan](board-plan.md#t4b-brd-rebuild-on-the-board-declared-2026-12-01)): brd-ceil's search
@@ -36,9 +36,9 @@ lives in the linked documents. Last updated 2026-12-05.
     2026-12-05. **BRDK-flips by the score** (a_m 0 / 10, lean 0.95); the user agreed the C′ real card is unfair, so
     no real read through it counts; next brdr-4 and the crunch split search. brd-rebuild's real-song presets go
     to the user for an A/B in the plugin (not a board read).
-- **Where it stands:** declared 2026-11-29, code and tests in place (`learn/board.py`); nothing built or heard yet.
-  No entry is on the board yet. Day one (T2) reads brd-ceil over brd-now: is a better preset heard in the song, and
-  by how much? `BRD_TABLE` decides what follows.
+- **Where it stands (2026-12-06):** day one heard brd-ceil above brd-now. Current best per class: clean
+  **brd-rebuild** (brdr-3; brda-1 on 19 real-amp clean songs BRDA-above 16 / 3 / 0, audited); crunch **brd-model**
+  (brd-dyn a candidate by the score, page brdd-1 running). Next: the clean route into `generate`, after a parity check.
 - **Parked** (each needs a board-driven reason to reopen):
   - Route 3, the LOUDAR prior fine-tune: **PT-flat** (no kept checkpoint read better than the released prior; the
     fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).

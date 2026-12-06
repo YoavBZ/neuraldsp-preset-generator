@@ -48,13 +48,14 @@ was declared, what was measured, and the research behind it.
 - [board-plan.md](board-plan.md) (declared 2026-11-29 for tasks T1 and T2, from the planner's plan after an
   independent review, PASS WITH AMENDMENTS, seven binding, all applied; code `learn/board.py`, tests
   `tests/test_board.py`; ledger `board` `phase_board`, then `phase_board_draw`, `_now`, `_ceil`, `_seal`,
-  `_day1_key`, `_day1_outcome`; seals on the branch `board`): about 20 clean/crunch songs with the guitar exposed,
+  `_day1_key`, `_day1_outcome`; seals on the branch `board`, merged into main at the 2026-12-06 milestone,
+  `phase_board_milestone_main`): about 20 clean/crunch songs with the guitar exposed,
   12 self-built from stored units with a known true preset (4 spares) and R1's seven real songs (the user's yes; up
   to five downloads to come; Hotel California's two leads kept as two parts). An entry outputs one preset per song
   and is read blind by ear against the song, paired per song, ties allowed, songs as the clusters. Day one reads
   brd-ceil (the true-DI search preset, a ceiling) over brd-now (today's product output, the current best) on the
   self-built songs; `BRD_TABLE` (`BRD-void`, `BRD-inverted`, `BRD-not-heard`, `BRD-heard`) decides, brd-now the
-  current best in every cell. The power table is recomputed in tested code. Not run.
+  current best in every cell. The power table is recomputed in tested code. Day one read BRD-heard (2026-11-30).
   **T3, brd-model** (declared 2026-11-30, its own section of the same plan; ledger `phase_board_model`, then
   `phase_board_entry_brd-model`, `_real_excerpts`, `_seal_v2`, `_read_model-1`, `_read_model-1_outcome`): the existing
   settings model as it is, one preset a song, read once (`model-1`) against brd-now on board version 2 (the 12 built

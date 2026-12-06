@@ -560,8 +560,9 @@ code.
 The board table's current best follows the cell, not the row alone: a `BRDM-split` read leaves brd-now.
 
 **The page-2 trigger, on the rows, in every read cell** (amendment 2): wherever the built row is heard above and the
-real row is not known by ear, the outcome records "real-path check to be re-planned". With no real song on the page it
-is not set.
+real row is not known by ear, the outcome records "real-path check to be re-planned". It is not set only when no real
+card was shown; real cards shown but all can't-judge count as "not known by ear" and set it (model-1's amendment,
+ledger `phase_board_read_model-1_outcome_amendment`).
 
 **The D5 note, with numbers, in every cell** (amendment 3). Descriptive; it changes no cell. It states:
 - the home-ground contamination above;
@@ -768,6 +769,10 @@ the stem's half A never showed. The records' hash goes into `phase_board_search_
 **The hold, by the score.** On the 12 open built songs, ln(J0 of brd-search / J0 of brd-model) on half B: if its
 90% interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built by default. The user is
 told the effect size and may ask to hear it anyway. The score never promotes an entry; here it only spares a sitting.
+Commands: `learn.board_page hold` (brds-1 by default) writes `reads/brds-1/hold.json` once (the user's ask goes in with
+`hold --user-yes "WORDS"`);
+the page's key records `hold.json`'s sha256 and `read` refuses if it changed after the page was built; a held page is
+recorded by `read --read brds-1` with no `--answers`, then `outcome`.
 
 **The page `brds-1`:** 12 first hearings and 2 repeats (one clean, one crunch), 2 letters, blind, the board's
 declared read unchanged; brd-search over brd-model.
@@ -1826,11 +1831,12 @@ inside the trimmed span. There is no envelope alignment check: the scope card is
 the stored sessions, whose tracks also differ in length. An onset-envelope check was measured: it could not
 separate a 10-ms shifted track from the stored sessions' own spread of 11 to 91 ms. No one-shot track is left out.
 
-**The scope answers and the draw.** North To Alaska was kept and Goran Levi dropped (a guitar is heard), so the page
-has 3 sessions and 18 songs. Forkupines holds 6 fresh DI files, Hazael 4 fresh and 2 reused, North To Alaska 6
-reused: the fresh-DI row and the session rows are confounded, beside only.
+**The scope answers and the draw.** Of the two sessions on the scope page one was kept and one dropped (a guitar is
+heard), so the page has 3 sessions and 18 songs. One session holds 6 fresh DI files, one 4 fresh and 2 reused, and
+the kept one 6 reused: the fresh-DI row and the session rows are confounded, beside only. (The twin names no drawn
+session; the private draw does.)
 
-**No rebuild (`phase_board_dyn_page_preview_amend`, the orchestrator's option A).** On one North To Alaska song the
+**No rebuild (`phase_board_dyn_page_preview_amend`, the orchestrator's option A).** On one song of the kept session the
 X-LANCE stem is almost silent (−66.8 LUFS against the mix's −13.3; a repeat separation gives the same stem), though the
 guitar sits level with the backing. C′'s rebuild of it is not finite. Such a song (non-finite, the stem's length, the
 stem under −50 dB rms) now counts as the entry's declared fallback: brd-dyn keeps brd-model's preset, the card plays on

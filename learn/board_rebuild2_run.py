@@ -448,8 +448,8 @@ def product_refusal(ctx):
     if not ctx.guard:
         return None
     mc = _pg(ctx).model_commit(ctx)
-    r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, mc, "--", *R2.PRODUCT_FILES)
-    return None if r.returncode == 0 else f"{R2.PRODUCT_FILES} differ between {R2.PRODUCT_COMMIT[:12]} and {mc[:12]}"
+    r = B.git("diff", "--quiet", R2.PRODUCT_COMMIT, mc, "--", *R2.GUARD_FILES)
+    return None if r.returncode == 0 else f"{R2.GUARD_FILES} differ between {R2.PRODUCT_COMMIT[:12]} and {mc[:12]}"
 
 
 def do_plan(ctx):
