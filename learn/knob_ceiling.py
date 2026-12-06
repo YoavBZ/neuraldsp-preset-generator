@@ -430,70 +430,28 @@ def build_bounded_server(directory):
     return output
 
 
-# Which Morgan plugin learn renders through. "original" is Morgan Amps Suite (NMAS 1.1.1), which
-# every sealed render so far came from; "x" is Morgan Amps Suite X (MASX 1.0.0), which the user
-# keeps once the original is uninstalled. The bounded server primes X's engine at startup (its
-# MAIN-LOOP-PRIME block); without that X renders exact zeros. `Renderer()` reads the edition from
-# the environment so a whole run switches at once. X is the default since 2026-12-05 (the user retired
-# the original plugin; the ML orchestrator's technical call, as on the branch `board`); since 0.7.131
-# the manifest's triple is MASX, so "original" only names the original's recipe and edit layout.
-EDITION_ENV = "NDSP_MORGAN_EDITION"
-EDITIONS = ("original", "x")
-DEFAULT_EDITION = "x"
-X_AUDIO_UNIT = {"type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
-# The original's two per-side cab stereo switches are one `cabStereo` switch in X. X drops the
-# per-side keys when it is handed an original-layout state (2026-12-05: all four combinations came
-# back cabStereo="false"), so the translation is ours, and it follows the left switch: through the
-# board's mono render on the original (2026-12-05, one true preset), (left true, right false)
-# rendered bit-identical to (true, true) and (false, true) the same as (false, false), and X with
-# cabStereo="true" matched (true, false) at -50 dB, as close as any other preset.
-X_CAB_STEREO = ("leftCabStereo", "rightCabStereo")
-
-
-def edition(name=None):
-    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else DEFAULT_EDITION ("x")."""
-    import os
-
-    name = name if name is not None else (os.environ.get(EDITION_ENV) or DEFAULT_EDITION)
-    if name not in EDITIONS:
-        raise ValueError(f"unknown Morgan edition {name!r}; expected one of {EDITIONS}")
-    return name
-
-
-def x_edits(edits):
-    """(Pure.) Edits [(module, key, value)] in the original's layout, as X stores them: the two per-side cab
-    stereo switches become X's one `cabStereo`, set from the left switch (X_CAB_STEREO's note); everything else
-    is unchanged. A right switch alone, with no left one to follow, is refused."""
-    out, sides = [], {}
-    for m, k, v in edits:
-        if m == "cabParameters" and k in X_CAB_STEREO:
-            sides[k] = str(v)
-        else:
-            out.append((m, k, v))
-    if sides:
-        if "leftCabStereo" not in sides:
-            raise ValueError("rightCabStereo without leftCabStereo: Morgan Amps Suite X's cabStereo follows the left")
-        out.append(("cabParameters", "cabStereo", sides["leftCabStereo"]))
-    return out
+# Which Morgan plugin learn renders through, and how X is reached: learn/morgan_edition.py. X is the default since
+# 2026-12-05; NDSP_MORGAN_EDITION=original renders through the original while it is installed.
+from learn.morgan_edition import (EDITION_ENV, EDITIONS, X_AUDIO_UNIT, X_CAB_STEREO,  # noqa: E402,F401
+                                  edition, x_edits)
 
 
 def renderer_class(edition_name=None):
-    """Morgan's `AudioUnitRenderer` with the select/edits state command and bounded DI files, on
-    `edition(edition_name)`; on the X edition it loads Morgan Amps Suite X and writes the edits in X's layout."""
-    from match.renderer_au import AudioUnitRenderer
+    """Morgan's renderer with the select/edits state command and bounded DI files, on `edition(edition_name)`:
+    `morgan_edition.EditionRenderer`, which on X loads Morgan Amps Suite X, writes the edits in X's layout and
+    warms a render after a setting change."""
+    from learn.morgan_edition import EditionRenderer
 
-    x = edition(edition_name) == "x"
+    fixed = edition(edition_name)
 
-    class _R(AudioUnitRenderer):
-        def _au_triple(self):
-            return dict(X_AUDIO_UNIT) if x else super()._au_triple()
+    class _R(EditionRenderer):
+        def __init__(self, *args, **kw):
+            kw.setdefault("edition_name", fixed)
+            super().__init__(*args, **kw)
 
         def _state_command(self, settings):
-            edits = [tuple(e) for e in settings["edits"]]
-            if x:
-                edits = x_edits(edits)
             return {"selectAmp": settings["select"],
-                    "edits": [{"module": m, "key": k, "value": v} for m, k, v in edits]}
+                    "edits": [{"module": m, "key": k, "value": v} for m, k, v in settings["edits"]]}
 
         def _di_file(self, di):
             path = super()._di_file(di)
@@ -524,6 +482,11 @@ class Renderer:
             shutil.rmtree(self._bin_dir, ignore_errors=True)
             raise
         self.count = 0
+
+    @property
+    def render_path(self):
+        """What a record rendered here carries as `render_path` (`morgan_edition.render_path`)."""
+        return self.r.render_path
 
     def menu(self):
         """amp -> {name: (select, {(module, key): stored})}."""

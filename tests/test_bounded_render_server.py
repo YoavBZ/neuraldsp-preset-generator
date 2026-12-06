@@ -23,6 +23,17 @@ def _without_prime(text):
     return PRIME.sub("", text)
 
 
+# The one comment line the two copies may differ in: the usage example's plugin subtype. Learn's copy keeps its
+# a4bff511 bytes (the original's NMAS), so every sealed render-path id stays valid (ledger phase_product_render_path);
+# the shipped server names MASX since 0.7.131. Only this line is normalised; every other byte is compared.
+USAGE = re.compile(r"^//   /tmp/au_render_server aumf (?:NMAS|MASX) NDSP < commands\.jsonl$", re.M)
+
+
+def _usage_normalised(text):
+    assert len(USAGE.findall(text)) == 1
+    return USAGE.sub("//   /tmp/au_render_server aumf <subtype> NDSP < commands.jsonl", text)
+
+
 def _without_bounded_blocks(text):
     text = re.sub(r"\A// LEARN-OWNED COPY.*?// END OF LEARN-OWNED HEADER\n", "", text, count=1, flags=re.S)
     text = re.sub(r"[ \t]*// BOUNDED-CACHE BEGIN.*?// BOUNDED-CACHE END[^\n]*\n", "", text, flags=re.S)
@@ -31,7 +42,8 @@ def _without_bounded_blocks(text):
 
 def test_bounded_server_is_the_shipped_server_plus_the_marked_cache_blocks():
     bounded = K.BOUNDED_SERVER_SOURCE.read_text()
-    assert _without_bounded_blocks(bounded) == _without_prime(SHIPPED.read_text()).replace(
+    assert _usage_normalised(_without_bounded_blocks(bounded)) == _usage_normalised(_without_prime(
+        SHIPPED.read_text())).replace(
         "var excitationCache: [String: [[Float]]] = [:]\n", "", 1)
     assert bounded.count("// BOUNDED-CACHE BEGIN") == 2
     assert bounded.count("// MAIN-LOOP-PRIME BEGIN") == 1
@@ -125,42 +137,14 @@ def test_the_main_loop_prime_runs_for_the_x_editions_only_and_before_any_command
     assert bounded.index("// MAIN-LOOP-PRIME END") < bounded.index("while let line = readLine(")
 
 
-def test_edition_defaults_to_x_and_reads_the_environment(monkeypatch):
+def test_knob_ceiling_renders_on_learns_edition_through_the_edition_renderer(monkeypatch):
+    from learn import morgan_edition as ME
+
     monkeypatch.delenv(K.EDITION_ENV, raising=False)
-    assert K.DEFAULT_EDITION == "x" and K.edition() == "x"
-    assert K.renderer_class()._au_triple(object.__new__(K.renderer_class())) == K.X_AUDIO_UNIT
-    monkeypatch.setenv(K.EDITION_ENV, "original")
-    assert K.edition() == "original"
-    assert K.edition("x") == "x"
-    monkeypatch.setenv(K.EDITION_ENV, "x")
-    assert K.edition() == "x"
-    assert K.edition("original") == "original"
-    with pytest.raises(ValueError):
-        K.edition("X")
-
-
-def test_x_edits_fold_the_per_side_cab_stereo_into_one_switch():
-    edits = [("cabParameters", "leftCabStereo", "true"), ("pr12Amp", "pr12Bass", "0.4"),
-             ("cabParameters", "rightCabStereo", "true"), ("cabParameters", "leftMicType", "3")]
-    assert K.x_edits(edits) == [("pr12Amp", "pr12Bass", "0.4"), ("cabParameters", "leftMicType", "3"),
-                                ("cabParameters", "cabStereo", "true")]
-    assert K.x_edits([("pr12Amp", "pr12Bass", "0.4")]) == [("pr12Amp", "pr12Bass", "0.4")]
-    # unequal sides follow the left (the original renders (true, false) as (true, true), 2026-12-05)
-    assert K.x_edits([("cabParameters", "leftCabStereo", "true"), ("cabParameters", "rightCabStereo", "false")]) == [
-        ("cabParameters", "cabStereo", "true")]
-    assert K.x_edits([("cabParameters", "rightCabStereo", "true"), ("cabParameters", "leftCabStereo", "false")]) == [
-        ("cabParameters", "cabStereo", "false")]
-    with pytest.raises(ValueError):
-        K.x_edits([("cabParameters", "rightCabStereo", "true")])
-
-
-def test_the_x_renderer_class_loads_x_and_writes_x_edits():
+    assert K.edition() == "x" and K.edition is ME.edition and K.x_edits is ME.x_edits
     original, x = K.renderer_class("original"), K.renderer_class("x")
-    assert x._au_triple(object.__new__(x)) == K.X_AUDIO_UNIT
-    settings = {"select": 1, "edits": [["cabParameters", "leftCabStereo", "false"],
-                                       ["cabParameters", "rightCabStereo", "false"]]}
+    assert issubclass(x, ME.EditionRenderer) and issubclass(original, ME.EditionRenderer)
+    settings = {"select": 1, "edits": [["cabParameters", "leftCabStereo", "false"]]}
+    # the state command stays in the original's layout; the X translation is the edition renderer's, on the way out
     assert x._state_command(object.__new__(x), settings) == {
-        "selectAmp": 1, "edits": [{"module": "cabParameters", "key": "cabStereo", "value": "false"}]}
-    assert original._state_command(object.__new__(original), settings)["edits"] == [
-        {"module": "cabParameters", "key": "leftCabStereo", "value": "false"},
-        {"module": "cabParameters", "key": "rightCabStereo", "value": "false"}]
+        "selectAmp": 1, "edits": [{"module": "cabParameters", "key": "leftCabStereo", "value": "false"}]}

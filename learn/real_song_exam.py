@@ -559,12 +559,26 @@ def plugin_paths(root):
     return frozenset(out)
 
 
-def run_settings(tag, others, base, home_entries, claude_entries, tmp_entries, folder=None):
+def research_roots(root=None):
+    """The research root's folders: (root, runs, plugin, venv, settings, the home entries a run may read). `root=None`
+    is this exam's own (WORK, HOME_KEEP); another root (the board's brd-now runner) sits directly under the home folder
+    and keeps its own name in place of WORK's."""
+    if root is None:
+        return WORK, RUNS, PLUGIN, VENV, SETTINGS_DIR, HOME_KEEP
+    r = pathlib.Path(root)
+    if os.path.normpath(str(r.parent)) != os.path.normpath(HOME):
+        raise SystemExit(f"{r}: a research root sits directly under the home folder")
+    return r, r / "runs", r / "plugin", r / "venv", r / "settings", (r.name, ".pyenv")
+
+
+def run_settings(tag, others, base, home_entries, claude_entries, tmp_entries, folder=None, root=None):
     # tmp_entries: {shared temp root: [its entries]}
     """One research run's sandbox settings: the routing study's (`base`), plus read-denies for every home entry but this
     root and the venv's base interpreter (HOME_KEEP), every ~/.claude entry but Claude Code's own shell files
     (CLAUDE_KEEP), every entry of the shared Claude temp but the run's own, and every other run's folder; edits denied
-    in the plugin and the venv; TMPDIR set to the run's own tmp folder."""
+    in the plugin and the venv; TMPDIR set to the run's own tmp folder. `root`: another research root
+    (`research_roots`); None is this exam's."""
+    _, RUNS, PLUGIN, VENV, SETTINGS_DIR, HOME_KEEP = research_roots(root)  # noqa: N806
     s = json.loads(json.dumps(base))
     deny = list(s["permissions"]["deny"])
 
@@ -1342,10 +1356,12 @@ def check_inputs_files(inp):
             raise SystemExit(f"unity sum {k}: changed since inputs.json")
 
 
-def build_root():
-    """The fresh research root (WORK): the routing study's venv copied in whole (no download), the scrubbed plugin (the
-    routing study's parts at this checkout's HEAD), checked to name no V-real title or band. -> {commit, version, ...}."""
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=PLUGIN_ROOT, capture_output=True, text=True,
+def build_root(root=None, commit=None):
+    """The fresh research root (WORK, or `root`: `research_roots`): the routing study's venv copied in whole (no
+    download), the scrubbed plugin (the routing study's parts at this checkout's HEAD, or at `commit`), checked to name
+    no V-real title or band. -> {commit, version, ...}."""
+    WORK, _, PLUGIN, VENV, _, _ = research_roots(root)  # noqa: N806
+    commit = subprocess.run(["git", "rev-parse", commit or "HEAD"], cwd=PLUGIN_ROOT, capture_output=True, text=True,
                             check=True).stdout.strip()
     WORK.mkdir(exist_ok=True)
     extra = sorted(p.name for p in WORK.iterdir() if p.name not in ("venv", "plugin", "runs", "settings"))
@@ -1390,13 +1406,15 @@ def venv_base(venv=None):
     return ()
 
 
-def run_allowed(folder):
+def run_allowed(folder, root=None):
     """The roots a run may name: its own folder, the plugin, the venv and its base interpreter, the factory presets."""
-    return (folder, PLUGIN, VENV, *venv_base(), *ALLOWED_ROOTS)
+    _, _, PLUGIN, VENV, _, _ = research_roots(root)  # noqa: N806
+    return (folder, PLUGIN, VENV, *venv_base(VENV), *ALLOWED_ROOTS)
 
 
-def shared_unchanged(m):
+def shared_unchanged(m, root=None):
     """The plugin (its bytes) and the venv (its files' sizes and times) as built: runs must not change them."""
+    _, _, PLUGIN, VENV, _, _ = research_roots(root)  # noqa: N806
     got = {"plugin_tree_sha256": tree_sha(PLUGIN), "venv_tree_sha256": tree_sha(VENV, contents=False)}
     bad = [k for k, v in got.items() if m["plugin"].get(k) != v]
     if bad:
@@ -1464,9 +1482,10 @@ def cmd_research_prepare(args):
     print(f"EXAM RESEARCH-PREPARE DONE: {len(order)} folders under {RUNS}; plugin {m['plugin']['version']}")
 
 
-def claude_run(folder, prompt, log, settings, resume=None):
-    """The routing re-check's headless call (`generate_routing._claude`: its model, tools and flags) on this root: the
-    run's own settings file, the plugin and the venv."""
+def claude_run(folder, prompt, log, settings, resume=None, root=None):
+    """The routing re-check's headless call (`generate_routing._claude`: its model, tools and flags) on this root (or
+    `root`: `research_roots`): the run's own settings file, the plugin and the venv."""
+    _, _, PLUGIN, VENV, _, _ = research_roots(root)  # noqa: N806
     GR = _gr()
     argv = ["claude", "-p", prompt, "--model", GR.RECHECK_MODEL, "--settings", str(settings), "--setting-sources", "",
             "--plugin-dir", str(PLUGIN), "--add-dir", str(PLUGIN), "--add-dir", str(VENV),

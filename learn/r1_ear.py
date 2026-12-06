@@ -31,7 +31,7 @@ PHASE = "phase_r1"
 PAGE_SEED = 20261141                # unused elsewhere (the review: 20261131 was T0's)
 PAD_S = 6.0                         # r1-tail's padded probe, and the preroll its rule turns on
 TAIL_DB, TAIL_LUFS = 40.0, -60.0    # the declared rule: planned - padded under 40 dB, or the tail above -60 LUFS
-PROBE = "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/Artists/Mark Johnston/Royally Ambient.xml"
+PROBE = "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/Artists/Mark Johnston/Royally Ambient.xml"
 PROBE_FX = {("delay", "delayActive"): "true", ("delay", "delaySync"): "0", ("delay", "delayTime"): "450",
             ("delay", "delayMix"): "0.6", ("delay", "delayFeedback"): "0.7", ("reverb", "reverbActive"): "true",
             ("reverb", "reverbMix"): "0.5"}     # long tails on purpose

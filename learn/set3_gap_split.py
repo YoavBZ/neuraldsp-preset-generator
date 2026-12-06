@@ -70,7 +70,7 @@ def render(shard):
     import soundfile as sf
 
     import render_preset_panel as RP
-    from match.renderer_au import AudioUnitRenderer
+    from learn.morgan_edition import EditionRenderer as AudioUnitRenderer  # Morgan on learn's edition (X by default)
     from packs.loader import load_pack
 
     pack = load_pack("morgan")

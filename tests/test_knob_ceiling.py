@@ -261,15 +261,24 @@ def test_cross_rows_separates_part_specific_from_generic():
     assert r["KM_generic"] == pytest.approx(math.log(3 / 4))
 
 
-def _bounded_renderer(workdir):
+def _no_server_build(monkeypatch):
+    """These tests never start a server, so X's bounded server is not compiled: the build is stubbed (it needs
+    macOS's AVFoundation, which CI's Linux runners lack). The renderer itself is unchanged."""
+    from learn import morgan_edition as ME
+
+    monkeypatch.setattr(ME, "build_bounded_server", lambda directory: directory / "never-started-server")
+
+
+def _bounded_renderer(workdir, monkeypatch):
     """The learn-side Morgan renderer, never started: only its DI write path runs."""
     pytest.importorskip("soundfile")
+    _no_server_build(monkeypatch)
     made = K.renderer_class()("morgan", process_policy="reuse", isolate=True, workdir=workdir)
     made._ensure_server = lambda: None
     return made
 
 
-def test_distinct_dis_do_not_accumulate_on_disk(tmp_path):
+def test_distinct_dis_do_not_accumulate_on_disk(tmp_path, monkeypatch):
     """A render set over thousands of distinct DIs (part C) keeps a bounded few files; a DI
     that returns after eviction is written again under the same name with the same samples.
 
@@ -282,7 +291,7 @@ def test_distinct_dis_do_not_accumulate_on_disk(tmp_path):
     import numpy as np
     import soundfile as sf
 
-    made = _bounded_renderer(tmp_path)
+    made = _bounded_renderer(tmp_path, monkeypatch)
     first = np.linspace(-0.5, 0.5, 4096, dtype=np.float32)
     path = made._di_file(first)
     written_in = int(time.time())
@@ -304,11 +313,11 @@ def test_distinct_dis_do_not_accumulate_on_disk(tmp_path):
     assert np.array_equal(sf.read(str(again), dtype="float32", always_2d=True)[0][:, 0], first)
 
 
-def test_a_di_in_use_is_never_the_one_evicted(tmp_path):
+def test_a_di_in_use_is_never_the_one_evicted(tmp_path, monkeypatch):
     """A search that keeps returning to its DI between a few others never rewrites it."""
     import numpy as np
 
-    made = _bounded_renderer(tmp_path)
+    made = _bounded_renderer(tmp_path, monkeypatch)
     di = np.zeros(2048, dtype=np.float32)
     path = made._di_file(di)
     stamp = path.stat().st_mtime_ns
@@ -318,10 +327,11 @@ def test_a_di_in_use_is_never_the_one_evicted(tmp_path):
     assert path.stat().st_mtime_ns == stamp
 
 
-def test_close_removes_the_work_directory_it_made():
+def test_close_removes_the_work_directory_it_made(monkeypatch):
     import numpy as np
 
     pytest.importorskip("soundfile")
+    _no_server_build(monkeypatch)
     made = K.renderer_class()("morgan", process_policy="reuse", isolate=True)
     made._ensure_server = lambda: None
     made._di_file(np.zeros(2048, dtype=np.float32))

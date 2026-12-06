@@ -1,0 +1,1864 @@
+# The board: build it (T1) and put the first two entries on it (T2)
+
+**Declared 2026-11-29** (ledger `board` `phase_board`). Nothing is built, rendered or heard yet. This is the git twin
+of the planner's plan (handover, sha256 `309ffeb637bc`…), with its independent review's seven binding amendments
+applied (listed at the end). The public repo holds titles and 12-hex tags only: no audio, paths, presets, settings
+values or part keys (a test greps this file). Code: `learn/board.py` (U0, the core), tests `tests/test_board.py`.
+
+**T3 (brd-model) is declared at the end** (2026-11-30, ledger `phase_board_model`):
+[T3: brd-model on the board](#t3-brd-model-on-the-board-declared-2026-11-30).
+
+## The gate, answered
+
+1. **Board entry.** This builds the board and puts two entries on it. **brd-now** is today's product output on every
+   board song. **brd-ceil** is the true-DI search preset on the self-built songs only. brd-ceil is a ceiling and a
+   check of the board, never a product candidate.
+2. **Product change.** None directly. brd-now becomes the baseline every later entry must be heard above. brd-ceil
+   tells us whether a preset that is better by the score is heard as closer in the song's context, which no page has
+   shown.
+3. **Cheapest.** Every step reuses existing code: the ladder's units, lenders and mix, the from-scratch search, the
+   exam's headless `generate` runner, the ladder ear page's player and read. About 4,380 plugin renders, of which the
+   search is about 4,200 (36 to 39 minutes at the measured rate). No separation on day one.
+4. **Next.** `BRD_TABLE` (section 4) decides: brd-ceil heard above brd-now, then T3 (brd-model) and T4 (brd-search)
+   run against brd-now; not known by ear, then the effect size, its interval and the power, the guitar-alone page,
+   and the user chooses a fresh draw for more songs or a change of material; heard below, a fault: stop and audit.
+5. **End to end.** Yes for brd-now: song file to one preset, heard against the song. brd-ceil is end to end except
+   for the one thing that makes it a ceiling: it is given the true DI.
+
+**Names.** E0 to E3 and B0 to B3 already mean other things in `docs/`, so entries are `brd-*` and every ledger key
+starts `phase_board`. The planner's 47 from-scratch parts are not used: their truth is a real amp track, not a known
+preset; they are the most reused parts in the project; and T4's search was developed on them.
+
+---
+
+# Human-readable part
+
+## Goal
+
+A fixed, reusable measure of the product's one job: a song file in, one preset out, judged by ear against the song.
+After this plan:
+- The board exists in the data root: about 20 songs, sealed, with sha256 manifests.
+- brd-now holds one preset per board song; brd-ceil holds one per self-built song.
+- One listening read says whether a better preset is heard in context, and by how much.
+- Any later entry is added and read with four commands, the same way.
+
+## How this differs from the read that had no power
+
+The real-song exam's ear page (2026-11-17) missed its own control: the stored label against research went 5/2/2 on
+9 units, at a score gap of −0.305. The board's first read differs on purpose:
+
+| | The exam's page | The board's first page |
+|---|---|---|
+| Units | 9, in 7 bands | 12 songs |
+| A card | 4 presets ranked | 2 presets ranked |
+| Clip | about 4.5 s, looping | about 10 s, looping |
+| Playback | a phone | headphones asked for, and what was used is recorded |
+| The control's true gap | a real amp track; the label is the plugin's best fit, not the truth | the target is a plugin render of a known preset, so the ceiling can come close to exact |
+| Power | computed after the miss (about 38% for a 75% preference) | simulated before, with the same reading rule (section 1) |
+
+One thing is harder: the board plays in the song's context, and the only earlier in-mix pages (effects, 2026-10-30)
+were not heard. That is the plan's main risk, and `BRD-not-heard` is its declared branch.
+
+## Design
+
+### 1. The song set
+
+Two kinds of song, about 20 in all.
+
+**Self-built songs: 12 kept, 16 drawn (4 spares).** Each is one stored ladder unit turned into a known-truth song:
+- **The guitar.** The unit's true DI section (10 s), levelled as every DI is, rendered through a **true preset**.
+- **The true preset.** A stored search label (the C2 and C2r outputs) from *another* unit of the same class, from a
+  different DI file and a different band or player. The tone is one the plugin can reach and a real amp once had,
+  and no unit meets its own label.
+- **The backing.** The unit's stored lender, mixed by the ladder's lender mix with the target 3 dB under everything
+  else and no other guitar (the construction of `xlnoG@-3`). The lender mix itself can't run any more: it reads each
+  lender's own renders from D_CC's recipe audio, which a cleanup on 2026-11-23 removed. The no-other-guitar mix never
+  plays those renders, so the build rebuilds it from what is on disk with the lender mix's own steps: the session's
+  stems, the ladder build's stored gains and guitar gain, and the lender's mastering draw. **The ladder check**
+  (`board_build ladder-check`, zero renders) puts each drawn unit's own amp track through those parts. It must give
+  the ladder's stored mix of that unit, sha256 for sha256. In a zero-render probe on 2026-11-29 it did, on all 16
+  drawn units. A miss stops the build.
+- **The song file.** The mastered stereo mix, 10 s. This is what an entry receives.
+
+**Which stored units qualify** (`board_draw`, every filter counted by name, none ever relaxed):
+- Sets GOAT, BKS and the panel (`cap1` and `n12` are captures, left out).
+- Clean, or crunch at or under its set's median drive (the panel by its keep). No heavy part.
+- Both halves active at 0.8 or more.
+- The DI heard Keep on a scope page where one asked.
+- Out: Silent Waves and Drowning; every unit on a sealed list, by name: the ladder ear check's sitting 2, route 3's
+  fresh draw, V-real, the reserve, NS.
+- The unit's stored lender: no drawn vocals and not a catalogue-metal band (an unknown flag is out). No two songs
+  share a lender section; the songs spread over lender sessions as evenly as the pool allows (the spread is
+  printed).
+- Spread: 6 clean and 6 crunch kept, 2 and 2 spares; the kept songs' true-preset amps 4, 4 and 4; one song a DI file;
+  no lender section or label twice. These hold over all 16, so a spare can replace a dropped song of its class.
+- **The session-or-player limit** was decided by the orchestrator as a technical call, 2026-11-29:
+  - The 12 kept: at most 2 songs from one session or player, as declared.
+  - All 16 drawn: at most 3.
+  - The seal promotes a Keep spare only if the final 12 still meet every limit, with this cap at 3. Otherwise it
+    refuses and reports to the orchestrator.
+  - If this hybrid could not fill, the draw would take at most 3 a group for kept and spares alike, and say so.
+  - Why: the inventory found the eligible pool's capacity at exactly 12 songs under 2 a group, with all 16 counted.
+    So no spare could exist, and a drop from a small group could never be refilled.
+  - The hybrid fills; the draw records the rule it used.
+- If the draw falls short it stops and prints the counts.
+- **Known limits of the self-built pool** (the inventory of 2026-11-29):
+  - 77 eligible units come from only 7 sessions or players, and one GOAT player holds most of them. At 2 a group the
+    capacity is about 12, so the 12 kept are close to forced.
+  - A fresh confirm draw (rule 4 below) will need new DI material.
+  - The backings come from only 3 lender sessions.
+
+**Real songs: R1's seven (the user's yes, 2026-11-29), plus up to five the user downloads.**
+
+| Song | Class (research's, some are guesses) | Part |
+|---|---|---|
+| Autumn Leaves (Eric Clapton) | clean | outro lead |
+| How Long (Eagles) | clean | main part |
+| Long Road Out of Eden (Eagles) | clean | solo |
+| Cut It Out (Gary Moore) | crunch | main part |
+| Frail Grasp on the Big Picture (Eagles) | crunch | solo |
+| Hotel California (Eagles) | crunch | outro section |
+| Still Got the Blues (Gary Moore) | crunch | solo 1 |
+
+- Each song's part span and its 10-s excerpt are R1's stored ones (the user's picks of 2026-11-14). They become board
+  definition, fixed.
+- **Hotel California has two lead guitars** (the user, 2026-11-29). They are kept explicitly distinct in research,
+  separation and cards: each is its own part, with its own record, tag and card, never merged. The board's schema
+  requires a `guitar` field naming the player or lead on any song with more than one lead, and refuses a record that
+  names two.
+- Hotel California's 40-s cut is gone from disk; the build re-derives the excerpt from the full file and checks it
+  against R1's stored window (correlation 0.999, the exam's rule). A miss stops, to the user.
+- The user also makes Moises stems for the real songs: a development aid only (cards and carriers). No entry sees
+  them.
+- Three artists are too few: four of seven songs are one band. That is why downloads matter.
+- The real-song carrier path is deferred to the first read that plays real songs (amendment 5). Real-song brd-now runs
+  proceed. Nothing on day one's path waits on downloads or stems.
+
+**What is not spent.** Route 3's fresh parts, V-real, the reserve, NS and sitting 2 are untouched. R1's seven songs
+are used on the user's yes; that retires R1's unread page.
+
+**Why 12 and about 20.** The read's power, simulated with the declared reading rule (200,000 draws; recomputed by
+`board.power_table`, the test holding it within 0.02):
+
+| True share preferring the better preset (each range: no ties, then 20% ties) | 12 songs | 20 songs | 24 songs |
+|---|---|---|---|
+| 0.90 | 0.97 to 1.00 | 1.00 | 1.00 |
+| 0.80 | 0.79 to 0.85 | 0.91 to 0.96 | 0.91 to 0.98 |
+| 0.75 | 0.65 to 0.69 | 0.79 to 0.85 | 0.77 to 0.91 |
+| 0.50 (no preference; no ties, then 50% ties): false "heard" | 0.05 to 0.07 | 0.05 to 0.06 | 0.03 to 0.05 |
+
+- Twelve self-built songs find a clear ceiling (0.90) 97% of the time. That is the day-one question.
+- About 20 songs find a 0.80 share 9 times in 10. That is a later entry's question. At 16 songs it is 0.80 to 0.92,
+  so the real half is needed for it.
+
+**How the board resists being overfit.** Four plain rules, no held-back songs:
+1. **An entry sees only the song.** Its inputs come from one function, `entry_inputs`: the song file, the part span
+   and, for a real song, the title, artist, part and guitar; for a self-built song, the class line a user would give.
+   The truth (the true preset, the true DI, the true guitar) and the carriers are the board's own, read only by its
+   render and score steps.
+2. **Frozen before it runs.** An entry's code commit and its presets' hash go into the ledger before any board
+   render. A rerun is a new entry with a new name; an entry is never overwritten.
+3. **No tuning on board songs.** Methods are developed elsewhere. Every page built and read is appended to the
+   board's reads log.
+4. **The self-built half can be redrawn.** The draw is a seeded recipe. A fresh draw is the confirm set before any
+   default flip. A newly downloaded real song joins as "fresh" and its first read is reported apart.
+
+The board is versioned: songs may be added, never changed. Every read is paired per song, so earlier reads stay
+valid.
+
+**Known limits of the set (stated, not solved here):**
+- The adopted model was trained on these units' DIs, and on backings from the same lender sessions, so on self-built
+  songs brd-model plays at home. Each song carries a `seen_by` record: the stored models and labels that saw its DI,
+  its lender session, its true preset's label source (amendment 6) and its carrier's recipe (amendment 5). Reads
+  report self-built and real apart, and an entry that rebuilds a DI the way a song's carrier was made is flagged on
+  that song (`carrier_flags`).
+- Self-built truths are dry. T5 (effects) will need songs whose truth has an effect; they are added as a version bump.
+- A self-built song is exactly 10 s. The model's script wants a part of 10 s clear of the file's ends, so T3 must pass
+  `--start 0`.
+
+### 2. brd-now, exactly
+
+**brd-now is one headless run of the `generate` skill at its defaults per song,** by the real-song exam's audited
+runner (model `claude-opus-5-5`):
+- a fresh root outside the repo and the data root, holding a copy of the plugin at the run's commit, a copy of the
+  routing study's venv and one neutral folder per song;
+- the exam's prompt, word for word: the song, the artist, the file, the part's start and end, "use the generate
+  skill", no listening page, no install, write the preset and the choices to the run's folder;
+- the run cannot read the repo, the data root or any earlier research; the transcript audit refuses a run that tried;
+- the entry is the main preset the run names, not the second starting point;
+- one run a song. A run that fails the audit is re-run once in a fresh folder (the exam's rule). Nothing is picked
+  among runs.
+
+**Reproducible means:** the plugin commit and version, the model id, the prompt's hash, the transcript, the result
+and the preset's hash are stored, and the collect step replays the recorded `apply_spec.py` command and checks it
+writes the same preset. The stored preset is brd-now from then on.
+
+**On a self-built song there is nothing to research.** brd-now there is the same run with a made-up neutral title and
+one added line answering the one question the skill asks when nothing documents the part: "the part is clean" or
+"the part is clearly driven, not heavy" (the true preset's class, recorded). The run then does what the product does
+with no sources: the class's dry starting preset on an amp of its choosing. A made-up title could match a real track,
+so the audit flags any research source cited for a self-built song, and that song's run is redone once under a new
+made-up title (amendment 6).
+
+### 3. How candidates are heard
+
+Every card plays **Song** (the excerpt) and lettered candidates. A candidate is the same excerpt with the guitar
+replaced by the candidate preset's render. Everything is mono at 48 kHz; each clip is levelled to −23 LUFS; all loop
+together and switch instantly.
+
+**Self-built songs: the true DI carries every entry.**
+- The candidate preset is rendered fresh and primed through the song's true DI.
+- It is levelled to the truth guitar's loudness and placed with the stored pan, gains and mastering draw. The backing,
+  the gains and the compressor's draw are fixed at build time.
+- Check at build: placing the truth render reproduces the song's own mid, hash for hash.
+- No confound: only the preset differs.
+
+**Real songs: deferred** (amendment 5) to the first read that plays them (T3's). The plan's design for them (a
+rebuilt DI as the one stored carrier per song, the excerpt minus the separated guitar as the backing, and the four
+stated confounds) is re-planned then. The schema already holds a `carrier` field and the `seen_by` carrier recipe.
+
+**brd-ceil** exists only where the true DI does. Per self-built song it is `scratch_search.run_part`, unchanged: C2's
+label search (200 evaluations, then the rooms and mic stages, about 263 renders) from Cen, with the true DI as the dry
+guitar, **against the song's true guitar track** with everything outside half A set to zeros (amendment 3). It runs on
+the true preset's amp and class: a ceiling may know the amp. If brd-ceil is then not heard, context or power is the
+cause, not separation error.
+
+### 4. The read
+
+Declared before any page is built. It is the ladder ear check's read, unchanged, with songs as the units.
+
+- **A card:** Song, and 2 letters. Rank the letters, 1 closest to the Song; the same rank for any that can't be told
+  apart. Closeness of each to the Song on four steps (optional). "Can't judge this one" and a note. Answers are saved
+  in the page's db, with Export. This is the regular layout.
+- **Blind:** letters shuffled per card from a recorded seed (20262102); the key is sealed (its hash committed) before
+  the page is published. Card headings are "Song 1", "Song 2".
+- **Repeats:** 2 a page (one clean, one crunch), at least 4 cards after the first hearing. They measure the listener
+  and are not counted.
+- **The numbers, per pair "first over second", first hearings only, one song one vote** (`board.read_rows`):
+  - above / tied / below;
+  - the share preferring the first, a tie counting half, with its 90% delete-one-song jackknife t interval;
+  - the mean closeness gap on 0 to 3 with the same interval;
+  - the one-sided sign test on untied cards, reported.
+- **The reading:** "heard above" when the share's interval lies wholly above 0.5, "heard below" when wholly under,
+  else "not known by ear". This is the meaning of "heard". No other bar.
+- **Beside, never deciding:** self-built and real apart; clean and crunch apart; real songs also with artists as the
+  clusters; self-built songs split by their lender session (only 3 serve the board; the orchestrator, 2026-11-29);
+  the repeats' agreement; what the listener played it on.
+- **The score beside, self-built only:** J0 through the true DI against the true guitar, as ln(d_first / d_second)
+  with its interval; how often the ear and the score agree on untied cards, split at gaps of 0.05 and 0.15; the knob
+  distance to the true preset. An interval inside ±0.05 reads "not readable by the score". Half A is in-sample for
+  brd-ceil (its search heard it), so halves are reported apart.
+- **A page is read** with at least 85% of its first hearings answered (R1's `min_read`: 11 of 12), once.
+- **The listening rules, applied:** the regular card layout; clean and crunch only, the guitar exposed, a complete
+  backing with no vocals, headphones asked for; ties by shared rank; a layout confound is a caveat on the read, never
+  a reason to void the sitting; no action rests on a score gap under 0.05.
+- **The board's "current best" changes** only when a new entry is heard above it. "Not known by ear" leaves it, with
+  the effect size and what the read could have found.
+
+**Day one's coded outcomes** (`BRD_TABLE`; the pair is brd-ceil over brd-now; page 1 has 2 letters). The guard
+(`table_problems`) proves that every reachable (page read?, reading) pair hits exactly one cell, and fails when a cell
+is removed. brd-ceil is a ceiling, never a product candidate, so **brd-now stays the current best in every cell**.
+
+| Code | When | What follows |
+|---|---|---|
+| `BRD-void` | the page has under 85% of its first hearings answered | the page is not read; finish it |
+| `BRD-inverted` | brd-ceil heard below brd-now | stop; audit the clips and the score. Nothing proceeds |
+| `BRD-not-heard` | not known by ear | report the share, its 90% interval and the simulated power at the interval's upper end; then build the guitar-alone page (zero renders); to the user with the options: a fresh draw for more songs, or a change of material. Never "failed" |
+| `BRD-heard` | brd-ceil heard above brd-now | T3 (brd-model) and T4 (brd-search) run against brd-now |
+
+A second, real-path page is re-planned only if a later read hears the self-built half and leaves the real half not
+known by ear (amendment 2).
+
+### 5. Storage and adding an entry
+
+The board lives in the data root, outside git: `board.json` (the songs), `draw.json` (the self-built draw and spares,
+private), a sha256 manifest over the songs and the truth, one folder per song, one truth folder per self-built song
+(read only by the render and score steps), one folder per entry (`entry.json`, one preset per song, clips, scores) and
+one per read (the sealed key, the page, the answers, the read), and an append-only reads log. The exact file names,
+the path helpers and every schema are in `learn/board.py`'s module docstring.
+
+- A tag is the first 12 hex of sha256("seed|song"). A real song's key names its artist, title, part and guitar, so
+  two leads of one song get two tags. Git holds tags, real songs' titles, counts and hashes.
+- The board joins the protect-in-cleanup list, with the lender sessions and sections it reads.
+
+**Adding a later entry, the same way every time** (U4 and U6 build these):
+```
+$MAIN -m learn.board add-entry NAME --from DIR --about "..." --commit SHA    # one preset a song; hashed; never overwritten
+$MAIN -u -m learn.board render NAME --shard k/3                              # through each song's stored carrier; scores self-built
+$MAIN -m learn.board page --read ID --first NAME --second BEST              # zero renders; key sealed
+$MAIN -m learn.board read --read ID --answers FILE                          # the rows, once; the reads log
+```
+
+## Phases, each with its check
+
+| # | Phase | Renders | Verify before moving on |
+|---|---|---|---|
+| A | Declaration: code, tests, ledger phases, `BRD_TABLE`, the read (U0, done 2026-11-29) | 0 | Tests pass; the table guard passes and fails on a removed cell |
+| B | Inventory and draw | 0 | 16 units drawn; zero overlap with every sealed list printed; `draw.json`'s hash committed (`phase_board_draw`) |
+| C | Build: truth renders, mixes; real excerpts | 32 | Placing the truth reproduces each mix by hash; each real song's stored window equals the excerpt re-read from its file; Hotel California's excerpt matches R1's |
+| D | brd-now: headless runs on all songs | 0 | Every run passes the transcript audit; each replayed command writes the same preset; presets hashed (`phase_board_now`) |
+| E | brd-ceil search on all 16, against the true guitar | about 4,240 | Each start value within 0.005 of its reference; no refusal unexplained; answers hashed before any score (`phase_board_ceil`) |
+| F | Scope page (one tap a card, self-built only), then the seal | about 32 | The user's answers stored; only Keep stays; spares fill drops; `board.json` and the manifest hashed (`phase_board_seal`) |
+| G | Scores and cards; page 1; its read | about 72 | The truth re-rendered scores under 1% of Cen's distance on every song; every clip within 0.5 LU after levelling; key sealed before publishing (`phase_board_day1_key`) |
+| H | By `BRD_TABLE`: on `BRD-not-heard`, the guitar-alone page | 0 | As G; `phase_board_day1_outcome` |
+| I | Result audit; the north star's board table; one PR | 0 | An independent recompute of the read from the raw answers and the key |
+
+Phases C, D and E run back to back. Phase F is the first thing the user hears. The render counts after the cuts are
+recomputed from the planner's (the half-way preset's 24 and page 2's 48 gone; the scope clips self-built only).
+
+## Dependencies and risks
+
+- **Disk.** The plan writes about 1.5 GB; the per-song disk guard (31 GB then; 15 GB since 2026-12-01, the user: an operational stop only) protects the rest. Freeing the idle scratch
+  worktrees first is advised, not required (amendment 7).
+- **In-context hearing.** The only earlier in-mix pages were not heard. If page 1 is not heard, the guitar-alone page
+  tells masking from "no audible gap", and the user chooses the next change.
+- **brd-now is a language-model run.** It costs agent credits (up to 28 runs: 16 self-built, 7 real, up to 5 downloads;
+  the exam measured 1.7 to 2.6 minutes each) and does not repeat exactly. The exam's first runner check failed at sign-in.
+- **Clips fetched by the player** inside the artifact viewer are untested. A two-card page of test tones is published
+  privately first; if fetching fails, the clips go inline (about 7 MB, under the 16-MB page limit).
+- **Route 3's guard pins files** on its branch. Board code imports them and edits none.
+- **The level measure's known clip fault** (DIs up to 7 dB off the average) is carried as it is, so board scores
+  match every stored score.
+- **One listener.** Repeats measure consistency; nothing more is claimed.
+- **The mix puts the target 3 dB under everything else** while the listening rule asks for the guitar exposed; the
+  scope page's "guitar buried" drop is the guard, and its drop rate is watched.
+
+## Done test
+
+1. `$MAIN -m learn.board verify` passes: `board.json` sealed, at least 12 self-built songs, every file's hash matching
+   (amendment 7; the real half is counted on the user's yes).
+2. brd-now's folder holds a preset for every song and brd-ceil's one for every self-built song; both hashed in the
+   ledger before their renders.
+3. Day one's read exists with a `BRD` code, and the guitar-alone page's read where the table calls for it.
+4. The north star's board table shows brd-now as the current best and brd-ceil's row with its effect sizes.
+5. A made-up third entry goes through `add-entry`, `render` (stubbed), `page` and `read` in the tests.
+
+---
+
+# Implementation part
+
+For implementer subagents (Opus, high), in worktrees on one branch, `board` (cut from the route-3 branch so route 3's
+sealed record rides in the same milestone PR). Seals are commits pushed to `origin/board`; one PR at the milestone,
+which also carries T6's housekeeping.
+
+**Conventions for every unit**
+- New files only. Import, never edit, any file in `route_guard.PIN_FILES`. `real_song_exam.py` is not pinned: U3 adds
+  a `root=` keyword to its research helpers, defaults unchanged, its tests still passing.
+- Seeds: 20262101 (the draw and the tags), 20262102 (pages), 20262103 (simulation).
+- Tests that touch numpy or scipy use `pytest.importorskip`. Test keys are plainly made up.
+- Renders: at most 3 processes on the machine, the disk guard before every song, launched with `setopt no_bg_nice`
+  and `caffeinate`, PIDs recorded at launch. Every run over 10 minutes is watched by the executor.
+- Guarded commands refuse unless the file's sha256 is the ledger's on `origin/board` (`board.seal_refusal`,
+  `require_seal`).
+
+**Ledger** (`test_id: "board"`, append-only): `phase_board` (the declaration), `phase_board_draw`,
+`phase_board_now`, `phase_board_ceil`, `phase_board_seal`, `phase_board_day1_key`, `phase_board_day1_outcome`.
+Later: `phase_board_entry_<name>`, `phase_board_read_<id>`.
+
+**The shared API** is written down in `learn/board.py`'s module docstring: the names, keys and seeds; the path
+helpers; the schemas of `board.json`, `draw.json` (and the draw's inputs), `entry.json`, `key.json` and the reads
+log's rows; `entry_inputs`; and the read's card format. Later units add to it and never change it.
+
+### U0. Core and declaration (done 2026-11-29)
+
+- **Files:** `learn/board.py`, `tests/test_board.py`, `docs/board-plan.md`, `docs/dev-test-ledger.json`,
+  `docs/DOCS-INDEX.md`, `docs/ROADMAP.md` (its top reset to the board).
+- **Built (pure):** `tag`, `real_key`, the path helpers, `manifest`, `write_manifest` and `verify`, `seal_refusal`
+  and `require_seal`, `board_problems` (the schema, one guitar a part), `entry_inputs`, the draw rule
+  (`board_draw(pool, labels, lends, seed)` with every filter and limit of section 1, `draw_refusal`, and `DrawShort`,
+  which prints the shortfall), `entry_refusal`, `carrier_flags`, `BRD_TABLE` with its guard `table_problems` and
+  `brd_code`, `read_rows` (on `ladder_ear.pair_row`, songs as clusters), `min_read`, `day1_outcome`, the power table
+  (`power`, `power_table`, `not_heard_power`), `leaks`, the reads log (`append_read`, `read_once_refusal`).
+- **Test:** `$MAIN -m pytest tests/test_board.py -q -n0`, then the suite: `$MAIN -m pytest -q`.
+
+### U1. Inventory and draw (zero renders)
+
+- **Files:** `learn/board.py` (`inventory`, `draw`), `tests/test_board.py`.
+- **Builds:** the draw's inputs in the documented form (the pool, the labels, the lenders with their vocals and band
+  flags, every unit's `seen_by` models from the stored splits), then `board_draw`, written once.
+- **Accept:** `draw.json` written once, with 12 songs and 4 spares, 6 and 6 by class, amps 4/4/4; zero overlap
+  printed against each sealed list by name; each song's `seen_by`; no judge value read.
+
+### U2. Build
+
+- **Files:** `learn/board_build.py`, `tests/test_board_build.py`.
+- **Commands:** `ladder-check` (zero renders: each drawn unit's stored mix rebuilt exactly), `build-built --shard k/3`
+  (truth renders, mixes, song files), `draft` (the draft board from the built songs and the real songs' record, which
+  the page side's `board_real write` makes; no carrier).
+- **Accept:** placing the truth guitar reproduces each built mix's mid, equal sha256; each real song's stored window
+  mix equals the excerpt re-read from its file at the stored gain; Hotel California's excerpt correlates 0.999 or
+  more with R1's stored window, else stop; Hotel California's two leads are two records; `entry_inputs` returns
+  nothing under the truth and no carrier.
+
+### U3. brd-now's runner
+
+- **Files:** `learn/board_e0.py`, `tests/test_board_e0.py`; a `root=` keyword in `learn/real_song_exam.py`'s research
+  helpers.
+- **Builds:** `prepare` (a fresh root, one neutral folder a song, the exam's prompt; for a self-built song the made-up
+  title and the class line), `check` (the exam's runner check, first), `route` (one run at a time), `collect`
+  (audit, replay, presets into brd-now's folder).
+- **Accept:** the plugin copy is the run commit's and holds no self-built song's tag, made-up title or truth; every
+  run passes the audit or is re-run once; any research source cited for a self-built song flags it and its run is
+  redone once under a new made-up title (amendment 6); each replayed command writes an identical preset; the class
+  and amp recorded per song; the entry's hash printed for `phase_board_now`.
+
+### U4. Entries, renders, scores
+
+- **Files:** `learn/board.py` (`add-entry`, `render`, `score`, `status`, `seal`), `tests/test_board.py`.
+- **The seal** takes the scope page's answers: only Keep songs stay, and spares fill drops under the session-or-player
+  rule above. It writes the sealed board and its manifest once, and prints both hashes for `phase_board_seal`.
+- **Accept:** `render` refuses an entry whose hash is not on `origin/board`; the truth re-rendered scores under 1% of
+  Cen's distance, else stop; every placed clip within 0.5 LU of its Song after levelling; an effect's tail follows
+  R1's tail rule; `status` prints the north star's board table.
+
+### U5. brd-ceil
+
+- **Files:** `learn/board_ceil.py`, `tests/test_board_ceil.py`.
+- **Commands:** `start` (2 renders a song), `search --shard k/3 [--first 2]`, `answers` (zero renders: brd-ceil into
+  its folder).
+- **Accept:** the search is handed the song's true guitar with half A only (the rest zeros, checked on the array);
+  each first evaluation within 0.005 of its start reference; a refused song is reported with its reason, never dropped
+  silently; `--first 2` runs before the rest; the answers' hash printed for `phase_board_ceil`.
+
+### U6. Pages and the read
+
+- **Files:** `learn/board_page.py`, `tests/test_board_page.py`.
+- **Builds:** `scope` (one card a self-built song: Song, and brd-now in the song; Keep, "Drop: too heavy or too
+  dense", "Drop: guitar buried", "Drop: processed or broken", Not sure); `page` (2 letters, 2 repeats, seeded; clips
+  beside the page, fetched and decoded; a "what are you listening on" choice; headphones asked for; the key); `alone`
+  (page 1's renders with no backing); `smoke` (two cards of test tones); `read` and `outcome` (on `read_rows`,
+  `day1_outcome`).
+- **Accept:** every card has its own play and answer buttons, a can't-judge mark and a note; ties allowed; answers
+  save to the page's db and Export; the page text shows no self-built song's title, tag source, entry name or path
+  (`leaks`); letters re-derive from the seed; the key's hash printed before publishing; `read` refuses a second read
+  and a page under 85% answered.
+
+### Parallel and serial
+
+- **Code.** U0 first, alone (it defines the shared API and the ledger keys). Then two implementers in parallel,
+  sharing no file: one takes U1, U2, U4 and U5 (`board.py`, `board_build.py`, `board_ceil.py`); the other takes U3
+  and U6 (`board_e0.py`, `board_page.py`, and the one keyword in `real_song_exam.py`). Neither touches the ledger
+  after U0.
+- **After the merge to `board`:** the full suite once, then the independent review of the build.
+- **Runs, serial, in this order:** `draw` (commit `phase_board_draw`); `build-built` on 3 shards, `build-real`;
+  brd-now's `check`, `route`, `collect` (commit `phase_board_now`; it renders nothing, so it may run beside the next
+  step); brd-ceil's `start`, `search --first 2`, the rest on 3 shards, `answers` (commit `phase_board_ceil`);
+  `render brd-now` (scope clips); the `smoke` page, then the `scope` page to the user; the seal (commit
+  `phase_board_seal`); `render brd-ceil`, `score`; `page --read day1` (commit `phase_board_day1_key`), publish;
+  `read`, then by `BRD_TABLE` (commit `phase_board_day1_outcome`); the hand-back, the audit, the north star's board
+  table, the PR.
+
+## Questions and calls recorded
+
+- **The user's (2026-11-29):** R1's seven songs on the board: yes. Up to five downloads: the user is choosing from a
+  shortlist. Moises stems for the real songs: the user makes them, a development aid only. Hotel California's two
+  leads: distinct, never merged. Deleting the idle scratch worktrees: advised, not blocking.
+- **Technical, recorded:** the entry names; brd-now on a self-built song is the headless run with the class answered,
+  not a fixed rule; cards are mono; the current best changes only on "heard above"; no held-back songs, the
+  self-built half redrawable; brd-ceil's target is the true guitar (the review's call).
+
+## The independent review's binding amendments (2026-11-29, PASS WITH AMENDMENTS), as applied
+
+1. The half-way preset is cut: page 1 has 2 letters, brd-ceil and brd-now.
+2. The second, real-path page is cut from day one: `BRD_TABLE` has four cells.
+3. brd-ceil searches against the song's true guitar track, not a separated stem; no self-built separation on day one.
+4. `BRD-not-heard` is evidence-led: the share, its interval and the power at the interval's upper end, then the
+   guitar-alone page; to the user with the options; never "failed".
+5. The real-song carrier path is deferred to the first read that plays real songs; `seen_by` records the carrier's
+   recipe.
+6. `seen_by` records the true preset's label source; brd-now's audit flags any source cited for a self-built song and
+   redoes its run once under a new made-up title.
+7. Done test 1 counts at least 12 self-built songs; freeing disk is advised.
+
+---
+
+## T3: brd-model on the board (declared 2026-11-30)
+
+**Declared 2026-11-30** (ledger `board` `phase_board_model`). Nothing in it is run, rendered or heard yet. This is
+the git twin of the planner's brd-model plan (handover, sha256 `1e18d407fea8`…), with its independent review's eight
+binding amendments applied (listed at the end of this section). Code: `learn/board.py` (`BRDM_TABLE`,
+`entry_outcome`, `d5_note`, the real half's rules), tests `tests/test_board.py`. The declaration in the ledger is
+built from the code's constants, and a test holds the two equal.
+
+### The gate, answered
+
+1. **Board entry.** **brd-model**: the existing settings model as it is, one preset per board song, and its read
+   `model-1` against brd-now. The real-song card path built here (excerpts, carriers, board version 2) directly
+   unblocks brd-model's real read, and every later entry's.
+2. **Product change.** If brd-model is heard above brd-now, the model path (behind a flag since 0.7.123) becomes
+   `generate`'s default. That flip (D5) is the user's call, and it implies D4 (shipping the weights). Both entries are
+   dry on every board song, so this read cannot see the effects side of the product.
+3. **Cheapest.** Zero training and zero agent credits: 22 runs of the shipped script (46 to 66 s each, measured on
+   the exam) and 322 plugin renders in all. The declaration itself is zero renders.
+4. **Next.** `BRDM_TABLE` decides. T4 (brd-search) runs next in every cell, against whichever entry is then the
+   current best.
+5. **End to end.** Song file, the product's research class, the model, one preset, judged by ear against the song,
+   paired per song.
+
+**The prior.** By the score the real-song exam (2026-11-17, 10 parts, 7 bands) read the model path level with
+research: −0.019 [−0.126, +0.088], undecided. By ear its M over R read 0.679 [0.464, 0.893], not known by ear: that
+page had no power (its control was not heard). "Not known by ear" is the likeliest cell here, which is why T3 stays
+cheap and never holds T4.
+
+### brd-model, exactly
+
+One run of the shipped `scripts/model_preset.py` per live song (15 built, 7 real), from a frozen worktree whose
+model-path files and every module they import equal `origin/main` at plugin 0.7.129:
+
+| | Built song | Real song |
+|---|---|---|
+| Song | the song file the board gives an entry | the user's file, its hash checked |
+| Class | the class line a user gives | the class brd-now's sealed research run gave this song |
+| Window | `--start 0` (the file is exactly 10 s, so the selector holds no window) | `--part` the span, `--part-from "the user"` (amendment 4); the script's own selector picks the window |
+| Version, delay reader | the default (`stem`), none | the same |
+
+- **Inputs:** what the board gives an entry (`entry_inputs`), and brd-now's research class. Nothing of the truth, no
+  carrier, no stem, no excerpt.
+- **Effects:** the model path adds research's effects afterwards. Research set none on any board song. The runner
+  stops for the orchestrator if a research spec holds any effect parameter (reverb, delay, tremolo, the doubler, or
+  the amp's own spring reverb), or if a model preset has a time effect on. Nothing is dropped silently.
+- **One run a song.** A stopped run resumes with the same command; a song that fails twice stops, for the
+  orchestrator; nothing is picked among runs.
+- **Frozen.** The entry's presets, its record and its run plan are hashed into `phase_board_entry_brd-model` before
+  any board render. The run plan seals the model's data as well as its code (amendment 5): the adopted model's
+  record, each seed's best net, the S table and the stock-DI plan, each by sha256. Collect refuses if any changed
+  between the first run and the last.
+- **The entry record:** scope all, a product candidate, rebuilds no DI.
+- **Amended 2026-11-30 (`phase_board_model_amendment`, the orchestrator's technical call):** the first run stopped
+  at its first song, because the model path's input level is computed from its training inputs and a cleanup had
+  removed them. #670 (plugin 0.7.130) gives that level a sealed record, used only when the inputs are absent. With it
+  the shipped answers and picks reproduce exactly (9 of 9 stored runs each). The entry now runs at that main commit;
+  the run plan also seals the record and the hold state the answers read. brd-now ran at 0.7.129, and the two versions
+  differ only in where the model path's level comes from, which brd-now's research route never reads. The first
+  run plan is kept aside; a fresh one is made.
+- **Known, stated:** the built half is the model's home ground. The adopted model (C3r-all) saw every built song's
+  DI with that DI's own labels as the target, every built song's true preset is one of its training labels (on other
+  units), and the built backings come from the lender sessions its pretraining used.
+
+### The read and its outcome table
+
+One page over every open song of board version 2 both entries cover: the 12 open built songs and the real songs the
+user keeps, each once, plus 2 repeats (one clean, one crunch). 2 letters, blind; the board's declared read unchanged.
+The "all" row decides. Beside it, never deciding: built and real, clean and crunch, real by artist, real by carrier
+recipe, built by lender session, the halves, the repeats, the listening device, and the score on built songs. If no
+real song survives the real scope page, the page runs on the 12 built songs with the same table. The five downloads
+are not in this read: they join later as version 3.
+
+**`BRDM_TABLE`** (brd-model over brd-now). A cell matches on (page read?, the "all" row's reading, the real row's
+reading or "no real songs"). The guard (`model_table_problems`) proves that every one of the 24 reachable states hits
+exactly one cell, every cell is reached and every code is unique; it is tested to fail on a removed cell or a doubled
+code.
+
+| Code | When | Current best after | What follows |
+|---|---|---|---|
+| `BRDM-void` | under 85% of first hearings answered | brd-now | the page is not read; finish it |
+| `BRDM-above` | the "all" row heard above, the real row not heard below | brd-model | D5 goes to the user with the built and real rows apart and the D5 note; T4 runs against brd-model |
+| `BRDM-split` | the "all" and real rows heard in opposite directions | brd-now | the case goes to the user with both rows; D5 is neither offered nor closed; T4 runs against brd-now |
+| `BRDM-unknown` | the "all" row not known by ear | brd-now | the share, its interval, the closeness gap, the power at the interval's upper end and the score beside; the model path stays behind its flag; T4 runs against brd-now. Never "failed" |
+| `BRDM-below` | the "all" row heard below, the real row not heard above | brd-now | the model path stays off; D5 is closed with the effect size; T4 runs against brd-now |
+
+The board table's current best follows the cell, not the row alone: a `BRDM-split` read leaves brd-now.
+
+**The page-2 trigger, on the rows, in every read cell** (amendment 2): wherever the built row is heard above and the
+real row is not known by ear, the outcome records "real-path check to be re-planned". It is not set only when no real
+card was shown; real cards shown but all can't-judge count as "not known by ear" and set it (model-1's amendment,
+ledger `phase_board_read_model-1_outcome_amendment`).
+
+**The D5 note, with numbers, in every cell** (amendment 3). Descriptive; it changes no cell. It states:
+- the home-ground contamination above;
+- the built and real rows' shares and intervals, and the real row by carrier recipe;
+- the simulated chance that the "all" row reads "heard above" from the home ground alone: the built share at its
+  observed value and the real share at 0.5, on the page's own song counts and tie rates (the board's power machinery,
+  its seed). At a built share of 0.80 over 12 songs and 7 real songs at 0.5 it is about 43%;
+- the exam's ear prior (M over R 0.679 [0.464, 0.893], no power) and its score prior.
+- In words: with no real song heard, or the real row alone not known by ear, the case for the flip would rest on songs
+  the model plays at home. A real "heard above" carried only by X-LANCE cards is flagged (confound 6).
+
+**Before the read, by day one's cell:** `BRD-heard`: the version-2 seal, the real renders, page `model-1` and its
+read go ahead. `BRD-void`: wait for day one to be finished. `BRD-not-heard`: no read; brd-model's presets and scores
+stand; the board's change goes to the user first. `BRD-inverted`: nothing proceeds.
+
+### The board's real half
+
+**The excerpts: a rule, then one tap** (zero renders, no user time to run it):
+1. The song's span, unchanged, read as the mono mix with the carrier's 0.25-s lead-in before it, separated once by
+   X-LANCE as the product's selector does.
+2. Candidates: the 10-s windows on a 0.5-s hop wholly inside the span.
+3. Keep the steady ones (the product's guard: every 0.5 s of the stem within 12 dB of the window); if none, all are
+   kept and the record says so.
+4. Then keep those whose stem is active at 0.8 or more on both halves (amendment 7); if none, the steady ones are
+   kept and the record says so.
+5. Rank by exposure (the stem's loudness less the mix's), highest first, the earliest on a tie. The first candidate is
+   rank 1; the second is the best window starting at least 5 s away, where the span allows one.
+
+The excerpts' hash goes into `phase_board_real_excerpts` before the real scope page is built. That page has one card a
+candidate, the Song only, with the title, part and guitar; the answers are Keep, "Drop: singing in it", "Drop: guitar
+buried", "Drop: not this part, or another lead guitar", "Drop: too heavy or too dense", and Not sure. A song takes its
+first Keep in rank order; a song with no Keep stays out of version 2 and is reported.
+
+**The Moises rule, exact** (amendment 6). A song's card uses the user's Moises files only when both the lead-guitar
+stem and the backtrack exist, as WAV, made from the board's own file, and they align: the lag (the cross-correlation
+peak of stem plus backtrack against the excerpt) within ±100 ms, the least-squares gain within 1 dB of unity, and the
+correlation after both 0.999 or more. The guitar is then the stem with that lag and gain, and the backing the excerpt
+less it. Any miss, a missing backtrack or an MP3 stem uses X-LANCE, reported with its numbers. There is no stem-only
+pass. Sealed songs never change, so a song sealed with X-LANCE keeps it.
+
+**The carrier.** LOUDAR as released (CPU, 4 threads), once on the separated guitar over the excerpt with the DI
+section's 0.25-s lead-in (10.25 s), levelled as every DI is and stored in the built songs' DI form. A candidate clip
+is the preset rendered through it, brought to the separated guitar's loudness and added to the backing; the Song is
+exactly backing plus guitar. The recipe, `loudar-moises` or `loudar-xlance`, is recorded per song in `seen_by` and
+the real row is also read by recipe. **No carrier check stops the night** (amendment 7): a carrier that is not finite,
+not the right length, not active at 0.8 on both halves or placed more than 2 ms off drops that candidate, reported
+with its numbers; a song with no passing candidate is left off the scope page and reported. Only a code error stops a
+run.
+
+**The stated confounds, printed with every real-song read:** the carrier is not the player's DI (by the score it
+searched 0.19 worse than the true DI); the backing keeps whatever guitar the separator missed; the Song keeps the
+record's room, effects and mastering; cards are the mono fold; an entry that rebuilds a DI the carrier's way shares
+its errors (brd-model does not); on X-LANCE cards brd-model matched the same stem the card is levelled to; X-LANCE's
+guitar is every guitar; the real cards have never been shown to carry a heard difference; brd-model's class is
+research's, which differs from the record's on two songs; and LOUDAR removes distortion, not the record's reverb or
+delay.
+
+### What runs when
+
+- **Tonight, no ears:** the code units; brd-model's 22 runs (two first, checked); the entry sealed; its 30 built clips
+  and the score (by the score only, deciding nothing); the excerpt rule and its hash; LOUDAR on both candidates of each
+  real song; the Moises check if the user's files exist; the real scope page, for the orchestrator to publish.
+- **With the user:** day one's read, the scope taps, the Moises files (a request: the user agreed on 2026-11-29).
+- **Only after `BRD-heard`:** the version-2 seal (`phase_board_seal_v2`), 28 real renders, page `model-1` and its key
+  (`phase_board_read_model-1`), the read, the audit (`phase_board_read_model-1_outcome`).
+
+**Counts:** 322 plugin renders (264 inside the model path, 30 built clips, 28 real clips); 22 model-path runs; 36 MPS
+separations (29 inside the model path, 7 for the excerpt rule); 14 LOUDAR runs, up to 7 more with Moises files; up to
+14 scope cards; 21 read cards (up to 19 first hearings and 2 repeats). Zero headless agent runs.
+
+### The independent review's binding amendments (2026-11-30, PASS WITH AMENDMENTS), as applied
+
+1. `BRDM_TABLE` gains `BRDM-split`; cells match on the "all" and real rows together; the guard covers every state.
+2. The page-2 trigger is computed on the rows in every read cell.
+3. The D5 note carries numbers: the contamination, the rows with their intervals, the real row by recipe, the
+   simulated home-ground chance and the exam's ear prior.
+4. Real songs run with `--part-from "the user"`.
+5. The entry seals the model's data with its code.
+6. The Moises check is exact: stem and backtrack, WAV, lag, gain and correlation; no stem-only pass.
+7. No carrier check stops the night; the excerpt rule adds the activity filter.
+8. The Moises stems are a request, not a question; freeing disk is advised, not blocking.
+
+**Recorded calls** (technical): the class is brd-now's research class, not a new research run; on real songs the
+model reads its own selector's window, which may differ from the board's excerpt (that is the product); one page on
+both kinds; version 2 is sealed only after `BRD-heard`; the separation reads the span with the carrier's lead-in
+before it; the review's non-binding notes on a non-overlapping second excerpt and LOUDAR's own seed slot are not
+adopted (the plan's 5-s gap and seed slot hold).
+
+## T4: brd-search on the board (declared 2026-12-01)
+
+**Declared 2026-12-01** (ledger `board` `phase_board_search`). Nothing in it is run, rendered or heard yet. This is
+the git twin of the planner's brd-search plan (handover, sha256 `109abb4c8b0e`…), with its independent review's ten
+binding amendments applied (listed at the end of this section). Code: `learn/board_search.py` (the pure core: the
+three tables and their guards, the screen's statistics, the band, the carriers, the hold, the declaration), and in
+`learn/board.py` the name, its pair and `BRDS_TABLE` (so the board's read tables hold it); tests
+`tests/test_board_search.py`. The declaration in the ledger is built from the code's constants, and a test holds the
+two equal.
+
+### The gate, answered
+
+1. **Board entry.** **brd-search**: one preset for every live board song (12 open built, 3 spare built, 5 real),
+   from the song file alone, and its read `brds-1` against the current best, brd-model.
+2. **Product change.** If brd-search is heard above brd-model, `generate`'s model path gains a search stage after the
+   model's answer: every dry control set by this search from the song alone. Effects stay T5.
+3. **Cheapest.** A no-ears screen first (about 1,860 renders, 20 separations), then a transfer check (about 8,400
+   renders), both on 20 new built songs that are not on the board. Only after both: the board run (about 21,500
+   renders) and one page of 14 cards. This declaration is zero renders.
+4. **Next.** `BRDS_SCREEN_TABLE`, `BRDS_TRANSFER_TABLE` and `BRDS_TABLE` hold every cell (below).
+5. **End to end.** Song to one preset, heard against the song on the 12 open built songs. The 5 real songs get a
+   preset but no card in this read: the board's real half gives no ear evidence a second time (a drift signal,
+   named). `BRDS-above` records "real-path check to be planned".
+
+### brd-search, exactly
+
+- **The entry.** The product's model path as sealed for brd-model (its window, X-LANCE stem, answers and stock-DI
+  amp pick, from brd-model's sealed run folders) gives the start and the amp. The song's 4 carriers are picked from a
+  stock pool by the stem alone. The search runs C2's staging on brd-model's amp from brd-model's preset: each
+  evaluation renders the candidate through the 4 carriers, and its value is the tone distance (stem against the
+  renders) plus the band's penalty. The output gain is then re-matched by the shipped loudness step. One preset.
+- **Inputs.** What the board gives an entry, brd-model's sealed run folder for the song, and stores that hold no
+  board truth (the stock pool, the band, the adopted model). Never the truth, a board carrier or a board score: a test
+  runs the path with those readers patched to raise. The start must equal brd-model's sealed preset by hash.
+- **The objectives** (all on the same renders, lower is closer):
+  - `ts-embed` (primary): the shipped amp pick's statistic, unchanged: the adopted model's body features, their time
+    mean and spread, both seeds, half A; the stem brought to the model's level by the mix's gain, each render by its
+    own; cosine distance averaged over the carriers.
+  - `ts-hand` (beside): a fixed vector on the same model-level log-mel: the broad spectral envelope with each
+    signal's own level removed, dynamics, clutter and decay; a weighted distance, the weights fitted once at zero
+    renders.
+  - `ts-both` (beside): the two, each scaled by its median spread over a song's candidates, summed.
+  - `ts-embed-oof` (beside, never deciding): ts-embed through the four fold models; their initialisation saw every
+    DI in pretraining, so they are only partly out of fold.
+  - Every objective is unchanged by a gain on the song (mix and stem together) and on any render; a non-finite
+    render scores the worst value.
+- **The carriers.** `matched-4` (primary): per song the 4 trusted 10-s library sections on 4 different DI files
+  nearest the stem by onset rate, median pitch and pitch spread, each z-scored over the class's pool, ties by seed
+  20262105. `fixed-2` (beside): the shipped pick's two stock DIs for the class. The pool leaves out every DI file,
+  session or player of any board or screen song and every sealed list; under 12 sections on 4 files in a class stops
+  for the orchestrator.
+- **The band.** Per class and amp, from the stored C2 and C2r search labels, after leaving out each of the 16 drawn
+  built songs' truth label and its cluster on any amp, each drawn song's own unit and DI file, sealed units, and
+  Silent Waves and Drowning. Per continuous control (unit space): the median and the half-width of the 5th to 95th
+  percentile (under 20 labels: the full range, said so; a floor of 0.025). Free inside; outside, the squared excess
+  in half-widths, averaged. Its weight is set on the screen and frozen: a penalty of 1 costs the median, over screen
+  songs, of the objective's interquartile spread across the label candidates. Never a menu.
+- **The search.** Step 1 (200 evaluations, the pinned search code), then copies of C1b's rooms (16) and
+  mics-and-EQ (48) stages, the final rendered fresh, C2's peak guard; the 50- and 100-evaluation incumbents kept.
+  The carriers are joined with silence in one render process; the screen renders through the same path. Each
+  objective's start tolerance is 0.005 in ln if the screen's repeat renders are bit-exact, else the larger of that and
+  twice their largest miss, written into the run plan before the board run. Dry only.
+- **A song that refuses** (both start forms change what sounds, a start-check miss, or a feature failure) gets
+  brd-model's sealed preset, flagged `fallback: start` in the entry; it plays on one letter and leaves the read. The
+  staging's own fallbacks are recorded per song.
+
+### The screen
+
+20 new built songs (10 clean, 10 crunch), drawn by the board's rule with seed 20262104 under their own root; none
+shares a DI file with a board song, and no true preset is a board truth label or of its cluster. Per song 12
+candidates on the truth's amp: the truth, Cen, the model's answer, the points a third and two thirds of the way from
+the answer to the truth, and 7 leak-free labels. Each is rendered through the true DI (the true J0) and through both
+carrier sets.
+
+**The statistic** (amendment 1). Per song, `rho_own`: Spearman over the 12 candidates between the objective and the
+true J0. `rho_wrong`: the mean over the other screen songs of the class of the same correlation with that song's stem
+in place of the song's own (zero renders). `d = rho_own − rho_wrong`. A row **reads the song** when the 90%
+delete-one-song jackknife intervals of mean d and of mean `rho_own` both lie wholly above zero. Only song-specific
+information can lift a search over brd-model, and "better than random" can come from a population preference alone.
+
+| Code | When | What follows |
+|---|---|---|
+| `BRDS-screen-void` | a truth control over 1% of Cen's distance, or under 18 songs built | fix and rerun; nothing is read |
+| `BRDS-screen-inverted` | the primary row's plain rho interval wholly below zero | stop; audit the code |
+| `BRDS-screen-conflict` | the row that would carry the run reads the song, but its pick reads decided worse than the model's answer by the score | stop, to the orchestrator |
+| `BRDS-screen-pass` | the primary row (`ts-embed`, `matched-4`, the stem) reads the song | the transfer check with it |
+| `BRDS-screen-other` | the primary does not, and a beside row does after Holm's correction on d over the five beside rows | the transfer check with the best such row (largest mean d), flagged |
+| `BRDS-screen-chance` | no row reads the song | no board run; every row's rho and d reported; option 2 next |
+
+The five Holm rows: `ts-hand` and `ts-both` on `matched-4`; all three objectives on `fixed-2`; all on the stem.
+Beside, never deciding: the truth's rank (chance 6.5 of 12), the path points, the ranking with the penalty,
+`ts-embed-oof` with its d (if ts-embed reads the song and it does not, the hand-back's first line says home ground
+carries the screen), a song-blind ranker `band-prior` (each candidate's band penalty, no song input: what a
+population prior alone earns), the true guitar as the target, 1 to 4 carriers, clean and crunch, halves, lender
+sessions and players. The guard covers all 24 (void, inverted, carrier, conflict) states.
+
+**Power, stated before the run** (tested code, seed 20262103). Under the null the interval's edge sits at a mean
+rho of about 0.12 on 20 songs. In a simulation where the objective is a population preference plus a song-specific
+part, a population preference alone (latent correlation 0.33 against any stem) clears plain rho in over 99% of draws
+and reads the song in about 6%; a song-specific part of latent correlation 0.21 reads the song in about 84%.
+
+### The transfer check (amendment 2)
+
+Only after `BRDS-screen-pass` or `-other`, on the 20 screen songs, never on a board song. From the product's model
+path (answers, then the stock-DI pick), step 1 only at budget 100 with the configuration that would carry the board
+run. The start and the 50- and 100-evaluation incumbents are scored by J0 through the true DI on half B, whose notes
+the stem's half A never showed. The records' hash goes into `phase_board_search_transfer` before the read.
+
+| Code | When | What follows |
+|---|---|---|
+| `BRDS-transfer-fooled` | the 90% interval of ln(J0 of the 100-evaluation incumbent / J0 of the start) lies wholly above zero | no board run; the objective is dropped with its effect size; option 2 reuses these records |
+| `BRDS-transfer-go` | any other result | the board run, reported with the effect size, both checkpoints, clean and crunch, and row (c)'s r |
+
+### The read and its outcome table
+
+**The hold, by the score.** On the 12 open built songs, ln(J0 of brd-search / J0 of brd-model) on half B: if its
+90% interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built by default. The user is
+told the effect size and may ask to hear it anyway. The score never promotes an entry; here it only spares a sitting.
+Commands: `learn.board_page hold` (brds-1 by default) writes `reads/brds-1/hold.json` once (the user's ask goes in with
+`hold --user-yes "WORDS"`);
+the page's key records `hold.json`'s sha256 and `read` refuses if it changed after the page was built; a held page is
+recorded by `read --read brds-1` with no `--answers`, then `outcome`.
+
+**The page `brds-1`:** 12 first hearings and 2 repeats (one clean, one crunch), 2 letters, blind, the board's
+declared read unchanged; brd-search over brd-model.
+
+**`BRDS_TABLE`.** A cell matches on `held` and, with it false, on (page read?, the "all" row's reading, the real row's
+reading or "no real songs"), as `BRDM_TABLE`, so a later page with real cards reuses it. The guard covers all 25
+states.
+
+| Code | When | Current best after | What follows |
+|---|---|---|---|
+| `BRDS-held` | the score holds the page and the user has not asked to hear it | brd-model | the effect size by the score; option 2 next. Not an ear result |
+| `BRDS-void` | under 85% of first hearings answered | brd-model | finish the page |
+| `BRDS-above` | the "all" row heard above, the real row not heard below | brd-search | the default question to the user with the home-ground note; "real-path check to be planned"; T5 builds on brd-search |
+| `BRDS-split` | the "all" and real rows heard in opposite directions (unreachable on this page) | brd-model | to the user with both rows |
+| `BRDS-unknown` | not known by ear | brd-model | the share, its interval, the closeness gap, the power at the upper end, the score beside; option 2 next. Never "failed" |
+| `BRDS-below` | heard below, the real row not heard above | brd-model | this objective is dropped with its effect size; options 2 and 3 next |
+
+**The home-ground note, printed with every cell:** brd-search starts from brd-model's preset, ts-embed is the
+model's own feature, the band's labels are the population the built truths were drawn from, and the screen's songs
+share the board's players and lender backings. A built-song win says the search adds to the model at home; it says
+nothing yet about real records. The screen's `ts-embed-oof` row is printed with it.
+
+### Machine and disk (amendment 8)
+
+The disk guard reads decimal GB: 33.2 GB was free at review time, above the 31-GB guard, so renders are not blocked
+and freeing disk is optional. Since 2026-12-01 the guard is 15 GB (the user: "30GB is probably too strict";
+`phase_board_disk_guard`): an operational stop with no effect on any result. Since the brd-rebuild code review it
+lives in `board.DISK_GUARD_GB`, which every board step reads; route 3's pinned `trusted_data` and the finished
+historical modules keep 31 GB (`phase_board_disk_guard_split`). The margin is small, so pytest's retention flags are mandatory, the board run keeps
+per-song records only (no per-evaluation audio or mel), and the screen and the transfer check may keep compact mels.
+Free disk is reported at the first-2 check. Each feature process caps torch at 1 or 2 threads, at most one per
+render shard, on 8 cores; the feature time is measured on the screen and the board run's time re-estimated before
+launch.
+
+### What runs when
+
+The code units (U1, U2 and U5, then U3, U4 and U6), the full suite and the review; the pool, the band and the screen's
+draw (`phase_board_search_screen_draw`); the screen and its records' hash (`_screen_records`), its read and audit
+(`_screen_outcome`); on a pass, the transfer check (`_transfer`, `_transfer_outcome`); on `-go`, the run plan
+(`_plan`), the board run, the entry's seal (`phase_board_entry_brd-search`), the clips and the score, the hold; unless
+held, the page's key (`phase_board_read_brds-1`), then the sitting and the read (`phase_board_read_brds-1_outcome`).
+
+**Counts:** about 1,860 screen renders and 20 separations; about 8,400 transfer renders; about 21,500 board-run
+renders (20 songs); 30 board clips; one page of 14 cards. About 31,800 renders on a full go, about 1,860 if the screen
+stops it. Zero training and zero downloads.
+
+### The independent review's binding amendments (2026-12-01, PASS WITH AMENDMENTS), as applied
+
+1. The screen decides on d (`rho_own` less `rho_wrong`) with plain rho also above zero; Holm runs on d; the
+   song-blind ranker sits beside.
+2. A transfer check between the screen and the board run, with `BRDS_TRANSFER_TABLE`.
+3. The objectives' invariance is restated: a gain on the song or on any render; ts-hand on the same footing.
+4. Carriers are joined in one render process on the screen and the search alike; each objective has a declared start
+   tolerance, a parameter of the copied stage.
+5. `BRDS_TABLE` gains the `held` key: 25 states; `-above`, `-below` and `-split` copy `BRDM_TABLE`'s real-row tuples.
+6. A refused song gets brd-model's preset, flagged `fallback: start`.
+7. The band's exclusions name all 16 drawn built songs.
+8. The disk and machine facts corrected: renders are not blocked; retention, records and threads as above.
+9. The page unit extends the existing page code and keeps model-1's recompute test.
+10. `ts-embed-oof` is reported with d and printed in every cell's home-ground note.
+
+**Recorded calls** (technical, the implementer's, in the ledger's `implementer_calls`): `BRDS_TABLE` lives in
+`learn/board.py`; two more ledger keys (`_screen_records`, `_transfer_outcome`) hold the screen's records' hash and
+the transfer code; the carrier distance weighs the three z-scored descriptors equally; the band works in each
+control's unit space with a half-width floor; "decided worse" follows the house rule (wholly above zero and readable);
+the path points' switches take the nearer end; the start tolerance's factor 2.
+
+## T4b: brd-rebuild on the board (declared 2026-12-01)
+
+**Declared 2026-12-01** (ledger `board` `phase_board_rebuild`). Nothing in it is run, rebuilt, rendered or heard yet.
+This is the git twin of the planner's brd-rebuild plan (handover, sha256 `0ef6b94f128e`…) with the orchestrator's
+decisions O1 to O5 and its independent review's five binding amendments (R1 to R5, review sha256 `87a7f82f635a`…)
+applied. Code: `learn/board_rebuild.py` (the pure core: names, the fold rule, the carrier gate, the stops, the hold and
+the home-ground note, `BRDR_TABLE`'s guard, the declaration) and `learn/board_rebuild_run.py` (the run); in
+`learn/board.py` the name, its pair and `BRDR_TABLE`; the read is `learn/board_page.py --read brdr-1`. Tests
+`tests/test_board_rebuild.py` and `tests/test_board_rebuild_run.py`. The ledger's declaration is built from the code's
+constants, and a test holds the two equal.
+
+### The gate, answered
+
+1. **Board entry.** **brd-rebuild**: one preset for every built board song (12 open, 3 spare), from the song alone.
+   Real songs are out of scope here (O4).
+2. **Product change.** If brd-rebuild is heard above brd-model, `generate` gains rebuild-then-search, setting every
+   dry control per song with fold 2's net. Effects stay T5. Shipping C′'s weights is the user's call.
+3. **Cheapest.** About 4,080 renders (15 songs of about 270, and about 30 board renders), after a carrier gate at zero
+   renders. No separation, MPS job, training or download.
+4. **Next.** A score hold gives `BRDR-held`: the DI branch is parked with a board result and option 2 is next. A page
+   is decided by the user's ear (`BRDR_TABLE`). A stop is `BRDR-stopped`.
+5. **End to end.** Page `brdr-1` against brd-model on the open built songs, heard against the song; J0 against the true
+   guitar on half B beside.
+
+**Told to the user:** this loads an old model, C′, and reopens the parked DI rebuild for this one entry, from stored
+weights only (a drift signal, named).
+
+### brd-rebuild, exactly
+
+- **The entry.** brd-ceil's search with one lever changed: the carrier. The song's X-LANCE stem (brd-model's sealed run
+  folder, the whole 10 s) is rebuilt into a dry guitar by a stored C′ net on the CPU (2 threads, the demucs venv),
+  then the recipe's level step. The carrier is 0.25 s of silence followed by that rebuild, levelled as every board DI is
+  and checked by the board's carrier rule, unchanged. The search is brd-ceil's: C2's staging, step 1 at 200
+  evaluations, then rooms (16) and mics and EQ (48), the final rendered fresh, C2's peak guard, the J0 judge on half A
+  against the stem blanked outside half A, from brd-model's sealed preset on brd-model's amp. The output gain is left
+  as the search leaves it; no shrink. One preset a song. The entry's recipe is `cprime-xlance` (its `rebuilds_di`); no
+  stored board carrier has it, so no song is flagged for sharing the carrier's recipe.
+- **The nets.** C′ itself, fold 0 (`103f9a304a23`…) and fold 2 (`7b8b83f2349f`…), and fold 2's average
+  (`9aa3c3bfefc2`…), each pinned by sha256: any other file refuses. Fold 2's recipe re-equalises by its average less
+  itself (zero); fold 0's average was not kept, so it skips the re-EQ, which the board's levelling step absorbs (O1).
+- **The fold** (O1 with R1). Fold 2 where it saw neither the song's DI nor its backing session; fold 0 for the songs on
+  the backing session K3 fold 0 holds. Where fold 0's carrier fails the carrier rule and fold 2's passes, the song
+  takes fold 2 and is flagged: the backing session was seen by fold 2 as bleed, with that session's other DIs; the
+  song's own DI and player were never seen. Expected: 3 songs on fold 0, 12 on fold 2, 1 flagged. `folds.json` is
+  written once from D0's records (their hashes pinned) and stays private; the ledger holds its hash and counts.
+- **The carrier gate** (R2, zero renders). The carriers step must reproduce the review's preview: every song passes,
+  placement in whole ms (−2 to 0) and activity within 0.01. Any difference, or 3 or more open built songs failing,
+  stops the run before the plan seal. `rebuild-di` records its largest difference from D0's saved file of the same fold
+  and the torch version.
+- **The lag.** Fixed at 0 for every song (O3): C′ places its output 51 to 73 samples ahead of the stem, the plugin adds
+  52, so each render lands within about 0.5 ms. The lag estimate of the stem against the start render is recorded
+  beside and never used; a song beyond ±96 samples (2 ms) is flagged; a first-two song beyond it stops the rest.
+- **Inputs.** `entry_inputs`, brd-model's sealed preset and run folder, the folds, the nets and the average. Never the
+  truth, a board carrier, the draw or a board score: a test runs the whole path with those readers patched to raise.
+- **Equivalence** (R5). A stub-renderer test runs the run's own path with the true DI as carrier, the blanked truth as
+  target, Cen as start and the truth's amp, and its record equals brd-ceil's `search_row_part` call on the same stub;
+  it also checks the start tolerance, the budgets and lag 0, and that the judge's DI is the carrier. The four
+  differences from brd-ceil (carrier, target, start, amp) are by design.
+- **A song that falls back** (its carrier fails, or its start refuses) gets brd-model's sealed preset, named in the
+  entry; it plays on one letter and leaves the read. A technical refusal reruns once. 3 or more open built songs
+  falling back stops before the entry seal.
+
+### The stops (R4)
+
+`BRDR-stopped`, written once to the rebuild folder by the step that stops, with the reason and the per-song numbers,
+and sealed under `phase_board_rebuild_stop`. The reasons: the carriers differ from the preview; 3 or more open built
+songs fail their carrier check; a first-two song's lag estimate beyond ±96 samples (one render can lock onto a pitch
+period: look before parking); 3 or more open built songs fall back at the entry. Next: a rerun under the same plan only
+for a technical cause the orchestrator names; otherwise the DI branch is parked with that result and option 2 is next.
+
+### The read and its outcome table
+
+**The hold, by the score** (the BRDS rule unchanged). On the 12 open built songs, ln(J0 of brd-rebuild / J0 of
+brd-model) on half B: if its 90% interval lies wholly above zero and its mean is +0.10 or beyond, the page is not built
+by default (`BRDR-held` unless the user asks to hear it). The hold prints its beside groups: clean and crunch, fold 0
+and fold 2, the flagged song, the spares, the fallbacks.
+
+**The page `brdr-1`:** 12 first hearings and 2 repeats (one clean, one crunch), 2 letters, blind, the board's declared
+read unchanged; brd-rebuild over brd-model. The flagged song is on the page, but its card is read beside: the other 11
+open built songs decide (R1). On 11 songs a true 0.80 share reads heard above about 0.62 (no ties) to 0.82 (ties 0.2) of
+the time, 0.75 about 0.45 to 0.66; on 12 songs 0.79 to 0.85 and 0.65 to 0.69.
+
+**`BRDR_TABLE`** mirrors `BRDS_TABLE`'s six cells; the guard covers BRDS's 25 states (R3).
+
+| Code | When | Current best after | What follows |
+|---|---|---|---|
+| `BRDR-held` | the score holds the page and the user has not asked to hear it | brd-model | the effect size by the score; the DI branch parked again; option 2 next. Not an ear result |
+| `BRDR-void` | under 85% of first hearings answered | brd-model | finish the page |
+| `BRDR-above` | the "all" row heard above, the real row not heard below | brd-rebuild | the current best, with the home-ground note; "real-song judging method to be planned"; then the rebuild retrained on trusted pairs through X-LANCE (the user's yes), with T5 on top |
+| `BRDR-split` | the "all" and real rows heard in opposite directions (unreachable on this page) | brd-model | to the user with both rows |
+| `BRDR-unknown` | not known by ear | brd-model | the share, its interval, the closeness gap, the power at the upper end, the score beside; the DI branch parked; option 2 next. Never "failed" |
+| `BRDR-below` | heard below, the real row not heard above | brd-model | dropped with its effect size; where the score said closer, the clips and score audited first; the DI branch parked; option 2 next |
+
+**Beside rows** (all zero renders): clean and crunch; the fold-0 and fold-2 songs apart; the flagged song; by lender
+session; the repeats and the listening device; the score with its halves apart; the spares by the score; whether the
+picked amp is the truth's; how many controls moved from the start; the fallbacks; the lag estimates; each song's
+balance offsets (O5); and the real songs' line (out of scope, O4).
+
+**The home-ground note, printed with every cell:** the built songs' true presets are exactly reachable in the plugin;
+C′ was trained on this plugin's renders; the board's true DIs sit 0.6 to 4.1 dB rms off the average balance after the
+levelling step (the ±15 dB measure clip), against 0.35 to 0.9 dB for the carriers, so the search bakes each true DI's
+residual into its EQ and the board renders through that DI again, which can only hurt brd-rebuild (O5; each song's
+offset printed beside); the search starts from brd-model's preset; the guitar is exposed and alone in the window
+(about 35 to 45% of real songs have such a window); C′'s training data predates the trusted-data rule; the product
+would ship fold 2's net, and the fold-0 songs test a sibling net. A built-song win says the rebuild adds to the model
+at home, and nothing yet about real records.
+
+### What runs when
+
+The code (U0, then U1 and U2), the full suite and an independent code review; then, from a frozen worktree at the
+reviewed commit: `folds`, `rebuild-di` (demucs venv, CPU, 2 threads), `carriers` (the gate), `plan`, and the seal
+`phase_board_rebuild_plan`; `search --shard 0/1 --first 2`, a look at the start checks and lag estimates, then
+`search --shard k/3` for k = 0, 1, 2; `answers` and the seal `phase_board_entry_brd-rebuild`; the board's render and
+score; `board_page hold --read brdr-1`; unless held, the page's key (`phase_board_read_brdr-1`), the sitting, the read
+and its outcome (`phase_board_read_brdr-1_outcome`).
+
+**Recorded calls** (technical, the implementer's, in the ledger's `implementer_calls`): the flagged song stays on the
+page and in the hold but leaves the deciding row, the void decided on the whole page; the fold rule is computed
+from D0's leak table and saved rebuilds, not listed; the preview is pinned in the code and each stop writes one record;
+the 11-song power is recomputed by a test; O5's offset is the in-band rms of the smoothed spectrum against fold 2's
+average; entry.json carries the fallbacks, the flagged song, the folds and the lag estimates; a record's renders are
+the staging's, the start reference's apart.
+
+### What brdr-1 found (2026-12-01)
+
+The score did not hold the page: +0.071 over the 12 open songs, with a 90% interval of −0.197 to +0.339. brdr-1 read
+**BRDR-unknown**. On the 11 deciding songs brd-rebuild was heard closer on 7, tied on 1 and further on 3: share 0.682
+(90% 0.429 to 0.934), closeness gap +0.636 (−0.147 to +1.420). The flagged song was heard below.
+
+The audit confirmed the cell with corrections. The read could detect only very large effects: 0.37 at its own share and
+0.74 at a true share of 0.80. So "not known" here is not evidence of no effect.
+
+The orchestrator, under the user's delegation, chose a second page over parking (`phase_board_read_brdr-1_outcome`).
+
+## T4b: brdr-2, brd-rebuild's second page (declared 2026-12-01)
+
+**Declared 2026-12-01** (ledger `board` `phase_board_rebuild_page2`). Nothing in it is run, rebuilt, rendered or heard
+yet. Code: `learn/board_rebuild2.py` (the pure core: the pinned gate, the stops, the outcome with the pooled row, the
+declaration) and `learn/board_rebuild2_run.py` (the run, the page over two roots, the read). Tests:
+`tests/test_board_rebuild2.py` and `tests/test_board_rebuild2_run.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild, read a second time on built songs with true DIs: the 20 songs of brd-search's screen
+   and the board's 3 spares.
+2. **Product change.** If heard above brd-model, `generate` gains rebuild-then-search.
+3. **Cheapest.** About 4,000 renders (15 searches of about 261, then 80 board renders), with no separation or training.
+   That is 3 to 6 times cheaper than option 2.
+4. **Next.** If brdr-2 is heard above, brd-rebuild becomes the current best. If not known or below, the DI branch is
+   parked and option 2 is next (it needs the user's yes for training).
+5. **End to end.** Page `brdr-2` against brd-model, heard against the song.
+
+### The songs and their sources
+
+- **The 20 screen songs.**
+  - The draw is sealed (`phase_board_search_screen_draw`).
+  - Each song's Song, backing, true DI, true guitar and true preset follow the board's layout under the screen's root.
+    They are checked against the song's build record, and that record's hash is sealed with the plan.
+  - The stem is the product's X-LANCE window, its hash equal to D0's record of the song.
+  - brd-model's preset is the product's model path at 0.7.130 (`product_path` render, then pick). It is the screen's
+    transfer start, equal to the start in each sealed transfer record (`phase_board_search_transfer`).
+  - `product_path.py` and `model_preset.py` are unchanged since d0f6f87b, brd-model's recipe. The plan checks this.
+- **The 3 spares.** Their brd-rebuild and brd-model presets, clips and scores are the sealed entries' from the first
+  run. No new search or render.
+- **The screen entries.** brd-rebuild and brd-model live under the screen root's entries and are sealed together
+  (`phase_board_rebuild_page2_entry`).
+
+### Unchanged from brdr-1
+
+brd-rebuild's search, start, amp and lag are unchanged, and so are the nets, the recipe, the fold rule with amendment
+1, the carrier rule, the hold rule, `BRDR_TABLE` and the home-ground note.
+
+The folds from D0's leak table: 6 songs on fold 0 (the backing session that fold 0 holds) and 14 on fold 2, with none
+flagged.
+
+### The carrier gate, pinned (the orchestrator's call)
+
+Page 2's carrier gate is its own zero-render preview: the board's carrier rule on D0's saved rebuilds, pinned in the
+code with the 5 songs that fail. In the preview:
+
+| Songs | Result |
+|---|---|
+| 15 | pass |
+| 1 | fails: the song is sparse (its own true DI is under 0.8 active on half A) |
+| 1 | fails: the rebuild loses half B's activity, on both folds |
+| 3 | fail: placed −3, −3 and −47 ms |
+
+- Any difference from the pinned preview stops the run before the plan (`BRDR-stopped`, `phase_board_rebuild_page2_stop`).
+- The 5 songs fall back to brd-model's preset, play on one letter and stay out of the read.
+- The count rule is dropped for page 2 only. With it unchanged, 5 failing open songs would stop page 2 at zero renders.
+- The entry stops if 3 or more songs fall back beyond the pinned five.
+
+### The read
+
+**The page `brdr-2`.**
+- 23 first hearings (20 screen songs and the 3 spares; the 5 fallbacks on one letter) and 2 repeats (one clean, one
+  crunch), 2 letters, blind, in the regular layout. No real card.
+- The cards come from two roots; the key and the reads live with the board.
+
+**The hold**, by the score, uses the unchanged rule over the 23 page songs (a fallback at ln 0).
+
+**The deciding row** is brdr-2 alone, at the 90% interval, on the 18 songs heard on two letters, coded by `BRDR_TABLE`.
+
+**The pooled row.** Beside it, and never deciding: brdr-1's 11 deciding songs and brdr-2's 18 pooled, one song one
+cluster, at a 95% interval. A 90% pooled row would lift a false "above" to 13 to 15% given brdr-1's lean; at 95% it is
+about 7%.
+
+**Power on 18 songs** (tie rate 1/11): the chance of reading "heard above" by true share.
+
+| True share | 0.50 | 0.60 | 0.682 | 0.75 | 0.80 | 0.85 |
+|---|---|---|---|---|---|---|
+| Heard above | 0.05 | 0.24 | 0.52 | 0.77 | 0.91 | 0.98 |
+
+brdr-2 is underpowered for shares under about 0.75, so "not known" is not evidence of no effect.
+
+**Beside rows:** clean and crunch; the screen songs and the spares; fold 0 and fold 2; clustered by lender session and
+by truth source; the repeats and the device; the score with its halves; the fallbacks; the lag estimates; the balance
+offsets; the real songs' line.
+
+### What runs when
+
+The code and a short review come first. Then, from a frozen tree, these zero-render steps:
+1. `folds`
+2. `rebuild-di` (demucs venv, CPU, 2 threads)
+3. `carriers` (the pinned gate)
+4. `plan`, then the seal `phase_board_rebuild_page2_plan`
+
+Then the renders:
+5. `search --shard 0/1 --first 2`, then `search --shard k/3`
+6. `answers`, then the seal `phase_board_rebuild_page2_entry`
+7. `render --shard k/3`, then `score`
+
+Then the read:
+8. `hold`
+9. unless held, `page`, then the key seal `phase_board_read_brdr-2`
+10. the sitting, `read`, the audit, and `phase_board_read_brdr-2_outcome`
+
+**Recorded calls** (the implementer's):
+- The entry stop counts only fallbacks beyond the pinned five.
+- The hold reads all 23 page songs.
+- brd-model's screen entry carries the screen's transfer commit.
+- The pooled row's 95% t quantiles are tabled.
+- Beside, by ear: clustered by lender session and by truth source.
+
+## T4d: brd-rebuild-2 on the board (declared 2026-12-02)
+
+**Declared 2026-12-02** (ledger `board` `phase_board_retrain`). Nothing in it is rendered, separated, trained or heard
+yet; only N2's zero-render window count ran before it. The user's route decision of 2026-12-02 approved the training:
+retrain the rebuild net with X-LANCE in the loop, overnight. Code: `learn/board_retrain.py` (the pure core and the
+declaration), `learn/stem_pairs.py` (the training pairs), `learn/direc_stem.py` (the trainer),
+`learn/board_retrain_run.py` (the board run), `learn/board_retrain_read.py` (hold, page, read) and
+`learn/stem_pairs_chain.zsh` (the launcher). Tests: `tests/test_board_retrain.py` and one file per unit.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild-2: brd-rebuild's pipeline with a rebuild net retrained on X-LANCE stems, one preset per
+   built song of the board and the screen (35).
+2. **Product change.** If heard above brd-model, `generate` gains rebuild-then-search with the new net (one net on all
+   players, a third fit run only after a heard win; shipping weights stays the user's call).
+3. **Cheapest.** A fine-tune from October fold 0 on about 3,000 pairs, two nets split by GOAT player; no from-scratch run.
+4. **Next.** Page brdt-1 decides (`BRDT_TABLE`); otherwise section 7, branched on the coded cell and the ear only.
+5. **End to end.** Page brdt-1 by ear against brd-model, with brd-rebuild beside on one three-letter page. The nets'
+   losses are diagnostics only.
+
+### What changes from brd-rebuild
+
+- **The nets.** October C′ fold 0 (recipe `cprime-xlance`) is fine-tuned twice (recipe `stemfit-xlance`). Each pair's
+  input is the X-LANCE stem of a self-built mix (the product's own separator call on the 10-s mono mid), and its
+  target is the levelled DI window (the board's DI form). October trained on renders with imitated bleed and never
+  met X-LANCE.
+- **Two nets, split by GOAT player (O1).** stemfit-no1 trains on group two (GOAT players 2 and 4 and five non-GOAT DI
+  files) and rebuilds the 19 songs whose DI is GOAT player 1's. stemfit-no24 trains on group one (GOAT player 1) and
+  rebuilds the other 16. Each song's net never trained on its player; its stopping step was chosen on that player's
+  other recordings, never on board, screen or fresh files (the selection row, the review's amendment 5).
+- **No re-EQ.** The target already has the average-fold2 form.
+- **A sealed preview.** After the nets are sealed, a zero-render carrier check of the 35 songs through the new nets
+  (the board's carrier rule plus D0's broken-output list). 11 or more failing carriers stop the run. The board run
+  must reproduce it.
+
+### The board run and the read, coded (U3, U4; 2026-12-02, zero renders)
+
+- **The board stage, in order.** `board_retrain_run assign` (main venv; the only step that reads a song's player, from
+  D0's pinned leak table; the built songs split 19 / 16) → `preview` (the demucs venv, CPU, 2 threads; then seal
+  `_preview`) → `rebuild-di` (the demucs venv; bit-exact with the preview) → `carriers` (main venv; the preview's pass
+  or fail, placement in whole ms, activity within 0.01) → `plan` (then seal `_plan`) → `search --shard 0/1 --first 2`,
+  then `search --shard k/3` for k = 0, 1, 2 (`--rerun` once for a technical refusal) → `answers` (then seal
+  `phase_board_entry_brd-rebuild-2` with both roots' hashes) → `render --shard k/3` (70 renders) → `score`. Then
+  `board_retrain_read hold` → `page` (then seal `phase_board_read_brdt-1`, tell the user the songs were heard before,
+  publish) → `read --answers FILE` → `outcome`. With a stop or a hold standing, `read` (no answers) codes BRDT-stopped
+  or BRDT-held with no page.
+- **The smoke preview (R3, review C's fix 1).** `preview --smoke [--limit 2]` runs the smoke root's nets.json
+  (unsealed, no assignment) on the first two songs through both nets, by the same recipe and checks, and writes only
+  the smoke root's smoke-preview.json. It runs before the board stage. The orchestrator pushes every seal; no script
+  does (review C's fix 2).
+- **The search is brd-rebuild's.** A stub-renderer test holds this run's records equal to brd-rebuild's run on a board
+  song and to brdr-2's on a screen song (COMPARE_FIELDS), at the declared budgets for the board song.
+- **The rebuild path is October's when given October's nets.** On real data, this run's rebuild call with C′ folds 0
+  and 2 (fold 2 with brd-rebuild's re-EQ) rebuilds all 35 of brd-rebuild's stored DIs bit-exact (the demucs venv, torch
+  2.14.0, 2 threads; `board_retrain_run reproduce`, a test that does not skip where numpy is).
+- **D0's broken-output list as coded:** finite; 480,000 samples; −22.9 LUFS within 0.1; not silent; |r| with its own
+  stem under 0.9 (not a copy); the 10-ms onset envelopes' best lag 0 frames; GCC-PHAT below 2 kHz 40 to 120 samples
+  early, in the preview and the smoke preview alike. October's 35 stored DIs all pass (−73 to −52 samples, |r| at most
+  0.36). The timing band was 40 to 80 until review A's note (2026-12-02): GCC-PHAT put the board truths' delay at 46 to
+  86 samples, so 80 would fail a truth at 86.
+- **Implementer calls (for review C):** assign.json and preview.json sit beside nets.json in the pairs folder (LAYOUT);
+  the run-wide records under the board root's retrain/, each song's files under its own root's retrain/. The hold
+  covers the searched songs (HOLD_RULE). A start that changes what sounds falls back; a technical refusal still standing
+  after its one rerun is BRDT-stopped (P8). Letters are balanced within class for cards with the same letter groups (a
+  card with two identical clips has one letter fewer) by Latin rotations, the cards of a class ordered by lender session
+  first (N5); a repeat moves every group one letter on. Identical presets (by hash) share a letter like identical clips.
+
+### The training pairs (N2 counted first)
+
+| Group | DIs | Windows (5-s grid, every passing one) | Pairs a window | Pairs |
+|---|---|---|---|---|
+| one | GOAT player 1, 53 items (at most 8 windows an item, 400 in all) | 305 | 3 | 915 |
+| two | GOAT players 2 and 4, 19 items, and 5 non-GOAT DI files | 343 | 6 | 2,058 |
+
+- The disjoint count is 183 windows in group two (minimum 100) and 252 in group one with the cap (minimum 250). The
+  implementer read "every passing grid window" as the overlapping grid; review A may switch it.
+- **Exclusions, both nets.** Every DI file of the board's eligible pool (58 files, a superset of the board's, the
+  screen's and the fresh clean songs); the board's DI bands whole; the board's lender sessions and bands; every sealed
+  list; Silent Waves and Drowning; heavy bands; the 227 labels the board can draw as truths; as backings, any session
+  an October net trained on. No window goes into a backing of its own session or band (amendment 6).
+- **Presets.** Stored labels the board can never draw as truths (the capture sets' and the crunch labels above their
+  set's median drive), none with a time effect on; 60% crunch, 40% clean, amps a third each.
+- **The mix.** Guitar-to-rest uniform −6 to +4 dB, mid level −17 to −10 LUFS, mastered with probability 0.4, pan within
+  ±0.15, built with the board's own mixdown and mastering.
+- **Checks.** P1 (minimums, the leak table clear but for the selection rows, the plan re-derives), P2 (finite, −22.9
+  LUFS within 0.1, no guitar or vocal in a backing), P3 (refusals at most 10%, six fresh re-renders to −60 dB, the
+  render's lag a median of 52 ± 2 samples with 27 of 30 within ± 4), P4 (stems whole, the stem 40–80 samples after the
+  DI on 95%, twelve mixes rebuild to the same hash, three product-path checks on the pair's own device to −60 dB).
+  Every threshold is calibrated on the smoke run before review A (the review's amendments 2 and 3).
+- **Disk.** Float32 throughout, about 13–15 GB; the mixes are kept only by their hash. Launch only with at least 30 GB
+  free (N3); the guard is the board's 15 GB.
+
+### The training (U2)
+
+C′'s architecture from October fold 0 (its hash checked before and after), batch 12, 3-s crops, AdamW warm-up to 1e-4
+then cosine to 2e-5 at step 4,500, the loss on the CPU, validation on 192 fixed crops of the other group at step 0 and
+every 250 steps, the best step kept (0.2% rule, step 0 included), early stop after 1,500 steps without gain. Stop
+rules: non-finite gradients (skip; reload after 25 in a row or over 20% of 200; stop after 5 reloads), divergence (1.15
+× step 0 at two checks after step 500), the disk guard and the cap. The trainer refuses any output under C′'s folders.
+**A kept step 0 on either net is BRDT-stopped** (the review's amendment 4). One training interpreter: the msst venv.
+
+**On the CPU** (ledger `phase_board_retrain_trainer_cpu`, the orchestrator's technical call of 2026-12-02; the base
+declaration is unchanged). The smoke run's MPS training stopped at P5: the first batch's gradient on MPS was 1.31% off
+the CPU's (limit 1%, cosine 0.99995). On 8 real smoke batches against a CPU float64 reference, the CPU float32 gradient
+itself was 0.2-1.6% off, and MPS showed a repeatable error in the last decoder biases (one batch 6.1% off, cosine
+0.998). A CPU training step measured 1.0 s at batch 12 with 6 threads, about October's MPS rate. So the trainer runs on
+the CPU with 6 threads; P5's two MPS-against-CPU checks are recorded as not run; step 0 must still beat the input-as-DI
+baseline, and a kept step 0 still stops. Training never runs beside a render or a separation: the chain's train stage
+needs data.DONE, and the trainer waits until none runs. The budget is unchanged (at most 4,500 steps a net, about 80
+minutes a net with its validations).
+
+The trainer, `learn/direc_stem.py` (`train --net stemfit-no1|stemfit-no24 --device cpu`, `eval`, `nets`; tests in
+`tests/test_direc_stem.py`):
+- **Input.** data.json only (the pairs step's output): each row's `id`, `group` (one, two), `net`, `cls`, the stem
+  under stems/ (`stem_sha256`) and its window under windows/ (`window_sha256`), cut to data.json's target slice; every
+  file is hash-checked on load, and data.json's leak hash must be leak.json's. A net trains on its `trains_on` group
+  (each row naming that net) and validates on its `validates_on` group (no row in both).
+- **Records.** `train/<net>/train.json` holds the declared recipe and kept rule before step 0, the P5 numbers (step 0
+  against the input-as-DI baseline; on MPS, smoke root only, also the step-0 validation and the first batch's gradient
+  against the CPU's), the threads, the wait, the validation curve and the kept step. best.pt (step 0's weights first), last.pt, step-NNNN.pt
+  are plain state dicts `direc.load_model` reads, written atomically; SIGTERM saves last.pt and stops.
+- **Stops.** A P5 failure writes STOPPED.json (exit 2). A finished run (the cap, the early stop, divergence) that kept
+  step 0 is the R4 stop: STOPPED.json, exit 3. Non-finite, DISK GUARD and a signal stop early (exit 2), keeping best.pt;
+  if no gain came first, that is "stopped early before any gain", never R4, and `nets` refuses it (review B's A2).
+  Otherwise a finished run exits 0 with DONE. **The step cap is soft** (ledger `phase_board_retrain_soft_cap`, the
+  orchestrator applying the user's rule "no arbitrary predefined limits; follow the evidence"): at 4,500 a run that
+  still improves goes on, at the cosine's end rate, until the early-stop rule ends it; real faults still stop it; a
+  kept step 0 is reported with its curve in the stop record (still no new net for the board stage). The smoke's
+  `--steps` stays a hard stop. The CPU trainer's wait counts python programs only, so a watcher shell
+  naming the trainer never blocks it (review B's A1). The chain records each trainer's pid and runs P6 after `nets`.
+- **nets.json** refuses unless each net's data.json and leak.json hashes are today's and leak.json's is origin/board's
+  `phase_board_retrain_pairs` `leak_sha256`; a run that stopped early is flagged. `eval` (P6) compares the kept net with
+  October folds 0 and 2 on the held-out group by class: diagnostic only.
+- **Smoke.** `--smoke` (learn/stem-pairs-smoke) alone allows `--steps` and `--val-every`; there a kept step 0 is
+  flagged, not stopped, so the smoke writes nets.json.
+
+### The read
+
+- **Page brdt-1.** Every searched song as a first hearing, plus 2 repeats; three letters (brd-rebuild-2, brd-rebuild,
+  brd-model), blind; identical clips share a letter; letters balanced within class (and class × session where it
+  can). A fallback song is left off the page and counted (O4). The user is told before the sitting that the songs and
+  two of the three clips were heard before (amendment 8d).
+- **Deciding row.** brd-rebuild-2 over brd-model at 90%. Power with a tie rate of 1/11: at a true share of 0.667, 0.541
+  on 24 songs, 0.607 on 29 and 0.677 on 35.
+- **Beside, never deciding.** brd-rebuild-2 over brd-rebuild (section 7's branch); the recognition check, brd-rebuild
+  over brd-model against the same clips on brdr-1 and brdr-2 (amendment 8a); the product row, the fallbacks counted as
+  ties (amendment 8c); clean and crunch; by net, session and root; the score with its halves.
+- **The hold**, unchanged: the score's 90% interval wholly above 0 with a mean of +0.10 or beyond means no page.
+
+| Cell | When | Then | Current best |
+|---|---|---|---|
+| BRDT-stopped | A coded stop, a kept step 0 included | Section 7 item 1 | brd-model |
+| BRDT-held | The score holds | Effect by the score; section 7 item 1 | brd-model |
+| BRDT-void | Under 85% answered | Finish the page | brd-model |
+| BRDT-above | Heard above brd-model | Current best on used built songs, provisional; real songs, then the fresh clean confirmation (brd-model restored if it fails), then the product net | brd-rebuild-2 |
+| BRDT-unknown | Not known by ear | Report; section 7 item 3 if heard above brd-rebuild, else item 1 | brd-model |
+| BRDT-below | Heard below | Dropped; section 7 item 3 if heard above brd-rebuild, else item 1 | brd-model |
+
+**Section 7.** Item 1: keep October C′ and run the confirmation page on the 12 fresh clean songs (no training); if it
+does not confirm, park the DI branch, option 2 next. Item 3: one more round with more GOAT windows and a crunch-led
+draw. The branch follows the coded cell and the ear only; the nets' losses never pick it.
+
+**The home-ground note** (printed with every cell): built songs only; the nets start from October weights; training
+guitars from the same dataset as most board songs, never the same player for a song; the selection row; the board's
+own DI form as the target; these songs heard twice before (a win here is provisional until the fresh clean songs and
+the real songs confirm it); class and session confounded.
+
+### Ledger phases
+
+`phase_board_retrain` (this declaration), `phase_board_retrain_pairs` (plan and leak hashes, before any render),
+`phase_board_retrain_nets` (before any board step), `phase_board_retrain_preview` (before the plan),
+`phase_board_retrain_plan` (before any search render), `phase_board_retrain_stop` (BRDT-stopped),
+`phase_board_entry_brd-rebuild-2`, `phase_board_read_brdt-1` and `phase_board_read_brdt-1_outcome`. The data folder `learn/stem-pairs` under
+the data root joins the cleanup protection list.
+
+## T4b: brdr-3, a confirmation page on fresh clean songs (declared 2026-12-03)
+
+**Declared 2026-12-03** (ledger `board` `phase_board_rebuild_page3`). **Read 2026-12-05: BRDR-above** on the 9 deciding songs (7 / 0 / 2, share 0.778, 90% [0.504, 1.051]); audited, CONFIRMED WITH CORRECTIONS (`phase_board_read_brdr-3_outcome`). brd-rebuild is the current best for clean built songs only; brd-model stays the current best elsewhere. Every win is load-bearing, and the win sits on one backing session on all four pages (17 / 2 / 1 against 11 / 0 / 8, pooled). Next: the real-song step, its judging method planned first.
+- **Why.** brdr-1 and brdr-2 read BRDR-unknown, and brdt-1 (the retrained nets) read BRDT-unknown. Pooled, the clean
+  songs leaned toward brd-rebuild (12 / 1 / 2 at 95%), but that row was beside, and class was confounded with the
+  backing session.
+- **The decision.** The user (2026-12-03) chose a confirmation page for brd-rebuild (October C′) on fresh clean songs.
+- **Code.** `learn/board_rebuild3.py` (the core: the leak rule, the gate's form, the outcome, the declaration) and
+  `learn/board_rebuild3_run.py` (the draw, build, separation, model path, preview and gate, and page 3's adapter). The
+  steps from `folds` on are `learn/board_rebuild2_run.py`'s, unchanged, through that adapter.
+- **Tests.** `tests/test_board_rebuild3.py` and `tests/test_board_rebuild3_run.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild (October C′), read `brdr-3` on fresh clean built songs with true DIs; one preset per
+   song from the song alone.
+2. **Product change.** If heard above brd-model, clean songs' presets come from rebuild-then-search. The scope is the
+   user's call.
+3. **Cheapest.** The 12 fresh clean songs: about 3,600 renders and 12 separations, with no training.
+4. **Next, declared up front.**
+   - Heard above: brd-rebuild becomes the current best for clean songs, then the real-song step. A confound-breaking
+     page may come before any product routing.
+   - Not known or below: the DI branch is parked, and review option 2 is next.
+5. **End to end.** Page `brdr-3` by ear against brd-model, heard against the song.
+
+### The songs, and the confounds named up front
+
+**The songs.** Every eligible clean unit not on a DI file of the board's or the screen's songs: 12 songs, one DI file
+each. They follow the board's draw rules: the true preset is a stored label from another DI file and player, no label
+twice, and the amps as even as the pool allows.
+- **Departure (counted).** Two pairs share a lender section. The board's "no section twice" would cap the page at 10,
+  and the spec is all 12.
+- **The truth labels** take the board's own exclusions.
+
+**Confound 1, session.** All 12 songs are clean and sit on two of the three backing sessions, **7 / 5**. None is on the
+crunch session, so "clean" cannot be told apart from "those backings". It is read beside, by session.
+
+**Confound 2, fold.** The 7 songs on the session K3 fold 0 holds can use only **fold 0**, the sibling net; the other 5
+use fold 2, the net the product would ship. It is read beside, fold 0 against fold 2.
+
+**Home ground.** These are built songs on this plugin, with C′ trained on its renders. A win says nothing yet about
+real records.
+
+### How the songs are made, and the gate
+
+Each step is sealed before the next:
+1. **The draw.** Sealed as `phase_board_rebuild_page3_draw`.
+2. **The build.** The song and its truth control, by the board's own code.
+3. **The separation.** The product's X-LANCE stem, one at a time, never beside renders.
+4. **brd-model's preset.** The product's model path at 0.7.130 (answers, render, pick), with `product_path.py` and
+   `model_preset.py` checked unchanged. Sealed as `phase_board_rebuild_page3_models`.
+5. **The preview, at zero renders.** Both C′ folds are rebuilt for every song. D0's leak rule, extended to these songs,
+   picks the fold (a test reproduces D0's own leak table for the 36 board and screen songs), with amendment 1 applied.
+   Then the board's carrier rule runs on the chosen fold.
+6. **The gate.** The preview is sealed as `phase_board_rebuild_page3_preview`. `folds`, `rebuild-di` and `carriers` must
+   reproduce it.
+
+**What stops the run, and what is only reported.** The user's standing rule: there are no made-up limits.
+- **The run stops only on real faults:**
+  - a carrier differing from the sealed preview;
+  - a first-two lag beyond ±96 samples (misaligned audio);
+  - a leak;
+  - broken audio, a crash, or the disk guard.
+- **Counts are reported.** A song the preview fails falls back to brd-model's preset, plays on one letter, stays out of
+  the read and is counted. There is no count stop.
+- **The only decision rule** is the read's 90% cell.
+
+brd-rebuild's search, start, amp, lag 0, nets, recipe, the hold rule, `BRDR_TABLE` and the home-ground note are
+unchanged.
+
+### The read
+
+**The page `brdr-3`.**
+- The 12 songs as first hearings and 2 repeats (both clean, two different songs), 2 letters, blind.
+- **The letters are balanced** within class × session: brd-rebuild is on letter A for half the two-letter cards. This
+  uses `build_read_page_n`, brdt-1's.
+
+**The deciding row** is the 12 alone, at 90%, coded by `BRDR_TABLE`.
+
+**Beside, never deciding:**
+- by session;
+- fold 0 against fold 2;
+- clustered by session and by truth source;
+- **the pooled clean row across the four pages at 95%:** brdr-1, brdr-2, brdt-1's brd-rebuild-over-brd-model cards,
+  and brdr-3. A song heard on several pages is one cluster.
+
+**Power on 12 songs** (tie rate 1/11): the chance of reading "heard above" by true share.
+
+| True share | 0.50 | 0.60 | 0.682 | 0.70 | 0.75 | 0.80 | 0.833 | 0.85 |
+|---|---|---|---|---|---|---|---|---|
+| Heard above | 0.05 | 0.19 | 0.39 | **0.45** | 0.62 | 0.78 | 0.87 | 0.91 |
+
+brdr-3 is underpowered for shares under about 0.8, so "not known" is not evidence of no effect.
+
+### The amendment, before the draw (2026-12-03)
+
+The code review passed with amendments. They sit in an append-only phase, `phase_board_rebuild_page3_amend`; the
+declaration is not edited.
+1. **Amendment-1 songs leave the deciding row.** A song that amendment 1 moves from fold 0 to fold 2 (fold 2 saw its
+   backing session) is read beside, never deciding:
+   - its tag goes in the page's key;
+   - its cards leave the deciding row, and the first hearings are counted without it;
+   - it is shown beside as "flagged (amendment 1)", and the page is also shown with it;
+   - it is out of brdr-3's part of the pooled clean row and out of the 95% rows.
+
+   The deciding row is the 12 less any such song.
+2. **The session and fold rows are also given at 95%,** beside, over the deciding cards.
+3. **Confound 3, true presets.** The DIs and backings are fresh, but most true presets are not. In the review's draw,
+   9 of the 12 are also true presets of screen songs, which brdr-2 and brdt-1 heard. `draw.json` counts them, and the
+   outcome carries the count.
+4. **The count stop is never used.** The third declared stop reason (a count stop) never fires, under the user's
+   standing rule.
+
+**Smaller fixes:**
+- the leak rule is "made general", not "unchanged": its rows equal D0's on all 48 songs;
+- in the pooled row the point is the card mean, with the interval clustered by song;
+- on a one-class page the repeats come from two-letter cards;
+- `model` checks the frozen code first;
+- a hold by the score goes to the user, and is not a result.
+
+### What runs when
+
+The code and a short review come first. Then, from a frozen tree:
+1. `draw`, then seal `phase_board_rebuild_page3_draw`.
+2. `build --shard k/3` (the songs and their controls).
+3. `separate` (12 runs; MPS; never beside renders).
+4. `model`, then `models`, then seal `phase_board_rebuild_page3_models`.
+5. `preview` (demucs venv, CPU), then `preview-gate`, then seal `phase_board_rebuild_page3_preview`.
+6. `folds`, `rebuild-di`, `carriers`, `plan`, then seal `phase_board_rebuild_page3_plan`.
+7. `search --shard 0/1 --first 2`, then `search --shard k/3`.
+8. `answers`, then seal `phase_board_rebuild_page3_entry`.
+9. `render --shard k/3`, `score`, `hold`.
+10. `page`, then seal `phase_board_read_brdr-3`.
+11. The sitting, `read`, the audit, and `phase_board_read_brdr-3_outcome`.
+
+## Real-song step: cardcheck-1, the card check (declared 2026-12-05)
+
+**Declared 2026-12-05** (ledger `board` `phase_board_cardcheck`). Nothing selected, staged, rebuilt, rendered or heard
+yet. Phase 1 of the real-song plan, with its review's binding amendments A1 to A9.
+- **Why.** brd-rebuild chose each preset by rendering through a C′ DI rebuilt from the song's X-LANCE stem and matching
+  that stem. A real-song card through the same C′ DI, placed in "Song minus stem", plays exactly the audio the search
+  optimised (`REAL_CONFOUNDS` item 5). So before any real read of this entry counts, the card itself is checked by ear
+  on built songs whose answer is known.
+- **Code.** `learn/board_cardcheck.py` (the core: the selection, the rows, `BRDK_TABLE` and its guard, the limits, the
+  declaration), `learn/board_cardcheck_run.py` (select, rebuild-real, cardsets, screen, render) and
+  `learn/board_cardcheck_page.py` (the two pages and the read).
+- **Tests.** `tests/test_board_cardcheck.py`, `tests/test_board_cardcheck_run.py`, `tests/test_board_cardcheck_page.py`.
+
+### The gate, answered
+
+1. **Board entry.** brd-rebuild's real-song row. cardcheck-1 directly unblocks it: no real read of this entry can be
+   interpreted through a circular card.
+2. **Product change.** None by itself. If the later real read is heard above, generate gains rebuild-then-search for
+   clean songs (the scope is the user's call).
+3. **Cheapest.** About 210 renders and one sitting of two short pages, before any real search.
+4. **Next.** `BRDK_TABLE`: follows leads to Phase 2 (`brdr-r1`); flips or bad lead to `brdr-4`, and the DI-free options
+   go to the user.
+5. **End to end.** The card is judged by ear against known truth; the later real read is by ear against the real song.
+
+### Part 1, the real cards (Keep/Drop, the scope layout)
+
+One card a real song: the Song and one Version, brd-model's sealed preset through the C′ fold-2 carrier in "Song minus
+stem". The 5 real songs of board version 2 (recipe `cprime-xlance`), and Autumn Leaves twice, X-LANCE-backed and
+Moises-backed (recipe `cprime-moises`, from the staged Moises files), marked "not yet scoped" in the key only. The
+answers: Keep; Drop: missing or wrong notes; Drop: other instruments changed; Drop: guitar processed or broken; Not sure;
+and a note. Only Keep keeps.
+
+### Part 2, the known-truth check (the read layout, two letters, blind)
+
+Built songs carded the real way: the X-LANCE stem, the backing the Song less the stem, brd-rebuild's own C′ carrier
+(A9: each card's carrier and stem are the ones the search used, by sha256), brd-rebuild against brd-model.
+- **Known truth (A1).** A song counts only if every hearing on brdr-1, brdr-2, brdr-3 and brdt-1 picked the same entry
+  with no tie (re-hearings and repeats included) and the half-B score agrees in sign. Every truth-model song is taken
+  (10: 4 clean, 6 crunch); each is paired with a truth-rebuild song of the same class nearest in |ln J0| on half B,
+  without replacement, then across classes where a class runs out. 20 songs on the page (truth-rebuild 7 clean, 3
+  crunch; 3 cross-class pairs; the residual class imbalance, clean -3 and crunch +3, recorded), and 2 repeats. The
+  letters are balanced within class and side.
+- **Rows (A2).** Agreement (the card's answer matches the song's truth), a_m (the truth-model side, where circularity
+  shows), a_r (the truth-rebuild side) and the lean (the share for brd-rebuild over every card; 0.5 if the card is
+  fair). Each has the 90% delete-one-song jackknife interval against 0.5, by class and by fold beside.
+- **The score screen first (A6).** Zero listening: both entries through each known-truth song's own carrier and, where
+  that fold saw neither the DI nor the backing session, the other fold's (9 of 29 left out). The card's own order by
+  the score, ln J0(card vs Song) on each half, predicts a_m, a_r, the agreement and the lean before the sitting; the
+  prediction goes into the user update. The ear decides. The page plays the own carrier (A9).
+
+### BRDK_TABLE (precedence top to bottom; the current best unchanged in every cell)
+
+| Code | When | Next |
+|---|---|---|
+| BRDK-void | Under 85% of either page answered | Finish the page |
+| BRDK-bad | No X-LANCE-backed real card is Keep | If the Moises card is Keep: ask for Moises stems and rebuild part 1. Otherwise `brdr-4`, and the DI-free options go to the user |
+| BRDK-inverted | Agreement heard below 0.5 | A fault audit of clips and letters; if no fault is found, the BRDK-flips next (A3) |
+| BRDK-flips | The lean heard above 0.5 | No real read through this card counts: `brdr-4`, and the DI-free options go to the user |
+| BRDK-follows | Agreement and a_m heard above 0.5, the lean not above | Phase 2 on the Keep songs (A7) |
+| BRDK-unknown | Otherwise | Both rows reported; a decision agent picks more known-truth cards or Phase 2 marked unverified, which never changes the best or routes the product (A4) |
+
+The guard covers all 108 states (read, keep, agreement, a_m, lean) and is tested to fail on a removed cell, a doubled
+code, and follows without a_m.
+
+**Printed limits (A8).** Only 4 clean truth-model songs exist, 2 of them flagged. The listener has heard every
+known-truth song before (1 to 3 times). Built stems separate more easily than real ones, so BRDK-flips carries over to
+real songs and BRDK-follows does not fully.
+
+**The code review's amendments (2026-12-05, `phase_board_cardcheck_amend`, before any step ran).**
+- Every row set carries a side-balanced lean beside the raw lean: the mean of brd-rebuild's share on the truth-rebuild
+  songs and on the truth-model songs. The raw lean is labelled "not centred (sides n_m/n_r)" where the sides differ
+  (the screen's eligible and other-fold sets). The page's sides are 10 / 10, so the lean BRDK_TABLE reads is centred.
+- The outcome prints the rows by class and by fold, as A2 says.
+- The page step checks the real cards first: with no passing real carrier it writes nothing.
+- Each card's place.json is pinned to cardsets.json. A crash inside one song's screen leaves that song's clips: move
+  them aside before the rerun. The user update before the sitting carries the aggregate prediction only.
+
+### What runs when
+
+The code and its review come first. Then, from a frozen tree:
+1. `select` (zero renders), then seal `phase_board_cardcheck_songs`.
+2. `rebuild-real` (the demucs venv, CPU: 7 forward passes).
+3. `cardsets` (zero renders).
+4. `screen` (196 renders), then seal `phase_board_cardcheck_screen`; the prediction goes into the user update.
+5. `render` (14 renders: the real cards).
+6. `page`, then seal `phase_board_read_cardcheck-1` (both keys) before publishing.
+7. The sitting, `read`, the audit, and `phase_board_read_cardcheck-1_outcome`.
+
+### Outcome (2026-12-05): BRDK-flips, by the score
+
+The screen (188 renders) predicted the card's lean toward brd-rebuild on 19 of 20 page songs (a_m 0 / 10, lean 0.95,
+heard above; the other fold the same). The user agreed that a C′ real-song card is unfair, so the ear check was not
+run and neither page was published (`phase_board_read_cardcheck-1_outcome`, decided by the score). Next: `brdr-4` plus
+the crunch split search. Meanwhile brd-rebuild's presets for the 5 real songs (`learn/board_rebuild_real_run.py`:
+fold 2's C′ card as the carrier, the excerpt's X-LANCE stem as the target, from brd-model's sealed preset on its amp;
+`phase_board_rebuild_real_presets`) go to the user, who compares them with brd-model's in the plugin. That is not a
+board read.
+
+## The board renders on Morgan Amps Suite X (2026-12-05)
+
+The user retires the original Morgan Amps Suite, so every board render moves to Morgan Amps Suite X (MASX 1.0.0).
+X rendered exact silence through our host until its engine got one turn of the main run loop after its first render;
+learn's bounded server now gives it that turn (docs/measuring-against-the-plugin.md). Learn renders X by default
+(`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads presets from X's
+folder. Records rendered from now on carry `render_path` "x"; sealed records keep "original".
+
+- **Carry-over** (`learn/board_x_parity.py`, ledger `phase_board_x_parity`, 272 renders): the five sealed entries'
+  presets (brd-now, brd-model, brd-ceil, brd-rebuild, brd-rebuild-2) on their 77 built entry-songs, re-rendered on X by
+  the board's own render and judged against the stored truths. On the ln scale the largest per-song shift is 0.019 and
+  each entry's mean ln against Cen moved by at most 0.0006, against the 0.05 ln floor of what the score reads (the
+  largest absolute J0 shift is 0.0101); the sealed scores and reads stand. brd-model on X against the original:
+  -52.4 dB relative, -0.007 LU, J0 0.009 between them. Real-song clips and the brdr/brdt page renders were not
+  re-rendered: they carry over by the same render path. The ledger declares the carry-over (`phase_board_x_carry`):
+  a read may play sealed "original" records beside new X ones (`board.path_carry`); new records carry X's
+  `render_path` {bundle, version, server_sha256} (`board.RENDER_PATH`, from `morgan_edition.render_path`).
+- **Recipe** (`phase_board_x_recipe`): part C's render recipe re-sealed for X; `direct_stems.check_recipe` reads it on X.
+- **Change warmup:** on X a render after a setting change in a reused process first renders 1 s of its input and
+  discards it; the board's kept render repeats its priming state and is not warmed.
+- **Not at parity:** reverb, doubler and delay sound different on X (J0 up to 1.2, 3.95 and 0.09 on three presets).
+  No board preset turns them on; anything that does (brd-fx, T5) is measured on X.
+
+## Next tracks (2026-12-05)
+
+Declared 2026-12-05 (U0) from the next-tracks plan and its independent review (PASS WITH AMENDMENTS, binding
+amendments 1 to 12). Ledger: `phase_board_rebuild_page4`, `phase_board_split`, `phase_board_realamp`,
+`phase_board_scorecheck` (`board.next_tracks_declarations()`; a test holds the ledger equal to the code). Nothing
+drawn, built, rendered or heard by U0.
+
+### The gate, per track
+
+| Track | Board entry | Product change | Cheapest | Next | End to end |
+|---|---|---|---|---|---|
+| T-A, brdr-4 | brd-rebuild (confirms an existing entry: a drift signal, named) | clean songs route to rebuild-then-search (fold 2), the user's scope | 24 clean songs on backings fold 2 never saw; asked again once the census is sealed (amendment 8) | `BRDR_TABLE`, with brdr-4's own next text and the session split (amendment 10) | by ear, against brd-model |
+| T-B, brd-split | the new entry brd-split, read brdp-1 | crunch songs get the split preset | a score screen of about 56 renders picks the variant, then a page sized to decide (amendment 5) | `BRDP_TABLE` | by ear, against brd-model |
+| T-C, brda-1 | brd-rebuild's clean real row and brd-split's crunch real row | settles whether clean routing reaches real recordings | the census: zero renders, zero downloads | the count and its power, then `BRDA_TABLE` | by ear: the preset through the true DI in the real backing |
+| T-D, brdq-1 | none until the user rules a row "by the measure" may move the board | none | stage 0 zero renders | `BRDQ_TABLE` (in `learn/board_scorecheck.py`, unit D1) | no: a score |
+
+T-D starts only on the user's yes (amendment 3).
+
+### Names and tables
+
+- **brd-split** (`board.SPLIT`, pair `SPLIT_PAIR` over brd-model): brd-rebuild's search on brd-model's linear block
+  (V1; V1' the mirror, `step1_only` at 200). Its read **brdp-1** is coded by `BRDP_TABLE`: BRDP-held, BRDP-void,
+  BRDP-above (brd-split the current best for crunch built songs), BRDP-unknown, BRDP-below; 7 states, guarded by
+  `brdp_table_problems`. No BRDP cell ends in `-split` (already a cell suffix).
+- **brdr-4** (`READ_REBUILD4`): brd-rebuild over brd-model, coded by `BRDR_TABLE` by its pair.
+- **brda-1** (`READ_REALAMP`): two pairs on one page, one per class row (`REALAMP_ROWS`: clean brd-rebuild over
+  brd-model, crunch brd-split over brd-model). Its table `BRDA_TABLE` is keyed by the read id in `READ_TABLES`
+  (amendment 7), so a brda-1 code never resolves through `BRDR_TABLE`: BRDA-none (the row has no song, or brdp-1 did
+  not call the crunch row), BRDA-void, BRDA-above (the row's first entry the current best for its class on real-amp
+  songs), BRDA-unknown, BRDA-below. No hold. `CLEAN_ROUTING` holds the plan's routing table for the user.
+- **brdq-1** (`READ_SCORECHECK`): declared by name only.
+
+### The code after U0 (2026-12-06)
+
+- **B1, brd-split's space** (`learn/board_split.py`): the gain and linear blocks split C1a's step-1 space exactly; V1,
+  V1', the composites and the variant screen's rule are coded and tested. `board_search_run.stage` and `step1` take a
+  `space` (none: the pinned search, the record unchanged) and `step1_answer`; the rebuild pages' adapter supplies the
+  entry, the pair and the space. The orchestrator's scope change of 2026-12-06 (after an independent crunch-route
+  review, and the user: "I don't want to rely on heuristics"): brd-split's search run, its screen and any half-way
+  composite are not built or run.
+- **A1, the backing builder** (`learn/board_backing.py`): the session rule, the window rule, a donor's stored parts on
+  a section no page has used, a new session's parts by the ladder's own mix code (it rebuilds stored builds sha256
+  for sha256: `learn.board_rebuild4_run backing-check`), the song with its first check, the scope cards.
+- **A2, brdr-4** (`learn/board_rebuild4.py`, `learn/board_rebuild4_run.py`; ledger `phase_board_rebuild_page4_code`):
+  the sessions (`sessions`, `scope`, `scope-answers`, sealed `_sessions`), the draw (24 songs, 4 sessions of 6, the DI
+  files balanced over their former session, amps 2/2/2 a session, no (DI, label) pair of an earlier page, fold 2 for
+  every song), the build, then page 3's steps and the shared steps through `Page4`: the letters balanced within
+  session (`board_page.balance_letters_n` with `restart`), the move tally, the sessions' rows at 95% and amendment
+  10's line, the five-page pooled clean row. Separations, searches and the page wait for `phase_board_rebuild_page4_go`
+  (amendment 8). brdr-4 is coded by its own table, `BRDR4_TABLE`, keyed by its read id (the orchestrator's decision;
+  ledger `phase_board_rebuild_page4_table`): BRDR_TABLE's codes, but a BRDR-unknown keeps brd-rebuild's one-session
+  clean claim and only BRDR-below returns built clean to brd-model.
+
+### The current best, per class
+
+`board.current_bests` keeps one best per (kind, class) slot: built clean, built crunch, real clean, real crunch. A read
+moves the slots its page covered (`READ_SLOTS` by read id: model-1 every slot, brdr-3 and brdr-4 built clean, brdp-1
+built crunch; brda-1 by class row). A coded read moves a slot only when the slot's best is one of its pair. On the
+reads so far it gives brd-rebuild for built clean songs and brd-model for the rest, as the north star's board says.
+The old `current_best` refuses a brda-1 row. The board table prints the slots each best holds.
+
+### The render path (amendment 1)
+
+Every render record, entry, score and page key records `render_path` ("original" or {bundle, version,
+server_sha256}); a record with none is "original", so sealed files are never edited. A read refuses when the key,
+the entries, their scores and the clip records do not share one path (`render_path_refusal` over `read_path_docs`,
+called by `board_page` and the rebuild pages' read). No render starts until the X check has run or the user names
+the path for that step.
+
+### The census (C1)
+
+`learn/board_realamp.py` (rules) and `learn/board_realamp_run.py` (`census`, `seal`): zero renders, zero downloads.
+Tiers: the label table's parts; the kept parts of held-out sets 1 to 3; sets 4 and 5 in their own tier, unspent until
+the user says yes. There is no song bar (amendment 2): the census reports the count by tier, class and fold, and the
+power at the count (`census_power`, shares 0.70, 0.75 and 0.80, tie 0.1, "underpowered at n" where the power at 0.75
+is under 0.5). C′ folds 1 and 3 are pinned (`board_rebuild.NETS_REAL`, re-EQ none) after the fit records show no
+checkpoint was chosen on its own held-out bands (amendment 6); the count is printed with and without them, with a
+fold-2-only row beside. Vocals are silent by a bleed-relative rule (`VOCAL_RULE`); the count with the vocal rule
+left to the scope page is printed beside. Parts of sessions or bands released into training on 2026-10-28
+(`cc_pool.refuse_test`: never a test again, the user's rule) are out; the count if they were allowed is printed
+beside. census.json stays private; `phase_board_realamp_census` holds its sha256
+and counts only.
+
+### The census, sealed (2026-12-05, `phase_board_realamp_census`)
+
+Zero renders, zero downloads, 30 s on 4 CPU workers. Usable real-amp parts after every rule and at most 2 a session
+(clean / crunch): the label table 12 / 0; with held-out sets 1 to 3, 18 / 3; with sets 4 and 5 (unspent), 20 / 6.
+Without folds 1 and 3: 8 / 3 and 10 / 6. The clean counts need folds 1 and 3 for 10 parts. Power at the clean count
+of 18 (tie 0.1): 0.59 at a share of 0.70, 0.77 at 0.75, 0.91 at 0.80; the crunch row is underpowered at 3. Beside:
+with the vocals left to the scope page, 29 / 4 and 31 / 8; with the bands released into training on 2026-10-28
+allowed, 22 / 7 and 26 / 11. The fit records show no C′ checkpoint chosen on its own held-out bands; the pinned nets
+match; the sealed-list overlap of the counted parts is zero.
+
+### C2: intake, build, scope, entries, cards and the read brda-1 (code only, 2026-12-05, `phase_board_realamp_c2`)
+
+`learn/board_realamp_run.py` adds the steps after the census; `learn/board_realamp.py` holds the rules (`SONG_RULE`,
+`CARD_RULE`, `READ_RULE`) and `c2_declaration()`, which the ledger holds as `phase_board_realamp_c2`. Nothing intaken,
+built, separated, searched, rendered or heard yet.
+
+- **Tiers.** The default is the label table plus held-out sets 1 to 3 (18 clean / 3 crunch on the census). Sets 4 and
+  5 come in only with `--tier set45`, and the released bands only with `--allow-released`: both are the user's yes.
+- **The Song** (an input file only, no render): the part's amp tracks summed at their recorded balance, placed centred
+  3 dB under everything else (the board's exposure, on the mid's LUFS) in the session's other tracks (the other
+  guitars as recorded, no vocal track), mastered by the board's own step (p 0.5, the draw seeded by the tag). The mix
+  before mastering equals the backing plus the placed amp track to 1e-6, and `board_build.place_mix`, unchanged (its
+  source is pinned by a test), replays the Song from the stored parts sha256 for sha256 (amendment 9 c).
+- **The scope page:** Song-only cards in the regular layout, answers Keep, Drop: singing, Drop: buried, Drop: processed
+  or broken. Only Keep stays in; the verdicts seal the set.
+- **The entries** see the Song only: the X-LANCE stem, brd-model by the product path, then brd-rebuild (clean) through
+  the song's leak-free C′ fold, fold 2 where it is leak-free; folds 1 and 3 by their pins
+  (`board_rebuild_run.net_checked_pinned`). The crunch row runs only on brdp-1's call and once brd-split's search
+  (unit B1) is wired; until then it is BRDA-none.
+- **The card:** each preset through the true DI, moved by the measured lag, levelled to the amp track and placed in the
+  exact backing with the Song's gains and master. Nothing on the card came from the search. J0 against the amp track
+  sits beside, by the score.
+- **The read:** per class row at 90%, coded by `BRDA_TABLE`, no hold. Beside: the power at the actual count, clustered
+  by band and session, by fold with the fold-2-only row, by source and tier, seen_by, bleed, the move tally
+  (amendment 11), the score's halves. Every record carries `render_path`; the page and the read refuse mixed paths.
+
+**After the C2 code review (PASS WITH AMENDMENTS, 2026-12-05; `phase_board_realamp_c2_amend`).**
+- *Render path (binding 1).* `model`, `search` and `render` refuse until origin/board holds brda-1's render-path
+  decision (`phase_board_realamp_render_path`: the path and its source, the X check's outcome or the user's named
+  path). Every renderer they open must report that path before its first render (`PathGate`; a renderer with no
+  `render_path` is the original plugin's). Each card records its renderer's path; brd-model's renders run under the
+  same gate (`model-render`, product_path unchanged) and write render_path.json, which models.json carries.
+- *Band report (binding 2, reporting only).* Each row that runs prints the share by band, the row without the largest
+  band, the row clustered by band and the power at the band count. On BRDA-above or BRDA-below the cell and the board
+  line say whether the band-clustered row agrees.
+- *Taken from the notes.* A double-take note on the scope cards and a beside group; each card's lag re-estimated beside
+  (flagged beyond 1 ms); `fold-smoke`, a CPU check of every pinned C′ fold; a render slot held before brd-model's
+  renders.
+- *Decisions (the orchestrator).* The clean row runs now, crunch BRDA-none until brdp-1 calls it; brd-split wired after
+  B1; the Song's calls accepted; sets 4 and 5 in (the user's yes), the released bands out.
+
+## brd-dyn: crunch dynamics, the premise check first (declared 2026-12-06)
+
+Ledger `board` `phase_board_dyn` (U0 of the brd-dyn plan, after its independent review: PASS WITH AMENDMENTS, A1 to
+A13 binding; the orchestrator's calls O1 to O4, Q1 and Q2). Code `learn/board_dyn.py` (the names, the four tables, the
+level rules, the declaration), `learn/board_dyn_check.py` (P1, the only brd-dyn module that reads the truth) and
+`learn/board_dyn_chain.zsh` (the launcher's `premise` stage). Nothing rendered yet.
+
+### The gate, answered
+| # | Answer |
+|---|---|
+| 1 Board entry | **brd-dyn**: brd-rebuild's pipeline with a level stage learned on a frozen C′. Reads **brdd-1** (built crunch, against the crunch slot's best) and **brdd-2** (built clean, against the clean slot's best when the page is made) |
+| 2 Product change | Heard above on crunch: crunch songs get brd-dyn's preset. Clean changes only on a heard win; otherwise it keeps its best |
+| 3 Cheapest | P1: two oracle rows on the 14 stored crunch songs (at most about 7.5k renders) before any trainer code (O1) |
+| 4 Next | `DYNP_TABLE`: no-carrier drops the route for crunch (to the user); carrier-only goes to the user; level runs P2 (`DYNF_TABLE`), then P3 (`DYNS_TABLE`), then the pages (`BRDD1_TABLE`, `BRDD2_TABLE`) |
+| 5 End to end | P1's rows read the true DI: they are drift-signal diagnostics that gate the training, never results. The entry is judged by ear on fresh songs |
+
+### The entry
+brd-dyn's rebuilt DI is C′(stem) × 10^(g(t)/20): C′ frozen, g in dB on 5-ms frames interpolated to samples, predicted
+by a small net (three 1-D convolutions and a two-layer bidirectional GRU) from the whole 10-s stem, before the board's
+carrier rule. Two nets split by GOAT player (`dynfit-no1`, `dynfit-no24`). The recipe name is `cprime-dynfit`. Nothing
+in it is set by hand on a board song; its kept step is chosen on a selection half of held-out players (A3).
+
+### P1, the premise check (`phase_board_dyn_premise`)
+On the 14 stored searched crunch songs (13 on one backing session, 1 on another; board and screen roots), brd-rebuild's
+search, unchanged, through two oracle carriers. Each answer is then scored through the true DI against the true guitar
+on half B (2 renders a song), against brd-model's stored half-B J0:
+- **dyn-true-di**: the stored true DI, levelled as every carrier, exempt from the placement check only (Q2: it is aligned
+  by construction; brd-ceil searches it at lag 0). It must still pass finite, length and activity.
+- **dyn-true-level**: C′'s stored output times the gain that makes it carry the stored true DI's 5-ms level (Q1, a′: the
+  stage's own loss optimum, refined before the carrier rule; the check is within 0.5 dB, median over active frames),
+  then the full carrier rule. It runs only on DYNP's call (dyn-true-di at -0.10 or beyond).
+- Before any search: the carrier rule on brd-rebuild's stored rebuilt DI reproduces its stored carrier bit-exact (zero
+  renders), and brd-rebuild's start reference on the first two songs is reproduced on X within the X carry's per-song
+  floor, 0.0194 ln (A6; 4 renders). A song whose carrier fails is dropped from both rows; 3 or more dropped stops P1.
+- Beside, never deciding: the split by amp (brd-model's amp is the truth's on 5 songs) and by session, half A, the
+  search's own view through its carrier, brd-rebuild's stored row, the carriers' level figures (quiet, loud, crest,
+  1-ms spread, the 5-ms error against the stored DI and against the true-DI row's carrier).
+
+Measured before any render (zero renders, on the stored files): the oracle gain lands within 0.006 to 0.06 dB of the
+target before the carrier rule. The carrier rule's levelling step (a static EQ toward the average guitar) then moves
+the 5-ms envelope again: the level row's carrier sits 0.3 to 1.2 dB (median) from the true-DI row's carrier. Both rows
+pass through the same levelling, so their gap stays readable. Two true DIs are placed 3 to 4 ms off by the placement
+measure (exempt, Q2). One level carrier fails the activity check (half B 0.795 against 0.8), so that song is dropped
+from both rows: P1 runs on 13 songs.
+
+### DYNP_TABLE (the mean alone, -0.10: a lenient premise gate, A5)
+| Cell | When | Then |
+|---|---|---|
+| DYNP-stopped | a coded P1 stop | nothing proceeds; to the orchestrator |
+| DYNP-no-carrier | dyn-true-di above -0.10, also on the right-amp songs | no training; route 1 is not yet called dropped: dyn-true-di is the true DI after the carrier rule's re-EQ toward the average guitar, not the raw DI. To the user: the raw-DI row (priced, about 3.45k renders, on a yes only), else route 2; the true-amp row as the amp lever's test |
+| DYNP-no-carrier-amp | dyn-true-di above -0.10, but at -0.10 or beyond on the right-amp songs (A4) | no training; the same note on the carrier rule; to the user: a song-only amp choice through the carrier (priced), the raw-DI row (priced), or route 2 |
+| DYNP-carrier-only | dyn-true-di at -0.10 or beyond, dyn-true-level above it (also on the right-amp songs) | no level stage; to the user: a crunch-led whole-net fine-tune or route 2 |
+| DYNP-carrier-only-amp | as above, the level row at -0.10 or beyond on the right-amp songs | to the user: the amp choice through the carrier, the fine-tune, or route 2 |
+| DYNP-level | both at -0.10 or beyond | P2 (A13: the user told first) |
+
+### After the code review (PASS WITH AMENDMENTS, 2026-12-06; `phase_board_dyn_amend`)
+`phase_board_dyn` stays as declared; `phase_board_dyn_amend` holds the code's declaration after the review, and the
+plan step compares both.
+- **The carrier rule's re-EQ (amendment 1).** The board's carrier rule levels every carrier with a whole-signal EQ
+  toward the average guitar and the LUFS step. dyn-true-di therefore searches the true DI after that EQ, while brd-ceil
+  and the score use the raw DI; on the stored songs the rule alone adds about +2.8 dB (median) of quiet-frame fill to
+  a perfect carrier. The two drop cells now say so, and offer the raw-DI row **dyn-raw-di** (the stored true DI with
+  the LUFS step only, the same search and score, about 3.45k renders) before route 1 is called dropped. It runs only
+  once `phase_board_dyn_raw_di` holds the user's yes, is never run by the chain, and is printed beside DYNP, never
+  deciding it. rows.json also holds, at zero renders, the true-DI carrier against the raw DI, brd-rebuild's stored
+  carrier against raw C′, and the oracle gain's range and largest frame-to-frame step.
+- **Render path (amendment 2).** Every start, search and score record carries its render path; repro, search and score
+  refuse a path other than the plan's; the outcome refuses mixed paths over everything it reads (the X carry mapped).
+- **PIDs (amendment 3).** The chain records its own PID, its caffeinate's and every python step's; a failing shard
+  stops the chain, and STOPPED.json names the still-running sibling shards, which are not killed.
+- **No silent song loss (amendment 4).** A scored song with no finite J0 stops P1.
+- **Beside (the review's note).** ln against brd-model's X-rendered half-B J0, where phase_board_x_parity holds it (the
+  board root's 8 crunch songs), so that part of the ratio has no path mix.
+
+### P1's outcome (2026-12-06, `phase_board_dyn_premise_outcome`): DYNP-carrier-only, by the score
+Two oracle rows on 13 songs (6,870 renders, about 61 min), each ln(J0 of the row / J0 of brd-model) on half B through
+the true DI:
+- dyn-true-di: -0.137 [-0.326, +0.051], not decided.
+- dyn-true-level: +0.019 [-0.237, +0.274].
+- So no level stage is built.
+
+The audit's corrections are part of the seal:
+- C1: the true-DI row's gain sits on the wrong-amp songs. Against brd-rebuild it is -0.180, decided; on the right-amp
+  songs it is +0.015.
+- C2: the level was "not shown to" help.
+- C3: the carrier rule puts every carrier on one average-guitar spectrum, 0.4 to 6.4 dB rms an octave from the raw true
+  DI.
+- C4: through the raw DI, the stem target ranks presets as the truth does.
+
+These are drift-signal diagnostics, never results.
+
+### The rule-flip check (`phase_board_dyn_ruleflip`, declared before any render)
+The orchestrator's technical call after the audit. A diagnostic: no entry, no board change.
+- **What is rendered:** on the 13 P1 songs, brd-model's, brd-rebuild's and dyn-true-di's sealed presets, each through
+  two carriers: the carrier rule's measure(DI) (P1's true-DI carrier) and the LUFS-only true DI (dyn-raw-di's carrier).
+- **The measure:** J0 against the stem on half A; the truth beside. 12 renders a song, 156 in all.
+- **What decides:** dyn-true-di's preset on the right-amp songs of the main backing session (four songs).
+  - A song flips when the measured carrier prefers dyn-true-di's preset over brd-model's (d below 0) while the raw DI
+    prefers brd-model's (d above 0).
+  - DYNR-flip needs the mean d through the measured carrier below 0, the mean d through the raw DI above 0, and at least
+    3 of the 4 songs flipping.
+  - DYNR-flip offers the user dyn-raw-di (about 3.45k renders, on a yes only); DYNR-none brings route 2 back.
+- **Beside, never deciding:** brd-rebuild's preset is read the same way. The audit's amp-ranking renders are not in this
+  batch.
+
+### After DYNR-flip: the raw-DI row and the deployable row (2026-12-06)
+- **The rule-flip result** (`phase_board_dyn_ruleflip_outcome`): DYNR-flip on 4 of 4 deciding songs.
+- **dyn-raw-di** (`phase_board_dyn_raw_di`) runs as declared. This is the orchestrator's decision under the user's
+  approval of renders for this crunch route; it is not the user's yes by name.
+- **dyn-cprime-lufs** (`phase_board_dyn_cprime_lufs`, declared before any of its renders) is the deployable variant:
+  no truth in the carrier.
+  - **The carrier:** October C′'s stored rebuilt DI, levelled by the LUFS step only (no re-EQ). The carrier rule's
+    other checks stay: finite, length, activity and placement.
+  - **The path:** the levelling is a declared, tested parameter of one carrier check (`levellings`; "rule" equals the
+    board's carrier check). P1's search and score are unchanged, on the same 13 songs, under the row's own plan sealed
+    before its first render (`_plan`).
+  - **What decides:** `DYNC_TABLE`. DYNC-candidate needs the mean against brd-model on half B at -0.10 or beyond: a
+    mean-only gate, with the decided interval and the amp split reported beside. It makes the row the candidate crunch
+    entry for a page. Otherwise DYNC-none.
+
+### dyn-cprime-lufs on its own song set (`phase_board_dyn_cprime_lufs_amend`, declared before its renders)
+- **Where this stands.** The 12-song cell is sealed: DYNC-candidate, -0.157 [-0.282, -0.031], by the score. The audit's
+  C1 to C5 are its note:
+  - C1: the song set must be decided by the row's own carrier checks;
+  - C2: 4292aa counts as brd-model's fallback;
+  - C3: the average-guitar EQ is wrong for crunch DIs;
+  - C4: clean keeps the carrier rule, so there is no clean row;
+  - C5: the fresh-song expectation is about -0.12 to -0.145.
+- **The amendment.** Over P1's 14 stored crunch songs, each song's own C′-LUFS check decides:
+  - 3655ef rejoins and is searched under an added plan (`_amend_plan`);
+  - 4292aa counts as brd-model's fallback (ln 0).
+- **The cell.** DYNC on the 14-song mean, with the 13- and 12-song figures and the splits beside.
+  - Holds: page brdd-1 on fresh crunch songs from more than one backing session.
+  - Flips: crunch stays brd-model; to the user.
+
+### The crunch page brdd-1 (`phase_board_dyn_page`, declared 2026-12-06; code only)
+The 14-song cell held (DYNC-candidate, -0.119 [-0.235, -0.002], by the score), so the coded next step is the page.
+Code: `learn/board_dyn_page.py` and `learn/board_dyn_page_run.py`.
+
+**The entry, brd-dyn.** brd-rebuild's run unchanged (X-LANCE stem, October C′ by brd-rebuild's fold rules, the aligned
+J0 search from brd-model's preset, 200/16/48), with one declared parameter: the carrier is levelled by the LUFS step only
+(recipe `cprime-xlance-lufs`, crunch only). The carrier rule's other checks stay, and clean keeps the carrier rule. A song
+whose carrier fails keeps brd-model's preset and is counted.
+
+**The songs.** 24 crunch songs, 4 backing sessions of 6, at least 3: fresh pages, not all fresh DIs (10 fresh DI files and 14 reused with a new truth and a new backing, about 12 of them on the 14-song cell's DI files):
+- every fresh crunch DI file first (10 by the zero-render count);
+- then the crunch DI files of P1's stored songs, each with a new true preset and a session other than its former one.
+
+No DI file appears twice, no (DI, label) pair of an earlier page is reused, no label appears twice, and the amps are
+2/2/2 a session.
+
+**The labels.** The plan's rule: a mild crunch label of another DI file and player. brdr-4's extra truth-label
+exclusions are not applied: with them only 13 songs could hold a distinct true preset. This is recorded as the
+orchestrator's delegated call.
+
+**The sessions:**
+- the stored crunch session's unused sections;
+- the stored clean session in no K3 fold;
+- new sessions outside the stem-pairs bank (A7, O4), each heard on a scope card.
+
+**The read.** Two letters, blind, against brd-model, which `page` checks is the crunch slot's best (A7). The songs play
+once, plus 2 repeats, with the letters balanced within session. BRDD1_TABLE decides, keyed by brdd-1, and the hold rule is
+unchanged. Beside, never deciding:
+- by session at 95%, and clustered by session;
+- the fresh-DI songs;
+- the reused DIs that were P1 or P3 songs (A8);
+- by amp;
+- the score with its halves;
+- the fallbacks;
+- the move tally.
+
+**After the code review (`phase_board_dyn_page_amend`).** The draw runs without the go. The hold's refusal looks
+up the read's table by read id. brdr-4's fold-2 guard runs at the draw, and a flagged song is refused. Two rows sit
+beside, never deciding: the selection set (songs on the 14-song cell's DI files) and the songs whose true preset an
+earlier page used. The deciding row stays the all row.
+
+**The trim (`phase_board_dyn_page_trim`, the orchestrator's option A).** A new session whose tracks differ only in
+length is read to its shortest kept track's length (an opt-in of this page; brdr-4 is unchanged). The windows lie
+inside the trimmed span. There is no envelope alignment check: the scope card is the check (Drop: broken), as with
+the stored sessions, whose tracks also differ in length. An onset-envelope check was measured: it could not
+separate a 10-ms shifted track from the stored sessions' own spread of 11 to 91 ms. No one-shot track is left out.
+
+**The scope answers and the draw.** Of the two sessions on the scope page one was kept and one dropped (a guitar is
+heard), so the page has 3 sessions and 18 songs. One session holds 6 fresh DI files, one 4 fresh and 2 reused, and
+the kept one 6 reused: the fresh-DI row and the session rows are confounded, beside only. (The twin names no drawn
+session; the private draw does.)
+
+**No rebuild (`phase_board_dyn_page_preview_amend`, the orchestrator's option A).** On one song of the kept session the
+X-LANCE stem is almost silent (−66.8 LUFS against the mix's −13.3; a repeat separation gives the same stem), though the
+guitar sits level with the backing. C′'s rebuild of it is not finite. Such a song (non-finite, the stem's length, the
+stem under −50 dB rms) now counts as the entry's declared fallback: brd-dyn keeps brd-model's preset, the card plays on
+one letter, out of the deciding read (17 deciding). The page opts in (`NO_REBUILD_FALLBACK`); every earlier page still
+stops on a non-finite rebuild. The product falls back the same way when separation fails.
+
+**The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
+orchestrator's go after the code review.
+
+**The cost.** About 6,650 renders and about 75 min of machine time at measured rates, plus one sitting of 26 cards.
+
+### Later phases, declared now (built only after DYNP-level: O1)
+- **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
+  their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.
+- **P3, `DYNS_TABLE`** (the stored songs, by the score): crunch DYNS-crunch-page (passes: decided better, the mean at
+  -0.10 or beyond), DYNS-crunch-lean (the user's yes), DYNS-crunch-round (A10's data-round trigger: the top lift bin's
+  residual quiet error decided worse than the rest), DYNS-crunch-none; clean DYNS-clean-page, DYNS-clean-lean,
+  DYNS-clean-worse (reported as the routing cost) and DYNS-clean-none, against the clean slot's best.
+- **The pages:** brdd-1 (fresh crunch DIs first, then reused DIs with new truths and backings, up to 24 songs, at
+  least three sessions) and brdd-2 (the clean slot's best as the second, A7). `BRDD1_TABLE` and `BRDD2_TABLE` are keyed by
+  read id; a cell's best is the read's first or second entry (`board.row_best`, used by `current_bests`).
+
+Home ground: built songs only; truths reachable in the plugin; C′'s weights predate the trusted-data rule; training
+guitars come from the same dataset as most songs, never the same player for a song; P1 and P3 used the 14 stored crunch
+songs, the page uses others; reused DIs are counted.

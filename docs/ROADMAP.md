@@ -1,7 +1,78 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-05.
+lives in the linked documents. Last updated 2026-12-06.
+
+## The goal and the board (reset 2026-11-29)
+
+- **The goal (the user, 2026-11-29):** song to preset. The song file in (no DI), one preset out with every setting
+  (amp, pedals, EQ, cab, effects): the one that best fits the song's guitar. Any chooser will do: a neural network,
+  another model or a deterministic song analysis. Starting presets are only an initial vector, never a goal.
+- **The one measure is the board** ([plan](board-plan.md); ledger `board` `phase_board`): about 20 clean/crunch songs
+  with the guitar exposed. Self-built songs have a known true preset, so they get the ear and the score; real songs
+  get the ear. An **entry** is a method that outputs one preset per board song. It is read blind by ear against the
+  song, paired per song, ties allowed, against the current best; effect sizes reported, no made-up bars. Component
+  reads (floors, losses, oracle rows, gap splits) are diagnostics only.
+- **Entries:**
+  - **brd-now**, the product's output at 0.7.129: the first current best and the first entries' opponent.
+  - **brd-ceil**, the true-DI search preset, on self-built songs only: a ceiling, never a product candidate.
+  - Next: brd-model (the settings model as it is, T3), brd-search (song-direct search over every setting, T4),
+    brd-fx (effects from the song, on the best entry, T5).
+  - **T3, brd-model, declared 2026-11-30** ([plan section](board-plan.md#t3-brd-model-on-the-board-declared-2026-11-30);
+    ledger `phase_board_model`, `BRDM_TABLE`): read once against brd-now on board version 2 (built and real songs).
+    model-1 (audited): **BRDM-above** on 12 built songs (8 / 3 / 1); the 5 real cards all can't-judge.
+  - **T4, brd-search** ([plan](board-plan.md#t4-brd-search-on-the-board-declared-2026-12-01)): stock-guitar search;
+    not launched (the transfer effect adverse by the score).
+  - **T4b, brd-rebuild** ([plan](board-plan.md#t4b-brd-rebuild-on-the-board-declared-2026-12-01)): brd-ceil's search
+    through a dry guitar rebuilt from the song's X-LANCE stem by C′. **BRDR-unknown** on brdr-1 (7 / 1 / 3) and
+    brdr-2 (11 / 2 / 5). The clean songs lean its way.
+  - **T4d, brd-rebuild-2** ([plan](board-plan.md#t4d-brd-rebuild-2-on-the-board-declared-2026-12-02)): the rebuild net
+    retrained on X-LANCE stems; **BRDT-unknown** on brdt-1 (14 / 1 / 14).
+  - **T4b, brdr-3** ([plan](board-plan.md#t4b-brdr-3-a-confirmation-page-on-fresh-clean-songs-declared-2026-12-03)):
+    the user's confirmation page on 12 fresh clean songs (confounds: sessions 7 / 5, folds 7 / 5, true presets mostly heard before): **BRDR-above** (7 / 0 / 2 on 9 deciding songs, by one answer), audited; brd-rebuild is the current best for clean built songs only; the win sits on one backing session; next the real-song step.
+  - **Real-song step, cardcheck-1** ([plan](board-plan.md#real-song-step-cardcheck-1-the-card-check-declared-2026-12-05)):
+    the card check before any real read of brd-rebuild (a C′ card plays what the search optimised): real cards
+    Keep/Drop, and a known-truth check on 20 built songs (agreement, a_m, a_r, lean; `BRDK_TABLE`). Declared
+    2026-12-05. **BRDK-flips by the score** (a_m 0 / 10, lean 0.95); the user agreed the C′ real card is unfair, so
+    no real read through it counts; next brdr-4 and the crunch split search. brd-rebuild's real-song presets go
+    to the user for an A/B in the plugin (not a board read).
+- **Where it stands (2026-12-06):** day one heard brd-ceil above brd-now. Current best per class: clean
+  **brd-rebuild** (brdr-3; brda-1 on 19 real-amp clean songs BRDA-above 16 / 3 / 0, audited); crunch **brd-model**
+  (brd-dyn a candidate by the score, page brdd-1 running). Next: the clean route into `generate`, after a parity check.
+- **Parked** (each needs a board-driven reason to reopen):
+  - Route 3, the LOUDAR prior fine-tune: **PT-flat** (no kept checkpoint read better than the released prior; the
+    fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).
+  - The DI rebuild, and gap and oracle studies.
+  - Work centred on starting presets, and the user choosing among candidates (rejected by the user).
+- **The board renders on Morgan Amps Suite X** (2026-12-05; the user retires the original plugin): X rendered
+  silence until its engine got one turn of the host's main run loop, which learn's render server now gives it
+  ([measuring](measuring-against-the-plugin.md#the-x-editions-need-the-main-run-loop-to-turn-once)). Learn renders
+  X by default (`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads
+  presets from X's folder. Every sealed entry's presets re-rendered on X against their sealed scores
+  (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
+  recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
+  board preset uses them.
+- **Next tracks, declared 2026-12-05** ([plan section](board-plan.md#next-tracks-2026-12-05)): brdr-4 (brd-rebuild,
+  clean, other backings, fold 2), **brd-split** (a new crunch entry: brd-rebuild's search on brd-model's linear block;
+  read brdp-1), **brda-1** (real-amp songs with a true DI: each preset through the true DI in the real backing,
+  against the real amp track; the first real read with no circle), and brdq-1 (a DI-free measure, only on the user's
+  yes). The current best is now per class: brd-rebuild for clean built songs, brd-model for crunch and real songs.
+  First the census of usable real-amp songs (zero renders), then T-B's code, then T-A. No render until the Morgan
+  Amps Suite X path is checked or the user names the path. The census is sealed (18 clean / 3 crunch at the default
+  tiers); brda-1's code (C2: intake, the Songs, the scope page, the entries, the cards and the read) is written and
+  tested, nothing run (`phase_board_realamp_c2`).
+- **2026-12-06:** brd-split is not run (a crunch-route review found, by the score, neither half of it carries a gain
+  on crunch; the user does not want heuristic composites). brdr-4's code is written and tested (the backing builder,
+  the sessions and their scope page, the draw, the page); it waits for the orchestrator's go once brda-1's clean count
+  is in hand. Nothing run.
+- **brd-dyn, declared 2026-12-06** ([plan section](board-plan.md#brd-dyn-crunch-dynamics-the-premise-check-first-declared-2026-12-06)):
+  the user's route 1 for crunch: a level stage learned on a frozen C′ so the rebuilt DI's crunch dynamics come out
+  right, reads brdd-1 (crunch) and brdd-2 (clean). First the premise check P1 (two oracle rows on the 14 stored
+  crunch songs, `DYNP_TABLE`), which can drop the route before any training; its code is written and tested, nothing
+  run (`phase_board_dyn`; the code review's amendments in `phase_board_dyn_amend`, with the offered raw-DI row).
+  By the score the deployable carrier (C′ levelled by the LUFS step only, crunch) held on 14 stored songs; the page
+  brdd-1 on fresh crunch songs is coded (`phase_board_dyn_page`), nothing rendered; it waits for the go after review.
+- Everything below is the record of how the work stood before the board.
 
 ## Where the product is
 
@@ -467,6 +538,8 @@ heavy metal, so testing and perfecting stay clean/crunch-focused.
          - **The spectral-envelope steps, run (2026-11-28; 478 renders, no training; audited 2026-11-28 (independent, Opus), CONFIRMED WITH CAVEATS; [results](scratch-envelope-results.md), ledger `phase_scratch_envelope_outcome`):** the code is **XE-split**, by the score. Correcting the bank guitar's tone toward the real audio once per note group closes about 29% of the gap, and once every 43 ms about 43%; one correction per part closes nothing, as expected. The rest is finer than third-octave bands at 43 ms; that does not show it is the notes. Swapping in the real audio's spectrum closes about 88%, but at that resolution the spectrum also carries the notes, so this is not a timbre figure. Every figure is an oracle from the true DI at one preset, nothing heard. Next, the user picks the route. It changes nothing in the product.
          - **The LOUDAR prior timing probe declared (2026-11-28, on the user's route call "Spectral steps first" plus this probe in parallel, after an independent review with six binding amendments; [plan](prior-probe-plan.md), ledger `preset-ladder` `phase_scratch_prior_probe`):** route 3 would fine-tune LOUDAR's DI prior on our trusted DIs, and nobody has measured what that costs on this Mac. The probe runs LOUDAR's own training step, unedited, for 200 steps on the Mac's GPU at the real segment length, after checking that the GPU's gradients match the CPU's on that path; known GPU faults have broken training here before. It reports steps per second (and so hours per 1,000 steps and for the released model's 175,000), memory, and one code saying whether the GPU can be trusted, needs a declared workaround, is unstable, or cannot be used. It also totals the trusted DI hours per source, with GOAT (the prior's own training data) apart. Zero renders, and no model is kept. It decides no route: the fine-tune needs its own declaration and go. It changes nothing in the product. It ran 2026-11-28 (below).
          - **The LOUDAR prior timing probe, run (2026-11-28; zero renders, no model kept; checked by the orchestrator under the lean-review rule; [results](prior-probe-results.md), ledger `phase_scratch_prior_probe_outcome`):** the code is **PP-mps**: the Mac's GPU can be trusted on LOUDAR's training path as it stands, with no workaround, and all its steps stayed finite. In one idle run a training step at the real segment length takes 1.31 s, so 1,000 steps take about 22 minutes and the released model's 175,000 steps would take about 64 hours. Most of each step is the encoder; if the fine-tune stored its encoded segments once, the rest would run several times faster (an estimate, not measured). The CPU is about 3.5 times slower than the GPU. Memory is no constraint (about 4 GB on the GPU). There are under 1 hour of screened, trusted DI sections in our library, about 2.7 hours of unscreened DIs elsewhere, and about 4.3 hours of GOAT, the prior's own training data. One limit: the gradient-clip step was compared closely only where it did not cut in, though it agreed wherever it did. It prices route 3's fine-tune; the user picks the route. It changes nothing in the product.
+         - **Route 3's fine-tune declared, the training side (2026-11-28, on the user's pick "DI restoration (Recommended)" and decisions D1, D2/D3 and D6, after an independent review, a revision and a re-review; [plan](prior-tune-plan.md), ledger `preset-ladder` `phase_scratch_tune`, on the route branch `route3-loudar`):** route 3 rebuilds a dry guitar from the song's stem with LOUDAR, a published model that has only seen GOAT's guitars. This step teaches LOUDAR's guitar model our trusted dry guitars: the library (without the metal bands and without any band kept for the fresh test), two more sessions after a screen, and GOAT so it does not forget. EGDB, a public set of dry guitars, came out after its noise screens left almost nothing clean. Training stops when it no longer improves on held-out dev guitars. The best version is then compared with the published model on the 23 dev parts, by the score, at a fixed preset. If no version beats the published one, the fresh test parts stay unopened and the levers come back. If one does, it runs one short search row on the dev parts, built exactly like the stored row it is compared with, before it is frozen for the fresh test. It changes nothing in the product. Not run.
+         - **Route 3's test declared, the evaluation side (2026-11-28, on the user's pick "DI restoration (Recommended)", after an independent review with seven binding amendments, a revision and five binding fixes; [plan](scratch-fresh-plan.md), ledger `preset-ladder` `phase_scratch_fresh`):** route 3 fine-tunes LOUDAR's DI prior on our trusted DIs, and this side decides whether it pays. It builds a sealed set of fresh test songs that no model has trained on: the clean/crunch pool's released sessions heard clean, then small library bands moved out of training, about 31 DI files. On each, the search starts from the starting preset and is driven by a dry guitar rebuilt from the song's separated stem, once by the fine-tuned LOUDAR and once by the released one, beside the true DI as the control. The score decides by DI file and by band together, and a short blind listening page (16 cards) confirms or not. By the stored spreads it can show a true gain of about 0.20 at band level, a stand-in figure. About 42,000 renders, run only after the fine-tune passes its own gate. It changes nothing in the product. Not run.
          - **A better note transcriber declared, research track 1 (2026-11-23, on the user's go, after three review rounds of the plan; [plan](note-transcriber-plan.md), ledger `note-transcriber` `phase_tx`, `phase_tx_go`):** on the made-up lists Basic Pitch finds every note but adds about 40% extra ones. This track asks whether a second, unlike transcriber (MuScriptor medium, open weights under a non-commercial licence) can drop the extras without losing real notes. Four note lists are compared at zero renders: Basic Pitch alone, MuScriptor alone, a vote (a note is kept only when both find it) and a veto that drops only the harmonic-ghost shape. The ten lists come first and can stop the track. The real DIs (Guitar-TECHS P1 and P2, GOAT's 27 development windows) are read only on the user's go, once Basic Pitch's precision on real DIs is known. A guard in code keeps MuScriptor off everything else, songs and stems included. MuScriptor can never ship (its terms bind its output), so a win is a development yardstick; a bridge then reads the winner against "Measure first"'s stored distances. It changes nothing in the product. Not run.
          - **The note transcriber installed and gated (2026-11-23; zero renders; [plan](note-transcriber-plan.md) section 13, ledger `note-transcriber` `phase_tx_install`):** MuScriptor medium installed from its hashed lock and ran repeatably on both MPS and the CPU, at 1.97 s per gate input of up to 12.25 s on MPS (10.51 s on the CPU), so the real-DI stage would take minutes and the medium model stays. As declared, the ten made-up lists were transcribed and hashed. None has been scored: the screen waits for the large model's amendment, so both sizes are judged together. It changes nothing in the product.
          - **The note transcriber's large model added to the screen (2026-11-23, on the user's ask; [plan](note-transcriber-plan.md) section 14, ledger `note-transcriber` `phase_tx_size_amend`):** MuScriptor's large model, which its makers call their most accurate, gets its own gate and is transcribed on the same ten made-up lists as the medium model. The size is picked by which one gets the lists' notes more right; speed is reported beside it, and a pick too slow for the two-hour budget goes to the user instead of falling back to a smaller model. Nothing has been scored yet: both sizes are scored together, once. It changes nothing in the product. Not run.
