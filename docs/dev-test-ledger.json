@@ -23920,6 +23920,41 @@
       }
      }
     }
+   },
+   "phase_board_dyn_ruleflip_outcome": {
+    "sealed": "2026-12-06, the orchestrator's call after the run (raw hand-back dyn-ruleflip-handback.md)",
+    "code": "DYNR-flip",
+    "sha256": "913f9b9c88ef8ad1b203db7cd58eb5374d64ba6077801816832bfbb665846670",
+    "renders": 156,
+    "runtime": "2 min 10 s, 3 shards, X",
+    "deciding_songs": 4,
+    "deciding": {
+     "mean_measured": -0.4694,
+     "mean_raw": 0.1862,
+     "flipped": 4
+    },
+    "beside": {
+     "brd-rebuild_deciding": {
+      "mean_measured": -0.376,
+      "mean_raw": 0.197,
+      "flipped": 4
+     },
+     "dyn-true-di_other_9": {
+      "mean_measured": -0.373,
+      "mean_raw": -0.426,
+      "flipped": 0
+     }
+    },
+    "note": "a diagnostic by the score on the 13 stored P1 songs through oracle carriers; a drift signal, never a result; no entry, no board change"
+   },
+   "phase_board_dyn_raw_di": {
+    "sealed": "2026-12-06",
+    "decision": "the orchestrator's decision under the user's approval of 2026-12-06 of renders for this crunch route (the user asked the work to keep moving); it is NOT the user's yes for this row by name",
+    "after": "phase_board_dyn_ruleflip_outcome DYNR-flip (4 of 4 deciding songs)",
+    "row": "dyn-raw-di",
+    "renders": "about 3.45k",
+    "plan_sha256": "0b1ed3d40c898a55267493a94cb1e524274f2c3c136e17f885c6fffcdc79a8d2",
+    "rule": "board_dyn.RAW_DI_RULE as declared in phase_board_dyn_amend: the same search and score as P1's rows; beside DYNP, never deciding it; an oracle row (the true DI), a drift signal, never a result"
    }
   }
  ],
