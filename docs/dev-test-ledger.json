@@ -24093,6 +24093,64 @@
      "4292aaf3e98d"
     ],
     "note": "3655ef's C′-LUFS carrier passes this row's own checks (placement -2.0 ms); 4292aa counts as brd-model's fallback (ln 0)"
+   },
+   "phase_board_dyn_cprime_lufs_amend_outcome": {
+    "sealed": "2026-12-06, the orchestrator's call: read and sealed on the run (the amendment's rule written before it)",
+    "code": "DYNC-candidate",
+    "sha256": "0912db19867590b18d45075ecb8d5a51f49e52ab218cd36192496c8635e66e7c",
+    "decided_better": true,
+    "all14": {
+     "mean": -0.1186,
+     "lo90": -0.2354,
+     "hi90": -0.0018,
+     "songs": 14
+    },
+    "without_added_13": {
+     "mean": -0.1447,
+     "lo90": -0.2613,
+     "hi90": -0.0282,
+     "songs": 13
+    },
+    "row_first_plan_12": {
+     "mean": -0.1568,
+     "lo90": -0.2823,
+     "hi90": -0.0313,
+     "songs": 12
+    },
+    "right_amp": {
+     "mean": -0.1683,
+     "lo90": -0.4362,
+     "hi90": 0.0997,
+     "songs": 5
+    },
+    "wrong_amp": {
+     "mean": -0.091,
+     "lo90": -0.2392,
+     "hi90": 0.0572,
+     "songs": 9
+    },
+    "main_session_13": {
+     "mean": -0.0914,
+     "lo90": -0.2071,
+     "hi90": 0.0243,
+     "songs": 13
+    },
+    "rebuild_stored_14": {
+     "mean": 0.0643,
+     "lo90": -0.1202,
+     "hi90": 0.2488,
+     "songs": 14
+    },
+    "added": {
+     "3655ef445521": 0.2216
+    },
+    "fallbacks": [
+     "4292aaf3e98d"
+    ],
+    "renders": 257,
+    "runtime": "4 min 3 s",
+    "then": "the cell holds on 14 songs: page brdd-1 on fresh crunch songs from more than one backing session (the entry: October C′ levelled by the LUFS step only for crunch songs, the carrier rule unchanged for clean, C4), declared and sealed before any of its renders; the fresh-song expectation is about -0.12 to -0.145 by the score (C5)",
+    "note": "by the score on the 14 stored crunch songs (scored again: a drift signal); the main backing session's 13 songs alone sit at -0.091, above the bar, beside and never deciding; the page decides by ear"
    }
   }
  ],
