@@ -24666,6 +24666,32 @@
      "deciding_songs_expected": 13
     },
     "note": "the four placement fallbacks are the entry's declared fallback rule (the carrier fails its checks: brd-model's preset, one letter, out of the read); no count stop on this page (stop only on real faults; counts are reported); deciding 13, not the 17 the preview amendment wrote before the gate ran"
+   },
+   "phase_board_dyn_page_plan": {
+    "sealed": "2026-12-06, before any brdd-1 search render; zero renders since the model path (preview, preview-gate, folds, rebuild-di, carriers, plan)",
+    "sha256": "8dc05f22400ecb75f2e5b535e468c19c7616e656c582240605900a6deac53ad9",
+    "commit": "8097f13681458164844c93155517c17ffcb725be",
+    "folds_sha256": "cf5c773aa0b8038e7232d631dcd69b349aec6dfe2e15dd9a86e8a0422745ef1b",
+    "rebuild_sha256": "584013bb0c8c72f7b6688f534f35dd5bd2dba0c5830adbc60e09ff765eb7b5c5",
+    "carriers_sha256": "e9208eecd0f6d67517462858b60a49651a4a27def8457ae47871af3c2f289746",
+    "folds": {
+     "fold_0": 0,
+     "fold_2": 18,
+     "flagged": 0,
+     "songs": 18
+    },
+    "fallbacks": [
+     "0445c76d197b",
+     "8a64ed9e8177",
+     "8fbd62e887e3",
+     "b4e3699d0013",
+     "b8b74bdbd731"
+    ],
+    "first": [
+     "0640d7622402",
+     "210bf663dd50"
+    ],
+    "note": "the sealed preview reproduced exactly (rebuild max difference 0; the carriers matched); 13 songs to search"
    }
   }
  ],
