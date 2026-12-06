@@ -541,7 +541,8 @@ def write_scope(pdir, clips, seed):
         levels[it["id"]] = {"levels": info, "lufs": lufs}
         audio[f"{it['id']}-ref"] = lev["ref"]
     got = P.write_pages(pathlib.Path(pdir), scope_intro(len(items)), P.scope_cards_html(items, SCOPE_ANSWERS), items,
-                        audio, P.scope_js(), "Keep Or Drop: Backings", set(P.LEAK_WORDS) | set(clips), ladder=False)
+                        audio, P.scope_js(), "Keep Or Drop: Backings",
+                        {w for w in set(P.LEAK_WORDS) | set(clips) if len(w) > 2}, ladder=False)   # leak_words' rule
     return {"build": got["build"], "seed": seed, "items": items, "levels": levels,
             "answers": [v for v, _ in SCOPE_ANSWERS], "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 

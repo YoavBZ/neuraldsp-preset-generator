@@ -164,6 +164,8 @@ def test_the_scope_cards(tmp_path, monkeypatch):
     assert len(v["keep"]) == 1 and len(v["drop"]) == 1
     with pytest.raises(SystemExit, match="no answer"):
         BK.scope_verdicts(key, {"k1": {"conf": "keep"}})
+    short = BK.write_scope(tmp_path / "page2", {"n3": _signal(np, 48000, 10), "n4": _signal(np, 48000, 10)}, 7)
+    assert [it["tag"] for it in short["items"]] and short["build"]    # 2-letter ids are not leak words (leak_words' rule)
 
 
 def test_a_lend_with_rendered_other_guitars_is_not_checkable():
