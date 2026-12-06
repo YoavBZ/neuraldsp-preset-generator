@@ -1226,6 +1226,12 @@ def _renderer(name: str, pack_id: str = "morgan", process_policy: str = "reuse")
         return SyntheticRenderer()
     if name == "swift":
         from match.renderer_au import AudioUnitError, AudioUnitRenderer
+        from packs.loader import load_pack
+
+        retired = load_pack(pack_id).retired
+        if retired:
+            die(f"{load_pack(pack_id).display_name} is retired: nothing renders it any more, "
+                f"so it cannot be matched against the plugin.\n  {retired['note']}")
 
         # A reused Morgan process carries the previous render for 2-3 s at the amp's
         # hiss level (its reset does not clear everything), which moved the judge on
@@ -1269,12 +1275,13 @@ def _require_signal_paths(pack_id: str) -> None:
     try:
         signal_paths(pack)
     except CalibrationError as e:
-        if pack.calibration or pack.amp_modules:
+        # A declaration that is there and wrong says so; a pack with none is unmeasured,
+        # whatever else its calibration holds (Tone King X's warm-up, say).
+        if (pack.calibration or {}).get("signal_paths") is not None or pack.amp_modules:
             die(str(e))
-        die(f"{pack.display_name} presets cannot be matched: this pack has no measured "
-            f"signal paths.\n"
-            f"  For an X edition, give --template a preset from the original plugin, "
-            f"without --pack.")
+        die(f"{pack.display_name} is not measured yet: match needs its signal paths, "
+            f"which nobody has measured on this plugin.\n"
+            f"  generate and edit work on it; match does not, for now.")
 
 
 def _pack_of(template: pathlib.Path) -> str:
@@ -1328,10 +1335,17 @@ def _seed_from_template(path: pathlib.Path, space, pack_id: str):
             f"  Pass --pack {from_pack or detected.pack_id}, or give a template "
             f"from {pack_id!r}."
         )
+    from packs import layout
+
+    # In the pack's control names whichever edition's layout the file is in: an X
+    # template's one `cabStereo` reads as both per-side switches (packs/layout.py),
+    # so the seed scored is the state apply_spec writes back.
+    stored = dict(layout.canonical_items(pack, [
+        (layout.path_of(*key), parameter.value) for key, parameter in preset.by_path.items()]))
     values = {}
     for dimension in space.dimensions:
-        parameter = preset.by_path.get((dimension.module, dimension.key))
-        if parameter is None:
+        value = stored.get(layout.path_of(dimension.module, dimension.key))
+        if value is None:
             continue
         # ParamSpec.path omits the leading slash for top-level controls, while
         # Pack.parameters uses `/key` as its canonical key. Morgan hid this bug:
@@ -1345,7 +1359,7 @@ def _seed_from_template(path: pathlib.Path, space, pack_id: str):
             continue
         try:
             values[(dimension.module, dimension.key)] = from_binary(
-                spec.kind, parameter.value, spec.unit)
+                spec.kind, value, spec.unit)
         except (ValueError, TypeError):
             # A value the translation layer will not read is a value this run must
             # not invent one for. Left out, so `active()` treats it as unstated.

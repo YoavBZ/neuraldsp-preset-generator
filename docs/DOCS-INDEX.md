@@ -125,6 +125,11 @@ was declared, what was measured, and the research behind it.
   gone).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
+- [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,
+  reads, writes and installs for Morgan Amps Suite X, Tone King moves to its X pack, the original Tone King's pack is
+  retired. Phase 2 ran and was audited (`phase_masx_product_checks_outcome`): Morgan X at parity and bit-identical to
+  learn's renderer, its EQ basis shipped; the listening page pre-rolls 1.5 s on X; Tone King X's baselines unconfirmed. Last section: the ML session's X
+  recipe check on main (`check_recipe` on X against `phase_board_x_recipe`).
 
 **Measuring closeness: the judge** (current)
 - [measuring-closeness.md](measuring-closeness.md): what the judge is, and why it

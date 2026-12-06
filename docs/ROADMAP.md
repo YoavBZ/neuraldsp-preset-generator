@@ -120,7 +120,16 @@ lives in the linked documents. Last updated 2026-12-05.
   searches; its known defects are fixed or parked, and its search objective is untested
   by ear (product steps; history in [roadmap-history.md](roadmap-history.md#product-steps-16-as-they-stood-on-2026-10-14), step 5).
 - **`edit`** changes a preset from a plain-English ask.
-- **`generate`'s model path (2026-11-13, behind a flag; Morgan original only):** on request, the adopted model sets the
+- **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
+  Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
+  retired record, and match runs on Morgan only until Tone King X is measured. Phase 2 (140 renders, audited): Morgan X
+  matches the original from 0.25 s on (−44 to −51 dB) and learn's renderer bit for bit, and its measured EQ basis
+  ships; the listening page pre-rolls 1.5 s on both X packs; Tone King X's starting presets are unconfirmed on X
+  ([plan and results](masx-only-plan.md)). Phase 3: the three presets load in X (legacy cab stereo kept on); X refuses some preset names, so the writers now keep to its rule. Next: Stop 2; the model path's
+  row. The ML session's X recipe check is on main (2026-12-05): `check_recipe` accepts a renderer on learn's `x`
+  edition against X's sealed recipe, and X is learn's default edition, so the model path's renders pass it.
+- **`generate`'s model path (2026-11-13, behind a flag; Morgan only, on X since 0.7.131; its renders pass the X recipe
+  check on learn's `x` edition):** on request, the adopted model sets the
   input gain, amp, mics, EQ, pedals, gate and output from the song file, with research's effects on top
   ([model-path.md](../reference/model-path.md); `scripts/model_preset.py` over `learn/product_path.py`). The ML
   session's blind real-song test decides whether it becomes the default. An optional delay reader (`--delay-reader`,

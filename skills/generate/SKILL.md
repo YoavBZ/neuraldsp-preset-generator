@@ -53,7 +53,7 @@ listening page, step 5b, are separate.)
 Offer a shortlist rather than an open question. Run `apply_spec.py --list-recipes --pack
 <id>` for what each one can actually build; the differences that decide it are:
 
-| | Morgan Amps Suite | Tone King Imperial MKII |
+| | Morgan Amps Suite X (`morgan`) | Tone King Imperial MKII X (`toneking_x`) |
 |---|---|---|
 | template | ships one — `${CLAUDE_PLUGIN_ROOT}/samples/Example_Clean_PR12.xml`, IR-free and portable; clean, crunch and heavy parts start from a factory baseline per amp (step 4) | none ships here; clean and crunch parts start from a factory baseline the plugin installs (step 4), or from one of the user's own presets |
 | voices | PR12 blackface Princeton (12 W, breaks up), AC20 darkened Vox, SW50R Dumble-ish high headroom | Rhythm channel clean, Lead channel with Mid-Bite, attenuator, spring reverb, tremolo |
@@ -215,7 +215,7 @@ Tone King recipes use its verified sync-note selectors. See
   rule with the second start) routed better than the old (in-sample;
   [re-check](../../docs/generate-routing-recheck-results.md)).
 - **For a clean Morgan part, start from the amp's clean baseline.** These are factory
-  presets, under `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/`:
+  presets, under `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/`:
 
   | amp | clean baseline | dry, on the open-chord riff (one listener, not blind) |
   |---|---|---|
@@ -245,7 +245,7 @@ Tone King recipes use its verified sync-note selectors. See
     (`--recipe dry/pr12`: it ships with reverb and delay on).
 - **For a crunch Morgan part (documented as clearly driven, but not heavy), start from
   the amp's crunch baseline.** These are factory presets, under
-  `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/`. Present them to the user as
+  `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/`. Present them to the user as
   "the crunch starting point"; two of the factory names say "Metal", which these parts
   aren't.
 
@@ -272,7 +272,7 @@ Tone King recipes use its verified sync-note selectors. See
 - **For a heavier, high-gain part** (out of the project's focus, but it happens), start
   from the amp's driven baseline instead. On heavy material it beats the lighter crunch
   presets. These are factory presets the plugin installs, under
-  `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite/`:
+  `/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X/`:
 
   | amp | driven baseline | evidence |
   |---|---|---|
@@ -322,7 +322,7 @@ Tone King recipes use its verified sync-note selectors. See
   nothing you hear.
 - **For a clean or crunch Tone King part, start from its factory baseline.** These are
   factory presets every owner has, under
-  `/Library/Audio/Presets/Neural DSP/Tone King Imperial MKII/`, both on the Rhythm
+  `/Library/Audio/Presets/Neural DSP/Tone King Imperial MKII X/`, both on the Rhythm
   channel:
 
   | part | Tone King baseline |
@@ -331,7 +331,7 @@ Tone King recipes use its verified sync-note selectors. See
   | crunch | `Artists/Adam Christianson/Squishy Lead.xml` |
 
   - **The evidence.** Chosen by rule on development recordings, then checked on
-    reserved ones, measured, not heard
+    reserved ones, measured on the original Tone King (on X within 0.15 dB, up to 0.5 dB at 80–125 Hz: unconfirmed), not heard
     ([toneking-baseline-results.md](../../docs/toneking-baseline-results.md)). Clean:
     about 12% closer than the plugin's Default made dry, on 12 of 13 parts from 8
     bands. Crunch: about 29% closer than a typical Rhythm-channel preset, on 7 of 7
@@ -348,8 +348,8 @@ Tone King recipes use its verified sync-note selectors. See
     documented value in the spec instead.
     Above all, don't apply an `amp/*` recipe: every one sets the channel and the amp's
     controls, which undoes what was measured (on Squishy Lead it removes the crunch).
-  - **If the file is missing,** use the same path under `Tone King Imperial MKII X/`
-    ([installing](../../reference/installing.md)); failing that, ask for one of the user's presets.
+  - **If the file is missing,** ask for one of the user's presets; one the original Tone King saved
+    is retired: have the user re-save it in X first ([installing](../../reference/installing.md)).
 - For a heavier Tone King part, there is no measured baseline: use one of the user's
   own presets, and if they have none, say so rather than stretching a clean or crunch
   one.
@@ -366,7 +366,7 @@ list before writing. See [preset-spec.md](../../reference/preset-spec.md).
 
 Pass `--strip-irs` so the result is portable — see
 [cab-and-irs.md](../../reference/cab-and-irs.md). If it warns that it stripped
-nothing (Tone King declares no IR mapping), the listed paths are still in the
+nothing (its pack declares no IR mapping), the listed paths are still in the
 preset: tell the user rather than calling the result portable.
 
 ## 5b. From a song: offer to let the user hear four
@@ -447,7 +447,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/apply_spec.py" \
 
 ## 6. Install and report
 
-Write the preset into the user's preset folder and tell them how to load it —
+Write the preset into the user's preset folder (X takes names of 4–35 letters, digits, spaces and `#%()~'-^_$!{}@&`; the writer fixes any other and says so) and tell them how to load it —
 see [installing.md](../../reference/installing.md).
 
 **When the part is not clean, or its class is a guess, install a second starting

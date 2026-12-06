@@ -9,7 +9,8 @@ transpose, selector, IR paths and the other amps' modules (Cen must hold the eff
 output gain fitted so the preset plays at S's loudness through the class's two stock DIs, as the model path's loudness
 step fits it (`loudness_step.matched_gain`; `fit`, 6 CPU renders). `check` applies the factory
 baseline, `dry/<amp>` and `start/crunch-<amp>` with apply_spec and requires the result to equal Cen's cell on every
-setting but the output gain. Dev machine only: it reads ~/ndsp-presets and the factory presets.
+setting but the output gain. Dev machine only: it reads ~/ndsp-presets and the factory presets (Morgan Amps Suite
+X's, since 0.7.131: the same presets at the same paths; read in the pack's control names through packs/layout.py).
 """
 
 from __future__ import annotations
@@ -28,11 +29,12 @@ sys.path.insert(0, str(ROOT))
 from format.parser import parse_file  # noqa: E402
 from format.structured import build as build_preset  # noqa: E402
 from format.translate import from_binary  # noqa: E402
+from packs import layout  # noqa: E402
 from packs.loader import load_pack  # noqa: E402
 
 HOME = pathlib.Path("~/ndsp-presets").expanduser()
 CENTRES = HOME / "learn/trusted-data/pipeline-fix/ladder/centres.json"
-FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite")
+FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X")
 RECIPES = ROOT / "packs/morgan/recipes.json"
 GAINS = HOME / "learn/cen-crunch-start/gains.json"
 # generate's crunch baselines (skills/generate/SKILL.md step 4; `knob_ceiling.START["crunch"]`, the ladder's S).
@@ -54,8 +56,10 @@ def sha256(path):
 
 
 def settings_of(path):
-    """A preset's {(module, key): stored} (the plugin's stored strings)."""
-    return {k: p.value for k, p in build_preset(parse_file(str(path))).by_path.items()}
+    """A preset's {(module, key): stored} (the plugin's stored strings), in the Morgan pack's control names
+    whichever edition's layout the file is in (X's `cabStereo` reads as both per-side switches)."""
+    items = [(layout.path_of(*k), p.value) for k, p in build_preset(parse_file(str(path))).by_path.items()]
+    return {layout.split(p): v for p, v in layout.canonical_items(load_pack("morgan"), items)}
 
 
 def apply(template, recipes, out):

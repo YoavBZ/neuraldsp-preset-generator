@@ -1,16 +1,18 @@
-"""Render a Morgan or Tone King listening alternative in a fresh AU process.
+"""Render a Morgan or Tone King X listening alternative in a fresh AU process.
 
 Use before building a comparison whenever the active amp may be AC20. The
 private output record binds the exact DI, settings, audio and renderer policy.
 No earlier audition or judgment is changed by a new render.
 
-Supply either a full effective settings JSON object or a plugin preset.
-Morgan's preset path reads every declared writable control, not just search
-dimensions. Tone King's preset is loaded as the exact state blob, preserving
-even absent-value and opaque records; settings JSON is supported only for Morgan.
-For a plugin that omits opening notes while starting, --preroll-s renders
-silence before the DI and crops exactly those frames from the output. The
-sidecar records both the audible DI and the longer render-input hash.
+Supply either a full effective settings JSON object or a plugin preset. A
+preset is read whole, every declared writable control and not just search
+dimensions, in the pack's own control names whichever edition's layout it is
+in (`packs/layout.py`), and rendered as knob edits on the plugin's own state.
+Morgan renders on Morgan Amps Suite X and Tone King on Tone King Imperial MKII X
+(`--pack toneking_x`); the original Tone King's pack is retired, so its files are
+refused here. For a plugin that omits opening notes while starting, --preroll-s
+renders silence before the DI and crops exactly those frames from the output.
+The sidecar records both the audible DI and the longer render-input hash.
 """
 from __future__ import annotations
 
@@ -48,9 +50,16 @@ def _silent_preroll(di, sample_rate: int, seconds: float):
     return np.concatenate((np.zeros(frames, dtype=np.asarray(di).dtype), di)), frames
 
 
+# The control that says which amp or channel a preset plays, per pack this renders.
+SELECTORS = {"morgan": "/selectedAmp", "toneking_x": "ampParameters/ampChannel"}
+PACKS = tuple(SELECTORS)
+
+
 def _selector(pack):
-    name = "selectedAmp" if pack.pack_id == "morgan" else "ampType"
-    return pack.parameters["/" + name]
+    if pack.pack_id not in SELECTORS:
+        raise ValueError(f"listening renders {', '.join(PACKS)} presets, not {pack.display_name}"
+                         + (f": {pack.retired['note']}" if pack.retired else ""))
+    return pack.parameters[SELECTORS[pack.pack_id]]
 
 
 def _amp(settings, pack):
@@ -92,29 +101,34 @@ NOT_RENDERED = {"name"}
 
 
 def _settings_from_preset(path, pack, supported, *, warnings=None):
-    """Read a complete Morgan preset before applying knob edits."""
-    if pack.pack_id != "morgan":
-        raise ValueError("only Morgan presets are converted to knob edits")
+    """Read a complete Morgan or Tone King X preset before applying knob edits.
+
+    Read in the pack's control names (`packs.layout.canonical_items`): an X-layout
+    Morgan file's one `cabStereo` reads as both per-side switches, and its tags and
+    custom-IR flags, which are no controls, are skipped."""
+    _selector(pack)                      # a pack this renders, or the reason it does not
     from format.parser import parse_file
     from format.structured import build
     from format.translate import from_binary
+    from packs import layout
     from packs.loader import detect_pack
 
     preset = build(parse_file(str(path)))
     detected = detect_pack(preset.file_header)
     if detected is None or detected.pack_id != pack.pack_id:
         raise ValueError(f"{path} is not a {pack.display_name} preset")
+    items = [(layout.path_of(p.module_path, p.key), p.value) for p in preset.parameters]
     values = {}
-    for parameter in preset.parameters:
-        spec = pack.get(parameter.module_path, parameter.key)
-        name = f"{parameter.module_path}/{parameter.key}" if parameter.module_path else parameter.key
+    for full, stored in layout.canonical_items(pack, items):
+        spec = pack.parameters.get(full)
+        name = full[1:] if full.startswith("/") else full
         if spec is None:
             raise ValueError(f"preset contains an undeclared control: {name}")
         if not spec.writable or name in NOT_RENDERED:
             continue
         if supported is not None and name not in supported:
             raise ValueError(f"preset control cannot be rendered: {name}")
-        value = from_binary(spec.kind, parameter.value, spec.unit)
+        value = from_binary(spec.kind, stored, spec.unit)
         if name in values and values[name] != value:
             raise ValueError(f"preset states conflicting values for {name}")
         values[name] = value
@@ -137,16 +151,18 @@ def _settings_from_preset(path, pack, supported, *, warnings=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pack", choices=("morgan", "toneking"), default="morgan")
+    parser.add_argument("--pack", choices=PACKS, default="morgan")
     parser.add_argument("--di", required=True, type=pathlib.Path)
     input_group = parser.add_mutually_exclusive_group(required=True)
     input_group.add_argument("--settings-json", type=pathlib.Path,
-                             help="full effective Morgan settings as one JSON object")
+                             help="full effective settings as one JSON object")
     input_group.add_argument("--preset", type=pathlib.Path,
-                             help="Morgan: apply all writable controls; Tone King: replay the exact preset state")
+                             help="a preset of the pack: every writable control is applied")
     parser.add_argument("--settings-key", help="dot-separated object path within settings JSON, e.g. settings.ac20")
-    parser.add_argument("--preroll-s", type=float, default=0.0,
-                        help="render this much silence before the DI, then crop it from the output")
+    parser.add_argument("--preroll-s", type=float, default=1.5,
+                        help="render this much silence before the DI, then crop it from the output "
+                             "(default 1.5, the listening page's: on the X editions it keeps the warm-up's "
+                             "tail and Tone King X's silent opening out of the audio)")
     parser.add_argument("--out", required=True, type=pathlib.Path,
                         help="new private WAV under runs/")
     args = parser.parse_args()
@@ -157,8 +173,6 @@ def main():
     out = args.out.expanduser().resolve()
     if args.settings_key and args.preset:
         raise ValueError("--settings-key applies only to --settings-json")
-    if args.pack == "toneking" and args.settings_json:
-        raise ValueError("Tone King needs --preset to preserve its opaque state")
     if out.suffix.lower() != ".wav" or ROOT / "runs" not in out.parents:
         raise ValueError("--out must be a new private WAV under this project's runs/")
     sidecar = out.with_suffix(out.suffix + ".render.json")
@@ -181,27 +195,18 @@ def main():
     from analysis import io
     from match.renderer import _hash_audio
     from match.renderer_au import AudioUnitRenderer
-    from match.renderer_preset import ToneKingPresetRenderer
 
-    exact_state = args.pack == "toneking" and args.preset is not None
     source_sha = _sha(source_path)
     di_sha = _sha(di_path)
     source_warnings = []
-    if exact_state:
-        from match.renderer_preset import toneking_channel
-        amp = toneking_channel(source_path.read_bytes())
-        mapped = {}  # The untouched blob is applied; no knobs are edited.
-    else:
-        mapped = (_settings_from_preset(source_path, pack, None,
-                                        warnings=source_warnings) if args.preset
-                  else _all_writable_settings(settings, pack, None))
-        amp = _amp(mapped, pack)
+    mapped = (_settings_from_preset(source_path, pack, None,
+                                    warnings=source_warnings) if args.preset
+              else _all_writable_settings(settings, pack, None))
+    amp = _amp(mapped, pack)
     di_audio = io.load(di_path)
     di = di_audio.mono()
-    renderer = (ToneKingPresetRenderer(source_path, process_policy="fresh") if exact_state
-                else AudioUnitRenderer(args.pack, process_policy="fresh"))
+    renderer = AudioUnitRenderer(args.pack, process_policy="fresh")
     try:
-        preflight = renderer.verify_preset_state() if exact_state else None
         metadata = renderer.metadata()
         if "process=fresh" not in metadata.quality_mode:
             raise ValueError("renderer did not report a fresh process")
@@ -209,12 +214,11 @@ def main():
             raise ValueError("DI and renderer sample rates differ")
         render_di, preroll_frames = _silent_preroll(di, metadata.sample_rate, args.preroll_s)
         supported = renderer_paths(renderer)
-        if supported is not None and not exact_state:
+        if supported is not None:
             unsupported = sorted(set(mapped) - supported)
             if unsupported:
                 raise ValueError(f"preset control cannot be rendered: {unsupported[0]}")
-        render_settings = {} if exact_state else mapped
-        result = renderer.render(render_di, render_settings, di_sha256=_hash_audio(render_di))
+        result = renderer.render(render_di, mapped, di_sha256=_hash_audio(render_di))
         if len(result.audio) != len(render_di):
             raise ValueError("renderer returned the wrong number of frames")
         audible = result.audio[preroll_frames:]
@@ -237,8 +241,8 @@ def main():
                                 "key": args.settings_key} if args.settings_json else None),
                   "preset": ({"path": str(source_path), "sha256": source_sha}
                              if args.preset else None),
-                  "state_source": "exact_preset_blob" if exact_state else "plugin_base_with_edits",
-                  "state_preflight": preflight,
+                  "state_source": "plugin_base_with_edits",
+                  "state_preflight": None,
                   "applied_settings": mapped,
                   "source_warnings": source_warnings,
                   "renderer": metadata.as_dict()}

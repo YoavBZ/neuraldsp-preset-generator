@@ -32,6 +32,12 @@ bypassing translation and validation. Use only for IR file paths.
 
 Illegal values abort with a message and a non-zero exit; the output file is
 only written once every override has been validated.
+
+Specs and recipes name controls the way the pack declares them, whichever layout
+the template is in. A Morgan Amps Suite X template keeps one `cabStereo` where the
+pack has `leftCabStereo` and `rightCabStereo`: the left one is written to it, and
+the right one, which X has no switch for, is checked against it and never written
+(`packs/layout.py`, the manifest's `x_layout`).
 """
 
 from __future__ import annotations
@@ -54,6 +60,7 @@ from format.parser import parse_file
 from format.structured import build, set_parameter
 from format.translate import describe
 from format.writer import write_file
+from packs import layout
 from packs.loader import load_pack
 from packs.recipes import (
     amp_prefix_for,
@@ -219,24 +226,33 @@ def run(args) -> None:
             )
 
     # --- parameter overrides --------------------------------------------
+    present = {layout.path_of(m, k) for m, k in preset.by_path}
+    followers = layout.followers(pack)
+    unwritten: list[tuple[str, str, str]] = []   # (control, its X key, stored value)
     for i, entry in enumerate(entries):
         module, key, human = read_entry(entry, i)
-        param = preset.by_path.get((module, key))
         display = f"{module}/{key}" if module else key
+        held = layout.holder(pack, layout.path_of(module, key), present)
 
-        if param is None:
+        if held is None:
             die(
                 f"{display} is not present in this template.\n"
                 f"  The writer clones a template and mutates existing values; it "
                 f"cannot add parameter slots.\n"
                 f"  Run show.py on the template to see what it contains."
             )
+        control = (module, key)
+        if held != layout.path_of(module, key):
+            # An X-layout template: the control lives under X's own key.
+            module, key = layout.split(held)
+            display = f"{module}/{key}" if module else key
+        param = preset.by_path[(module, key)]
 
         if entry.get("raw"):
             # `raw` skips translation and range checks, not the read-only guard:
             # bypassing validation on an IR path is the point, corrupting the
             # format-version field is not.
-            spec_meta = pack.get(module, key)
+            spec_meta = pack.get(*control)
             if spec_meta is not None and not spec_meta.writable:
                 die(
                     f"{display} is marked read-only in the manifest and must not "
@@ -244,18 +260,33 @@ def run(args) -> None:
                 )
             stored = str(human)
         else:
-            spec_meta = pack.require(module, key)
+            spec_meta = pack.require(*control)
             human = resolve_value(human, spec_meta, args.bpm)
             stored = pack.to_stored(
                 spec_meta, human, args.allow_out_of_range, warnings
             )
 
+        if layout.path_of(*control) in followers and control != (module, key):
+            # X has no switch of its own for this one: checked once every value is in.
+            unwritten.append((layout.path_of(*control), held, stored))
+            continue
         if stored != param.value:
-            spec_meta = pack.get(module, key)
+            spec_meta = pack.get(*control)
             changes.append(
                 (display, render(spec_meta, param.value), render(spec_meta, stored))
             )
         set_parameter(preset, module, key, stored)
+
+    for control, held, stored in unwritten:
+        now = preset.by_path[layout.split(held)].value
+        if now != stored:
+            first = next(m[0] for x, m in layout.merged(pack).items() if x == held)
+            warnings.append(
+                f"{control} = {stored} was not written: this template is in the X "
+                f"layout, whose one {held} follows {first} ({now})."
+            )
+    warnings.extend(legacy_stereo_warnings(preset, pack, present))
+    out = enforce_preset_name(preset, pack, out, changes, warnings, args.force)
 
     # --- report ---------------------------------------------------------
     for w in warnings:
@@ -276,6 +307,62 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     write_file(str(out), preset.tokens)
     print(f"\nWrote {out}")
+
+
+def enforce_preset_name(preset, pack, out, changes, warnings, force=False):
+    """Keep the stored name, and the file name in a plugin's preset folder, inside what the plugin accepts.
+
+    The X editions refuse names outside their rule (`preset_name_rule`, packs/preset_names.py) with a dialog at
+    start-up and never use the preset, so the nearest accepted name is written instead, and said. A file name is
+    only changed inside a plugin's preset folder, where the browser shows it.
+    -> the path to write."""
+    from packs import preset_names
+
+    rule = pack.preset_name_rule
+    if not rule:
+        return out
+    name_key = next((k for k in ("name", "presetNameProp") if ("", k) in preset.by_path), None)
+    if name_key is not None:
+        current = preset.by_path[("", name_key)].value
+        fixed, why = preset_names.sanitize(current, rule)
+        if why:
+            set_parameter(preset, "", name_key, fixed)
+            changes[:] = [c for c in changes if c[0] != "name"]
+            changes.append(("name", repr(current), fixed))
+            warnings.append(f"the name {current!r} becomes {fixed!r}: {pack.display_name} refuses "
+                            f"a preset name {'; '.join(why)} (4 to 35 characters of letters, digits, "
+                            f"spaces and {rule['specials']}).")
+    stem_fixed, why = preset_names.sanitize(out.stem, rule)
+    if not why or not preset_names.in_preset_folder(out):
+        return out
+    renamed = out.with_name(stem_fixed + out.suffix)
+    if renamed.exists() and not force:
+        die(f"--out becomes {renamed} ({pack.display_name} refuses the file name {out.name!r}: "
+            f"{'; '.join(why)}), which already exists.\n  Pass --force, or choose another name.")
+    warnings.append(f"writing {renamed.name!r} instead of {out.name!r}: {pack.display_name} refuses a preset "
+                    f"file name {'; '.join(why)}.")
+    return renamed
+
+
+def legacy_stereo_warnings(preset, pack, present) -> list:
+    """A cab stereo switch on, in a template that has the original edition's layout.
+
+    The X edition loads such a file as a legacy preset and keeps the switch as written
+    (docs/masx-only-plan.md, Phase 3: both on loaded on and re-saved as cabStereo
+    true). Said anyway, so the file's layout is never a surprise; every shipped sample
+    has them off, and a factory preset of the X edition carries X's own layout."""
+    if not layout.merged(pack) or layout.is_x_file(pack, present):
+        return []
+    on = sorted(m for members in layout.merged(pack).values() for m in members
+                if (param := preset.by_path.get(layout.split(m))) is not None
+                and param.value == "true")
+    if not on:
+        return []
+    return [f"{', '.join(on)} on, in a template with the original edition's layout. "
+            f"{pack.display_name} loads such a file with its cab stereo switch as written "
+            f"(checked 2026-12-05: both switches on loaded as cabStereo on, and re-saved as "
+            f"cabStereo=\"true\"); a template from the X edition's own presets keeps X's "
+            f"layout."]
 
 
 def _refuse_other_amps(entries, pack, live, refs, spec) -> None:

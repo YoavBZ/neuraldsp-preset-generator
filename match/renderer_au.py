@@ -31,6 +31,24 @@ JUCE XML document and the server edits attributes in it. Tone King's is a binary
 blob once through `au_probe dumpraw` and re-writes it through `format.structured`
 for each render. `state_path` in the pack manifest is not consulted: the plugin is
 asked what its state is, rather than told.
+
+**The X editions.** Morgan Amps Suite X (`MASX`) and Tone King Imperial MKII X
+(`NTKX`) render exact zeros until the host's main run loop turns once after their
+first render; the server turns it at startup for those two subtypes (its
+MAIN-LOOP-PRIME block, the same bytes as learn's bounded server). Two more things
+happen in `_exchange`, on every render command, so a subclass that builds its own
+state command gets them too:
+
+- *Layout.* When the plugin's subtype is in the pack's `x_layout.audio_unit_subtypes`,
+  edits written in the pack's names are folded into the plugin's own
+  (`packs.layout.fold_edits`: Morgan's two per-side cab stereo switches become X's one
+  `cabStereo`, following the left).
+- *Warm-up on a changed state.* A reused X instance carries the previous setting
+  audibly for about 1.5 s (-16.5 dB in the first 0.5 s, measured by the ML session
+  2026-12-05). With `calibration.change_warmup_s` set, a render whose state differs
+  from the last one in this process, or the first in a new process, first renders and
+  discards that much of its own input. The state key and the timeout rule are learn's
+  (`learn/morgan_edition.py`), so the two render the same commands the same way.
 """
 
 from __future__ import annotations
@@ -43,6 +61,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .renderer import REUSED_INSTANCE_BAND_NOISE_DB, RenderError, RenderMetadata, Renderer
@@ -51,6 +70,9 @@ PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 RENDERER_SOURCE = pathlib.Path(__file__).resolve()
 SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server.swift"
 PROBE_SOURCE = PLUGIN_ROOT / "scripts" / "au_probe.swift"
+# `_exchange` folds edits into an X edition's layout through this module, so it is part
+# of what reaches the plugin and of the build identity.
+LAYOUT_SOURCE = PLUGIN_ROOT / "packs" / "layout.py"
 
 # The server renders in fixed blocks, so its output runs to the next whole block
 # past the input. Trimming back to the DI's own length is what makes this backend
@@ -66,6 +88,15 @@ BLOCK_FRAMES = 512
 REPLY_TIMEOUT_S = 120.0
 REPLY_SECONDS_PER_AUDIO_SECOND = 2.0
 SAMPLE_RATE = 48000
+# What of a render command sets the plugin's state: everything but the files, the gain
+# and the timing. Learn's `morgan_edition.state_key`, field for field.
+STATE_FIELDS_IGNORED = ("out", "input", "amplitude", "warmup", "settle")
+
+
+def state_key(command: Mapping[str, Any]) -> str:
+    """(Pure.) The part of a render command that sets the plugin's state, as one string."""
+    return json.dumps({k: v for k, v in command.items() if k not in STATE_FIELDS_IGNORED},
+                      sort_keys=True)
 
 
 class AudioUnitError(RenderError):
@@ -135,6 +166,15 @@ class AudioUnitRenderer(Renderer):
         self._process_has_rendered = False
         self._pack_cache = None
         calibration = self._pack().calibration
+        # Seconds of a render's own input rendered and discarded before a changed state
+        # (the module docstring's "warm-up"); 0 for a pack that settles at once.
+        self.change_warmup_s = float(calibration.get("change_warmup_s", 0.0))
+        if not 0.0 <= self.change_warmup_s <= 10.0:
+            raise AudioUnitError(
+                f"{pack_id}'s calibration.change_warmup_s must be between 0 and 10 seconds"
+            )
+        self._last_state: Optional[str] = None
+        self._last_process: Optional[subprocess.Popen] = None
         if process_policy == "fresh":
             self.reproducible = bool(
                 calibration.get("fresh_process_reproducible", True)
@@ -204,6 +244,11 @@ class AudioUnitRenderer(Renderer):
                 "isolate: render resources are deallocated around the state write, "
                 "which is the ordering scripts/au_render.swift uses"
             )
+        if self.change_warmup_s > 0:
+            notes.append(
+                f"a render whose state differs from the last one in its process first "
+                f"renders and discards {self.change_warmup_s:g} s of its own input"
+            )
         if self.process_policy == "fresh" and not self.reproducible:
             notes.append(
                 "fresh processes are not sample-exact for this pack; band_noise_db "
@@ -227,6 +272,17 @@ class AudioUnitRenderer(Renderer):
             band_noise_db=self.band_noise_db,
             notes=tuple(notes),
         )
+
+    def basis_metadata(self) -> RenderMetadata:
+        """The identity a measured EQ basis is checked against (`invert._validate_basis_provenance`).
+
+        This backend's own, as a reused process: `measure_eq_basis.py` measures in one
+        reused process, and a basis describes what the equaliser does to a held tone,
+        which a fresh process does the same way. So a fresh-policy match uses the basis
+        measured on the reused process; every other field must still agree."""
+        base = self.metadata()
+        return replace(base, quality_mode=base.quality_mode.replace(
+            "process=fresh", "process=reuse"))
 
     def _render(self, di, settings: Optional[Mapping]):
         import numpy as np
@@ -535,7 +591,12 @@ class AudioUnitRenderer(Renderer):
 
     def _exchange(self, command: Dict[str, Any],
                   timeout: Optional[float] = None) -> Dict[str, Any]:
-        """One command, one reply, with a dead or hung server reported as such."""
+        """One command, one reply, with a dead or hung server reported as such.
+
+        A render command (one with `out`) is first put in the live plugin's layout and,
+        when its state changed, given the pack's warm-up (the module docstring)."""
+        if "out" in command:
+            command, timeout = self._prepared(command, timeout)
         process = self._process
         assert process is not None and process.stdin is not None
         try:
@@ -552,6 +613,27 @@ class AudioUnitRenderer(Renderer):
                 f"render failed: {reply.get('error', reply)}"
             )
         return reply
+
+    def _prepared(self, command: Dict[str, Any], timeout: Optional[float]):
+        """(command, timeout) for one render: folded edits, then the changed-state warm-up."""
+        from packs import layout
+
+        pack = self._pack()
+        command = dict(command)
+        if (command.get("edits") is not None
+                and self._au_triple().get("subtype") in layout.subtypes(pack)):
+            command["edits"], notes = layout.fold_edits(pack, command["edits"])
+            for note in notes:
+                if note not in self.warnings:
+                    self.warnings.append(note)
+        if self.change_warmup_s > 0:
+            key = state_key(command)
+            if key != self._last_state or self._process is not self._last_process:
+                command["warmup"] = max(float(command.get("warmup") or 0.0),
+                                        self.change_warmup_s)
+                timeout = None if timeout is None else timeout + 2.0 * self.change_warmup_s
+            self._last_state, self._last_process = key, self._process
+        return command, timeout
 
     def _readline(self, timeout: Optional[float] = None) -> Dict[str, Any]:
         process = self._process
@@ -690,13 +772,14 @@ class AudioUnitRenderer(Renderer):
     def _renderer_build(self) -> str:
         """The harness's own identity, so a change to it invalidates the cache.
 
-        The Python state translation and both Swift helpers can all change what
-        reaches the plugin. Hash their sources for the normal build; a caller that
+        The Python state translation (this module and `packs/layout.py`, the X
+        editions' fold) and both Swift helpers can all change what reaches the
+        plugin. Hash their sources for the normal build; a caller that
         supplies a custom binary gets that binary's bytes in the identity instead
         of being mislabeled as the repository server.
         """
         digest = hashlib.sha256()
-        sources = [RENDERER_SOURCE, PROBE_SOURCE]
+        sources = [RENDERER_SOURCE, PROBE_SOURCE, LAYOUT_SOURCE]
         if self._binary is None:
             sources.append(SERVER_SOURCE)
         else:
@@ -724,7 +807,8 @@ class AudioUnitRenderer(Renderer):
             f"warmup_s={number(self.warmup_s)}",
             f"isolate={self._isolate_mode}",
             f"process={self.process_policy}",
-        ])
+        ] + ([f"change_warmup_s={number(self.change_warmup_s)}"]
+             if self.change_warmup_s > 0 else []))
 
     def close(self) -> None:
         """Stop the server and let go of the plugin instance."""

@@ -158,6 +158,16 @@ class Pack:
     # when nobody has established that, and `--strip-irs` then says it stripped
     # nothing rather than guessing a plugin's default mic.
     custom_ir: List[Dict[str, str]] = field(default_factory=list)
+    # How a later edition's files and live state hold this pack's controls under other keys
+    # (Morgan Amps Suite X's one `cabStereo`, its tags). Read through `packs.layout`; empty
+    # for a pack whose files are all in its own layout.
+    x_layout: Dict[str, Any] = field(default_factory=dict)
+    # Set on a pack kept only as the record of a plugin the product no longer renders
+    # (the original Tone King): {"note", "successor"}. Its files still read; nothing renders it.
+    retired: Dict[str, Any] = field(default_factory=dict)
+    # The preset names the plugin accepts ({"min", "max", "specials"}), where it is known
+    # (the X editions); the writers sanitize to it through `packs.preset_names`.
+    preset_name_rule: Dict[str, Any] = field(default_factory=dict)
 
     def get(self, module: str, key: str) -> Optional[ParamSpec]:
         return self.parameters.get(f"{module}/{key}")
@@ -448,7 +458,41 @@ def load_pack(pack_id: str = "morgan") -> Pack:
         calibration=raw.get("calibration", {}),
         search_conditions=raw.get("search_conditions", {}),
         custom_ir=list(raw.get("custom_ir", {}).get("slots", [])),
+        x_layout=_x_layout(raw.get("x_layout"), params, pack_id),
+        retired=_retired(raw.get("retired"), pack_id),
+        preset_name_rule=_preset_name_rule(raw.get("preset_name_rule"), pack_id),
     )
+
+
+def _preset_name_rule(entry, pack_id: str) -> Dict[str, Any]:
+    if entry is None:
+        return {}
+    from packs.preset_names import validate
+
+    issues = validate(entry)
+    if issues:
+        raise PackError(f"packs/{pack_id}/manifest.json: " + "; ".join(issues))
+    return {k: v for k, v in entry.items() if k != "note"}
+
+
+def _x_layout(entry, params, pack_id: str) -> Dict[str, Any]:
+    """The manifest's `x_layout` block, checked against the declared parameters."""
+    if entry is None:
+        return {}
+    from packs.layout import validate
+
+    problems = validate(entry, params)
+    if problems:
+        raise PackError(f"packs/{pack_id}/manifest.json: " + "; ".join(problems))
+    return {k: v for k, v in entry.items() if k != "note"}
+
+
+def _retired(entry, pack_id: str) -> Dict[str, Any]:
+    if entry is None:
+        return {}
+    if not isinstance(entry, dict) or not isinstance(entry.get("note"), str):
+        raise PackError(f"packs/{pack_id}/manifest.json: `retired` needs a `note`")
+    return dict(entry)
 
 
 def _other_headers(entry) -> List[str]:
