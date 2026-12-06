@@ -24080,6 +24080,19 @@
     "why": "the audit's C1: the deployable row's song set inherited a drop that depended on the truth (3655ef's level-oracle carrier); C2: 4292aa at brd-model's fallback is the deployable treatment",
     "clean": "no clean row; the carrier rule stays the clean default (the audit's C4)",
     "decision": "the orchestrator's call (2026-12-06), under the user's approval of renders for this crunch route"
+   },
+   "phase_board_dyn_cprime_lufs_amend_plan": {
+    "sealed": "2026-12-06, before the added song's renders; zero renders so far (cprime-add-rows, cprime-add-plan)",
+    "sha256": "14d79583dec23ba028aee0cb41d3868f46df8e551fc7b5e8c31658e829890365",
+    "rows_sha256": "5674d944d2383d7abe99130a8fc707a3b0218d9ad73bfce2fb32a5e76616417a",
+    "commit": "975f6e8af0c6724c9415d638a28a8a40e1e76fbf",
+    "added": [
+     "3655ef445521"
+    ],
+    "fallbacks": [
+     "4292aaf3e98d"
+    ],
+    "note": "3655ef's C′-LUFS carrier passes this row's own checks (placement -2.0 ms); 4292aa counts as brd-model's fallback (ln 0)"
    }
   }
  ],
