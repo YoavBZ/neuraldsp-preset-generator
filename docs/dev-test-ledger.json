@@ -24775,7 +24775,7 @@
      "start_miss": "the start check missed",
      "time_effects": "time effects are on in the answer"
     },
-    "inert_effects": "A8, the smaller option: route.json's settings take brd-model's values for every key of each time effect that is off in the answer (reverb, delay, tremolo, the doubler); answer_sha256 is the board preset before it",
+    "inert_effects": "A8, the smaller option: route.json's settings take brd-model's values for every parameter of each time effect that is off in the answer (reverb, delay, tremolo, the doubler), never a switch (the code review's U1-1); answer_sha256 is the board preset before it",
     "code": "learn/product_rebuild.py (the stage), learn/product_parity.py (the check); learn/product_path.py unchanged",
     "parity": {
      "songs": [
@@ -24813,18 +24813,43 @@
       },
       {
        "code": "PCR-within",
-       "when": "every search input equal, not all finals equal; the mean ln(J0 product / J0 sealed) on half B through the true DI has its 90% interval inside +-0.05 and no song beyond +-0.10",
+       "when": "every search input equal, not all finals equal; the mean ln(J0 product / J0 sealed) on half B through the true DI has its 90% interval inside +-0.05, no song beyond +-0.10, and no search fell back",
        "then": "ship; say 'equal by the score, N of 8 exact'"
       },
       {
        "code": "PCR-draw",
        "when": "every search input equal, at least one final not equal, PCR-within not met",
-       "then": "do not ship; one song's sealed inputs searched twice more in fresh processes (`repeat`, about 530 renders): if the search does not repeat, the product path is the same method but not the same draw and goes to its own board page (the orchestrator's call, recorded)"
+       "then": "do not ship; first the start renders compared at zero renders (`starts`); then one song's sealed inputs searched twice more in fresh processes (`repeat`, about 530 renders), read by REPEAT_TABLE"
+      }
+     ],
+     "repeat_table": [
+      {
+       "code": "PCRR-stopped",
+       "when": "a repeat has no answer (a fallback or a technical stop)",
+       "then": "fix and rerun the repeat"
+      },
+      {
+       "code": "PCRR-fault",
+       "when": "every repeat equals the sealed preset",
+       "then": "the first product run was a fault, not the method: its song searched again in a fresh folder, then the outcome again (a new outcome row)"
+      },
+      {
+       "code": "PCRR-renderer",
+       "when": "the repeats equal each other and the first product run, not the sealed preset",
+       "then": "the search repeats but the render environment differs from brda-1's, not the draw: do not ship; the start renders (`starts`) localise it (0.7.131's change warm-up and edit folding are not in the render path id); fix, then a new parity row"
+      },
+      {
+       "code": "PCRR-varies",
+       "when": "the repeats and the first product run are not all equal (none of the above)",
+       "then": "the search does not repeat: the product path is the same method but not the same draw; do not ship on parity; it goes to its own board page (the orchestrator's call, recorded)"
       }
      ],
      "within_ln": 0.05,
      "song_ln": 0.1,
-     "renders": "about 2,200: 12 model renders and about 263 search renders a song, at most 16 card renders; 8 separations"
+     "renders": "about 2,200: 12 model renders and about 263 search renders a song, at most 16 card renders; 8 separations",
+     "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside) and stops below the 15 GB disk guard (the code review's U1-2)",
+     "outcome_reads": "the inputs recomputed from the work files, checked against inputs.json and each route.json; each card of its song's final on the plan's path (U1-3)",
+     "start_renders": "zero renders: start.json's render_sha256 and value and the search's step1.start.render_sha256 against brda-1's, beside the outcome and in each repeat (U1-4: 0.7.131's change warm-up and edit folding are not in the path id)"
     },
     "not_covered": "parity shows the product runs the heard entry's chain from a given 10-s window onward; not heard: the selector's window, research's class, research's effects, any matched-gain step (A11). Docs say 'heard better on real-amp clean songs', never 'real songs'",
     "seals": "read from origin/main's ledger; the plan's and the outcome's sha256 under _parity_plan and _parity_outcome"

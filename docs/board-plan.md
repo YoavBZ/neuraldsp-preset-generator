@@ -1890,8 +1890,9 @@ score").
   - The carrier: `silence_plus` on the DI and the stem, then `board_build.carrier_checks`. That step applies the
     average-guitar balance re-EQ (bins clipped to ±15 dB) and −22.9 LUFS, then the activity and placement checks.
     The average it reads is checked against `AVERAGE_SHA` first.
-  - The search: brda-1's `start_reference` and `board_search_run.stage` (budget 200, then 16 rooms and 48 mics and EQ;
-    lag 0; `START_TOL`; half A). A technical start miss is rerun once.
+  - The search: `board_rebuild_run.start_reference` (its body is line for line brda-1's page copy) and
+    `board_search_run.stage` (budget 200, then 16 rooms and 48 mics and EQ; lag 0; `START_TOL`; half A). A technical
+    start miss is rerun once.
 - It writes `route.json` and prints `Route: ...`.
 - brd-dyn's LUFS-only levelling is crunch only and is not in this route.
 
@@ -1910,7 +1911,9 @@ heard) and no delay reader take the rebuild route.
 - time effects are on in the answer.
 
 **Inert effects (A8; the smaller option):** `route.json`'s settings take brd-model's values for every parameter of each
-time effect that is off in the answer. So a research spec that switches one on gets the model route's parameters.
+time effect that is off in the answer. The switches themselves are never reset, so the reset can never turn on an
+effect the heard preset had off (the code review's U1-1, tested). So a research spec that switches one on gets the
+model route's parameters.
 Parity compares the answer before this reset (`answer_sha256`). The effects are off there, so the reset does not
 sound.
 
@@ -1930,6 +1933,18 @@ command.
   4. the searches, only on songs whose every input is equal (two first);
   5. cards (2 renders) for songs whose preset differs.
 - Every render goes through brda-1's render-path gate on `phase_product_render_path`'s path.
+- Every render step (`model`, `search`, `cards`, `repeat`) holds a render slot before its first render (no separation
+  beside, `local_objective._wait_cap`, then a wait while 3 render servers already run machine-wide), and checks the
+  15 GB disk guard before each song (the code review's U1-2). `model-render`'s child renders on its parent's slot.
+- The outcome reads the work files, not `inputs.json` alone (U1-3): it recomputes the four input hashes, refuses when
+  `inputs.json` or a searched song's `route.json` disagrees with them, and refuses a card that is not of its song's
+  final preset or not on the plan's render path.
+- The start renders (U1-4, zero renders): `starts` compares parity's `start.json` (`render_sha256`, `value`) and the
+  search's `step1.start.render_sha256` with brda-1's run records. It needs no sealed plan, and its rows sit beside the
+  outcome and in each repeat. With equal inputs a different start render means the renderer differs, not the draw:
+  0.7.131 moved X's change warm-up into `match/renderer_au.py` and added `packs/layout.fold_edits`, and the render path
+  id (bundle, version, server sha256) captures neither. Run at declaration (2026-12-07): parity holds no start render
+  yet (0 of 8 compared; brda-1 holds all 8), so it is first read after `search --first 2`.
 - Seals come from origin/main's ledger.
 - About 2,200 renders.
 
@@ -1938,8 +1953,17 @@ command.
 | `PCR-stopped` | a sealed file missing, or a technical stop before every song has a final | fix and rerun |
 | `PCR-differs` | an input to the search differs on a song | do not ship; the differing stage is named; fix; a new row |
 | `PCR-exact` | every input equal and all 8 finals equal the sealed presets | ship; the reads carry over |
-| `PCR-within` | inputs equal, not all finals equal; mean ln(J0 product / J0 sealed), half B through the true DI, 90% interval inside ±0.05 and no song beyond ±0.10 | ship; "equal by the score, N of 8 exact" |
-| `PCR-draw` | inputs equal, a final differs, PCR-within not met | do not ship; one song searched twice more (`repeat`, about 530 renders); if the search does not repeat, the product path is the same method but not the same draw and goes to its own board page (the orchestrator's call) |
+| `PCR-within` | inputs equal, not all finals equal; mean ln(J0 product / J0 sealed), half B through the true DI, 90% interval inside ±0.05, no song beyond ±0.10, and no search fell back | ship; "equal by the score, N of 8 exact" |
+| `PCR-draw` | inputs equal, a final differs, PCR-within not met | do not ship; the start renders read first (`starts`, zero renders); then one song searched twice more (`repeat`, about 530 renders), read by `REPEAT_TABLE` |
+
+`REPEAT_TABLE` (coded and tested before any run; precedence top to bottom). "First" is the song's first product run.
+
+| Code | When | Then |
+|---|---|---|
+| `PCRR-stopped` | a repeat has no answer (a fallback or a technical stop) | fix and rerun the repeat |
+| `PCRR-fault` | every repeat equals the sealed preset | the first product run was a fault: the song searched again in a fresh folder, then a new outcome row |
+| `PCRR-renderer` | the repeats equal each other and the first run, not the sealed preset | the search repeats, but the render environment differs from brda-1's: do not ship; `starts` localises it; fix, then a new parity row |
+| `PCRR-varies` | otherwise: the repeats and the first run are not all equal | the search does not repeat: the same method, not the same draw; do not ship on parity; its own board page (the orchestrator's call) |
 
 **Not covered by parity (A11).** Parity shows that the product runs the heard entry's chain from a given 10-s window
 onward. These were not heard:
@@ -1949,3 +1973,22 @@ onward. These were not heard:
 - any matched-gain step.
 
 The docs say "heard better on real-amp clean songs", never "real songs".
+
+**Guidance for U3 (the product wiring; the code review's notes, adopted 2026-12-07).**
+- **Always one preset (N1).** Undeclared stops leave no `route.json` and exit non-zero: a SystemExit inside
+  `board_search_run.stage`, a renderer error, the plugin missing. U3 treats a non-zero exit of `rebuild` or `search`
+  as brd-model's preset with the reason "the search stopped".
+- **A subprocess, not an import (N2).** `scripts/model_preset.py` calls the stage as `-m learn.product_rebuild`.
+  Importing it would pull `learn/board.py` into brd-model's frozen closure, which `tests/test_board_model.py` refuses.
+- **No crunch rebuild (N3).** `--route rebuild` on a crunch song runs the clean carrier rule on crunch. brd-dyn's
+  rule-flip found that rule misleads crunch, and no crunch rebuild was heard better. U3 refuses it for crunch, or
+  labels it unheard.
+- **Fail closed on A5's inputs (N4).** A window with no `version` currently counts as the heard version, and the delay
+  reader is a flag. U3 routes an unknown version, or an existing `DIR/delay.json`, to the model route.
+- **A render slot on this Mac (N5).** The product stage takes no render slot. That is right for users, but U3's runs
+  on this Mac, with board jobs live, hold one.
+- **Fallbacks after equal inputs (N7, coded in parity).** On an equal-input parity song, a search that ends in a
+  fallback brda-1 did not have is a non-repeat: it can never pass `PCR-within`, so the outcome is `PCR-draw`.
+- **Replay from the sealed stem (N11).** If the stem differs (MPS non-determinism), the table names the separation,
+  but no tool yet replays the chain from the sealed stem. That tool is the next unit after a `PCR-differs` on
+  "stem".

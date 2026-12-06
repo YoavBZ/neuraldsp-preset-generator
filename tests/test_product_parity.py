@@ -78,6 +78,8 @@ def test_the_outcome_on_every_path():
     assert w["code"] == "PCR-within" and w["exact"] == 6 and w["read"]["within"]
     far = {tags[0]: {"j0_B": 0.5 * math.exp(0.2)}, tags[1]: {"j0_B": 0.5}}
     assert PP.outcome_doc(plan, _eq(plan), two, far, "rp", TQ)["code"] == "PCR-draw"
+    f = PP.outcome_doc(plan, _eq(plan), two, near, "rp", TQ, fallbacks=[tags[1]])  # N7: a fallback never passes
+    assert f["code"] == "PCR-draw" and f["read"]["within"] and f["fallbacks"] == [tags[1]]
     s = PP.outcome_doc(plan, _eq(plan), two, {tags[0]: near[tags[0]]}, "rp", TQ)     # a card not rendered
     assert s["code"] == "PCR-stopped" and s["needs"] == [tags[1]]
     m = PP.outcome_doc(plan, {t: v for t, v in _eq(plan).items() if t != tags[5]}, exact, {}, "rp", TQ)
@@ -135,8 +137,18 @@ def _write(p, obj):
     p.write_text(json.dumps(obj))
 
 
+def _no_machine(monkeypatch, calls=None):
+    """The render steps' slot and disk guard, stubbed (a test never takes a real render slot)."""
+    calls = [] if calls is None else calls
+    monkeypatch.setattr(PP, "machine_check", lambda: calls.append("slot"))
+    monkeypatch.setattr(PP, "disk_guard", lambda: calls.append("disk"))
+    return calls
+
+
 def test_search_runs_only_on_input_equal_songs_and_the_first_two_first(tmp_path, monkeypatch):
     from learn import product_rebuild as PR
+
+    _no_machine(monkeypatch)
 
     plan = _plan(4)
     plan["first"] = plan["order"][:2]
@@ -155,8 +167,166 @@ def test_search_runs_only_on_input_equal_songs_and_the_first_two_first(tmp_path,
     with pytest.raises(SystemExit, match="--first 2"):
         PP.do_search(plan, data=tmp_path, make="M", log=lambda m: None)
     assert PP.do_search(plan, first=2, data=tmp_path, make="M", log=lambda m: None) == 528
-    assert PP.do_search(plan, data=tmp_path, make="M", log=lambda m: None) == 264 * 3
-    assert tags[3] not in seen
+    assert PP.do_search(plan, data=tmp_path, make="M", log=lambda m: None) == 264      # searched songs not again
+    assert tags[3] not in seen and len(seen) == 3
+
+
+def test_every_render_step_takes_a_slot_and_the_disk_guard_before_its_first_render(tmp_path, monkeypatch):
+    from learn import product_rebuild as PR
+
+    calls = _no_machine(monkeypatch)
+    plan = _plan(2)
+    plan["first"] = plan["order"][:2]
+
+    def search(d, make=None, log=print, **k):
+        calls.append("render")
+        r = {"route": "rebuild", "line": "x", "renders": 1, "answer_sha256": "a" + pathlib.Path(d).name}
+        _write(pathlib.Path(d) / "route.json", r)
+        return r
+    monkeypatch.setattr(PR, "do_search", search)
+    _write(PP.root(tmp_path) / "inputs.json", {"songs": {t: {"equal": {k: True for k in PP.INPUTS}}
+                                                         for t in plan["order"]}})
+    PP.do_search(plan, first=2, data=tmp_path, make="M", log=lambda m: None)
+    assert calls == ["disk", "slot", "render"] * 2
+
+
+def test_a_render_step_stops_below_the_disk_guard(monkeypatch):
+    from learn import board as B
+    from learn import pretrain_set as PS
+
+    monkeypatch.setattr(PS, "free_gb", lambda: B.DISK_GUARD_GB - 0.5)
+    with pytest.raises(SystemExit, match="DISK GUARD"):
+        PP.disk_guard()
+    monkeypatch.setattr(PS, "free_gb", lambda: B.DISK_GUARD_GB + 0.5)
+    assert PP.disk_guard() is None
+
+
+def test_the_slot_is_taken_once_a_process_after_the_separation_check(monkeypatch):
+    from learn import direct_stems as DS
+    from learn import local_objective as LO
+    from learn import note_replay as NR
+
+    calls = []
+    monkeypatch.setattr(PP, "_SLOT", {"held": False})
+    monkeypatch.setattr(NR, "no_separation_beside", lambda: calls.append("no-sep"))
+    monkeypatch.setattr(LO, "_wait_cap", lambda cap=LO.CAP: calls.append("slot"))
+    monkeypatch.setattr(DS, "wait_render_slot", lambda cap=None: calls.append(("servers", cap)))
+    PP.machine_check()
+    PP.machine_check()
+    assert calls == ["no-sep", "slot", ("servers", 3)] and LO.CAP == 3
+
+
+def test_the_model_and_card_steps_guard_before_their_renders(tmp_path, monkeypatch):
+    calls = _no_machine(monkeypatch)
+    plan = dict(_plan(1), render_path="rp")
+    t = plan["order"][0]
+    (PP.work(t, tmp_path)).mkdir(parents=True)
+    (PP.work(t, tmp_path) / "answers.json").write_text("{}")
+    monkeypatch.setattr(PP, "stem_hash", lambda d: "s" + t)
+    monkeypatch.setattr(PP, "_run", lambda cmd, log, env=None: calls.append(cmd[2]))
+    PP.do_model(plan, data=tmp_path, log=lambda m: None)
+    assert calls == ["disk", "slot", "learn.board_realamp_run", "learn.product_path"]
+
+    from learn import board_realamp_run as RAR
+
+    calls.clear()
+    monkeypatch.setattr(PP, "product_doc", lambda d: ({"made": "up"}, "x" * 64))
+    monkeypatch.setattr(RAR, "card_parts", lambda t, root: {"di": "D", "amp": "A", "place": {"lag": 0}})
+    monkeypatch.setattr(RAR, "render_card", lambda di, doc, gate: (calls.append("render") or "Y", None))
+    monkeypatch.setattr(RAR, "judge_amp", lambda amp, y, di, lag: {"A": 0.4, "B": 0.5})
+    have = PP.do_cards(plan, data=tmp_path, log=lambda m: None, make="M")
+    assert calls == ["disk", "slot", "render"] and have[t]["render_path"] == "rp"
+
+
+def _outcome_world(tmp_path, monkeypatch, recorded_equal=True, cards=None, cards_path="rp"):
+    from learn import product_rebuild as PR
+
+    plan = dict(_plan(2), render_path="rp")
+    monkeypatch.setattr(PR, "render_path_id", lambda: "rp")
+    got = {t: {"stem": "s" + t, "start": "p" + t, "di": "d" + t, "carrier": "c" + t} for t in plan["order"]}
+    monkeypatch.setattr(PP, "file_inputs", lambda t, data=None: got[t])
+    monkeypatch.setattr(PP, "finals_of", lambda plan, data=None: {t: "a" + t for t in plan["order"]})
+    monkeypatch.setattr(PP, "start_rows", lambda tags, data=None: {t: PP.start_row(None, None, None, None)
+                                                                   for t in tags})
+    eq = {t: {k: True for k in PP.INPUTS} for t in plan["order"]}
+    if not recorded_equal:
+        eq[plan["order"][1]]["start"] = False         # an `inputs` run before that song's model step finished
+    _write(PP.root(tmp_path) / "inputs.json", {"songs": {t: {"equal": eq[t]} for t in plan["order"]}})
+    for t in plan["order"]:
+        _write(PP.work(t, tmp_path) / "route.json", {"route": "rebuild", "renders": 1, "hashes": dict(got[t])})
+    if cards is not None:
+        _write(PP.root(tmp_path) / "cards.json", {"songs": cards, "render_path": cards_path})
+    return plan
+
+
+def test_the_outcome_recomputes_the_inputs_and_refuses_a_stale_inputs_json(tmp_path, monkeypatch):
+    plan = _outcome_world(tmp_path, monkeypatch, recorded_equal=False)
+    with pytest.raises(SystemExit, match="inputs.json is not the work files"):
+        PP.do_outcome(plan, tmp_path)
+    plan = _outcome_world(tmp_path / "ok", monkeypatch)
+    doc, _ = PP.do_outcome(plan, tmp_path / "ok")
+    assert doc["code"] == "PCR-exact" and doc["start_renders"]["summary"]["compared"] == 0
+
+
+def test_the_outcome_refuses_a_route_searched_on_other_inputs(tmp_path, monkeypatch):
+    plan = _outcome_world(tmp_path, monkeypatch)
+    t = plan["order"][0]
+    _write(PP.work(t, tmp_path) / "route.json", {"route": "rebuild", "hashes": {"carrier": "other"}})
+    with pytest.raises(SystemExit, match="route.json's"):
+        PP.do_outcome(plan, tmp_path)
+
+
+def test_the_outcome_refuses_a_card_of_another_preset_or_path(tmp_path, monkeypatch):
+    t = "000000000000"
+    plan = _outcome_world(tmp_path / "a", monkeypatch, cards={t: {"j0_B": 0.5, "preset_sha256": "x"}})
+    with pytest.raises(SystemExit, match="not the song's final"):
+        PP.do_outcome(plan, tmp_path / "a")
+    plan = _outcome_world(tmp_path / "b", monkeypatch, cards={t: {"j0_B": 0.5, "preset_sha256": "a" + t}},
+                          cards_path="other")
+    with pytest.raises(SystemExit, match="cards.json renders on other"):
+        PP.do_outcome(plan, tmp_path / "b")
+    plan = _outcome_world(tmp_path / "c", monkeypatch, cards={t: {"j0_B": 0.5, "preset_sha256": "a" + t,
+                                                                 "render_path": "other"}})
+    with pytest.raises(SystemExit, match="the card renders on other"):
+        PP.do_outcome(plan, tmp_path / "c")
+
+
+def test_the_repeat_table_is_total_and_each_cell():
+    assert PP.repeat_table_problems() == []
+    assert PP.REPEAT_CODES == ("PCRR-stopped", "PCRR-fault", "PCRR-renderer", "PCRR-varies")
+    assert PP.repeat_code("f", "s", ["f", None]) == "PCRR-stopped"
+    assert PP.repeat_code("f", "s", ["s", "s"]) == "PCRR-fault"
+    assert PP.repeat_code("f", "s", ["f", "f"]) == "PCRR-renderer"
+    assert PP.repeat_code("f", "s", ["x", "x"]) == "PCRR-varies"
+    assert PP.repeat_code("f", "s", ["f", "s"]) == "PCRR-varies"
+    assert "REPEAT_TABLE" in next(c["then"] for c in PP.PCR_TABLE if c["code"] == "PCR-draw")
+
+
+def test_the_start_rows_compare_both_records_and_say_what_is_not_held():
+    b = {"render_sha256": "r1", "value": 5.0}
+    bq = {"step1": {"start": {"render_sha256": "r1"}}}
+    same = PP.start_row(dict(b), b, {"step1": {"start": {"render_sha256": "r1"}}}, bq)
+    assert same["start_render"] and same["start_value"] and same["step1_start_render"]
+    other = PP.start_row({"render_sha256": "r2", "value": 5.0}, b, None, bq)
+    assert other["start_render"] is False and other["start_value"] and other["step1_start_render"] is None
+    none = PP.start_row(None, b, None, bq)
+    assert none["held"] == {"product": False, "brda1": True}
+    s = PP.starts_summary({"t1": same, "t2": other, "t3": none})
+    assert s == {"compared": 2, "equal": 1, "differ": ["t2"], "not_held": ["t3"]}
+
+
+def test_the_starts_step_reads_both_sides_and_writes_nothing_without_a_parity_folder(tmp_path):
+    from learn import board_realamp_run as RAR
+    from learn import board_rebuild2_run as P2
+
+    t = PP.PARITY_TAGS[0]
+    _write(P2.start_path(t, tmp_path, RAR.PAGE), {"render_sha256": "r1", "value": 5.0})
+    doc = PP.do_starts(tmp_path, log=lambda m: None)
+    assert doc["summary"]["compared"] == 0 and len(doc["summary"]["not_held"]) == 8
+    assert doc["rows"][t]["held"] == {"product": False, "brda1": True} and not PP.root(tmp_path).exists()
+    _write(PP.work(t, tmp_path) / "start.json", {"render_sha256": "r1", "value": 5.0})
+    doc = PP.do_starts(tmp_path, log=lambda m: None)
+    assert doc["summary"]["equal"] == 1 and (PP.root(tmp_path) / "starts.json").exists()
 
 
 def test_the_outcome_refuses_another_render_path(tmp_path, monkeypatch):

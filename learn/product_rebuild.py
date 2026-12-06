@@ -124,12 +124,16 @@ def effect_on(v):
 
 def reset_inert_effects(answer, model):
     """(Pure.) A8: the answer's settings with every key of each time effect that is off in the answer set to brd-model's
-    value (the effect's module keys; the doubler's `parameters/doubler*`). -> (settings, [keys changed])."""
+    value (the effect's module keys; the doubler's `parameters/doubler*`). Parameters only: an effect's on/off switch
+    (every `TIME_EFFECT_KEYS` key) is never changed, so the reset can never switch on an effect the heard preset had
+    off (the review's U1-1). -> (settings, [keys changed])."""
     out, changed = dict(answer), []
     for active, prefixes in TIME_EFFECT_KEYS.items():
         if effect_on(answer.get(active)):
             continue
         for k in sorted(answer):
+            if k in TIME_EFFECT_KEYS:
+                continue
             if k.startswith(prefixes) and k in model and answer[k] != model[k]:
                 out[k] = model[k]
                 changed.append(k)

@@ -84,6 +84,11 @@ def test_inert_effects_take_brd_models_values_and_only_when_off():
     on = dict(ans, **{"delay/delayActive": "true"})
     out, changed = PR.reset_inert_effects(on, model)
     assert out["delay/delayTime"] == 350 and "delay/delayTime" not in changed
+    # U1-1: the switches are never reset, even where brd-model's preset had the effect on
+    every_on = dict(model, **{k: "true" for k in PR.TIME_EFFECT_KEYS})
+    out, changed = PR.reset_inert_effects(ans, every_on)
+    assert all(out[k] == "false" for k in PR.TIME_EFFECT_KEYS) and not set(changed) & set(PR.TIME_EFFECT_KEYS)
+    assert out["reverb/reverbActive"] == "false" and out["delay/delayTime"] == 500       # parameters still reset
 
 
 def test_learn_product_path_is_byte_unchanged_since_brd_models_recipe():
