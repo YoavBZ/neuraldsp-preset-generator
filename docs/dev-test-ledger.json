@@ -24853,6 +24853,41 @@
     },
     "not_covered": "parity shows the product runs the heard entry's chain from a given 10-s window onward; not heard: the selector's window, research's class, research's effects, any matched-gain step (A11). Docs say 'heard better on real-amp clean songs', never 'real songs'",
     "seals": "read from origin/main's ledger; the plan's and the outcome's sha256 under _parity_plan and _parity_outcome"
+   },
+   "phase_product_clean_route_parity_plan": {
+    "declared": "2026-12-07, U2 of the clean-route plan, before any parity render (learn/product_parity.py plan at e62efa4d); zero renders",
+    "sha256": "626c81d3e8af850092158d64b1699af5bb48c59ebc61081cf484513ee6e9deb6",
+    "songs": 8,
+    "order": [
+     "14561c71fa72",
+     "27af973299e3",
+     "535de94945fc",
+     "635f78ef5f20",
+     "8e2aa53f8d9f",
+     "95311fb9adb6",
+     "be845a7cf64b",
+     "ef92319b966b"
+    ],
+    "first": [
+     "14561c71fa72",
+     "27af973299e3"
+    ],
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "sources": {
+     "brda1_plan": "ab82fe0c3dc67a08deee7abf294e17ec70ad50ae4c747edabfdbb20dee7a9128",
+     "entry": "66e488a121591b1f70482c138a9c7503186812068d067ddbb3c26497d1825952",
+     "score": "60f6bb127080b5d4e292d711ea8052ded593ee8b5a2d6da585d47187aecb2933"
+    },
+    "budgets": {
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48
+    },
+    "tolerance": 0.005,
+    "lag": 0,
+    "half": "A",
+    "note": "each song's sealed hashes (stem, start, rebuilt DI, carrier, answer) and sealed J0 half B are read from brda-1's sealed records (plan ab82fe0c, brd-rebuild's entry.json 66e488a1, both checked against this ledger) and brd-rebuild's score.json, whose sha256 the plan records",
+    "renders": 0
    }
   }
  ],
