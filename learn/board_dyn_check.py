@@ -13,6 +13,8 @@ are oracle rows: drift-signal diagnostics that gate the training (DYNP_TABLE), n
     $MAIN -m learn.board_dyn_check need-level --data-dir ~/ndsp-presets      # exit 0: the level row runs; 10: not
     (the same four search/score steps with --row dyn-true-level, only after need-level exits 0)
     $MAIN -m learn.board_dyn_check outcome --phase premise --data-dir ~/ndsp-presets   # DYNP, outcome.json once
+    $MAIN -u -m learn.board_dyn_check ruleflip --shard k/3 --data-dir ~/ndsp-presets   # the rule-flip check, 12 a song
+    $MAIN -m learn.board_dyn_check ruleflip-outcome --data-dir ~/ndsp-presets          # DYNR, ruleflip.json once
 
 Every file lives under <data>/board-dyn/premise/ (`board_dyn.premise_root`) and is written once, its record last:
 - **rows** (main venv, zero renders): per song, brd-rebuild's sealed inputs (its plan and entry on the song's root,
@@ -1064,6 +1066,143 @@ def do_outcome(ctx, phase, carry=None):
     return doc, B.file_sha(out)
 
 
+# --- the rule-flip check (phase_board_dyn_ruleflip; renders, 12 a song) ----------------------------------------------------------
+
+def ruleflip_path(t, data=None):
+    return proot(data) / "ruleflip" / f"{t}.json"
+
+
+def ruleflip_out_path(data=None):
+    return proot(data) / "ruleflip.json"
+
+
+def ruleflip_refusal(led):
+    """(Pure.) Why the rule-flip check may not render, or None: P1's cell sealed, and the declaration on origin/board
+    equal to the code's."""
+    if not isinstance((led or {}).get(D.KEY_PREMISE_OUT), dict):
+        return f"{B.BOARD_REF} has no {D.KEY_PREMISE_OUT}: P1's cell is sealed first"
+    d = (led or {}).get(D.KEY_RULEFLIP)
+    if not isinstance(d, dict):
+        return f"{B.BOARD_REF} has no {D.KEY_RULEFLIP}: the declaration first"
+    diff = sorted(k for k, v in D.ruleflip_declaration().items() if d.get(k) != v)
+    return f"{D.KEY_RULEFLIP} on {B.BOARD_REF} is not the code's declaration ({diff})" if diff else None
+
+
+def rf_presets(ctx, t, plan, cache):
+    """The three sealed presets of one song: brd-model's start (the plan's), brd-rebuild's entry (its entry.json sealed
+    on its root), dyn-true-di's answer (P1's search record in force, under this plan, not refused)."""
+    sr = plan["songs"][t]
+    if sr["root"] not in cache:
+        sources(ctx, sr["root"])                          # brd-rebuild's entry.json against its ledger seal
+        cache[sr["root"]] = B.load_entry(B.REBUILD, ctx.root_of(sr["root"]))[2]
+    rec, _ = record_of(ctx, D.ROW_TRUE_DI, t)
+    if rec is None or rec.get("plan_sha256") != plan["sha256"] or refusal_reason(rec):
+        raise SystemExit(f"{t}: dyn-true-di's search record is missing, refused or under another plan")
+    out = {B.MODEL: start_doc(ctx, t, sr), B.REBUILD: cache[sr["root"]][t],
+           D.ROW_TRUE_DI: B.preset_doc(rec["answer"]["select"], rec["answer"]["settings"])}
+    for name, doc in out.items():
+        on = B.time_effects_on(doc["settings"])
+        if on:
+            raise SystemExit(f"{t} {name}: time effects on {on}: stop, for the orchestrator")
+    return out, rec
+
+
+def do_ruleflip(ctx, shard=(0, 1)):
+    """One shard of the rule-flip renders (D.RF_MEASURE), one record a song, written once. -> renders."""
+    plan = require_plan_seal(ctx)
+    require_no_stop(ctx.data)
+    ctx.code_check()
+    require_path(plan)
+    why = ruleflip_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    ctx.machine_check()
+    cache, total, t0 = {}, 0, time.time()
+    for t in R.mine(plan["order"], shard):
+        out = ruleflip_path(t, ctx.data)
+        if out.exists():
+            continue
+        ctx.disk_guard()
+        sr = plan["songs"][t]
+        cars = {c: row_carrier(ctx, w, t, plan) for c, w in D.RF_CARRIER_ROWS.items()}
+        stem = stem_of(ctx, {"tag": t, "root": sr["root"]}, sr["stem_sha256"])
+        truth = ctx.parts(t, sr["root"])["truth"]
+        docs, rec = rf_presets(ctx, t, plan, cache)
+        j0s, j0t = {}, {}
+        for name, doc in docs.items():
+            for c, x32 in cars.items():
+                y, _ = B.render_preset(x32, doc)
+                js, jt = B.judge_truth(stem, y, x32), B.judge_truth(truth, y, x32)
+                if not all(math.isfinite(v) and v > 0 for v in list(js.values()) + list(jt.values())):
+                    raise SystemExit(f"{t} {name} {c}: a J0 that is not finite or not positive: stop and audit")
+                j0s.setdefault(name, {})[c] = js
+                j0t.setdefault(name, {})[c] = jt
+                total += 2
+        save_once(out, json.loads(json.dumps({
+            "schema": "board-dyn-ruleflip-1", "tag": t, "commit": ctx.commit(), "plan_sha256": plan["sha256"],
+            "render_path": B.RENDER_PATH, "renders": D.RF_RENDERS,
+            "presets_sha256": {n: hashlib.sha256(B.preset_bytes(d)).hexdigest() for n, d in docs.items()},
+            "carriers_sha256": {c: npy_sha(x) for c, x in cars.items()}, "j0_stem": j0s, "j0_truth": j0t,
+            "search_final_fresh": ((rec.get("final_fresh") or {}).get("value")),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}, default=float)))
+        ctx.log(f"ruleflip {t}: " + "; ".join(f"{n} {c} A {j0s[n][c]['A']:.4f}" for n in j0s for c in j0s[n])
+                + f"; shard total {total} in {time.time() - t0:.0f} s")
+    return total
+
+
+def do_ruleflip_outcome(ctx, carry=None):
+    """DYNR's cell (zero renders), ruleflip.json once. -> (doc, sha256)."""
+    plan = require_plan_seal(ctx)
+    why = ruleflip_refusal(ctx.ledger())
+    if why:
+        raise SystemExit(why)
+    out = ruleflip_out_path(ctx.data)
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once")
+    recs = {t: read_json(ruleflip_path(t, ctx.data)) for t in plan["order"]}
+    missing = sorted(t for t, r in recs.items() if r is None or r.get("plan_sha256") != plan["sha256"])
+    if missing:
+        raise SystemExit(f"the rule-flip records are missing or under another plan: {missing}")
+    why = B.render_path_refusal({"plan": plan, **{f"ruleflip/{t}": r for t, r in recs.items()}}, carry)
+    if why:
+        raise SystemExit(f"the rule-flip records: {why}")
+    a = {t: {n: {c: r["j0_stem"][n][c]["A"] for c in D.RF_CARRIERS} for n in D.RF_PRESETS} for t, r in recs.items()}
+    per = {t: D.ruleflip_d(v) for t, v in a.items()}
+    deciding = D.deciding_songs({t: plan["songs"][t] for t in plan["order"]})
+    cell = D.ruleflip_outcome(per, deciding)
+
+    def lnt(t, n, c, h):
+        r = recs[t]["j0_truth"]
+        return math.log(r[n][c][h] / r[B.MODEL][c][h])
+
+    songs = {t: {"session": plan["songs"][t]["session"], "right_amp": plan["songs"][t]["right_amp"],
+                 "deciding": t in deciding, "d_stem_A": per[t],
+                 "d_stem_B": {n: {c: math.log(recs[t]["j0_stem"][n][c]["B"] / recs[t]["j0_stem"][B.MODEL][c]["B"])
+                                  for c in D.RF_CARRIERS} for n in D.RF_PRESETS[1:]},
+                 "d_truth": {n: {c: {h: lnt(t, n, c, h) for h in "AB"} for c in D.RF_CARRIERS}
+                             for n in D.RF_PRESETS[1:]},
+                 "search_final_fresh": recs[t].get("search_final_fresh"),
+                 "j0_stem_A_measured_true_di": a[t][D.ROW_TRUE_DI]["measured"]} for t in plan["order"]}
+    doc = {"schema": "board-dyn-ruleflip-outcome-1", "plan_sha256": plan["sha256"], "cell": cell, "deciding": deciding,
+           "songs": songs, "renders": sum(r["renders"] for r in recs.values()),
+           "records_sha256": {t: B.file_sha(ruleflip_path(t, ctx.data)) for t in plan["order"]},
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, json.loads(json.dumps(doc, default=float)))
+    return doc, B.file_sha(out)
+
+
+def cmd_ruleflip(args):
+    n = do_ruleflip(_ctx(args), args.shard)
+    print(f"BOARD-DYN RULEFLIP DONE {args.shard[0]}/{args.shard[1]}: {n} renders", flush=True)
+
+
+def cmd_ruleflip_outcome(args):
+    doc, sha = do_ruleflip_outcome(_ctx(args))
+    c = doc["cell"]
+    print(f"BOARD-DYN RULEFLIP {c['code']}: {c['then']}\ndeciding {doc['deciding']}: {json.dumps(c['deciding'])}\n"
+          f"for {D.KEY_RULEFLIP_OUT}: {json.dumps({'code': c['code'], 'sha256': sha, 'renders': doc['renders']})}")
+
+
 # --- the command line ------------------------------------------------------------------------------------------------------------
 
 def cmd_rows(args):
@@ -1127,11 +1266,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_dyn_check", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("rows", cmd_rows), ("plan", cmd_plan), ("repro", cmd_repro), ("search", cmd_search),
-                     ("score", cmd_score), ("need-level", cmd_need_level), ("outcome", cmd_outcome)):
+                     ("score", cmd_score), ("need-level", cmd_need_level), ("outcome", cmd_outcome),
+                     ("ruleflip", cmd_ruleflip), ("ruleflip-outcome", cmd_ruleflip_outcome)):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=str(B.DATA))
         if name in ("search", "score"):
             p.add_argument("--row", required=True, choices=ALL_ROWS)
+        if name in ("search", "score", "ruleflip"):
             p.add_argument("--shard", type=BB.shard, default=(0, 1))
         if name == "search":
             p.add_argument("--first", type=int, default=0)

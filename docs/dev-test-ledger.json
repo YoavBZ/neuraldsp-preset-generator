@@ -23857,6 +23857,69 @@
      "C4": "the hand-back's 'the stem-target search moves away from the truth where the start was already on the right amp' names the wrong suspect: through the raw DI the stem target ranks brd-model above brd-rebuild on all four first-session right-amp songs; the likelier cause is the rule's re-EQ in the carrier. The 'vs brd-model's X J0' column is an 8-song subset; its gap is the subset, not the path"
     },
     "next": "the orchestrator's technical call: the rule-flip check (phase_board_dyn_ruleflip), then dyn-raw-di offered on a flip, route 2 on none"
+   },
+   "phase_board_dyn_ruleflip": {
+    "declared": "2026-12-06, before any rule-flip render; the orchestrator's technical call after P1's audit",
+    "audit_sha256": "03cedf63f9391a3a2f323c6039359b599a49f305294c3d9ef9a1b9e792bdb287",
+    "keys": {
+     "this": "phase_board_dyn_ruleflip",
+     "declared_for_later": [
+      "phase_board_dyn_ruleflip_outcome"
+     ],
+     "read_from": "origin/board"
+    },
+    "presets": [
+     "brd-model",
+     "brd-rebuild",
+     "dyn-true-di"
+    ],
+    "deciding_preset": "dyn-true-di",
+    "carriers": [
+     "measured",
+     "raw"
+    ],
+    "carrier_rows": {
+     "measured": "dyn-true-di",
+     "raw": "dyn-raw-di"
+    },
+    "renders_a_song": 12,
+    "renders": 156,
+    "songs": "the 13 P1 songs (plan.json's order); the deciding songs are the right-amp songs (brd-model's amp is the truth's) on the backing session that holds most P1 songs: the audit's four first-session right-amp songs. The other right-amp song (the other session) and the 8 wrong-amp songs are beside",
+    "measure": "each preset through each carrier by board.render_preset (2 renders, a fresh primed process, the judge renders' trim), then J0 against the stem on both halves at lag 0 (board.judge_truth with the stem as the reference and the carrier as the dry input); half A decides, as the search's own half; J0 against the true guitar beside on both halves. d(song, preset, carrier) = ln(J0 of the preset / J0 of brd-model's), against the stem on half A, through that carrier",
+    "rule": "a song flips when, for dyn-true-di's preset, d through the measured carrier is below 0 (the rule-levelled carrier prefers the searched preset) and d through the raw carrier is above 0 (the raw DI prefers brd-model's). DYNR-flip: on the deciding songs, the mean of d measured is below 0, the mean of d raw is above 0, and at least 3 of the 4 songs flip (a majority of the four, written before any number); otherwise DYNR-none. brd-rebuild's preset is read the same way, beside, never deciding",
+    "drift": "a component read by the score on the 13 stored P1 songs scored again; an oracle carrier (the true DI); no entry, no board change",
+    "calls": {
+     "orchestrator": "the orchestrator's technical call (2026-12-06): declare, then run the audit's rule-flip check; flip -> offer dyn-raw-di to the user; no flip -> route 2 returns; at most about 160 renders",
+     "implementer": [
+      "dyn-true-di's preset decides (the row dyn-raw-di would redo with the rule removed); brd-rebuild's beside",
+      "the audit's amp-ranking renders are not in this batch: with them the batch would be about 312 renders (2 x 3 amps x 13 songs x 2 carriers more) against the call's 160, and the start each amp would take is not declared; left for the orchestrator",
+      "the code check is HEAD on origin/board with learn/ clean (the P1 plan's commit pin does not apply to this later code); every record carries the commit and the render path, and the render path must be P1's plan's"
+     ]
+    },
+    "table": {
+     "order": [
+      "DYNR-flip",
+      "DYNR-none"
+     ],
+     "cells": {
+      "DYNR-flip": {
+       "match": {
+        "flip": true
+       },
+       "when": "the carrier rule flips the stem's ranking of dyn-true-di's preset against brd-model's on the deciding right-amp songs (RF_RULE)",
+       "then": "the rule is the likely lever: offer the user dyn-raw-di (the true DI with the LUFS step only, the same search and score, about 3.45k renders; it runs only once phase_board_dyn_raw_di holds the user's yes); the fine-tune and the level stage stay held",
+       "best": "unchanged"
+      },
+      "DYNR-none": {
+       "match": {
+        "flip": false
+       },
+       "when": "no such flip (RF_RULE)",
+       "then": "the rule hypothesis is dropped; route 2 (a learned tone measure) returns as the lead for crunch, with the numbers; dyn-raw-di is not offered as the next step",
+       "best": "unchanged"
+      }
+     }
+    }
    }
   }
  ],

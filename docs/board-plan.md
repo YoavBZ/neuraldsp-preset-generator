@@ -1718,6 +1718,37 @@ plan step compares both.
 - **Beside (the review's note).** ln against brd-model's X-rendered half-B J0, where phase_board_x_parity holds it (the
   board root's 8 crunch songs), so that part of the ratio has no path mix.
 
+### P1's outcome (2026-12-06, `phase_board_dyn_premise_outcome`): DYNP-carrier-only, by the score
+Two oracle rows on 13 songs (6,870 renders, about 61 min), each ln(J0 of the row / J0 of brd-model) on half B through
+the true DI:
+- dyn-true-di: -0.137 [-0.326, +0.051], not decided.
+- dyn-true-level: +0.019 [-0.237, +0.274].
+- So no level stage is built.
+
+The audit's corrections are part of the seal:
+- C1: the true-DI row's gain sits on the wrong-amp songs. Against brd-rebuild it is -0.180, decided; on the right-amp
+  songs it is +0.015.
+- C2: the level was "not shown to" help.
+- C3: the carrier rule puts every carrier on one average-guitar spectrum, 0.4 to 6.4 dB rms an octave from the raw true
+  DI.
+- C4: through the raw DI, the stem target ranks presets as the truth does.
+
+These are drift-signal diagnostics, never results.
+
+### The rule-flip check (`phase_board_dyn_ruleflip`, declared before any render)
+The orchestrator's technical call after the audit. A diagnostic: no entry, no board change.
+- **What is rendered:** on the 13 P1 songs, brd-model's, brd-rebuild's and dyn-true-di's sealed presets, each through
+  two carriers: the carrier rule's measure(DI) (P1's true-DI carrier) and the LUFS-only true DI (dyn-raw-di's carrier).
+- **The measure:** J0 against the stem on half A; the truth beside. 12 renders a song, 156 in all.
+- **What decides:** dyn-true-di's preset on the right-amp songs of the main backing session (four songs).
+  - A song flips when the measured carrier prefers dyn-true-di's preset over brd-model's (d below 0) while the raw DI
+    prefers brd-model's (d above 0).
+  - DYNR-flip needs the mean d through the measured carrier below 0, the mean d through the raw DI above 0, and at least
+    3 of the 4 songs flipping.
+  - DYNR-flip offers the user dyn-raw-di (about 3.45k renders, on a yes only); DYNR-none brings route 2 back.
+- **Beside, never deciding:** brd-rebuild's preset is read the same way. The audit's amp-ranking renders are not in this
+  batch.
+
 ### Later phases, declared now (built only after DYNP-level: O1)
 - **P2, `DYNF_TABLE`:** DYNF-learned (the crunch level error of C′ + stage decided lower than C′'s for both nets on
   their read halves, clustered by DI file, and no kept step 0) runs P3; otherwise DYNF-flat goes to the user.

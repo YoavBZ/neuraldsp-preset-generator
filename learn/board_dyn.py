@@ -906,6 +906,129 @@ def declaration(v1=False):
     return json.loads(json.dumps(d))
 
 
+# --- the rule-flip check (after P1's audit; ledger phase_board_dyn_ruleflip) --------------------------------------------------
+#
+# The orchestrator's technical call of 2026-12-06, from the P1 audit's section 4 (handover dyn-p1-audit.md, CONFIRMED
+# WITH CORRECTIONS): before the raw-DI row is offered, does the carrier rule's levelling (song_bank.measure, a whole-signal
+# EQ toward the average guitar) flip how the stem ranks presets? A diagnostic (a drift signal: a component read on the 13
+# P1 songs, never a result, no entry). No search: each sealed preset rendered once through each of two carriers of the
+# true DI, J0 against the stem.
+
+KEY_RULEFLIP = KEY + "_ruleflip"
+KEY_RULEFLIP_OUT = KEY_RULEFLIP + "_outcome"
+RF_PRESETS = ("brd-model", "brd-rebuild", ROW_TRUE_DI)   # brd-model's sealed start, brd-rebuild's sealed entry, P1's row
+RF_DECIDING = ROW_TRUE_DI                                # the preset whose flip decides (the row dyn-raw-di would redo)
+RF_CARRIERS = ("measured", "raw")                        # P1's dyn-true-di carrier (measure(DI)) and dyn-raw-di's (LUFS)
+RF_CARRIER_ROWS = {"measured": ROW_TRUE_DI, "raw": ROW_RAW_DI}
+RF_RENDERS = 2 * len(RF_PRESETS) * len(RF_CARRIERS)      # a song: 12 (board.render_preset, fresh and primed)
+RF_SONGS_RULE = ("the 13 P1 songs (plan.json's order); the deciding songs are the right-amp songs (brd-model's amp is "
+                 "the truth's) on the backing session that holds most P1 songs: the audit's four first-session "
+                 "right-amp songs. The other right-amp song (the other session) and the 8 wrong-amp songs are beside")
+RF_MEASURE = ("each preset through each carrier by board.render_preset (2 renders, a fresh primed process, the judge "
+              "renders' trim), then J0 against the stem on both halves at lag 0 (board.judge_truth with the stem as the "
+              "reference and the carrier as the dry input); half A decides, as the search's own half; J0 against the "
+              "true guitar beside on both halves. d(song, preset, carrier) = ln(J0 of the preset / J0 of brd-model's), "
+              "against the stem on half A, through that carrier")
+RF_RULE = ("a song flips when, for dyn-true-di's preset, d through the measured carrier is below 0 (the rule-levelled "
+           "carrier prefers the searched preset) and d through the raw carrier is above 0 (the raw DI prefers "
+           "brd-model's). DYNR-flip: on the deciding songs, the mean of d measured is below 0, the mean of d raw is "
+           "above 0, and at least 3 of the 4 songs flip (a majority of the four, written before any number); "
+           "otherwise DYNR-none. brd-rebuild's preset is read the same way, beside, never deciding")
+DYNR_TABLE = (
+    {"code": "DYNR-flip", "match": {"flip": True},
+     "when": "the carrier rule flips the stem's ranking of dyn-true-di's preset against brd-model's on the deciding "
+             "right-amp songs (RF_RULE)",
+     "then": ("the rule is the likely lever: offer the user dyn-raw-di (the true DI with the LUFS step only, the same "
+              "search and score, about 3.45k renders; it runs only once phase_board_dyn_raw_di holds the user's yes); "
+              "the fine-tune and the level stage stay held"), "best": UNCHANGED},
+    {"code": "DYNR-none", "match": {"flip": False},
+     "when": "no such flip (RF_RULE)",
+     "then": ("the rule hypothesis is dropped; route 2 (a learned tone measure) returns as the lead for crunch, with "
+              "the numbers; dyn-raw-di is not offered as the next step"), "best": UNCHANGED},
+)
+RF_DRIFT = ("a component read by the score on the 13 stored P1 songs scored again; an oracle carrier (the true DI); no "
+            "entry, no board change")
+
+
+def dynr_table_problems(table=DYNR_TABLE):
+    return B.table_problems(table, (UNCHANGED,), [{"flip": True}, {"flip": False}])
+
+
+def deciding_songs(songs):
+    """(Pure.) RF_SONGS_RULE: songs {tag: {"right_amp", "session"}} -> the right-amp songs on the modal session, in tag
+    order."""
+    from collections import Counter
+
+    if not songs:
+        return []
+    top = Counter(s["session"] for s in songs.values()).most_common()
+    main = sorted(k for k, n in top if n == top[0][1])[0]
+    return sorted(t for t, s in songs.items() if s["right_amp"] and s["session"] == main)
+
+
+def ruleflip_d(j0):
+    """(Pure.) j0: {preset: {carrier: J0 against the stem, half A}} for one song -> {preset: {carrier: d}} for the two
+    searched presets (ln against brd-model's J0 through the same carrier)."""
+    out = {}
+    for p in RF_PRESETS[1:]:
+        out[p] = {c: math.log(j0[p][c] / j0[RF_PRESETS[0]][c]) for c in RF_CARRIERS}
+    return out
+
+
+def flips(d):
+    """(Pure.) One song's flip for one preset: d measured below 0 and d raw above 0."""
+    return d["measured"] < 0 and d["raw"] > 0
+
+
+def ruleflip_outcome(per_song, deciding):
+    """(Pure.) DYNR's cell. per_song: {tag: {preset: {carrier: d}}} (ruleflip_d); deciding: the deciding tags.
+    -> {"code", "state", "then", "deciding": {...}, "beside": {...}}."""
+    def summary(tags, preset):
+        rows = [per_song[t][preset] for t in tags]
+        if not rows:
+            return {"songs": 0, "mean_measured": None, "mean_raw": None, "flipped": 0, "flipped_tags": []}
+        return {"songs": len(rows), "mean_measured": sum(r["measured"] for r in rows) / len(rows),
+                "mean_raw": sum(r["raw"] for r in rows) / len(rows),
+                "flipped": sum(1 for r in rows if flips(r)),
+                "flipped_tags": [t for t in tags if flips(per_song[t][preset])]}
+
+    dec = summary(deciding, RF_DECIDING)
+    flip = bool(dec["songs"]) and dec["mean_measured"] < 0 < dec["mean_raw"] and dec["flipped"] >= 3
+    state = {"flip": flip}
+    code = B.table_code(state, DYNR_TABLE)
+    cell = next(c for c in DYNR_TABLE if c["code"] == code)
+    rest = sorted(t for t in per_song if t not in deciding)
+    return {"code": code, "state": state, "when": cell["when"], "then": cell["then"], "deciding": dec,
+            "beside": {"brd-rebuild_deciding": summary(deciding, "brd-rebuild"),
+                       "dyn-true-di_other_songs": summary(rest, RF_DECIDING),
+                       "brd-rebuild_other_songs": summary(rest, "brd-rebuild")},
+            "rule": RF_RULE, "drift": RF_DRIFT}
+
+
+RF_CALLS = {
+    "orchestrator": "the orchestrator's technical call (2026-12-06): declare, then run the audit's rule-flip check; "
+                    "flip -> offer dyn-raw-di to the user; no flip -> route 2 returns; at most about 160 renders",
+    "implementer": ["dyn-true-di's preset decides (the row dyn-raw-di would redo with the rule removed); brd-rebuild's "
+                    "beside",
+                    "the audit's amp-ranking renders are not in this batch: with them the batch would be about 312 "
+                    "renders (2 x 3 amps x 13 songs x 2 carriers more) against the call's 160, and the start each amp "
+                    "would take is not declared; left for the orchestrator",
+                    "the code check is HEAD on origin/board with learn/ clean (the P1 plan's commit pin does not apply "
+                    "to this later code); every record carries the commit and the render path, and the render path must "
+                    "be P1's plan's"]}
+
+
+def ruleflip_declaration():
+    """`phase_board_dyn_ruleflip`'s code-built part (the ledger holds it before any render; a test holds them
+    equal)."""
+    d = {"keys": {"this": KEY_RULEFLIP, "declared_for_later": [KEY_RULEFLIP_OUT], "read_from": B.BOARD_REF},
+         "presets": list(RF_PRESETS), "deciding_preset": RF_DECIDING, "carriers": list(RF_CARRIERS),
+         "carrier_rows": RF_CARRIER_ROWS, "renders_a_song": RF_RENDERS, "renders": 13 * RF_RENDERS,
+         "songs": RF_SONGS_RULE, "measure": RF_MEASURE, "rule": RF_RULE, "drift": RF_DRIFT, "calls": RF_CALLS,
+         "table": {"order": [c["code"] for c in DYNR_TABLE], "cells": _cells(DYNR_TABLE)}}
+    return json.loads(json.dumps(d))
+
+
 # --- the command line (zero renders) ---------------------------------------------------------------------------------------
 
 def cmd_table(_args):

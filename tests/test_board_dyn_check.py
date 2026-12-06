@@ -439,6 +439,50 @@ def test_a_score_with_no_finite_j0_stops(dyn):
     assert stop["reason"] == D.STOP_REASONS[5] and stop["numbers"]["tag"] == dyn.used[0]
 
 
+def test_the_ruleflip_check_renders_twelve_a_song_after_its_seals(dyn, monkeypatch):
+    np = dyn.np
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    seen = []
+    real = B.render_preset
+
+    def spy(di, doc):
+        seen.append((C.npy_sha(np.asarray(di, np.float32)), doc["select"]))
+        return real(di, doc)
+    monkeypatch.setattr(B, "render_preset", spy)
+    with pytest.raises(SystemExit, match=D.KEY_PREMISE_OUT):
+        C.do_ruleflip(ctx)
+    dyn.w.ledger[D.KEY_PREMISE_OUT] = {"code": "DYNP-carrier-only"}
+    with pytest.raises(SystemExit, match=D.KEY_RULEFLIP):
+        C.do_ruleflip(ctx)
+    dyn.w.ledger[D.KEY_RULEFLIP] = D.ruleflip_declaration()
+    with pytest.raises(SystemExit, match="written once|missing"):
+        C.do_ruleflip_outcome(ctx)
+    assert C.do_ruleflip(ctx) == 12 * len(dyn.used) and len(seen) == 6 * len(dyn.used)
+    want = {plan["songs"][t]["carriers"][w] for t in dyn.used for w in (D.ROW_TRUE_DI, D.ROW_RAW_DI)}
+    assert {s for s, _ in seen} == want                                   # only the two declared carriers
+    rec = json.loads(C.ruleflip_path(dyn.used[0], dyn.data).read_text())
+    assert set(rec["j0_stem"]) == set(D.RF_PRESETS) and rec["render_path"] == B.RENDER_PATH and rec["renders"] == 12
+    assert C.do_ruleflip(ctx) == 0                                        # written once, resumable
+    out, _ = C.do_ruleflip_outcome(ctx)
+    assert out["cell"]["code"] == "DYNR-none" and out["renders"] == 12 * len(dyn.used)   # the stub judge: d = 0
+    assert out["deciding"] == [dyn.used[0]]                               # the right-amp song on the main session
+    with pytest.raises(SystemExit, match="written once"):
+        C.do_ruleflip_outcome(ctx)
+
+
+def test_the_ruleflip_outcome_refuses_a_planted_mixed_render_path(dyn):
+    ctx, plan = _through_repro(dyn)
+    C.do_search(ctx, D.ROW_TRUE_DI, first=2)
+    dyn.w.ledger[D.KEY_PREMISE_OUT] = {"code": "DYNP-carrier-only"}
+    dyn.w.ledger[D.KEY_RULEFLIP] = D.ruleflip_declaration()
+    C.do_ruleflip(ctx)
+    p = C.ruleflip_path(dyn.used[1], dyn.data)
+    p.write_text(json.dumps({**json.loads(p.read_text()), "render_path": "made-up-path"}))
+    with pytest.raises(SystemExit, match="mixes render paths"):
+        C.do_ruleflip_outcome(ctx)
+
+
 def test_a_row_view_never_leaves_a_song_out_unseen(dyn):
     ctx, plan = _through_repro(dyn)
     C.do_search(ctx, D.ROW_TRUE_DI, first=2)

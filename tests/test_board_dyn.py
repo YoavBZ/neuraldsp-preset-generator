@@ -377,3 +377,54 @@ def test_math_is_finite_in_the_declaration():
     d = D.declaration()
     s = json.dumps(d)
     assert "NaN" not in s and "Infinity" not in s and math.isfinite(d["premise"]["constants"]["x_floor"])
+
+
+# --- the rule-flip check (phase_board_dyn_ruleflip) -------------------------------------------------------------------------
+
+def _d(meas, raw):
+    return {"measured": meas, "raw": raw}
+
+
+def test_the_ruleflip_table_and_its_rule_on_its_edges():
+    assert D.dynr_table_problems() == [] and [c["code"] for c in D.DYNR_TABLE] == ["DYNR-flip", "DYNR-none"]
+    assert D.dynr_table_problems(D.DYNR_TABLE[:1]) and D.dynr_table_problems(D.DYNR_TABLE + D.DYNR_TABLE[:1])
+    reb = _d(0.1, 0.1)
+    per = {f"s{i}": {"brd-rebuild": reb, D.ROW_TRUE_DI: _d(-0.2, 0.2)} for i in range(3)}
+    per["s3"] = {"brd-rebuild": reb, D.ROW_TRUE_DI: _d(0.05, -0.05)}         # 3 of 4 flip, means -0.1375 / +0.1375
+    dec = ["s0", "s1", "s2", "s3"]
+    out = D.ruleflip_outcome(per, dec)
+    assert out["code"] == "DYNR-flip" and out["deciding"]["flipped"] == 3 and out["deciding"]["flipped_tags"] == dec[:3]
+    per["s2"] = {"brd-rebuild": reb, D.ROW_TRUE_DI: _d(-0.2, -0.01)}       # 2 of 4
+    assert D.ruleflip_outcome(per, dec)["code"] == "DYNR-none"
+    four = {t: {"brd-rebuild": reb, D.ROW_TRUE_DI: _d(-0.1, 0.05)} for t in dec}
+    four["s3"] = {"brd-rebuild": reb, D.ROW_TRUE_DI: _d(0.5, -0.5)}        # 3 flip, but the means' signs fail
+    assert D.ruleflip_outcome(four, dec)["code"] == "DYNR-none"
+    assert D.ruleflip_outcome({}, [])["code"] == "DYNR-none"
+    assert D.flips(_d(-1e-9, 1e-9)) and not D.flips(_d(0.0, 0.1)) and not D.flips(_d(-0.1, 0.0))
+    assert D.ruleflip_outcome(per, dec)["beside"]["brd-rebuild_deciding"]["flipped"] == 0
+
+
+def test_the_deciding_songs_and_d():
+    songs = {"a": {"right_amp": True, "session": "F"}, "b": {"right_amp": True, "session": "T"},
+             "c": {"right_amp": False, "session": "F"}, "d": {"right_amp": True, "session": "F"}}
+    assert D.deciding_songs(songs) == ["a", "d"] and D.deciding_songs({}) == []
+    j0 = {"brd-model": {"measured": 2.0, "raw": 1.0}, "brd-rebuild": {"measured": 1.0, "raw": 2.0},
+          D.ROW_TRUE_DI: {"measured": 4.0, "raw": 1.0}}
+    d = D.ruleflip_d(j0)
+    assert d["brd-rebuild"] == {"measured": pytest.approx(math.log(0.5)), "raw": pytest.approx(math.log(2.0))}
+    assert d[D.ROW_TRUE_DI] == {"measured": pytest.approx(math.log(2.0)), "raw": pytest.approx(0.0)}
+    assert D.RF_RENDERS == 12 and D.ruleflip_declaration()["renders"] == 156
+
+
+def test_the_ruleflip_declaration_is_in_the_ledger_before_any_render():
+    e = _ledger_entry()
+    d = e[D.KEY_RULEFLIP]
+    for k, v in D.ruleflip_declaration().items():
+        assert d[k] == v, k
+    ks = list(e)
+    assert ks.index(D.KEY_RULEFLIP) > ks.index(D.KEY_PREMISE_OUT)
+    assert D.KEY_RULEFLIP_OUT not in ks[:ks.index(D.KEY_RULEFLIP)]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
+    assert e[D.KEY_PREMISE_OUT]["code"] == "DYNP-carrier-only"
+    assert set(e[D.KEY_PREMISE_OUT]["note_audit_corrections"]) == {"C1", "C2", "C3", "C4"}
