@@ -25748,6 +25748,83 @@
     "seals": "read from origin/main's ledger only (A5); brdd-1's records from disk; the plan's and the outcome's sha256 under _parity_plan and _parity_outcome",
     "not_covered": "the selector's window, research's class and effects, the level, the user's own guitar; built crunch songs only, never 'real songs'",
     "code": "learn/product_rebuild.py (the stage), learn/product_parity.py (the clean check with its Source adapter; its declaration pins the routes as declared), learn/product_parity_crunch.py (this check); learn/product_path.py unchanged"
+   },
+   "phase_product_crunch_route_parity_plan": {
+    "declared": "2026-12-07, U2 of the crunch-route plan, before any parity render (learn/product_parity_crunch.py plan at 8153fc1b); zero renders",
+    "sha256": "08dbabc706b199b7c9b2b9f4fed999abf11dadf781b007f78a032a55a8752741",
+    "songs": 18,
+    "deciding": 13,
+    "order": [
+     "0445c76d197b",
+     "0640d7622402",
+     "210bf663dd50",
+     "32b99a60685e",
+     "4d65a816cc27",
+     "5979ba307dfb",
+     "63058735d1d4",
+     "7314921d68f2",
+     "8a64ed9e8177",
+     "8fbd62e887e3",
+     "997c6caddd4f",
+     "9d7395b47233",
+     "9ebc6f5a2142",
+     "b4e3699d0013",
+     "b8b74bdbd731",
+     "bdebd6ccb669",
+     "d505ff40a9f3",
+     "eeade83fcc02"
+    ],
+    "first": [
+     "0640d7622402",
+     "210bf663dd50"
+    ],
+    "fallbacks": {
+     "0445c76d197b": {
+      "code": "carrier",
+      "placement_ms": -3.0
+     },
+     "8a64ed9e8177": {
+      "code": "carrier",
+      "placement_ms": -4.0
+     },
+     "8fbd62e887e3": {
+      "code": "rebuild",
+      "placement_ms": null
+     },
+     "b4e3699d0013": {
+      "code": "carrier",
+      "placement_ms": 12.0
+     },
+     "b8b74bdbd731": {
+      "code": "carrier",
+      "placement_ms": 3.0
+     }
+    },
+    "anchors": [
+     "210bf663dd50",
+     "32b99a60685e",
+     "997c6caddd4f",
+     "9d7395b47233"
+    ],
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "sources": {
+     "brdd1_plan": "8dc05f22400ecb75f2e5b535e468c19c7616e656c582240605900a6deac53ad9",
+     "carriers": "e9208eecd0f6d67517462858b60a49651a4a27def8457ae47871af3c2f289746",
+     "entry": "a4868c88a764b6fa953408e280ad6d7732df6142639fc6f640d21eb29230db12",
+     "model_entry": "408ea867f4a137c32160a9cd90d26f127bd8b18b012c01994261d1d4ac76ea95",
+     "score": "e8d931ac8339dc5754cc919846354a4369fc9900fd0e594388d49c87c1e85900",
+     "model_score": "1c12e64972b0aa43c38aa8da29bb063dfbeaccbfd2cc5dece2d7745ff572cc01"
+    },
+    "budgets": {
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48
+    },
+    "tolerance": 0.005,
+    "lag": 0,
+    "half": "A",
+    "note": "each song's sealed hashes (stem, start, rebuilt DI, carrier, answer) and sealed J0 are read from brdd-1's sealed records (its plan, carriers.json, brd-dyn's and brd-model's entry.json and score.json, each checked against this ledger's brdd-1 seals); the fallbacks are read from carriers.json (A2) and the anchors are the deciding songs whose sealed gate keys equal brd-model's (A3)",
+    "renders": 0
    }
   }
  ],
