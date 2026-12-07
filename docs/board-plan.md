@@ -2211,3 +2211,28 @@ carrier's sha256, the reason and the placement).
 
 **Not covered:** the selector's window, research's class and effects, the level, the user's own guitar. Built crunch
 songs only, never released songs.
+
+### The parity outcome (2026-12-07, audited: CONFIRMED WITH CORRECTIONS)
+
+Sealed as `phase_product_crunch_route_parity_outcome` (outcome.json 5fbc366b, unchanged; the audit's C1 to C8 are in
+the row's wording). The run spent 3,683 renders: 216 model path, 3,425 search (with their start renders), 16 cards,
+26 gate row.
+
+- **PCR-within.** Inputs hash-equal on all 13 deciding songs (the stem and the carrier by array hash, the rebuilt DI by
+  file hash, the start by preset hash). No deciding search fell back. The 5 fallbacks fell back as sealed, at their
+  sealed placements, from brd-model's sealed start; their preset's settings equal brd-model's.
+- **Equal by the score:** 5 of 13 finals exact; 10 of 13 the same sound by the null rule (not heard; one passes by
+  0.4 dB). The mean ln J0 product / J0 sealed on half B is +0.0012, 90% interval [−0.0072, +0.0096], inside ±0.05; the
+  largest song is +0.054, inside 0.10. Three finals are different-sounding presets, equal by the score and not heard.
+- **The renderer drift.** Start renders differ by 7.8e-10 to 2.6e-8 relative on all 13 songs. Inside the searches,
+  identical trial settings score 1e-6 to 4.6e-5 apart, with peaks moving up to 1.4 dB on clipping renders. That drift
+  flips choices between near-equal points. The card path reproduces the heard clips at −133 dB. So the product ships
+  the method, equal by the score, not the heard presets.
+- **PCG-acts.** The 4 anchors hold at −133 dB with J0 equal to the sealed score. On 3 songs the search set the noise
+  gate about 24 dB above brd-model's (around −40 dBFS), and swapping in brd-model's gate changes the sound. Crunch keeps
+  the search's own gate, which is how brd-dyn was heard (the user's D3 default; it does not block U3). By the score
+  only, not heard: on 2 of those songs brd-model's gate is closer, ln −0.19 on half B.
+- **The beside row.** The product's gap to brd-model on half B is −0.178 [−0.304, −0.051], beside brdd-1's sealed
+  −0.179.
+- **Next:** U3 ships the crunch route. The release notes say "equal by the score, 5 of 13 exact, 10 of 13 the same
+  sound (null rule, not heard)", built crunch songs only, with the gate note.

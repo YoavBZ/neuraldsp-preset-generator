@@ -103,8 +103,12 @@ lives in the linked documents. Last updated 2026-12-07.
 - **The crunch route, declared 2026-12-07** ([plan section](board-plan.md#the-crunch-route-brd-dyn-into-the-product-declared-2026-12-07);
   ledger `phase_product_crunch_route`): the stage takes brd-dyn's LUFS-only levelling for crunch (clean unchanged);
   the parity check `learn/product_parity_crunch.py` must reproduce brdd-1's 13 deciding brd-dyn presets, its 5
-  fallbacks as sealed, and read the gate row (PCG) before the product flips crunch's route. Code only, nothing run;
-  the product still routes crunch to brd-model.
+  fallbacks as sealed, and read the gate row (PCG) before the product flips crunch's route. **Parity run and
+  audited 2026-12-07: PCR-within, PCG-acts** (`phase_product_crunch_route_parity_outcome`, CONFIRMED WITH
+  CORRECTIONS): equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard); mean ln J0 +0.0012
+  [−0.0072, +0.0096] on half B, the largest song +0.054; the 5 fallbacks as sealed; 3,683 renders. The gate row's
+  anchors hold; the swap to brd-model's gate acts on 3 songs, so crunch keeps the search's own gate (the user's D3
+  default; by the score only, brd-model's gate is closer on 2 of them, not heard). U3 may ship the crunch route.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
