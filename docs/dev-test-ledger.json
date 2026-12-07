@@ -25825,6 +25825,72 @@
     "half": "A",
     "note": "each song's sealed hashes (stem, start, rebuilt DI, carrier, answer) and sealed J0 are read from brdd-1's sealed records (its plan, carriers.json, brd-dyn's and brd-model's entry.json and score.json, each checked against this ledger's brdd-1 seals); the fallbacks are read from carriers.json (A2) and the anchors are the deciding songs whose sealed gate keys equal brd-model's (A3)",
     "renders": 0
+   },
+   "phase_product_crunch_route_parity_outcome": {
+    "sealed": "2026-12-07, U2's outcome (learn/product_parity_crunch.py outcome at 0805e195), after the independent audit; the file unchanged",
+    "code": "PCR-within",
+    "pcg": "PCG-acts",
+    "sha256": "5fbc366bb0e707d7c0c8289bd7e30c833b72c6f03a73e50411a0f6ec6dce9972",
+    "plan_sha256": "08dbabc706b199b7c9b2b9f4fed999abf11dadf781b007f78a032a55a8752741",
+    "exact": "5 of 13",
+    "same_sound": "10 of 13 the same sound by the null rule (residual at or under -40 dB and |ln J0| at most 0.01 on both halves, or an exact final; not heard); 5979ba307dfb passes by a 0.4 dB margin (-40.4 dB) (C2)",
+    "inputs_equal": "hash-equal on 13 of 13 deciding songs: the stem and the carrier by array hash (npy_sha), the rebuilt DI by file sha256, the start by preset hash (C8)",
+    "fallbacks": "5 of 5 as sealed from brdd-1's carriers.json (0445c76d197b carrier -3.0 ms, 8a64ed9e8177 carrier -4.0 ms, 8fbd62e887e3 rebuild, b4e3699d0013 carrier +12.0 ms, b8b74bdbd731 carrier +3.0 ms), complete, from brd-model's sealed start; no deciding search fell back. The product's fallback preset equals brd-dyn's sealed fallback file, whose settings and select equal brd-model's sealed preset; its sha differs from brd-model's entry file only through the metadata key amp (C5)",
+    "read_ln_B": {
+     "n": 13,
+     "mean": 0.001218,
+     "lo90": -0.0072,
+     "hi90": 0.009636,
+     "max_abs": 0.053806,
+     "within": true
+    },
+    "ln_B_by_song": {
+     "0640d7622402": 0.05381,
+     "210bf663dd50": -1.886e-08,
+     "32b99a60685e": 8.266e-09,
+     "4d65a816cc27": -0.008481,
+     "5979ba307dfb": -0.007736,
+     "63058735d1d4": -0.02176,
+     "7314921d68f2": -3.805e-09,
+     "997c6caddd4f": -6.723e-09,
+     "9d7395b47233": 0.0,
+     "9ebc6f5a2142": 0.0,
+     "bdebd6ccb669": 0.0,
+     "d505ff40a9f3": 0.0,
+     "eeade83fcc02": 0.0
+    },
+    "gate_row": "PCG-acts: the 4 anchors hold (-133.4 to -133.7 dB, J0 within 3.0e-8 relative of score.json); the swap to brd-model's gate acts on 0640d7622402 (-44.6 dB, ln A -0.046), 9ebc6f5a2142 (-35.0 dB, ln A -0.053, B -0.192) and eeade83fcc02 (-37.2 dB, ln A -0.080, B -0.188); inert on the other 10. Beside: brd-model's gate scores closer by ln -0.19 on half B (-0.05/-0.08 on half A) on 9ebc6f5a2142 and eeade83fcc02, by the score only, not heard, read on the deciding songs' own truths (C4). Then: crunch keeps the search's own gate (brd-dyn's heard presets took theirs from the same search), equal to the heard gate on the 3 songs where it acts; it differs from the heard gate on 4d65a816cc27, 5979ba307dfb, 63058735d1d4, 7314921d68f2 and 997c6caddd4f, inert on their cards (C3). The user's D3 default; it does not block U3",
+    "model_gap_B": {
+     "n": 13,
+     "mean": -0.1776,
+     "lo90": -0.3041,
+     "hi90": -0.051,
+     "sealed": -0.179,
+     "above_minus_0_10": false,
+     "note": "beside, by the score: the product's gap to brd-model on half B against brdd-1's sealed -0.179"
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "renders": {
+     "model": 216,
+     "search": 3425,
+     "cards": 16,
+     "gate": 26,
+     "total": 3683,
+     "note": "outcome.json's renders (3425) counts the searches and their start renders only; the total is 3,683 = 216 model path + 3,425 search + 16 cards + 26 gate (C6)"
+    },
+    "start_renders": "start renders differ by 7.8e-10 to 2.6e-8 relative (13 of 13); inside the searches, identical trial settings score 1e-6 to 4.6e-5 apart, with peaks moving up to 1.4 dB on clipping renders; the card path reproduces the heard clips at -133 dB (C1). outcome.json's start_renders.rows[*].held.brda1 is a label carried over from the clean code: it means brdd-1's run records (C7; the sealed file is not edited)",
+    "finals_differ": "8 of 13 finals differ: 210bf663dd50, 32b99a60685e, 7314921d68f2 and 997c6caddd4f only in settings inert on the card (-133 dB); 5979ba307dfb the same sound at -40.4 dB; 0640d7622402 (-24.2 dB, ln +0.054), 4d65a816cc27 (-25.7 dB, ln -0.008) and 63058735d1d4 (-13.9 dB, ln -0.022) different-sounding presets, equal by the score, not heard",
+    "files": {
+     "cards_json": "c8b48fd01a98d0f99d074d13d5b2d9bd7ff2f4919f9478033316fa59a9b4fa1a",
+     "gate_json": "e1e08049b826efc7d136d2582fbe4330e02c2d600b29461761912425e331af3a",
+     "inputs_json": "81000b079db88ac3bca7578d8797a4139ae2e3365cfc5620fbae9db683e9e348",
+     "fallbacks_json": "2b8de1db7e5f5716655ef6ce7328664c892475ec0b4ba462470ce0585605694c",
+     "starts_json": "ed45c72963f8b8ec9cef5d9fd3484cab3f3c31eee90a21004be2ab7d284dd7b5",
+     "starts_json_note": "starts.json is the comparison written after search --first 2 (2 compared); the 13-of-13 comparison is outcome.json's start_renders"
+    },
+    "then": "ship (U3); say 'equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard)', built crunch songs only, with the gate note",
+    "audit": "CONFIRMED WITH CORRECTIONS (2026-12-07, independent adversarial audit; PCR-within and PCG-acts recomputed from the raw records; C1-C8 applied to this row's wording; no number in outcome.json changed)",
+    "audit_sha256": "d3635051d1aa9d58878e53dea32a018f0a5c7e9407822626e2097d99a93e333f"
    }
   }
  ],

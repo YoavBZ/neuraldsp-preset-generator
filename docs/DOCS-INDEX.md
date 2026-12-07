@@ -133,7 +133,9 @@ was declared, what was measured, and the research behind it.
   `learn/product_rebuild.py`, the parity check `learn/product_parity_crunch.py` through `learn/product_parity.py`'s
   source adapter; tests `tests/test_product_parity_crunch.py`; ledger `phase_product_crunch_route`, later
   `_parity_plan` and `_parity_outcome`): brd-dyn's chain for crunch songs, parity on brdd-1's 13 deciding songs with
-  its 5 fallbacks as sealed and the gate row (PCG); code only, crunch still on the model path.
+  its 5 fallbacks as sealed and the gate row (PCG). Parity PCR-within with PCG-acts (audited, CONFIRMED WITH
+  CORRECTIONS): equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard); crunch keeps the
+  search's own gate.
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
