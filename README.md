@@ -120,12 +120,15 @@ You don't have to use the slash commands — just describing what you want
     from the song's separated guitar and a search of every dry setting against the song
     through it, starting from the trained model's preset (about 5 minutes). One listener
     heard that closer to the song than the model's own preset on 16 of 19 real-amp clean
-    songs, 3 the other way (self-mixed real sessions, not released mixes; the rebuild net
-    the product runs was heard on 8 of them, 5 to 3). A crunch part gets the trained
-    model's preset, which leads research's by the score on built crunch songs (not decided
-    by ear). Any stop of the clean route gives the model's preset, and the output says
-    which route made it. Not covered by that evidence: its own choice of window, a wrong
-    class, research's effects, released songs, and your own guitar through it
+    songs, level on the other 3, never the other way (self-mixed real sessions, not
+    released mixes; the rebuild net the product runs was heard on 8 of them: 5 closer,
+    3 level). A crunch part gets the trained model's preset, which leans ahead of
+    research's by the score on built crunch songs (undecided: ln −0.19 [−0.43, +0.05],
+    5 of 8 songs), and one listener leaned the same way (4/1/1); not decided by ear or by
+    the score. Any stop of the clean route gives the model's preset, and the output says
+    which route made it. If the song-file path itself stops, research answers. Not
+    covered by that evidence: its own choice of window, a wrong class, research's
+    effects, released songs, and your own guitar through it
     ([model-path.md](reference/model-path.md)).
   - **Give it a time** where the guitar plays clearly. Without one it can't find the
     part in a full mix (it can't listen), so it asks rather than guessing.

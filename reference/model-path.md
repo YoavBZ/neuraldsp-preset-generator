@@ -10,11 +10,12 @@ The script picks the route by the part's class: the board's current best preset 
 - **Clean: the rebuild route** (brd-rebuild). The trained model's preset first, then a dry guitar rebuilt from the
   song's separated guitar, and a search of every dry setting against the song's guitar through it, starting from the
   model's preset. Heard best on real-amp clean songs (below).
-- **Crunch: the trained model's preset** (brd-model), as it is. By the score it leads research on crunch; the ear
-  leaned the same way (below).
+- **Crunch: the trained model's preset** (brd-model), as it is. By the score it leans ahead of research on built
+  crunch songs, undecided; one listener leaned the same way (below).
 
-Any stop of the rebuild route gives the trained model's preset, and the script says why, so the user always gets one
-preset.
+Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
+writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2 to 5) and tell the
+user the song-file path did not run. Either way the user gets one preset.
 
 ## What it needs
 
@@ -29,7 +30,8 @@ preset.
 - **Morgan only (Morgan Amps Suite X), not Tone King.** It writes onto X's own factory starts, in X's layout, and
   renders on X.
 - The machine the model lives on: `~/ndsp-presets` with the model's data and its environments (msst-venv, the torch
-  venv and the main `.venv`). Elsewhere the script refuses, and the research path is the answer.
+  venv and the main `.venv`). Elsewhere the script refuses, and the research path is the answer. So does research if a
+  model-path stage itself stops and the same command does not fix it: tell the user the song-file path did not run.
   - From the installed plugin, set `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no
     `.venv`); the other two are found under `~/ndsp-presets/tools`.
   - The model's input level comes from its training inputs when they are on the machine, else from the sealed record
@@ -40,7 +42,9 @@ preset.
 
 1. Research the part as in steps 1 and 2, for the class and the effects.
 2. Run the script. **It takes about 5 minutes on a clean part** (the search renders about 255 times): run it in the
-   background, or with the Bash tool's timeout at 10 minutes, and tell the user it may take about 5 minutes.
+   background (preferred), else with the Bash tool's timeout at 10 minutes, and tell the user it may take about 5
+   minutes. A timeout stops the script but can leave its search running; wait for that to end before any rerun, or the
+   rerun's own search fails and falls back to the model's preset.
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls clean \
@@ -84,13 +88,14 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      rule is the clean one, which misleads crunch, and no crunch rebuild was heard better. The rebuild route runs only
      on the default `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's.
    - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)`,
-     `Route: the model (crunch)`, or `Route: the model (fallback: <reason>)` (the search stopped, the carrier failed its
-     checks, the version not heard, and so on). Always tell the user this line.
+     `Route: the model (crunch)`, or `Route: the model (fallback: <reason>)` (the rebuild stage or the search stopped,
+     the carrier failed its checks, the version not heard, and so on). Always tell the user this line.
    - **The noise gate** on the rebuild route is the model's: the search's gate never acted on the 10-s window it was
      heard on, and a live guitar has rests.
    - **The canary.** Each work folder first renders one fixed canary (the shipped example preset, dry, through the
      shipped chord riff; 2 renders) and records its sha256 and the plugin version in `WORK_DIR/canary.json`, so a
-     change in the renderer can be traced. `WORK_DIR/run.json` logs the route and each stage's seconds.
+     change in the renderer can be traced. It runs once per folder: a later rerun in the same folder keeps the first
+     record. `WORK_DIR/run.json` logs the route and each stage's seconds.
    - **A stopped run resumes with the same command** (add `--force` if it already wrote `--out`). A finished stage is
      not run again. A stopped search starts its own stage again from the beginning, because its record is written only
      at its end (about 4 minutes). If the search stops, the script still writes the model's preset and names the stop.
@@ -120,9 +125,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
 
 - **The clean route (brd-rebuild), by ear.** On 19 real-amp clean songs (self-mixed real sessions with their true DIs,
   9 bands, 13 sessions; not released mixes) one listener heard it closer to the song than the model's preset on 16,
-  the model's on 3, and none level: share 0.921 [0.847, 0.996] (brda-1, audited). On built clean songs it was also
-  heard above (7 / 0 / 2). Its rebuild net, the one the product runs, was read on only 8 of those 19 songs (5 / 3 / 0,
-  share 0.81).
+  level on 3, and the model's on none: share 0.921 [0.847, 0.996] (brda-1, audited). On built clean songs it was also
+  heard above (7 / 0 / 2). Its rebuild net, the one the product runs, was read on only 8 of those 19 songs: 5 closer,
+  3 level, none the other way (share 0.81).
 - **The product reproduces it, by the score.** On those 8 songs the product's own run gave presets equal by the score
   to the heard ones (PCR-within: every song within 0.0035 in ln J0), but none byte for byte: on 6 the differences do
   not sound on the 10-s card, and 2 are different presets equal by the score that nobody has heard. A renderer change
@@ -134,8 +139,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
   switch the compressor on, and some move the input 8 dB or more.
 - **A wrong class.** A crunch part classed clean costs little: on built crunch songs the rebuild route was heard level
   with the model's preset. A clean part classed crunch gets the model's preset.
-- **Crunch (brd-model).** By the score on built crunch songs it leads research's preset (ln −0.191 [−0.429, +0.047],
-  5 of 8 songs); one listener leaned the same way (4 / 1 / 1). Not decided by ear.
+- **Crunch (brd-model).** By the score on built crunch songs it leans ahead of research's preset, undecided
+  (ln −0.191 [−0.429, +0.047], 5 of 8 songs); one listener leaned the same way (4 / 1 / 1). Not decided by ear or by the
+  score.
 
 ### The trained model's own read
 
@@ -144,8 +150,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
   one set and is worse on none (F81). By ear it was heard closer than the model's own amp pick (F83), and undecided
   against always-SW50R. The output matching closed the loudness gap (F84), and a short listening page showed no bias (5 of 12 heard quieter, 1 louder; p 0.22).
   - The pick was also read by the score on the separated guitar of those sets, the input this path uses, and holds
-    there (F90). It has not yet been read by ear on real songs. The ML session's real-song test reads the whole path
-    on songs, and it decides the default.
+    there (F90). It has not yet been read by ear on real songs.
 - **The delay reader** (only with `--delay-reader`), on synthetic songs:
   - it caught about a quarter of audible delays;
   - about 6 in 10 of the delays it switched on were real when half the songs had one, and 3 in 10 when a quarter had;

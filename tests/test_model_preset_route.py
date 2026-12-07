@@ -208,7 +208,7 @@ def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch
 
 @pytest.mark.parametrize("behave,said", [
     ({"search": (1, None)}, "fallback: the search stopped"),                       # a non-zero exit
-    ({"rebuild": (1, None)}, "fallback: the search stopped"),
+    ({"rebuild": (1, None)}, "fallback: the rebuild stage stopped"),
     ({}, "fallback: the search stopped"),                                           # exit 0, no route.json
     ({"search": (0, ("route.json", route_rec("model", reason="carrier", fallback="the carrier failed its checks")))},
      "fallback: the carrier failed its checks"),                                    # a declared fallback

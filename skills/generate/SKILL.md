@@ -20,12 +20,12 @@ Turn a description of a tone into a loadable preset. **The job is the whole pres
 the amp and channel, every amp knob and switch, input gain, drive pedals, cab and mics,
 EQ, and the effects the song needs. A factory starting preset (step 4) is where the
 controls begin, not the answer: there may be no factory preset close to the song.
-**Given a song file and a clean or crunch Morgan part, the song sets the controls by default** where the model's data
-is ([model-path.md](../../reference/model-path.md)): a clean part takes the route heard best on real-amp clean songs
-(a guitar rebuilt from the song, then a search: about 5 min, so run it in the background or with a 10-min Bash
-timeout, and tell the user; the same command resumes), a crunch part the trained model's preset; effects come from research.
-Otherwise set each control from research, and say which you set, why, and which you kept from the start: research edits
-on the start were not shown to help ([routing check, part 2](../../docs/generate-routing-results.md)).
+**Given a song file and a clean or crunch Morgan part, the song sets the controls by default** where the model's data is
+([model-path.md](../../reference/model-path.md)): a clean part takes the route heard best on real-amp clean songs (a guitar rebuilt from the song,
+then a search: about 5 min, so run it in the background, else with a 10-min Bash timeout and let it end before any rerun; tell the user; the same
+command resumes), a crunch part the trained model's preset; effects come from research. If the script stops before writing (a model-path stage fails
+and the same command does not fix it), answer by research (steps 2–5) and tell the user the song-file path did not run. Otherwise set each control
+from research, and say which you set, why, and which you kept from the start: research edits on the start were not shown to help ([routing check, part 2](../../docs/generate-routing-results.md)).
 
 Read [preset-spec.md](../../reference/preset-spec.md) before writing anything — it
 covers the value convention, the spec format, and the scripts.

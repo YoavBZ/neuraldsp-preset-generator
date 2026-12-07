@@ -91,6 +91,7 @@ REASONS = {                                     # why the preset is brd-model's,
     "forced": "asked for with --route model",
     "version": "version not heard (the rebuild route runs on --version stem only)",
     "delay_reader": "the delay reader is on (not heard with the rebuild route)",
+    "rebuild_stopped": "the rebuild stage stopped",
     "stopped": "the search stopped",
     "unread": "the search's record is not readable",
     "not_run": "the search has not run (--write-only)",
@@ -287,7 +288,7 @@ def run_rebuild_route(args, times: dict) -> tuple:
         if code != 0:
             print(f"warning: the {stage} stage stopped (exit {code}); the preset is brd-model's. Run the same command "
                   f"with --force to try the route again.", file=sys.stderr)
-            return None, "stopped"
+            return None, "rebuild_stopped" if stage == "rebuild" else "stopped"
     p = args.work / "route.json"
     if not p.exists():
         return None, "stopped"
