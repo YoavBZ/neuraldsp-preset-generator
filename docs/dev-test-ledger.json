@@ -24945,11 +24945,11 @@
     "audit_sha256": "626994534c75fe57b6432faeb81a8fe38518259120334cd0a19894c58f59c703"
    },
    "phase_product_clean_route_u3": {
-    "ran": "2026-12-07, U3 (the product wiring) before its PR, from branch product/clean-route (code at fbc1ee384e93, 0.7.132); raw records in the handover folder u3-a7/",
-    "gate": "1 board entry: brd-rebuild (current best for clean songs) into the product; 2 product change: generate with a song file, clean Morgan part -> the rebuild route, crunch -> brd-model (D1), any stop -> brd-model with the route named; 3 cheapest: learn.product_rebuild run as two subprocesses, never imported or copied; 4 next: A7 passed on the 6 named songs -> PR -> review -> merge -> release; 5 end to end: the shipped XML renders to the heard clips (A7) and one generate run installed its preset",
+    "ran": "2026-12-07, U3 (the product wiring) before its PR, from branch product/clean-route, 0.7.132; raw records in the handover folder u3-a7/. The first A7, canary pin and end-to-end run (03:41-03:49) ran on the uncommitted working tree, before the one-Route:-line change (the stage's own Route: line still printed then); that change is run_child's streaming of the stage's stdout, stub-tested with a real child (test_the_whole_run_prints_one_route_line). After the #678 review (PASS WITH AMENDMENTS) A7, the end-to-end run and the forced-failure done test were rerun on the committed head 694503f3a9cf (clean tree; the review's doc fixes and the rebuild stage's own stop reason): see rerun_on_final_head",
+    "gate": "1 board entry: brd-rebuild (current best for clean songs) into the product; 2 product change: generate with a song file, clean Morgan part -> the rebuild route, crunch -> brd-model (D1), any stop -> brd-model with the route named; 3 cheapest: learn.product_rebuild run as two subprocesses, never imported or copied; 4 next: A7 passed on the 6 named songs (2 of 8 fail by A7's letter; see a7) -> PR -> review -> merge -> release; 5 end to end: the shipped XML renders to the heard clips (A7) and one generate run installed its preset",
     "code": "scripts/model_preset.py (the route, the one Route: line, fail-closed pre-checks, N1 fallbacks, the gate set to brd-model's, run.json); scripts/route_canary.py; tests/test_model_preset_route.py",
     "a7": {
-     "rule": "the clean-route review's A7: (a) the XML written from each parity route.json parses back to route.json's preset (select and every non-gate key exactly; the gate keys reported beside, brd-model's by design); (b) rendered by the product renderer through the true DI with the clip record's trim and lag, nulled against the heard clip entries/brd-rebuild/clips/<tag>-alone.npy after its levelling: pass at -40 dB or lower and |ln J0| <= 0.01 on both halves, on the 6 songs whose presets are not known to differ; 27af973299e3 and ef92319b966b nulled against their own parity card presets instead",
+     "rule": "the clean-route review's A7: (a) the XML written from each parity route.json parses back to route.json's preset (select and every non-gate key exactly; the gate keys reported beside, brd-model's by design); (b) rendered by the product renderer through the true DI with the clip record's trim and lag, nulled against the heard clip entries/brd-rebuild/clips/<tag>-alone.npy after its levelling: pass at -40 dB or lower and |ln J0| <= 0.01 on both halves. A7's binding text names all 8 parity songs and says a failure stops the release. Narrowing (b) to the 6 songs whose presets are not known to differ, with 27af973299e3 and ef92319b966b nulled against their own parity card presets instead, was the orchestrator's call in the U3 brief, from the parity audit (PCR-within: those 2 are different presets, equal by the score and unheard), not this run's",
      "renders": 36,
      "non_gate_keys": 127,
      "songs": {
@@ -25066,7 +25066,7 @@
        "result": "a known different preset (equal by the score, unheard): checked against its own parity card"
       }
      },
-     "result": "pass on all 6 named songs; both known different presets null against their own parity cards",
+     "result": "as narrowed by the U3 brief: pass on all 6 named songs; both known different presets null against their own parity cards (-133.7, -134.1 dB, ln J0 within 1e-8). By A7's letter (all 8 against the heard clips): 6 pass, 2 fail the -40 dB null (27af973299e3 -13.0 dB, ef92319b966b -26.3 dB) while within |ln J0| <= 0.01 (largest 0.0067); (a) holds on all 8",
      "renderers": "deciding: match.renderer_au.AudioUnitRenderer('morgan', isolate=True, amplitude 1, settle 0, warmup 0, reuse; match_preset's Morgan kwargs), the XML's stored values sent as raw edits (learn.r1_ear.parse_preset: every writable control), a new process, one priming render, the kept render, trimmed, mono; beside: learn's card path (board_realamp_run.render_card through cc_build.new_renderer)"
     },
     "finding_render_drift": "the product renderer reproduces brda-1's heard renders bit for bit on the 6 songs (ln J0 exactly 0; the -152 dB floor is the clip's float32 storage), while learn's card path today differs by about -133.6 dB and its ln J0 B per song equals phase_product_clean_route_parity_outcome's ln_B_by_song digit for digit. So parity's 1e-8 start-render drift lives in learn's current render path (EditionRenderer and the bounded server after the 0.7.131 merge), not in the plugin. The cause inside that path is not localised (an inference: the change warm-up or the edit-fold order)",
@@ -25108,8 +25108,33 @@
      "a7_stopped_first_attempt": 1,
      "canary_pin": 2,
      "end_to_end": 279,
-     "total": 318,
-     "note": "end to end: 12 model, 2 canary, 265 route (2 start, 263 search)"
+     "total": 633,
+     "note": "end to end (each run): 12 model, 2 canary, 265 route (2 start, 263 search)",
+     "a7_rerun": 36,
+     "end_to_end_rerun": 279,
+     "forced_failure": 0
+    },
+    "rerun_on_final_head": {
+     "code": "694503f3a9cf (clean tree), the head after the #678 review fixes",
+     "a7": "rerun on all 8 songs (36 renders): every figure equal to the first run to the printed digit: (a) select and 127 non-gate keys equal on 8 of 8, the gate brd-model's; product null vs the heard clip -151.5 to -152.0 dB with ln J0 exactly 0 on the 6; 27af973299e3 -13.0 dB (ln A -1.50e-4, B -3.45e-3; vs its own card -133.7 dB, ln within 5e-9); ef92319b966b -26.3 dB (ln A +6.73e-3, B +2.16e-3; vs its own card -134.1 dB, ln within 7e-9); learn's card path -133.5 to -134.1 dB from the product renderer on every song",
+     "end_to_end": {
+      "song": "259c124f27b8, same command and part as the first run, a new work folder",
+      "route": "Route: rebuild and search (clean); printed once",
+      "stages_s": {
+       "separate": 28.1,
+       "answers": 4.1,
+       "render": 24.7,
+       "pick": 2.8,
+       "canary": 4.4,
+       "rebuild": 1.7,
+       "search": 278.2
+      },
+      "wall_s": 348,
+      "search_renders": 265,
+      "repeat": "the rebuilt DI and the carrier are byte-equal to the first run's, route.json's settings are equal on all 129 keys, and the installed XML is byte-equal to the first run's: on one machine and one render path the route repeats exactly; the canary b6e1edc42aaa, the same as at release",
+      "installed": "Morgan Amps Suite X/User only (the first run's file moved aside first); parses back to route.json exactly, the gate brd-model's"
+     },
+     "forced_failure": "the plan's done test, run for real: the end-to-end folder copied, its separated stem set to zeros, the rebuild and search records moved aside, the same command rerun (finished model stages and the canary reused). The rebuild stage declared its fallback ('the rebuild is not finite or not the stem's length'), the search stage passed it on with zero renders, and the script printed 'Route: the model (fallback: the rebuild is not finite or not the stem's length)' and wrote brd-model's preset: select and all 129 keys equal to preset.json; run.json route model, renders_search 0. Written into the test folder, not installed"
     }
    }
   }
