@@ -24943,6 +24943,174 @@
     "finals_differ": "6 of 8 differ only in settings that do not sound on the card (the gate's switch and threshold, which never acts on these dense 10-s DIs; the right cab's settings where the right cab is off): ln within 2.4e-8, the renderer's own drift. 2 of 8 are different presets, equal by the score and not heard: 27af973299e3 (14 settings, among them the left mic type 2 to 9, the right cab on at -17 dB, the amp EQ at 65 Hz, 2 kHz and 16 kHz, and the high-pass 132.8 to 198.6 Hz; ln -0.0035; a heard tie on brda-1) and ef92319b966b (the left close mic +5.75 dB, the left room -5.75 dB; ln +0.0022; a heard win on brda-1)",
     "audit": "CONFIRMED WITH CORRECTIONS (2026-12-07, independent audit; C1, C3 and C4 applied to this row before merge; the code PCR-within recomputed from the raw records)",
     "audit_sha256": "626994534c75fe57b6432faeb81a8fe38518259120334cd0a19894c58f59c703"
+   },
+   "phase_product_clean_route_u3": {
+    "ran": "2026-12-07, U3 (the product wiring) before its PR, from branch product/clean-route (code at fbc1ee384e93, 0.7.132); raw records in the handover folder u3-a7/",
+    "gate": "1 board entry: brd-rebuild (current best for clean songs) into the product; 2 product change: generate with a song file, clean Morgan part -> the rebuild route, crunch -> brd-model (D1), any stop -> brd-model with the route named; 3 cheapest: learn.product_rebuild run as two subprocesses, never imported or copied; 4 next: A7 passed on the 6 named songs -> PR -> review -> merge -> release; 5 end to end: the shipped XML renders to the heard clips (A7) and one generate run installed its preset",
+    "code": "scripts/model_preset.py (the route, the one Route: line, fail-closed pre-checks, N1 fallbacks, the gate set to brd-model's, run.json); scripts/route_canary.py; tests/test_model_preset_route.py",
+    "a7": {
+     "rule": "the clean-route review's A7: (a) the XML written from each parity route.json parses back to route.json's preset (select and every non-gate key exactly; the gate keys reported beside, brd-model's by design); (b) rendered by the product renderer through the true DI with the clip record's trim and lag, nulled against the heard clip entries/brd-rebuild/clips/<tag>-alone.npy after its levelling: pass at -40 dB or lower and |ln J0| <= 0.01 on both halves, on the 6 songs whose presets are not known to differ; 27af973299e3 and ef92319b966b nulled against their own parity card presets instead",
+     "renders": 36,
+     "non_gate_keys": 127,
+     "songs": {
+      "14561c71fa72": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -151.9,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.6,
+       "learn_path_ln_j0_B": 1.824e-09,
+       "result": "pass"
+      },
+      "27af973299e3": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -13.0,
+       "ln_j0": {
+        "A": -0.00015,
+        "B": -0.00345
+       },
+       "learn_path_null_db": -13.0,
+       "learn_path_ln_j0_B": -0.003455,
+       "vs_own_parity_card": {
+        "null_db": -133.7,
+        "ln_j0": {
+         "A": 9.2e-10,
+         "B": 4.8e-09
+        },
+        "card_preset_sha_matches_cards_json": true
+       },
+       "result": "a known different preset (equal by the score, unheard): checked against its own parity card"
+      },
+      "535de94945fc": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -151.9,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.5,
+       "learn_path_ln_j0_B": 2.333e-09,
+       "result": "pass"
+      },
+      "635f78ef5f20": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -151.8,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.6,
+       "learn_path_ln_j0_B": -4.442e-09,
+       "result": "pass"
+      },
+      "8e2aa53f8d9f": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -151.5,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.6,
+       "learn_path_ln_j0_B": -2.343e-08,
+       "result": "pass"
+      },
+      "95311fb9adb6": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -152.0,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.8,
+       "learn_path_ln_j0_B": -9.236e-09,
+       "result": "pass"
+      },
+      "be845a7cf64b": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -151.8,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "learn_path_null_db": -133.6,
+       "learn_path_ln_j0_B": -3.697e-09,
+       "result": "pass"
+      },
+      "ef92319b966b": {
+       "values_equal": true,
+       "gate_is_brd_model": true,
+       "null_db_vs_heard_clip": -26.3,
+       "ln_j0": {
+        "A": 0.00673,
+        "B": 0.00216
+       },
+       "learn_path_null_db": -26.3,
+       "learn_path_ln_j0_B": 0.002164,
+       "vs_own_parity_card": {
+        "null_db": -134.1,
+        "ln_j0": {
+         "A": 6.3e-09,
+         "B": -3e-09
+        },
+        "card_preset_sha_matches_cards_json": true
+       },
+       "result": "a known different preset (equal by the score, unheard): checked against its own parity card"
+      }
+     },
+     "result": "pass on all 6 named songs; both known different presets null against their own parity cards",
+     "renderers": "deciding: match.renderer_au.AudioUnitRenderer('morgan', isolate=True, amplitude 1, settle 0, warmup 0, reuse; match_preset's Morgan kwargs), the XML's stored values sent as raw edits (learn.r1_ear.parse_preset: every writable control), a new process, one priming render, the kept render, trimmed, mono; beside: learn's card path (board_realamp_run.render_card through cc_build.new_renderer)"
+    },
+    "finding_render_drift": "the product renderer reproduces brda-1's heard renders bit for bit on the 6 songs (ln J0 exactly 0; the -152 dB floor is the clip's float32 storage), while learn's card path today differs by about -133.6 dB and its ln J0 B per song equals phase_product_clean_route_parity_outcome's ln_B_by_song digit for digit. So parity's 1e-8 start-render drift lives in learn's current render path (EditionRenderer and the bounded server after the 0.7.131 merge), not in the plugin. The cause inside that path is not localised (an inference: the change warm-up or the edit-fold order)",
+    "canary": {
+     "what": "samples/Example_Clean_PR12.xml with its four time-effect switches off, through samples/riffs/chords.flac (sha256 checked against riffs.json), on cc_build.new_renderer; one priming render, then the kept one (2 renders)",
+     "render_sha256": "b6e1edc42aaadfdf84b4fe6698b8787f741d9b7c31aaf05897c045e88a179053",
+     "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+     "plugin_version": "1.0.0",
+     "repeats": "bit for bit in 2 runs (the pin run and the end-to-end run); pinned in route_canary.RELEASE_PINS"
+    },
+    "end_to_end": {
+     "song": "259c124f27b8 (a board real song, class clean; a product run: nothing read or scored)",
+     "command": "scripts/model_preset.py --song SONG --cls clean --part START END --part-from 'the user' --work WORK --out <Morgan Amps Suite X/User> --name NAME",
+     "route": "Route: rebuild and search (clean); no fallback",
+     "stages_s": {
+      "separate": 28.0,
+      "answers": 3.9,
+      "render": 26.3,
+      "pick": 2.9,
+      "canary": 4.3,
+      "rebuild": 1.7,
+      "search": 280.6
+     },
+     "wall_s": 348,
+     "search_renders": 265,
+     "installed": "Morgan Amps Suite X/User only; the installed file parses back to its route.json exactly (the gate brd-model's)",
+     "note": "a stray full test run (started by mistake) overlapped the search's last minute, which may have slowed it; the 10-minute Bash timeout the skill names holds"
+    },
+    "decisions": {
+     "true_di": "A7 renders through the song's true DI, as A7's binding text says, not through the folder's carrier (the brief's wording): the heard clip is a true-DI render",
+     "canary_every_run": "the canary renders once per work folder on every song-file run, crunch too, before the route; a failed canary is recorded and the run goes on",
+     "forced_model_wording": "--route model prints 'Route: the model (fallback: asked for with --route model)' on clean and 'Route: the model (crunch)' on crunch",
+     "route_rebuild_refusals": "--route rebuild is refused on crunch (N3), off --version stem and with --delay-reader",
+     "render_slots": "the parent takes no render slot; each rendering child (product_path render, product_rebuild search, the canary) takes its own (N5; the #676 deadlock)",
+     "one_route_line": "the search stage's own Route: line is dropped from its streamed stdout, so the run prints one"
+    },
+    "renders": {
+     "a7": 36,
+     "a7_stopped_first_attempt": 1,
+     "canary_pin": 2,
+     "end_to_end": 279,
+     "total": 318,
+     "note": "end to end: 12 model, 2 canary, 265 route (2 start, 263 search)"
+    }
    }
   }
  ],
@@ -25358,5 +25526,35 @@
   "phase_3": "run from ef26eca6, 89 renders: the crunch start on X's Hair Metal (dry/sw50r + start/crunch-sw50r) wrote an X-layout file; the listening page rendered one Morgan X and one Tone King X preset with sound (peaks 0.93 / 0.56), no leading zeros and a silent lead-in (-147 / -137 dB against steady) behind the 1.5 s pre-roll; the Morgan match smoke (--budget 40, 85 renders, paired_di on a shipped riff) inverted through the shipped measured basis (plugin 1.0.0) with no refusal, its objective 1.067 -> 0.524 (the optimiser did not run: fixed costs took 80 renders)",
   "open_in_x": "checked by the orchestrator in the apps: all three presets load (Morgan X: the crunch start and the shipped sample with both cab stereo switches on; Tone King X: Vintage Trem dry). X loads the legacy-layout file with cab stereo ON, and re-saved from X it stores cabStereo=true. So amendment 6's refusal does not apply: the writer keeps a reworded warning (X loads legacy files with cab stereo as written) and canonical_items keeps reading legacy files as written",
   "name_rule": "new finding: the X editions refuse a preset name shorter than 4 or longer than 35 characters, or with a character outside letters, digits, spaces and # % ( ) ~ ' - ^ _ $ ! { } @ & ('Invalid Preset Name(s)' at start-up; the preset is not used; four of the user's existing presets trip it). Both X manifests declare it (preset_name_rule); apply_spec and model_preset write the nearest accepted name, and rename a file written into a preset folder, and say so (packs/preset_names.py)"
+ },
+ "phase_masx_model_path_outcome": {
+  "ran": "2026-12-05, from origin/main 556b7d5e (#672 on #671), the implementer's raw hand-back masx-model-path-handback.md; recorded 2026-12-07 (owed since the X move)",
+  "row": "phase_masx_product_checks's model-path row: the model path resumed from an existing work folder on X (12 renders)",
+  "song": "0dbfb3c087b9 (a self-built board song, class clean, window given at 0 s); a copy of brd-model's sealed work folder with renders.json, renders.npz and preset.json removed (the sealed folder unchanged, every file's sha256 checked before and after)",
+  "rule": "the orchestrator's: the same amp pick as the sealed run and the output gain within 0.2 dB; otherwise report",
+  "result": {
+   "amp_pick": "pr12, as sealed",
+   "output_gain_db": {
+    "sealed": 14.6,
+    "x": 14.7,
+    "difference": 0.1
+   },
+   "distances": {
+    "sealed": {
+     "pr12": 0.20959,
+     "sw50r": 0.21017,
+     "ac20": 0.24358
+    },
+    "x": {
+     "pr12": 0.20961,
+     "sw50r": 0.21021,
+     "ac20": 0.24356
+    }
+   },
+   "other_settings": "identical; the output gain is the one setting that differs",
+   "margin_note": "the pr12-sw50r margin is 0.0006 in both runs: close to a tie, not flipped"
+  },
+  "outcome": "passed by the orchestrator's rule (no MQ code was declared for it beyond MQ-model-waits): the model path writes the same preset on Morgan Amps Suite X (X's layout, from X's factory start, one cabStereo), 12 renders, about 28 s, exit 0, check_recipe accepted X",
+  "renders": 12
  }
 }
