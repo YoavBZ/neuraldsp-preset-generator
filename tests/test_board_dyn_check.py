@@ -34,7 +34,10 @@ def test_the_module_imports_no_numpy_or_torch_at_import():
 def test_no_module_imports_the_truth_reader():
     pat = re.compile(r"import\s+board_dyn_check|from\s+learn\.board_dyn_check|learn\.board_dyn_check\s+import|"
                      r"board_dyn_check\s+as\s")
-    hits = [p.name for p in (REPO / "learn").glob("*.py") if p.name != "board_dyn_check.py" and pat.search(p.read_text())]
+    # brd-stemfit-lufs's runner reuses this module's steps; it is itself a truth reader that no entry path imports
+    # (tests/test_board_stemfit_check.py holds that)
+    allowed = {"board_dyn_check.py", "board_stemfit_check.py"}
+    hits = [p.name for p in (REPO / "learn").glob("*.py") if p.name not in allowed and pat.search(p.read_text())]
     assert hits == []
 
 

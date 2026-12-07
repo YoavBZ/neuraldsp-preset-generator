@@ -25136,6 +25136,439 @@
      },
      "forced_failure": "the plan's done test, run for real: the end-to-end folder copied, its separated stem set to zeros, the rebuild and search records moved aside, the same command rerun (finished model stages and the canary reused). The rebuild stage declared its fallback ('the rebuild is not finite or not the stem's length'), the search stage passed it on with zero renders, and the script printed 'Route: the model (fallback: the rebuild is not finite or not the stem's length)' and wrote brd-model's preset: select and all 129 keys equal to preset.json; run.json route model, renders_search 0. Written into the test folder, not installed"
     }
+   },
+   "phase_board_entry_brd-dyn": {
+    "dyn": {
+     "presets_sha256": "50f771ba67923210cf6038a7808b0647758892fb182736bd421ac9b3f64f154b",
+     "sha256": "a4868c88a764b6fa953408e280ad6d7732df6142639fc6f640d21eb29230db12"
+    },
+    "model": {
+     "presets_sha256": "0a4f9f3c44123afa859718b080d5bc66da0f38de8b6f91cb991c6a9700417028",
+     "sha256": "408ea867f4a137c32160a9cd90d26f127bd8b18b012c01994261d1d4ac76ea95"
+    },
+    "plan_sha256": "8dc05f22400ecb75f2e5b535e468c19c7616e656c582240605900a6deac53ad9",
+    "entries": {
+     "root": "brdd-1's root's entries (board-dyn/crunch)",
+     "names": [
+      "brd-dyn",
+      "brd-model"
+     ],
+     "page": "brdd-1"
+    },
+    "sealed": "2026-12-07, before brdd-1's card renders: both entries on brdd-1's 18 crunch songs",
+    "counts": {
+     "songs": 18,
+     "searched": 13,
+     "fallbacks": [
+      "0445c76d197b",
+      "8a64ed9e8177",
+      "8fbd62e887e3",
+      "b4e3699d0013",
+      "b8b74bdbd731"
+     ],
+     "search_renders": 3426,
+     "move_tally_beside": {
+      "songs": 13,
+      "eq_at_limit": 10,
+      "compressor_on": 11,
+      "input_8db": 4,
+      "any": 13
+     }
+    }
+   },
+   "phase_board_read_brdd-1": {
+    "sha256": "28a1f21a48c3c802fcef2da7ea4916db3e55881ac1abfb893d786eb3a27d8d77",
+    "read": "brdd-1",
+    "first": "brd-dyn",
+    "second": "brd-model",
+    "build": "ffbaa6441aed",
+    "seed": 20262102,
+    "sitting": 15073959,
+    "letters": 2,
+    "cards": 20,
+    "first_hearings": 18,
+    "two_letter_first_hearings": 13,
+    "repeats": [
+     {
+      "card": 14,
+      "of": 3
+     },
+     {
+      "card": 19,
+      "of": 6
+     }
+    ],
+    "one_letter_cards": [
+     "0445c76d197b",
+     "8a64ed9e8177",
+     "8fbd62e887e3",
+     "b4e3699d0013",
+     "b8b74bdbd731"
+    ],
+    "letter_balance": "brd-dyn on letter A on 6 of the 13 two-letter first hearings",
+    "hold": {
+     "sha256": "f521cc520537482f9713f7122323237aa27d2a4d3bcb18c40a51253cbb382c4a",
+     "row": "ln(J0 brd-dyn / J0 brd-model), half B, 18 songs: -0.129 [-0.225, -0.033] (90%); deciding 13: -0.179 [-0.308, -0.050]; by the score",
+     "holds": false
+    },
+    "render_path": {
+     "bundle": "Morgan Amps Suite X",
+     "server_sha256": "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"
+    },
+    "sealed": "2026-12-07, before publishing: brdd-1's key; the page waits for the user's sitting"
+   },
+   "phase_board_stemfit_lufs": {
+    "declared": "2026-12-07, before any of the cell's carriers, records or renders",
+    "plan_sha256": "a44571b6dc4d9825038d5f273f5773900b855c2298fce5c8a8d51f2e4f17ac15",
+    "review_sha256": "638afdc21d9d33849251b8698b7524f0849fef3784675402878206e1579a7ffc",
+    "review": "PASS WITH AMENDMENTS (9 binding, A1 to A9, all applied); an independent code review of U0 and U1 before any render",
+    "keys": {
+     "this": "phase_board_stemfit_lufs",
+     "declared_for_later": [
+      "phase_board_stemfit_lufs_plan",
+      "phase_board_stemfit_lufs_stop",
+      "phase_board_stemfit_lufs_outcome",
+      "phase_board_stemfit_lufs_october_plan"
+     ],
+     "read_from": "origin/board"
+    },
+    "names": {
+     "entry": "brd-stemfit-lufs",
+     "read": "brdf-1",
+     "rows": [
+      "sfl-clean",
+      "sfl-october"
+     ],
+     "opponent": "brd-rebuild",
+     "nets": [
+      "stemfit-no1",
+      "stemfit-no24"
+     ],
+     "data_folder": "<data>/board-stemfit/cell",
+     "grepped_free": [
+      "brd-stemfit-lufs",
+      "sfl-",
+      "SFL",
+      "brdf-",
+      "BRDF",
+      "board_stemfit",
+      "board-stemfit",
+      "stemfit_lufs"
+     ],
+     "code": [
+      "learn/board_stemfit.py",
+      "learn/board_stemfit_check.py",
+      "learn/board_stemfit_chain.zsh"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-stemfit-lufs: the retrained stemfit nets, LUFS-only carrier levelling, then brd-rebuild's search, against brd-rebuild (the current best for clean). This step is the score cell SFL on 18 stored clean songs; page brdf-1 runs only on SFL-candidate, under a separate amendment",
+     "product_change": "if heard above, the clean route swaps its net and its levelling; the product cannot hold a net out per player, so it needs one net for all players (a new training run, the user's yes) or October fold 2 with LUFS-only levelling (sfl-october)",
+     "cheapest": "the score cell (about 4.6k renders), no user time; the page only on a candidate",
+     "next": "SFL-candidate: sfl-october, then a page amendment; SFL-none: clean stays as shipped, effort to crunch (brdd-1) and released songs",
+     "end_to_end": "the cell only gates; the page against the song (brdf-1) decides adoption"
+    },
+    "prediction": "the planner predicts SFL-none (a candidate about 1 in 8, by the score): the rule erases the difference between the nets, and stemfit's raw output is darker than October's; told to the user on 2026-12-07 before any run (A9)",
+    "drift_signals": [
+     "Phase A is a by-the-score component read on 18 stored clean songs, each scored at least five times before",
+     "the planner's and the review's spectrum reads are component diagnostics",
+     "no released song has ear evidence; the clean route shipped without one",
+     "an SFL-none leaves the board unchanged; brdd-1's read (waiting on the user) is the next board change"
+    ],
+    "orchestrator": {
+     "1": "the score cell first; the page only on SFL-candidate",
+     "2": "seal on origin/board, by pushed seal commits, one at a time, rebased, never forced (A7)",
+     "3": "the page set is brdr-3's clean songs plus brda-1's (after A1 and A2: at most 19)",
+     "4": "the entry's fallback is brd-rebuild's sealed preset",
+     "5": "sfl-october only on a candidate",
+     "R1": "adopted: on a candidate, sfl-october decides which entry the page carries",
+     "decision": "delegated technical calls under the user's standing instruction of 2026-11-23; the user said yes to this check on 2026-12-06"
+    },
+    "amendments": {
+     "A1": "the start_fold0 leak kind (LEAK_RULE): asserted for Phase A's 19 songs; U4's leak table holds it for the page",
+     "A2": "Phase B's set is at most 19 (brdr-3's unflagged songs and brda-1's fold-0-clean songs); its power at 19; at a candidate the hand-back gives the implied share and the power there",
+     "A3": "the wording limit for SFL-none (A3_LIMIT) and the planner's fix (LOSS_WORDING)",
+     "A4": "the rows beside (BESIDE a to d), never deciding; RESTS_NOTE on the hand-back's first line when it applies",
+     "A5": "SFL-candidate is a mean-only gate, never called 'passes'",
+     "A6": "U0 declares only this key, SFL_TABLE and its guard, the constants and the rows beside; the page's table, its board.py hooks and its ledger keys move to U4, after a Phase B amendment with its own review",
+     "A7": "each seal commit rebased on origin/board right before its push, never forced; ledger conflicts keep both sets of rows in push order; one agent pushes at a time",
+     "A8": "the machine rules in the chain: the PACE licence daemon never touched, no permanent delete, no worktree removal while a job runs, pgrep -fl for render processes and the 15 GB disk check before each launch",
+     "A9": "the planner predicts SFL-none (a candidate about 1 in 8, by the score): the rule erases the difference between the nets, and stemfit's raw output is darker than October's; told to the user on 2026-12-07 before any run (A9)"
+    },
+    "songs": {
+     "roots": [
+      "board",
+      "screen"
+     ],
+     "cls": "clean",
+     "rule": "the clean songs of brd-rebuild-2's sealed run plan (phase_board_retrain_plan: the board's live built songs and the screen's 20), in its order; each with its stored stemfit rebuilt DI (<root>/retrain/di/, its sha256 the plan's) and its net by the sealed assign.json (board_retrain.net_for: GOAT player 1's songs stemfit-no1, every other song stemfit-no24; each net never trained on its song's player). No net runs",
+     "counts": {
+      "songs": 19,
+      "by_root": {
+       "board": 7,
+       "screen": 12
+      },
+      "by_net": {
+       "stemfit-no1": 10,
+       "stemfit-no24": 9
+      }
+     },
+     "leak": {
+      "kind": "start_fold0",
+      "rule": "A1: each net never trained on its song's player, and its start weights (October fold 0) never saw the song's DI or backing session. Built roots: D0's leak table (board_rebuild.D0_HASHES, pinned) folds_clean_di_and_session contains 0. A song that fails it stops Phase A (all 19 pass on 2026-12-07); a page song that fails it is out of brdf-1 (U4's leak table holds this kind beside board_retrain.leak_hits)"
+     }
+    },
+    "carrier": {
+     "levelling": "lufs",
+     "levellings": {
+      "rule": "song_bank.measure: the board's carrier rule (the average-guitar EQ, then -22.9 LUFS)",
+      "lufs": "direc_check.to_lufs only: -22.9 LUFS, no EQ"
+     },
+     "rule": "sfl-clean's carrier: the song's stored stemfit rebuilt DI with silence in front, levelled by the LUFS step only (board_dyn.carrier_check, levelling 'lufs'), then the carrier rule's other checks unchanged: finite, length, both halves active at 0.8, placed within 2 ms of the stem. No truth enters it",
+     "rule_repro": "the zero-render reproduction: board_dyn.carrier_check with levelling 'rule' on the same stored stemfit DIs gives brd-rebuild-2's stored carriers bit-exact (and fails where brd-rebuild-2's preview failed), else Phase A stops",
+     "preview": {
+      "passes": 17,
+      "fails": [
+       "0dbfb3c087b9",
+       "38a3d1c749bd"
+      ],
+      "kind": "activity",
+      "source": "the planner's zero-render carrier preview, reproduced by the review on origin/board 9e46aec5"
+     },
+     "preview_rule": "the plan's A1 check: the rows step reproduces the preview (17 of 19 pass; the two named songs fail activity, the same two as under the rule), else Phase A stops",
+     "fallback": "a song whose sfl-clean carrier fails takes brd-rebuild's sealed preset: not searched, its number 0 against brd-rebuild by rule (the same preset). 3 or more carrier failures beyond the two previewed stop Phase A (board_rebuild's FALLBACK_STOP, reused)",
+     "fallback_stop": 3
+    },
+    "cell": {
+     "search": "brd-rebuild's search, unchanged, through the song's sfl-clean carrier (board_dyn_check.run_song: the stem blanked outside half A as the target, the J0 judge on half A at lag 0, brd-model's sealed preset on brd-model's amp as the start, START_TOL, budgets 200 / 16 / 48, the start reference rendered once in a fresh process); the first two songs alone (--first 2), a first-two lag estimate beyond +-96 samples stops; any refusal reruns once (--rerun); a refusal left after its rerun stops Phase A",
+     "score": "on X, in this run: per song, each distinct preset among the row's (its search answer; for a carrier fallback, brd-rebuild's), brd-rebuild's sealed preset and brd-model's sealed preset rendered once through the song's stored true DI (board.render_preset, 2 renders a preset), J0 against the stored true guitar on both halves (board.judge_truth). A song's number: ln(J0 of the row / J0 of brd-rebuild) on half B, both from this run (one render path); a carrier fallback's is 0 by rule. A J0 that is not finite or not positive stops Phase A (no song leaves the row unseen)",
+     "repro": "board_dyn's A6, reused: before any search, the path reproduces brd-rebuild's stored start reference on the plan's first two songs through October's stored carrier: |ln(J0 now / J0 stored)| at most phase_board_x_carry's per-song floor 0.0194 (2 renders a song); a miss or a skip stops Phase A",
+     "x_floor": 0.0194,
+     "lag_flag_samples": 96,
+     "stop_reasons": [
+      "the start reference with October's stored carrier is not reproduced on X within the X floor (A6's rule)",
+      "a first-two song's lag estimate beyond +-96 samples",
+      "3 or more carrier failures beyond the two previewed",
+      "a refusal left after its one rerun",
+      "a scored J0 that is not finite or not positive",
+      "the carrier checks do not reproduce the preview (the plan's A1 check)",
+      "levelling 'rule' on the stored stemfit DIs does not give brd-rebuild-2's stored carriers bit-exact",
+      "A1: a song's start weights (October fold 0) saw its DI or backing session"
+     ],
+     "bar": -0.1,
+     "deciding": "the clean songs brd-rebuild's sealed entry does not flag (18 of 19 on 2026-12-07); each song's number (SCORE_RULE) on half B; one song one cluster, the mean with its 90% delete-one-song jackknife (board_search.jk_row). The mark is the mean alone (A5): at -0.10 or beyond, or above it",
+     "a3_limit": "under the board's average-guitar convention: every card's DI is measure(DI), the rule's own balance, so this cell is tilted toward the rule by construction; it does not show whether LUFS-only helps a player's own guitar",
+     "loss_wording": "a loss shows that this net's own balance does not beat the rule's; it does not show that the network is not the limit",
+     "rests_note": "the candidate rests on the two opponent-fallback songs: the 18-song mean is at -0.10 or beyond while the both-searched songs' mean is above -0.10",
+     "beside": {
+      "a_both_searched": "A4 (a): the deciding songs both entries searched (brd-rebuild searched, not a fallback, and sfl-clean's carrier passed): 15 on 2026-12-07, the 18 less 730de6, e53a31 and 38a3d1",
+      "b_opponent_x_shift": "A4 (b): per song ln(J0 on X / stored J0) on half B of brd-rebuild's sealed preset, with its mean: brd-rebuild searched on the original plugin, the row on X (at most 0.0194 a song by phase_board_x_carry, a bias toward the row)",
+      "c_stored_rule": "A4 (c): stored brd-rebuild-2 (stemfit with the rule) against stored brd-rebuild on half B, on the deciding songs (+0.081 on 18) and the both-searched songs (+0.098 on 15)",
+      "d_opponent_fold": "A4 (d): the opponent's October fold per song (brd-rebuild's entry folds: fold 0 on 8 of 18)",
+      "model": "sfl-clean against brd-model on half B, both on X in this run",
+      "row_vs_stored_rule": "sfl-clean on X against stored brd-rebuild-2 (stemfit with the rule) on half B: a path mix, beside only",
+      "by_root": "by root, which is nearly by net (the board root is stemfit-no24, the screen root stemfit-no1 but for two songs): one print, the confound named",
+      "half_A": "the deciding songs on half A (the search's own half)",
+      "search_view": "the search's own half-A view through its carrier: ln(final / start reference)",
+      "flagged": "the flagged song (brd-rebuild's entry) with its numbers, never deciding",
+      "distance": "each song's carriers against its true DI at zero renders: the octave-shape distance (63 Hz to 8 kHz, dB rms) and the 2-8 kHz offset of the sfl-clean carrier, brd-rebuild-2's rule carrier and brd-rebuild's October carrier where stored",
+      "fallbacks": "the carrier fallbacks and brd-rebuild's own fallbacks, named"
+     },
+     "table": {
+      "order": [
+       "SFL-stopped",
+       "SFL-candidate",
+       "SFL-none"
+      ],
+      "cells": {
+       "SFL-stopped": {
+        "match": {
+         "stopped": true
+        },
+        "when": "a coded stop (STOP_REASONS), stop.json sealed under phase_board_stemfit_lufs_stop",
+        "then": "to the orchestrator with stop.json; no cell",
+        "best": "unchanged"
+       },
+       "SFL-candidate": {
+        "match": {
+         "stopped": false,
+         "mark": "at -0.10 or beyond"
+        },
+        "when": "sfl-clean against brd-rebuild on half B, the deciding songs: the mean at -0.10 or beyond (a mean-only gate, not 'passes'; the decided interval beside)",
+        "then": "the October LUFS-only row sfl-october beside, under its own plan (phase_board_stemfit_lufs_october_plan); it decides which entry a page carries (the review's R1, adopted: October fold 2 with LUFS-only levelling ships without a retrain, stemfit needs one net for all players and a new training yes). Then a short Phase B amendment with its own review (A1, A2, A6) before page brdf-1; the hand-back gives the share the mean implies and the power at that share (A2). Never called 'passes'",
+        "best": "unchanged"
+       },
+       "SFL-none": {
+        "match": {
+         "stopped": false,
+         "mark": [
+          "above -0.10",
+          "no song"
+         ]
+        },
+        "when": "the mean above -0.10",
+        "then": "no page; clean keeps brd-rebuild as shipped; under the board's average-guitar convention: every card's DI is measure(DI), the rule's own balance, so this cell is tilted toward the rule by construction; it does not show whether LUFS-only helps a player's own guitar; a loss shows that this net's own balance does not beat the rule's; it does not show that the network is not the limit. Beside: 'decided worse' (the interval wholly above 0 and the mean at +0.10 or beyond), 'not readable' (the interval inside +-0.05), else 'not shown'; never 'failed'. The user update gives the effect size and this limit, and names brdd-1's read as the next board change (A9)",
+        "best": "unchanged"
+       }
+      },
+      "states": 4
+     }
+    },
+    "phase_b": {
+     "when": "only on SFL-candidate, after sfl-october, under a short amendment with its own review",
+     "songs": "brdr-3's unflagged clean songs (stemfit-no1) and brda-1's fold-0-clean real-amp clean songs (stemfit-no24): at most 19; the 11 brda-1 songs October fold 0 trained on are out (A1)",
+     "power_19": {
+      "source": "board.power on origin/board, 4,000 draws (the review)",
+      "tie_0.1": {
+       "0.60": 0.22,
+       "0.65": 0.39,
+       "0.70": 0.59,
+       "0.75": 0.78
+      },
+      "tie_0.3": {
+       "0.60": 0.26,
+       "0.65": 0.46,
+       "0.70": 0.7,
+       "0.75": 0.88
+      }
+     },
+     "not_now": "BRDF_TABLE, READ_TABLES and READ_SLOTS hooks and the page keys are U4's (A6)"
+    },
+    "home_ground": [
+     "built songs only;",
+     "truths reachable in the plugin;",
+     "the true DI has the average-guitar form;",
+     "the opponent is the sealed board entry (sibling folds on 8 of 18 songs);",
+     "the 18 songs were scored many times before."
+    ],
+    "schemas": {
+     "rows": "board-stemfit-rows-1",
+     "plan": "board-stemfit-plan-1",
+     "repro": "board-stemfit-repro-1",
+     "run": "board-stemfit-run-1",
+     "score": "board-stemfit-score-1",
+     "stop": "board-stemfit-stop-1",
+     "outcome": "board-stemfit-outcome-1"
+    }
+   },
+   "phase_board_stemfit_lufs_plan": {
+    "sealed": "2026-12-07, before any Phase A render; zero renders so far (rows, plan), after the code review PASS",
+    "sha256": "340d952fe5be6ca6adc84773f2cbbe64e7cac70f5771e731fec3e55988ae4759",
+    "rows_sha256": "263588c1302a88f5c4321fce9f290b9129c760db3ae3be6dd20f7eff1315fc5d",
+    "commit": "114a2768ef67747209c844f69567c9e9eb7cddca",
+    "songs": 19,
+    "by_root": {
+     "board": 7,
+     "screen": 12
+    },
+    "by_net": {
+     "stemfit-no1": 10,
+     "stemfit-no24": 9
+    },
+    "searched": 17,
+    "deciding": 18,
+    "both_searched": 15,
+    "first": [
+     "0efcece68e89",
+     "9ceb85c7c945"
+    ],
+    "carrier_fallbacks": [
+     "0dbfb3c087b9",
+     "38a3d1c749bd"
+    ],
+    "flagged": [
+     "0dbfb3c087b9"
+    ],
+    "note": "the preview reproduced (17 pass; the two named songs fail activity); levelling 'rule' reproduced brd-rebuild-2's stored carriers bit-exact on all 19; A1 start_fold0 held on all 19"
+   },
+   "phase_board_stemfit_lufs_outcome": {
+    "sealed": "2026-12-07, after the independent audit (CONFIRMED WITH CORRECTIONS, wording only); the cell as coded, outcome.json as written",
+    "code": "SFL-none",
+    "sha256": "e7623fcebc22f3aafa2aeb4d6dcfe963f62ed76a8d612415c15f91a16f33325d",
+    "audit_sha256": "9fe423353728efb45d6c5bf4eb5dba9e4dd0a230a8c02796e45e868621d191be",
+    "plan_sha256": "340d952fe5be6ca6adc84773f2cbbe64e7cac70f5771e731fec3e55988ae4759",
+    "deciding_by_the_score": {
+     "row": "sfl-clean against brd-rebuild, ln J0 half B",
+     "mean": 0.2375,
+     "lo90": -0.0281,
+     "hi90": 0.5031,
+     "songs": 18,
+     "p_above": 0.069,
+     "mark": "above -0.10",
+     "decided_better": false,
+     "read_beside": "not shown"
+    },
+    "beside": {
+     "a_both_searched": {
+      "mean": 0.2724,
+      "lo90": -0.0455,
+      "hi90": 0.5902,
+      "songs": 15
+     },
+     "c_stored_rule": {
+      "mean": 0.0813,
+      "lo90": -0.0341,
+      "hi90": 0.1967,
+      "songs": 18
+     },
+     "model": {
+      "mean": -0.116,
+      "lo90": -0.2664,
+      "hi90": 0.0344,
+      "songs": 18
+     },
+     "b_opponent_x_shift_max_abs": 0.0022
+    },
+    "renders": 4626,
+    "runtime": "37 min 22 s (one chain, X, render path a4bff5118236 on every record)",
+    "note_audit_corrections": {
+     "C1": "no claim that the carrier steered the search away from the true tone: on the screen root's songs the row gained less over brd-model's start than brd-rebuild did; brd-rebuild reached unusually close presets on two of them (J0 B 0.84-0.87); the losses track how dark the LUFS-only carrier is (rho -0.83 on 15; a diagnostic)",
+     "C2": "the shape beside the mean: 6 better, 11 worse, 1 tie; median +0.21; without the three largest losses the mean is +0.016: leaning worse, concentrated in three songs, not a uniform loss",
+     "C3": "the outcome declares four drift signals, not two: a by-the-score component read on 18 stored songs each scored five or more times; the spectrum reads are component diagnostics; no released song has ear evidence (the clean route shipped without one); the board is unchanged, the next entry change is brdd-1's read, waiting on the user",
+     "C4": "the row against brd-model (-0.116 [-0.266, +0.034]) reads 'not shown better than brd-model by the score'; no write-up says the row beats brd-model",
+     "C5": "the by-net split (no1 +0.540 on 10; no24 -0.140 on 8) is beside only, post hoc and confounded with root; it reopens neither the page nor sfl-october",
+     "C6": "38a3d1c749bd's brd-rebuild preset is its fallback (= brd-model), its render identical to brd-model's"
+    },
+    "next": "no page (brdf-1 not built), no sfl-october; clean keeps brd-rebuild as shipped; brdd-1's read is the next board change"
+   },
+   "phase_board_read_brdd-1_outcome": {
+    "code": "BRDD-above",
+    "read_sha256": "58f9f5d1fb5f7d001fb342a0334725fe22e9a572e90c171e3526f7c18c019796",
+    "audit_sha256": "80906b0cef783159b1d6224ff13494fb77d88dbe84b8a4c9a165d62d4cd6985d",
+    "sealed": "2026-12-07, after the independent audit (CONFIRMED WITH CORRECTIONS); read.json untouched; no number changes",
+    "all": {
+     "cards": 13,
+     "above": 8,
+     "ties": 3,
+     "below": 2,
+     "share": 0.7308,
+     "lo90": 0.5389,
+     "hi90": 0.9226,
+     "closeness_gap": 0.92
+    },
+    "answers_sha256": "4c3b141bcd846177a7b043935dfa37226571712f1dd6048bea698b48f2564400",
+    "key_sha256": "28a1f21a48c3c802fcef2da7ea4916db3e55881ac1abfb893d786eb3a27d8d77",
+    "device": "not stated",
+    "corrections": {
+     "1": "the home-ground note in read.json is stale (sealed as written): the page is 18 songs over 3 sessions (Forkupines, Hazael, North To Alaska); 10 fresh DI files (all GOAT player 1) and 8 reused; 6 on the selection set's DI files (5 deciding); 6 shared truths (4 deciding); the doubled 'home ground:' prefix is cosmetic, for later housekeeping",
+     "2": "the claim: heard above brd-model on the 13 built crunch songs where brd-dyn's route ran; 5 of 18 (28%) fell back to brd-model's preset; beside (the auditor's recompute, not declared): the 5 fallbacks counted as ties, 0.667 [0.526, 0.807] on 18",
+     "3": "not shown beyond this page: clustered by session not known [0.466, 0.996]; fresh DI files not known (0.64); outside the selection set by ear 0.625 [0.328, 0.922] on 8, not known; 11 of 13 deciding DIs one player's (DI-player clusters 3); 6 of 13 deciding truths from one recorded DI's reamps; no released songs",
+     "4": "beside rows that read heard above (truth-source clustering, reused DI files, selection set, amp sw50r) are subsets or the confound itself: not support, not quoted in the board row",
+     "5": "narrow and underpowered: power at 13 was 0.48 to 0.66 at true shares 0.70 to 0.75, so 0.73 likely overstates; the bound is 0.539; without i8 0.503; without both North To Alaska high-gain cards, or any one session, not known",
+     "6": "North To Alaska caveat, open, not grounds to void: the i18 note ('R sounds weird, not sure it's representing. Consider skipping this one', on a fallback card), the scope-card bass note, backing gains +29.5 (i18), +25.2 (i8), +16.0 dB (i10, about 10% digital-silence frames); its 4 deciding cards: 2 brd-dyn, 2 ties",
+     "7": "BRDD1_TABLE's then is the declared next step, not a product decision: moving the product's crunch route is the user's call, briefed with corrections 2 to 5; brd-model stays the reference for released real songs (unjudged)",
+     "8": "the north-star board row for brd-dyn is stale (12 of 24 songs, 4 sessions): replaced by the audit's wording"
+    },
+    "board_row": "Current best for CRUNCH built songs, narrowly (2026-12-07, brdd-1, audited CONFIRMED WITH CORRECTIONS): heard above brd-model on the 13 built crunch songs where its route ran, 8/3/2, share 0.73 [0.54, 0.92] at 90%, closeness +0.92; 5 of 18 fell back to brd-model's preset (counted as ties 0.67 [0.53, 0.81] on 18). Not shown beyond this page: clustered by backing session not known [0.47, 1.00]; fresh DI files 4/1/2 not known; outside the DI files that chose the LUFS step 0.63 [0.33, 0.92] not known; 11 of 13 on one player's DIs; 3 sessions and 13 deciding against a plan of 24 (power 0.48 to 0.66); one card moves the bound to 0.50; the North To Alaska backing is unverified. The score beside -0.179 [-0.308, -0.050]; ear and score agree on 9 of 10. brd-model stays for released real songs (unjudged). Moving the product's crunch route is the user's call",
+    "note": "by ear, the declared all row (BRDD1_TABLE keyed by brdd-1); the 5 fallbacks were fixed by the zero-render carrier check before any search; the outcome text's display fix 3c9f17b9 touched no read, cell or number"
+   },
+   "phase_board_milestone_main_2": {
+    "declared": "2026-12-07: the second board milestone (the crunch-route plan's U0, review amendment A4). origin/board 4105c0d6's tree changes since the first milestone's board point 8f0e3435 (13 files) brought onto main as one squash-merged commit whose body is the PR body; none of board's commits or messages reach main; no tag, no force-push. The remote board branch is not deleted here (U4, after this merges and its checks rerun on main)",
+    "code": "five files take board's blobs byte for byte (learn/board_stemfit.py, learn/board_stemfit_check.py, tests/test_board_dyn_check.py, tests/test_board_stemfit.py, tests/test_board_stemfit_chain.py); four differ from board's only by declared hunks: learn/board_page.py and tests/test_board_dyn_page.py (home_ground_lines prints a plain note's own leading 'home ground:' once; brdd-1's audit correction 1 named the doubled prefix cosmetic; display only, no read, cell or number changes; with its test), learn/board_stemfit_chain.zsh (the launcher's default interpreter path from $HOME, not a hard-coded home folder, as the first milestone did for three launch scripts; CHAIN_MAIN unchanged) and tests/test_board_stemfit_check.py (its real-data check skips where CI is set and the local files are absent, tests/test_board_retrain_run.py's rule; on this Mac a missing file still fails)",
+    "ledger": "board's six keys (phase_board_entry_brd-dyn, phase_board_read_brdd-1, phase_board_stemfit_lufs, _plan, _outcome, phase_board_read_brdd-1_outcome) appended after phase_product_clean_route_u3 in board's order, each equal by value to board's; every row main held is unchanged by value (the board entry's 124 earlier keys, every other tests entry, the top-level phase_masx_* rows); this row last",
+    "docs": "docs/board-plan.md, docs/ROADMAP.md and docs/DOCS-INDEX.md merged three ways against 8f0e3435; board-plan's brdd-1 scope paragraph keeps main's text, which names no drawn session",
+    "open": "not cheap (each changes sealed board code), left open: the render runner's plan_sha256 check; board.py unit_out/label_rows filtering the two excluded bands by DI path; one library session's label lag. Also left open: the T6 ear-page-4 keys (note-rebuild phase_nr_1_redo_ear_d61e0f0c8d88 and _e7e94f828fba, both fault-content; the stored read reproduces byte-equal from its stored answers). They are not ledger-only: with them on main, scratch_notes.ear_label gives build 3 'ear fault-content', and tests/test_note_fixes.py::test_build_3s_read_on_main_is_provisional holds phase_scratch_notes_read_b3's sealed 'ear pending' equal to it; how that sealed read is relabelled is a separate call",
+    "renders": 0
    }
   }
  ],
