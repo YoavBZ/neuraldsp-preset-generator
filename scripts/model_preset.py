@@ -257,6 +257,18 @@ def rebuild_cmd(stage: str, args, py: dict) -> list:
     return out + (["--route", "rebuild"] if args.route == "rebuild" else [])
 
 
+def run_child(cmd: list, env=None) -> int:
+    """One route stage from the plugin root, its stdout streamed through but for its own `Route:` line: the stage
+    prints one, and this script prints the run's only one after the preset is written. stderr passes as it is.
+    -> the exit code."""
+    proc = subprocess.Popen(cmd, cwd=PLUGIN_ROOT, env=env, stdout=subprocess.PIPE, text=True, bufsize=1)
+    for line in proc.stdout:
+        if not line.startswith("Route:"):
+            print(line, end="", flush=True)
+    proc.stdout.close()
+    return proc.wait()
+
+
 def run_rebuild_route(args, times: dict) -> tuple:
     """The rebuild route's two stages (`learn.product_rebuild rebuild` then `search`), each skipped when its record
     exists. A non-zero exit or a missing route.json gives brd-model's preset (the U1 review's N1): the user always
@@ -270,7 +282,7 @@ def run_rebuild_route(args, times: dict) -> tuple:
         env = {**os.environ, "OMP_NUM_THREADS": REBUILD_THREADS} if stage == "rebuild" else None
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
-        code = subprocess.run(cmd, cwd=PLUGIN_ROOT, env=env).returncode
+        code = run_child(cmd, env)
         times[stage] = round(time.time() - t0, 1)
         if code != 0:
             print(f"warning: the {stage} stage stopped (exit {code}); the preset is brd-model's. Run the same command "

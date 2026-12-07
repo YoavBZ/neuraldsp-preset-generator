@@ -79,6 +79,12 @@ class Stages:
         return subprocess.CompletedProcess(cmd, code)
 
 
+def patch_stages(monkeypatch, st):
+    """The stub for every child: the canary through subprocess.run, the route's stages through run_child."""
+    monkeypatch.setattr(M.subprocess, "run", st)
+    monkeypatch.setattr(M, "run_child", lambda cmd, env=None: st(cmd, env=env).returncode)
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "ADOPTED", EXAMPLE)                      # the model's data is present
@@ -174,7 +180,7 @@ def test_clean_runs_the_rebuild_route_and_writes_its_preset_with_brd_models_gate
     work, song = work_dir(env)
     st = Stages(work, {"rebuild": (0, ("rebuild.json", {"fallback": None})), "search": (0, ("route.json", route_rec())),
                        "canary": (0, ("canary.json", CANARY))})
-    monkeypatch.setattr(M.subprocess, "run", st)
+    patch_stages(monkeypatch, st)
     out = env / "o.xml"
     run(work, song, out)
     assert [c[0] for c in st.calls] == ["canary", "rebuild", "search"]
@@ -191,7 +197,7 @@ def test_clean_runs_the_rebuild_route_and_writes_its_preset_with_brd_models_gate
 def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch):
     work, song = work_dir(env)
     st = Stages(work, {"search": (0, ("route.json", route_rec()))})
-    monkeypatch.setattr(M.subprocess, "run", st)
+    patch_stages(monkeypatch, st)
     run(work, song, env / "o.xml")
     (_, rb, rb_env), = [c for c in st.calls if c[0] == "rebuild"]
     (_, se, se_env), = [c for c in st.calls if c[0] == "search"]
@@ -210,7 +216,7 @@ def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch
 ])
 def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch, capsys, behave, said):
     work, song = work_dir(env)
-    monkeypatch.setattr(M.subprocess, "run", Stages(work, behave))
+    patch_stages(monkeypatch, Stages(work, behave))
     out = env / "o.xml"
     run(work, song, out)
     v = values(out)
@@ -221,7 +227,7 @@ def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch
 def test_crunch_takes_brd_models_preset_without_the_route_stages(env, monkeypatch, capsys):
     work, song = work_dir(env, cls="crunch")
     st = Stages(work)
-    monkeypatch.setattr(M.subprocess, "run", st)
+    patch_stages(monkeypatch, st)
     run(work, song, env / "o.xml", cls="crunch")
     assert [c[0] for c in st.calls] == ["canary"]
     assert "Route: the model (crunch)" in capsys.readouterr().out
@@ -230,7 +236,7 @@ def test_crunch_takes_brd_models_preset_without_the_route_stages(env, monkeypatc
 def test_route_model_forces_brd_models_preset(env, monkeypatch, capsys):
     work, song = work_dir(env, route=route_rec())
     st = Stages(work)
-    monkeypatch.setattr(M.subprocess, "run", st)
+    patch_stages(monkeypatch, st)
     out = env / "o.xml"
     run(work, song, out, "--route", "model")
     assert [c[0] for c in st.calls] == ["canary"] and values(out)["pr12Amp/pr12Volume"] == "0.4"
@@ -256,7 +262,7 @@ def test_route_rebuild_is_refused_off_the_heard_version_or_with_the_delay_reader
 def test_a_delay_file_or_an_unrecorded_version_takes_the_model_route(env, monkeypatch, capsys):
     work, song = work_dir(env, version=None)
     st = Stages(work)
-    monkeypatch.setattr(M.subprocess, "run", st)
+    patch_stages(monkeypatch, st)
     run(work, song, env / "o.xml")
     assert "rebuild" not in [c[0] for c in st.calls]
     assert "fallback: version not heard" in capsys.readouterr().out
@@ -274,6 +280,7 @@ def test_a_resumed_run_runs_no_finished_stage(env, monkeypatch, capsys):
     (work / "rebuild.json").write_text("{}")
     (work / "canary.json").write_text(json.dumps(CANARY))
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
     out = env / "o.xml"
     run(work, song, out)
     assert values(out)["pr12Amp/pr12Volume"] == "0.61"
@@ -283,8 +290,7 @@ def test_a_resumed_run_runs_no_finished_stage(env, monkeypatch, capsys):
 
 def test_a_failed_canary_does_not_stop_the_run(env, monkeypatch, capsys):
     work, song = work_dir(env)
-    monkeypatch.setattr(M.subprocess, "run", Stages(work, {"canary": (1, None),
-                                                           "search": (0, ("route.json", route_rec()))}))
+    patch_stages(monkeypatch, Stages(work, {"canary": (1, None), "search": (0, ("route.json", route_rec()))}))
     out = env / "o.xml"
     run(work, song, out)
     said = capsys.readouterr()
@@ -294,6 +300,7 @@ def test_a_failed_canary_does_not_stop_the_run(env, monkeypatch, capsys):
 def test_write_only_writes_route_jsons_preset_or_says_the_search_has_not_run(env, monkeypatch, capsys):
     work, song = work_dir(env, route=route_rec())
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
     out = env / "o.xml"
     M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(out), "--write-only"]))
     assert values(out)["pr12Amp/pr12Volume"] == "0.61" and not (work / "run.json").exists()
@@ -306,9 +313,36 @@ def test_write_only_writes_route_jsons_preset_or_says_the_search_has_not_run(env
 def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):
     work, song = work_dir(env, cls="crunch")
     (work / "answers.json").write_text(json.dumps({"cls": "clean"}))     # past run_stages' own check
-    monkeypatch.setattr(M.subprocess, "run", Stages(work))
+    patch_stages(monkeypatch, Stages(work))
     with pytest.raises(SystemExit):
         run(work, song, env / "o.xml")
+
+
+def test_a_stages_own_route_line_is_dropped_and_the_rest_streams(capfd):
+    """The run prints one `Route:` line: the stage's own is dropped from its streamed stdout; its exit code is kept."""
+    code = M.run_child([sys.executable, "-c", "import sys; print('step 1'); print('Route: rebuild and search (clean)');"
+                        "print('step 2'); sys.exit(3)"])
+    out = capfd.readouterr().out
+    assert code == 3 and "step 1" in out and "step 2" in out and "Route:" not in out
+
+
+def test_the_whole_run_prints_one_route_line(env, monkeypatch, capsys):
+    """Through the real run_child: each route stage is a child that prints its own `Route:` line (as
+    learn.product_rebuild does); the run's output holds one, the script's."""
+    work, song = work_dir(env)
+    real_popen = subprocess.Popen
+
+    def popen(cmd, **kw):
+        if cmd[3] == "search":
+            (work / "route.json").write_text(json.dumps(route_rec()))
+        return real_popen([sys.executable, "-c", f"print('{cmd[3]} working'); print('Route: rebuild and search (clean)')"],
+                          **kw)
+
+    monkeypatch.setattr(M.subprocess, "run", Stages(work))            # the canary
+    monkeypatch.setattr(M.subprocess, "Popen", popen)
+    run(work, song, env / "o.xml")
+    out = capsys.readouterr().out
+    assert out.count("Route:") == 1 and "search working" in out and "rebuild working" in out
 
 
 # --- the canary's fixed inputs (no render) ----------------------------------------------------------------------------
