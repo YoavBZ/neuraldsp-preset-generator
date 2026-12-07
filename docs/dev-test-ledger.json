@@ -24930,15 +24930,19 @@
      "start_twice": 4,
      "total": 2236
     },
-    "start_renders": "every song's start render differs from brda-1's on byte-equal inputs (about 1e-9 relative on the start's score, +6.7e-7 dB peak); beside, not deciding: the first song's start rendered twice more on today's code equals parity's own start bit for bit (render 55105d5c2b11) and differs from brda-1's (7596f99bb5a0): today's renderer repeats itself; it is not brda-1's renderer to the last bit, which the render path id does not capture",
+    "start_renders": "every song's start render differs from brda-1's on byte-equal inputs (2.0e-9 to 1.9e-8 relative on the start's score, peak |Δ| 0 to 4.3e-6 dB); beside, not deciding: the first song's start rendered twice more on today's code equals parity's own start bit for bit (render 55105d5c2b11) and differs from brda-1's (7596f99bb5a0): today's renderer repeats itself; it is not brda-1's renderer to the last bit, which the render path id does not capture",
     "decision": "the orchestrator's delegated technical call (2026-12-07), after the start mismatch stopped the run before the shards: run the shards, cards and outcome as declared, because the inputs are byte-equal and the start differs at float level, and the plan declared PCR-within for exactly this case; no warm-up-off or fold_edits-bypass renders",
     "files": {
      "cards_json": "0da322dda66947d85b4578df4a99d2f4712242c74c2c16906e302e7400415665",
      "inputs_json": "95252933a80d89189ea4c77b38b3d67a6ec995c0d0d0234e93e8cb2a2b34359e",
      "starts_json": "a67ca3a8b658369da61c95056ec71b2ee1313cabd824118b4e693caee323860d",
-     "start_twice_json": "85b1fa381d18f26d64c3aebbccef0891f576bc53cd1a666f8fad4c70dc70e3f1"
+     "start_twice_json": "85b1fa381d18f26d64c3aebbccef0891f576bc53cd1a666f8fad4c70dc70e3f1",
+     "starts_json_note": "starts.json is the comparison written after search --first 2 (2 compared, 6 not held); the 8-of-8 comparison is outcome.json's start_renders"
     },
-    "then": "ship; say 'equal by the score, N of 8 exact'"
+    "then": "ship; say 'equal by the score, N of 8 exact'",
+    "finals_differ": "6 of 8 differ only in settings that do not sound on the card (the gate's switch and threshold, which never acts on these dense 10-s DIs; the right cab's settings where the right cab is off): ln within 2.4e-8, the renderer's own drift. 2 of 8 are different presets, equal by the score and not heard: 27af973299e3 (14 settings, among them the left mic type 2 to 9, the right cab on at -17 dB, the amp EQ at 65 Hz, 2 kHz and 16 kHz, and the high-pass 132.8 to 198.6 Hz; ln -0.0035; a heard tie on brda-1) and ef92319b966b (the left close mic +5.75 dB, the left room -5.75 dB; ln +0.0022; a heard win on brda-1)",
+    "audit": "CONFIRMED WITH CORRECTIONS (2026-12-07, independent audit; C1, C3 and C4 applied to this row before merge; the code PCR-within recomputed from the raw records)",
+    "audit_sha256": "626994534c75fe57b6432faeb81a8fe38518259120334cd0a19894c58f59c703"
    }
   }
  ],
