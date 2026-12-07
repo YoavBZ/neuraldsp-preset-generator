@@ -1843,6 +1843,28 @@ stem under −50 dB rms) now counts as the entry's declared fallback: brd-dyn ke
 one letter, out of the deciding read (17 deciding). The page opts in (`NO_REBUILD_FALLBACK`); every earlier page still
 stops on a non-finite rebuild. The product falls back the same way when separation fails.
 
+**The read (2026-12-07, audited CONFIRMED WITH CORRECTIONS; `phase_board_read_brdd-1_outcome`): BRDD-above,
+narrowly.**
+- **The result.** brd-dyn was heard above brd-model on the 13 built crunch songs where its route ran: 8/3/2, share
+  0.73 [0.54, 0.92] at 90%, closeness +0.92.
+- **The fallbacks.** 5 of 18 songs fell back to brd-model's preset. This was fixed by the zero-render carrier check
+  before any search: 4 songs placed outside ±2 ms, and the no-rebuild song. Counted as ties, the share is 0.67 [0.53,
+  0.81] on 18.
+- **The page.** 18 songs over 3 sessions: 10 fresh DI files (one player's) and 8 reused; 6 on the selection set's DI
+  files (5 deciding); 6 shared truths (4 deciding).
+- **Not shown beyond this page:**
+  - clustered by backing session, not known [0.47, 1.00];
+  - fresh DI files, 4/1/2, not known;
+  - outside the DI files that chose the LUFS step, 0.63 [0.33, 0.92], not known;
+  - 11 of the 13 on one player's DIs;
+  - 3 sessions and 13 deciding, against a plan of 24 (power 0.48 to 0.66);
+  - one card moves the bound to 0.50;
+  - the North To Alaska backing is unverified (the listener's note on a fallback card, its scope-card note, high
+    backing gains).
+- **The score beside:** −0.179 [−0.308, −0.050]; ear and score agree on 9 of 10.
+- **What follows.** brd-model stays for released real songs (unjudged). Moving the product's crunch route is the
+  user's call.
+
 **The gates.** Zero-render steps may run on their seals. Every render step waits for `phase_board_dyn_page_go`, the
 orchestrator's go after the code review.
 
@@ -2019,3 +2041,110 @@ The docs say "heard better on real-amp clean songs", never "real songs".
   −152 dB with ln J0 0 on both halves on the 6 named songs. 27af973299e3 and ef92319b966b, different presets equal by
   the score, null against their own parity card presets at −134 dB (ln J0 within 1e-8) and against the heard clips at
   −13.0 and −26.3 dB.
+
+## brd-stemfit-lufs: the retrained net with LUFS-only levelling on clean, the score cell first (declared 2026-12-07)
+
+Ledger `board` `phase_board_stemfit_lufs` (U0 of the stemfit-lufs plan, after its independent review: PASS WITH
+AMENDMENTS, A1 to A9 binding). Code `learn/board_stemfit.py` (the names, `SFL_TABLE`, the rules, the declaration),
+`learn/board_stemfit_check.py` (Phase A's runner, the only module of this cell that reads the truth) and
+`learn/board_stemfit_chain.zsh` (the launcher's `cell` stage). Records under `<data>/board-stemfit/cell/`. Run on
+2026-12-07 after the code review (PASS) and audited: **SFL-none**, see "Phase A's result" at the end of this section.
+
+### The gate, answered
+| # | Answer |
+|---|---|
+| 1 Board entry | **brd-stemfit-lufs**: the retrained stemfit nets (`stemfit-no1`, `stemfit-no24`, each never trained on the song's player), the carrier levelled by the LUFS step only, then brd-rebuild's search, against **brd-rebuild** (the current best for clean). This step is the score cell SFL on 18 stored clean songs; page **brdf-1** runs only on SFL-candidate, under its own amendment |
+| 2 Product change | If heard above, the clean route swaps its net and its levelling. The product cannot hold a net out per player: it needs one net for all players (a new training yes) or October fold 2 with LUFS-only levelling (`sfl-october`) |
+| 3 Cheapest | The score cell, about 4.6k renders and no user time; the page only on a candidate |
+| 4 Next | SFL-candidate: `sfl-october`, then a Phase B amendment and its review. SFL-none: clean stays as shipped; effort goes to crunch (brdd-1) and released songs |
+| 5 End to end | The cell only gates. The page against the song decides adoption |
+
+**The prediction, told to the user before any run (A9):** SFL-none, a candidate about 1 in 8, by the score. The board's
+carrier rule erases the difference between the nets (2.0 dB apart raw, 0.07 dB after the rule), and stemfit's raw
+output is darker than October's (−6.9 against −5.1 dB at 2–8 kHz). Stored stemfit with the rule already sits +0.081
+against brd-rebuild on the 18 deciding songs.
+
+**Drift signals:** a by-the-score component read on 18 stored clean songs scored many times before; the spectrum reads
+are diagnostics; no released song has ear evidence; an SFL-none leaves the board unchanged, and brdd-1's read is the
+next board change.
+
+### Phase A, the cell SFL (`sfl-clean`)
+- **Songs.** The 19 clean songs of brd-rebuild-2's sealed run plan (7 on the board root, 12 on the screen root), each
+  with its stored stemfit rebuild and its net by the sealed assignment (10 `stemfit-no1`, 9 `stemfit-no24`). No net runs.
+- **A1, the start weights.** Both nets are fine-tunes of October fold 0. A song is clean for them only if fold 0 never
+  saw its DI or its backing session (the leak kind `start_fold0`, from D0's pinned leak table). All 19 pass; a miss
+  stops the cell.
+- **The carrier.** The stored stemfit DI with silence in front, the LUFS step only (`board_dyn.carrier_check`, levelling
+  `lufs`), then the carrier rule's other checks: finite, length, activity, placement. Zero-render checks before the
+  plan: levelling `rule` on the same DIs reproduces brd-rebuild-2's stored carriers bit-exact, and the preview
+  reproduces (17 of 19 pass; `0dbfb3c087b9` and `38a3d1c749bd` fail activity). A song whose carrier fails keeps
+  brd-rebuild's sealed preset, its number 0 by rule. 3 or more failures beyond the two stop the cell.
+- **The search.** brd-rebuild's, unchanged, from brd-model's sealed preset (`board_dyn_check.run_song`): the first two
+  songs alone, a first-two lag beyond ±96 samples stops, any refusal reruns once, and a refusal left after that stops.
+  Before any search, brd-rebuild's start reference on the first two songs is reproduced on X within the X carry's
+  per-song floor, 0.0194 ln (A6, reused; 4 renders).
+- **The score, one render path.** Per song, each distinct preset among the row's, brd-rebuild's sealed one and
+  brd-model's sealed one goes through the true DI on X in this run (2 renders a preset), J0 against the true guitar.
+  A J0 that is not finite stops the cell. The outcome refuses records that mix render paths.
+- **Deciding row.** ln(J0 of the row / J0 of brd-rebuild) on half B over the 18 songs brd-rebuild's entry does not
+  flag. One song one cluster; the mean with its 90% delete-one-song jackknife. 17 are searched; `38a3d1c749bd` counts
+  0. On `730de6fd6f94` and `e53a31eca5e1` brd-rebuild itself fell back to brd-model's preset.
+- **Beside, never deciding (A4).** (a) the 15 both-searched songs; (b) per song, brd-rebuild's sealed preset on X
+  against its stored J0 (the original-versus-X caveat, at most 0.0194 a song); (c) stored stemfit with the rule against
+  brd-rebuild (+0.081 on 18, +0.098 on 15); (d) the opponent's fold per song (fold 0 on 8 of 18). Also: against
+  brd-model on X; by root, which is nearly by net (named once); half A; the search's own view; the flagged song; each
+  carrier's octave-shape distance from the true DI.
+
+### SFL_TABLE (the mean alone, −0.10: DYNC's mean-only gate, reused)
+| Cell | When | Then |
+|---|---|---|
+| SFL-stopped | a coded stop (stop.json, sealed under `phase_board_stemfit_lufs_stop`) | to the orchestrator; no cell |
+| SFL-candidate | the 18-song mean at −0.10 or beyond (a mean-only gate, never "passes"; the decided interval beside, A5) | `sfl-october` beside under its own plan (`phase_board_stemfit_lufs_october_plan`); it decides which entry a page carries (October can ship without a retrain). Then a short Phase B amendment with its own review before page brdf-1; the hand-back gives the share the mean implies and the power there (A2). If the both-searched songs' mean is above −0.10, the hand-back's first line says the candidate rests on the two opponent-fallback songs (A4) |
+| SFL-none | the mean above −0.10 | no page; clean keeps brd-rebuild as shipped. The limit (A3): every card's DI is measure(DI), the rule's own balance, so the cell is tilted toward the rule by construction and does not show whether LUFS-only helps a player's own guitar; a loss shows that this net's own balance does not beat the rule's; it does not show that the network is not the limit. Beside: "decided worse", "not readable" or "not shown"; never "failed" |
+
+### What runs when
+- **Zero renders:** `rows`, then `plan` (it refuses unless origin/board holds `phase_board_stemfit_lufs` equal to the
+  code's declaration), then the seal `phase_board_stemfit_lufs_plan` (rows.json's and plan.json's sha256).
+- **Renders, about 4.6k (about 263 a search on 17 songs, 4 for the reproduction, about 104 for the scores):** the chain's
+  `cell` stage: repro, the first two, three search shards, one rerun pass, three score shards, the outcome. Before each
+  rendering launch it logs `pgrep -fl` for the render processes on the machine and checks the 15 GB disk guard (A8);
+  every python step holds a render slot itself (at most 3). A failed step leaves STOPPED.json and kills nothing; the
+  chain never touches the PACE licence daemon, deletes nothing, and its worktree stays in place while it runs.
+- **After:** a raw hand-back, an independent audit, then `phase_board_stemfit_lufs_outcome`.
+
+### Phase B, the page brdf-1 (only on SFL-candidate; not coded now, A6)
+Its table, its `board.py` hooks and its ledger keys come with U4, after a short amendment with its own review. The page
+set is brdr-3's unflagged clean songs plus brda-1's real-amp clean songs that October fold 0 never trained on (A1): at
+most 19. The power at 19 songs and a tie rate of 0.1 is 0.22, 0.39, 0.59 and 0.78 at true shares 0.60, 0.65, 0.70 and
+0.75 (the review's `board.power`, 4,000 draws).
+
+Home ground: built songs only; truths reachable in the plugin; the true DI has the average-guitar form; the opponent is
+the sealed board entry (sibling folds on 8 of 18 songs); the 18 songs were scored many times before.
+
+### Phase A's result (2026-12-07, audited: CONFIRMED WITH CORRECTIONS, wording only)
+
+**SFL-none, "not shown", by the score.** Nothing was heard.
+- **The deciding row** is sfl-clean against brd-rebuild on the 18 deciding stored clean songs, as ln J0 on half B.
+  - Mean +0.238, 90% interval [−0.028, +0.503] (delete-one-song jackknife).
+  - So it is not decided better and not decided worse.
+- **The shape.** 6 songs better, 11 worse, 1 tie; median +0.21. Without the three largest losses the mean is +0.016.
+  - It leans worse, concentrated in three songs. It is not a uniform loss.
+- **Against brd-model:** −0.116 [−0.266, +0.034]. It is not shown better than brd-model by the score.
+- **The losses are not a pipeline fault.**
+  - On two of the three songs brd-rebuild had reached unusually close presets.
+  - The losses track how dark the LUFS-only carrier is: ρ −0.83 on 15 songs, as a diagnostic.
+  - The audit found no fault in the DI, the levelling, the timing or the start.
+- **By net**, post hoc and confounded with root, beside only:
+  - stemfit-no1: +0.540 on 10;
+  - stemfit-no24: −0.140 on 8.
+  - This split reopens neither the page nor sfl-october.
+- **The run.**
+  - One chain, 37 minutes, 4,626 renders, all on Morgan X.
+  - The start-reference reproduction passed.
+  - Nothing stopped and nothing was refused.
+- **The seals.** The ledger holds `phase_board_stemfit_lufs_plan` and `phase_board_stemfit_lufs_outcome`. The outcome seal holds outcome.json's sha256, the audit's sha256 and the six wording corrections.
+- **Next.**
+  - No page (brdf-1 is not built) and no sfl-october.
+  - Clean keeps brd-rebuild as shipped.
+  - brdd-1's read is the next board change.
+- **The limit stands (A3).** The board's true DIs carry the average-guitar balance, so this cannot show whether LUFS-only levelling helps a player's own guitar.

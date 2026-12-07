@@ -49,8 +49,8 @@ was declared, what was measured, and the research behind it.
   independent review, PASS WITH AMENDMENTS, seven binding, all applied; code `learn/board.py`, tests
   `tests/test_board.py`; ledger `board` `phase_board`, then `phase_board_draw`, `_now`, `_ceil`, `_seal`,
   `_day1_key`, `_day1_outcome`; seals on the branch `board`, merged into main at the 2026-12-06 milestone,
-  `phase_board_milestone_main`): about 20 clean/crunch songs with the guitar exposed,
-  12 self-built from stored units with a known true preset (4 spares) and R1's seven real songs (the user's yes; up
+  `phase_board_milestone_main`, and brdd-1's seals at the second, 2026-12-07, `phase_board_milestone_main_2`):
+  about 20 clean/crunch songs with the guitar exposed, 12 self-built from stored units with a known true preset (4 spares) and R1's seven real songs (the user's yes; up
   to five downloads to come; Hotel California's two leads kept as two parts). An entry outputs one preset per song
   and is read blind by ear against the song, paired per song, ties allowed, songs as the clusters. Day one reads
   brd-ceil (the true-DI search preset, a ceiling) over brd-now (today's product output, the current best) on the
@@ -118,7 +118,10 @@ was declared, what was measured, and the research behind it.
   `_premise_outcome`): a level stage learned on a frozen C′ for crunch dynamics; reads brdd-1 and brdd-2
   (`BRDD1_TABLE`, `BRDD2_TABLE`, keyed by read id). Its premise check P1 (`DYNP_TABLE`) runs first and can drop the
   route before any training. The code review's amendments: `phase_board_dyn_amend`.
-  The crunch page brdd-1 (`learn/board_dyn_page.py`, `learn/board_dyn_page_run.py`; `phase_board_dyn_page`).
+  The crunch page brdd-1 (`learn/board_dyn_page.py`, `learn/board_dyn_page_run.py`; `phase_board_dyn_page`):
+  read and audited 2026-12-07, BRDD-above, narrowly (`phase_board_read_brdd-1_outcome`): heard above brd-model on the
+  13 built crunch songs where brd-dyn's route ran, 8/3/2, share 0.73 [0.54, 0.92]; 5 of 18 fell back; not shown
+  beyond this page (by session, fresh DI files, outside the selection set: not known).
   **The clean route** (declared 2026-12-06, its own section of the same plan; code `learn/product_rebuild.py`, the
   stage, and `learn/product_parity.py`, the parity check; tests `tests/test_product_rebuild.py` and
   `tests/test_product_parity.py`; ledger `phase_product_clean_route`, later `_parity_plan` and `_parity_outcome`,
@@ -126,6 +129,11 @@ was declared, what was measured, and the research behind it.
   model path, brd-model's preset on any declared failure; parity on brda-1's 8 fold-2 songs by content hash
   (`PCR_TABLE`). Parity `PCR-within`; in the product since 0.7.132 (`scripts/model_preset.py`, `scripts/route_canary.py`;
   tests `tests/test_model_preset_route.py`).
+  **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
+  `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
+  `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
+  against brd-rebuild; the score cell SFL first (`SFL_TABLE`), page brdf-1 only on SFL-candidate. Run and audited
+  2026-12-07: SFL-none, "not shown", by the score (+0.238 [−0.028, +0.503] on 18); no page.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan

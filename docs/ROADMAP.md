@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-06.
+lives in the linked documents. Last updated 2026-12-07.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -81,7 +81,25 @@ lives in the linked documents. Last updated 2026-12-06.
   crunch songs, `DYNP_TABLE`), which can drop the route before any training; its code is written and tested, nothing
   run (`phase_board_dyn`; the code review's amendments in `phase_board_dyn_amend`, with the offered raw-DI row).
   By the score the deployable carrier (C′ levelled by the LUFS step only, crunch) held on 14 stored songs; the page
-  brdd-1 on fresh crunch songs is coded (`phase_board_dyn_page`), nothing rendered; it waits for the go after review.
+  brdd-1 on fresh crunch songs is coded (`phase_board_dyn_page`).
+  **Read and audited 2026-12-07: BRDD-above, narrowly** (`phase_board_read_brdd-1_outcome`, CONFIRMED WITH
+  CORRECTIONS). brd-dyn was heard above brd-model on the 13 built crunch songs where its route ran: 8/3/2, share
+  0.73 [0.54, 0.92] at 90%, closeness +0.92. 5 of 18 fell back to brd-model's preset (counted as ties: 0.67 [0.53,
+  0.81] on 18). Not shown beyond this page: clustered by backing session not known [0.47, 1.00]; fresh DI files 4/1/2,
+  not known; outside the DI files that chose the LUFS step 0.63 [0.33, 0.92], not known; 11 of 13 on one player's DIs;
+  3 sessions and 13 deciding against a plan of 24 (power 0.48 to 0.66); one card moves the bound to 0.50; the North To
+  Alaska backing is unverified (the listener's note on a fallback card). The score beside: −0.179 [−0.308, −0.050];
+  ear and score agree on 9 of 10. brd-model stays for released real songs (unjudged). Moving the product's crunch
+  route is the user's call. The user said "Switch now" (2026-12-07): the crunch route's plan runs (the stage, then
+  parity on brdd-1's 13 deciding songs, then the product); brdd-1's seals reached main at the second board
+  milestone (`phase_board_milestone_main_2`).
+- **brd-stemfit-lufs, declared 2026-12-07** ([plan section](board-plan.md#brd-stemfit-lufs-the-retrained-net-with-lufs-only-levelling-on-clean-the-score-cell-first-declared-2026-12-07)):
+  does the retrained rebuild net give a better clean preset once the carrier rule's re-EQ is gone? First the score
+  cell SFL by the score on 18 stored clean songs against brd-rebuild (`SFL_TABLE`, a mean-only gate at -0.10;
+  predicted SFL-none, about 1 in 8). Page brdf-1 only on SFL-candidate, under its own amendment. **Run and audited
+  2026-12-07: SFL-none, "not shown", by the score** (+0.238 [−0.028, +0.503] on 18; 6 better, 11 worse, 1 tie,
+  concentrated in three songs; not shown better than brd-model either). No page, no sfl-october; clean keeps
+  brd-rebuild as shipped (`phase_board_stemfit_lufs_outcome`).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

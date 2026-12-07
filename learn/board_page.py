@@ -1471,7 +1471,13 @@ def _screen_line(name, row):
 
 def home_ground_lines(hg):
     """(Pure.) The home-ground note, printed with every BRDS cell (amendment 10: with the screen's rows) and every
-    BRDR cell (with each song's balance offsets, O5)."""
+    BRDR cell (with each song's balance offsets, O5). A plain note (brdd-1's) prints as it is, its own leading
+    "home ground:" (board_dyn.HOME_GROUND_NOTE's) printed once."""
+    if isinstance(hg, str):
+        note = hg.strip()
+        if note.startswith("home ground:"):
+            note = note[len("home ground:"):].strip()
+        return [f"home ground: {note}"]
     if hg.get("table") == "BRDR":
         out = [f"home ground (printed with every BRDR cell): {hg.get('says')}"]
         for t, o in sorted((hg.get("offsets") or {}).items()):

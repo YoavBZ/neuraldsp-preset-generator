@@ -325,3 +325,16 @@ def test_the_preview_amendment_is_in_the_ledger():
     assert M.preview_amend_refusal(e) is None
     ks = list(e)
     assert ks.index(PD.KEY_PREVIEW_AMEND) > ks.index(PD.KEY_MODELS)
+
+
+def test_the_outcome_text_prints_brdd1s_plain_home_ground_note():
+    from learn import board_page as P
+
+    assert P.home_ground_lines(" " + PD.PAGE_HOME_GROUND) == [f"home ground: {PD.PAGE_HOME_GROUND}"]
+    # the second milestone: a note carrying its own prefix (D.HOME_GROUND_NOTE's, as brdd-1's outcome holds it) prints
+    # "home ground:" once
+    both = D.HOME_GROUND_NOTE + " " + PD.PAGE_HOME_GROUND
+    assert P.home_ground_lines(both) == [f"home ground: {' '.join(D.HOME_GROUND)} {PD.PAGE_HOME_GROUND}"]
+    assert P.home_ground_lines(both)[0].count("home ground:") == 1
+    lines = P.home_ground_lines({"table": "BRDR", "says": "x", "offsets": {"t": {"true_di_db": 1.0, "carrier_db": 2.0}}})
+    assert lines[0] == "home ground (printed with every BRDR cell): x" and "carrier 2.00" in lines[1]   # unchanged
