@@ -25891,6 +25891,279 @@
     "then": "ship (U3); say 'equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard)', built crunch songs only, with the gate note",
     "audit": "CONFIRMED WITH CORRECTIONS (2026-12-07, independent adversarial audit; PCR-within and PCG-acts recomputed from the raw records; C1-C8 applied to this row's wording; no number in outcome.json changed)",
     "audit_sha256": "d3635051d1aa9d58878e53dea32a018f0a5c7e9407822626e2097d99a93e333f"
+   },
+   "phase_product_crunch_route_u3": {
+    "ran": "2026-12-07, the crunch-route plan's U3 (the product wiring, 0.7.133, PR #682, not released), after phase_product_crunch_route_parity_outcome (PCR-within, PCG-acts, audited). Phase B ran on 34e7f2147c84 (clean tree); the branch was then squashed to one commit and rebased on main d02d78ac, and its scripts, learn, tests, skills, reference, README and version files are byte-identical to 34e7f2147c84 (git diff); only docs/ differ. Raw records in the handover folder u3c/",
+    "gate": "1 board entry: brd-dyn (crunch built songs, brdd-1 BRDD-above) into the product; 2 product change: a crunch Morgan part with a song file -> the rebuild route with loudness-only levelling, brd-model's noise gate, any stop -> brd-model's settings with the route named; clean unchanged; 3 cheapest: routing, gate table and docs only, the stage merged in #680; 4 next: review -> merge -> release 0.7.133; 5 end to end: the product's XMLs render to the heard or parity-card clips on brdd-1's 13 deciding songs and one generate run reproduced a sealed brd-dyn answer",
+    "code": "scripts/model_preset.py (ROUTES crunch -> rebuild, LEVELLING mirrored, GATE_FROM per class, the crunch --route rebuild refusal removed, a route.json of another levelling refused, the stage's warning printed and logged, the window line for an unrecorded version); learn/product_rebuild.py (ROUTES crunch -> rebuild); tests/test_model_preset_route.py, tests/test_product_rebuild.py, tests/test_product_parity_crunch.py",
+    "decisions": {
+     "d3_gate": "ML's call (2026-12-07, a technical call by the score, from gate.json): crunch takes brd-model's noise gate, as clean does (GATE_FROM = {clean: model, crunch: model}). On the 3 songs where the gate acts (0640d7622402, 9ebc6f5a2142, eeade83fcc02) brd-model's gate scores closer or equal on both halves; inert on the other 10; not heard. It replaced U3's first default (the search's own gate, the plan's D3 default on PCG-acts); the XML check and the end-to-end run were redone under it",
+     "routes": "both tables flipped and held equal by one test (the plan's amendment 1); the parity declarations keep DECLARED_ROUTES",
+     "e2e_window": "--start 0 on the song file, as the parity ran it (the built song is 10 s, so no --part window fits)"
+    },
+    "xml_check": {
+     "rule": "each of the 13 deciding parity folders: the XML model_preset --write-only writes (a) parses back to route.json's preset on the select and every non-gate key, with brd-model's gate; route.json's gate keys equal the search record's answer and none is in its inert_reset (the A8 reset does not touch the gate: the audit's condition); (b) rendered by the product renderer (match.renderer_au, the XML's stored values as raw edits, a new process, a priming render, the kept one) through the true DI by the card path (product_parity_crunch.card_core) nulls at -40 dB or lower with |ln J0| at most 0.01 on both halves against its reference: the heard clip where the final is exact; the parity card clip, its sha256 re-checked against cards.json first (the #680 review's N3), where it differs; on the 3 songs where the gate acts, a fresh learn card-path render of the product's preset with brd-model's gate. The stereo render's L/R difference recorded",
+     "renders": 32,
+     "songs": {
+      "0640d7622402": {
+       "final_exact": false,
+       "reference": "a fresh learn-path render of the product's preset with brd-model's gate (the gate acts)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.4,
+       "ln_j0": {
+        "A": -3.07e-08,
+        "B": -1.37e-08
+       },
+       "null_db_vs_heard_clip": -24.1,
+       "pass": true,
+       "gate_ref_is_gate_row_preset": false,
+       "lr_diff_db": -144.7
+      },
+      "210bf663dd50": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.4,
+       "ln_j0": {
+        "A": -3.02e-08,
+        "B": 1.89e-08
+       },
+       "null_db_vs_heard_clip": -157.3,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "lr_diff_db": -151.7
+      },
+      "32b99a60685e": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.5,
+       "ln_j0": {
+        "A": -8.59e-09,
+        "B": -8.27e-09
+       },
+       "null_db_vs_heard_clip": -157.8,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "lr_diff_db": -152.3
+      },
+      "4d65a816cc27": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -56.3,
+       "ln_j0": {
+        "A": -4.42e-09,
+        "B": -0.00252
+       },
+       "null_db_vs_heard_clip": -25.7,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "cab_stereo_on": true,
+       "lr_diff_db": -108.6
+      },
+      "5979ba307dfb": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -64.9,
+       "ln_j0": {
+        "A": 1.28e-08,
+        "B": 0.00814
+       },
+       "null_db_vs_heard_clip": -40.4,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "cab_stereo_on": true,
+       "lr_diff_db": -108.1
+      },
+      "63058735d1d4": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.6,
+       "ln_j0": {
+        "A": -1.72e-08,
+        "B": -2.52e-08
+       },
+       "null_db_vs_heard_clip": -13.9,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "lr_diff_db": -155.7
+      },
+      "7314921d68f2": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.5,
+       "ln_j0": {
+        "A": 2.55e-08,
+        "B": 3.8e-09
+       },
+       "null_db_vs_heard_clip": -176.8,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "cab_stereo_on": true,
+       "lr_diff_db": -97.1
+      },
+      "997c6caddd4f": {
+       "final_exact": false,
+       "reference": "own parity card clip (the final differs)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.5,
+       "ln_j0": {
+        "A": 1.06e-08,
+        "B": 6.72e-09
+       },
+       "null_db_vs_heard_clip": -151.6,
+       "pass": true,
+       "card_sha256_rechecked": true,
+       "lr_diff_db": -145.8
+      },
+      "9d7395b47233": {
+       "final_exact": true,
+       "reference": "heard clip (the final is exact)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -177.8,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "null_db_vs_heard_clip": -177.8,
+       "pass": true,
+       "cab_stereo_on": true,
+       "lr_diff_db": -86.4
+      },
+      "9ebc6f5a2142": {
+       "final_exact": true,
+       "reference": "a fresh learn-path render of the product's preset with brd-model's gate (the gate acts)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.5,
+       "ln_j0": {
+        "A": -1.45e-08,
+        "B": -6.93e-09
+       },
+       "null_db_vs_heard_clip": -35.0,
+       "pass": true,
+       "gate_ref_is_gate_row_preset": true,
+       "gate_ref_j0_equals_gate_row": true,
+       "lr_diff_db": -155.5
+      },
+      "bdebd6ccb669": {
+       "final_exact": true,
+       "reference": "heard clip (the final is exact)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -46.9,
+       "ln_j0": {
+        "A": -1.32e-06,
+        "B": -8.1e-07
+       },
+       "null_db_vs_heard_clip": -46.9,
+       "pass": true,
+       "lr_diff_db": -138.0
+      },
+      "d505ff40a9f3": {
+       "final_exact": true,
+       "reference": "heard clip (the final is exact)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -172.1,
+       "ln_j0": {
+        "A": 0.0,
+        "B": 0.0
+       },
+       "null_db_vs_heard_clip": -172.1,
+       "pass": true,
+       "cab_stereo_on": true,
+       "lr_diff_db": -99.2
+      },
+      "eeade83fcc02": {
+       "final_exact": true,
+       "reference": "a fresh learn-path render of the product's preset with brd-model's gate (the gate acts)",
+       "nongate_keys_equal": true,
+       "gate_is_brd_model": true,
+       "a8_touches_gate": false,
+       "route_gate_is_search_answer": true,
+       "null_db": -133.5,
+       "ln_j0": {
+        "A": 2.43e-09,
+        "B": -8.95e-09
+       },
+       "null_db_vs_heard_clip": -37.2,
+       "pass": true,
+       "gate_ref_is_gate_row_preset": true,
+       "gate_ref_j0_equals_gate_row": true,
+       "lr_diff_db": -144.0
+      }
+     },
+     "result": "pass on 13 of 13. 10 null at the drift floor (-133.4 to -177.8 dB); 4d65a816cc27, 5979ba307dfb and bdebd6ccb669, whose reference carries another gate, null at -56.3, -64.9 and -46.9 dB with |ln J0| at most 0.0081. On 9ebc6f5a2142 and eeade83fcc02 the reference is gate.json's own preset and its J0 equals gate.json's exactly. The 5 cabStereo songs render L and R within -86.4 to -108.6 dB of each other (the others -138 to -156 dB)",
+     "first_run": "26 renders on abe18b59 under the first gate rule (the search's own gate): pass on 13 of 13, every song at the drift floor against its heard or card clip; superseded by D3"
+    },
+    "fallback_writes": "zero renders: --write-only on 0445c76d197b (carrier) prints 'Route: the model (fallback: the carrier failed its checks)'; on 8fbd62e887e3 'Route: the model (fallback: the rebuild is not finite or not the stem's length)' with the Warning: line (stem rms -76.0 dB); both XMLs carry brd-model's select and all 129 settings exactly",
+    "end_to_end": {
+     "song": "9ebc6f5a2142 (a brdd-1 deciding crunch song; exact in the parity, the gate acts)",
+     "command": "scripts/model_preset.py --song SONG --cls crunch --start 0 --work WORK --out <Morgan Amps Suite X/User> --name NAME",
+     "route": "Route: rebuild and search (crunch); printed once; the noise gate brd-model's (gateThreshold reset)",
+     "stages_s": {
+      "separate": 7.0,
+      "answers": 3.6,
+      "render": 24.9,
+      "pick": 2.8,
+      "canary": 4.2,
+      "rebuild": 1.6,
+      "search": 233.0
+     },
+     "wall_s": 282,
+     "search_renders": 269,
+     "reproduces": "the stem, rebuilt DI, carrier and start are hash-equal to the parity's work folder, and the searched answer equals the sealed brd-dyn preset; the canary b6e1edc42aaa, the same as at release",
+     "installed": "Morgan Amps Suite X/User only; parses back to route.json on every non-gate key, with brd-model's gate",
+     "first_run": "under the first gate rule on 223af3a4: the same answer and stage seconds within 1 s of the rerun's (search 233 s, 269 renders); superseded, its installed file moved aside"
+    },
+    "docs": "README, reference/model-path.md, skills/generate/SKILL.md (499 lines), ROADMAP, DOCS-INDEX, board-plan: built crunch songs only, the board row's limits, about 28% fallbacks, 5 of 13 exact and 10 of 13 the same sound by the null rule (not heard), fallbacks give brd-model's settings (C5), brd-model's gate on both classes. Release notes (PR body) carry the #680 review's N1: the clean route.json gains entry, levelling, stem_rms_db and warning, and a stderr warning under -50 dB; the preset is unchanged",
+    "renders": {
+     "xml_check": 32,
+     "xml_check_first_rule": 26,
+     "end_to_end": 283,
+     "end_to_end_first_rule": 283,
+     "fallback_writes": 0,
+     "total": 624,
+     "note": "end to end (each run): 12 model, 2 canary, 269 search"
+    }
    }
   }
  ],

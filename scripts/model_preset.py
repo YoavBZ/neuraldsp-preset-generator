@@ -11,17 +11,19 @@ Runs the model path's four stages (`learn/product_path.py`), each in the environ
   render    each amp's answer through the class's two stock DIs, 12 renders (the main venv);
   pick      the amp whose renders sound closest to the song's guitar, and the output gain that plays it
             at the factory start's loudness (torch).
-That is brd-model's preset. Then the route (`ROUTES`, the board's current best per class, 2026-12-06):
-  clean     the rebuild route (`learn/product_rebuild.py`, brd-rebuild): a dry guitar rebuilt from the window's
-            stem (C' fold 2, the torch venv on the CPU), then a search of every dry setting against the stem
-            through it, starting from brd-model's preset (the main venv, about 255 renders, about 4 min);
-  crunch    brd-model's preset as it is.
+That is brd-model's preset. Then the rebuild route (`learn/product_rebuild.py`) on both classes (`ROUTES`, the
+board's current best per class: clean 2026-12-06, crunch 2026-12-07): a dry guitar rebuilt from the window's stem
+(C' fold 2, the torch venv on the CPU), levelled by class (`LEVELLING`), then a search of every dry setting against
+the stem through it, starting from brd-model's preset (the main venv, about 255 renders, about 4 min):
+  clean     brd-rebuild: the carrier levelled by the average-guitar rule;
+  crunch    brd-dyn: the carrier levelled by LUFS only (no average-guitar re-EQ).
 The rebuild route runs only on the separation that was heard (`--version stem`, recorded in the window) and
 without the delay reader; else, and whenever the rebuild or the search stops or falls back (a declared reason in
 its route.json, a non-zero exit, no route.json), the preset is brd-model's, and the printed `Route:` line says
-why. `--route model` forces brd-model's preset; `--route rebuild` is refused on crunch (the clean carrier rule
-misleads crunch, and no crunch rebuild was heard better). On the rebuild route the noise gate (every gate key)
-is brd-model's: the search's gate never acted on the 10-s window it was heard on (product-parity audit, sec. 5).
+why. `--route model` forces brd-model's preset. The noise gate on the rebuild route follows `GATE_FROM` per class:
+both take brd-model's. Clean: the search's gate never acted on the 10-s window it was heard on (product-parity audit,
+sec. 5). Crunch: ML's D3 call by the score (2026-12-07), from the crunch parity's gate row (PCG-acts): where the gate
+acts (3 of 13 songs), brd-model's gate scores closer or equal on both halves; inert on the other 10; not heard.
 Each run first renders one fixed canary (`scripts/route_canary.py`, 2 renders) and records its sha256 and the
 plugin version in WORK_DIR/canary.json, so a renderer drift can be traced; WORK_DIR/run.json logs the route and
 each stage's seconds.
@@ -77,10 +79,17 @@ VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L":
 STAGES = (("separate", "msst", "window.json"), ("answers", "torch", "answers.json"),
           ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
 
-# The route (clean-route plan, 2026-12-06; user decision D1): the board's current best per class. The same table as
-# learn/product_rebuild.ROUTES (a test holds them equal); this script never imports that module (its closure would
-# take in the board's), it runs its two stages as subprocesses.
-ROUTES = {"clean": "rebuild", "crunch": "model"}
+# The route (clean-route plan, 2026-12-06, D1; crunch-route plan, 2026-12-07, the user's "Switch now"): the board's
+# current best per class, brd-rebuild for clean and brd-dyn for crunch. The same tables as
+# learn/product_rebuild.ROUTES and LEVELLING (a test holds them equal); this script never imports that module (its
+# closure would take in the board's), it runs its two stages as subprocesses.
+ROUTES = {"clean": "rebuild", "crunch": "rebuild"}
+LEVELLING = {"clean": "rule", "crunch": "lufs"}  # the carrier's levelling per class (a route.json of another is refused)
+# Whose noise gate the rebuild route's preset ships with, per class: "model" (brd-model's: every GATE_KEYS key reset)
+# or "heard" (the search's own, as on the heard cards). Clean: "model" (the parity audit's sec. 5: inert on clean
+# cards). Crunch: "model" too (ML's D3, 2026-12-07, a technical call by the score: the crunch parity's gate row read
+# PCG-acts on 3 of 13 songs, where brd-model's gate scores closer or equal on both halves; inert on the other 10).
+GATE_FROM = {"clean": "model", "crunch": "model"}
 ROUTE_CHOICES = ("auto", "model", "rebuild")
 HEARD_VERSION = "stem"                         # the only separation the rebuild route was heard on (review A5)
 REBUILD_STAGES = (("rebuild", "torch", "rebuild.json"), ("search", "main", "route.json"))
@@ -96,9 +105,6 @@ REASONS = {                                     # why the preset is brd-model's,
     "unread": "the search's record is not readable",
     "not_run": "the search has not run (--write-only)",
 }
-CRUNCH_REBUILD = ("--route rebuild is refused on a crunch part: the rebuild route's carrier rule is the clean one, "
-                  "which misleads crunch, and no crunch rebuild was heard better than brd-model. Use --route auto "
-                  "(brd-model's preset for crunch).")
 
 
 def main_python() -> pathlib.Path:
@@ -200,8 +206,6 @@ def decide_route(cls: str, asked: str, window: dict, delay: bool) -> tuple:
     reader, asked for or present on disk."""
     if asked not in ROUTE_CHOICES or cls not in ROUTES:
         raise ValueError(f"route {asked!r}, class {cls!r}")
-    if asked == "rebuild" and cls == "crunch":
-        die(CRUNCH_REBUILD)
     if asked == "model":
         return "model", "forced"
     if asked == "auto" and ROUTES[cls] == "model":
@@ -214,21 +218,25 @@ def decide_route(cls: str, asked: str, window: dict, delay: bool) -> tuple:
 
 
 def route_line(route: str, cls: str, reason=None, text=None) -> str:
-    """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (clean)`, `Route: the
-    model (crunch)`, or `Route: the model (fallback: <reason>)`. `text`: the stage's own words for a declared
-    fallback (route.json's `fallback`)."""
+    """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (<class>)` or `Route:
+    the model (fallback: <reason>)` (a forced `--route model` reads "asked for with --route model" on both classes);
+    `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the stage's own words for a
+    declared fallback (route.json's `fallback`)."""
     if route == "rebuild":
         return f"Route: rebuild and search ({cls})"
-    if reason in (None, "class") or (reason == "forced" and cls == "crunch"):
+    if reason in (None, "class"):                 # "class": a class whose table entry is the model (none since 0.7.133)
         return f"Route: the model ({cls})"
     return f"Route: the model (fallback: {text or REASONS.get(reason, reason)})"
 
 
-def canonical_gate(settings: dict, model: dict) -> tuple:
-    """(Pure.) The searched settings with every gate key set to brd-model's (the parity audit's sec. 5: the search's
-    gate is a draw that never acted on its dense 10-s window, and a live guitar has rests). Changes no card render.
-    -> (settings, [keys changed])."""
+def canonical_gate(settings: dict, model: dict, cls: str = "clean") -> tuple:
+    """(Pure.) The searched settings with the gate `GATE_FROM[cls]` names: "model" sets every gate key to brd-model's
+    (the parity audit's sec. 5: on clean the search's gate is a draw that never acted on its dense 10-s window, and a
+    live guitar has rests; it changes no clean card render); "heard" keeps the search's own. -> (settings, [keys
+    changed])."""
     out, changed = dict(settings), []
+    if GATE_FROM[cls] == "heard":
+        return out, changed
     for k in GATE_KEYS:
         if k in model and out.get(k) != model[k]:
             out[k] = model[k]
@@ -245,6 +253,9 @@ def route_refusal(r, pre: dict):
     if r.get("cls") != pre.get("cls") or r.get("amp") != pre.get("amp"):
         return f"made for {r.get('cls')} {r.get('amp')}, the model's preset is {pre.get('cls')} {pre.get('amp')}"
     if r["route"] == "rebuild":
+        have = r.get("levelling") or "rule"             # 0.7.132's clean records hold none: the rule
+        if have != LEVELLING[r["cls"]]:
+            return f"levelled {have!r}, the {r['cls']} route levels {LEVELLING[r['cls']]!r}: another route's folder"
         if int(r.get("select", -1)) != int(pre["select"]):
             return "another amp's selector"
         if not isinstance(r.get("settings"), dict) or set(r["settings"]) != set(pre["settings"]):
@@ -325,7 +336,7 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
     delay = bool(args.delay_reader) or (args.work / "delay.json").exists()
     route, reason = decide_route(pre["cls"], args.route, window, delay)
     out = {"route": "model", "reason": reason, "text": None, "result": pre, "model": pre, "gate_changed": [],
-           "renders": 0}
+           "renders": 0, "warning": None}
     if route == "rebuild":
         if run_route:
             r, why = run_rebuild_route(args, times)
@@ -341,12 +352,14 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
         if bad:
             print(f"warning: {args.work / 'route.json'}: {bad}; the preset is brd-model's.", file=sys.stderr)
             r, why = None, "unread"
+        if r is not None:
+            out["warning"] = r.get("warning")      # the stage's near-silent stem warning (under -50 dB), or None
         if r is None:
             out["reason"] = why
         elif r["route"] == "model":
             out.update(reason=r.get("reason"), text=r.get("fallback"), renders=int(r.get("renders") or 0))
         else:
-            settings, changed = canonical_gate(r["settings"], pre["settings"])
+            settings, changed = canonical_gate(r["settings"], pre["settings"], pre["cls"])
             out.update(route="rebuild", reason=None, gate_changed=changed, renders=int(r.get("renders") or 0),
                        result={**pre, "select": int(r["select"]), "settings": settings})
     out["line"] = route_line(out["route"], pre["cls"], out["reason"], out["text"])
@@ -357,7 +370,8 @@ def write_run_log(args, chosen: dict, times: dict, canary) -> None:
     """WORK_DIR/run.json: this run's route, its stage seconds and the canary (overwritten each run)."""
     doc = {"schema": "product-run-1", "plugin": plugin_version(), "route": chosen["route"],
            "reason": chosen["reason"], "line": chosen["line"], "renders_search": chosen["renders"],
-           "gate_from_model": chosen["gate_changed"], "stages_s": times, "canary": canary,
+           "gate_from_model": chosen["gate_changed"], "warning": chosen.get("warning"), "stages_s": times,
+           "canary": canary,
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     (args.work / "run.json").write_text(json.dumps(doc, indent=1) + "\n")
 
@@ -507,8 +521,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--delay-feedback", type=float, help="the delay feedback from the song research, 0-1 (with --delay-mix)")
     ap.add_argument("--delay-source", default="the song research", help="where the delay mix and feedback came from")
     ap.add_argument("--route", choices=ROUTE_CHOICES, default="auto",
-                    help="auto (default): clean takes the rebuild route, crunch brd-model's preset; model: brd-model's "
-                         "preset on either class; rebuild: the rebuild route, refused on crunch")
+                    help="auto (default): the rebuild route on both classes (brd-rebuild for clean, brd-dyn for "
+                         "crunch); model: brd-model's preset on either class; rebuild: the rebuild route")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     ap.add_argument("--write-only", action="store_true",
                     help="write from WORK_DIR (route.json's preset on the rebuild route, else preset.json); "
@@ -533,8 +547,6 @@ def run(args) -> None:
         die("--delay-mix and --delay-feedback go with --delay-reader.")
     if args.delay_mix is not None and not (0 <= args.delay_mix <= 1 and 0 <= args.delay_feedback <= 1):
         die("--delay-mix and --delay-feedback are 0 to 1 (0.3 for 30%).")
-    if args.route == "rebuild" and args.cls == "crunch":
-        die(CRUNCH_REBUILD)
     if args.route == "rebuild" and (args.version != HEARD_VERSION or args.delay_reader):
         die("--route rebuild runs only on --version stem and without --delay-reader (the rebuild route was heard on "
             "that alone).")
@@ -571,11 +583,16 @@ def run(args) -> None:
     print(f"\n{chosen['line']}")
     print(f"Amp: {result['amp']} ({result['cls']}); distances "
           + ", ".join(f"{a} {d:.4f}" for a, d in sorted(result["distances"].items(), key=lambda kv: kv[1])))
-    print(f"Window: {window['start_s']:.1f} s ({window_how(window)}); separated from {VERSION_NAMES[window.get('version', 'stem')]}")
+    sep = VERSION_NAMES[window["version"]] if window.get("version") in VERSION_NAMES else "a version not recorded"
+    print(f"Window: {window['start_s']:.1f} s ({window_how(window)}); separated from {sep}")
     if chosen["route"] == "rebuild":
         moved = sum(result["settings"][k] != chosen["model"]["settings"][k] for k in result["settings"])
+        gate = ("brd-model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else "")
+                if GATE_FROM[result["cls"]] == "model" else "the search's own, as heard")
         print(f"Search: {chosen['renders']} renders; {moved} setting(s) moved from brd-model's preset; the noise gate "
-              f"is brd-model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else ""))
+              f"is {gate}")
+    if chosen.get("warning"):
+        print(f"Warning: {chosen['warning']}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
     if delay is not None:

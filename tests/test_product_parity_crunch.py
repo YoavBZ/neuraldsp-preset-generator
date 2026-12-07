@@ -321,16 +321,17 @@ def test_the_declaration_is_public_safe():
     assert B.leaks(text, set()) == []
 
 
-def test_the_declaration_pins_the_routes_and_u1_leaves_crunch_on_the_model(monkeypatch):
+def test_the_declaration_pins_the_routes_and_u3_flipped_crunch(monkeypatch):
+    from learn import product_parity as PP
     from learn import product_rebuild as PR
 
     d = PC.declaration()
-    assert d["routes_now"] == PR.ROUTES == {"clean": "rebuild", "crunch": "model"}       # A1
-    assert d["routes_after_u3"] == {"clean": "rebuild", "crunch": "rebuild"}
+    assert d["routes_now"] == PP.DECLARED_ROUTES == {"clean": "rebuild", "crunch": "model"}   # as declared (A1)
+    assert d["routes_after_u3"] == PR.ROUTES == {"clean": "rebuild", "crunch": "rebuild"}     # U3's flip, live
     assert d["levelling"] == PR.LEVELLING and d["entries"] == PR.ENTRIES
     assert d["parity"]["fallbacks"] == {t: {"code": c, "placement_ms": p} for t, (c, p) in
                                         PC.FALLBACK_EXPECTED.items()}
-    monkeypatch.setattr(PR, "ROUTES", {"clean": "rebuild", "crunch": "rebuild"})        # U3's flip
+    monkeypatch.setattr(PR, "ROUTES", {"clean": "rebuild", "crunch": "model"})          # the table before U3
     assert PC.declaration() == d
 
 

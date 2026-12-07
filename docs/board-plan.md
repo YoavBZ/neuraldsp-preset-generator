@@ -2199,7 +2199,7 @@ adapter):
   (26 renders). The 4 songs whose sealed gate already equals brd-model's are anchors. They must null against their
   heard clips at −100 dB and reproduce score.json's J0 within 1e-6 on both halves, else PCG-stopped. Then PCG-inert
   (every swap at −40 dB or under with |ln J0| at most 0.01): crunch takes brd-model's gate as clean does. PCG-acts:
-  crunch keeps the search's gate as heard.
+  crunch keeps the search's gate as heard (as planned; superseded by ML's D3 at U3, below: brd-model's gate).
 - **Seals (A5)** come from origin/main's ledger only, and brdd-1's records from disk. Nothing reads origin/board or a
   board runner's ledger; a test holds the plan step to that with git refused.
 - **The budget:** about 3,700 renders (216 model-path, about 3,430 search, at most 26 card, 26 gate-row) and 18
@@ -2230,9 +2230,33 @@ the row's wording). The run spent 3,683 renders: 216 model path, 3,425 search (w
   the method, equal by the score, not the heard presets.
 - **PCG-acts.** The 4 anchors hold at −133 dB with J0 equal to the sealed score. On 3 songs the search set the noise
   gate about 24 dB above brd-model's (around −40 dBFS), and swapping in brd-model's gate changes the sound. Crunch keeps
-  the search's own gate, which is how brd-dyn was heard (the user's D3 default; it does not block U3). By the score
+  the search's own gate, which is how brd-dyn was heard (the user's D3 default; it does not block U3; superseded by
+  ML's D3 at U3, below: brd-model's gate). By the score
   only, not heard: on 2 of those songs brd-model's gate is closer, ln −0.19 on half B.
 - **The beside row.** The product's gap to brd-model on half B is −0.178 [−0.304, −0.051], beside brdd-1's sealed
   −0.179.
 - **Next:** U3 ships the crunch route. The release notes say "equal by the score, 5 of 13 exact, 10 of 13 the same
   sound (null rule, not heard)", built crunch songs only, with the gate note.
+
+**U3: the route in the product (0.7.133, 2026-12-07; PR #682, not yet released).** `scripts/model_preset.py` and
+`learn/product_rebuild.py` both route crunch to the rebuild route (`ROUTES = {clean: rebuild, crunch: rebuild}`, a test
+holds the two tables equal, and `LEVELLING` too); the refusal of `--route rebuild` on crunch is gone; `--route model`
+still forces brd-model's preset. The gate is table-driven (`GATE_FROM`): both classes take brd-model's. For crunch that
+is ML's D3 call by the score (2026-12-07): on the 3 songs where the gate acts, brd-model's gate scores closer or equal
+on both halves (inert on the other 10; not heard). A route record of another levelling is refused (a 0.7.132 clean
+record without one reads "rule"), and the stage's near-silent warning is printed and logged in run.json.
+
+**Phase B (passed; ledger `phase_product_crunch_route_u3`).**
+- **The XML check (32 renders):** the XML written from each of the 13 parity folders parses back to route.json's
+  preset on every non-gate key, with brd-model's gate; the A8 reset touches no gate key. Rendered by the product
+  renderer through the true DI, all 13 pass (≤ −40 dB, |ln J0| ≤ 0.01 on both halves) against their reference: the
+  heard clip where the final is exact, the parity card clip (sha256 re-checked) where it differs, and, on the 3 songs
+  where the gate acts, a fresh card-path render of the product's preset with brd-model's gate (on the 2 exact ones that
+  is the gate row's own preset, J0 equal). 10 null at the drift floor (−133.4 to −177.8 dB); on 3 whose reference
+  carries another gate the swap is nearly inert (−46.9 to −64.9 dB, |ln J0| at most 0.008). The 5 stereo-cab songs
+  render with L and R within −86 to −109 dB of each other.
+- **The fallback writes (zero renders):** a placement fallback and the near-silent song print their fallback lines
+  (the second with its Warning: line) and write brd-model's settings exactly.
+- **One end-to-end run** on a brdd-1 crunch song (`--start 0`): 282 s (search 233 s, 269 renders); the stem, rebuilt
+  DI, carrier and start are hash-equal to the parity's, and the answer equals the sealed brd-dyn preset; installed in
+  Morgan Amps Suite X/User with brd-model's gate.

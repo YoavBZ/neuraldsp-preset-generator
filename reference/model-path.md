@@ -1,17 +1,19 @@
 # The song-file path: a preset from the song itself
 
 Given a song file and a clean or crunch Morgan part, `generate` sets the controls from the song's audio **by default**
-(since 0.7.132), on the machine that holds the model's data. Research still gives the part's class, its span and its
-effects. Elsewhere, and for a heavier part or Tone King, research sets the controls (`generate`'s steps 2 to 5).
+(since 0.7.132; crunch takes the rebuild route since 0.7.133), on the machine that holds the model's data. Research
+still gives the part's class, its span and its effects. Elsewhere, and for a heavier part or Tone King, research sets
+the controls (`generate`'s steps 2 to 5).
 
 The script picks the route by the part's class: the board's current best preset for each (`ROUTES` in
 `scripts/model_preset.py`, the same table as `learn/product_rebuild.py`):
 
-- **Clean: the rebuild route** (brd-rebuild). The trained model's preset first, then a dry guitar rebuilt from the
+- **Both classes take the rebuild route.** The trained model's preset first, then a dry guitar rebuilt from the
   song's separated guitar, and a search of every dry setting against the song's guitar through it, starting from the
-  model's preset. Heard best on real-amp clean songs (below).
-- **Crunch: the trained model's preset** (brd-model), as it is. By the score it leans ahead of research on built
-  crunch songs, undecided; one listener leaned the same way (below).
+  model's preset. Only the rebuilt guitar's levelling differs by class (`LEVELLING`):
+  - **Clean** (brd-rebuild): levelled by the average-guitar rule. Heard best on real-amp clean songs (below).
+  - **Crunch** (brd-dyn): levelled by loudness only, with no average-guitar re-EQ. Heard best, narrowly, on built
+    crunch songs (below).
 
 Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
 writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2 to 5) and tell the
@@ -41,10 +43,11 @@ user the song-file path did not run. Either way the user gets one preset.
 ## The steps
 
 1. Research the part as in steps 1 and 2, for the class and the effects.
-2. Run the script. **It takes about 5 minutes on a clean part** (the search renders about 255 times): run it in the
-   background (preferred), else with the Bash tool's timeout at 10 minutes, and tell the user it may take about 5
-   minutes. A timeout stops the script but can leave its search running; wait for that to end before any rerun, or the
-   rerun's own search fails and falls back to the model's preset.
+2. Run the script. **It takes about 5 minutes** (the search renders about 255 times; measured end to end on clean, the
+   crunch search alone about 4 min): run it in the background (preferred), else with the Bash tool's timeout at 10
+   minutes, and tell the user it may take about 5 minutes. A timeout stops the script but can leave its search
+   running; wait for that to end before any rerun, or the rerun's own search fails and falls back to the model's
+   preset.
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls clean \
@@ -83,15 +86,24 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      guitar recordings (12 renders). It picks the amp whose renders sound closest to the song's guitar, sets the output
      so the preset plays at the factory start's loudness, and writes the result onto that amp's factory starting
      preset.
-   - **The route** (`--route`): `auto` by default (clean takes the rebuild route, crunch the model's preset). `model`
-     forces the model's preset on either class (say so). `rebuild` is refused on crunch: the rebuild route's carrier
-     rule is the clean one, which misleads crunch, and no crunch rebuild was heard better. The rebuild route runs only
-     on the default `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's.
-   - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)`,
-     `Route: the model (crunch)`, or `Route: the model (fallback: <reason>)` (the rebuild stage or the search stopped,
-     the carrier failed its checks, the version not heard, and so on). Always tell the user this line.
-   - **The noise gate** on the rebuild route is the model's: the search's gate never acted on the 10-s window it was
-     heard on, and a live guitar has rests.
+   - **The route** (`--route`): `auto` by default (the rebuild route on both classes). `model` forces the model's
+     preset on either class (say so). `rebuild` asks for the rebuild route. The rebuild route runs only on the default
+     `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's. A crunch work
+     folder from 0.7.132 holds no route record, so 0.7.133 runs the crunch route there. A route record made with the
+     other class's levelling is not used: the script warns and writes the model's preset, with the line
+     `Route: the model (fallback: the search's record is not readable)`; use a new `--work` to run the route.
+   - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)` or
+     `(crunch)`, or `Route: the model (fallback: <reason>)` (asked for with `--route model`, the rebuild
+     stage or the search stopped, the carrier failed its checks, the version not heard, and so on). Always tell the
+     user this line. On built crunch songs 5 of 18 fell back to the model's preset (28%), and 7 of the 13 that passed
+     sat at the carrier's placement limit, so expect at least as many fallbacks on real songs.
+   - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
+     model's preset was read from an almost empty stem too. Tell the user and suggest another part.
+   - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
+     never acted on the 10-s window it was heard on, and a live guitar has rests. On crunch the model's gate is closer
+     or equal by the score on the 3 built crunch songs where the gate acts, and makes no difference on the other 10
+     (not heard; the heard crunch presets carried the search's own gate). As with any preset, if the gate cuts note
+     tails on the user's guitar, lower its threshold.
    - **The canary.** Each work folder first renders one fixed canary (the shipped example preset, dry, through the
      shipped chord riff; 2 renders) and records its sha256 and the plugin version in `WORK_DIR/canary.json`, so a
      change in the renderer can be traced. It runs once per folder: a later rerun in the same folder keeps the first
@@ -137,11 +149,27 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
   research's class (the board used the true class), research's effects, released mixes, your own guitar through the
   preset, and its level (the heard cards were levelled). The presets are extreme: most set an EQ band at ±12 dB, many
   switch the compressor on, and some move the input 8 dB or more.
-- **A wrong class.** A crunch part classed clean costs little: on built crunch songs the rebuild route was heard level
-  with the model's preset. A clean part classed crunch gets the model's preset.
-- **Crunch (brd-model).** By the score on built crunch songs it leans ahead of research's preset, undecided
-  (ln −0.191 [−0.429, +0.047], 5 of 8 songs); one listener leaned the same way (4 / 1 / 1). Not decided by ear or by the
-  score.
+- **The crunch route (brd-dyn), by ear, narrowly.** On the 13 built crunch songs where its route ran, one listener heard
+  it closer to the song than the model's preset on 8, level on 3, and the model's on 2: share 0.73 [0.54, 0.92] at 90%
+  (brdd-1, audited). 5 of 18 songs fell back to the model's preset; counted as ties, 0.67 [0.53, 0.81]. The score
+  agreed (ln −0.179 [−0.308, −0.050]). Not shown beyond that page: by backing session (not known), on fresh DI files
+  (4 / 1 / 2, not known), outside the DI files that chose the loudness-only step (not known); 11 of the 13 are one
+  player's DIs, over 3 sessions. These are built songs, not released mixes, and the window, class, effects, level
+  and your own guitar are not covered, as for clean.
+- **The product reproduces it, by the score.** On those 13 songs the product's own run gave presets equal by the
+  score to the heard ones (PCR-within, audited: mean ln J0 +0.001 [−0.007, +0.010], the largest one song 0.054): 5 of
+  13 exact, 10 of 13 the same sound by the null rule (not heard; one by a 0.4 dB margin), and 3 different presets equal
+  by the score that nobody has heard. Its 5 fallback songs fell back as on the board, to the model's settings exactly.
+  A renderer difference as small as 1e-8 moves the search's draw, so on another Mac expect the same method, equal by
+  the score, not the heard presets.
+- **The crunch presets are extreme:** an EQ band at its limit on 10 of 13, the compressor on in 11, the input moved 8
+  dB or more in 4.
+- **A wrong class.** A crunch part classed clean gets the clean levelling: on built crunch songs that was heard level
+  with the model's preset. A clean part classed crunch gets the loudness-only levelling, not shown on clean songs: on
+  another rebuild net it leaned worse by the score (+0.24 [−0.03, +0.50]).
+- **The model's preset on crunch (brd-model),** now only the fallback: by the score on built crunch songs it leans ahead
+  of research's preset, undecided (ln −0.191 [−0.429, +0.047], 5 of 8 songs); one listener leaned the same way
+  (4 / 1 / 1). Not decided by ear or by the score.
 
 ### The trained model's own read
 

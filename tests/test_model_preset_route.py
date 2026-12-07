@@ -1,6 +1,7 @@
-"""The song-file route in `scripts/model_preset.py` (clean-route plan U3, 2026-12-07): clean takes the rebuild route
-(`learn/product_rebuild.py`, run as subprocesses), crunch brd-model's preset; every stop gives brd-model's preset with
-the route named; the gate is brd-model's; the canary is beside. Stages are stubbed: nothing renders, no numpy."""
+"""The song-file route in `scripts/model_preset.py` (clean-route plan U3, 2026-12-07; crunch-route plan U3, 0.7.133):
+both classes take the rebuild route (`learn/product_rebuild.py`, run as subprocesses; brd-rebuild for clean, brd-dyn
+for crunch); every stop gives brd-model's preset with the route named; the gate follows `GATE_FROM` per class; the
+canary is beside. Stages are stubbed: nothing renders, no numpy."""
 
 from __future__ import annotations
 
@@ -37,8 +38,8 @@ def model_pre(cls="clean"):
             "output_gain": {"from": 5.0, "to": 7.3, "wanted": 2.3, "shortfall": 0.0}}
 
 
-def route_rec(route="rebuild", **kw):
-    body = {"schema": M.ROUTE_SCHEMA, "route": route, "cls": "clean", "amp": "pr12", "select": 1,
+def route_rec(route="rebuild", cls="clean", **kw):
+    body = {"schema": M.ROUTE_SCHEMA, "route": route, "cls": cls, "amp": "pr12", "select": 1,
             "settings": dict(ANSWER_SETTINGS if route == "rebuild" else MODEL_SETTINGS), "renders": 255,
             "fallback": None, "reason": None}
     body.update(kw)
@@ -108,27 +109,34 @@ def test_the_route_table_is_the_stages_own():
     from learn import product_rebuild as PR
 
     assert M.ROUTES == PR.ROUTES and M.ROUTE_CHOICES == PR.ROUTE_CHOICES and M.HEARD_VERSION == PR.HEARD_VERSION
-    assert M.ROUTE_SCHEMA == PR.SCHEMA and M.REBUILD_THREADS == PR.OMP_THREADS
+    assert M.ROUTE_SCHEMA == PR.SCHEMA and M.REBUILD_THREADS == PR.OMP_THREADS and M.LEVELLING == PR.LEVELLING
+    assert M.ROUTES == {"clean": "rebuild", "crunch": "rebuild"}          # crunch-route plan U3: brd-dyn for crunch
+    assert set(M.GATE_FROM) == set(M.ROUTES) and set(M.GATE_FROM.values()) <= {"model", "heard"}
+    assert M.GATE_FROM == {"clean": "model", "crunch": "model"}           # crunch: ML's D3 by the score (PCG-acts)
 
 
 def test_the_route_is_decided_before_any_stage_and_fails_closed():
     w = {"version": "stem"}
     assert M.decide_route("clean", "auto", w, False) == ("rebuild", None)
-    assert M.decide_route("crunch", "auto", w, False) == ("model", "class")
+    assert M.decide_route("crunch", "auto", w, False) == ("rebuild", None)
+    assert M.decide_route("crunch", "rebuild", w, False) == ("rebuild", None)          # no longer refused
+    assert M.decide_route("crunch", "auto", {"version": "stem_C"}, False) == ("model", "version")
+    assert M.decide_route("crunch", "auto", w, True) == ("model", "delay_reader")
     assert M.decide_route("clean", "model", w, False) == ("model", "forced")
     assert M.decide_route("crunch", "model", w, False) == ("model", "forced")
     assert M.decide_route("clean", "auto", {"version": "stem_C"}, False) == ("model", "version")
     assert M.decide_route("clean", "auto", {}, False) == ("model", "version")          # unrecorded: not heard
     assert M.decide_route("clean", "auto", w, True) == ("model", "delay_reader")
     assert M.decide_route("clean", "rebuild", w, False) == ("rebuild", None)
-    with pytest.raises(SystemExit):
-        M.decide_route("crunch", "rebuild", w, False)
+    with pytest.raises(ValueError):
+        M.decide_route("heavy", "auto", w, False)
 
 
 def test_the_route_line_takes_one_of_three_forms():
     assert M.route_line("rebuild", "clean") == "Route: rebuild and search (clean)"
     assert M.route_line("model", "crunch", "class") == "Route: the model (crunch)"
-    assert M.route_line("model", "crunch", "forced") == "Route: the model (crunch)"
+    assert M.route_line("model", "crunch", "forced") == "Route: the model (fallback: asked for with --route model)"
+    assert M.route_line("model", "clean", "forced") == "Route: the model (fallback: asked for with --route model)"
     assert M.route_line("model", "clean", "stopped") == "Route: the model (fallback: the search stopped)"
     assert M.route_line("model", "clean", "carrier", "the carrier failed its checks") == \
         "Route: the model (fallback: the carrier failed its checks)"
@@ -143,6 +151,14 @@ def test_the_gate_is_brd_models_and_nothing_else_moves():
     assert {k: v for k, v in got.items() if k not in M.GATE_KEYS} == \
         {k: v for k, v in ANSWER_SETTINGS.items() if k not in M.GATE_KEYS}
     assert M.canonical_gate(MODEL_SETTINGS, MODEL_SETTINGS) == (MODEL_SETTINGS, [])
+
+
+def test_both_classes_take_brd_models_gate_and_the_table_can_keep_the_searchs(monkeypatch):
+    """GATE_FROM: both "model" (crunch by ML's D3, 2026-12-07); a "heard" entry would keep the search's own gate."""
+    for cls in ("clean", "crunch"):
+        assert M.canonical_gate(ANSWER_SETTINGS, MODEL_SETTINGS, cls)[1] == list(M.GATE_KEYS)
+    monkeypatch.setitem(M.GATE_FROM, "crunch", "heard")
+    assert M.canonical_gate(ANSWER_SETTINGS, MODEL_SETTINGS, "crunch") == (ANSWER_SETTINGS, [])
 
 
 def test_every_gate_key_of_the_pack_is_canonicalised():
@@ -160,6 +176,12 @@ def test_a_route_record_must_fit_the_work_folder():
     assert M.route_refusal(route_rec(amp="ac20"), pre)
     assert M.route_refusal(route_rec(select=0), pre)
     assert M.route_refusal(route_rec(settings={"parameters/outputGain": "1"}), pre)
+    assert M.route_refusal(route_rec(levelling="rule"), pre) is None
+    assert "levelled 'lufs'" in M.route_refusal(route_rec(levelling="lufs"), pre)       # another route's folder
+    crunch = model_pre("crunch")
+    assert M.route_refusal(route_rec(cls="crunch", levelling="lufs"), crunch) is None
+    assert M.route_refusal(route_rec(cls="crunch"), crunch)          # no levelling reads "rule": not crunch's
+    assert M.route_refusal(route_rec("model", cls="crunch", levelling=None), crunch) is None
 
 
 def test_the_script_never_imports_the_stage():
@@ -224,13 +246,50 @@ def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch
     assert said in capsys.readouterr().out
 
 
-def test_crunch_takes_brd_models_preset_without_the_route_stages(env, monkeypatch, capsys):
+def test_crunch_runs_the_rebuild_route_with_brd_models_gate(env, monkeypatch, capsys):
+    work, song = work_dir(env, cls="crunch")
+    st = Stages(work, {"rebuild": (0, ("rebuild.json", {"fallback": None})),
+                       "search": (0, ("route.json", route_rec(cls="crunch", levelling="lufs", entry="brd-dyn")))})
+    patch_stages(monkeypatch, st)
+    out = env / "o.xml"
+    run(work, song, out, cls="crunch")
+    assert [c[0] for c in st.calls] == ["canary", "rebuild", "search"]
+    v = values(out)
+    assert v["pr12Amp/pr12Volume"] == "0.61"                                  # the search's answer
+    assert v["parameters/gateActive"] == "true" and v["parameters/gateThreshold"] == "-62.5"   # brd-model's gate
+    said = capsys.readouterr().out
+    assert said.count("Route:") == 1 and "Route: rebuild and search (crunch)" in said
+    assert "the noise gate is brd-model's" in said
+    assert json.loads((work / "run.json").read_text())["gate_from_model"] == list(M.GATE_KEYS)
+
+
+def test_a_crunch_fallback_gives_brd_models_preset_and_names_it(env, monkeypatch, capsys):
+    work, song = work_dir(env, cls="crunch")
+    rec = route_rec("model", cls="crunch", reason="carrier", fallback="the carrier failed its checks", levelling="lufs")
+    patch_stages(monkeypatch, Stages(work, {"search": (0, ("route.json", rec))}))
+    out = env / "o.xml"
+    run(work, song, out, cls="crunch")
+    assert values(out)["pr12Amp/pr12Volume"] == "0.4" and values(out)["parameters/gateThreshold"] == "-62.5"
+    assert "Route: the model (fallback: the carrier failed its checks)" in capsys.readouterr().out
+
+
+def test_the_stages_near_silent_warning_is_said_and_logged(env, monkeypatch, capsys):
+    work, song = work_dir(env, cls="crunch")
+    words = "the separator found almost no guitar in this part (stem rms -61.0 dB, under -50 dB): try another part"
+    rec = route_rec("model", cls="crunch", reason="rebuild", fallback="the rebuild is not finite", warning=words)
+    patch_stages(monkeypatch, Stages(work, {"search": (0, ("route.json", rec))}))
+    run(work, song, env / "o.xml", cls="crunch")
+    assert f"Warning: {words}" in capsys.readouterr().out
+    assert json.loads((work / "run.json").read_text())["warning"] == words
+
+
+def test_crunch_forced_to_the_model_runs_no_route_stage(env, monkeypatch, capsys):
     work, song = work_dir(env, cls="crunch")
     st = Stages(work)
     patch_stages(monkeypatch, st)
-    run(work, song, env / "o.xml", cls="crunch")
+    run(work, song, env / "o.xml", "--route", "model", cls="crunch")
     assert [c[0] for c in st.calls] == ["canary"]
-    assert "Route: the model (crunch)" in capsys.readouterr().out
+    assert "Route: the model (fallback: asked for with --route model)" in capsys.readouterr().out
 
 
 def test_route_model_forces_brd_models_preset(env, monkeypatch, capsys):
@@ -243,12 +302,13 @@ def test_route_model_forces_brd_models_preset(env, monkeypatch, capsys):
     assert "Route: the model (fallback: asked for with --route model)" in capsys.readouterr().out
 
 
-def test_route_rebuild_is_refused_on_crunch_before_anything_runs(env, monkeypatch, capsys):
+def test_route_rebuild_on_crunch_is_no_longer_refused(env, monkeypatch, capsys):
     work, song = work_dir(env, cls="crunch")
-    monkeypatch.setattr(M, "run_stages", lambda a: pytest.fail("the stages ran"))
-    with pytest.raises(SystemExit):
-        run(work, song, env / "o.xml", "--route", "rebuild", cls="crunch")
-    assert "refused on a crunch part" in capsys.readouterr().err
+    st = Stages(work, {"search": (0, ("route.json", route_rec(cls="crunch", levelling="lufs")))})
+    patch_stages(monkeypatch, st)
+    run(work, song, env / "o.xml", "--route", "rebuild", cls="crunch")
+    assert "--route" in [c for c in st.calls if c[0] == "search"][0][1]
+    assert "Route: rebuild and search (crunch)" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("extra", [["--version", "stem_C"], ["--delay-reader"]])

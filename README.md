@@ -114,21 +114,24 @@ You don't have to use the slash commands — just describing what you want
     the Rhythm channel made dry (`dry/toneking`), measured on the original Tone King; the
     crunch one rests on thin evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
     part needs one of your own presets.
-  - **Given a song file** (a clean or crunch Morgan part, since 0.7.132), the song itself
-    sets the controls, on the machine that holds the trained model's data and its
-    environments; elsewhere research does, as above. A clean part gets a guitar rebuilt
-    from the song's separated guitar and a search of every dry setting against the song
-    through it, starting from the trained model's preset (about 5 minutes). One listener
-    heard that closer to the song than the model's own preset on 16 of 19 real-amp clean
-    songs, level on the other 3, never the other way (self-mixed real sessions, not
-    released mixes; the rebuild net the product runs was heard on 8 of them: 5 closer,
-    3 level). A crunch part gets the trained model's preset, which leans ahead of
-    research's by the score on built crunch songs (undecided: ln −0.19 [−0.43, +0.05],
-    5 of 8 songs), and one listener leaned the same way (4/1/1); not decided by ear or by
-    the score. Any stop of the clean route gives the model's preset, and the output says
-    which route made it. If the song-file path itself stops, research answers. Not
-    covered by that evidence: its own choice of window, a wrong class, research's
-    effects, released songs, and your own guitar through it
+  - **Given a song file** (a clean or crunch Morgan part since 0.7.132; crunch takes the
+    rebuild route since 0.7.133), the song itself sets the controls, on the machine that
+    holds the trained model's data and its environments; elsewhere research does, as
+    above. The part gets a guitar rebuilt from the song's separated guitar and a search
+    of every dry setting against the song through it, starting from the trained model's preset (about 5 minutes); only the
+    rebuilt guitar's levelling differs by class. On clean, one listener heard that closer
+    to the song than the model's own preset on 16 of 19 real-amp clean songs, level on the
+    other 3, never the other way (self-mixed real sessions, not released mixes; the
+    rebuild net the product runs was heard on 8 of them: 5 closer, 3 level). On crunch,
+    narrowly: closer on 8 of 13 built crunch songs, level on 3, the other way on 2 (share
+    0.73 [0.54, 0.92] at 90%; 11 of the 13 on one player's DIs, 3 sessions; 5 of 18 fell back
+    to the model's preset). On those songs the product's own run is equal by the score
+    to the heard presets (5 of 13 exact, 10 of 13 the same sound by a null check, not
+    heard). On both classes the noise gate is the model's (on crunch it scores closer or
+    equal where it acts; not heard). Any stop of the route gives the model's preset, and
+    the output says which route made it. If the song-file path itself stops, research
+    answers. Not covered by that evidence: its own choice of window, a wrong class,
+    research's effects, released songs, and your own guitar through it
     ([model-path.md](reference/model-path.md)).
   - **Give it a time** where the guitar plays clearly. Without one it can't find the
     part in a full mix (it can't listen), so it asks rather than guessing.
