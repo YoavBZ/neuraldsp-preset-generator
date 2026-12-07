@@ -134,8 +134,8 @@ was declared, what was measured, and the research behind it.
   source adapter; tests `tests/test_product_parity_crunch.py`; ledger `phase_product_crunch_route`, later
   `_parity_plan` and `_parity_outcome`): brd-dyn's chain for crunch songs, parity on brdd-1's 13 deciding songs with
   its 5 fallbacks as sealed and the gate row (PCG). Parity PCR-within with PCG-acts (audited, CONFIRMED WITH
-  CORRECTIONS): equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard); crunch keeps the
-  search's own gate.
+  CORRECTIONS): equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard). In the product
+  from 0.7.133 (crunch → the rebuild route; brd-model's gate on both classes, crunch's by ML's D3 by the score).
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
@@ -144,8 +144,8 @@ was declared, what was measured, and the research behind it.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
-  part with a song file: clean takes the rebuild route (brd-rebuild), crunch the trained model's preset (brd-model),
-  any stop the model's preset with the route named. Current (0.7.132).
+  part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
+  any stop the model's preset with the route named. Current (0.7.133).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

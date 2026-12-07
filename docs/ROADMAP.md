@@ -109,6 +109,10 @@ lives in the linked documents. Last updated 2026-12-07.
   [−0.0072, +0.0096] on half B, the largest song +0.054; the 5 fallbacks as sealed; 3,683 renders. The gate row's
   anchors hold; the swap to brd-model's gate acts on 3 songs, so crunch keeps the search's own gate (the user's D3
   default; by the score only, brd-model's gate is closer on 2 of them, not heard). U3 may ship the crunch route.
+  **U3, the product (0.7.133, PR #682; not yet released):** crunch takes the rebuild route; ML's D3 (by the score,
+  2026-12-07) then set crunch to brd-model's gate, as clean has. Phase B passed: 13 of 13 crunch XMLs null at the
+  drift floor against their references, the 2 fallback writes give brd-model's settings, and one end-to-end run on a
+  brdd-1 crunch song reproduced the parity's inputs and the sealed answer (282 s).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

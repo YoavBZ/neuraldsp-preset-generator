@@ -2236,3 +2236,26 @@ the row's wording). The run spent 3,683 renders: 216 model path, 3,425 search (w
   −0.179.
 - **Next:** U3 ships the crunch route. The release notes say "equal by the score, 5 of 13 exact, 10 of 13 the same
   sound (null rule, not heard)", built crunch songs only, with the gate note.
+
+**U3: the route in the product (0.7.133, 2026-12-07; PR #682, not yet released).** `scripts/model_preset.py` and
+`learn/product_rebuild.py` both route crunch to the rebuild route (`ROUTES = {clean: rebuild, crunch: rebuild}`, a test
+holds the two tables equal, and `LEVELLING` too); the refusal of `--route rebuild` on crunch is gone; `--route model`
+still forces brd-model's preset. The gate is table-driven (`GATE_FROM`): both classes take brd-model's. For crunch that
+is ML's D3 call by the score (2026-12-07): on the 3 songs where the gate acts, brd-model's gate scores closer or equal
+on both halves (inert on the other 10; not heard). A route record of another levelling is refused (a 0.7.132 clean
+record without one reads "rule"), and the stage's near-silent warning is printed and logged in run.json.
+
+**Phase B (passed; ledger `phase_product_crunch_route_u3`).**
+- **The XML check (32 renders):** the XML written from each of the 13 parity folders parses back to route.json's
+  preset on every non-gate key, with brd-model's gate; the A8 reset touches no gate key. Rendered by the product
+  renderer through the true DI, all 13 pass (≤ −40 dB, |ln J0| ≤ 0.01 on both halves) against their reference: the
+  heard clip where the final is exact, the parity card clip (sha256 re-checked) where it differs, and, on the 3 songs
+  where the gate acts, a fresh card-path render of the product's preset with brd-model's gate (on the 2 exact ones that
+  is the gate row's own preset, J0 equal). 10 null at the drift floor (−133.4 to −177.8 dB); on 3 whose reference
+  carries another gate the swap is nearly inert (−46.9 to −64.9 dB, |ln J0| at most 0.008). The 5 stereo-cab songs
+  render with L and R within −86 to −109 dB of each other.
+- **The fallback writes (zero renders):** a placement fallback and the near-silent song print their fallback lines
+  (the second with its Warning: line) and write brd-model's settings exactly.
+- **One end-to-end run** on a brdd-1 crunch song (`--start 0`): 282 s (search 233 s, 269 renders); the stem, rebuilt
+  DI, carrier and start are hash-equal to the parity's, and the answer equals the sealed brd-dyn preset; installed in
+  Morgan Amps Suite X/User with brd-model's gate.

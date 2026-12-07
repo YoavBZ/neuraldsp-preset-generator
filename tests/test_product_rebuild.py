@@ -30,9 +30,9 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
 
 
 def test_routes_mirror_the_boards_current_best_per_class():
-    assert PR.ROUTES == {"clean": "rebuild", "crunch": "model"}
+    assert PR.ROUTES == {"clean": "rebuild", "crunch": "rebuild"}              # crunch-route plan U3: brd-dyn
     assert PR.route_decision("clean", "stem") == ("rebuild", None)
-    assert PR.route_decision("crunch", "stem") == ("model", "class")
+    assert PR.route_decision("crunch", "stem") == ("rebuild", None)
 
 
 @pytest.mark.parametrize("version", ["stem_L", "stem_R", "stem_S", "stem_C", "xlst_mdxc"])
@@ -220,11 +220,14 @@ def test_the_rebuild_route_writes_the_searched_answer_with_the_inert_reset(tmp_p
     assert PR.do_search(d) == r                                              # written once; a rerun reads it
 
 
-def test_crunch_and_unheard_versions_never_rebuild(tmp_path, monkeypatch):
+def test_a_model_class_and_unheard_versions_never_rebuild(tmp_path, monkeypatch):
     _Stubs(monkeypatch)
+    monkeypatch.setattr(PR, "ROUTES", {"clean": "rebuild", "crunch": "model"})     # the table before 0.7.133
     r = PR.do_search(_dir(tmp_path, cls="crunch"))
     assert r["route"] == "model" and r["reason"] == "class" and r["fallback"] is None
     assert r["line"] == "Route: the model (crunch)" and r["settings"] == MODEL_SETTINGS
+    monkeypatch.undo()
+    _Stubs(monkeypatch)
     r = PR.do_search(_dir(tmp_path, version="stem_C", name="bbbbbbbbbbbb"))
     assert r["route"] == "model" and r["reason"] == "version" and r["fallback"] is None
     r = PR.do_search(_dir(tmp_path, name="cccccccccccc"), delay_reader=True)
@@ -381,7 +384,7 @@ def test_the_stage_makes_brda1s_calls_on_the_same_stub(tmp_path, monkeypatch):
 def test_the_levelling_and_entry_tables_and_routes_unchanged_until_u3():
     from learn import board_dyn as D
 
-    assert PR.ROUTES == {"clean": "rebuild", "crunch": "model"}                 # A1: U3 flips crunch, not U1
+    assert PR.ROUTES == {"clean": "rebuild", "crunch": "rebuild"}               # U3 flipped crunch (A1)
     assert set(PR.LEVELLING) == set(PR.ROUTES) == set(PR.ENTRIES)
     assert PR.LEVELLING == {"clean": "rule", "crunch": "lufs"} and set(PR.LEVELLING.values()) <= set(D.LEVELLINGS)
     assert PR.ENTRIES == {"clean": "brd-rebuild", "crunch": "brd-dyn"} and PR.MODEL_ENTRY == "brd-model"
@@ -434,10 +437,16 @@ def test_crunch_takes_brd_dyns_levelling_and_no_average_pin(tmp_path, monkeypatc
         PR.do_carrier(d, levelling="rule")
 
 
-def test_crunch_stays_on_the_model_route_by_default(tmp_path, monkeypatch):
+def test_crunch_takes_the_rebuild_route_by_default(tmp_path, monkeypatch):
+    """The crunch-route plan's U3 (0.7.133): auto takes brd-dyn's chain on crunch; a forced model takes none."""
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path, cls="crunch")
     _Stubs(monkeypatch)
-    r = PR.do_search(_dir(tmp_path, cls="crunch"))
-    assert r["route"] == "model" and r["reason"] == "class" and r["entry"] == "brd-model" and r["levelling"] is None
+    monkeypatch.setattr(PR, "lufs_carrier_checks", _carrier_ok)
+    r = _run(d, tmp_path, carrier=None)                                          # route="auto"
+    assert r["route"] == "rebuild" and r["entry"] == "brd-dyn" and r["levelling"] == "lufs"
+    r = PR.do_search(_dir(tmp_path, cls="crunch", name="bbbbbbbbbbbb"), route="model")
+    assert r["route"] == "model" and r["reason"] == "forced" and r["entry"] == "brd-model" and r["levelling"] is None
 
 
 @pytest.mark.parametrize("code", ["assets", "rebuild", "carrier", "reference", "start_forms", "start_score",
@@ -490,7 +499,7 @@ def test_a_near_silent_stem_warns_and_the_preset_is_unchanged(tmp_path, monkeypa
     r = _crunch_run(d, tmp_path, monkeypatch, carrier=lambda x, g: (None, {"why": "silent", "finite": True}))
     assert r["stem_rms_db"] < -50 and "almost no guitar" in r["warning"]
     _is_model_fallback(r, "carrier")
-    loud = PR.do_search(_dir(tmp_path, cls="crunch", name="bbbbbbbbbbbb"))
+    loud = PR.do_search(_dir(tmp_path, cls="crunch", name="bbbbbbbbbbbb"), route="model")
     assert loud["warning"] is None and loud["stem_rms_db"] > -50
 
 

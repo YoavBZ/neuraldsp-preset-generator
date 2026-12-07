@@ -25,13 +25,13 @@ The chain (the plan's table, review amendment A4):
   `step1_only` or `search_kw`. Before it, `board_rebuild_run.start_reference` (2 renders, the lag estimate beside).
   A technical start refusal is rerun once (`board_rebuild_run.TECHNICAL`).
 
-The route (`ROUTES`, `route_decision`): clean -> rebuild, crunch -> model, decided before any stage (A5): only
+The route (`ROUTES`, `route_decision`): rebuild on both classes, decided before any stage (A5): only
 `--version stem` (the version heard) and no delay reader take the rebuild route. Every declared failure of the
 rebuild route gives brd-model's preset with a named reason (`FALLBACKS`); none raises. route.json says which, the
 entry it made (`ENTRIES`: brd-rebuild for clean, brd-dyn for crunch, brd-model on the model route), the levelling and
 the stem's rms (`stem_rms_db`; under `board_rebuild2.NO_REBUILD_STEM_DB` a warning says the separator found almost no
-guitar; the preset is unchanged). Crunch stays on the model route by default until the crunch parity is sealed and
-audited (the crunch-route plan's review, A1); `--route rebuild` reaches brd-dyn's chain for the parity check.
+guitar; the preset is unchanged). Crunch takes brd-dyn's chain by default since 0.7.133 (the crunch-route plan's U3,
+the user's "Switch now", 2026-12-07; released only after the crunch parity is sealed and audited, review A1).
 
 The searched answer is the board's preset; `route.json`'s `settings` are that answer with the inert time effects
 (reverb, delay, tremolo, doubler: all off) set to brd-model's values (`reset_inert_effects`, review amendment A8), so a
@@ -56,7 +56,8 @@ import time
 SCHEMA = "product-route-1"
 SCHEMA_REBUILD = "product-rebuild-1"
 SCHEMA_CARRIER = "product-carrier-1"
-ROUTES = {"clean": "rebuild", "crunch": "model"}      # the board's current best per class (2026-12-06; D1)
+ROUTES = {"clean": "rebuild", "crunch": "rebuild"}    # the board's current best per class (clean 2026-12-06, D1;
+#                                                       crunch brd-dyn 2026-12-07, the crunch-route plan's U3)
 ROUTE_CHOICES = ("auto", "model", "rebuild")
 LEVELLING = {"clean": "rule", "crunch": "lufs"}       # the carrier's levelling per class (board_dyn.LEVELLINGS names)
 ENTRIES = {"clean": "brd-rebuild", "crunch": "brd-dyn"}   # the board entry each class's rebuild route reproduces
