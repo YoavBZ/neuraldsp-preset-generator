@@ -114,6 +114,19 @@ You don't have to use the slash commands — just describing what you want
     the Rhythm channel made dry (`dry/toneking`), measured on the original Tone King; the
     crunch one rests on thin evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
     part needs one of your own presets.
+  - **Given a song file** (a clean or crunch Morgan part, since 0.7.132), the song itself
+    sets the controls, on the machine that holds the trained model's data and its
+    environments; elsewhere research does, as above. A clean part gets a guitar rebuilt
+    from the song's separated guitar and a search of every dry setting against the song
+    through it, starting from the trained model's preset (about 5 minutes). One listener
+    heard that closer to the song than the model's own preset on 16 of 19 real-amp clean
+    songs, 3 the other way (self-mixed real sessions, not released mixes; the rebuild net
+    the product runs was heard on 8 of them, 5 to 3). A crunch part gets the trained
+    model's preset, which leads research's by the score on built crunch songs (not decided
+    by ear). Any stop of the clean route gives the model's preset, and the output says
+    which route made it. Not covered by that evidence: its own choice of window, a wrong
+    class, research's effects, released songs, and your own guitar through it
+    ([model-path.md](reference/model-path.md)).
   - **Give it a time** where the guitar plays clearly. Without one it can't find the
     part in a full mix (it can't listen), so it asks rather than guessing.
   - **Given a song,** it offers to put four candidates on a local listening page

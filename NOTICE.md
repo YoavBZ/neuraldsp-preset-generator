@@ -48,6 +48,14 @@ for their own copy.
   description needed to read and write presets for a licensed copy. It carries
   no Neural DSP code, audio, impulse responses, preset content, or values taken
   from factory presets.
+- **The song-file path's networks are not included.** `generate`'s song-file path
+  (`scripts/model_preset.py`) runs only on a machine that already holds them, under
+  `~/ndsp-presets`; none of their weights is in this repository. The guitar separator is
+  X-LANCE's published guitar model (`gtr_mss.pth` from chenxie95/xlance-msr-ckpt, MIT
+  model card; its code, ModistAndrew/xlance-msr, MIT), fine-tuned from BS-RoFormer-SW,
+  which states no licence. The settings model and the guitar-rebuild network (C′) are
+  this project's own, trained on renders of a licensed copy of the plugin; a table of
+  their training sources comes with any bundle that ships them.
 - **One development tool is credited here, not included:** MuScriptor, by Kyutai and
   Mirelo (code MIT; weights CC BY-NC 4.0, gated), is used only as a development
   yardstick for the note rebuild's transcriber (`docs/note-transcriber-plan.md`).

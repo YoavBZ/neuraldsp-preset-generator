@@ -1,0 +1,331 @@
+"""The song-file route in `scripts/model_preset.py` (clean-route plan U3, 2026-12-07): clean takes the rebuild route
+(`learn/product_rebuild.py`, run as subprocesses), crunch brd-model's preset; every stop gives brd-model's preset with
+the route named; the gate is brd-model's; the canary is beside. Stages are stubbed: nothing renders, no numpy."""
+
+from __future__ import annotations
+
+import ast
+import json
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import model_preset as M  # noqa: E402
+import route_canary as RC  # noqa: E402
+from format.parser import parse_file  # noqa: E402
+from format.structured import build  # noqa: E402
+
+EXAMPLE = REPO_ROOT / "samples" / "Example_Clean_PR12.xml"
+MODEL_SETTINGS = {"parameters/outputGain": "7.3", "parameters/gateActive": "true",
+                  "parameters/gateThreshold": "-62.5", "pr12Amp/pr12Volume": "0.4", "pr12Amp/pr12Treble": "0.5"}
+ANSWER_SETTINGS = {"parameters/outputGain": "7.3", "parameters/gateActive": "false",
+                   "parameters/gateThreshold": "-80", "pr12Amp/pr12Volume": "0.61", "pr12Amp/pr12Treble": "0.5"}
+
+
+def values(path):
+    return {"/".join(k): p.value for k, p in build(parse_file(str(path))).by_path.items()}
+
+
+def model_pre(cls="clean"):
+    return {"amp": "pr12", "cls": cls, "select": 1, "settings": dict(MODEL_SETTINGS),
+            "distances": {"pr12": 0.1, "sw50r": 0.2, "ac20": 0.3},
+            "output_gain": {"from": 5.0, "to": 7.3, "wanted": 2.3, "shortfall": 0.0}}
+
+
+def route_rec(route="rebuild", **kw):
+    body = {"schema": M.ROUTE_SCHEMA, "route": route, "cls": "clean", "amp": "pr12", "select": 1,
+            "settings": dict(ANSWER_SETTINGS if route == "rebuild" else MODEL_SETTINGS), "renders": 255,
+            "fallback": None, "reason": None}
+    body.update(kw)
+    return body
+
+
+def work_dir(tmp_path, cls="clean", version="stem", route=None, done=True):
+    work = tmp_path / "w"
+    work.mkdir()
+    song = (tmp_path / "s.wav").resolve()
+    window = {"song": str(song), "start_s": 30.0, "part_s": [30.0, 60.0], "part_from": "the user",
+              "chosen_by": "selector: the medoid tone of the windows steady and present"}
+    if version is not None:
+        window["version"] = version
+    (work / "window.json").write_text(json.dumps(window))
+    if done:
+        (work / "answers.json").write_text(json.dumps({"cls": cls}))
+        (work / "renders.json").write_text("{}")
+        (work / "preset.json").write_text(json.dumps(model_pre(cls)))
+    if route is not None:
+        (work / "route.json").write_text(json.dumps(route))
+    return work, song
+
+
+class Stages:
+    """subprocess.run stand-in: records each command; `behave[stage]` -> (exit code, file to write or None)."""
+
+    def __init__(self, work, behave=None):
+        self.work, self.behave, self.calls = work, behave or {}, []
+
+    def __call__(self, cmd, cwd=None, env=None, **kw):
+        stage = "canary" if cmd[1].endswith("route_canary.py") else cmd[3]
+        self.calls.append((stage, list(cmd), env))
+        code, write = self.behave.get(stage, (0, None))
+        if write is not None:
+            name, body = write
+            (self.work / name).write_text(json.dumps(body))
+        return subprocess.CompletedProcess(cmd, code)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "ADOPTED", EXAMPLE)                      # the model's data is present
+    monkeypatch.setattr(M, "template_for", lambda amp, cls: EXAMPLE)
+    monkeypatch.setattr(M, "interpreters", lambda: {"msst": EXAMPLE, "torch": EXAMPLE, "main": EXAMPLE})
+    return tmp_path
+
+
+def run(work, song, out, *extra, cls="clean"):
+    M.run(M.build_parser().parse_args(["--song", str(song), "--cls", cls, "--work", str(work), "--out", str(out),
+                                       "--part", "30", "60", "--part-from", "the user", *extra]))
+
+
+CANARY = {"schema": RC.SCHEMA, "render_sha256": "c" * 64, "render_path": "X|1.0.0|s", "plugin": "X",
+          "plugin_version": "1.0.0", "same_as_release": None}
+
+
+# --- the pure parts ---------------------------------------------------------------------------------------------------
+
+def test_the_route_table_is_the_stages_own():
+    from learn import product_rebuild as PR
+
+    assert M.ROUTES == PR.ROUTES and M.ROUTE_CHOICES == PR.ROUTE_CHOICES and M.HEARD_VERSION == PR.HEARD_VERSION
+    assert M.ROUTE_SCHEMA == PR.SCHEMA and M.REBUILD_THREADS == PR.OMP_THREADS
+
+
+def test_the_route_is_decided_before_any_stage_and_fails_closed():
+    w = {"version": "stem"}
+    assert M.decide_route("clean", "auto", w, False) == ("rebuild", None)
+    assert M.decide_route("crunch", "auto", w, False) == ("model", "class")
+    assert M.decide_route("clean", "model", w, False) == ("model", "forced")
+    assert M.decide_route("crunch", "model", w, False) == ("model", "forced")
+    assert M.decide_route("clean", "auto", {"version": "stem_C"}, False) == ("model", "version")
+    assert M.decide_route("clean", "auto", {}, False) == ("model", "version")          # unrecorded: not heard
+    assert M.decide_route("clean", "auto", w, True) == ("model", "delay_reader")
+    assert M.decide_route("clean", "rebuild", w, False) == ("rebuild", None)
+    with pytest.raises(SystemExit):
+        M.decide_route("crunch", "rebuild", w, False)
+
+
+def test_the_route_line_takes_one_of_three_forms():
+    assert M.route_line("rebuild", "clean") == "Route: rebuild and search (clean)"
+    assert M.route_line("model", "crunch", "class") == "Route: the model (crunch)"
+    assert M.route_line("model", "crunch", "forced") == "Route: the model (crunch)"
+    assert M.route_line("model", "clean", "stopped") == "Route: the model (fallback: the search stopped)"
+    assert M.route_line("model", "clean", "carrier", "the carrier failed its checks") == \
+        "Route: the model (fallback: the carrier failed its checks)"
+    for code in M.REASONS:
+        assert M.route_line("model", "clean", code).startswith("Route: the model (fallback: ")
+
+
+def test_the_gate_is_brd_models_and_nothing_else_moves():
+    got, changed = M.canonical_gate(ANSWER_SETTINGS, MODEL_SETTINGS)
+    assert changed == ["parameters/gateActive", "parameters/gateThreshold"]
+    assert {k: got[k] for k in M.GATE_KEYS} == {k: MODEL_SETTINGS[k] for k in M.GATE_KEYS}
+    assert {k: v for k, v in got.items() if k not in M.GATE_KEYS} == \
+        {k: v for k, v in ANSWER_SETTINGS.items() if k not in M.GATE_KEYS}
+    assert M.canonical_gate(MODEL_SETTINGS, MODEL_SETTINGS) == (MODEL_SETTINGS, [])
+
+
+def test_every_gate_key_of_the_pack_is_canonicalised():
+    from packs.loader import load_pack
+
+    gate = sorted(k for k in load_pack("morgan").parameters if "gate" in k.lower())
+    assert gate == sorted(M.GATE_KEYS)
+
+
+def test_a_route_record_must_fit_the_work_folder():
+    pre = model_pre()
+    assert M.route_refusal(route_rec(), pre) is None
+    assert M.route_refusal(route_rec("model"), pre) is None
+    assert M.route_refusal({"schema": "other"}, pre)
+    assert M.route_refusal(route_rec(amp="ac20"), pre)
+    assert M.route_refusal(route_rec(select=0), pre)
+    assert M.route_refusal(route_rec(settings={"parameters/outputGain": "1"}), pre)
+
+
+def test_the_script_never_imports_the_stage():
+    """The stage runs as a subprocess (the U1 review's N2): importing it would put the board's modules in brd-model's
+    frozen closure (tests/test_board_model.py)."""
+    names = set()
+    for n in ast.walk(ast.parse((REPO_ROOT / "scripts/model_preset.py").read_text())):
+        if isinstance(n, ast.Import):
+            names |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            names |= {n.module or ""} | {f"{n.module}.{a.name}" for a in n.names}
+    assert not any("product_rebuild" in x or "board" in x for x in names)
+
+
+# --- the runs, stubbed ------------------------------------------------------------------------------------------------
+
+def test_clean_runs_the_rebuild_route_and_writes_its_preset_with_brd_models_gate(env, monkeypatch, capsys):
+    work, song = work_dir(env)
+    st = Stages(work, {"rebuild": (0, ("rebuild.json", {"fallback": None})), "search": (0, ("route.json", route_rec())),
+                       "canary": (0, ("canary.json", CANARY))})
+    monkeypatch.setattr(M.subprocess, "run", st)
+    out = env / "o.xml"
+    run(work, song, out)
+    assert [c[0] for c in st.calls] == ["canary", "rebuild", "search"]
+    v = values(out)
+    assert v["pr12Amp/pr12Volume"] == "0.61"                                  # the search's answer
+    assert v["parameters/gateActive"] == "true" and v["parameters/gateThreshold"] == "-62.5"   # brd-model's gate
+    said = capsys.readouterr().out
+    assert "Route: rebuild and search (clean)" in said and "Canary: cccccccccccc" in said
+    log = json.loads((work / "run.json").read_text())
+    assert log["route"] == "rebuild" and set(log["stages_s"]) >= {"separate", "rebuild", "search", "canary"}
+    assert log["canary"]["render_sha256"] == "c" * 64 and log["gate_from_model"] == list(M.GATE_KEYS)
+
+
+def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch):
+    work, song = work_dir(env)
+    st = Stages(work, {"search": (0, ("route.json", route_rec()))})
+    monkeypatch.setattr(M.subprocess, "run", st)
+    run(work, song, env / "o.xml")
+    (_, rb, rb_env), = [c for c in st.calls if c[0] == "rebuild"]
+    (_, se, se_env), = [c for c in st.calls if c[0] == "search"]
+    assert rb_env["OMP_NUM_THREADS"] == "2" and se_env is None
+    assert rb[1:4] == ["-m", "learn.product_rebuild", "rebuild"] and rb[4] == str(work)
+    assert rb[-2:] == ["--data-dir", str(M.DATA)] and "--route" not in se
+
+
+@pytest.mark.parametrize("behave,said", [
+    ({"search": (1, None)}, "fallback: the search stopped"),                       # a non-zero exit
+    ({"rebuild": (1, None)}, "fallback: the search stopped"),
+    ({}, "fallback: the search stopped"),                                           # exit 0, no route.json
+    ({"search": (0, ("route.json", route_rec("model", reason="carrier", fallback="the carrier failed its checks")))},
+     "fallback: the carrier failed its checks"),                                    # a declared fallback
+    ({"search": (0, ("route.json", route_rec(amp="ac20")))}, "fallback: the search's record is not readable"),
+])
+def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch, capsys, behave, said):
+    work, song = work_dir(env)
+    monkeypatch.setattr(M.subprocess, "run", Stages(work, behave))
+    out = env / "o.xml"
+    run(work, song, out)
+    v = values(out)
+    assert v["pr12Amp/pr12Volume"] == "0.4" and v["parameters/gateThreshold"] == "-62.5"
+    assert said in capsys.readouterr().out
+
+
+def test_crunch_takes_brd_models_preset_without_the_route_stages(env, monkeypatch, capsys):
+    work, song = work_dir(env, cls="crunch")
+    st = Stages(work)
+    monkeypatch.setattr(M.subprocess, "run", st)
+    run(work, song, env / "o.xml", cls="crunch")
+    assert [c[0] for c in st.calls] == ["canary"]
+    assert "Route: the model (crunch)" in capsys.readouterr().out
+
+
+def test_route_model_forces_brd_models_preset(env, monkeypatch, capsys):
+    work, song = work_dir(env, route=route_rec())
+    st = Stages(work)
+    monkeypatch.setattr(M.subprocess, "run", st)
+    out = env / "o.xml"
+    run(work, song, out, "--route", "model")
+    assert [c[0] for c in st.calls] == ["canary"] and values(out)["pr12Amp/pr12Volume"] == "0.4"
+    assert "Route: the model (fallback: asked for with --route model)" in capsys.readouterr().out
+
+
+def test_route_rebuild_is_refused_on_crunch_before_anything_runs(env, monkeypatch, capsys):
+    work, song = work_dir(env, cls="crunch")
+    monkeypatch.setattr(M, "run_stages", lambda a: pytest.fail("the stages ran"))
+    with pytest.raises(SystemExit):
+        run(work, song, env / "o.xml", "--route", "rebuild", cls="crunch")
+    assert "refused on a crunch part" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("extra", [["--version", "stem_C"], ["--delay-reader"]])
+def test_route_rebuild_is_refused_off_the_heard_version_or_with_the_delay_reader(env, monkeypatch, extra):
+    work, song = work_dir(env)
+    monkeypatch.setattr(M, "run_stages", lambda a: pytest.fail("the stages ran"))
+    with pytest.raises(SystemExit):
+        run(work, song, env / "o.xml", "--route", "rebuild", *extra)
+
+
+def test_a_delay_file_or_an_unrecorded_version_takes_the_model_route(env, monkeypatch, capsys):
+    work, song = work_dir(env, version=None)
+    st = Stages(work)
+    monkeypatch.setattr(M.subprocess, "run", st)
+    run(work, song, env / "o.xml")
+    assert "rebuild" not in [c[0] for c in st.calls]
+    assert "fallback: version not heard" in capsys.readouterr().out
+    work2 = env / "v"
+    work2.mkdir()
+    for f in ("window.json", "answers.json", "renders.json", "preset.json"):
+        (work2 / f).write_text((work / f).read_text().replace('"start_s"', '"version": "stem", "start_s"'))
+    (work2 / "delay.json").write_text("{}")
+    assert M.choose_preset(M.build_parser().parse_args(["--work", str(work2), "--out", "x.xml"]), model_pre(),
+                           {"version": "stem"}, False, {})["reason"] == "delay_reader"
+
+
+def test_a_resumed_run_runs_no_finished_stage(env, monkeypatch, capsys):
+    work, song = work_dir(env, route=route_rec())
+    (work / "rebuild.json").write_text("{}")
+    (work / "canary.json").write_text(json.dumps(CANARY))
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    out = env / "o.xml"
+    run(work, song, out)
+    assert values(out)["pr12Amp/pr12Volume"] == "0.61"
+    log = json.loads((work / "run.json").read_text())
+    assert log["stages_s"]["search"] == log["stages_s"]["rebuild"] == log["stages_s"]["canary"] == "done before"
+
+
+def test_a_failed_canary_does_not_stop_the_run(env, monkeypatch, capsys):
+    work, song = work_dir(env)
+    monkeypatch.setattr(M.subprocess, "run", Stages(work, {"canary": (1, None),
+                                                           "search": (0, ("route.json", route_rec()))}))
+    out = env / "o.xml"
+    run(work, song, out)
+    said = capsys.readouterr()
+    assert out.exists() and "Canary: not rendered (exit 1)" in said.out and "canary render failed" in said.err
+
+
+def test_write_only_writes_route_jsons_preset_or_says_the_search_has_not_run(env, monkeypatch, capsys):
+    work, song = work_dir(env, route=route_rec())
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    out = env / "o.xml"
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(out), "--write-only"]))
+    assert values(out)["pr12Amp/pr12Volume"] == "0.61" and not (work / "run.json").exists()
+    (work / "route.json").unlink()
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "p.xml"), "--write-only"]))
+    assert values(env / "p.xml")["pr12Amp/pr12Volume"] == "0.4"
+    assert "fallback: the search has not run (--write-only)" in capsys.readouterr().out
+
+
+def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):
+    work, song = work_dir(env, cls="crunch")
+    (work / "answers.json").write_text(json.dumps({"cls": "clean"}))     # past run_stages' own check
+    monkeypatch.setattr(M.subprocess, "run", Stages(work))
+    with pytest.raises(SystemExit):
+        run(work, song, env / "o.xml")
+
+
+# --- the canary's fixed inputs (no render) ----------------------------------------------------------------------------
+
+def test_the_canarys_inputs_are_shipped_and_its_switches_are_the_packs():
+    from packs.loader import load_pack
+
+    params = load_pack("morgan").parameters
+    assert all(f"{m}/{k}" in params for m, k in RC.TIME_EFFECTS_OFF) and set(RC.TIME_EFFECTS_OFF.values()) == {"false"}
+    assert RC.PRESET.exists() and RC.DI.exists()
+    assert RC.file_sha(RC.DI) == json.loads(RC.RIFFS.read_text())["riffs"]["chords"]["sha256"]
+
+
+def test_the_canary_compares_with_the_release_pin_per_render_path(monkeypatch):
+    key = RC.path_key({"bundle": "Morgan Amps Suite X.component", "version": "1.0.0", "server_sha256": "s"})
+    assert key == "Morgan Amps Suite X.component|1.0.0|s"
+    monkeypatch.setattr(RC, "RELEASE_PINS", {key: "a" * 64})
+    assert RC.same_as_release(key, "a" * 64) is True and RC.same_as_release(key, "b" * 64) is False
+    assert RC.same_as_release("other|path|x", "a" * 64) is None
+    assert "drifted" in M.canary_line({**CANARY, "same_as_release": False})
