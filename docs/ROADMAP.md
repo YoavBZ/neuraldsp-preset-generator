@@ -100,6 +100,11 @@ lives in the linked documents. Last updated 2026-12-07.
   2026-12-07: SFL-none, "not shown", by the score** (+0.238 [−0.028, +0.503] on 18; 6 better, 11 worse, 1 tie,
   concentrated in three songs; not shown better than brd-model either). No page, no sfl-october; clean keeps
   brd-rebuild as shipped (`phase_board_stemfit_lufs_outcome`).
+- **The crunch route, declared 2026-12-07** ([plan section](board-plan.md#the-crunch-route-brd-dyn-into-the-product-declared-2026-12-07);
+  ledger `phase_product_crunch_route`): the stage takes brd-dyn's LUFS-only levelling for crunch (clean unchanged);
+  the parity check `learn/product_parity_crunch.py` must reproduce brdd-1's 13 deciding brd-dyn presets, its 5
+  fallbacks as sealed, and read the gate row (PCG) before the product flips crunch's route. Code only, nothing run;
+  the product still routes crunch to brd-model.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

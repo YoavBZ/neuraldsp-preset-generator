@@ -108,6 +108,35 @@ def test_the_declaration_is_in_the_ledger():
     assert all(ks.index(k) > ks.index(PP.KEY_ROUTE) for k in (PP.KEY_PLAN, PP.KEY_OUTCOME) if k in e)
 
 
+def test_the_declaration_pins_its_routes_as_declared(monkeypatch):
+    """A1 (the crunch-route plan): the clean declaration's routes are the table as declared, not the stage's live ROUTES,
+    so U3's flip of crunch leaves phase_product_clean_route equal."""
+    from learn import product_rebuild as PR
+
+    assert PP.DECLARED_ROUTES == {"clean": "rebuild", "crunch": "model"}
+    before = PP.declaration()
+    monkeypatch.setattr(PR, "ROUTES", {"clean": "rebuild", "crunch": "rebuild"})
+    assert PP.declaration() == before and before["routes"] == PP.DECLARED_ROUTES
+
+
+def test_the_clean_source_is_the_default(tmp_path):
+    from learn import board_realamp_run as RAR
+    from learn import board_rebuild2_run as P2
+
+    s = PP.CLEAN
+    assert PP._src(None) is s and (s.name, s.cls, s.route, s.levelling) == ("clean", "clean", "auto", "rule")
+    assert s.tags == PP.PARITY_TAGS and s.first == PP.FIRST and (s.key_plan, s.key_outcome) == (PP.KEY_PLAN,
+                                                                                                PP.KEY_OUTCOME)
+    assert PP.root(tmp_path) == PP.root(tmp_path, s) == tmp_path / PP.ROOT_DIR
+    assert PP.work("t", tmp_path, s) == tmp_path / PP.ROOT_DIR / "work" / "t"
+    t = PP.PARITY_TAGS[0]
+    assert s.sealed_runs(t, tmp_path) == (P2.start_path(t, tmp_path, RAR.PAGE), P2.search_path(t, tmp_path, RAR.PAGE))
+
+    class Other(PP.Source):
+        root_dir = "elsewhere"
+    assert PP.plan_path(tmp_path, Other()) == tmp_path / "elsewhere" / "plan.json"
+
+
 def test_the_declaration_is_public_safe():
     from learn import board as B
 

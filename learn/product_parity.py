@@ -51,6 +51,45 @@ WITHIN_LN = 0.05            # the house band: an interval inside +-0.05 is "not 
 SONG_LN = 0.10              # the ear matches the score from about 0.1: no song beyond it
 INPUTS = ("stem", "start", "di", "carrier")
 MODEL_RENDERS, CARD_RENDERS = 12, 2
+# The route table as `phase_product_clean_route` declared it (2026-12-06), pinned so the append-only row stays equal to
+# `declaration()` when the product's ROUTES change (the crunch-route plan's finding 7 and review A1).
+DECLARED_ROUTES = {"clean": "rebuild", "crunch": "model"}
+
+
+class Source:
+    """Where a parity check's songs, sealed runs and records live, and how the stage runs them (the crunch-route plan's
+    T5: one runner, two sources). This class is the clean route's (brda-1's 8 fold-2 songs); every step takes `src`
+    (None: this one). `learn/product_parity_crunch.py` supplies brdd-1's."""
+
+    name = "clean"
+    root_dir = ROOT_DIR
+    tags = PARITY_TAGS
+    first = FIRST
+    cls = "clean"
+    route = "auto"                  # the stage's --route: clean takes the rebuild route by ROUTES
+    levelling = "rule"
+    key_plan, key_outcome = KEY_PLAN, KEY_OUTCOME
+
+    def song_path(self, t, data=None):
+        from learn import board as B
+        from learn import board_realamp_run as RAR
+
+        return B.song_dir(t, RAR.root(data)) / B.SONG_FILES["song"]
+
+    def sealed_runs(self, t, data=None):
+        """(start.json, search.json) of the heard entry's own run for song t."""
+        from learn import board_realamp_run as RAR
+        from learn import board_rebuild2_run as P2
+
+        return P2.start_path(t, data, RAR.PAGE), P2.search_path(t, data, RAR.PAGE)
+
+
+CLEAN = Source()
+
+
+def _src(src):
+    return CLEAN if src is None else src
+
 
 PCR_TABLE = (
     {"code": "PCR-stopped", "when": "a sealed file missing, or a technical stop before every song has a final",
@@ -285,7 +324,7 @@ def declaration():
                  "next": "PCR-exact or PCR-within: the product session wires the route (U3); otherwise the failing "
                          "stage is found and fixed",
                  "end_to_end": "the product's output must reproduce the sealed presets that were heard"},
-        "routes": dict(PR.ROUTES), "heard_version": PR.HEARD_VERSION, "fold": PR.FOLD,
+        "routes": dict(DECLARED_ROUTES), "heard_version": PR.HEARD_VERSION, "fold": PR.FOLD,
         "not_routed": dict(PR.NOT_ROUTED), "fallbacks": dict(PR.FALLBACKS),
         "inert_effects": "A8, the smaller option: route.json's settings take brd-model's values for every parameter "
                          "of each time effect that is off in the answer (reverb, delay, tremolo, the doubler), never "
@@ -317,16 +356,16 @@ def data_root(data=None):
     return pathlib.Path(data or "~/ndsp-presets").expanduser()
 
 
-def root(data=None):
-    return data_root(data) / ROOT_DIR
+def root(data=None, src=None):
+    return data_root(data) / _src(src).root_dir
 
 
-def work(t, data=None):
-    return root(data) / "work" / t
+def work(t, data=None, src=None):
+    return root(data, src) / "work" / t
 
 
-def plan_path(data=None):
-    return root(data) / "plan.json"
+def plan_path(data=None, src=None):
+    return root(data, src) / "plan.json"
 
 
 def file_sha(p):
@@ -377,12 +416,12 @@ def wanted_path(entry):
     return B.render_path_id(rec["path"])
 
 
-def sealed_plan(data=None, entry=None):
-    """The parity plan, refused unless its sha256 is origin/main's `_parity_plan`. -> plan."""
-    p = plan_path(data)
+def sealed_plan(data=None, entry=None, src=None):
+    """The parity plan, refused unless its sha256 is origin/main's `_parity_plan` (the source's key). -> plan."""
+    p = plan_path(data, src)
     if not p.exists():
         raise SystemExit(f"{p}: no plan (`plan` first)")
-    why = seal_refusal(main_entry() if entry is None else entry, KEY_PLAN, file_sha(p))
+    why = seal_refusal(main_entry() if entry is None else entry, _src(src).key_plan, file_sha(p))
     if why:
         raise SystemExit(why)
     return json.loads(p.read_text())
@@ -434,11 +473,8 @@ def make_plan(data=None, entry=None):
 
 # --- the steps ----------------------------------------------------------------------------------------------------------
 
-def song_path(t, data=None):
-    from learn import board as B
-    from learn import board_realamp_run as RAR
-
-    return B.song_dir(t, RAR.root(data)) / B.SONG_FILES["song"]
+def song_path(t, data=None, src=None):
+    return _src(src).song_path(t, data)
 
 
 def mine(tags, shard):
@@ -498,12 +534,12 @@ def disk_guard():
         raise SystemExit(f"DISK GUARD: free disk below {B.DISK_GUARD_GB:.0f} GB: PCR-stopped")
 
 
-def file_inputs(t, data=None):
+def file_inputs(t, data=None, src=None):
     """One song's four search inputs recomputed from its work files (zero renders, nothing written): the stem's and
     the carrier's `npy_sha`, brd-model's start preset hash, the rebuilt DI's file sha256. A missing file is absent."""
     from learn import scratch_search as SS
 
-    d = work(t, data)
+    d = work(t, data, src)
     got = {}
     if (d / "window.json").exists():
         got["stem"] = stem_hash(d)
@@ -518,27 +554,26 @@ def file_inputs(t, data=None):
     return got
 
 
-def start_rows(tags=PARITY_TAGS, data=None):
-    """(Zero renders, read only.) Each song's start renders, parity's work files against brda-1's run records."""
-    from learn import board_realamp_run as RAR
-    from learn import board_rebuild2_run as P2
-
+def start_rows(tags=None, data=None, src=None):
+    """(Zero renders, read only.) Each song's start renders, parity's work files against the heard entry's run
+    records (brda-1's for clean)."""
+    tags = _src(src).tags if tags is None else tags
     rows = {}
     for t in tags:
-        d = work(t, data)
-        rows[t] = start_row(read(d / "start.json"), read(P2.start_path(t, data, RAR.PAGE)),
-                            read(d / "search.json"), read(P2.search_path(t, data, RAR.PAGE)))
+        d = work(t, data, src)
+        s, q = _src(src).sealed_runs(t, data)
+        rows[t] = start_row(read(d / "start.json"), read(s), read(d / "search.json"), read(q))
     return rows
 
 
-def do_starts(data=None, log=print):
+def do_starts(data=None, log=print, src=None):
     """`starts` (zero renders): the start renders parity holds against brda-1's; starts.json beside when parity has a
     folder. -> {rows, summary}."""
-    rows = start_rows(PARITY_TAGS, data)
+    rows = start_rows(_src(src).tags, data, src)
     doc = {"schema": SCHEMA["starts"], "rows": rows, "summary": starts_summary(rows),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-    if root(data).exists():
-        (root(data) / "starts.json").write_text(json.dumps(doc, indent=1) + "\n")
+    if root(data, src).exists():
+        (root(data, src) / "starts.json").write_text(json.dumps(doc, indent=1) + "\n")
     s = doc["summary"]
     log(f"STARTS: {s['compared']} of {len(rows)} songs compared, {s['equal']} equal, differ {s['differ']}; "
         f"not held {len(s['not_held'])}")
@@ -558,32 +593,34 @@ def start_hash(d):
     return PR.preset_sha(PR.model_doc(PR.model_preset(d)))
 
 
-def do_separate(plan, data=None, log=print):
-    """The 8 separations (`product_path separate SONG --start 0`, brda-1's command), each after zero live renders."""
+def do_separate(plan, data=None, log=print, src=None):
+    """The separations (`product_path separate SONG --start 0`, the heard entry's command), each after zero live
+    renders."""
     from learn import board_model as BM
     from learn import board_screen as SC
 
     done = 0
     for t in plan["order"]:
-        d = work(t, data)
+        d = work(t, data, src)
         if (d / "window.json").exists():
             continue
-        if file_sha(song_path(t, data)) != plan["songs"][t]["song_sha256"]:
+        if file_sha(song_path(t, data, src)) != plan["songs"][t]["song_sha256"]:
             raise SystemExit(f"{t}: song.wav is not the plan's: PCR-stopped")
         d.mkdir(parents=True, exist_ok=True)
         BM.wait_renders(log)
-        _run([SC.MSST_PY, "-m", "learn.product_path", "separate", song_path(t, data), "--out", d, "--start", "0"], log)
+        _run([SC.MSST_PY, "-m", "learn.product_path", "separate", song_path(t, data, src), "--out", d, "--start", "0"],
+             log)
         done += 1
     return done
 
 
-def do_rebuild(plan, data=None, log=print):
+def do_rebuild(plan, data=None, log=print, src=None):
     """C′ fold 2 on each separated song (the demucs venv, OMP_NUM_THREADS=2), zero renders."""
     from learn import product_rebuild as PR
 
     out = {}
     for t in plan["order"]:
-        d = work(t, data)
+        d = work(t, data, src)
         if not (d / "window.json").exists():
             raise SystemExit(f"{t}: not separated")
         out[t] = PR.do_rebuild(d, data)
@@ -591,14 +628,14 @@ def do_rebuild(plan, data=None, log=print):
     return out
 
 
-def do_model(plan, shard=(0, 1), data=None, log=print):
+def do_model(plan, shard=(0, 1), data=None, log=print, src=None):
     """brd-model's preset on each song whose stem equals the sealed one: `product_path answers` (torch), the 12 renders
     through brda-1's render-path gate (`board_realamp_run model-render`), `pick` (torch). -> songs done."""
     from learn import board_screen as SC
 
     done = 0
     for t in mine(plan["order"], shard):
-        d = work(t, data)
+        d = work(t, data, src)
         if (d / "preset.json").exists():
             continue
         if stem_hash(d) != plan["songs"][t]["stem_sha256"]:
@@ -606,7 +643,7 @@ def do_model(plan, shard=(0, 1), data=None, log=print):
             continue
         disk_guard()
         if not (d / "answers.json").exists():
-            _run([SC.TORCH_PY, "-m", "learn.product_path", "answers", d, "--cls", "clean"], log)
+            _run([SC.TORCH_PY, "-m", "learn.product_path", "answers", d, "--cls", _src(src).cls], log)
         if not (d / "renders.json").exists():
             model_check()                           # no slot here: the child takes its own (2026-12-07 deadlock)
             _run([sys.executable, "-m", "learn.board_realamp_run", "model-render", d, "--path", plan["render_path"]],
@@ -616,11 +653,12 @@ def do_model(plan, shard=(0, 1), data=None, log=print):
     return done
 
 
-def song_inputs(plan, t, data=None, carrier_checks=None):
-    """One song's search inputs (the carrier made first, zero renders) as hashes. -> {stem, start, di, carrier}."""
+def song_inputs(plan, t, data=None, carrier_checks=None, src=None):
+    """One song's search inputs (the carrier made first, with the source's levelling, zero renders) as hashes.
+    -> {stem, start, di, carrier}."""
     from learn import product_rebuild as PR
 
-    d = work(t, data)
+    d = work(t, data, src)
     got = {}
     if (d / "window.json").exists():
         got["stem"] = stem_hash(d)
@@ -630,20 +668,20 @@ def song_inputs(plan, t, data=None, carrier_checks=None):
     if rb is not None:
         got["di"] = rb.get("di_sha256")
         if rb.get("di_sha256"):
-            cj = PR.do_carrier(d, carrier_checks=carrier_checks)
+            cj = PR.do_carrier(d, carrier_checks=carrier_checks, levelling=_src(src).levelling)
             got["carrier"] = cj.get("carrier_sha256")
     return got
 
 
-def do_inputs(plan, data=None, log=print, carrier_checks=None):
+def do_inputs(plan, data=None, log=print, carrier_checks=None, src=None):
     """inputs.json (zero renders; rewritten each time, beside): per song every search input against the sealed one."""
     rows = {}
     for t in plan["order"]:
-        got = song_inputs(plan, t, data, carrier_checks)
+        got = song_inputs(plan, t, data, carrier_checks, src=src)
         rows[t] = {"got": got, "equal": input_equal(plan["songs"][t], got)}
         log(f"{t}: {rows[t]['equal']}")
     doc = {"schema": SCHEMA["inputs"], "songs": rows, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-    (root(data) / "inputs.json").write_text(json.dumps(doc, indent=1) + "\n")
+    (root(data, src) / "inputs.json").write_text(json.dumps(doc, indent=1) + "\n")
     return doc
 
 
@@ -655,29 +693,33 @@ def gate_for(plan):
     return RAR.PathGate(CB.new_renderer, plan["render_path"])
 
 
-def do_search(plan, shard=(0, 1), first=0, data=None, log=print, make=None):
+def do_search(plan, shard=(0, 1), first=0, data=None, log=print, make=None, src=None):
     """The searches (renders): each song in the shard whose every input is equal (inputs.json), through the stage
-    (`product_rebuild.do_search`) under the gate. --first N: only the plan's first N. -> renders."""
+    (`product_rebuild.do_search`, the source's --route) under the gate. --first N: only the plan's first N.
+    -> renders."""
     from learn import product_rebuild as PR
 
-    inp = read(root(data) / "inputs.json")
+    inp = read(root(data, src) / "inputs.json")
     if inp is None:
         raise SystemExit("no inputs.json (`inputs` first)")
     tags = plan["first"][:first] if first else mine(plan["order"], shard)
     if not first:
         for t in plan["first"]:
-            if read(work(t, data) / "route.json") is None:
-                raise SystemExit(f"run `search --first {FIRST}` first: {t} is not searched")
+            if read(work(t, data, src) / "route.json") is None:
+                raise SystemExit(f"run `search --first {len(plan['first'])}` first: {t} is not searched")
     total = 0
     for t in tags:
         if not all(((inp["songs"].get(t) or {}).get("equal") or {"inputs.json": False}).values()):
             log(f"{t}: an input differs (or inputs.json lacks it): not searched")
             continue
-        if read(work(t, data) / "route.json") is not None:
+        if read(work(t, data, src) / "route.json") is not None:
             continue
         disk_guard()
         machine_check()
-        r = PR.do_search(work(t, data), make=make or gate_for(plan), log=log)
+        if _src(src).route == "auto":
+            r = PR.do_search(work(t, data, src), make=make or gate_for(plan), log=log)
+        else:
+            r = PR.do_search(work(t, data, src), route=_src(src).route, make=make or gate_for(plan), log=log)
         total += int(r.get("renders") or 0)
         log(f"{t}: {r['line']}; answer {str(r.get('answer_sha256'))[:12]} vs sealed "
             f"{plan['songs'][t]['answer_sha256'][:12]}")
@@ -705,9 +747,9 @@ def product_doc(d):
     return doc, r["answer_sha256"]
 
 
-def finals_of(plan, data=None):
+def finals_of(plan, data=None, src=None):
     """{tag: sha256 of the product's preset (`product_doc`), or None when unsearched}."""
-    return {t: product_doc(work(t, data))[1] for t in plan["order"]}
+    return {t: product_doc(work(t, data, src))[1] for t in plan["order"]}
 
 
 def do_cards(plan, data=None, log=print, make=None):
@@ -770,7 +812,7 @@ def do_outcome(plan, data=None):
     return doc, file_sha(root(data) / "outcome.json")
 
 
-def do_repeat(plan, t, data=None, log=print, make=None, times=2, cause=None):
+def do_repeat(plan, t, data=None, log=print, make=None, times=2, cause=None, src=None):
     """PCR-draw's next step: the song's search run again `times` times in fresh folders from its own equal inputs (the
     window, brd-model's preset, the rebuild and the carrier copied; their hashes the sealed ones). Refused at zero
     renders for a song whose first run already equals the sealed preset, and for one whose first run fell back (its
@@ -780,38 +822,42 @@ def do_repeat(plan, t, data=None, log=print, make=None, times=2, cause=None):
 
     from learn import product_rebuild as PR
 
-    out = read(root(data) / "outcome.json")
+    sk = {} if src is None else {"src": src}          # the clean calls keep their shape
+    out = read(root(data, src) / "outcome.json")
     if (out or {}).get("code") != "PCR-draw":
         raise SystemExit("repeat runs only after a sealed PCR-draw")
     if t not in plan["order"]:
         raise SystemExit(f"{t} is not a parity song")
-    first0 = finals_of(plan, data)[t]
+    first0 = finals_of(plan, data, **sk)[t]
     if first0 == plan["songs"][t]["answer_sha256"]:
         raise SystemExit(f"{t}: its first run already equals the sealed preset: an exact song is never repeated")
-    if (read(work(t, data) / "route.json") or {}).get("route") != "rebuild":
+    if (read(work(t, data, src) / "route.json") or {}).get("route") != "rebuild":
         raise SystemExit(f"{t}: its first run did not search (a fallback or none): read `starts`, or pick a differing "
                          "song that searched")
-    src, rows = work(t, data), {}
+    first_dir, rows = work(t, data, src), {}
     for k in range(1, times + 1):
-        d = root(data) / "repeat" / t / str(k)
+        d = root(data, src) / "repeat" / t / str(k)
         d.mkdir(parents=True, exist_ok=True)
         for f in ("window.npz", "window.json", "preset.json", "rebuilt.npy", "rebuild.json", "carrier.npy",
                   "carrier.json"):
             if not (d / f).exists():
-                shutil.copy2(src / f, d / f)
+                shutil.copy2(first_dir / f, d / f)
         disk_guard()
         machine_check()
-        r = PR.do_search(d, make=make or gate_for(plan), log=log)
+        if _src(src).route == "auto":
+            r = PR.do_search(d, make=make or gate_for(plan), log=log)
+        else:
+            r = PR.do_search(d, route=_src(src).route, make=make or gate_for(plan), log=log)
         rows[str(k)] = {"answer_sha256": r.get("answer_sha256") if r.get("route") == "rebuild" else None,
                         "renders": r.get("renders")}
-    first, sealed = finals_of(plan, data)[t], plan["songs"][t]["answer_sha256"]
+    first, sealed = finals_of(plan, data, **sk)[t], plan["songs"][t]["answer_sha256"]
     answers = [r["answer_sha256"] for r in rows.values()]
     code = repeat_code(first, sealed, answers, cause)
     doc = {"schema": SCHEMA["repeat"], "tag": t, "first": first, "sealed": sealed, "repeats": rows,
            "repeats_equal": len(set(answers) | {first}) == 1, "code": code, "cause": cause,
            "then": next(c["then"] for c in REPEAT_TABLE if c["code"] == code),
-           "start_renders": start_rows([t], data)[t]}
-    save_once(root(data) / "repeat" / t / "repeat.json", doc)
+           "start_renders": start_rows([t], data, **sk)[t]}
+    save_once(root(data, src) / "repeat" / t / "repeat.json", doc)
     return doc
 
 

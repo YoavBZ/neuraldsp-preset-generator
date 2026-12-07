@@ -25569,6 +25569,185 @@
     "docs": "docs/board-plan.md, docs/ROADMAP.md and docs/DOCS-INDEX.md merged three ways against 8f0e3435; board-plan's brdd-1 scope paragraph keeps main's text, which names no drawn session",
     "open": "not cheap (each changes sealed board code), left open: the render runner's plan_sha256 check; board.py unit_out/label_rows filtering the two excluded bands by DI path; one library session's label lag. Also left open: the T6 ear-page-4 keys (note-rebuild phase_nr_1_redo_ear_d61e0f0c8d88 and _e7e94f828fba, both fault-content; the stored read reproduces byte-equal from its stored answers). They are not ledger-only: with them on main, scratch_notes.ear_label gives build 3 'ear fault-content', and tests/test_note_fixes.py::test_build_3s_read_on_main_is_provisional holds phase_scratch_notes_read_b3's sealed 'ear pending' equal to it; how that sealed read is relabelled is a separate call",
     "renders": 0
+   },
+   "phase_product_crunch_route": {
+    "declared": "2026-12-07, the crunch-route plan (planner), its review PASS WITH AMENDMENTS (7 binding, A1-A7) and the orchestrator's decisions; the user's 'Switch now' (D1); the U1 code review's PASS WITH AMENDMENTS (B1 a rebuild fallback's row, B2 differs before stopped; N5 the gate rows' path) applied; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-dyn, the current best for crunch built songs (brdd-1 BRDD-above, 8/3/2 on 13, share 0.73 [0.54, 0.92], audited); no new entry",
+     "product_change": "after a sealed, audited PCR-exact or PCR-within and PCG (U3): a crunch song file gives brd-dyn's preset (X-LANCE stem, C′ fold 2, LUFS-only levelling, the aligned J0 search from brd-model's preset), any declared failure brd-model's with its reason; clean unchanged. This declaration changes no preset the product ships",
+     "cheapest": "the shipped clean stage with one levelling parameter; parity on brdd-1's 13 deciding songs, the 5 fallback songs at zero search renders",
+     "next": "PCR-exact or PCR-within: U3 flips crunch's route; PCR-differs: the differing stage is fixed, a new row; PCR-draw: stop and report to the user",
+     "end_to_end": "the product's crunch output against the heard brd-dyn presets on brdd-1's songs, through the true DI"
+    },
+    "routes_now": {
+     "clean": "rebuild",
+     "crunch": "model"
+    },
+    "routes_after_u3": {
+     "clean": "rebuild",
+     "crunch": "rebuild"
+    },
+    "levelling": {
+     "clean": "rule",
+     "crunch": "lufs"
+    },
+    "entries": {
+     "clean": "brd-rebuild",
+     "crunch": "brd-dyn"
+    },
+    "model_entry": "brd-model",
+    "stage": "learn/product_rebuild.py: do_carrier's levelling by class (clean 'rule' as 0.7.132, crunch 'lufs' = board_dyn.carrier_check(..., 'lufs'), brdd-1's PageDyn.carrier_checks; no average pin on crunch's carrier, the rebuild's own pin kept); carrier.json and route.json name the levelling (a carrier.json of another levelling refused); route.json names the entry and the stem's rms, with a warning under -50 dB (the preset unchanged); every fallback gives brd-model's preset; ROUTES unchanged (A1)",
+    "parity": {
+     "songs": [
+      "0445c76d197b",
+      "0640d7622402",
+      "210bf663dd50",
+      "32b99a60685e",
+      "4d65a816cc27",
+      "5979ba307dfb",
+      "63058735d1d4",
+      "7314921d68f2",
+      "8a64ed9e8177",
+      "8fbd62e887e3",
+      "997c6caddd4f",
+      "9d7395b47233",
+      "9ebc6f5a2142",
+      "b4e3699d0013",
+      "b8b74bdbd731",
+      "bdebd6ccb669",
+      "d505ff40a9f3",
+      "eeade83fcc02"
+     ],
+     "deciding": [
+      "0640d7622402",
+      "210bf663dd50",
+      "32b99a60685e",
+      "4d65a816cc27",
+      "5979ba307dfb",
+      "63058735d1d4",
+      "7314921d68f2",
+      "997c6caddd4f",
+      "9d7395b47233",
+      "9ebc6f5a2142",
+      "bdebd6ccb669",
+      "d505ff40a9f3",
+      "eeade83fcc02"
+     ],
+     "first": [
+      "0640d7622402",
+      "210bf663dd50"
+     ],
+     "fallbacks": {
+      "0445c76d197b": {
+       "code": "carrier",
+       "placement_ms": -3.0
+      },
+      "8a64ed9e8177": {
+       "code": "carrier",
+       "placement_ms": -4.0
+      },
+      "8fbd62e887e3": {
+       "code": "rebuild",
+       "placement_ms": null
+      },
+      "b4e3699d0013": {
+       "code": "carrier",
+       "placement_ms": 12.0
+      },
+      "b8b74bdbd731": {
+       "code": "carrier",
+       "placement_ms": 3.0
+      }
+     },
+     "fallback_rule": "keyed on brdd-1's carriers.json, never plan.json's fallback text (A2); each must fall back for its sealed reason at its sealed placement, from brd-model's sealed start, to brd-model's preset; a differing row refuses the search",
+     "route": "the stage with --route rebuild (route_decision allows it on the heard version)",
+     "inputs": [
+      "stem",
+      "start",
+      "di",
+      "carrier"
+     ],
+     "table": [
+      {
+       "code": "PCR-stopped",
+       "when": "nothing differs, and a sealed file is missing, a technical stop came before every deciding song has a final, a fallback row is not complete, or the gate row is missing or PCG-stopped (the card path is not the heard one)",
+       "then": "fix and rerun"
+      },
+      {
+       "code": "PCR-differs",
+       "when": "first, whatever else holds: a search input (stem, start, rebuilt DI, carrier) differs on a deciding song (a deciding song falling back at the carrier included); or a fallback song does not fall back for its sealed reason (4 carrier at their placements, 1 rebuild), or not from brd-model's sealed start to brd-model's preset, or the fallback set is not the plan's",
+       "then": "do not ship; the differing stage is named by the comparisons; fix it; a new row. The search does not start on a differing fallback set, so this is read with no finals and no gate row"
+      },
+      {
+       "code": "PCR-exact",
+       "when": "every input equal, every fallback row as sealed, and all 13 deciding finals equal the sealed brd-dyn presets",
+       "then": "ship (U3)"
+      },
+      {
+       "code": "PCR-within",
+       "when": "inputs equal and fallbacks as sealed, not all finals equal; the mean ln(J0 product / J0 sealed) on half B through the true DI has its 90% interval inside +-0.05, no song beyond +-0.10, and no deciding search fell back",
+       "then": "ship (U3); say 'equal by the score, N of 13 exact, M of 13 the same sound'"
+      },
+      {
+       "code": "PCR-draw",
+       "when": "inputs equal and fallbacks as sealed, at least one final not equal, PCR-within not met",
+       "then": "do not ship; report to the user; the repeat step (product_parity's REPEAT_TABLE, about 530 renders) only on the orchestrator's go"
+      }
+     ],
+     "codes": "the clean table's PCR codes under the crunch keys: the same table, the crunch rows added (the fallback rows, the gate row's stop); no new code name. Precedence (the U1 review's B2): PCR-differs (a deciding input or a fallback row differs) before PCR-stopped (a stop, an incomplete fallback row, the gate row missing or PCG-stopped)",
+     "repeat": "product_parity's REPEAT_TABLE, only on PCR-draw and the orchestrator's go",
+     "within_ln": 0.05,
+     "song_ln": 0.1
+    },
+    "cards": {
+     "rule": "each deciding song whose final differs: the preset through the song's true DI as brdd-1's clips were rendered (board.render_preset, board.judge_truth, board_build.mix_candidate, levelled) under the plan's render path; J0 on both halves against the truth; the -alone audio and its sha256 kept (A7, for the release check); beside: the residual against the heard -alone clip, 'the same sound' at -40 dB or under with |ln J0| at most 0.01 on both halves",
+     "renders": 2
+    },
+    "gate_row": {
+     "table": [
+      {
+       "code": "PCG-stopped",
+       "when": "a deciding song's gate render is missing, or an anchor (sealed gate = brd-model's) does not null against its heard clip at -100 dB or under, or does not reproduce score.json's J0 within 1e-6 relative on both halves",
+       "then": "the card path is not the heard one: neither PCG nor the PCR cards are read; fix and rerun"
+      },
+      {
+       "code": "PCG-inert",
+       "when": "anchors hold, and every one of the 13 sealed brd-dyn presets with brd-model's gate keys nulls against its heard clip at -40 dB or under with |ln J0| at most 0.01 on both halves",
+       "then": "crunch takes brd-model's gate, as clean does (U3)"
+      },
+      {
+       "code": "PCG-acts",
+       "when": "anchors hold, and some song's gate swap is beyond -40 dB or |ln J0| 0.01 on a half",
+       "then": "the gate sounds on crunch cards: crunch keeps the search's gate as heard (the user's D3; default as heard)"
+      }
+     ],
+     "keys": [
+      "parameters/gateActive",
+      "parameters/gateThreshold"
+     ],
+     "anchors": [
+      "210bf663dd50",
+      "32b99a60685e",
+      "997c6caddd4f",
+      "9d7395b47233"
+     ],
+     "anchor_db": -100.0,
+     "anchor_rel": 1e-06,
+     "same_db": -40.0,
+     "same_ln": 0.01,
+     "rule": "each of the 13 sealed brd-dyn presets with brd-model's gate keys, through the card path, against its heard -alone clip (A3); the anchors validate the card path for PCG and the PCR cards",
+     "renders": 26
+    },
+    "beside": [
+     "the product card against the heard clip (residual dB, same sound)",
+     "the product's gap to brd-model on half B beside brdd-1's sealed -0.179",
+     "the start renders against brdd-1's (zero renders)"
+    ],
+    "renders": "about 3,700: 216 model-path renders, about 3,430 search renders, at most 26 card renders, 26 gate-row renders; 18 separations",
+    "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside); the 15 GB disk guard before every song",
+    "seals": "read from origin/main's ledger only (A5); brdd-1's records from disk; the plan's and the outcome's sha256 under _parity_plan and _parity_outcome",
+    "not_covered": "the selector's window, research's class and effects, the level, the user's own guitar; built crunch songs only, never 'real songs'",
+    "code": "learn/product_rebuild.py (the stage), learn/product_parity.py (the clean check with its Source adapter; its declaration pins the routes as declared), learn/product_parity_crunch.py (this check); learn/product_path.py unchanged"
    }
   }
  ],

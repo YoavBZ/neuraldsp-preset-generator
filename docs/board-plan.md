@@ -2148,3 +2148,66 @@ the sealed board entry (sibling folds on 8 of 18 songs); the 18 songs were score
   - Clean keeps brd-rebuild as shipped.
   - brdd-1's read is the next board change.
 - **The limit stands (A3).** The board's true DIs carry the average-guitar balance, so this cannot show whether LUFS-only levelling helps a player's own guitar.
+
+## The crunch route: brd-dyn into the product (declared 2026-12-07)
+
+**Declared 2026-12-07** (ledger `board` `phase_product_crunch_route`; later `_parity_plan` and `_parity_outcome`). From
+the crunch-route plan and its independent review (PASS WITH AMENDMENTS, 7 binding, A1 to A7, all applied), after the
+user's "Switch now" on brdd-1's read. This unit is the stage and the parity check's code only: zero renders, and no
+preset the product ships changes.
+
+**Gate.**
+1. Board entry: brd-dyn, the current best for crunch built songs (brdd-1 BRDD-above, 8/3/2 on 13, share 0.73
+   [0.54, 0.92], audited). No new entry.
+2. Product change: only after a sealed, audited PCR-exact or PCR-within and the gate row (U3), a crunch song file gets
+   brd-dyn's preset (the X-LANCE stem, C′ fold 2, LUFS-only levelling, the aligned J0 search from brd-model's preset);
+   any declared failure gives brd-model's preset with its reason. Clean is unchanged.
+3. Cheapest: the shipped clean stage with one levelling parameter. Parity runs on brdd-1's 13 deciding songs; its 5
+   fallback songs cost no search renders.
+4. Next: PCR-exact or PCR-within, then U3 flips crunch's route. PCR-differs: the differing stage is fixed, a new row.
+   PCR-draw: stop and report to the user.
+5. End to end: the product's crunch output against the heard brd-dyn presets on brdd-1's songs, through the true DI.
+
+**The stage** (`learn/product_rebuild.py`):
+- The carrier's levelling goes by class (`LEVELLING`): clean keeps the carrier rule as 0.7.132 does; crunch takes
+  brd-dyn's LUFS-only step (`board_dyn.carrier_check(..., "lufs")`, the same call as brdd-1's `PageDyn`). Crunch's
+  carrier reads no average guitar; the rebuild keeps its own pins.
+- carrier.json and route.json name the levelling; a carrier.json of the other levelling is refused. route.json also
+  names the entry (`ENTRIES`, or brd-model on a fallback) and the stem's rms.
+- A stem under −50 dB rms prints a warning that the separator found almost no guitar. The preset is unchanged.
+- Every declared failure gives brd-model's preset, crunch as clean.
+- `ROUTES` stays crunch → model (A1). Parity reaches the crunch chain with `--route rebuild`; U3 flips the table. The
+  clean declaration pins its routes as declared, so the flip leaves `phase_product_clean_route` equal.
+
+**The parity check** (`learn/product_parity_crunch.py`, through `learn/product_parity.py`'s steps and a source
+adapter):
+- The songs are brdd-1's 18 in its order, the first two as sealed. 13 decide; 5 fell back in brdd-1.
+- **The fallbacks (A2)** are keyed on brdd-1's carriers.json, never the plan's fallback text: four carriers placed
+  outside ±2 ms (−3, −4, +12, +3 ms) and one near-silent stem with no rebuild. Each must fall back for its sealed
+  reason at its sealed placement, from brd-model's sealed start, to brd-model's preset. A differing row refuses the
+  search (PCR-differs).
+- **The table** is the clean `PCR_TABLE`'s codes under the crunch keys, with the crunch rows added: a fallback row not
+  as sealed is PCR-differs, and a gate row that stopped stops the read. PCR-differs comes first: any differing deciding
+  input or fallback row reads PCR-differs, even with no finals and no gate row (the search never starts on a differing
+  fallback set). Only then does a stop read PCR-stopped: a technical stop, an incomplete fallback row, or a gate row
+  that is missing or PCG-stopped (the U1 code review's B2). The gate rows must be on the plan's render path (N5).
+- **The near-silent fallback (B1):** a rebuild fallback has no carrier; `inputs` runs the stage on it with a renderer
+  that refuses, which writes its carrier.json and route.json, so its row completes and the search can start.
+- **The cards (A7)** render a differing final through the song's true DI as brdd-1's clips were rendered, on the
+  plan's render path, and keep the guitar-alone audio and its sha256 for the release check.
+- **The gate row PCG (A3).** Each of the 13 sealed brd-dyn presets with brd-model's gate keys, through the card path
+  (26 renders). The 4 songs whose sealed gate already equals brd-model's are anchors. They must null against their
+  heard clips at −100 dB and reproduce score.json's J0 within 1e-6 on both halves, else PCG-stopped. Then PCG-inert
+  (every swap at −40 dB or under with |ln J0| at most 0.01): crunch takes brd-model's gate as clean does. PCG-acts:
+  crunch keeps the search's gate as heard.
+- **Seals (A5)** come from origin/main's ledger only, and brdd-1's records from disk. Nothing reads origin/board or a
+  board runner's ledger; a test holds the plan step to that with git refused.
+- **The budget:** about 3,700 renders (216 model-path, about 3,430 search, at most 26 card, 26 gate-row) and 18
+  separations, at most 3 render processes machine-wide, the 15 GB disk guard before every song.
+
+**Checked at zero renders on the stored records:** the plan step reproduces brdd-1's songs, fallbacks and anchors from
+the sealed files; the product's LUFS carrier check reproduces brdd-1's carriers.json on all 17 rebuilt songs (the
+carrier's sha256, the reason and the placement).
+
+**Not covered:** the selector's window, research's class and effects, the level, the user's own guitar. Built crunch
+songs only, never released songs.

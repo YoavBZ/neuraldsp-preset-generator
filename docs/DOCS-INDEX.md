@@ -129,6 +129,11 @@ was declared, what was measured, and the research behind it.
   model path, brd-model's preset on any declared failure; parity on brda-1's 8 fold-2 songs by content hash
   (`PCR_TABLE`). Parity `PCR-within`; in the product since 0.7.132 (`scripts/model_preset.py`, `scripts/route_canary.py`;
   tests `tests/test_model_preset_route.py`).
+  **The crunch route** (declared 2026-12-07, its own section of the same plan; the stage's levelling by class in
+  `learn/product_rebuild.py`, the parity check `learn/product_parity_crunch.py` through `learn/product_parity.py`'s
+  source adapter; tests `tests/test_product_parity_crunch.py`; ledger `phase_product_crunch_route`, later
+  `_parity_plan` and `_parity_outcome`): brd-dyn's chain for crunch songs, parity on brdd-1's 13 deciding songs with
+  its 5 fallbacks as sealed and the gate row (PCG); code only, crunch still on the model path.
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
