@@ -224,8 +224,9 @@ def test_the_model_and_card_steps_guard_before_their_renders(tmp_path, monkeypat
     (PP.work(t, tmp_path) / "answers.json").write_text("{}")
     monkeypatch.setattr(PP, "stem_hash", lambda d: "s" + t)
     monkeypatch.setattr(PP, "_run", lambda cmd, log, env=None: calls.append(cmd[2]))
+    monkeypatch.setattr(PP, "model_check", lambda: calls.append("no-sep"))
     PP.do_model(plan, data=tmp_path, log=lambda m: None)
-    assert calls == ["disk", "slot", "learn.board_realamp_run", "learn.product_path"]
+    assert calls == ["disk", "no-sep", "learn.board_realamp_run", "learn.product_path"]
 
     from learn import board_realamp_run as RAR
 
@@ -366,3 +367,33 @@ def test_r1_an_exact_song_is_never_repeated(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="did not search"):
         PP.do_repeat(plan, t, tmp_path)
     assert calls == []                                                              # refused before any render
+
+
+def test_the_model_stage_parent_takes_no_render_slot_its_child_does(tmp_path, monkeypatch):
+    """The 2026-12-07 deadlock: 3 model shards each took a slot, then each `model-render` child waited for a fourth.
+    The parent takes none (only the separation check); `product_path render`, which the child runs, takes its own."""
+    import ast
+
+    from learn import direct_stems as DS
+    from learn import local_objective as LO
+    from learn import note_replay as NR
+
+    took = []
+    monkeypatch.setattr(PP, "_SLOT", {"held": False})
+    monkeypatch.setattr(NR, "no_separation_beside", lambda: took.append("no-sep"))
+    monkeypatch.setattr(LO, "_wait_cap", lambda cap=LO.CAP: took.append("slot"))
+    monkeypatch.setattr(DS, "acquire_render_slot", lambda cap=None: took.append("slot"))
+    monkeypatch.setattr(DS, "wait_render_slot", lambda cap=None: took.append("slot"))
+    monkeypatch.setattr(PP, "disk_guard", lambda: None)
+    plan = dict(_plan(1), render_path="rp")
+    t = plan["order"][0]
+    PP.work(t, tmp_path).mkdir(parents=True)
+    (PP.work(t, tmp_path) / "answers.json").write_text("{}")
+    monkeypatch.setattr(PP, "stem_hash", lambda d: "s" + t)
+    monkeypatch.setattr(PP, "_run", lambda cmd, log, env=None: took.append(cmd[2]))
+    PP.do_model(plan, data=tmp_path, log=lambda m: None)
+    assert "slot" not in took and took[:2] == ["no-sep", "learn.board_realamp_run"]
+    src = (REPO / "learn" / "product_path.py").read_text()          # the child's renders take their own slot
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)
+              and "LO._wait_cap()" in ast.get_source_segment(src, n) and "fresh_render" in ast.get_source_segment(src, n))
+    assert fn is not None

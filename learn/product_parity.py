@@ -464,8 +464,9 @@ _SLOT = {"held": False}
 def machine_check():
     """Once a process, before its first render (the review's U1-2; brda-1's `ctx.machine_check`): no separation beside,
     a render slot held (`local_objective._wait_cap`, the 3-render rule), then a wait while 3 render servers already run
-    machine-wide (`direct_stems.wait_render_slot`, a process count, so renders by slotless processes count too). A
-    child that renders for this process (`model-render`) takes no slot: the parent holds it."""
+    machine-wide (`direct_stems.wait_render_slot`, a process count, so renders by slotless processes count too). Not
+    for the model stage: its renders run in a child (`model-render` -> `product_path render`) that takes its own slot
+    (`local_objective._wait_cap`), so a parent holding one deadlocked three shards on 2026-12-07 (`model_check`)."""
     if _SLOT["held"]:
         return
     from learn import direct_stems as DS
@@ -476,6 +477,16 @@ def machine_check():
     LO._wait_cap()
     DS.wait_render_slot(LO.CAP)
     _SLOT["held"] = True
+
+
+def model_check():
+    """Before the model stage's child renders: no separation beside, and no render slot taken here. The child
+    (`board_realamp_run model-render` -> `product_path render`) takes its own slot with `local_objective._wait_cap`,
+    so the 3-render rule holds through it. A parent holding a slot as well took 3 slots for 3 shards whose children
+    then waited for a fourth: the deadlock of 2026-12-07."""
+    from learn import note_replay as NR
+
+    NR.no_separation_beside()
 
 
 def disk_guard():
@@ -597,7 +608,7 @@ def do_model(plan, shard=(0, 1), data=None, log=print):
         if not (d / "answers.json").exists():
             _run([SC.TORCH_PY, "-m", "learn.product_path", "answers", d, "--cls", "clean"], log)
         if not (d / "renders.json").exists():
-            machine_check()                         # this process holds the slot; model-render's renders use it
+            model_check()                           # no slot here: the child takes its own (2026-12-07 deadlock)
             _run([sys.executable, "-m", "learn.board_realamp_run", "model-render", d, "--path", plan["render_path"]],
                  log)
         _run([SC.TORCH_PY, "-m", "learn.product_path", "pick", d], log)
