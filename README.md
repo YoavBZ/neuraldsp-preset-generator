@@ -114,17 +114,17 @@ You don't have to use the slash commands — just describing what you want
     the Rhythm channel made dry (`dry/toneking`), measured on the original Tone King; the
     crunch one rests on thin evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
     part needs one of your own presets.
-  - **Given a song file** (a clean Morgan part since 0.7.132, crunch since 0.7.133), the
-    song itself sets the controls, on the machine that holds the trained model's data and
-    its environments; elsewhere research does, as above. The part gets a guitar rebuilt
-    from the song's separated guitar and a search of every dry setting against the song
-    through it, starting from the trained model's preset (about 5 minutes); only the
+  - **Given a song file** (a clean or crunch Morgan part since 0.7.132; crunch takes the
+    rebuild route since 0.7.133), the song itself sets the controls, on the machine that
+    holds the trained model's data and its environments; elsewhere research does, as
+    above. The part gets a guitar rebuilt from the song's separated guitar and a search
+    of every dry setting against the song through it, starting from the trained model's preset (about 5 minutes); only the
     rebuilt guitar's levelling differs by class. On clean, one listener heard that closer
     to the song than the model's own preset on 16 of 19 real-amp clean songs, level on the
     other 3, never the other way (self-mixed real sessions, not released mixes; the
     rebuild net the product runs was heard on 8 of them: 5 closer, 3 level). On crunch,
     narrowly: closer on 8 of 13 built crunch songs, level on 3, the other way on 2 (share
-    0.73 [0.54, 0.92]; 11 of the 13 on one player's DIs, 3 sessions; 5 of 18 fell back
+    0.73 [0.54, 0.92] at 90%; 11 of the 13 on one player's DIs, 3 sessions; 5 of 18 fell back
     to the model's preset). On those songs the product's own run is equal by the score
     to the heard presets (5 of 13 exact, 10 of 13 the same sound by a null check, not
     heard). On both classes the noise gate is the model's (on crunch it scores closer or

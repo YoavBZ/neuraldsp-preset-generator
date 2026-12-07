@@ -135,7 +135,8 @@ def test_the_route_is_decided_before_any_stage_and_fails_closed():
 def test_the_route_line_takes_one_of_three_forms():
     assert M.route_line("rebuild", "clean") == "Route: rebuild and search (clean)"
     assert M.route_line("model", "crunch", "class") == "Route: the model (crunch)"
-    assert M.route_line("model", "crunch", "forced") == "Route: the model (crunch)"
+    assert M.route_line("model", "crunch", "forced") == "Route: the model (fallback: asked for with --route model)"
+    assert M.route_line("model", "clean", "forced") == "Route: the model (fallback: asked for with --route model)"
     assert M.route_line("model", "clean", "stopped") == "Route: the model (fallback: the search stopped)"
     assert M.route_line("model", "clean", "carrier", "the carrier failed its checks") == \
         "Route: the model (fallback: the carrier failed its checks)"
@@ -288,7 +289,7 @@ def test_crunch_forced_to_the_model_runs_no_route_stage(env, monkeypatch, capsys
     patch_stages(monkeypatch, st)
     run(work, song, env / "o.xml", "--route", "model", cls="crunch")
     assert [c[0] for c in st.calls] == ["canary"]
-    assert "Route: the model (crunch)" in capsys.readouterr().out
+    assert "Route: the model (fallback: asked for with --route model)" in capsys.readouterr().out
 
 
 def test_route_model_forces_brd_models_preset(env, monkeypatch, capsys):

@@ -218,12 +218,13 @@ def decide_route(cls: str, asked: str, window: dict, delay: bool) -> tuple:
 
 
 def route_line(route: str, cls: str, reason=None, text=None) -> str:
-    """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (clean)`, `Route: the
-    model (crunch)`, or `Route: the model (fallback: <reason>)`. `text`: the stage's own words for a declared
-    fallback (route.json's `fallback`)."""
+    """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (<class>)` or `Route:
+    the model (fallback: <reason>)` (a forced `--route model` reads "asked for with --route model" on both classes);
+    `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the stage's own words for a
+    declared fallback (route.json's `fallback`)."""
     if route == "rebuild":
         return f"Route: rebuild and search ({cls})"
-    if reason in (None, "class") or (reason == "forced" and cls == "crunch"):
+    if reason in (None, "class"):                 # "class": a class whose table entry is the model (none since 0.7.133)
         return f"Route: the model ({cls})"
     return f"Route: the model (fallback: {text or REASONS.get(reason, reason)})"
 

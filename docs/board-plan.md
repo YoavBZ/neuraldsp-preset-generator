@@ -2199,7 +2199,7 @@ adapter):
   (26 renders). The 4 songs whose sealed gate already equals brd-model's are anchors. They must null against their
   heard clips at −100 dB and reproduce score.json's J0 within 1e-6 on both halves, else PCG-stopped. Then PCG-inert
   (every swap at −40 dB or under with |ln J0| at most 0.01): crunch takes brd-model's gate as clean does. PCG-acts:
-  crunch keeps the search's gate as heard.
+  crunch keeps the search's gate as heard (as planned; superseded by ML's D3 at U3, below: brd-model's gate).
 - **Seals (A5)** come from origin/main's ledger only, and brdd-1's records from disk. Nothing reads origin/board or a
   board runner's ledger; a test holds the plan step to that with git refused.
 - **The budget:** about 3,700 renders (216 model-path, about 3,430 search, at most 26 card, 26 gate-row) and 18
@@ -2230,7 +2230,8 @@ the row's wording). The run spent 3,683 renders: 216 model path, 3,425 search (w
   the method, equal by the score, not the heard presets.
 - **PCG-acts.** The 4 anchors hold at −133 dB with J0 equal to the sealed score. On 3 songs the search set the noise
   gate about 24 dB above brd-model's (around −40 dBFS), and swapping in brd-model's gate changes the sound. Crunch keeps
-  the search's own gate, which is how brd-dyn was heard (the user's D3 default; it does not block U3). By the score
+  the search's own gate, which is how brd-dyn was heard (the user's D3 default; it does not block U3; superseded by
+  ML's D3 at U3, below: brd-model's gate). By the score
   only, not heard: on 2 of those songs brd-model's gate is closer, ln −0.19 on half B.
 - **The beside row.** The product's gap to brd-model on half B is −0.178 [−0.304, −0.051], beside brdd-1's sealed
   −0.179.

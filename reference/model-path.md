@@ -1,9 +1,9 @@
 # The song-file path: a preset from the song itself
 
 Given a song file and a clean or crunch Morgan part, `generate` sets the controls from the song's audio **by default**
-(clean since 0.7.132, crunch since 0.7.133), on the machine that holds the model's data. Research still gives the
-part's class, its span and its effects. Elsewhere, and for a heavier part or Tone King, research sets the controls
-(`generate`'s steps 2 to 5).
+(since 0.7.132; crunch takes the rebuild route since 0.7.133), on the machine that holds the model's data. Research
+still gives the part's class, its span and its effects. Elsewhere, and for a heavier part or Tone King, research sets
+the controls (`generate`'s steps 2 to 5).
 
 The script picks the route by the part's class: the board's current best preset for each (`ROUTES` in
 `scripts/model_preset.py`, the same table as `learn/product_rebuild.py`):
@@ -89,10 +89,11 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **The route** (`--route`): `auto` by default (the rebuild route on both classes). `model` forces the model's
      preset on either class (say so). `rebuild` asks for the rebuild route. The rebuild route runs only on the default
      `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's. A crunch work
-     folder from 0.7.132 holds no route record, so 0.7.133 runs the crunch route there; a folder made for the other
-     class's levelling is refused (use a new `--work`).
+     folder from 0.7.132 holds no route record, so 0.7.133 runs the crunch route there. A route record made with the
+     other class's levelling is not used: the script warns and writes the model's preset, with the line
+     `Route: the model (fallback: the search's record is not readable)`; use a new `--work` to run the route.
    - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)` or
-     `(crunch)`, `Route: the model (crunch)` (forced on crunch), or `Route: the model (fallback: <reason>)` (the rebuild
+     `(crunch)`, or `Route: the model (fallback: <reason>)` (asked for with `--route model`, the rebuild
      stage or the search stopped, the carrier failed its checks, the version not heard, and so on). Always tell the
      user this line. On built crunch songs 5 of 18 fell back to the model's preset (28%), and 7 of the 13 that passed
      sat at the carrier's placement limit, so expect at least as many fallbacks on real songs.
