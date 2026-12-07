@@ -24888,6 +24888,13 @@
     "half": "A",
     "note": "each song's sealed hashes (stem, start, rebuilt DI, carrier, answer) and sealed J0 half B are read from brda-1's sealed records (plan ab82fe0c, brd-rebuild's entry.json 66e488a1, both checked against this ledger) and brd-rebuild's score.json, whose sha256 the plan records",
     "renders": 0
+   },
+   "phase_product_clean_route_slot_fix": {
+    "declared": "2026-12-07, during U2 (parity), before any parity render",
+    "what": "the parity runner's model stage took a render slot in its parent (machine_check) and then ran `board_realamp_run model-render`, whose `product_path render` takes its own slot (local_objective._wait_cap). With 3 shards the parents held all 3 slots and each child waited for a fourth: a deadlock, no render run. phase_product_clean_route's 'machine' line (every render step holds a slot) does not hold for the model step",
+    "fix": "the model step's parent takes no slot (model_check: the separation check only, the disk guard unchanged); the child's own slot keeps the 3-render rule. learn/board_realamp_run.py and learn/product_path.py unchanged; a test fails on the old code",
+    "run": "the 3 model shards and their 3 children were stopped (their own PIDs only); the slot locks checked free. Each shard's first song had its answers.json (torch, zero renders) and no renders.json or render_path.json, so `model` reruns from where it stopped",
+    "renders": 0
    }
   }
  ],

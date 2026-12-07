@@ -1933,9 +1933,12 @@ command.
   4. the searches, only on songs whose every input is equal (two first);
   5. cards (2 renders) for songs whose preset differs.
 - Every render goes through brda-1's render-path gate on `phase_product_render_path`'s path.
-- Every render step (`model`, `search`, `cards`, `repeat`) holds a render slot before its first render (no separation
+- Every render step (`search`, `cards`, `repeat`) holds a render slot before its first render (no separation
   beside, `local_objective._wait_cap`, then a wait while 3 render servers already run machine-wide), and checks the
-  15 GB disk guard before each song (the code review's U1-2). `model-render`'s child renders on its parent's slot.
+  15 GB disk guard before each song (the code review's U1-2). The `model` step checks the disk guard and the
+  separation but takes no slot: its renders run in a child (`model-render` -> `product_path render`) that takes its
+  own. Its parent holding one as well deadlocked the three model shards on 2026-12-07 (each parent held a slot, each
+  child waited for a fourth; no render ran), so it was stopped and fixed (`phase_product_clean_route_slot_fix`).
 - The outcome reads the work files, not `inputs.json` alone (U1-3): it recomputes the four input hashes, refuses when
   `inputs.json` or a searched song's `route.json` disagrees with them, and refuses a card that is not of its song's
   final preset or not on the plan's render path.
