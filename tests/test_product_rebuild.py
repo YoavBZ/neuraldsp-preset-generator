@@ -374,3 +374,246 @@ def test_the_stage_makes_brda1s_calls_on_the_same_stub(tmp_path, monkeypatch):
         assert mine[k] == board[k], k
     assert route["answer_sha256"] == PR.preset_sha(PR.board_doc(board["answer"]["select"], board["answer"]["settings"]))
     assert np.array_equal(np.load(d / "carrier.npy"), x32)
+
+
+# --- the crunch route's stage (crunch-route plan U1; ledger phase_product_crunch_route) ---------------------------------
+
+def test_the_levelling_and_entry_tables_and_routes_unchanged_until_u3():
+    from learn import board_dyn as D
+
+    assert PR.ROUTES == {"clean": "rebuild", "crunch": "model"}                 # A1: U3 flips crunch, not U1
+    assert set(PR.LEVELLING) == set(PR.ROUTES) == set(PR.ENTRIES)
+    assert PR.LEVELLING == {"clean": "rule", "crunch": "lufs"} and set(PR.LEVELLING.values()) <= set(D.LEVELLINGS)
+    assert PR.ENTRIES == {"clean": "brd-rebuild", "crunch": "brd-dyn"} and PR.MODEL_ENTRY == "brd-model"
+
+
+def test_the_near_silent_warning_only_under_minus_50_db():
+    from learn import board_rebuild2 as R2
+
+    assert R2.NO_REBUILD_STEM_DB == -50.0
+    assert PR.near_silent_warning(-50.1) and "almost no guitar" in PR.near_silent_warning(-66.8)
+    assert PR.near_silent_warning(-float("inf"))
+    assert PR.near_silent_warning(-50.0) is None and PR.near_silent_warning(-12.0) is None
+    assert PR.near_silent_warning(float("nan")) is None and PR.near_silent_warning(None) is None
+
+
+def test_a_carrier_of_another_levelling_is_refused():
+    assert PR.levelling_refusal({"levelling": "lufs"}, "lufs") is None
+    assert PR.levelling_refusal({}, "rule") is None                              # 0.7.132's clean carrier.json
+    assert "another route" in PR.levelling_refusal({}, "lufs")
+    assert "another route" in PR.levelling_refusal({"levelling": "lufs"}, "rule")
+
+
+def _crunch_run(d, tmp_path, monkeypatch, carrier=_carrier_ok, **kw):
+    """The crunch stage through --route rebuild, its default (lufs) carrier check stubbed by `carrier`."""
+    monkeypatch.setattr(PR, "lufs_carrier_checks", carrier)
+    return _run(d, tmp_path, carrier=None, route="rebuild", **kw)
+
+
+def test_crunch_takes_brd_dyns_levelling_and_no_average_pin(tmp_path, monkeypatch):
+    from learn import board_build as BB
+
+    d = _dir(tmp_path, cls="crunch")
+    _Stubs(monkeypatch)
+    seen = []
+
+    def lufs(x, g):
+        seen.append(len(x))
+        return _carrier_ok(x, g)
+
+    def rule(x, g):
+        raise AssertionError("crunch used the clean carrier rule")
+    monkeypatch.setattr(BB, "carrier_checks", rule)
+    r = _crunch_run(d, tmp_path, monkeypatch, carrier=lufs, avg_ok=False)      # a wrong average: never read
+    assert r["route"] == "rebuild" and r["line"] == "Route: rebuild and search (crunch)" and seen
+    assert r["entry"] == "brd-dyn" and r["levelling"] == "lufs" and r["warning"] is None
+    assert json.loads((d / "carrier.json").read_text())["levelling"] == "lufs"
+    assert isinstance(r["stem_rms_db"], float) and r["stem_rms_db"] > -50
+    assert PR.do_search(d) == r                                              # written once; a rerun reads it
+    with pytest.raises(SystemExit, match="another route"):
+        PR.do_carrier(d, levelling="rule")
+
+
+def test_crunch_stays_on_the_model_route_by_default(tmp_path, monkeypatch):
+    _Stubs(monkeypatch)
+    r = PR.do_search(_dir(tmp_path, cls="crunch"))
+    assert r["route"] == "model" and r["reason"] == "class" and r["entry"] == "brd-model" and r["levelling"] is None
+
+
+@pytest.mark.parametrize("code", ["assets", "rebuild", "carrier", "reference", "start_forms", "start_score",
+                                  "start_miss", "time_effects"])
+def test_every_crunch_fallback_gives_brd_models_preset(code, tmp_path, monkeypatch):
+    """Each declared failure of the crunch route: brd-model's preset with its reason; nothing raises."""
+    np = pytest.importorskip("numpy")
+    from learn import board_ceil as BCE
+
+    d = _dir(tmp_path, cls="crunch")
+    carrier = _carrier_ok
+    stubs = {}
+    if code == "carrier":
+        def carrier(x, g):
+            return None, {"why": "placed -3.0 ms off", "finite": True, "placement_ms": -3.0}
+    if code == "start_forms":
+        stubs["forms"] = False
+    if code == "start_score":
+        stubs["start_value"] = math.inf
+    if code == "start_miss":
+        miss = {"refused": {"start": {"value": 0.9}}, "renders": 3}
+        stubs["stage_records"] = [dict(miss), dict(miss)]
+    if code == "time_effects":
+        stubs["stage_records"] = [{"answer": {"select": 0, "settings": dict(MODEL_SETTINGS, **{
+            "reverb/reverbActive": "true"})}, "renders": 250}]
+    _Stubs(monkeypatch, **stubs)
+    if code == "reference":
+        monkeypatch.setattr(BCE, "blank_refusal", lambda ref: "half A is silent")
+    if code == "assets":
+        monkeypatch.setenv("OMP_NUM_THREADS", "2")
+        PR.do_rebuild(d, data=tmp_path / "no-data")
+        monkeypatch.setattr(PR, "lufs_carrier_checks", carrier)
+        r = PR.do_search(d, route="rebuild")
+    else:
+        recipe = (lambda f, s: np.full(len(s), np.nan)) if code == "rebuild" else None
+        r = _crunch_run(d, tmp_path, monkeypatch, carrier=carrier, recipe=recipe)
+    _is_model_fallback(r, code)
+    assert r["entry"] == "brd-model" and r["levelling"] == "lufs" and r["cls"] == "crunch"
+    if code == "carrier":
+        assert r["placement_ms"] == -3.0
+
+
+def test_a_near_silent_stem_warns_and_the_preset_is_unchanged(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    d = _dir(tmp_path, cls="crunch")
+    w = dict(np.load(d / "window.npz"))
+    quiet = (w["stem"] * 1e-3).astype(np.float32)                                # about -80 dB rms
+    np.savez(d / "window.npz", mix=w["mix"], stem=quiet, sep_mix=w["sep_mix"])
+    _Stubs(monkeypatch)
+    r = _crunch_run(d, tmp_path, monkeypatch, carrier=lambda x, g: (None, {"why": "silent", "finite": True}))
+    assert r["stem_rms_db"] < -50 and "almost no guitar" in r["warning"]
+    _is_model_fallback(r, "carrier")
+    loud = PR.do_search(_dir(tmp_path, cls="crunch", name="bbbbbbbbbbbb"))
+    assert loud["warning"] is None and loud["stem_rms_db"] > -50
+
+
+def test_the_crunch_carrier_record_equals_brdd1s_on_the_same_arrays(tmp_path):
+    """The product's default crunch carrier check (no stub) against brdd-1's `PageDyn.carrier_checks` on the same
+    `silence_plus` arrays: the same carrier and the same check."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn import board_dyn_page_run as BDR
+    from learn import board_rebuild_run as R
+    from learn import scratch_search as SS
+
+    d = _dir(tmp_path, cls="crunch")
+    PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 0.5)
+    cj = PR.do_carrier(d, levelling="lufs")
+    car, chk = BDR.PAGE.carrier_checks(R.silence_plus(np.load(d / "rebuilt.npy")), R.silence_plus(PR.stem_of(d)))
+    assert cj["levelling"] == "lufs"
+    assert cj["check"] == {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")}
+    assert cj["carrier_sha256"] == (None if car is None else SS.npy_sha(np.asarray(car, np.float32)))
+
+
+def test_the_clean_route_json_equals_0_7_132s_on_the_same_stub(tmp_path, monkeypatch):
+    """The clean route unchanged: 0.7.132's product_rebuild (main at fcbdcd45) and this one, on copies of the same stub
+    folder, write the same route.json and carrier.json but for the added fields."""
+    import importlib.util
+    import shutil
+
+    np = pytest.importorskip("numpy")
+    r = subprocess.run(["git", "-C", str(REPO), "show", "fcbdcd45:learn/product_rebuild.py"], capture_output=True,
+                       text=True)
+    if r.returncode:
+        pytest.skip("0.7.132's product_rebuild is not in this clone")
+    src = tmp_path / "product_rebuild_0_7_132.py"
+    src.write_text(r.stdout)
+    spec = importlib.util.spec_from_file_location("product_rebuild_0_7_132", src)
+    old = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(old)
+    d = _dir(tmp_path)
+    PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 2.0)
+    d_old = tmp_path / "old" / d.name
+    shutil.copytree(d, d_old)
+    p, sha = _avg(tmp_path)
+    outs = []
+    for mod, folder in ((PR, d), (old, d_old)):
+        _Stubs(monkeypatch)
+        real = mod.file_sha
+        monkeypatch.setattr(mod, "file_sha", lambda q, real=real: sha(q) if pathlib.Path(q) == p else real(q))
+        outs.append(mod.do_search(folder, make="MAKE", lists="LISTS", log=lambda m: None, carrier_checks=_carrier_ok,
+                                  average_path=p))
+    new, was = outs
+    added = {"entry", "levelling", "stem_rms_db", "warning"}
+    assert new["route"] == "rebuild" and new["entry"] == "brd-rebuild" and new["levelling"] == "rule"
+    assert set(new) == set(was) | added
+    assert {k: v for k, v in new.items() if k not in added | {"time"}} == {k: v for k, v in was.items() if k != "time"}
+    cn, co = (json.loads((f / "carrier.json").read_text()) for f in (d, d_old))
+    assert cn.pop("levelling") == "rule" and cn == co
+
+
+def test_the_crunch_stage_makes_brdd1s_calls_on_the_same_stub(tmp_path, monkeypatch):
+    """The crunch stage (--route rebuild) and brdd-1's `board_rebuild2_run.search_song` under `PageDyn` on the same
+    inputs: the same start choice, judge, start reference and staging arguments, and the same record."""
+    np = pytest.importorskip("numpy")
+    from learn import board_dyn_page_run as BDR
+    from learn import board_rebuild2_run as P2
+    from learn import board_rebuild_run as R
+
+    t = "aaaaaaaaaaaa"
+    d = _dir(tmp_path, cls="crunch", name=t)
+    s = _Stubs(monkeypatch)
+    route = _crunch_run(d, tmp_path, monkeypatch)
+    mine = json.loads((d / "search.json").read_text())
+    part, x32, ref, doc, stem, _ = PR.search_inputs(d)
+    monkeypatch.setattr(P2, "song_inputs", lambda ctx, tt, plan: (part, x32, ref, doc, stem))
+    monkeypatch.setattr(P2, "start_reference", lambda ctx, tt, plan, p, x, judge, start, st: R.start_reference(
+        ctx, tt, plan, p, x, judge, start, st))
+
+    class Ctx:
+        log = staticmethod(lambda m: None)
+        pg = BDR.PAGE
+
+        def renderer(self):
+            return "MAKE"
+
+        def lists(self):
+            return "LISTS"
+    plan = {"sha256": "p", "songs": {t: {"cls": "crunch", "fold": 2, "flag": False}}}
+    board = P2.search_song(Ctx(), t, plan, tmp_path / "board-search.json")
+    a, b = s.calls["stage"]
+    assert a == b and BDR.PAGE.search_kw(Ctx()) == {}
+    assert s.calls["judge"][0] == s.calls["judge"][1] and s.calls["choose"][0] == s.calls["choose"][1]
+    assert s.calls["start"][0] == s.calls["start"][1]
+    for k in ("answer", "renders", "final_fresh", "fallback", "start_renders", "lag_estimate", "carrier_sha256"):
+        assert mine[k] == board[k], k
+    assert route["entry"] == "brd-dyn"
+    assert route["answer_sha256"] == PR.preset_sha(PR.board_doc(board["answer"]["select"], board["answer"]["settings"]))
+    assert np.array_equal(np.load(d / "carrier.npy"), x32)
+
+
+def test_the_crunch_route_calls_no_git_and_reads_no_ledger(tmp_path, monkeypatch):
+    """A2 for crunch: the stage through --route rebuild with board.git and every git subprocess refused."""
+    from learn import board as B
+
+    d = _dir(tmp_path, cls="crunch")
+    _Stubs(monkeypatch)
+
+    def no(*a, **k):
+        raise AssertionError(f"git called: {a}")
+    real_run = subprocess.run
+
+    def run(cmd, *a, **k):
+        if cmd and str(cmd[0]) == "git":
+            raise AssertionError(f"git called: {cmd}")
+        return real_run(cmd, *a, **k)
+    monkeypatch.setattr(B, "git", no)
+    monkeypatch.setattr(B, "branch_entry", no)
+    monkeypatch.setattr(subprocess, "run", run)
+    ledger = REPO / B.LEDGER_PATH
+    real_read = pathlib.Path.read_text
+
+    def read_text(self, *a, **k):
+        if self.resolve() == ledger.resolve():
+            raise AssertionError("the ledger was read")
+        return real_read(self, *a, **k)
+    monkeypatch.setattr(pathlib.Path, "read_text", read_text)
+    r = _crunch_run(d, tmp_path, monkeypatch)
+    assert r["route"] == "rebuild" and r["entry"] == "brd-dyn"

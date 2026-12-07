@@ -11,10 +11,14 @@ The chain (the plan's table, review amendment A4):
   fold 2's recipe `to_lufs(eq_to(x, avg - avg))` (`board_rebuild_run.torch_recipe`; the average checked against
   `board_rebuild.AVERAGE_SHA`), finite and the stem's length.
 - **carrier** (DIR/carrier.npy, DIR/carrier.json; the first step of `search`, zero renders): `silence_plus` on the DI
-  and the stem, then `board_build.carrier_checks`, whose `song_bank.measure` applies the average-guitar balance re-EQ
-  (bins clipped to +-15 dB) and -22.9 LUFS, then the activity and placement checks. `song_bank.measure` reads the
-  average through `confirm_run.AVERAGE`; its sha256 is checked against `AVERAGE_SHA` first. brd-dyn's LUFS-only
-  levelling is crunch only and is not in this route.
+  and the stem, then the carrier check with its levelling by class (`LEVELLING`, names of `board_dyn.LEVELLINGS`;
+  crunch-route plan, 2026-12-07, ledger `phase_product_crunch_route`):
+  - clean, "rule": `board_build.carrier_checks`, whose `song_bank.measure` applies the average-guitar balance re-EQ
+    (bins clipped to +-15 dB) and -22.9 LUFS, then the activity and placement checks. `song_bank.measure` reads the
+    average through `confirm_run.AVERAGE`; its sha256 is checked against `AVERAGE_SHA` first. As shipped in 0.7.132.
+  - crunch, "lufs": brd-dyn's carrier, `board_dyn.carrier_check(..., "lufs")` (brdd-1's `PageDyn.carrier_checks`): the
+    LUFS step only, no re-EQ, so no average is read and none is pinned here (the rebuild's own pin stays); every other
+    check unchanged. A folder whose carrier.json holds another levelling is refused (a missing one reads "rule").
 - **search** (DIR/search.json, DIR/route.json): `board_search_run.stage` with brda-1's arguments: the J0 judge on the
   carrier against the stem blanked outside half A (`board_ceil.blank_truth`), lag 0, `scratch_search.START_TOL`,
   budget=`scratch_search.BUDGET` (step 1, 200), step 2's rooms (16) and mics and EQ (48) by their defaults; no `space`,
@@ -23,7 +27,11 @@ The chain (the plan's table, review amendment A4):
 
 The route (`ROUTES`, `route_decision`): clean -> rebuild, crunch -> model, decided before any stage (A5): only
 `--version stem` (the version heard) and no delay reader take the rebuild route. Every declared failure of the
-rebuild route gives brd-model's preset with a named reason (`FALLBACKS`); none raises. route.json says which.
+rebuild route gives brd-model's preset with a named reason (`FALLBACKS`); none raises. route.json says which, the
+entry it made (`ENTRIES`: brd-rebuild for clean, brd-dyn for crunch, brd-model on the model route), the levelling and
+the stem's rms (`stem_rms_db`; under `board_rebuild2.NO_REBUILD_STEM_DB` a warning says the separator found almost no
+guitar; the preset is unchanged). Crunch stays on the model route by default until the crunch parity is sealed and
+audited (the crunch-route plan's review, A1); `--route rebuild` reaches brd-dyn's chain for the parity check.
 
 The searched answer is the board's preset; `route.json`'s `settings` are that answer with the inert time effects
 (reverb, delay, tremolo, doubler: all off) set to brd-model's values (`reset_inert_effects`, review amendment A8), so a
@@ -50,6 +58,11 @@ SCHEMA_REBUILD = "product-rebuild-1"
 SCHEMA_CARRIER = "product-carrier-1"
 ROUTES = {"clean": "rebuild", "crunch": "model"}      # the board's current best per class (2026-12-06; D1)
 ROUTE_CHOICES = ("auto", "model", "rebuild")
+LEVELLING = {"clean": "rule", "crunch": "lufs"}       # the carrier's levelling per class (board_dyn.LEVELLINGS names)
+ENTRIES = {"clean": "brd-rebuild", "crunch": "brd-dyn"}   # the board entry each class's rebuild route reproduces
+MODEL_ENTRY = "brd-model"
+NEAR_SILENT_WARNING = ("the separator found almost no guitar in this part (stem rms {db:.1f} dB, under {floor:.0f} dB): "
+                       "the model's preset was also read from an almost empty stem; try another part")
 HEARD_VERSION = "stem"                                # the only separation version brd-rebuild was heard on (A5)
 FOLD = 2                                              # the product's C′ fold (brda-1's fold-2 songs)
 OMP_THREADS = "2"
@@ -222,6 +235,13 @@ def stem_of(d):
     return np.asarray(np.load(_p(d, "window"))["stem"], np.float64)
 
 
+def stem_rms_db(d):
+    """The window's stem rms in dBFS (`board_rebuild2_run.stem_rms_db`, brdd-1's no-rebuild measure)."""
+    from learn import board_rebuild2_run as P2
+
+    return P2.stem_rms_db(stem_of(d))
+
+
 def model_doc(pre):
     """brd-model's board preset with its amp (`board_rebuild2_run.model_doc`, brda-1's start)."""
     from learn import board_rebuild2_run as P2
@@ -286,36 +306,75 @@ def average_refusal(path=None):
     return None
 
 
-def do_carrier(d, carrier_checks=None, average_path=None):
-    """DIR/carrier.npy and DIR/carrier.json, once (zero renders): `board_build.carrier_checks(silence_plus(DI),
-    silence_plus(stem))` after the average's pin (A4). -> carrier.json's body (`fallback` a reason code or None)."""
+def levelling_refusal(cj, levelling):
+    """(Pure.) Why an existing carrier.json was made with another levelling than the one asked for, or None (a
+    carrier.json without the field was made by 0.7.132's clean route: "rule")."""
+    have = (cj or {}).get("levelling", "rule")
+    if have != levelling:
+        return f"carrier.json was levelled {have!r}, this route levels {levelling!r}: another route's folder"
+    return None
+
+
+def lufs_carrier_checks(x, gin):
+    """brd-dyn's carrier check (brdd-1's `PageDyn.carrier_checks`): `board_dyn.carrier_check(x, gin, "lufs")`."""
+    from learn import board_dyn as D
+
+    return D.carrier_check(x, gin, "lufs")
+
+
+def near_silent_warning(stem_rms_db, floor=None):
+    """(Pure.) The near-silent stem's warning, or None: only under `board_rebuild2.NO_REBUILD_STEM_DB` (-50 dB)."""
+    if floor is None:
+        from learn import board_rebuild2 as R2
+
+        floor = R2.NO_REBUILD_STEM_DB
+    if isinstance(stem_rms_db, (int, float)) and not math.isnan(stem_rms_db) and stem_rms_db < floor:
+        return NEAR_SILENT_WARNING.format(db=stem_rms_db, floor=floor)
+    return None
+
+
+def do_carrier(d, carrier_checks=None, average_path=None, levelling="rule"):
+    """DIR/carrier.npy and DIR/carrier.json, once (zero renders): `silence_plus` on the DI and the stem, then the carrier
+    check of `levelling` (`LEVELLING`): "rule" `board_build.carrier_checks` after the average's pin (A4), "lufs"
+    `board_dyn.carrier_check(..., "lufs")` with no average read. An existing carrier.json of another levelling is
+    refused. -> carrier.json's body (`fallback` a reason code or None)."""
     import numpy as np
 
     from learn import board_rebuild_run as R
     from learn import scratch_search as SS
 
+    if levelling not in ("rule", "lufs"):
+        raise SystemExit(f"no levelling {levelling!r}")
     d = pathlib.Path(d)
     out = _p(d, "carrier_json")
     if out.exists():
-        return _read(out)
+        old = _read(out)
+        why = levelling_refusal(old, levelling)
+        if why:
+            raise SystemExit(f"{out}: {why}")
+        return old
     rb = _read(_p(d, "rebuild"))
     if rb is None:
         raise SystemExit(f"{_p(d, 'rebuild')}: no rebuild (`rebuild` first)")
-    base = {"schema": SCHEMA_CARRIER, "rebuild_sha256": file_sha(_p(d, "rebuild"))}
+    base = {"schema": SCHEMA_CARRIER, "rebuild_sha256": file_sha(_p(d, "rebuild")), "levelling": levelling}
     if rb.get("fallback"):
         return _save_once(out, {**base, "fallback": rb["fallback"], "carrier_sha256": None})
     if file_sha(_p(d, "rebuilt")) != rb["di_sha256"]:
         raise SystemExit(f"{_p(d, 'rebuilt')} is not the DI rebuild.json names")
-    why = average_refusal(average_path)
-    if why:
-        return _save_once(out, {**base, "fallback": "average", "why": why, "carrier_sha256": None})
+    if levelling == "rule":
+        why = average_refusal(average_path)
+        if why:
+            return _save_once(out, {**base, "fallback": "average", "why": why, "carrier_sha256": None})
     stem = stem_of(d)
     if SS.npy_sha(stem) != rb["stem_sha256"]:
         raise SystemExit("the window's stem is not the one rebuilt")
     if carrier_checks is None:
-        from learn import board_build as BB
+        if levelling == "lufs":
+            carrier_checks = lufs_carrier_checks
+        else:
+            from learn import board_build as BB
 
-        carrier_checks = BB.carrier_checks
+            carrier_checks = BB.carrier_checks
     car, chk = carrier_checks(R.silence_plus(np.load(_p(d, "rebuilt"))), R.silence_plus(stem))
     check = {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")}
     if car is None:
@@ -433,29 +492,35 @@ def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=N
     pre = model_preset(d)
     cls = pre.get("cls")
     chosen, code = route_decision(cls, window_version(d), delay_reader, route)
+    rms = stem_rms_db(d)
+    seen = {"stem_rms_db": rms, "warning": near_silent_warning(rms)}
     if chosen == "model":
-        return _save_once(_p(d, "route"), route_doc("model", cls, pre, code, extra={"render_path": None}))
+        return _save_once(_p(d, "route"), route_doc("model", cls, pre, code, extra={
+            "render_path": None, "entry": MODEL_ENTRY, "levelling": None, **seen}))
+    levelling = LEVELLING[cls]
+    model_route = {"entry": MODEL_ENTRY, "levelling": levelling, **seen}       # a fallback: brd-model's preset
     rb = _read(_p(d, "rebuild"))
     if rb is None:
         raise SystemExit(f"{_p(d, 'rebuild')}: no rebuild (`rebuild` first)")
-    cj = do_carrier(d, carrier_checks=carrier_checks, average_path=average_path)
+    cj = do_carrier(d, carrier_checks=carrier_checks, average_path=average_path, levelling=levelling)
     hashes = {"stem": rb.get("stem_sha256"), "di": rb.get("di_sha256"), "carrier": cj.get("carrier_sha256"),
               "net": rb.get("net_sha256"), "average": rb.get("average_sha256")}
     if cj.get("fallback"):
-        return _save_once(_p(d, "route"), route_doc("model", cls, pre, cj["fallback"],
-                                                    extra={"hashes": hashes, "render_path": None}))
+        return _save_once(_p(d, "route"), route_doc("model", cls, pre, cj["fallback"], extra={
+            "hashes": hashes, "render_path": None, "placement_ms": (cj.get("check") or {}).get("placement_ms"),
+            **model_route}))
     part, x32, ref, doc, stem, why = search_inputs(d)
     hashes["start"] = preset_sha(doc)
     if why:
         return _save_once(_p(d, "route"), route_doc("model", cls, pre, why, extra={"hashes": hashes,
-                                                                                 "render_path": None}))
+                                                                                 "render_path": None, **model_route}))
     from learn import board_search_run as BSR
 
     form, start, bad = BSR.choose_start(doc["settings"], part["amp"])
     if form is None:
         return _save_once(_p(d, "route"), route_doc("model", cls, pre, "start_forms",
                                                     extra={"hashes": hashes, "start_form_changes": bad,
-                                                           "render_path": None}))
+                                                           "render_path": None, **model_route}))
     make = make or default_renderer()
     lists = lists if lists is not None else default_lists()
     rec = run_stage(d, part, x32, ref, start, stem, make, lists, log, _p(d, "search"))
@@ -467,14 +532,14 @@ def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=N
         code = refusal_code(rec)
     rp = render_path_id()
     if code:
-        return _save_once(_p(d, "route"), route_doc("model", cls, pre, code,
-                                                    extra={"hashes": hashes, "renders": renders, "render_path": rp}))
+        return _save_once(_p(d, "route"), route_doc("model", cls, pre, code, extra={
+            "hashes": hashes, "renders": renders, "render_path": rp, **model_route}))
     from learn import board as B
 
     ans = board_doc(rec["answer"]["select"], rec["answer"]["settings"])
     if B.time_effects_on(ans["settings"]):
-        return _save_once(_p(d, "route"), route_doc("model", cls, pre, "time_effects",
-                                                    extra={"hashes": hashes, "renders": renders, "render_path": rp}))
+        return _save_once(_p(d, "route"), route_doc("model", cls, pre, "time_effects", extra={
+            "hashes": hashes, "renders": renders, "render_path": rp, **model_route}))
     settings, changed = reset_inert_effects(ans["settings"], doc["settings"])
     hashes["answer"] = preset_sha(ans)
     answer = {"select": ans["select"], "settings": settings, "renders": renders,
@@ -482,7 +547,8 @@ def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=N
     return _save_once(_p(d, "route"), route_doc("rebuild", cls, pre, answer=answer, extra={
         "answer_sha256": hashes["answer"], "start_sha256": hashes["start"], "start_form": form,
         "inert_reset": changed, "final_value": (rec.get("final_fresh") or {}).get("value"),
-        "search_fallback": rec.get("fallback"), "render_path": rp}))
+        "search_fallback": rec.get("fallback"), "render_path": rp, "entry": ENTRIES[cls], "levelling": levelling,
+        **seen}))
 
 
 # --- the command line ---------------------------------------------------------------------------------------------------
@@ -500,6 +566,8 @@ def cmd_rebuild(a):
 def cmd_search(a):
     r = do_search(a.dir, route=a.route, delay_reader=a.delay_reader, data=a.data_dir,
                   log=lambda m: print(m, flush=True))
+    if r.get("warning"):
+        print(f"warning: {r['warning']}", file=sys.stderr, flush=True)
     print(r["line"])
 
 
