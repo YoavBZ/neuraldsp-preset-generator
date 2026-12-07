@@ -24895,6 +24895,50 @@
     "fix": "the model step's parent takes no slot (model_check: the separation check only, the disk guard unchanged); the child's own slot keeps the 3-render rule. learn/board_realamp_run.py and learn/product_path.py unchanged; a test fails on the old code",
     "run": "the 3 model shards and their 3 children were stopped (their own PIDs only); the slot locks checked free. Each shard's first song had its answers.json (torch, zero renders) and no renders.json or render_path.json, so `model` reruns from where it stopped",
     "renders": 0
+   },
+   "phase_product_clean_route_parity_outcome": {
+    "sealed": "2026-12-07, U2's outcome (learn/product_parity.py outcome at 885dfd46), before any read of it beyond the runner's own line",
+    "code": "PCR-within",
+    "sha256": "32142ccf9bd29e6ad8552afaacfd0bbccad1e215b5bf7ae807387ee6bf74fa1b",
+    "plan_sha256": "626c81d3e8af850092158d64b1699af5bb48c59ebc61081cf484513ee6e9deb6",
+    "exact": "0 of 8",
+    "inputs_equal": true,
+    "fallbacks": [],
+    "read_ln_B": {
+     "n": 8,
+     "mean": -0.000161,
+     "lo90": -0.001187,
+     "hi90": 0.000865,
+     "max_abs": 0.003455,
+     "within": true
+    },
+    "ln_B_by_song": {
+     "14561c71fa72": 1.824e-09,
+     "27af973299e3": -0.003455,
+     "535de94945fc": 2.333e-09,
+     "635f78ef5f20": -4.442e-09,
+     "8e2aa53f8d9f": -2.343e-08,
+     "95311fb9adb6": -9.236e-09,
+     "be845a7cf64b": -3.697e-09,
+     "ef92319b966b": 0.002164
+    },
+    "render_path": "Morgan Amps Suite X.component|1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "renders": {
+     "model": 96,
+     "search": 2120,
+     "cards": 16,
+     "start_twice": 4,
+     "total": 2236
+    },
+    "start_renders": "every song's start render differs from brda-1's on byte-equal inputs (about 1e-9 relative on the start's score, +6.7e-7 dB peak); beside, not deciding: the first song's start rendered twice more on today's code equals parity's own start bit for bit (render 55105d5c2b11) and differs from brda-1's (7596f99bb5a0): today's renderer repeats itself; it is not brda-1's renderer to the last bit, which the render path id does not capture",
+    "decision": "the orchestrator's delegated technical call (2026-12-07), after the start mismatch stopped the run before the shards: run the shards, cards and outcome as declared, because the inputs are byte-equal and the start differs at float level, and the plan declared PCR-within for exactly this case; no warm-up-off or fold_edits-bypass renders",
+    "files": {
+     "cards_json": "0da322dda66947d85b4578df4a99d2f4712242c74c2c16906e302e7400415665",
+     "inputs_json": "95252933a80d89189ea4c77b38b3d67a6ec995c0d0d0234e93e8cb2a2b34359e",
+     "starts_json": "a67ca3a8b658369da61c95056ec71b2ee1313cabd824118b4e693caee323860d",
+     "start_twice_json": "85b1fa381d18f26d64c3aebbccef0891f576bc53cd1a666f8fad4c70dc70e3f1"
+    },
+    "then": "ship; say 'equal by the score, N of 8 exact'"
    }
   }
  ],
