@@ -38,7 +38,7 @@ lives in the linked documents. Last updated 2026-12-06.
     to the user for an A/B in the plugin (not a board read).
 - **Where it stands (2026-12-06):** day one heard brd-ceil above brd-now. Current best per class: clean
   **brd-rebuild** (brdr-3; brda-1 on 19 real-amp clean songs BRDA-above 16 / 3 / 0, audited); crunch **brd-model**
-  (brd-dyn a candidate by the score, page brdd-1 running). Next: the clean route into `generate`, after a parity check.
+  (brd-dyn a candidate by the score, page brdd-1 running). The clean route is in `generate` (0.7.132, below).
 - **Parked** (each needs a board-driven reason to reopen):
   - Route 3, the LOUDAR prior fine-tune: **PT-flat** (no kept checkpoint read better than the released prior; the
     fresh parts stay unspent; ledger `phase_scratch_tune_outcome`).
@@ -56,8 +56,12 @@ lives in the linked documents. Last updated 2026-12-06.
   ledger `phase_product_clean_route`): a clean song gets brd-rebuild's preset in the product, a crunch song
   brd-model's; any declared failure falls back to brd-model's preset with its reason. The stage is
   `learn/product_rebuild.py` (the board's code imported, not copied); the parity check `learn/product_parity.py`
-  must reproduce brda-1's 8 sealed fold-2 presets (`PCR_TABLE`) before the product session wires it in. Code only,
-  zero renders.
+  must reproduce brda-1's 8 sealed fold-2 presets (`PCR_TABLE`) before the product session wires it in. Parity read
+  `PCR-within` (audited: 0 of 8 exact, every song within 0.0035 in ln J0; 2 are different presets equal by the score).
+  **Shipped in 0.7.132** ([U3](board-plan.md#the-clean-route-brd-rebuild-into-the-product-declared-2026-12-06)):
+  `generate` with a song file routes clean to the rebuild route and crunch to brd-model by default, fails closed to
+  brd-model's preset with the route named, keeps brd-model's gate, and records a canary render per run. Its XMLs
+  reproduce the heard clips on the 6 parity songs whose presets match (A7).
 - **Next tracks, declared 2026-12-05** ([plan section](board-plan.md#next-tracks-2026-12-05)): brdr-4 (brd-rebuild,
   clean, other backings, fold 2), **brd-split** (a new crunch entry: brd-rebuild's search on brd-model's linear block;
   read brdp-1), **brda-1** (real-amp songs with a true DI: each preset through the true DI in the real backing,

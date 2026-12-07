@@ -124,12 +124,13 @@ was declared, what was measured, and the research behind it.
   `tests/test_product_parity.py`; ledger `phase_product_clean_route`, later `_parity_plan` and `_parity_outcome`,
   on the render path `phase_product_render_path`): brd-rebuild's chain for clean songs in the product, crunch on the
   model path, brd-model's preset on any declared failure; parity on brda-1's 8 fold-2 songs by content hash
-  (`PCR_TABLE`). Code only.
+  (`PCR_TABLE`). Parity `PCR-within`; in the product since 0.7.132 (`scripts/model_preset.py`, `scripts/route_canary.py`;
+  tests `tests/test_model_preset_route.py`).
 
 **The plugin itself**
-- [model-path.md](../reference/model-path.md): `generate`'s model path (behind a flag): a preset set by the
-  trained model from the song file. Current (0.7.130: the input level's sealed record when the training inputs are
-  gone).
+- [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
+  part with a song file: clean takes the rebuild route (brd-rebuild), crunch the trained model's preset (brd-model),
+  any stop the model's preset with the route named. Current (0.7.132).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

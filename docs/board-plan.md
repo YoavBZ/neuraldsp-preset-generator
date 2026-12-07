@@ -1995,3 +1995,27 @@ The docs say "heard better on real-amp clean songs", never "real songs".
 - **Replay from the sealed stem (N11).** If the stem differs (MPS non-determinism), the table names the separation,
   but no tool yet replays the chain from the sealed stem. That tool is the next unit after a `PCR-differs` on
   "stem".
+
+**U3: the route in the product (0.7.132, 2026-12-07).** After parity read `PCR-within` (audited), `generate` runs it.
+- `scripts/model_preset.py` runs the model path's four stages, then, on the rebuild route, `learn.product_rebuild
+  rebuild` (the torch venv, `OMP_NUM_THREADS=2`) and `search` (the main venv) as subprocesses, never imported (N2).
+  `ROUTES` is mirrored there; a test holds it equal to the stage's.
+- The route is decided before the route's stages and fails closed (N4): a window that does not record `--version stem`,
+  or the delay reader asked for or on disk, takes the model route. `--route model` forces it; `--route rebuild` is
+  refused on crunch (N3) and off the heard version.
+- Always one preset (N1): a non-zero exit of either stage, a missing or unreadable `route.json`, or a declared fallback
+  gives brd-model's preset, and the printed `Route:` line names the reason.
+- The gate (the parity audit's sec. 5): the shipped preset's noise gate, every gate key, is brd-model's. The search's
+  gate is a draw that never acted on its dense 10-s window. Like A8's reset, it changes no card render.
+- The canary (the audit's sec. 6): each work folder first renders one fixed canary (`scripts/route_canary.py`: the
+  shipped example preset with its time effects off, through the shipped `chords` riff, on the route's renderer; 2
+  renders). Its sha256, the plugin and its version go to `canary.json`, compared with the release pin for that render
+  path. `run.json` logs the route and each stage's seconds.
+- Render slots (N5): the script takes none; each child that renders takes its own (`wait_render_slot`), as the parity
+  deadlock taught.
+- The A7 check, before the PR (zero search renders, 36 renders): on the 8 parity folders the written XML parses back to
+  `route.json`'s preset (127 non-gate keys equal on every song; the gate is brd-model's by design). Each XML, rendered
+  by the product renderer through the true DI with the clip's trim and lag, nulls against the heard clip at about
+  −152 dB with ln J0 0 on both halves on the 6 named songs. 27af973299e3 and ef92319b966b, different presets equal by
+  the score, null against their own parity card presets at −134 dB (ln J0 within 1e-8) and against the heard clips at
+  −13.0 and −26.3 dB.
