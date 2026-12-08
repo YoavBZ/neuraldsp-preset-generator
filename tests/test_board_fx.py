@@ -362,6 +362,35 @@ def test_the_draw_counts_delays_outside_the_range():
     assert got["count"] == 2 and got["tags"] == ["a", "d"] and got["range_ms"] == list(F.DELAY_RANGE_MS)
 
 
+def test_the_dev_outcome_and_the_freeze_are_sealed_and_the_code_is_the_frozen_setters():
+    from learn import board_fx_set as FS
+
+    e = _ledger_entry()
+    ks = list(e)
+    out, fz = e[F.KEY_DEV_OUT], e[F.KEY_FREEZE]
+    assert out["sha256"].startswith("d9c2c310") and out["code"] == "SET-lean" and out["audit_sha256"]
+    assert set(out["corrections"]) == {str(i) for i in range(1, 7)} and out["catch_rate"] == F.CATCH_RULE
+    assert ks.index(F.KEY_FREEZE) == ks.index(F.KEY_DEV_OUT) + 1 > ks.index(F.KEY_DEV) + 1
+    assert fz["set_dev_sha256"] == out["sha256"] and fz["thresholds_sha256"] == out["thresholds_sha256"]
+    assert fz["thresholds"]["delay"] == "never" and fz["thresholds"]["reverb"] == pytest.approx(0.0031025718801628186)
+    assert fz["thresholds"]["tremolo"] == pytest.approx(22.123517634232293)
+    assert FS.freeze_refusal(fz) is None                     # the setter's files are the frozen ones
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(out), patterns=hexless) == [] and B.leaks(json.dumps(fz), patterns=hexless) == []
+
+
+def test_the_page_size_catch_rate_is_per_wet_form():
+    """CATCH_RULE (the dev audit's correction 6): a wet form with two effects set counts once; dry forms give false-on."""
+    plan = {"forms": [{"form": f, "of": of} for f, of in (("w1", "wet"), ("w2", "wet"), ("w3", "wet"), ("w4", "wet"),
+                                                            ("d1", "dry"), ("d2", "dry"))]}
+    rows = [{"form": "w1", "set": ["reverb", "delay"]}, {"form": "w2", "set": []}, {"form": "w3", "set": ["tremolo"]},
+            {"form": "w4", "set": []}, {"form": "d1", "set": []}, {"form": "d2", "set": ["reverb"]}]
+    assert F.dev_page_rates(plan, rows) == (0.5, 0.5)
+    with pytest.raises(SystemExit):
+        F.dev_page_rates(plan, rows[:4])
+    assert "per wet form" in F.CATCH_RULE
+
+
 def test_the_page_draw_counts_tremolo_rates_outside_the_range():
     """The FXK audit's correction 7: a free-running tremolo keeps its shipped rate (15 Hz on a dev block)."""
     songs = [{"tag": "a", "effects": ["tremolo"], "block": {"tremolo/tremoloRate": "15"}},
