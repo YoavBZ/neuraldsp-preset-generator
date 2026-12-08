@@ -27670,6 +27670,204 @@
     "pre_compare_s": 0.0,
     "declared": "2026-12-08, after Phase 1 stopped at the X tail check (main b24638c8); silent prime, 0 s; the orchestrator's decision",
     "tail_pre_amend_sha256": "039aa7183aaf68a949fa642ce21a98162637143c55fb92f96f6315c2e6ba178d"
+   },
+   "phase_board_fx_fxk_outcome": {
+    "sealed": "2026-12-09, after the independent audit (CONFIRMED WITH CORRECTIONS, wording only: phase_board_fx_fxk_audit_amend); fxk-outcome.json as written at ca42d18b, no value changes",
+    "code": "FXK-go",
+    "sha256": "ade3d5d8ac1bd9d692f69af7e1385aba90d94a3a9dd193f30700054c5960fd7a",
+    "audit_sha256": "c36fe04e3f7dd083c0a90502b783eed4dc61708dc1a1e937881d3321c04363ec",
+    "audit_doc": "brd-fx-fxk-audit.md (CONFIRMED WITH CORRECTIONS)",
+    "plan_sha256": "e039e5adaaf648ca350bfd7be551f0eaec7976bd02612ed5b88a26dba8bfc1d9",
+    "draw_sha256": "f0c8cbf10add11281caf45e3b776bc0aa84a01c111a57c949e1a3cad55e920fa",
+    "tail_sha256": "f8b082c998272766ef4aee5cc576619c4188c499544c03188e451b3d5d715b85",
+    "code_at": "ca42d18bef9de63d5bc296f81dd18db4ef97e791",
+    "product_commit": "861f819c",
+    "render_path": "1.0.0|a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c",
+    "effects": {
+     "reverb": {
+      "code": "FXK-loop",
+      "songs": 7,
+      "dropped": 1,
+      "non_finite_j0": 0,
+      "j0_separation": {
+       "mean": 0.1368,
+       "lo90": -0.0291,
+       "hi90": 0.3028,
+       "songs": 7,
+       "one_sided_p_mean_le_0": 0.0801
+      },
+      "g_wet": {
+       "mean": -0.022,
+       "lo90": -0.0852,
+       "hi90": 0.0411
+      },
+      "g_dry_mean": 0.1148,
+      "j0_read": true,
+      "j0_passes": true,
+      "feature": {
+       "name": "late_early",
+       "paired_up": 4,
+       "paired_share": 0.5714,
+       "auc": 0.4694,
+       "passes": false
+      }
+     },
+     "delay": {
+      "code": "FXK-loop",
+      "songs": 7,
+      "dropped": 1,
+      "non_finite_j0": 0,
+      "j0_separation": {
+       "mean": 0.1281,
+       "lo90": 0.0293,
+       "hi90": 0.2268,
+       "songs": 7,
+       "one_sided_p_mean_le_0": 0.0227
+      },
+      "g_wet": {
+       "mean": -0.0191,
+       "lo90": -0.0585,
+       "hi90": 0.0203
+      },
+      "g_dry_mean": 0.109,
+      "j0_read": true,
+      "j0_passes": true,
+      "feature": {
+       "name": "cep_h",
+       "paired_up": 5,
+       "paired_share": 0.7143,
+       "auc": 0.3537,
+       "passes": false
+      }
+     },
+     "tremolo": {
+      "code": "FXK-direct",
+      "songs": 3,
+      "dropped": 1,
+      "non_finite_j0": 0,
+      "j0_separation": {
+       "mean": 0.0472,
+       "lo90": -0.0367,
+       "hi90": 0.131,
+       "songs": 3,
+       "one_sided_p_mean_le_0": 0.1211
+      },
+      "g_wet": {
+       "mean": -0.0263,
+       "lo90": -0.0796,
+       "hi90": 0.0271
+      },
+      "g_dry_mean": 0.0209,
+      "j0_read": false,
+      "j0_passes": null,
+      "feature": {
+       "name": "mod_p",
+       "paired_up": 3,
+       "paired_share": 1.0,
+       "auc": 0.88,
+       "passes": true
+      }
+     }
+    },
+    "passing": [
+     "delay",
+     "reverb",
+     "tremolo"
+    ],
+    "modes": {
+     "reverb": "loop",
+     "delay": "loop",
+     "tremolo": "direct"
+    },
+    "dropped_songs": {
+     "135c131bd235": "the carrier fell back",
+     "38a3d1c749bd": "the carrier fell back"
+    },
+    "songs_live": 14,
+    "oof": [
+     {
+      "form": "285ca6f83943",
+      "of": "9130ea6ba4ca",
+      "cls": "clean",
+      "effect": "delay",
+      "g_oof": 0.0093
+     },
+     {
+      "form": "94d6f7572657",
+      "of": "484bd24d385b",
+      "cls": "clean",
+      "effect": "reverb",
+      "g_oof": 0.0242
+     },
+     {
+      "form": "308f05cf595b",
+      "of": "9d7395b47233",
+      "cls": "crunch",
+      "effect": "delay",
+      "g_oof": 0.0163
+     },
+     {
+      "form": "5515536b41c9",
+      "of": "eeade83fcc02",
+      "cls": "crunch",
+      "effect": "reverb",
+      "g_oof": 0.0307
+     }
+    ],
+    "d1_beside": {
+     "delay_true_forms": 10,
+     "on_true": 2,
+     "delay_false_forms": 26,
+     "on_false": 2,
+     "note": "D1's reader on the product window, beside only; both hits read the true delay time"
+    },
+    "renders": {
+     "tail": 0,
+     "wet twins": 36,
+     "model P0": 336,
+     "fxk": 140,
+     "features and D1": 0,
+     "run": 512,
+     "brd_fx_so_far": 611
+    },
+    "runtime": "20 min 40 s (2026-12-08 23:39:36 to 2026-12-09 00:00:16), every stage exit 0",
+    "then": "the product searches run on the dev songs carrying a passing effect (wet forms; clean dry forms the false-on calibration needs; crunch dry forms reused, B2), sealed first as phase_board_fx_dev; then FXW and the setter's dev run"
+   },
+   "phase_board_fx_fxk_audit_amend": {
+    "amends": "phase_board_fx_fxk_outcome",
+    "this": "phase_board_fx_fxk_audit_amend",
+    "audit": "CONFIRMED WITH CORRECTIONS (2026-12-09, brd-fx-fxk-audit.md): every number of fxk-outcome.json recomputes from the per-form records and every code follows the declared rules; the corrections are wording only; fxk-outcome.json is sealed as written, no value changes",
+    "corrections": {
+     "1": "one song carries both J0 passes: f8de47665a08 alone decides them. Without it reverb's separation is 0.065 with g_wet +0.010 (both conditions fail) and delay's 0.086 (under the 0.10 bar); without any other single song both pass (reverb 0.103 to 0.159, delay 0.114 to 0.149). Reverb's 'g_wet below 0' rests on f8de47665a08 alone. The reverb and delay passes are not independent evidence: the 3 reverb+delay songs count in both",
+     "2": "p_above is the one-sided jackknife-t p of the mean (null: mean at or below 0), a p-value, not a probability; the hand-back's 'P(<=0)' column reads 'one-sided jackknife-t p (mean <= 0)'",
+     "3": "tremolo's J0 is not read (declared: J0 never reads tremolo, J0_EFFECTS); its 'passes: false' means not read, and its separation is a row beside only",
+     "4": "renders: FXK's 140 include the 4 out-of-family forms' 16; the 14 live songs take 124 (11 single-effect songs x 8, 3 reverb+delay songs x 12); the 2 dropped songs cost 0 (the declared 160 less 20); with the builds' 36 and the model's 336, 512 in the run. The other songs' base J0 levels are 2.9 to 6.3 (not 'about 3 to 5')",
+     "5": "out-of-family rows: on 9d7395b47233's crunch delay the out-of-family wet form takes almost none of the dry form's penalty (+0.016 against +0.184), the same least-harm signal; on the other three, out-of-family and dry cannot be told apart (0.009 against 0.023, 0.024 against 0.028, 0.031 against 0.029)",
+     "6": "the features are blind on the true guitar too: late_early is higher on the wet truth than on the dry truth in only 3 of 7 reverb songs (inverted on f8de47665a08, -4.25 against +7.42), cep_h in 3 of 7; so reverb's and delay's features fail because the reader is blind, not only because the stem loses the tail (if these effects stop later, the next route is a better reader as well as a stem that keeps tails); mod_p is higher on the truth in 3 of 3, so the tremolo reader sees it",
+     "7": "a gap in the page draw: 135c131bd235's drawn tremolo runs free at 15 Hz, outside TREMOLO_RANGE_HZ (it was dropped, so nothing here changes); the setter's candidate rate folds into 1 to 10 Hz and can never match such a block; the page draw counts free-running tremolo rates outside 1 to 10 Hz (tremolo_out_of_range), as delay_out_of_range does for the delay"
+    },
+    "reading": "FXK-go follows the declared rule, a lenient spend gate; the dev stage goes ahead as declared. FXK-loop is not evidence that J0 can set reverb from the song: delay is the sturdier (every song positive, its interval above 0); reverb's pass is one song. J0 penalises an effect added where there is none more than it rewards the right one (g_dry about +0.11, g_wet's interval includes 0 on every effect), so the loop setter will likely be a least-harm chooser with negative thresholds and margins of 0.005 to 0.02 in ln J0, at the grid's lowest amount; read on the dev stage directly, not a gap study",
+    "dev_beside": {
+     "rule": "reporting rows beside SET_TABLE's cell in set-dev.json (board_fx_set.beside_doc), never rules: no threshold, cell, freeze or page changes with them",
+     "a_thresholds": "each effect's threshold: its value and sign (negative, zero, positive, never) and units (ln J0 for a loop effect, the stem's feature for a direct one); the margin between the last true-on (the lowest score of a true form switched on) and the first false-on (the highest score of a false form), negative when a false form is on; the gap from the threshold down to the next score below it",
+     "b_on_calls": "for each on-call (the setter's decision, combine rule included): its gain (the chosen point's ln(J0 point / J0 P)) and whether J0 rewards it (gain below 0) or only penalises it less (gain at or above 0)",
+     "c_amounts": "for each on-call on a form whose truth has the effect: the chosen grid point against the truth's amounts (the same keys), the grid point nearest the truth's amount, and whether the chosen amount is the grid's lowest",
+     "d_splits": "the setter's catch and false-on rates and the dev score's row (ln J0 brd-fx / brd-prod, half B) by split: lush blocks (reverb mix at least LUSH_REVERB_MIX or reverb decay at least LUSH_REVERB_DECAY_S, at the block's level) against modest ones (every other block, songs without reverb included), shipped against reduced, clean against crunch; a dry form takes its song's group",
+     "e_one_song": "every row above twice: on every measured dev form, and without ONE_SONG's two forms, at the same thresholds (not refitted)",
+     "lush_reverb_mix": 0.3,
+     "lush_reverb_decay_s": 5.0,
+     "one_song": "f8de47665a08",
+     "amount_key": {
+      "reverb": "reverb/reverbMix",
+      "delay": "delay/delayMix",
+      "tremolo": "tremolo/tremoloDepth"
+     }
+    },
+    "page_draw": "the page draw records tremolo_out_of_range beside delay_out_of_range: the drawn blocks whose tremolo rate lies outside 1 to 10 Hz (a synced rate is already folded; a free-running one keeps its shipped rate). Reported, not excluded",
+    "renders": 0,
+    "declared": "2026-12-09, after the FXK audit; zero renders",
+    "audit_sha256": "c36fe04e3f7dd083c0a90502b783eed4dc61708dc1a1e937881d3321c04363ec",
+    "fxk_outcome_sha256": "ade3d5d8ac1bd9d692f69af7e1385aba90d94a3a9dd193f30700054c5960fd7a"
    }
   }
  ],

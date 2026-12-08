@@ -364,3 +364,63 @@ def test_the_dev_score_renders_both_letters_at_one_preroll(tmp_path, monkeypatch
     doc = FS.do_score(plan, recs, th, data=tmp_path, make="MAKE", entry={})
     assert seen == [("true", 0.0), ("false", 0.0)]                           # one preroll, both letters
     assert doc["rows"][1]["preroll_s"] == 0.0 and doc["thresholds_sha256"] == B.file_sha(th)
+    assert set(doc["beside_rows"]) == {"rule", "all", f"without_{F.ONE_SONG}", "blocks_known"}
+
+
+def _beside_case():
+    one = F.ONE_SONG
+    plan = {"forms": [{"form": "w1", "tag": one, "of": "wet", "effects": ["delay"], "cls": "clean", "level": "shipped"},
+                      {"form": "d1", "tag": one, "of": "dry", "effects": [], "cls": "clean", "level": "shipped"},
+                      {"form": "w2", "tag": "t2", "of": "wet", "effects": ["delay"], "cls": "crunch", "level": "reduced"},
+                      {"form": "d2", "tag": "t2", "of": "dry", "effects": [], "cls": "crunch", "level": "reduced"}]}
+    low = {"delay/delayFeedback": 0.19, "delay/delayMix": 0.09}
+    mid = {"delay/delayFeedback": 0.32, "delay/delayMix": 0.17}
+
+    def r(score, point):
+        return {"effects": {"delay": {"mode": "loop", "score": score, "point": point,
+                                      "points": [{"point": point, "ln": -score}, {"point": {}, "ln": 1.0}]}}}
+    recs = {"w1": r(0.10, low), "d1": r(-0.05, low), "w2": r(-0.01, mid), "d2": r(-0.03, low)}
+    rows = [{"form": "w1", "set": ["delay"], "fx": 0.9, "prod": 1.0}, {"form": "d1", "set": [], "fx": None, "prod": None},
+            {"form": "w2", "set": ["delay"], "fx": 1.1, "prod": 1.0}, {"form": "d2", "set": [], "fx": None, "prod": None}]
+    blocks = {one: {"reverb/reverbMix": "0.333", "reverb/reverbDecay": "13.2", "delay/delayMix": "0.30",
+                    "delay/delayFeedback": "0.52"},
+              "t2": {"delay/delayMix": "0.15", "delay/delayFeedback": "0.30"}}
+    return plan, recs, rows, blocks
+
+
+def test_the_dev_beside_rows_report_sign_margin_reward_amount_splits_and_one_song():
+    """The FXK audit's dev-stage rows (a) to (e): reporting beside the cell, never a rule."""
+    plan, recs, rows, blocks = _beside_case()
+    th = {"delay": -0.01}
+    doc = FS.beside_doc(plan, recs, th, rows, blocks)
+    a = doc["all"]
+    t = a["thresholds"]["delay"]
+    assert t["sign"] == "negative" and t["true_on"] == 2 and t["false_on"] == 0 and t["units"] == "ln J0 (-gain)"
+    assert t["last_true_on"] == -0.01 and t["first_false"] == -0.03 and t["margin"] == pytest.approx(0.02)
+    assert t["gap_below"] == pytest.approx(0.02)
+    c = {x["form"]: x for x in a["on_calls"]}
+    assert set(c) == {"w1", "w2"}                                               # the setter's decisions
+    assert c["w1"]["j0"] == "rewards" and c["w2"]["j0"] == "smaller penalty"
+    assert c["w1"]["at_lowest_amount"] and not c["w2"]["at_lowest_amount"]
+    assert c["w1"]["truth"] == {"delay/delayFeedback": 0.52, "delay/delayMix": 0.30}
+    assert c["w1"]["nearest_grid"] == {"delay/delayFeedback": 0.32, "delay/delayMix": 0.29}
+    assert not c["w1"]["chosen_is_nearest"] and c["w2"]["chosen_is_nearest"]
+    assert a["counts"]["delay"] == {"on": 2, "true_on": 2, "false_on": 0, "rewards": 1, "smaller_penalty": 1,
+                                    "at_lowest_amount": 1, "chosen_is_nearest": 1}
+    sp = a["splits"]
+    assert set(sp["block"]) == {"lush", "modest"} and sp["block"]["lush"]["forms"] == 2       # a dry form: its song's
+    assert set(sp["level"]) == {"shipped", "reduced"} and set(sp["class"]) == {"clean", "crunch"}
+    assert sp["class"]["crunch"]["effects"]["delay"]["rates"]["catch"] == 1.0
+    assert sp["class"]["clean"]["effects"]["delay"]["score"]["mean"] == pytest.approx(math.log(0.9))
+    assert a["set"]["code"] == "SET-lean"
+    w = doc[f"without_{F.ONE_SONG}"]
+    assert w["forms"] == 2 and w["excluded"] == [F.ONE_SONG] and {x["form"] for x in w["on_calls"]} == {"w2"}
+    assert w["set"]["code"] == "SET-none"                     # beside: the cell without the one song
+    assert FS.decide(recs["w1"], th) == {"delay": recs["w1"]["effects"]["delay"]["point"]}   # decide is untouched
+
+
+def test_lush_is_the_audits_split():
+    assert FS.lush({"reverb/reverbMix": "0.30", "reverb/reverbDecay": "1"})
+    assert FS.lush({"reverb/reverbMix": "0.2", "reverb/reverbDecay": "5"})
+    assert not FS.lush({"reverb/reverbMix": "0.21", "reverb/reverbDecay": "4.93"})
+    assert not FS.lush({"delay/delayMix": "0.4"}) and FS.lush({}) is None

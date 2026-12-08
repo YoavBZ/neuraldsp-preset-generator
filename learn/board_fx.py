@@ -61,6 +61,8 @@ KEY_STOP = KEY + "_stop"                 # a coded stop (stop.json's sha256)
 KEY_AMEND = KEY + "_amend"               # the code review's fixes (2026-12-08): the declaration as amended
 KEY_TAIL_AMEND = KEY + "_tail_amend"     # X's tail check and the one-preroll rule (2026-12-08; not in FX_KEYS, which the
                                          # first amendment holds)
+KEY_FXK_AUDIT = KEY + "_fxk_audit_amend"  # the FXK audit's wording and the dev stage's beside rows (2026-12-09; not in
+#                                          FX_KEYS, like KEY_TAIL_AMEND)
 KEY_ENTRY_FX = B.ENTRY_KEY_PREFIX + FX
 KEY_ENTRY_PROD = B.ENTRY_KEY_PREFIX + PROD
 KEY_READ = B.READ_KEY_PREFIX + READ
@@ -1046,6 +1048,85 @@ def tail_amend_doc():
                                   "pre_compare_s": PRE_COMPARE_S}))
 
 
+# --- the FXK audit's amendment (2026-12-09): wording on the sealed outcome, and the dev stage's beside rows ----------------
+
+ONE_SONG = "f8de47665a08"                # the FXK audit: this song alone carries both J0 passes
+LUSH_REVERB_MIX = 0.3                    # the audit's split: a block is lush when its reverb mix is at least 0.3 ...
+LUSH_REVERB_DECAY_S = 5.0                # ... or its reverb decay at least 5 s (as resolved, at the block's level)
+AMOUNT_KEY = {"reverb": "reverb/reverbMix", "delay": "delay/delayMix", "tremolo": "tremolo/tremoloDepth"}  # REDUCE's
+FXK_AUDIT = {
+    "audit": ("CONFIRMED WITH CORRECTIONS (2026-12-09, brd-fx-fxk-audit.md): every number of fxk-outcome.json "
+              "recomputes from the per-form records and every code follows the declared rules; the corrections are "
+              "wording only; fxk-outcome.json is sealed as written, no value changes"),
+    "corrections": {
+        "1": ("one song carries both J0 passes: f8de47665a08 alone decides them. Without it reverb's separation is "
+              "0.065 with g_wet +0.010 (both conditions fail) and delay's 0.086 (under the 0.10 bar); without any other "
+              "single song both pass (reverb 0.103 to 0.159, delay 0.114 to 0.149). Reverb's 'g_wet below 0' rests on "
+              "f8de47665a08 alone. The reverb and delay passes are not independent evidence: the 3 reverb+delay songs "
+              "count in both"),
+        "2": ("p_above is the one-sided jackknife-t p of the mean (null: mean at or below 0), a p-value, not a "
+              "probability; the hand-back's 'P(<=0)' column reads 'one-sided jackknife-t p (mean <= 0)'"),
+        "3": ("tremolo's J0 is not read (declared: J0 never reads tremolo, J0_EFFECTS); its 'passes: false' means not "
+              "read, and its separation is a row beside only"),
+        "4": ("renders: FXK's 140 include the 4 out-of-family forms' 16; the 14 live songs take 124 (11 single-effect "
+              "songs x 8, 3 reverb+delay songs x 12); the 2 dropped songs cost 0 (the declared 160 less 20); with the "
+              "builds' 36 and the model's 336, 512 in the run. The other songs' base J0 levels are 2.9 to 6.3 (not "
+              "'about 3 to 5')"),
+        "5": ("out-of-family rows: on 9d7395b47233's crunch delay the out-of-family wet form takes almost none of the "
+              "dry form's penalty (+0.016 against +0.184), the same least-harm signal; on the other three, out-of-family "
+              "and dry cannot be told apart (0.009 against 0.023, 0.024 against 0.028, 0.031 against 0.029)"),
+        "6": ("the features are blind on the true guitar too: late_early is higher on the wet truth than on the dry "
+              "truth in only 3 of 7 reverb songs (inverted on f8de47665a08, -4.25 against +7.42), cep_h in 3 of 7; so "
+              "reverb's and delay's features fail because the reader is blind, not only because the stem loses the "
+              "tail (if these effects stop later, the next route is a better reader as well as a stem that keeps "
+              "tails); mod_p is higher on the truth in 3 of 3, so the tremolo reader sees it"),
+        "7": ("a gap in the page draw: 135c131bd235's drawn tremolo runs free at 15 Hz, outside TREMOLO_RANGE_HZ (it was "
+              "dropped, so nothing here changes); the setter's candidate rate folds into 1 to 10 Hz and can never match "
+              "such a block; the page draw counts free-running tremolo rates outside 1 to 10 Hz "
+              "(tremolo_out_of_range), as delay_out_of_range does for the delay"),
+    },
+    "reading": ("FXK-go follows the declared rule, a lenient spend gate; the dev stage goes ahead as declared. FXK-loop "
+                "is not evidence that J0 can set reverb from the song: delay is the sturdier (every song positive, its "
+                "interval above 0); reverb's pass is one song. J0 penalises an effect added where there is none more "
+                "than it rewards the right one (g_dry about +0.11, g_wet's interval includes 0 on every effect), so the "
+                "loop setter will likely be a least-harm chooser with negative thresholds and margins of 0.005 to 0.02 "
+                "in ln J0, at the grid's lowest amount; read on the dev stage directly, not a gap study"),
+    "dev_beside": {
+        "rule": ("reporting rows beside SET_TABLE's cell in set-dev.json (board_fx_set.beside_doc), never rules: no "
+                 "threshold, cell, freeze or page changes with them"),
+        "a_thresholds": ("each effect's threshold: its value and sign (negative, zero, positive, never) and units (ln "
+                         "J0 for a loop effect, the stem's feature for a direct one); the margin between the last "
+                         "true-on (the lowest score of a true form switched on) and the first false-on (the highest "
+                         "score of a false form), negative when a false form is on; the gap from the threshold down "
+                         "to the next score below it"),
+        "b_on_calls": ("for each on-call (the setter's decision, combine rule included): its gain (the chosen point's "
+                       "ln(J0 point / J0 P)) and whether J0 rewards it (gain below 0) or only penalises it less (gain "
+                       "at or above 0)"),
+        "c_amounts": ("for each on-call on a form whose truth has the effect: the chosen grid point against the "
+                      "truth's amounts (the same keys), the grid point nearest the truth's amount, and whether the "
+                      "chosen amount is the grid's lowest"),
+        "d_splits": ("the setter's catch and false-on rates and the dev score's row (ln J0 brd-fx / brd-prod, half B) "
+                     "by split: lush blocks (reverb mix at least LUSH_REVERB_MIX or reverb decay at least "
+                     "LUSH_REVERB_DECAY_S, at the block's level) against modest ones (every other block, songs "
+                     "without reverb included), shipped against reduced, clean against crunch; a dry form takes its "
+                     "song's group"),
+        "e_one_song": ("every row above twice: on every measured dev form, and without ONE_SONG's two forms, at the same "
+                       "thresholds (not refitted)"),
+        "lush_reverb_mix": LUSH_REVERB_MIX, "lush_reverb_decay_s": LUSH_REVERB_DECAY_S, "one_song": ONE_SONG,
+        "amount_key": AMOUNT_KEY,
+    },
+    "page_draw": ("the page draw records tremolo_out_of_range beside delay_out_of_range: the drawn blocks whose "
+                  "tremolo rate lies outside 1 to 10 Hz (a synced rate is already folded; a free-running one keeps its "
+                  "shipped rate). Reported, not excluded"),
+    "renders": 0,
+}
+
+
+def fxk_audit_doc():
+    """The code-built part of `phase_board_fx_fxk_audit_amend` (the ledger holds it; a test holds them equal)."""
+    return json.loads(json.dumps({"amends": KEY_FXK_OUT, "this": KEY_FXK_AUDIT, **FXK_AUDIT}))
+
+
 def _cells(table):
     return {c["code"]: {k: c[k] for k in ("match", "when", "then", "best")} for c in table}
 
@@ -1185,6 +1266,16 @@ def delay_out_of_range(songs):
     bad = [s["tag"] for s in songs if "delay" in s.get("effects", ())
            and not lo <= float((s.get("block") or {}).get("delay/delayTime", lo)) <= hi]
     return {"count": len(bad), "tags": bad, "range_ms": list(DELAY_RANGE_MS)}
+
+
+def tremolo_out_of_range(songs):
+    """(Pure.) The FXK audit's correction 7: how many drawn blocks hold a tremolo rate outside 1 to 10 Hz (a synced rate
+    is folded by block_settings; a free-running one keeps its shipped rate, which the setter's folded candidate can
+    never match). For the page draw, beside delay_out_of_range."""
+    lo, hi = TREMOLO_RANGE_HZ
+    bad = [s["tag"] for s in songs if "tremolo" in s.get("effects", ())
+           and not lo <= float((s.get("block") or {}).get("tremolo/tremoloRate", lo)) <= hi]
+    return {"count": len(bad), "tags": bad, "range_hz": list(TREMOLO_RANGE_HZ)}
 
 
 def cmd_draw(a):

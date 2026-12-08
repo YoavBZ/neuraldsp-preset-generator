@@ -362,6 +362,34 @@ def test_the_draw_counts_delays_outside_the_range():
     assert got["count"] == 2 and got["tags"] == ["a", "d"] and got["range_ms"] == list(F.DELAY_RANGE_MS)
 
 
+def test_the_page_draw_counts_tremolo_rates_outside_the_range():
+    """The FXK audit's correction 7: a free-running tremolo keeps its shipped rate (15 Hz on a dev block)."""
+    songs = [{"tag": "a", "effects": ["tremolo"], "block": {"tremolo/tremoloRate": "15"}},
+             {"tag": "b", "effects": ["tremolo"], "block": {"tremolo/tremoloRate": "3.5"}},
+             {"tag": "c", "effects": ["delay"], "block": {"tremolo/tremoloRate": "20"}},
+             {"tag": "d", "effects": ["tremolo"], "block": {"tremolo/tremoloRate": "0.5"}}]
+    got = F.tremolo_out_of_range(songs)
+    assert got == {"count": 2, "tags": ["a", "d"], "range_hz": list(F.TREMOLO_RANGE_HZ)}
+
+
+def test_the_fxk_outcome_is_sealed_with_its_audit_and_the_audit_amendment_matches_the_code():
+    e = _ledger_entry()
+    ks = list(e)
+    out = e[F.KEY_FXK_OUT]
+    assert out["sha256"].startswith("ade3d5d8") and out["code"] == "FXK-go"
+    assert out["audit_sha256"] and out["plan_sha256"].startswith("e039e5ad")
+    assert {r: c["code"] for r, c in out["effects"].items()} == {"reverb": "FXK-loop", "delay": "FXK-loop",
+                                                                  "tremolo": "FXK-direct"}
+    am = e[F.KEY_FXK_AUDIT]
+    assert am == {**F.fxk_audit_doc(), **{k: am[k] for k in ("declared", "audit_sha256", "fxk_outcome_sha256")}}
+    assert am["audit_sha256"] == out["audit_sha256"] and am["fxk_outcome_sha256"] == out["sha256"]
+    assert set(am["corrections"]) == {str(i) for i in range(1, 8)} and am["renders"] == 0
+    assert ks.index(F.KEY_FXK_AUDIT) == ks.index(F.KEY_FXK_OUT) + 1 > ks.index(F.KEY_TAIL_AMEND) + 1
+    assert F.KEY_FXK_AUDIT not in F.FX_KEYS and F.ONE_SONG in am["corrections"]["1"]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(out), patterns=hexless) == [] and B.leaks(json.dumps(am), patterns=hexless) == []
+
+
 def _fx_card(i, fx_rank, cls="crunch"):
     item = {"id": f"i{i}", "letters": {"A": [F.FX], "B": [F.PROD]} if i % 2 else {"A": [F.PROD], "B": [F.FX]}}
     heard = {F.FX: {"rank": fx_rank, "close": 2}, F.PROD: {"rank": 3 - fx_rank, "close": 1}}
