@@ -27399,6 +27399,176 @@
     "review_doc": "brd-fx-plan-review.md (PASS WITH AMENDMENTS)",
     "code_review_doc": "brd-fx-code-review.md (PASS WITH FIXES)",
     "code_review_sha256": "1cf7c2f50e5ef9633ea682f86cad74bf587d5698a3e86aa8f41ee67853b0bce9"
+   },
+   "phase_board_fx_draw": {
+    "declared": "2026-12-08, board_fx draw at main 5e579751 (written once, before any build or render); zero renders",
+    "sha256": "f0c8cbf10add11281caf45e3b776bc0aa84a01c111a57c949e1a3cad55e920fa",
+    "seed": 20262111,
+    "pool": 51,
+    "pool_counts": {
+     "clean": 18,
+     "crunch": 33
+    },
+    "factory_files": 108,
+    "grid_equal": true,
+    "songs": [
+     {
+      "tag": "cfab7fed5df1",
+      "wet": "265e83537669",
+      "cls": "clean",
+      "kind": "tremolo",
+      "level": "shipped",
+      "reuse": false
+     },
+     {
+      "tag": "484bd24d385b",
+      "wet": "08881bfd3084",
+      "cls": "clean",
+      "kind": "reverb",
+      "level": "shipped",
+      "reuse": false
+     },
+     {
+      "tag": "135c131bd235",
+      "wet": "0183829c815b",
+      "cls": "clean",
+      "kind": "tremolo",
+      "level": "reduced",
+      "reuse": false
+     },
+     {
+      "tag": "38a3d1c749bd",
+      "wet": "d3b0742311b5",
+      "cls": "clean",
+      "kind": "reverb+delay",
+      "level": "reduced",
+      "reuse": false
+     },
+     {
+      "tag": "f8de47665a08",
+      "wet": "bf0ce21f84dc",
+      "cls": "clean",
+      "kind": "reverb+delay",
+      "level": "shipped",
+      "reuse": false
+     },
+     {
+      "tag": "9130ea6ba4ca",
+      "wet": "c55687fa8839",
+      "cls": "clean",
+      "kind": "delay",
+      "level": "shipped",
+      "reuse": false
+     },
+     {
+      "tag": "77cdebba6b5d",
+      "wet": "94023c867c90",
+      "cls": "clean",
+      "kind": "reverb",
+      "level": "reduced",
+      "reuse": false
+     },
+     {
+      "tag": "af8ab2ead5eb",
+      "wet": "2ebaff7a237e",
+      "cls": "clean",
+      "kind": "delay",
+      "level": "reduced",
+      "reuse": false
+     },
+     {
+      "tag": "32b99a60685e",
+      "wet": "60563aff4e18",
+      "cls": "crunch",
+      "kind": "tremolo",
+      "level": "shipped",
+      "reuse": true
+     },
+     {
+      "tag": "9d7395b47233",
+      "wet": "37f68002cc4f",
+      "cls": "crunch",
+      "kind": "delay",
+      "level": "shipped",
+      "reuse": true
+     },
+     {
+      "tag": "eeade83fcc02",
+      "wet": "d627313ce2cd",
+      "cls": "crunch",
+      "kind": "reverb",
+      "level": "shipped",
+      "reuse": true
+     },
+     {
+      "tag": "7314921d68f2",
+      "wet": "dcbd4956d412",
+      "cls": "crunch",
+      "kind": "reverb+delay",
+      "level": "shipped",
+      "reuse": true
+     },
+     {
+      "tag": "63058735d1d4",
+      "wet": "d517dd99640b",
+      "cls": "crunch",
+      "kind": "tremolo",
+      "level": "reduced",
+      "reuse": true
+     },
+     {
+      "tag": "d505ff40a9f3",
+      "wet": "6beea9d2f7b5",
+      "cls": "crunch",
+      "kind": "reverb+delay",
+      "level": "reduced",
+      "reuse": true
+     },
+     {
+      "tag": "0640d7622402",
+      "wet": "72d4f6047c6d",
+      "cls": "crunch",
+      "kind": "delay",
+      "level": "reduced",
+      "reuse": true
+     },
+     {
+      "tag": "5979ba307dfb",
+      "wet": "6ff57cd4400b",
+      "cls": "crunch",
+      "kind": "reverb",
+      "level": "reduced",
+      "reuse": true
+     }
+    ],
+    "oof": [
+     {
+      "tag": "9130ea6ba4ca",
+      "oof": "285ca6f83943",
+      "cls": "clean",
+      "effect": "delay"
+     },
+     {
+      "tag": "484bd24d385b",
+      "oof": "94d6f7572657",
+      "cls": "clean",
+      "effect": "reverb"
+     },
+     {
+      "tag": "9d7395b47233",
+      "oof": "308f05cf595b",
+      "cls": "crunch",
+      "effect": "delay"
+     },
+     {
+      "tag": "eeade83fcc02",
+      "oof": "5515536b41c9",
+      "cls": "crunch",
+      "effect": "reverb"
+     }
+    ],
+    "delay_out_of_range": 0,
+    "note": "factory file names, tempos and blocks stay in draw.json (local); the sha256 holds them"
    }
   }
  ],
