@@ -336,6 +336,142 @@ def d1_beside(plan, recs, thresholds, d1):
             "d1": rates(forms, truths, lambda k: d1.get(k)), "note": "in-sample on dev; D1's reader is unchanged"}
 
 
+def form_truth(f, e):
+    """(Pure.) Does the form's truth have effect e on (a wet form whose kind carries it)?"""
+    return f.get("of") == "wet" and e in (f.get("effects") or ())
+
+
+def lush(block):
+    """(Pure.) The FXK audit's split: a block is lush when its reverb mix is at least LUSH_REVERB_MIX or its reverb decay
+    at least LUSH_REVERB_DECAY_S (as resolved, at its level); any other block, one without reverb included, is modest.
+    None when the block is not known."""
+    if not block:
+        return None
+    mix = float(block.get("reverb/reverbMix", 0) or 0)
+    decay = float(block.get("reverb/reverbDecay", 0) or 0)
+    return mix >= F.LUSH_REVERB_MIX - 1e-12 or decay >= F.LUSH_REVERB_DECAY_S - 1e-12
+
+
+def threshold_rows(plan, recs, thresholds, forms):
+    """(Pure.) FXK audit row (a): each effect's threshold, its sign and units, the margin between the last true-on and
+    the first false-on, and the gap from the threshold down to the next score below it."""
+    by = {f["form"]: f for f in plan["forms"]}
+    out = {}
+    for e in sorted({e for k in forms for e in (recs[k].get("effects") or {})}):
+        t = thresholds.get(e, NEVER)
+        sc = [(recs[k]["effects"][e]["score"], form_truth(by[k], e)) for k in forms
+              if e in (recs[k].get("effects") or {}) and recs[k]["effects"][e]["score"] is not None
+              and math.isfinite(recs[k]["effects"][e]["score"])]
+        mode = next(recs[k]["effects"][e]["mode"] for k in forms if e in (recs[k].get("effects") or {}))
+        true_on = [s for s, y in sc if y and s >= t]
+        false = [s for s, y in sc if not y]
+        below = [s for s, _ in sc if s < t]
+        last, first = (min(true_on) if true_on else None), (max(false) if false else None)
+        sign = "never" if t == NEVER else "negative" if t < 0 else "zero" if t == 0 else "positive"
+        out[e] = {"threshold": th_out(t), "sign": sign, "mode": mode,
+                  "units": "ln J0 (-gain)" if mode == "loop" else f"the stem's {F.FEATURE[e]}",
+                  "scored": len(sc), "true": sum(1 for _, y in sc if y), "true_on": len(true_on),
+                  "false_on": sum(1 for s in false if s >= t), "last_true_on": last, "first_false": first,
+                  "margin": (last - first) if last is not None and first is not None else None,
+                  "gap_below": (t - max(below)) if below and t != NEVER else None}
+    return out
+
+
+def on_calls(plan, recs, thresholds, forms, blocks):
+    """(Pure.) FXK audit rows (b) and (c): every on-call of the setter (decide, combine rule included) with its gain
+    (the chosen point's ln(J0 point / J0 P)), whether J0 rewards it (gain below 0) or only penalises it less, and on a
+    form whose truth has the effect the chosen point against the truth's amounts. blocks: {tag: the truth's block}."""
+    by = {f["form"]: f for f in plan["forms"]}
+    rows = []
+    for k in forms:
+        f, rec = by[k], recs[k]
+        for e, point in sorted(decide(rec, thresholds).items()):
+            r = rec["effects"][e]
+            hit = [p for p in r.get("points") or () if p.get("point") == point]
+            gain = hit[0]["ln"] if hit and hit[0].get("ln") is not None else (
+                -r["score"] if r["mode"] == "loop" else None)
+            key = F.AMOUNT_KEY[e]
+            row = {"form": k, "tag": f.get("tag"), "of": f.get("of"), "cls": f.get("cls"), "level": f.get("level"),
+                   "effect": e, "mode": r["mode"], "truth_on": form_truth(f, e), "gain": gain,
+                   "j0": None if gain is None or not math.isfinite(gain) else (
+                       "rewards" if gain < 0 else "smaller penalty"),
+                   "point": point, "at_lowest_amount": float(point.get(key, math.nan)) == min(F.GRID[e][key])}
+            block = blocks.get(f.get("tag")) or {}
+            if row["truth_on"] and block:
+                truth = {kk: float(block[kk]) for kk in point if kk in block}
+                row["truth"] = truth
+                row["nearest_grid"] = {kk: min(F.GRID[e][kk], key=lambda g, v=v: abs(g - v)) for kk, v in truth.items()}
+                row["chosen_is_nearest"] = all(float(point[kk]) == v for kk, v in row["nearest_grid"].items())
+            rows.append(row)
+    return rows
+
+
+def call_counts(calls):
+    """(Pure.) Per effect: on-calls, true and false, rewards against smaller penalties, at the lowest amount."""
+    out = {}
+    for c in calls:
+        d = out.setdefault(c["effect"], {"on": 0, "true_on": 0, "false_on": 0, "rewards": 0, "smaller_penalty": 0,
+                                         "at_lowest_amount": 0, "chosen_is_nearest": 0})
+        d["on"] += 1
+        d["true_on" if c["truth_on"] else "false_on"] += 1
+        d["rewards"] += c["j0"] == "rewards"
+        d["smaller_penalty"] += c["j0"] == "smaller penalty"
+        d["at_lowest_amount"] += bool(c["at_lowest_amount"])
+        d["chosen_is_nearest"] += bool(c.get("chosen_is_nearest"))
+    return out
+
+
+def split_of(f, blocks):
+    """(Pure.) A form's groups for row (d): its song's block (lush or modest), level and class."""
+    lu = lush(blocks.get(f.get("tag")))
+    return {"block": None if lu is None else ("lush" if lu else "modest"), "level": f.get("level"),
+            "class": f.get("cls")}
+
+
+def score_row(pairs):
+    """The dev score's row on some pairs (board_search.jk_row), None when there are none."""
+    from learn import board_search as S
+
+    return S.jk_row(pairs) if pairs else None
+
+
+def dev_beside(plan, recs, thresholds, rows, blocks, exclude=()):
+    """(Pure apart from the interval helpers.) The FXK audit's rows (a) to (d) on the measured dev forms, less the songs
+    in `exclude`: thresholds, on-calls, their counts, the splits and the SET cell beside. rows: do_score's rows."""
+    by = {f["form"]: f for f in plan["forms"]}
+    forms = [k for k in sorted(recs) if by[k].get("tag") not in set(exclude)]
+    calls = on_calls(plan, recs, thresholds, forms, blocks)
+    keep = set(forms)
+    pairs, _ = score_pairs([r for r in rows if r["form"] in keep])
+    splits = {}
+    for name in ("block", "level", "class"):
+        groups = {}
+        for k in forms:
+            groups.setdefault(str(split_of(by[k], blocks)[name]), []).append(k)
+        splits[name] = {}
+        for g, ks in sorted(groups.items()):
+            gp, _ = score_pairs([r for r in rows if r["form"] in set(ks)])
+            cell = {}
+            for e in sorted({e for k in ks for e in (recs[k].get("effects") or {})}):
+                read = [k for k in ks if e in (recs[k].get("effects") or {})]
+                cell[e] = {"rates": rates(read, {k: form_truth(by[k], e) for k in read},
+                                          lambda k, e=e: e in decide(recs[k], thresholds)),
+                           "score": score_row(gp.get(e))}
+            splits[name][g] = {"forms": len(ks), "effects": cell}
+    cell = F.set_outcome({e: score_row(pairs.get(e)) for e in F.EFFECTS})
+    return {"forms": len(forms), "excluded": sorted(exclude), "thresholds": threshold_rows(plan, recs, thresholds, forms),
+            "on_calls": calls, "counts": call_counts(calls), "splits": splits,
+            "set": {"code": cell["code"], "rows": cell["rows"]}}
+
+
+def beside_doc(plan, recs, thresholds, rows, blocks):
+    """(Pure apart from the interval helpers.) set-dev.json's beside rows (phase_board_fx_fxk_audit_amend's dev_beside):
+    every row on all measured dev forms and without ONE_SONG. Reporting, never a rule."""
+    return {"rule": F.FXK_AUDIT["dev_beside"]["rule"], "all": dev_beside(plan, recs, thresholds, rows, blocks),
+            f"without_{F.ONE_SONG}": dev_beside(plan, recs, thresholds, rows, blocks, exclude=(F.ONE_SONG,)),
+            "blocks_known": len(blocks)}
+
+
 def freeze_thresholds(thresholds, set_rows):
     """(Pure.) The code review's non-binding 6: an effect whose own dev row (set-dev.json's rows) has its mean at or
     above 0, or no row, is frozen off (NEVER). -> ({effect: threshold}, {effect: why off})."""
@@ -392,10 +528,13 @@ def do_score(plan, recs, thresholds_path, data=None, log=print, make=None, entry
     pairs, bad = score_pairs(rows)
     out = F.set_outcome({e: S.jk_row(pairs[e]) if pairs.get(e) else None for e in F.EFFECTS})
     d1 = {k: ((RUN.read(RUN.run_root(data) / "features" / f"{k}.json") or {}).get("d1") or {}).get("on") for k in recs}
+    draw = RUN.read(F.part_root("dev", data) / "draw.json") or {}            # the truths' blocks (sealed draw), beside only
+    blocks = {s["tag"]: s.get("block") or {} for s in draw.get("songs") or ()}
     doc = {"schema": F.SCHEMAS["set"], **{k: v for k, v in out.items() if k != "rows"}, "effect_rows": out["rows"],
            "rows": rows, "non_finite_j0": bad, "dropped_forms": dict(dropped or {}),
            "thresholds": {e: th_out(t) for e, t in thresholds.items()},
            "thresholds_sha256": B.file_sha(thresholds_path), "d1_beside": d1_beside(plan, recs, thresholds, d1),
+           "beside_rows": beside_doc(plan, recs, thresholds, rows, blocks),
            "renders": 4 * sum(1 for r in rows if r["set"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     RUN.save_once(set_root(data) / "set-dev.json", json.loads(json.dumps(doc, default=str)))
     return doc

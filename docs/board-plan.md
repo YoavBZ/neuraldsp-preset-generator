@@ -2473,3 +2473,31 @@ The orchestrator made two technical decisions, and no stop is sealed:
   - The wet twins' truths now sit at 0 s, like the stored dry truths.
 - **Earlier sealed reads.** Every stored card and score record of the board's reads (608 records, 111 songs) sits at
   0 s with no time effect on, and no song mixes prerolls. So none of them compared renders at different prerolls.
+
+### FXK outcome (2026-12-09, `phase_board_fx_fxk_outcome`; audited: CONFIRMED WITH CORRECTIONS, `phase_board_fx_fxk_audit_amend`)
+
+Phase 1 ran at ca42d18b in 20 min 40 s and used 512 renders. Everything here is by the score (J0); nothing was heard.
+
+**The result: FXK-go.** Reverb is FXK-loop, delay is FXK-loop and tremolo is FXK-direct. 14 of the 16 dev songs were read; 2 were dropped because their carriers fell back on both forms.
+
+| Effect | J0 separation, ln [90%] | Feature (paired, AUC) | Cell |
+|---|---|---|---|
+| reverb | +0.137 [−0.029, +0.303] on 7 | late_early 4/7, 0.47 | FXK-loop |
+| delay | +0.128 [+0.029, +0.227] on 7 | cep_h 5/7, 0.35 | FXK-loop |
+| tremolo | not read by J0 (declared) | mod_p 3/3, 0.88 | FXK-direct |
+
+The audit made 7 wording corrections and changed no values:
+- **One song carries both J0 passes.** f8de47665a08 alone decides them. Without it, reverb's separation is 0.065 and delay's is 0.086, both under the bar.
+- **The two passes are not independent.** The three reverb+delay songs count in both.
+- **J0 mostly penalises an effect that isn't there.** It rarely rewards the right one: g_dry is about +0.11, while g_wet's interval includes 0. So the loop setter will likely become a least-harm chooser, with negative thresholds and small margins, at the grid's lowest amount.
+- **The features are blind on the true guitar too.** This holds for reverb and delay. The tremolo reader does see the effect.
+- **The page draw counts out-of-range tremolo rates.** It now counts free-running rates outside 1 to 10 Hz (`tremolo_out_of_range`), as it already does for delay times.
+
+**Reporting rows for the dev stage.** These are reporting rows only, never rules; they sit beside SET_TABLE's cell in set-dev.json (`board_fx_set.beside_doc`):
+1. Each threshold's sign and margin.
+2. For each on-call, whether J0 rewards it or only penalises it less.
+3. The chosen amount against the true amount.
+4. Splits: lush blocks against modest ones (reverb mix at least 0.3 or decay at least 5 s), shipped against reduced, and clean against crunch.
+5. Every row again without f8de47665a08.
+
+**Next.** The dev stage goes ahead as declared: `phase_board_fx_dev`, then the searches. It waits on disk space.
