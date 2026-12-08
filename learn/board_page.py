@@ -645,12 +645,14 @@ def load_group(tag, first, second, broot, alone):
 
 
 def build_read_page(args, rid, first, second, songs, board, broot, alone=False, one_letter=(), extra=None, roots=None,
-                    words=()):
+                    words=(), alone_aid=False):
     """The read page and its key. one_letter: tags whose two entries share one preset (brd-search's fallbacks,
     amendment 6): they play on one letter (the first entry's clip) even where the two renders differ by a sample.
     extra: fields added to the key (brds-1: the fallbacks and hold.json's sha256). roots: {tag: the board root that
     holds the song's Song and clips} where it is not `broot` (brdr-2: the screen songs' root); words: more words no page
-    may show. The key, the page and reads.jsonl are written under `broot`."""
+    may show. alone_aid (brde-1, B6): every card also plays the same clips with no backing (the true guitar and each
+    letter alone, levelled as their own group), an aid in the card, never a separate rank; the first use is stamped
+    (`alone_used`). The key, the page and reads.jsonl are written under `broot`."""
     import numpy as np
 
     kp = B.key_path(rid, broot)
@@ -661,6 +663,9 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
         ref, ya, yb = load_group(s["tag"], first, second, (roots or {}).get(s["tag"], broot), alone)
         groups[s["tag"]] = (ref, ya, yb)
         same[s["tag"]] = bool(np.array_equal(ya, yb)) or s["tag"] in set(one_letter)
+        if alone_aid:
+            groups[s["tag"] + ALONE_SUFFIX] = load_group(s["tag"], first, second, (roots or {}).get(s["tag"], broot),
+                                                         True)
     sitting = sitting_of(rid)
     items = order_items(songs, first, second, same, B.PAGE_SEED, sitting)
     audio, levels = {}, {}
@@ -674,15 +679,29 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
         levels[it["id"]] = {"levels": info, "lufs": lufs}
         for k, y in lev.items():
             audio[f"{it['id']}-{k}"] = y
+        if alone_aid:
+            ref, ya, yb = groups[it["tag"] + ALONE_SUFFIX]
+            by_name = {first: ya, second: yb}
+            g = {"ref": ref, **{L: by_name[names[0]] for L, names in it["letters"].items()}}
+            lev, info, lufs, off = level_group(g)
+            if off:
+                raise SystemExit(f"{it['tag']}: alone letters {off} are off the guitar's loudness: stop and audit")
+            levels[it["id"]]["alone"] = {"levels": info, "lufs": lufs}
+            for k, y in lev.items():
+                audio[f"{it['id']}-{k}{ALONE_KEY}"] = y
     n_first = first_hearings(items)
-    head = intro("alone" if alone else "read", len(items))
-    js = read_js()
+    head = intro("alone" if alone else "read", len(items)) + (ALONE_AID_INTRO if alone_aid else "")
+    js = alone_aid_js(read_js()) if alone_aid else read_js()
     cards = cards_html([{**it, "n": it["card"]} for it in items], len(items))
+    if alone_aid:
+        cards = alone_aid_cards([{**it, "n": it["card"]} for it in items], len(items))
     got = write_pages(B.page_dir(rid, broot), head, cards, [{**it, "n": it["card"]} for it in items], audio, js,
                       "Song Tone Check", leak_words(board, broot, (first, second)) | {w for w in words if len(w) > 2})
     key = key_doc(rid, first, second, items, got["build"], B.PAGE_SEED, sitting)
     key["levels"] = levels
     key["alone"] = alone
+    if alone_aid:
+        key["alone_aid"] = True
     key.update(extra or {})
     kp.parent.mkdir(parents=True, exist_ok=True)
     kp.write_text(json.dumps(key, indent=1) + "\n")
@@ -693,6 +712,85 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
     print(f"BOARD PAGE DONE: read {rid}, {len(items)} cards ({n_first} first hearings), build {got['build']}, "
           f"{got['bytes'] / 1e6:.1f} MB of clips (inline page {got['inline_bytes'] / 1e6:.1f} MB) -> "
           f"{B.page_dir(rid, broot)}\nfor the ledger's {seal_key(rid)}, before publishing: key.json sha256 {ks}")
+
+
+# --- brde-1: the alone aid (B6), the one-letter cap (N8), the tremolo flag ---------------------------------------------------
+
+ALONE_KEY = "_al"                      # a clip key's suffix for the same clip with no backing (ref_al, A_al, B_al)
+ALONE_AID_INTRO = ('<p class="intro">Each song also has <b>alone</b> buttons: the same moment with the guitar on its own '
+                   "(the song's guitar, and each letter's). They are there to help you hear the tails and echoes; "
+                   "please still rank the letters as they sound <b>in the song</b>.</p>")
+ALONE_JS_EDITS = (
+    ('function keysOf(it) { return ["ref"].concat(it.dataset.letters.split("")); }',
+     'function keysOf(it) { const k = ["ref"].concat(it.dataset.letters.split(""));\n'
+     '  return it.dataset.alone ? k.concat(k.map(x => x + "_al")) : k; }'),
+)
+ALONE_JS = """
+NAMES.ref_al = "the Song's guitar alone";
+["A", "B", "C", "D", "E"].forEach(l => { NAMES[l + "_al"] = l + " alone"; });
+const pickInSong = pick;
+pick = function (it, k) {
+  if (k.endsWith("_al") && stampReady) { const a0 = ans[it.dataset.id] = ans[it.dataset.id] || {};
+    if (!a0.alone_used) { a0.alone_used = Date.now(); save(); } }
+  pickInSong(it, k); };
+"""
+
+
+def alone_aid_js(js):
+    """The read page's player with the alone aid: each card's keys gain the alone clips; the first alone play is
+    stamped in the card's answer (`alone_used`, a diagnostic split)."""
+    js = _edit(js, ALONE_JS_EDITS, "the board's player")
+    if not js.rstrip().endswith("paint();"):
+        raise SystemExit("the player's end changed")
+    return js.rstrip()[:-len("paint();")] + ALONE_JS + "paint();\n"
+
+
+def alone_row(letters):
+    return ('<div class="plays alone"><button type="button" class="src" data-k="ref_al" aria-pressed="false">'
+            "Song's guitar alone</button>"
+            + "".join(f'<button type="button" class="src" data-k="{k}{ALONE_KEY}" aria-pressed="false">{k} alone</button>'
+                      for k in sorted(letters)) + "</div>")
+
+
+def alone_aid_cards(items, total):
+    """The read cards (`cards_html`, the regular layout), each with a row of alone buttons under its plays."""
+    out = []
+    for it in items:
+        html = cards_html([it], total)
+        for old, new in (('<article class="item" ', '<article class="item" data-alone="1" '),
+                         ('</div><p class="now"></p>', '</div>' + alone_row(it["letters"]) + '<p class="now"></p>')):
+            if html.count(old) != 1:
+                raise SystemExit(f"the read card changed: {old!r}")
+            html = html.replace(old, new)
+        out.append(html)
+    return "".join(out)
+
+
+def alone_used(answers):
+    """(Pure.) {card id: True} where the listener played an alone clip (B6's diagnostic split)."""
+    return {k: True for k, a in (answers or {}).items() if (a or {}).get("alone_used")}
+
+
+def brde_key_extra(one_letter, tremolo, max_one=None):
+    """(Pure.) brde-1's key fields: the one-letter songs (N8: at most ONE_LETTER_MAX, refused above) and the
+    tremolo-flagged songs (their score is phase-sensitive: the hold leaves them out, B5)."""
+    from learn import board_fx as F
+
+    cap = F.ONE_LETTER_MAX if max_one is None else max_one
+    if len(set(one_letter)) > cap:
+        raise SystemExit(f"{len(set(one_letter))} one-letter cards, the cap is {cap} (N8)")
+    return {"one_letter": sorted(set(one_letter)), "phase_sensitive": sorted(set(tremolo)),
+            "phase_sensitive_note": "tremolo on in either letter's preset: the score is phase-sensitive"}
+
+
+def build_brde_page(args, songs, board, broot, roots, one_letter=(), tremolo=(), extra=None, words=()):
+    """brde-1's page: brd-fx against brd-prod on the page songs, the regular layout with the alone aid (B6), the
+    one-letter songs (N8, capped) on one letter, the tremolo flag in the key."""
+    from learn import board_fx as F
+
+    ex = {**brde_key_extra(one_letter, tremolo), **(extra or {})}
+    return build_read_page(args, F.READ, F.FX, F.PROD, songs, board, broot, one_letter=ex["one_letter"], extra=ex,
+                           roots=roots, words=tuple(words) + (F.FX, F.PROD, "fx-wet", "fx-oof"), alone_aid=True)
 
 
 # --- the n-entry page (brdt-1: three letters; `learn/board_retrain_read.py`) ----------------------------------------------

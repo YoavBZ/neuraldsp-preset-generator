@@ -1553,7 +1553,8 @@ def test_read_tables_key_brda1_by_its_read_id_and_never_through_brdr():
 
     assert B.READ_TABLES[B.SPLIT_PAIR] is B.BRDP_TABLE and B.READ_TABLES[B.READ_REALAMP] is B.BRDA_TABLE
     assert B.READ_TABLES[B.REBUILD_PAIR] is B.BRDR_TABLE and B.READ_ID_TABLES == (B.READ_REALAMP, B.READ_REBUILD4,
-                                                                                  B.READ_DYN_CRUNCH, B.READ_DYN_CLEAN)
+                                                                                  B.READ_DYN_CRUNCH, B.READ_DYN_CLEAN,
+                                                                                  B.READ_FX)
     for first, second in B.REALAMP_ROWS.values():
         assert B.table_of_read(B.READ_REALAMP, first, second) is B.BRDA_TABLE
         assert P.read_table(B.READ_REALAMP, first, second) is B.BRDA_TABLE
@@ -1603,6 +1604,43 @@ def test_a_brdr4_below_returns_the_clean_best_to_brd_model():
     assert got[("built", "clean")] == B.MODEL and got[("built", "crunch")] == B.MODEL
     up = B.current_bests(HISTORY + [_rd(B.READ_REBUILD4, B.REBUILD, B.MODEL, "BRDR-above", B.HEARD_ABOVE)], CANDS)
     assert up[("built", "clean")] == B.REBUILD
+
+
+def test_brde_guard_passes_and_fails_on_a_removed_or_doubled_cell():
+    assert B.brde_table_problems() == []
+    for i in range(len(B.BRDE_TABLE)):
+        assert B.brde_table_problems(B.BRDE_TABLE[:i] + B.BRDE_TABLE[i + 1:]), i
+    assert B.brde_table_problems(B.BRDE_TABLE + (B.BRDE_TABLE[0],))
+    assert {c["code"]: c["best"] for c in B.BRDE_TABLE}["BRDE-above"] == B.ROW_FIRST
+    assert all(c["best"] == B.ROW_SECOND for c in B.BRDE_TABLE if c["code"] != "BRDE-above")
+    assert B.READ_RE.match(B.READ_FX) and B.ENTRY_RE.match(B.FX) and B.ENTRY_RE.match(B.PROD)
+    assert B.READ_TABLES[B.READ_FX] is B.BRDE_TABLE and B.table_of_read(B.READ_FX, B.FX, B.PROD) is B.BRDE_TABLE
+    assert B.READ_SLOTS[B.READ_FX] == (("built", "clean"), ("built", "crunch")) and B.BRDE_THIN == 8
+
+
+BRDD_UP = _rd(B.READ_DYN_CRUNCH, B.DYN, B.MODEL, "BRDD-above", B.HEARD_ABOVE)
+
+
+def test_brd_prod_stands_for_each_built_slots_product_entry():
+    assert B.prod_second(B.READ_FX, B.PROD, ("built", "clean"), B.REBUILD) == B.REBUILD
+    assert B.prod_second(B.READ_FX, B.PROD, ("built", "crunch"), B.DYN) == B.DYN
+    assert B.prod_second(B.READ_FX, B.PROD, ("built", "crunch"), B.MODEL) == B.PROD     # not the product's entry
+    assert B.prod_second("brdz-9", B.PROD, ("built", "clean"), B.REBUILD) == B.PROD      # another read: no alias
+    assert B.prod_second(B.READ_FX, B.MODEL, ("built", "clean"), B.REBUILD) == B.MODEL
+
+
+def test_a_brde1_above_moves_both_built_slots_to_brd_fx_and_no_other_cell_moves_any():
+    cands = CANDS | {B.DYN, B.FX}
+    base = B.current_bests(HISTORY + [BRDD_UP], cands)
+    assert base[("built", "clean")] == B.REBUILD and base[("built", "crunch")] == B.DYN
+    up = B.current_bests(HISTORY + [BRDD_UP, _rd(B.READ_FX, B.FX, B.PROD, "BRDE-above", B.HEARD_ABOVE)], cands)
+    assert up[("built", "clean")] == B.FX and up[("built", "crunch")] == B.FX
+    assert up[("real", "clean")] == base[("real", "clean")] and up[("real", "crunch")] == base[("real", "crunch")]
+    for c in B.BRDE_TABLE:
+        if c["code"] != "BRDE-above":
+            assert B.current_bests(HISTORY + [BRDD_UP, _rd(B.READ_FX, B.FX, B.PROD, c["code"])], cands) == base
+    no_dyn = B.current_bests(HISTORY + [_rd(B.READ_FX, B.FX, B.PROD, "BRDE-above", B.HEARD_ABOVE)], cands)
+    assert no_dyn[("built", "crunch")] == B.MODEL         # brd-prod is not brd-model's stand-in: that slot stays
 
 
 def test_brda1_moves_the_real_slots_by_its_class_rows_only():
