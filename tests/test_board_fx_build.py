@@ -251,6 +251,12 @@ def test_the_tail_check_renders_the_probe_silent_and_di_primed(tmp_path, monkeyp
     plan.mkdir()
     (plan / "plan.json").write_text(json.dumps({"stock": {"clean": [{"di_path": "x", "start_s": 0, "di": "d"}]}}))
     monkeypatch.setattr(A1, "a1_dir", lambda: plan)
+    import packs.loader as PL
+
+    from learn import r1_ear as R1
+
+    monkeypatch.setattr(PL, "load_pack", lambda name: None)            # no local factory preset or pack read (CI)
+    monkeypatch.setattr(R1, "parse_preset", lambda path, pack: (0, {("amp", "gain"): "5"}))
     from learn import pretrain_set as PS
 
     monkeypatch.setattr(PS, "section_audio", lambda p, s: np.ones(1000))
