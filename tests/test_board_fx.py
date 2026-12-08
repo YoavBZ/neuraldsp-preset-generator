@@ -234,10 +234,7 @@ def test_brde_stopped_held_and_thin_and_the_one_letter_keep():
 def test_the_hold_leaves_the_tremolo_flagged_songs_out():
     fx = {f"t{i}": {"j0_by_half": {"B": 1.2}} for i in range(4)}
     prod = {f"t{i}": {"j0_by_half": {"B": 1.0}} for i in range(4)}
-    try:
-        got = F.hold_rule(fx, prod, list(fx), flagged=["t0"])
-    except (KeyError, TypeError):
-        pytest.skip("board_search.hold_rule reads another score shape")
+    got = F.hold_rule(fx, prod, list(fx), flagged=["t0"])               # no escape (the code review's NB 12)
     assert got["flagged_out"] == ["t0"] and got["cites"] == list(B.BRDE_HOLD_CITES)
 
 
@@ -253,13 +250,22 @@ def test_the_grid_is_the_installed_factory_folders():
 # --- the ledger and the docs --------------------------------------------------------------------------------------------------
 
 def test_the_declaration_is_in_the_ledger_and_matches_the_code():
+    """phase_board_fx stays as first declared (append-only); the code matches phase_board_fx_amend, the declaration as
+    amended after the code review."""
     e = _ledger_entry()
-    d = e[F.KEY]
+    first = e[F.KEY]
+    assert first["keys"]["this"] == F.KEY and first["declared"]["renders"] == 0
+    d = e[F.KEY_AMEND]
     for k, v in F.declaration().items():
         assert d[k] == v, k
     ks = list(e)
     assert ks.index(F.KEY) > ks.index("phase_product_crunch_route_u3")
-    assert all(ks.index(k) > ks.index(F.KEY) for k in F.FX_KEYS[1:] if k in e)
+    assert ks.index(F.KEY_AMEND) == ks.index(F.KEY) + 1
+    assert all(ks.index(k) > ks.index(F.KEY_AMEND) for k in F.FX_KEYS[2:] if k in e)
+    assert d["amends"] == F.KEY and d["keys"]["this"] == F.KEY_AMEND and d["code_review_sha256"].startswith("1cf7c2f5")
+    assert set(d["amendment"]["binding"]) == {"1", "2", "3"}
+    assert set(d["amendment"]["non_binding_done"]) | set(d["amendment"]["non_binding_not_done"]) >= {
+        str(i) for i in range(1, 13)}
     assert set(d["review"]) >= {f"B{i}" for i in range(1, 9)} | {f"N{i}" for i in range(1, 10)}
     assert set(d["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
@@ -279,3 +285,70 @@ def test_the_docs_name_the_entry_its_read_and_its_tables():
     road = (REPO / "docs" / "ROADMAP.md").read_text()
     assert "brd-fx" in road and "brde-1" in road
     assert "board_fx" in (REPO / "docs" / "DOCS-INDEX.md").read_text()
+
+
+# --- the code review's fixes (2026-12-08) -------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("bad", [math.inf, math.nan, 0.0, -1.0, None])
+def test_a_non_finite_j0_drops_the_song_and_never_passes_fxk(bad):
+    """Binding 3: an inf on a dry form's P0 + e made the mean +inf, a pass while the wet mean was below 0."""
+    songs = _songs("delay", [0.0, 0.0, 0.0, 0.0], feat_up=False)
+    assert F.fxk_effect_row("delay", songs)["code"] == "FXK-off"
+    songs[0]["j0"]["dry"]["delay"] = bad
+    row = F.fxk_effect_row("delay", songs)
+    assert row["code"] == "FXK-off" and row["songs"] == 3 and row["non_finite_j0"] == 1
+    assert math.isfinite(row["j0"]["separation"]["mean"])
+    assert F.j0_bad(songs[0]) and not F.j0_bad(songs[1]) and F.j0_bad({"j0": {}})
+    songs[0]["j0"]["dry"]["delay"] = 1.0
+    songs[0]["j0"]["wet"]["base"] = bad
+    assert F.fxk_effect_row("delay", songs)["non_finite_j0"] == 1
+
+
+def test_three_songs_with_one_non_finite_are_thin_not_a_pass():
+    songs = _songs("delay", [0.2, 0.2, 0.2])
+    songs[0]["j0"]["dry"]["delay"] = math.inf
+    row = F.fxk_effect_row("delay", songs)
+    assert row["songs"] == 2 and row["code"] == "FXK-thin" and row["non_finite_j0"] == 1
+    assert row["j0"]["g_wet"] is not None                                 # the wet mean's interval beside
+
+
+def test_the_grid_reaches_the_shipped_upper_quartile():
+    pytest.importorskip("numpy")
+    for e, k in (("reverb", "reverb/reverbMix"), ("delay", "delay/delayMix"), ("tremolo", "tremolo/tremoloDepth")):
+        assert len(F.GRID[e][k]) == 4 and F.GRID[e][k][-1] > F.GRID[e][k][-2]
+    fac = {f"f{i}": {"reverb/reverbActive": "true", "reverb/reverbMix": str(v), "reverb/reverbDecay": "2",
+                     "delay/delayActive": "true", "delay/delayMix": str(v), "delay/delayFeedback": "0.3",
+                     "tremolo/tremoloActive": "true", "tremolo/tremoloDepth": str(v)}
+           for i, v in enumerate((0.2, 0.4, 0.6, 0.8))}
+    g = F.grid_from(fac)
+    for e, k in (("reverb", "reverb/reverbMix"), ("delay", "delay/delayMix"), ("tremolo", "tremolo/tremoloDepth")):
+        assert len(g[e][k]) == 4 and g[e][k][-1] == 0.65                # the shipped 75th, not the pooled one
+    assert len(g["reverb"]["reverb/reverbDecay"]) == 3 and len(g["delay"]["delay/delayFeedback"]) == 2
+
+
+def test_the_draw_counts_delays_outside_the_range():
+    songs = [{"tag": "a", "effects": ["delay"], "block": {"delay/delayTime": "900"}},
+             {"tag": "b", "effects": ["delay"], "block": {"delay/delayTime": "400"}},
+             {"tag": "c", "effects": ["reverb"], "block": {}},
+             {"tag": "d", "effects": ["delay", "reverb"], "block": {"delay/delayTime": "40"}}]
+    got = F.delay_out_of_range(songs)
+    assert got["count"] == 2 and got["tags"] == ["a", "d"] and got["range_ms"] == list(F.DELAY_RANGE_MS)
+
+
+def _fx_card(i, fx_rank, cls="crunch"):
+    item = {"id": f"i{i}", "letters": {"A": [F.FX], "B": [F.PROD]} if i % 2 else {"A": [F.PROD], "B": [F.FX]}}
+    heard = {F.FX: {"rank": fx_rank, "close": 2}, F.PROD: {"rank": 3 - fx_rank, "close": 1}}
+    return {"tag": f"t{i:011x}", "kind": "built", "cls": cls, "artist": None, "repeat": False, "item": item,
+            "heard": heard, "j0": {F.FX: 0.9, F.PROD: 1.0}}
+
+
+def test_brde_outcome_reads_the_alone_split_and_the_class_counts_beside():
+    cards = [_fx_card(i, 1, "clean" if i < 3 else "crunch") for i in range(10)]
+    plain = F.brde_outcome(cards, 10, sim_draws=0)
+    out = F.brde_outcome(cards, 10, sim_draws=0, alone={"i0": True, "i4": True})
+    assert out["code"] == plain["code"] and out["rows"] == plain["rows"]        # the aid never touches the cell
+    assert out["beside"]["alone_used"]["cards"] == 2 and out["beside"]["alone_not_used"]["cards"] == 8
+    assert "alone_used" not in plain["beside"]
+    assert out["beside"]["class_counts"] == {"clean": 3, "crunch": 7} and out["beside"]["class_note"] == F.CLASS_NOTE
+    assert F.brde_outcome(cards, 10, sim_draws=0, alone={})["beside"]["alone_used"] is None
+    assert any("backing sessions" in t for t in F.TRANSFER_LIMITS) and "backing sessions" in F.PAGE_RULE

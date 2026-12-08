@@ -106,6 +106,13 @@ def pinned_refusal(git=None):
     return f"the product code differs from {PRODUCT_COMMIT}'s on {bad}: FXK-stopped" if bad else None
 
 
+def require_pin(git=None):
+    """Every stage's first step (the code review's non-binding 1): refuse unless the product code is 0.7.133's."""
+    why = pinned_refusal(git)
+    if why:
+        raise SystemExit(why)
+
+
 def sealed(path, key, entry=None):
     """A record refused unless its sha256 is origin/main's `key`. -> the record."""
     from learn import product_parity as PP
@@ -186,6 +193,8 @@ def make_plan(data=None, entry=None):
             if why:
                 raise SystemExit(why)
         f["song_sha256"] = B.file_sha(song_path(f, data))
+        if f["reuse"]:                                     # the outcome records no per-song answer: recorded here
+            f["reused_answer_sha256"] = PP.product_doc(reuse_dir(f["tag"], data))[1]
     plan = {"schema": F.SCHEMAS["plan"], "forms": forms, "draw_sha256": B.file_sha(F.part_root("dev", data) /
                                                                                    "draw.json"),
             "tail_sha256": B.file_sha(F.part_root("dev", data) / "tail.json"), "render_path": PP.wanted_path(entry),
@@ -214,6 +223,7 @@ def own(plan, shard=(0, 1)):
 # --- the product's stages (separate, rebuild, model, carriers) -----------------------------------------------------------------
 
 def do_separate(plan, data=None, log=print, run=None):
+    require_pin()                                          # every stage (review NB 1)
     from learn import board_model as BM
     from learn import board_screen as SC
     from learn import product_parity as PP
@@ -234,6 +244,7 @@ def do_separate(plan, data=None, log=print, run=None):
 
 
 def do_rebuild(plan, data=None, log=print, rebuild=None):
+    require_pin()                                          # every stage (review NB 1)
     from learn import product_rebuild as PR
 
     rebuild = rebuild or PR.do_rebuild
@@ -250,6 +261,7 @@ def do_rebuild(plan, data=None, log=print, rebuild=None):
 def do_model(plan, shard=(0, 1), data=None, log=print, run=None):
     """brd-model's preset (P0) on each own form: answers (TORCH_PY, --cls the form's class), the 12 renders through the
     render-path gate (`board_realamp_run model-render`, its child takes its own slot), pick. -> forms done."""
+    require_pin()                                          # every stage (review NB 1)
     from learn import board_screen as SC
     from learn import product_parity as PP
 
@@ -275,6 +287,7 @@ def do_model(plan, shard=(0, 1), data=None, log=print, run=None):
 def do_carriers(plan, data=None, log=print, carrier=None):
     """Each own form's carrier (the class's levelling, `product_rebuild.LEVELLING`), zero renders. A failed carrier is
     recorded, never raised (the form is dropped from FXK)."""
+    require_pin()                                          # every stage (review NB 1)
     from learn import product_rebuild as PR
 
     carrier = carrier or PR.do_carrier
@@ -374,12 +387,10 @@ def blocks_of(draw):
 
 
 def do_fxk(plan, shard=(0, 1), data=None, log=print, make=None, entry=None):
+    require_pin()                                          # every stage (review NB 1)
     from learn import board_fx_build as FB
     from learn import product_parity as PP
 
-    why = pinned_refusal()
-    if why:
-        raise SystemExit(why)
     draw = FB.sealed_draw(data, entry)
     blocks = blocks_of(draw)
     pre = FB.preroll()
@@ -410,6 +421,25 @@ def do_fxk(plan, shard=(0, 1), data=None, log=print, make=None, entry=None):
 
 # --- the features and D1 (zero renders) -----------------------------------------------------------------------------------------------
 
+def half_a(y):
+    """The judge's trimmed section's half A of a full-length render, stem or carrier."""
+    import numpy as np
+
+    from learn import pretrain_set as PS
+
+    t = np.asarray(y, np.float64)[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)]
+    return t[PS.half_slices()["A"]]
+
+
+def truth_half_a(y):
+    """Half A of a stored true guitar (already the trimmed section)."""
+    import numpy as np
+
+    from learn import pretrain_set as PS
+
+    return np.asarray(y, np.float64)[PS.half_slices()["A"]]
+
+
 def feature_row(y):
     """fx_t0's features of one recording -> {name: value} (the declared ones and the rest beside)."""
     from learn import fx_t0 as T0
@@ -418,7 +448,8 @@ def feature_row(y):
 
 
 def form_features(f, d, data=None, feats=None):
-    """The features of a form's stem, carrier and true guitar (the wet twin's or the dry song's truth/guitar.npy)."""
+    """The features of a form's stem, carrier and true guitar (the wet twin's or the dry song's truth/guitar.npy), read
+    on half A like the setter's (the code review's non-binding 2); the stem's and carrier's whole values beside."""
     import numpy as np
 
     from learn import product_rebuild as PR
@@ -427,12 +458,15 @@ def form_features(f, d, data=None, feats=None):
     d = pathlib.Path(d)
     out = {}
     if (d / "window.npz").exists():
-        out["stem"] = feats(PR.stem_of(d))
+        stem = PR.stem_of(d)
+        out["stem"], out["stem_whole"] = feats(half_a(stem)), feats(stem)
     if (d / "carrier.npy").exists():
-        out["carrier"] = feats(np.load(d / "carrier.npy").astype(np.float64))
+        c = np.load(d / "carrier.npy").astype(np.float64)
+        out["carrier"], out["carrier_whole"] = feats(half_a(c)), feats(c)
     troot = F.song_root({"root": f["root"]}, data) if f["of"] == "dry" else F.part_root("dev", data)
     tag = f["tag"] if f["of"] == "dry" else f["form"]
-    out["truth"] = feats(np.load(B.truth_dir(tag, troot) / B.TRUTH_FILES["guitar"]))
+    out["truth"] = feats(truth_half_a(np.load(B.truth_dir(tag, troot) / B.TRUTH_FILES["guitar"])))
+    out["half"] = "A"
     return out
 
 
@@ -459,6 +493,7 @@ def d1_read(d, out_dir, cmd_delay=None):
 
 
 def do_features(plan, data=None, log=print):
+    require_pin()                                          # D1 is the product's reader (review NB 1)
     for f in plan["forms"]:
         p = run_root(data) / "features" / f"{f['form']}.json"
         if p.exists():
@@ -490,6 +525,8 @@ def fxk_songs(plan, fxk, feats):
         if not dropped:
             row["j0"] = {"wet": rw["j0"], "dry": rd["j0"]}
             row["feat"] = {"wet": feats[w["form"]]["features"], "dry": feats[d["form"]]["features"]}
+            if F.j0_bad(row):                               # review binding 3: dropped, counted, never a pass
+                row.update({"dropped": True, "why": F.NON_FINITE})
         songs.append(row)
     for f in plan["forms"]:
         if f["of"] != "oof":
@@ -499,7 +536,10 @@ def fxk_songs(plan, fxk, feats):
         e = f["effects"][0]
         row = {"tag": f["tag"], "form": f["form"], "effect": e, "cls": f["cls"]}
         if r.get("j0") and (rd or {}).get("j0"):
-            row["g_oof"] = math.log(r["j0"][e] / r["j0"]["base"])
+            if F.j0_bad({"j0": {"wet": r["j0"], "dry": rd["j0"]}}):
+                row["why"] = F.NON_FINITE                    # binding 3: beside only, still never a value
+            else:
+                row["g_oof"] = math.log(r["j0"][e] / r["j0"]["base"])
         if f["form"] in feats and d and d["form"] in feats:
             fe = F.FEATURE[e]
             row["feature"] = {"name": fe, "oof_stem": feats[f["form"]]["features"]["stem"][fe],
@@ -559,12 +599,10 @@ def make_dev(plan, data=None, entry=None):
 def do_search(plan, shard=(0, 1), data=None, log=print, make=None, entry=None, stage=None):
     """The product's stage (`product_rebuild.do_search`, --route auto as shipped) on the sealed list's own forms, under
     the render-path gate. -> renders."""
+    require_pin()                                          # every stage (review NB 1)
     from learn import product_parity as PP
     from learn import product_rebuild as PR
 
-    why = pinned_refusal()
-    if why:
-        raise SystemExit(why)
     dev = sealed(run_root(data) / "dev.json", F.KEY_DEV, entry)
     stage = stage or PR.do_search
     want = set(dev["search"])
@@ -599,6 +637,7 @@ def fxw_pairs(rows):
 def do_fxw(plan, data=None, log=print, make=None, entry=None):
     """FXW (board_fx.FXW_RULE): on the songs whose two forms took the rebuild route, the shipped preset of each form
     (board_fx_set.prod_settings) through the song's true DI against the dry true guitar on half B. -> fxw.json."""
+    require_pin()                                          # every stage (review NB 1)
     from learn import board_fx_build as FB
     from learn import board_fx_set as FS
     from learn import product_parity as PP

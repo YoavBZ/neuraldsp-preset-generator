@@ -238,6 +238,63 @@ def test_fxw_pairs():
     assert [t for t, _ in got] == ["a"] and got[0][1] == pytest.approx(0.6931, abs=1e-4)
 
 
+@pytest.mark.parametrize("stage", ["do_separate", "do_rebuild", "do_model", "do_carriers", "do_features", "do_fxk",
+                                   "do_search", "do_fxw"])
+def test_every_stage_refuses_off_the_pin(stage, monkeypatch, tmp_path):
+    """The code review's non-binding 1: each stage refuses first, before any import or file, off 0.7.133's code."""
+    monkeypatch.setattr(RUN, "pinned_refusal", lambda git=None: "learn/product_path.py is not 0.7.133's")
+    with pytest.raises(SystemExit, match="not 0.7.133's"):
+        getattr(RUN, stage)({"forms": []}, data=tmp_path)
+
+
+def test_fxk_songs_drop_a_non_finite_j0_counted():
+    draw = {"songs": [], "oof": []}
+    for i in range(4):
+        s = {"tag": f"d{i:011x}", "root": "board", "cls": "clean", "kind": "delay", "effects": ["delay"],
+             "level": "shipped", "file": f"f{i}", "block": {}}
+        s["wet"] = F.wet_tag(s)
+        draw["songs"].append(s)
+    draw["oof"] = [{"tag": draw["songs"][0]["tag"], "cls": "clean", "effect": "delay"}]
+    draw["oof"][0]["oof"] = F.oof_tag(draw["oof"][0])
+    plan = {"forms": RUN.plan_forms(draw)}
+    fxk, feats = {}, {}
+    for s in draw["songs"]:
+        fxk[s["wet"]], fxk[s["tag"]] = _rec(1.0, "delay", 1.0), _rec(1.0, "delay", 1.0)
+        feats[s["wet"]], feats[s["tag"]] = _feat(0.1), _feat(0.1)
+    fxk[draw["songs"][0]["tag"]] = _rec(1.0, "delay", float("inf"))      # a render fault on the dry form's P0 + e
+    fxk[draw["oof"][0]["oof"]] = _rec(0.0, "delay", 1.0)
+    feats[draw["oof"][0]["oof"]] = _feat(0.1)
+    songs, oof = RUN.fxk_songs(plan, fxk, feats)
+    assert songs[0]["dropped"] and songs[0]["why"] == F.NON_FINITE and not any(s["dropped"] for s in songs[1:])
+    row = F.fxk_outcome(songs)["effects"]["delay"]
+    assert row["non_finite_j0"] == 1 and row["songs"] == 3 and row["code"] != "FXK-loop"
+    assert oof[0]["why"] == F.NON_FINITE and "g_oof" not in oof[0]
+
+
+def test_fxk_features_read_half_a_like_the_setter(tmp_path, monkeypatch):
+    """The code review's non-binding 2: the stem, carrier and truth features are half A of the judge's section (the
+    stem and carrier trimmed first; the stored truth is the section already); whole values beside."""
+    np = pytest.importorskip("numpy")
+    from learn import pretrain_set as PS
+
+    d = _folder(tmp_path)
+    full = len(np.load(d / "carrier.npy"))
+    f = {"form": "w1", "tag": "t1", "of": "wet", "root": "board"}
+    td = B.truth_dir("w1", F.part_root("dev", tmp_path))
+    td.mkdir(parents=True)
+    sec = int(PS.SEC_S * PS.SR)
+    np.save(td / B.TRUTH_FILES["guitar"], np.zeros(sec, np.float32))
+    got = RUN.form_features(f, d, tmp_path, feats=lambda y: {"n": len(y)})
+    a = PS.half_slices()["A"]
+    want = len(range(*a.indices(sec)))
+    assert got["stem"] == got["carrier"] == got["truth"] == {"n": want} and got["half"] == "A"
+    assert got["stem_whole"] == got["carrier_whole"] == {"n": full}
+    x = np.arange(full, dtype=np.float64)
+    assert np.array_equal(RUN.half_a(x), x[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)][a])
+    from learn import board_fx_set as FS
+    assert np.array_equal(FS.half_a(x), RUN.half_a(x))
+
+
 def test_the_fx_modules_import_without_numpy():
     code = ("import sys; import learn.board_fx, learn.board_fx_build, learn.board_fx_run, learn.board_fx_set; "
             "assert 'numpy' not in sys.modules, 'numpy imported'")

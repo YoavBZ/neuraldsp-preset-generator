@@ -111,26 +111,34 @@ def apply(settings, chosen, cand):
 # --- measurement (renders) ---------------------------------------------------------------------------------------------------------
 
 def half_a(y):
-    """The judge's trimmed section's half A of a full-length render or stem."""
-    import numpy as np
+    """The judge's trimmed section's half A of a full-length render or stem (`board_fx_run.half_a`)."""
+    from learn import board_fx_run as RUN
 
-    from learn import pretrain_set as PS
+    return RUN.half_a(y)
 
-    t = np.asarray(y, np.float64)[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)]
-    return t[PS.half_slices()["A"]]
+
+def finite_j0(v):
+    """(Pure.) A J0 the setter may read: finite and positive (the code review's binding 3)."""
+    return isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+
+
+def ln_ratio(v, base):
+    """(Pure.) ln(v / base), or inf when either is not a readable J0 (never chosen, never a gain)."""
+    return math.log(v / base) if finite_j0(v) and finite_j0(base) else math.inf
 
 
 def measure_form(p_doc, x32, stem, modes, make, pre, judge, render=None, feats=None):
     """The setter's renders on one form (2 a preset): P once; per loop effect every grid point (gain = the lowest
     ln(J0 point / J0 P), the score -gain, its best point); per direct effect the stem's feature on half A (the score) and
     every grid point's render feature (the point nearest the stem's); with reverb and delay both in loop mode, P with
-    both best points once. modes: {effect: "loop" | "direct" | "off"}. -> the record (no decision)."""
+    both best points once. modes: {effect: "loop" | "direct" | "off"}. A P whose J0 is not finite and positive drops the
+    form (binding 3: counted, no grid point rendered). -> the record (no decision)."""
     from learn import board_fx_run as RUN
 
     render = render or RUN.render_full
     feats = feats or RUN.feature_row
     st = p_doc["settings"]
-    sf = feats(half_a(stem))
+    sf = feats(RUN.half_a(stem))
     cand = candidates(sf)
     evals = []
 
@@ -143,6 +151,9 @@ def measure_form(p_doc, x32, stem, modes, make, pre, judge, render=None, feats=N
 
     base, _ = ev("P", st)
     rec = {"base": base, "candidates": cand, "stem_features": {k: sf[k] for k in F.FEATURE.values()}, "effects": {}}
+    if not finite_j0(base):
+        rec.update({"dropped": F.NON_FINITE, "evals": evals, "renders": 2 * len(evals)})
+        return rec
     for e in F.EFFECTS:
         mode = modes.get(e, "off")
         if mode == "off":
@@ -150,21 +161,26 @@ def measure_form(p_doc, x32, stem, modes, make, pre, judge, render=None, feats=N
         pts = []
         for i, pt in enumerate(grid_points(e)):
             v, y = ev(f"{e}:{i}", apply(st, {e: pt}, cand))
-            row = {"point": pt, "j0": v, "ln": math.log(v / base) if base > 0 and v > 0 else math.inf}
+            row = {"point": pt, "j0": v, "ln": ln_ratio(v, base)}
             if mode == "direct":
-                row["feature"] = feats(half_a(y))[F.FEATURE[e]]
+                row["feature"] = feats(RUN.half_a(y))[F.FEATURE[e]] if finite_j0(v) else None
             pts.append(row)
         if mode == "loop":
             best = min(pts, key=lambda r: r["ln"])
-            rec["effects"][e] = {"mode": "loop", "score": -best["ln"], "point": best["point"], "points": pts}
+            score = -best["ln"] if math.isfinite(best["ln"]) else None
+            rec["effects"][e] = {"mode": "loop", "score": score, "point": best["point"], "points": pts,
+                                 "non_finite_points": sum(1 for r in pts if not finite_j0(r["j0"]))}
         else:
             s = sf[F.FEATURE[e]]
-            best = min(pts, key=lambda r: abs(r["feature"] - s))
-            rec["effects"][e] = {"mode": "direct", "score": s, "point": best["point"], "points": pts}
-    loops = [e for e, r in rec["effects"].items() if r["mode"] == "loop"]
+            ok = [r for r in pts if r["feature"] is not None]
+            best = min(ok, key=lambda r: abs(r["feature"] - s)) if ok else None
+            rec["effects"][e] = {"mode": "direct", "score": s if best else None,
+                                 "point": best["point"] if best else None, "points": pts,
+                                 "non_finite_points": len(pts) - len(ok)}
+    loops = [e for e, r in rec["effects"].items() if r["mode"] == "loop" and r["score"] is not None]
     if len(loops) == 2:
         v, _ = ev("+".join(loops), apply(st, {e: rec["effects"][e]["point"] for e in loops}, cand))
-        rec["combined"] = {"effects": loops, "j0": v, "ln": math.log(v / base) if base > 0 and v > 0 else math.inf}
+        rec["combined"] = {"effects": loops, "j0": v, "ln": ln_ratio(v, base)}
     rec["evals"] = evals
     rec["renders"] = 2 * len(evals)
     return rec
@@ -202,6 +218,15 @@ def choose_threshold(scores, truths):
     return best["t"], curve
 
 
+def th_out(t):
+    """(Pure.) A threshold as written: NEVER as "never" (standard JSON)."""
+    return "never" if t == NEVER else float(t)
+
+
+def th_in(v):
+    return NEVER if v == "never" else float(v)
+
+
 # --- the dev stages ----------------------------------------------------------------------------------------------------------------
 
 def set_root(data=None):
@@ -227,9 +252,7 @@ def do_measure(plan, shard=(0, 1), data=None, log=print, make=None, entry=None):
     from learn import product_parity as PP
     from learn import product_rebuild as PR
 
-    why = RUN.pinned_refusal()
-    if why:
-        raise SystemExit(why)
+    RUN.require_pin()
     dev = RUN.sealed(RUN.run_root(data) / "dev.json", F.KEY_DEV, entry)
     make = make or PP.gate_for(plan)
     pre = FB.preroll()
@@ -257,7 +280,7 @@ def do_measure(plan, shard=(0, 1), data=None, log=print, make=None, entry=None):
             rec["p_sha256"] = PR.preset_sha(B.preset_doc(p_doc["select"], p_doc["settings"]))
             renders += rec["renders"]
         RUN.save_once(p, {"schema": F.SCHEMAS["set"], **rec, "time": time.strftime("%Y-%m-%d %H:%M:%S")})
-        scores = ", ".join(f"{e} {r['score']:.3f}" for e, r in (rec.get("effects") or {}).items())
+        scores = ", ".join(f"{e} {r['score']}" for e, r in (rec.get("effects") or {}).items())
         log(f"{f['form']}: {rec.get('dropped') or scores}")
     return renders
 
@@ -272,33 +295,76 @@ def thresholds_doc(plan, recs):
         rows = [(r["effects"][e]["score"], by[k]["of"] == "wet" and e in by[k]["effects"])
                 for k, r in sorted(recs.items()) if e in (r.get("effects") or {})]
         t, curve = choose_threshold([s for s, _ in rows], [y for _, y in rows])
-        out[e] = {"threshold": t, "curve": curve, "forms": len(rows), "true": sum(1 for _, y in rows if y)}
+        out[e] = {"threshold": th_out(t), "curve": [{**c, "t": th_out(c["t"])} for c in curve], "forms": len(rows),
+                  "true": sum(1 for _, y in rows if y)}
     return out
 
 
 def score_pairs(rows):
-    """(Pure.) rows: [{form, set: [effects], fx: J0, prod: J0}] -> {effect: [(form, ln(fx / prod))]} over the forms
-    where the setter set that effect."""
-    out = {}
+    """(Pure.) rows: [{form, set: [effects], fx: J0, prod: J0}] -> ({effect: [(form, ln(fx / prod))]} over the forms
+    where the setter set that effect, the forms left out for a J0 that is not finite and positive)."""
+    out, bad = {}, []
     for r in rows:
-        if not r["set"] or not (r["fx"] > 0 and r["prod"] > 0):
+        if not r["set"]:
+            continue
+        if not (finite_j0(r["fx"]) and finite_j0(r["prod"])):
+            bad.append(r["form"])
             continue
         for e in r["set"]:
             out.setdefault(e, []).append((r["form"], math.log(r["fx"] / r["prod"])))
-    return out
+    return out, bad
 
 
-def do_score(plan, recs, thresholds, data=None, log=print, make=None, entry=None):
+def rates(rows, truths, on_of):
+    """(Pure.) Catch and false-on rates over forms. rows: forms; truths: {form: effect on in its truth}; on_of(form) ->
+    on? (None: not read). -> {catch, false_on, true, false, read}."""
+    read = [f for f in rows if on_of(f) is not None]
+    t = [f for f in read if truths[f]]
+    n = [f for f in read if not truths[f]]
+    return {"catch": (sum(1 for f in t if on_of(f)) / len(t)) if t else None,
+            "false_on": (sum(1 for f in n if on_of(f)) / len(n)) if n else None, "true": len(t), "false": len(n),
+            "read": len(read)}
+
+
+def d1_beside(plan, recs, thresholds, d1):
+    """(Pure.) B3 (the code review's non-binding 3): the delay's catch and false-on rates on the measured dev forms, by
+    the setter (its decision at the thresholds) and by D1's reader (d1: {form: on?}), at zero renders."""
+    by = {f["form"]: f for f in plan["forms"]}
+    forms = sorted(recs)
+    truths = {k: by[k]["of"] == "wet" and "delay" in by[k]["effects"] for k in forms}
+    return {"setter": rates(forms, truths, lambda k: "delay" in decide(recs[k], thresholds)),
+            "d1": rates(forms, truths, lambda k: d1.get(k)), "note": "in-sample on dev; D1's reader is unchanged"}
+
+
+def freeze_thresholds(thresholds, set_rows):
+    """(Pure.) The code review's non-binding 6: an effect whose own dev row (set-dev.json's rows) has its mean at or
+    above 0, or no row, is frozen off (NEVER). -> ({effect: threshold}, {effect: why off})."""
+    out, off = {}, {}
+    for e, t in thresholds.items():
+        r = (set_rows or {}).get(e)
+        if r is None or r.get("mean") is None:
+            out[e], off[e] = NEVER, "no dev row: never set on dev"
+        elif r["mean"] >= 0:
+            out[e], off[e] = NEVER, f"its dev row leans worse (mean {r['mean']:+.3f}, in-sample)"
+        else:
+            out[e] = t
+    return out, off
+
+
+def do_score(plan, recs, thresholds_path, data=None, log=print, make=None, entry=None, dropped=None):
     """The dev score beside (in-sample, said so): on each measured form where the thresholds set an effect, brd-fx and
     brd-prod through the form's true DI against its truth (the wet twin's or the dry song's) on half B (2 renders each);
-    SET_TABLE's cell. -> set-dev.json."""
+    SET_TABLE's cell, with the thresholds' sha256 (binding 1) and D1 beside (B3). -> set-dev.json."""
     from learn import board_fx_build as FB
     from learn import board_fx_run as RUN
     from learn import board_search as S
     from learn import product_parity as PP
     from learn import product_rebuild as PR
 
+    RUN.require_pin()
     RUN.sealed(RUN.run_root(data) / "dev.json", F.KEY_DEV, entry)
+    th = json.loads(pathlib.Path(thresholds_path).read_text())
+    thresholds = {e: th_in(r["threshold"]) for e, r in th["thresholds"].items()}
     make = make or PP.gate_for(plan)
     pre = FB.preroll()
     by = {f["form"]: f for f in plan["forms"]}
@@ -321,20 +387,69 @@ def do_score(plan, recs, thresholds, data=None, log=print, make=None, entry=None
             y = FB.render_doc(make, parts["di"], doc, p)
             got[name] = B.judge_truth(parts["truth"], y, parts["di"])[B.HELD_HALF]
         rows.append({"form": k, "of": f["of"], "set": sorted(chosen), **got})
-        log(f"{k} ({f['of']}): set {sorted(chosen)}; fx {got['fx']:.4f} prod {got['prod']:.4f}")
-    pairs = score_pairs(rows)
+        log(f"{k} ({f['of']}): set {sorted(chosen)}; fx {got['fx']} prod {got['prod']}")
+    pairs, bad = score_pairs(rows)
     out = F.set_outcome({e: S.jk_row(pairs[e]) if pairs.get(e) else None for e in F.EFFECTS})
-    doc = {"schema": F.SCHEMAS["set"], **out, "rows": rows, "thresholds": thresholds,
+    d1 = {k: ((RUN.read(RUN.run_root(data) / "features" / f"{k}.json") or {}).get("d1") or {}).get("on") for k in recs}
+    doc = {"schema": F.SCHEMAS["set"], **{k: v for k, v in out.items() if k != "rows"}, "effect_rows": out["rows"],
+           "rows": rows, "non_finite_j0": bad, "dropped_forms": dict(dropped or {}),
+           "thresholds": {e: th_out(t) for e, t in thresholds.items()},
+           "thresholds_sha256": B.file_sha(thresholds_path), "d1_beside": d1_beside(plan, recs, thresholds, d1),
            "renders": 4 * sum(1 for r in rows if r["set"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     RUN.save_once(set_root(data) / "set-dev.json", json.loads(json.dumps(doc, default=str)))
     return doc
 
 
-def code_sha():
-    return B.file_sha(pathlib.Path(__file__))
+# --- the freeze (binding 1 and 2) ---------------------------------------------------------------------------------------------
+
+FROZEN_FILES = ("learn/board_fx_set.py", "learn/board_fx.py", "learn/board_fx_run.py", "learn/board_fx_build.py",
+                "learn/fx_t0.py", "learn/fx_reader.py", "learn/r1_ear.py", "learn/audibility_measure.py",
+                "learn/board_search_run.py", "learn/board_ceil.py", "learn/board_rebuild.py", "learn/pretrain_set.py",
+                "learn/note_replay.py", "learn/local_objective.py")
+# The product's own files are held by the pin (board_fx_run.PINNED, 0.7.133); learn/board.py is left out on purpose
+# (every read adds to it): the setter uses only its preset_doc, time_effects_on and file_sha there (the dev score its
+# song_parts and judge_truth).
 
 
-def cmd(a):
+def frozen_files(root=PLUGIN_ROOT):
+    """{path: sha256} of every file the setter runs through (the code review's binding 2)."""
+    return {p: B.file_sha(pathlib.Path(root) / p) for p in FROZEN_FILES}
+
+
+def freeze_refusal(freeze, root=PLUGIN_ROOT):
+    """(Zero renders.) Why the code here is not the frozen setter's, or None: every FROZEN_FILES sha256 must equal
+    freeze.json's. Every later stage that applies the setter (Phase 3) calls it."""
+    want = (freeze or {}).get("files") or {}
+    if set(want) != set(FROZEN_FILES):
+        return "freeze.json does not name the frozen files"
+    now = frozen_files(root)
+    bad = sorted(p for p in FROZEN_FILES if now[p] != want[p])
+    return f"the setter's files changed since the freeze: {bad}" if bad else None
+
+
+def freeze_doc(set_dev, set_dev_sha, thresholds_doc_, thresholds_sha, entry, root=PLUGIN_ROOT):
+    """(Pure apart from the files' hashes.) freeze.json's body, or a refusal: set-dev.json sealed at
+    phase_board_fx_dev_outcome, its cell SET-lean, its thresholds and their sha256 thresholds.json's (binding 1);
+    effects leaning worse frozen off (non-binding 6); every frozen file's sha256 (binding 2)."""
+    from learn import product_parity as PP
+
+    why = PP.seal_refusal(entry, F.KEY_DEV_OUT, set_dev_sha)
+    if why:
+        raise SystemExit(f"set-dev.json: {why}")
+    if set_dev.get("code") != "SET-lean":
+        raise SystemExit(f"the dev cell is {set_dev.get('code')}: SET-none stops here, no freeze and no page")
+    if set_dev.get("thresholds_sha256") != thresholds_sha:
+        raise SystemExit("set-dev.json scored other thresholds than thresholds.json's (sha256)")
+    th = {e: r["threshold"] for e, r in thresholds_doc_["thresholds"].items()}
+    if set_dev.get("thresholds") != th:
+        raise SystemExit("set-dev.json's thresholds are not thresholds.json's")
+    frozen, off = freeze_thresholds({e: th_in(v) for e, v in th.items()}, set_dev.get("effect_rows") or {})
+    return {"schema": F.SCHEMAS["freeze"], "thresholds": {e: th_out(t) for e, t in frozen.items()}, "frozen_off": off,
+            "files": frozen_files(root), "set_dev_sha256": set_dev_sha, "thresholds_sha256": thresholds_sha,
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def cmd(a, entry=None):
     from learn import board_fx_run as RUN
 
     plan = RUN.load_plan(a.data_dir)
@@ -342,26 +457,30 @@ def cmd(a):
         print(f"setter renders {do_measure(plan, a.shard or (0, 1), a.data_dir)}")
         return
     recs = {p.stem: json.loads(p.read_text()) for p in sorted((set_root(a.data_dir) / "measure").glob("*.json"))}
+    dropped = {k: r["dropped"] for k, r in recs.items() if r.get("dropped")}      # counted (binding 3), never read
     recs = {k: r for k, r in recs.items() if not r.get("dropped")}
+    tp = set_root(a.data_dir) / "thresholds.json"
     if a.cmd == "thresholds":
         doc = {"schema": F.SCHEMAS["set"], "thresholds": thresholds_doc(plan, recs), "forms": sorted(recs),
-               "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-        (set_root(a.data_dir)).mkdir(parents=True, exist_ok=True)
-        (set_root(a.data_dir) / "thresholds.json").write_text(json.dumps(doc, indent=1, default=str) + "\n")
+               "dropped": dropped, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        RUN.save_once(tp, doc)                               # binding 1: written once
         for e, r in doc["thresholds"].items():
             print(f"{e}: threshold {r['threshold']} over {r['forms']} forms ({r['true']} true)")
-    elif a.cmd == "freeze":
-        th = json.loads((set_root(a.data_dir) / "thresholds.json").read_text())
-        doc = {"schema": F.SCHEMAS["freeze"], "thresholds": {e: r["threshold"] for e, r in th["thresholds"].items()},
-               "code_sha256": code_sha(), "thresholds_sha256": B.file_sha(set_root(a.data_dir) / "thresholds.json"),
-               "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-        p = set_root(a.data_dir) / "freeze.json"
-        RUN.save_once(p, json.loads(json.dumps(doc, default=str)))
-        print(f"for the ledger's {F.KEY_FREEZE}: freeze.json sha256 {B.file_sha(p)}")
     elif a.cmd == "score":
-        th = json.loads((set_root(a.data_dir) / "thresholds.json").read_text())
-        doc = do_score(plan, recs, {e: float(r["threshold"]) for e, r in th["thresholds"].items()}, a.data_dir)
-        print(f"SET: {doc['code']} (in-sample on dev)")
+        doc = do_score(plan, recs, tp, a.data_dir, entry=entry, dropped=dropped)
+        print(f"SET: {doc['code']} (in-sample on dev); for the ledger's {F.KEY_DEV_OUT}: set-dev.json sha256 "
+              f"{B.file_sha(set_root(a.data_dir) / 'set-dev.json')}")
+    elif a.cmd == "freeze":
+        from learn import product_parity as PP
+
+        sp = set_root(a.data_dir) / "set-dev.json"
+        if not sp.exists() or not tp.exists():
+            raise SystemExit("freeze needs thresholds.json and set-dev.json (`thresholds`, then `score`)")
+        doc = freeze_doc(json.loads(sp.read_text()), B.file_sha(sp), json.loads(tp.read_text()), B.file_sha(tp),
+                         PP.main_entry() if entry is None else entry)
+        p = set_root(a.data_dir) / "freeze.json"
+        RUN.save_once(p, doc)
+        print(f"for the ledger's {F.KEY_FREEZE}: freeze.json sha256 {B.file_sha(p)}")
 
 
 def main(argv=None):

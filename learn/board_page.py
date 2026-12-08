@@ -645,14 +645,16 @@ def load_group(tag, first, second, broot, alone):
 
 
 def build_read_page(args, rid, first, second, songs, board, broot, alone=False, one_letter=(), extra=None, roots=None,
-                    words=(), alone_aid=False):
+                    words=(), alone_aid=False, max_same=None):
     """The read page and its key. one_letter: tags whose two entries share one preset (brd-search's fallbacks,
     amendment 6): they play on one letter (the first entry's clip) even where the two renders differ by a sample.
     extra: fields added to the key (brds-1: the fallbacks and hold.json's sha256). roots: {tag: the board root that
     holds the song's Song and clips} where it is not `broot` (brdr-2: the screen songs' root); words: more words no page
     may show. alone_aid (brde-1, B6): every card also plays the same clips with no backing (the true guitar and each
     letter alone, levelled as their own group), an aid in the card, never a separate rank; the first use is stamped
-    (`alone_used`). The key, the page and reads.jsonl are written under `broot`."""
+    (`alone_used`). max_same (brde-1, N8): the page is refused, before anything is written, when more songs than this
+    play on one letter (the named one-letter songs and any whose two renders are identical). The key, the page and
+    reads.jsonl are written under `broot`."""
     import numpy as np
 
     kp = B.key_path(rid, broot)
@@ -666,6 +668,8 @@ def build_read_page(args, rid, first, second, songs, board, broot, alone=False, 
         if alone_aid:
             groups[s["tag"] + ALONE_SUFFIX] = load_group(s["tag"], first, second, (roots or {}).get(s["tag"], broot),
                                                          True)
+    if max_same is not None and sum(same.values()) > max_same:
+        raise SystemExit(f"{sum(same.values())} songs play on one letter, the cap is {max_same} (N8): no page")
     sitting = sitting_of(rid)
     items = order_items(songs, first, second, same, B.PAGE_SEED, sitting)
     audio, levels = {}, {}
@@ -790,7 +794,8 @@ def build_brde_page(args, songs, board, broot, roots, one_letter=(), tremolo=(),
 
     ex = {**brde_key_extra(one_letter, tremolo), **(extra or {})}
     return build_read_page(args, F.READ, F.FX, F.PROD, songs, board, broot, one_letter=ex["one_letter"], extra=ex,
-                           roots=roots, words=tuple(words) + (F.FX, F.PROD, "fx-wet", "fx-oof"), alone_aid=True)
+                           roots=roots, words=tuple(words) + (F.FX, F.PROD, "fx-wet", "fx-oof"), alone_aid=True,
+                           max_same=F.ONE_LETTER_MAX)
 
 
 # --- the n-entry page (brdt-1: three letters; `learn/board_retrain_read.py`) ----------------------------------------------

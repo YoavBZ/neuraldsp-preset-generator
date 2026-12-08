@@ -98,7 +98,7 @@ def test_an_echo_at_a_known_lag_is_found_and_a_dry_song_stays_off():
     rec = _measure(wet, dry, {"delay": "loop"})
     assert abs(float(rec["candidates"]["delay/delayTime"]) - 300) < 15
     assert rec["effects"]["delay"]["score"] > 0.05 and rec["effects"]["delay"]["point"]["delay/delayMix"] == 0.29
-    assert rec["renders"] == 2 * (1 + 6) and len(_Plugin.made) == 7                    # fresh: one process each
+    assert rec["renders"] == 2 * (1 + 8) and len(_Plugin.made) == 9                    # fresh: one process each
     assert all(n == [N + SR] * 2 for n in (p.lengths for p in _Plugin.made))           # primed, 1 s of preroll
     off = _measure(dry, dry, {"delay": "loop"})
     assert off["effects"]["delay"]["score"] < 0
@@ -115,12 +115,13 @@ def test_an_am_at_a_known_rate_is_found_by_the_direct_read():
     assert rec["effects"]["tremolo"]["score"] > off["effects"]["tremolo"]["score"]
     t = (rec["effects"]["tremolo"]["score"] + off["effects"]["tremolo"]["score"]) / 2
     assert "tremolo" in FS.decide(rec, {"tremolo": t}) and FS.decide(off, {"tremolo": t}) == {}
-    assert rec["renders"] == 2 * (1 + 3)
+    assert rec["renders"] == 2 * (1 + 4)
 
 
 def test_the_grid_and_the_render_ceiling():
-    assert [len(FS.grid_points(e)) for e in F.EFFECTS] == [9, 6, 3]
-    assert 2 * (1 + 9 + 6 + 3 + 1) == 40                                  # SET_RULE renders: at most 40 a form
+    assert [len(FS.grid_points(e)) for e in F.EFFECTS] == [12, 8, 4]
+    assert 2 * (1 + 12 + 8 + 4 + 1) == 52                                 # SET_RULE renders: at most 52 a form
+    assert "52 renders a form" in F.SET_RULE["renders"] and "1,664" in F.RENDERS["dev setter"]
 
 
 def test_the_output_keeps_the_products_keys_exactly():
@@ -208,3 +209,117 @@ def test_n7_the_setter_never_trips_the_products_time_effects_fallback(tmp_path, 
     r2 = T._run(d2, tmp_path)
     assert r2["route"] == "model" and r2["reason"] == "time_effects"
     assert PR.FALLBACKS["time_effects"] == r2["fallback"]
+
+
+# --- the code review's fixes (2026-12-08): the freeze (binding 1 and 2), non-finite J0 (binding 3) ----------------------------
+
+def _plan():
+    return {"forms": [{"form": "w1", "of": "wet", "effects": ["delay"]}, {"form": "d1", "of": "dry", "effects": []},
+                      {"form": "w2", "of": "wet", "effects": ["delay"]}, {"form": "d2", "of": "dry", "effects": []}]}
+
+
+def _recs():
+    def r(score):
+        return {"effects": {"delay": {"mode": "loop", "score": score, "point": {"delay/delayMix": 0.17}}}}
+    return {"w1": r(0.3), "d1": r(0.05), "w2": r(0.2), "d2": r(-0.1)}
+
+
+def _set_dev(th, th_sha, code="SET-lean", rows=None):
+    return {"code": code, "thresholds": th, "thresholds_sha256": th_sha,
+            "effect_rows": {"delay": {"mean": -0.1}} if rows is None else rows}
+
+
+def test_the_freeze_refuses_unsealed_set_none_or_other_thresholds(tmp_path):
+    th_doc = {"thresholds": {"delay": {"threshold": 0.2}, "reverb": {"threshold": "never"}}}
+    th = {"delay": 0.2, "reverb": "never"}
+    entry = {F.KEY_DEV_OUT: {"sha256": "a" * 64}}
+    with pytest.raises(SystemExit, match="phase_board_fx_dev_outcome"):
+        FS.freeze_doc(_set_dev(th, "t" * 64), "b" * 64, th_doc, "t" * 64, entry)
+    with pytest.raises(SystemExit, match="phase_board_fx_dev_outcome"):
+        FS.freeze_doc(_set_dev(th, "t" * 64), "a" * 64, th_doc, "t" * 64, {})
+    with pytest.raises(SystemExit, match="SET-none stops here"):
+        FS.freeze_doc(_set_dev(th, "t" * 64, code="SET-none"), "a" * 64, th_doc, "t" * 64, entry)
+    with pytest.raises(SystemExit, match="other thresholds"):
+        FS.freeze_doc(_set_dev(th, "u" * 64), "a" * 64, th_doc, "t" * 64, entry)
+    with pytest.raises(SystemExit, match="not thresholds.json's"):
+        FS.freeze_doc(_set_dev({**th, "delay": 0.1}, "t" * 64), "a" * 64, th_doc, "t" * 64, entry)
+    doc = FS.freeze_doc(_set_dev(th, "t" * 64), "a" * 64, th_doc, "t" * 64, entry)
+    assert doc["thresholds"] == {"delay": 0.2, "reverb": "never"} and set(doc["files"]) == set(FS.FROZEN_FILES)
+    assert doc["frozen_off"] == {"reverb": "no dev row: never set on dev"}
+    assert FS.freeze_refusal(doc) is None
+
+
+def test_an_effect_leaning_worse_on_dev_is_frozen_off():
+    got, off = FS.freeze_thresholds({"delay": 0.2, "reverb": 0.1, "tremolo": 0.3},
+                                    {"delay": {"mean": -0.05}, "reverb": {"mean": 0.0}, "tremolo": None})
+    assert got == {"delay": 0.2, "reverb": FS.NEVER, "tremolo": FS.NEVER}
+    assert "leans worse" in off["reverb"] and "no dev row" in off["tremolo"] and "delay" not in off
+
+
+def test_the_freeze_hashes_every_file_the_setter_runs_through_and_refuses_a_change(tmp_path):
+    for p in FS.FROZEN_FILES:
+        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / p).write_text(p)
+    assert {"learn/board_fx_set.py", "learn/board_fx.py", "learn/board_fx_run.py", "learn/fx_t0.py"} <= set(
+        FS.FROZEN_FILES)
+    freeze = {"files": FS.frozen_files(tmp_path)}
+    assert FS.freeze_refusal(freeze, tmp_path) is None
+    (tmp_path / "learn/fx_t0.py").write_text("changed")
+    assert "learn/fx_t0.py" in FS.freeze_refusal(freeze, tmp_path)
+    assert "does not name" in FS.freeze_refusal({"files": {}}, tmp_path)
+
+
+def test_thresholds_are_written_once_and_the_score_cmd_needs_them(tmp_path, monkeypatch):
+    from learn import board_fx_run as RUN
+
+    monkeypatch.setattr(RUN, "load_plan", lambda data=None: _plan())
+    m = FS.set_root(tmp_path) / "measure"
+    m.mkdir(parents=True)
+    for k, r in _recs().items():
+        (m / f"{k}.json").write_text(json.dumps(r))
+    (m / "x9.json").write_text(json.dumps({"dropped": F.NON_FINITE}))
+
+    class A:
+        cmd, data_dir, shard = "thresholds", str(tmp_path), None
+
+    FS.cmd(A)
+    doc = json.loads((FS.set_root(tmp_path) / "thresholds.json").read_text())
+    assert doc["thresholds"]["delay"]["threshold"] == 0.2 and doc["forms"] == ["d1", "d2", "w1", "w2"]
+    assert doc["dropped"] == {"x9": F.NON_FINITE}
+    with pytest.raises(SystemExit, match="written once"):
+        FS.cmd(A)
+    A.cmd = "freeze"
+    with pytest.raises(SystemExit, match="needs thresholds.json and set-dev.json"):
+        FS.cmd(A, entry={})
+
+
+def test_a_non_finite_p_drops_the_form_before_any_grid_point():
+    np = pytest.importorskip("numpy")
+    dry = _plucks()
+    _Plugin.made = []
+    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 1.0,
+                          lambda y: (math.inf, None, "sha"))
+    assert rec["dropped"] == F.NON_FINITE and rec["renders"] == 2 and rec["effects"] == {}
+    calls = iter([1.0] + [math.inf] * 8)
+    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 1.0,
+                          lambda y: (next(calls), None, "sha"))
+    assert rec["effects"]["delay"]["score"] is None and rec["effects"]["delay"]["non_finite_points"] == 8
+    assert FS.decide(rec, {"delay": -1.0}) == {}
+    assert np.isfinite(rec["base"])
+
+
+def test_the_dev_score_leaves_a_non_finite_pair_out_and_counts_it():
+    rows = [{"form": "a", "set": ["delay"], "fx": 0.9, "prod": 1.0},
+            {"form": "b", "set": ["delay"], "fx": math.inf, "prod": 1.0},
+            {"form": "c", "set": ["delay"], "fx": 0.5, "prod": 0.0},
+            {"form": "d", "set": [], "fx": None, "prod": None}]
+    pairs, bad = FS.score_pairs(rows)
+    assert [f for f, _ in pairs["delay"]] == ["a"] and bad == ["b", "c"]
+    assert FS.th_in(FS.th_out(FS.NEVER)) == FS.NEVER and FS.th_out(0.25) == 0.25
+
+
+def test_d1_is_read_beside_the_setter_on_delay():
+    plan, recs = _plan(), _recs()
+    got = FS.d1_beside(plan, recs, {"delay": 0.2}, {"w1": True, "w2": False, "d1": True, "d2": None})
+    assert got["setter"] == {"catch": 1.0, "false_on": 0.0, "true": 2, "false": 2, "read": 4}
+    assert got["d1"] == {"catch": 0.5, "false_on": 1.0, "true": 2, "false": 1, "read": 3}

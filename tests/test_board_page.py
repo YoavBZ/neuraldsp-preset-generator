@@ -1265,3 +1265,32 @@ def test_the_brde_page_plays_each_card_in_the_song_and_alone_and_names_nothing(t
     page = (pdir / "index.html").read_text()
     assert page.count('data-alone="1"') == len(key["items"]) and "Headphones, please." in page
     assert B.leaks(P.text_part(page), {F.FX, F.PROD, *[s["tag"] for s in SONGS]}) == []
+
+
+def test_the_brde_page_counts_one_letter_songs_where_they_are_made(tmp_path, monkeypatch):
+    """The code review's non-binding 5: identical clips play on one letter too; the page is refused, before anything
+    is written, when more songs than ONE_LETTER_MAX play on one letter, even if the caller's list is within the cap."""
+    np = pytest.importorskip("numpy")
+    from learn import board_fx as F
+
+    root = made_up_board(tmp_path, monkeypatch)
+    board = json.loads(B.board_json(root).read_text())
+    rng = np.random.default_rng(5)
+    for s in SONGS:
+        td = B.truth_dir(s["tag"], root)
+        td.mkdir(parents=True)
+        np.save(td / "guitar.npy", 0.1 * rng.standard_normal(48000 * 2))
+    clips = {s["tag"]: 0.1 * rng.standard_normal(48000 * 2) for s in SONGS}
+    for name in (F.FX, F.PROD):
+        B.clips_dir(name, root).mkdir(parents=True)
+        for i, s in enumerate(SONGS):
+            for suf in ("", P.ALONE_SUFFIX):
+                y = clips[s["tag"]] if i < 4 else 0.1 * rng.standard_normal(48000 * 2)   # 4 songs: identical
+                np.save(B.clips_dir(name, root) / f"{s['tag']}{suf}.npy", y)
+    assert F.ONE_LETTER_MAX == 3
+    with pytest.raises(SystemExit, match="4 songs play on one letter, the cap is 3"):
+        P.build_brde_page(None, SONGS, board, root, None, one_letter=[SONGS[0]["tag"]], tremolo=[])
+    assert not B.key_path(F.READ, root).exists() and not B.page_dir(F.READ, root).exists()
+    P.build_read_page(None, F.READ, F.FX, F.PROD, SONGS, board, root, alone_aid=True, max_same=4)
+    key = json.loads(B.key_path(F.READ, root).read_text())
+    assert sum(1 for it in key["items"] if len(it["letters"]) == 1 and not it.get("repeat_of")) == 4

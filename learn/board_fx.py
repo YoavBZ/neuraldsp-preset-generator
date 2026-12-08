@@ -58,11 +58,12 @@ KEY_DEV_OUT = KEY + "_dev_outcome"       # FXW's cell, the setter's dev read (SE
 KEY_FREEZE = KEY + "_freeze"             # the setter's frozen rule: its thresholds and its code's sha256
 KEY_PAGE_DRAW = KEY + "_page_draw"       # the page's draw, sized, with its blocks: before any page song is built (B7)
 KEY_STOP = KEY + "_stop"                 # a coded stop (stop.json's sha256)
+KEY_AMEND = KEY + "_amend"               # the code review's fixes (2026-12-08): the declaration as amended
 KEY_ENTRY_FX = B.ENTRY_KEY_PREFIX + FX
 KEY_ENTRY_PROD = B.ENTRY_KEY_PREFIX + PROD
 KEY_READ = B.READ_KEY_PREFIX + READ
 KEY_READ_OUT = KEY_READ + "_outcome"
-FX_KEYS = (KEY, KEY_DRAW, KEY_FXK_OUT, KEY_DEV, KEY_DEV_OUT, KEY_FREEZE, KEY_PAGE_DRAW, KEY_STOP, KEY_ENTRY_FX,
+FX_KEYS = (KEY, KEY_AMEND, KEY_DRAW, KEY_FXK_OUT, KEY_DEV, KEY_DEV_OUT, KEY_FREEZE, KEY_PAGE_DRAW, KEY_STOP, KEY_ENTRY_FX,
            KEY_ENTRY_PROD, KEY_READ, KEY_READ_OUT)
 SEALS_FROM = "origin/main"               # origin/board is gone (2026-12-07); every seal is read from main's ledger
 
@@ -376,7 +377,8 @@ LOW_FALSE_ON = 0.10                      # fx_d1.MAX_FALSE_ON, reused (no new ba
 BRDD1_TWO_LETTER = 13                    # brdd-1's deciding two-letter cards: the target the size is set for
 ONE_LETTER_MAX = 3                       # N8: at most 3 one-letter cards on the page (consistency checks)
 PAGE_RULE = ("from the fold-2 pool less dev's DI files (B7, N5: one form a DI file, never a song's wet and dry forms "
-             "together), the page's blocks from factory files dev never used (B7), whole blocks as shipped (every one "
+             "together; the 4 backing sessions are shared with dev: a limit, read in the by-session row), the page's "
+             "blocks from factory files dev never used (B7), whole blocks as shipped (every one "
              "of reverb, delay and tremolo the file has on; files with none on are left out), half of each class's wet "
              "songs at the reduced level (Q3). The dry share 1/3 (1/5 when dev's false-on rate is at most 0.10, N4); "
              "dry crunch controls only from the reusable brdd-1 songs (B2). Classes as even as the pool allows. "
@@ -552,15 +554,27 @@ def auc(pos, neg):
     return s / (len(pos) * len(neg))
 
 
+NON_FINITE = "non-finite J0"            # review binding 3: a render fault never passes FXK
+
+
+def j0_bad(song):
+    """(Pure.) Does any of a song's FXK J0 values (either form, any preset) fail to be finite and positive? Such a song
+    is dropped from FXK, counted (`non_finite_j0`), never read as a separation."""
+    vals = [v for form in ("wet", "dry") for v in ((song.get("j0") or {}).get(form) or {}).values()]
+    return not vals or any(not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in vals)
+
+
 def fxk_effect_row(e, songs):
     """(Pure apart from the interval helpers.) One effect's FXK row. songs: the dev songs, each {"tag", "effects":
     [...], "dropped": bool, "j0": {"wet": {"base": J0, e: J0}, "dry": {...}}, "feat": {"wet": {"stem": {e: v}},
     "dry": {...}}}. -> {"code", "songs", "j0": {...}, "feature": {...}}."""
     from learn import board_search as S
 
-    live = [s for s in songs if not s.get("dropped")]
+    bad = [s for s in songs if not s.get("dropped") and j0_bad(s)]
+    live = [s for s in songs if not s.get("dropped") and not j0_bad(s)]
     pos = [s for s in live if e in s["effects"]]
-    row = {"effect": e, "songs": len(pos), "dropped": sum(1 for s in songs if s.get("dropped") and e in s["effects"])}
+    row = {"effect": e, "songs": len(pos), "dropped": sum(1 for s in songs if s.get("dropped") and e in s["effects"]),
+           "non_finite_j0": sum(1 for s in songs if e in s["effects"] and (s.get("why") == NON_FINITE or s in bad))}
     pairs, gw, gd = [], [], []
     for s in pos:
         w, d = s["j0"]["wet"], s["j0"]["dry"]
@@ -571,6 +585,7 @@ def fxk_effect_row(e, songs):
     jr = S.jk_row(pairs)
     j0_ok = bool(e in J0_EFFECTS and jr and jr["mean"] >= FXK_BAR - 1e-12 and gw and sum(gw) / len(gw) < 0)
     row["j0"] = {"separation": jr, "g_wet_mean": (sum(gw) / len(gw)) if gw else None,
+                 "g_wet": S.jk_row([(s["tag"], g) for s, g in zip(pos, gw)]),
                  "g_dry_mean": (sum(gd) / len(gd)) if gd else None, "passes": j0_ok,
                  "allowed": e in J0_EFFECTS}
     f = FEATURE[e]
@@ -655,13 +670,15 @@ def tally(settings, amp):
 
 # --- the setter's declared parts (U3; Phase 2) ------------------------------------------------------------------------------
 
-GRID = {"reverb": {"reverb/reverbMix": (0.12, 0.17, 0.29), "reverb/reverbDecay": (1.16, 2.59, 3.03)},
-        "delay": {"delay/delayMix": (0.09, 0.17, 0.29), "delay/delayFeedback": (0.19, 0.32)},
-        "tremolo": {"tremolo/tremoloDepth": (0.23, 0.33, 0.52)}}
+GRID = {"reverb": {"reverb/reverbMix": (0.12, 0.17, 0.29, 0.34), "reverb/reverbDecay": (1.16, 2.59, 3.03)},
+        "delay": {"delay/delayMix": (0.09, 0.17, 0.29, 0.41), "delay/delayFeedback": (0.19, 0.32)},
+        "tremolo": {"tremolo/tremoloDepth": (0.23, 0.33, 0.52, 0.66)}}
 GRID_RULE = ("each amount key's grid is the 25th, 50th and 75th percentiles of the test population (the factory blocks "
-             "with the effect on, the amount at shipped and at half in equal share: Q3), rounded to 2 decimals; the "
-             "decay likewise on the factory blocks; the delay feedback the 25th and 75th only (the plan's six delay "
-             "points); a test recomputes them from the installed factory folder (B7: a declared population prior)")
+             "with the effect on, the amount at shipped and at half in equal share: Q3), and a fourth point at the "
+             "75th percentile of the amounts as shipped (the code review's non-binding 10: the page's blocks are whole "
+             "and as shipped, so the loudest point reaches them), rounded to 2 decimals; the decay the 25th, 50th and "
+             "75th on the factory blocks; the delay feedback the 25th and 75th only; a test recomputes them from the "
+             "installed factory folder (B7: a declared population prior)")
 CANDIDATE_RULE = ("zero renders: the delay time is 2^cep_lag ms of the stem (fx_t0.features; fx_reader's cepstral peak "
                   "in 60 to 800 ms), the tremolo rate 2^mod_f Hz of the stem (fx_t0's modulation peak in 0.8 to 12 Hz), "
                   "folded into the tremolo range 1 to 10 Hz; every other key of a set effect is the product preset's "
@@ -685,7 +702,18 @@ SET_RULE = {
                    "before any page song is built"),
     "output": ("brd-fx's settings: P's keys exactly (product_rebuild's settings shape), each set effect's switch on, its "
                "gridded keys, its candidate time or rate and FIXED; nothing else changes"),
-    "renders": "P 1, reverb 9, delay 6, tremolo 3, the combination at most 1: at most 20 evaluations, 40 renders a form",
+    "renders": ("P 1, reverb 12, delay 8, tremolo 4, the combination at most 1: at most 26 evaluations, 52 renders a "
+                "form"),
+    "freeze": ("the code review's binding 1: thresholds.json is written once; the dev score records its sha256; the "
+               "freeze refuses unless set-dev.json is sealed (phase_board_fx_dev_outcome), its cell is SET-lean and its "
+               "thresholds and their sha256 are thresholds.json's. Non-binding 6: an effect whose own dev row has its "
+               "mean at or above 0 (or no row) is frozen off (never), with the reason recorded"),
+    "frozen_files": ("binding 2: freeze.json records the sha256 of every file the setter runs through (FROZEN_FILES); "
+                     "every later stage that applies the setter refuses on any difference (freeze_refusal)"),
+    "non_finite": ("binding 3: a form whose P has a non-finite or non-positive J0 is dropped and counted; a grid point "
+                   "with one is never chosen; a dev score pair with one is left out and counted"),
+    "d1_beside": ("B3 (non-binding 3): D1's delay reader's catch and false-on rates on the same dev forms, beside the "
+                  "setter's delay rates, at zero renders"),
 }
 SET_TABLE = (
     {"code": "SET-none", "match": {"lean": False},
@@ -751,12 +779,14 @@ def all_songs_row(cards, no_change, first=FX, second=PROD):
 
 
 def brde_outcome(cards, n_first, stopped=False, held=False, forms=None, sessions=None, tremolo=(), no_change=(),
-                 sim_draws=B.POWER_DRAWS):
+                 sim_draws=B.POWER_DRAWS, alone=None):
     """(Pure apart from the interval helpers and the power simulation.) brde-1's coded cell (BRDE_TABLE) and its rows.
     cards: board_page.read_cards' cards (first and second: brd-fx over brd-prod); forms: {tag: "wet" | "dry"};
     sessions: {tag: backing session}; tremolo: the flagged tags; no_change: tags where brd-fx set nothing (one letter
     or left off the page). The deciding row is the pooled two-letter cards; beside, never deciding (B4): wet, dry, by
-    class, clustered by backing session, the all-songs row with the no-change songs as ties."""
+    class, clustered by backing session, the all-songs row with the no-change songs as ties, the class counts, and
+    (B6) the cards where the alone aid was used against those where it was not (alone: {card id: True},
+    `board_page.alone_used`)."""
     from learn import board_rebuild2 as R2
 
     if stopped or held:
@@ -782,6 +812,13 @@ def brde_outcome(cards, n_first, stopped=False, held=False, forms=None, sessions
         beside["clustered_by_session"] = R2.cluster_row(cards, sessions, PAIR)
     beside["tremolo_flagged"] = sorted(tremolo)
     beside["all_songs"] = all_songs_row(cards, no_change)
+    if alone is not None:
+        used = [c for c in cards if alone.get(c["item"]["id"])]
+        rest = [c for c in cards if not alone.get(c["item"]["id"])]
+        beside["alone_used"] = B.read_rows(used, FX, PROD)["all"] if used else None
+        beside["alone_not_used"] = B.read_rows(rest, FX, PROD)["all"] if rest else None
+    beside["class_counts"] = {c: ((rows.get(c) or {}).get("cards") or 0) for c in ("clean", "crunch")}
+    beside["class_note"] = CLASS_NOTE
     out["beside"] = beside
     out["transfer_limits"] = TRANSFER_LIMITS
     if state["read"] and not state["thin"] and state["reading"] == B.NOT_KNOWN and sim_draws:
@@ -789,9 +826,15 @@ def brde_outcome(cards, n_first, stopped=False, held=False, forms=None, sessions
     return out
 
 
+CLASS_NOTE = ("BRDE-above moves both built slots on the pooled row; the outcome and the user update give the class "
+              "counts and say when the clean slot moves on few clean two-letter cards (the page leans crunch)")
 TRANSFER_LIMITS = ("B8: the wet truths use Morgan's own reverb, delay and tremolo, so the setter's grid can reproduce "
                    "them exactly; records use other units", "the factory prior may be lusher than records",
                    "the read is against off, not against song research",
+                   "dev and the page share the 4 backing sessions (DI and factory files are disjoint, sessions are not)",
+                   "where only some effects pass FXK, the passing effect's thresholds never see the failing kinds' "
+                   "wet songs as negatives (searching them would add product searches; the code review's "
+                   "non-binding 7, named as a limit)",
                    "a BRDE-above is 'current best for built songs with in-plugin effects'; released songs stay unjudged "
                    "until the Phase 4 live A/B")
 
@@ -804,9 +847,9 @@ RENDERS = {"tail check on X": 10, "dev builds": "32 (16 x 2) and 4 repeats on th
                   "oof 4 x 4 = 16",
            "dev product searches": "only for songs carrying a passing effect: about 265 a form (measured 253 to 267), "
                                    "at most 24 own forms (16 wet + 8 clean dry), at most about 6.4k",
-           "FXW": "2 a preset, at most 64", "dev setter": "at most 40 a form, at most 32 forms: 1,280",
+           "FXW": "2 a preset, at most 64", "dev setter": "at most 52 a form, at most 32 forms: 1,664",
            "dev score beside": "2 a preset, 2 presets a form: at most 128",
-           "page": "builds 2 a wet song; product runs about 265 a form; setter at most 40 a form; cards 2 a preset",
+           "page": "builds 2 a wet song; product runs about 265 a form; setter at most 52 a form; cards 2 a preset",
            "rate": "the product search measured 0.85 to 1.3 s a render (product-parity-crunch); fresh-process "
                    "prerolled renders unmeasured on X: the first shard reports it"}
 
@@ -874,13 +917,50 @@ IMPLEMENTER_CALLS = [
 ]
 
 
+AMEND = {
+    "verdict": "the code review of the U0-U4 PR (2026-12-08): PASS WITH FIXES, 3 binding and 12 non-binding",
+    "binding": {
+        "1": ("SET-none is a coded stop at the freeze: thresholds.json written once; the dev score records its sha256; "
+              "the freeze refuses unless set-dev.json is sealed at phase_board_fx_dev_outcome, its cell is SET-lean "
+              "and its thresholds and their sha256 are thresholds.json's (board_fx_set.freeze_doc, tested)"),
+        "2": ("freeze.json records the sha256 of every file the setter runs through (board_fx_set.FROZEN_FILES); "
+              "freeze_refusal refuses any later stage on a difference (tested)"),
+        "3": ("a non-finite or non-positive J0 in any of a song's FXK records drops the song, counted as 'non-finite "
+              "J0' (board_fx.j0_bad, board_fx_run.fxk_songs); in the setter it drops the form, never a chosen point, "
+              "and the dev score leaves such a pair out, counted (tested)"),
+    },
+    "non_binding_done": {
+        "1": "every stage refuses unless the product code is 0.7.133's (board_fx_run.require_pin)",
+        "2": "FXK's features read on half A of the trimmed stem, carrier and truth, like the setter; whole values beside",
+        "3": "D1's delay catch and false-on rates beside the setter's in set-dev.json (zero renders)",
+        "4": "brde_outcome takes the alone split (board_page.alone_used) as a beside row; the class counts beside",
+        "5": "build_brde_page refuses when more than ONE_LETTER_MAX songs play on one letter, counted where made",
+        "6": "the freeze sets an effect whose own dev row's mean is at or above 0 (or has no row) to never, with why",
+        "8": "the 4 shared backing sessions named in PAGE_RULE and TRANSFER_LIMITS",
+        "9": ("the reused crunch form's answer sha256 is recorded in plan.json (the parity outcome records no per-song "
+              "answer, so there is nothing sealed to check it against)"),
+        "10": "a fourth grid point per amount key at the shipped 75th percentile (0.34, 0.41, 0.66 as installed)",
+        "11": "draw.json records how many drawn delay blocks lie outside 60 to 800 ms",
+        "12": "the hold test's skip removed",
+        "FXK wet mean": "the wet mean's interval reported beside (j0.g_wet)",
+    },
+    "non_binding_not_done": {
+        "7": ("not searched: the failing kinds' wet songs would add about 1.1k product-search renders; named as a "
+              "limit in TRANSFER_LIMITS"),
+    },
+    "renders": 0,
+}
+
+
 def _cells(table):
     return {c["code"]: {k: c[k] for k in ("match", "when", "then", "best")} for c in table}
 
 
 def declaration():
-    """The code-built part of `phase_board_fx` (the ledger holds it; a test holds them equal)."""
-    d = {"keys": {"this": KEY, "declared_for_later": list(FX_KEYS[1:]), "read_from": SEALS_FROM},
+    """The code-built part of the declaration as amended (`phase_board_fx_amend`, after the code review; the ledger
+    holds it, a test holds them equal). `phase_board_fx` stays as first declared (append-only)."""
+    d = {"keys": {"this": KEY_AMEND, "amends": KEY, "declared_for_later": list(FX_KEYS[2:]), "read_from": SEALS_FROM},
+         "amendment": AMEND,
          "names": {"entry": FX, "opponent": PROD, "read": READ, "pair": list(PAIR), "data_folder": f"<data>/{DATA_DIR}",
                    "parts": list(PARTS), "grepped_free": list(NAMES_GREPPED),
                    "code": ["learn/board_fx.py", "learn/board_fx_build.py", "learn/board_fx_run.py",
@@ -959,11 +1039,12 @@ def grid_from(factory):
         on = [s for s in factory.values() if effects_on(s) and e in effects_on(s)]
         out[e] = {}
         for k, vals in keys.items():
-            v = np.array([float(s[k]) for s in on])
-            if k in REDUCE:
-                v = np.concatenate([v, v * REDUCE[k]])
+            shipped = np.array([float(s[k]) for s in on])
+            v = np.concatenate([shipped, shipped * REDUCE[k]]) if k in REDUCE else shipped
             qs = (25, 75) if k == "delay/delayFeedback" else (25, 50, 75)
             out[e][k] = tuple(round(float(np.percentile(v, q)), 2) for q in qs)
+            if k in REDUCE:                                  # the shipped upper quartile (non-binding 10)
+                out[e][k] += (round(float(np.percentile(shipped, 75)), 2),)
     return out
 
 
@@ -1003,6 +1084,15 @@ def cmd_declare(_args):
     print(json.dumps(declaration(), indent=1))
 
 
+def delay_out_of_range(songs):
+    """(Pure.) The code review's non-binding 11: how many drawn blocks hold a delay time outside 60 to 800 ms (a
+    non-synced factory delay keeps its shipped time; the setter's candidate folds into the range)."""
+    lo, hi = DELAY_RANGE_MS
+    bad = [s["tag"] for s in songs if "delay" in s.get("effects", ())
+           and not lo <= float((s.get("block") or {}).get("delay/delayTime", lo)) <= hi]
+    return {"count": len(bad), "tags": bad, "range_ms": list(DELAY_RANGE_MS)}
+
+
 def cmd_draw(a):
     pool = load_pool(a.data_dir)
     factory = load_factory()
@@ -1017,6 +1107,7 @@ def cmd_draw(a):
            "factory_files": len(factory), "grid_now": {e: {k: list(v) for k, v in g.items()} for e, g in grid.items()},
            "grid_equal": {e: {k: list(v) for k, v in g.items()} for e, g in grid.items()} == {
                e: {k: list(v) for k, v in g.items()} for e, g in GRID.items()}, **d}
+    doc["delay_out_of_range"] = delay_out_of_range(doc["songs"])
     for s in doc["songs"]:
         print(f"{s['cls']:6} {s['tag']} -> {s['wet']} {s['kind']:12} {s['level']:8} tempo "
               f"{s['tempo'] if s['tempo'] is None else round(s['tempo'], 1)} file {s['file']}")

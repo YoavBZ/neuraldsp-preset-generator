@@ -2333,12 +2333,12 @@ delay reader runs beside as a baseline (B3); it writes under the fx folder, neve
 settings with `model_preset.canonical_gate`, or brd-model's on a fallback). It refuses a P with a time effect on and
 returns P's keys exactly. It runs after the stage's time-effects check and never feeds the search (N7, tested on the
 real stage). Candidates cost zero renders: the delay time from the stem's cepstral lag, the tremolo rate from its
-modulation peak. The grid is each amount's quartiles over the Q3 population (reverb mix 0.12/0.17/0.29 with decay
-1.16/2.59/3.03; delay mix 0.09/0.17/0.29 with feedback 0.19/0.32; tremolo depth 0.23/0.33/0.52); a test recomputes it
-from the installed factory folder.
+modulation peak. The grid is each amount's quartiles over the Q3 population, plus a fourth point at the shipped upper
+quartile (reverb mix 0.12/0.17/0.29/0.34 with decay 1.16/2.59/3.03; delay mix 0.09/0.17/0.29/0.41 with feedback
+0.19/0.32; tremolo depth 0.23/0.33/0.52/0.66); a test recomputes it from the installed factory folder.
 - A loop effect is on when its best grid point's J0 gain reaches its threshold. A direct effect is on when the stem's
   feature reaches its threshold, at the point whose render's feature is nearest the stem's. Two loop effects whose
-  combination is worse than the better one alone keep that one. At most 40 renders a form, half A only.
+  combination is worse than the better one alone keep that one. At most 52 renders a form, half A only.
 - Thresholds are frozen on dev: true-ons minus false-ons at its maximum, ties to the higher, the whole curve reported.
   They are sealed with the setter's code hash (`phase_board_fx_freeze`) before any page song is built.
 - **The dev cell** (`SET_TABLE`, in-sample, said so): **SET-lean** when some set effect's mean ln(J0 brd-fx / J0
@@ -2382,7 +2382,7 @@ against off, not against the song research. Released songs stay unjudged until P
 - Phase 1: the tail check 10; dev builds 32, plus 4 repeats; P0 about 336; FXK 144, plus 16 for the out-of-family
   twins.
 - Product searches, after FXK-go only: about 265 a form, at most about 6.4k.
-- FXW at most 64; the setter at most 1,280; the dev score beside at most 128.
+- FXW at most 64; the setter at most 1,664; the dev score beside at most 128.
 - The page's renders are counted at its draw.
 - Fresh prerolled renders on X are not yet measured: the first shard reports the rate.
 
@@ -2398,3 +2398,27 @@ readability check is FXK. Seeds: board seed + 10 for dev, + 11 for the page.
 - The X tail check's design and its −60 dB bar.
 - The x0.5 reduced level.
 - Dev searches only the forms of songs carrying a passing effect.
+
+### Amendment after the code review (2026-12-08, `phase_board_fx_amend`)
+
+The code review passed the code with 3 binding fixes and 12 non-binding ones. The fixes are in the same PR, at zero
+renders. The ledger keeps `phase_board_fx` as first declared and appends `phase_board_fx_amend`, the declaration as
+amended; a test holds the code equal to it.
+- **SET-none is a coded stop at the freeze (binding 1).** `thresholds.json` is written once. The dev score records its
+  sha256. The freeze refuses unless `set-dev.json` is sealed (`phase_board_fx_dev_outcome`), its cell is SET-lean,
+  and its thresholds and their sha256 are `thresholds.json`'s.
+- **The freeze covers every file the setter runs through (binding 2).** `freeze.json` records each file's sha256
+  (`FROZEN_FILES`); Phase 3 refuses on any difference (`freeze_refusal`). The product's own files stay held by the pin.
+- **A non-finite J0 never passes (binding 3).** A song with a non-finite or non-positive J0 in any FXK record is
+  dropped and counted ("non-finite J0"). In the setter such a P drops the form, such a grid point is never chosen,
+  and the dev score leaves such a pair out, counted.
+- **Done from the non-binding list.** Every stage checks the pin first. FXK's features are read on half A like the
+  setter's, with the whole values beside. D1's delay catch and false-on rates sit beside the setter's in
+  `set-dev.json`. The outcome takes the alone split and the class counts beside. The page builder refuses when more
+  than 3 songs play on one letter, counted where the letters are made. An effect whose own dev row leans worse is
+  frozen off, with the reason. The shared backing sessions are named as a limit. The reused crunch answer's sha256 is
+  recorded in the plan (the parity outcome holds no per-song answer to check it against). The grid gains the shipped
+  upper quartile (setter at most 52 renders a form). The draw counts delay blocks outside 60 to 800 ms. The hold
+  test's escape is gone. FXK reports the wet mean's interval beside.
+- **Not done: searching the failing kinds' wet songs as negatives (non-binding 7).** It would add about 1.1k product
+  search renders, so it is named as a transfer limit instead.
