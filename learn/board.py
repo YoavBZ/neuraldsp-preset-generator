@@ -1963,6 +1963,93 @@ def brdd_table_problems(table):
     return table_problems(table, (ROW_FIRST, ROW_SECOND), brdd_states())
 
 
+# brd-fx (T5, declared 2026-12-08; ledger `phase_board_fx`; its pure core and declaration are `learn/board_fx.py`): the
+# product's preset at 0.7.133 (brd-prod: its route.json with brd-model's gate, time effects off on every board song)
+# with reverb, delay and tremolo set from the song. One read, brde-1, keyed by its read id (the review's B4): built
+# wet twins and dry controls on one page, the deciding row the pooled two-letter cards at 90%. brd-prod is not a new
+# method: it is the product's output, which reproduces each built slot's current best (`PROD_OF`), so a brde-1 cell
+# moves a built slot whose best is brd-rebuild (clean) or brd-dyn (crunch) as if that entry were the read's second.
+FX, PROD = "brd-fx", "brd-prod"
+READ_FX = "brde-1"
+FX_PAIR = (FX, PROD)                   # first over second
+PROD_OF = {("built", "clean"): REBUILD, ("built", "crunch"): DYN}   # 0.7.133's route per built slot (the parities)
+PROD_READS = (READ_FX,)
+BRDE_THIN = 8                          # judged two-letter first hearings: under 8, board.power at a true share of 0.8
+#                                        is at most 0.5 (0.50 at 8, 0.26 at 6; 40,000 draws, 2026-12-08)
+BRDE_HOLD_CITES = ("F47: J0's weighting of effects against tone does not hold across pages",
+                   "F70: a 0.02 keep margin gave 3 false keeps of 3 on dry captures")
+BRDE_STOPS = ("FXK-none: no effect readable through the stem and the carrier (Phase 1's coded stop)",
+              "SET-none: no effect leans better on dev by the score (Phase 2's coded stop)",
+              "a technical stop (phase_board_fx_stop: the tail check, a repeat not bit-exact, the render path)")
+BRDE_TABLE = (
+    {"code": "BRDE-stopped", "match": {"stopped": True},
+     "when": "a coded stop of phase_board_fx before the page: " + "; ".join(BRDE_STOPS),
+     "then": ("no page; the stop goes to the user naming which effects are unreadable, with the evidence (FXK's rows) "
+              "and the next route (a stem that keeps tails); the built slots keep their best"), "best": ROW_SECOND},
+    {"code": "BRDE-held", "match": {"stopped": False, "held": True},
+     "when": ("the score holds the page: ln(J0 brd-fx / J0 brd-prod) on half B through the true DI against the wet "
+              "truth, over the page's two-letter songs without the tremolo-flagged ones (B5: J0 is frame-aligned, so a "
+              "tremolo's rate or phase reads as a loss), has its 90% interval wholly above zero and the mean at +0.10 "
+              "or beyond, and the user has not asked to hear it"),
+     "then": ("the effect size by the score goes to the user with " + " and ".join(BRDE_HOLD_CITES) + ", recommending "
+              "the page be sat anyway; no page unless asked. Not an ear result"), "best": ROW_SECOND},
+    {"code": "BRDE-void", "match": {"stopped": False, "held": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered (board.min_read)",
+     "then": "the page is not read; finish it", "best": ROW_SECOND},
+    {"code": "BRDE-thin", "match": {"stopped": False, "held": False, "read": True, "thin": True},
+     "when": (f"fewer than {BRDE_THIN} two-letter first hearings judged (ranked, not can't-judge): at 8 the board's "
+              "power at a true share of 0.8 is 0.5"),
+     "then": ("not a read: the counts and the share go to the user; a second page sized from the observed share and "
+              "dev's catch rate, or the user decides"), "best": ROW_SECOND},
+    {"code": "BRDE-above",
+     "match": {"stopped": False, "held": False, "read": True, "thin": False, "reading": HEARD_ABOVE},
+     "when": "brd-fx heard above brd-prod on the pooled two-letter cards (the all row, 90%, delete-one-song)",
+     "then": ("brd-fx is the current best for built songs with in-plugin effects (B8: the wet truths use Morgan's own "
+              "reverb, delay and tremolo, so the setter's grid can reproduce them exactly; the factory prior may be "
+              "lusher than records; the read is against off, not against song research; released songs stay unjudged "
+              "until the Phase 4 live A/B). The product stage (Phase 4) is planned: song reading wins over research, "
+              "and on a conflict the product asks the user (the user, 2026-12-08)"), "best": ROW_FIRST},
+    {"code": "BRDE-unknown",
+     "match": {"stopped": False, "held": False, "read": True, "thin": False, "reading": NOT_KNOWN},
+     "when": "brd-fx over brd-prod not known by ear (the all row)",
+     "then": ("brd-fx stays a candidate: the share, its 90% interval, the closeness gap, the power at the interval's "
+              "upper end and the split rows (wet, dry, by class, clustered by backing session) to the user; a second "
+              "page sized from the observed share, or the user decides. Never 'failed'"), "best": ROW_SECOND},
+    {"code": "BRDE-below",
+     "match": {"stopped": False, "held": False, "read": True, "thin": False, "reading": HEARD_BELOW},
+     "when": "brd-fx heard below brd-prod (the all row)",
+     "then": ("dropped as built, with its effect size; the dry row (false-ons) and the wet row (wrong settings) and the "
+              "card notes say which lost; that effect's threshold is raised or its setter dropped. Where the score "
+              "said closer, the clips and the score are audited first"), "best": ROW_SECOND},
+)
+READ_TABLES[READ_FX] = BRDE_TABLE                                  # keyed by read id: its second resolves per slot
+READ_ID_TABLES = tuple(k for k in READ_TABLES if isinstance(k, str))
+READ_SLOTS[READ_FX] = (("built", "clean"), ("built", "crunch"))
+
+
+def brde_states():
+    """Every reachable state of BRDE_TABLE: a stop; the hold; a page not read (any thinness and reading); a read page
+    thin (any reading) or not thin with each reading."""
+    out = [{"stopped": True}, {"stopped": False, "held": True}]
+    for r in (False, True):
+        for th in (False, True):
+            out += [{"stopped": False, "held": False, "read": r, "thin": th, "reading": x} for x in READINGS]
+    return out
+
+
+def brde_table_problems(table=BRDE_TABLE):
+    """(Pure.) BRDE_TABLE's guard over its states; a cell's best is the read's first or second entry."""
+    return table_problems(table, (ROW_FIRST, ROW_SECOND), brde_states())
+
+
+def prod_second(rid, second, slot, cur):
+    """(Pure.) The read's second as seen by a slot: on a brd-prod read (`PROD_READS`), brd-prod stands for the entry
+    the product reproduces on that slot (`PROD_OF`) when that entry is the slot's current best; otherwise `second`."""
+    if rid in PROD_READS and second == PROD and PROD_OF.get(tuple(slot)) == cur:
+        return cur
+    return second
+
+
 def row_best(cell_best, first, second):
     """(Pure.) A cell's "current best after" on a read: ROW_FIRST and ROW_SECOND resolve to the read's first and second
     entries (the BRDD tables); any other value is itself."""
@@ -3557,8 +3644,9 @@ def current_bests(reads, candidates, start=NOW):
         for s in read_slots(r):
             cur = best[s]
             if cell is not None:
-                after = row_best(cell["best"], first, second)            # brd-dyn's BRDD tables: the read's own pair
-                if cur in (first, second) and (after in candidates or after == cur):
+                sec = prod_second(rid, second, s, cur)                   # brde-1: brd-prod is the slot's product entry
+                after = row_best(cell["best"], first, sec)               # brd-dyn's BRDD tables: the read's own pair
+                if cur in (first, sec) and (after in candidates or after == cur):
                     best[s] = after
             elif cur == second and first in candidates and heard:
                 best[s] = first

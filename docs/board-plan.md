@@ -2260,3 +2260,165 @@ record without one reads "rule"), and the stage's near-silent warning is printed
 - **One end-to-end run** on a brdd-1 crunch song (`--start 0`): 282 s (search 233 s, 269 renders); the stem, rebuilt
   DI, carrier and start are hash-equal to the parity's, and the answer equals the sealed brd-dyn preset; installed in
   Morgan Amps Suite X/User with brd-model's gate.
+
+## brd-fx: effects set from the song (declared 2026-12-08)
+
+**Declared 2026-12-08** (ledger `board` `phase_board_fx`; later `_draw`, `_fxk_outcome`, `_dev`, `_dev_outcome`,
+`_freeze`, `_page_draw`, `_stop`, the two entries' keys and `phase_board_read_brde-1` with its `_outcome`). Task T5,
+from the brd-fx plan and its independent review (PASS WITH AMENDMENTS: B1 to B8 binding, N1 to N9 non-binding, all
+accepted by the orchestrator; N2 as "fixed off"), after the user's answers (Q1, Q2, Q3, and Q5 "GO"). This unit is the
+code only (U0 to U4): zero renders, no separation, no draw, and no preset the product ships changes.
+
+**Gate.**
+1. Board entry: **brd-fx**, the product's preset at 0.7.133 with reverb, delay and tremolo set from the song. Its
+   opponent is **brd-prod**, the shipped preset (every time effect off on every board song). The page is **brde-1**.
+2. Product change: on BRDE-above, the product sets time effects from the song. The song reading wins over the song
+   research; on a conflict the product asks the user (Q1). That is Phase 4, a separate plan.
+3. Cheapest: wet twins of built songs that already exist. The readability check FXK (about 250 renders with brd-model's
+   preset and the twins) gates every product search (B1); crunch dry forms reuse sealed product runs (B2).
+4. Next: FXK-none stops with no page; FXK-go runs the searches, FXW and the setter; SET-none stops; SET-lean freezes
+   the setter, draws the page and reads brde-1 by `BRDE_TABLE`.
+5. End to end: brde-1 by ear in the song, paired, ties allowed; J0 beside. FXK and FXW are diagnostics.
+
+**Drift signals, named.** FXK uses the true effect block, an oracle row: it only chooses which setter to build and gates
+the spend, never adoption. FXW reads dry settings against the dry true guitar, a true-DI row. The dev score beside is
+in-sample.
+
+**Scope (Q2).** Reverb, delay and tremolo. The doubler, the delay's width and the amp's spring are out of v1.
+
+**The wet twin** (`learn/board_fx_build.py`). An existing built song (fold 2 for the product's C′ net) with an effect
+block: its stored true DI through its dry true preset plus the block, rendered fresh, primed and prerolled (2 renders),
+then placed in the song by the song's own stored parts (`board_build.place_mix`). The stored parts read back from disk
+must replay the twin's mid sha256 for sha256, and the first two twins render their truth twice, bit-exact, else a
+technical stop. The files keep the board's layout, so `board.render_song` reads a twin as any built song.
+- **The block rule.** A block is one factory preset's modules (the X factory folder: 108 files under Artists, Neural
+  DSP and the Default preset, never User) for the twin's kind, switched on. A synced delay time or tremolo rate runs
+  free at the backing's tempo (N1: `analysis.features.tempo` on the stored backing, folded by octaves into 60 to 800 ms
+  and 1 to 10 Hz). Ping-pong is off and the width 0 in every test block and every setter point (N2).
+- **The level (Q3).** Half the blocks as shipped, half at a reduced level: the amount key x0.5 (reverb mix, delay mix,
+  tremolo depth: about −6 dB on a reverb's or delay's wet level, half a tremolo's swing). Every other key stays as
+  shipped. The scale is the implementer's proposal, for the reviewer to check.
+- **The X tail check (10 renders).** r1-tail's probe on Morgan Amps Suite X: as planned, with 6 s of preroll, the
+  priming tail alone, with 12 s of preroll, and the 6-s render again. It passes when the 6-s and 12-s renders differ by
+  at most −60 dB of the clip and the repeat is bit-exact. A miss is a technical stop.
+- **The out-of-family twins (N3, zero renders).** 4 twins with an open-source delay or reverb (pedalboard) on the dry
+  true guitar. Their truth stays the dry preset; they sit beside FXK and never decide a cell.
+
+**The pool and the dev draw.** The pool is every fold-2 song of the four built roots: 51 songs, 18 clean (3 flagged for
+session bleed, kept and flagged) and 33 crunch. Dev draws 16 songs, 8 clean and 8 crunch. Each class gets 2 of each
+kind (delay, reverb, tremolo, reverb plus delay), one at each level, one song a DI file and one factory file a song.
+Crunch dev songs come only from the 13 brdd-1 songs whose sealed product-parity-crunch run took the rebuild route
+(B2). The draw is seeded (board seed + 10) and sealed (`phase_board_fx_draw`) before any build.
+
+**Phase 1: the readability check first (B1)** (`learn/board_fx_run.py`). Each dev song has two forms: its wet twin
+and its dry song. A form is a product work folder. A crunch dry form is product-parity-crunch's sealed folder, its
+inputs recomputed equal to the sealed parity plan's and read only (B2). The stages run separation, the C′ rebuild, the
+model path (P0, brd-model's preset, about 12 renders a form) and the class's carrier. FXK then renders P0 and P0 with
+each of the song's true effect modules, fresh and prerolled, through the form's carrier. J0 is read against the form's
+stem on half A (the search's own judge). The fx_t0 features are read on the stem, the carrier and the true guitar. D1's
+delay reader runs beside as a baseline (B3); it writes under the fx folder, never the product folder's delay file.
+- **FXK per effect** (`FXK_EFFECT_TABLE`): **FXK-loop** when J0 separates wet from dry (reverb and delay only; the mean
+  of g(dry) − g(wet) at least 0.10, with g(wet) below 0 on average); **FXK-direct** when not by J0 but its feature
+  separates the wet stems (at least 75% of pairs up and an AUC of 0.75, over at least 3 songs); **FXK-off** when
+  neither (a named gap; its next route is a stem that keeps tails); **FXK-thin** under 3 songs.
+- **The run's cell** (`FXK_RUN_TABLE`): **FXK-stopped** on a technical stop; **FXK-none**, no effect readable, which
+  stops with no product search and no page; **FXK-go**, which runs the product's searches. Those run only on the dev
+  songs carrying a passing effect, sealed first as `phase_board_fx_dev`. Their code is pinned to 0.7.133's blobs.
+- **FXW** (a diagnostic; `FXW_TABLE`). Where both forms took the rebuild route (N9), the product's preset from the wet
+  song against the one from its dry twin, through the true DI against the dry true guitar on half B. **FXW-pushes**
+  (decided above zero, mean at +0.10 or beyond) means a later amendment holds the set effects on during the dry
+  search. **FXW-none** and **FXW-thin** change nothing.
+
+**Phase 2: the setter** (`learn/board_fx_set.py`). It starts from P, the product's written preset (route.json's
+settings with `model_preset.canonical_gate`, or brd-model's on a fallback). It refuses a P with a time effect on and
+returns P's keys exactly. It runs after the stage's time-effects check and never feeds the search (N7, tested on the
+real stage). Candidates cost zero renders: the delay time from the stem's cepstral lag, the tremolo rate from its
+modulation peak. The grid is each amount's quartiles over the Q3 population, plus a fourth point at the shipped upper
+quartile (reverb mix 0.12/0.17/0.29/0.34 with decay 1.16/2.59/3.03; delay mix 0.09/0.17/0.29/0.41 with feedback
+0.19/0.32; tremolo depth 0.23/0.33/0.52/0.66); a test recomputes it from the installed factory folder.
+- A loop effect is on when its best grid point's J0 gain reaches its threshold. A direct effect is on when the stem's
+  feature reaches its threshold, at the point whose render's feature is nearest the stem's. Two loop effects whose
+  combination is worse than the better one alone keep that one. At most 52 renders a form, half A only.
+- Thresholds are frozen on dev: true-ons minus false-ons at its maximum, ties to the higher, the whole curve reported.
+  They are sealed with the setter's code hash (`phase_board_fx_freeze`) before any page song is built.
+- **The dev cell** (`SET_TABLE`, in-sample, said so): **SET-lean** when some set effect's mean ln(J0 brd-fx / J0
+  brd-prod) through the true DI against the truth on half B is below 0; **SET-none** otherwise, which stops with no
+  page.
+
+**Phase 3: the page brde-1.**
+- **The draw.** From the pool less dev's DI files, and with factory files dev never used (B7). Whole blocks as
+  shipped, half of each class's wet songs at the reduced level. One form a DI file (N5). The dry share is 1/3, or 1/5
+  when dev's false-on rate is at most 0.10 (N4). Classes are as even as the pool allows. The page holds
+  max(24, ceil(13 / r)) songs, capped by the pool, where r is the expected two-letter share and 13 is brdd-1's
+  two-letter count. The draw is sealed (`phase_board_fx_page_draw`) before any page song is built.
+- **The cards.** The regular layout; headphones asked. Songs where brd-fx set nothing play on one letter, at most 3
+  (N8, `ONE_LETTER_MAX`); the rest count as ties in the all-songs row. Cards with tremolo are flagged
+  phase-sensitive in the key. Every card also plays its clips **alone**, an aid only (B6): the in-song rank is the
+  answer, and a card's use of the aid is stamped (`alone_used`) and read as a separate split.
+- **The hold (B5).** The score holds the page when ln(J0 brd-fx / J0 brd-prod) on half B over the two-letter songs,
+  the tremolo-flagged ones left out, has its 90% interval wholly above zero and its mean at +0.10 or beyond. It goes to
+  the user citing F47 and F70, recommending the page be sat anyway.
+
+**`BRDE_TABLE`** (`learn/board.py`, keyed by its read id; B4). The deciding row is the pooled two-letter cards at 90%,
+delete-one-song. Beside, never deciding: wet, dry, by class, clustered by backing session, and the all-songs row.
+
+| Cell | When | Then |
+|---|---|---|
+| BRDE-stopped | a coded stop before the page (FXK-none, SET-none, a technical stop) | no page; the stop and its evidence go to the user |
+| BRDE-held | the score holds the page and the user has not asked to hear it | the effect size to the user; no page unless asked |
+| BRDE-void | under 85% of the first hearings answered | not read; finish the page |
+| BRDE-thin | fewer than 8 two-letter first hearings judged (power 0.5 at a true share of 0.8) | not a read; a second page sized from the share, or the user decides |
+| BRDE-above | brd-fx heard above brd-prod | brd-fx is the current best for built songs with in-plugin effects; Phase 4 is planned |
+| BRDE-unknown | not known by ear | a candidate; the share, interval and split rows to the user |
+| BRDE-below | heard below | dropped as built; the dry and wet rows say whether false-ons or wrong settings lost |
+
+brd-prod is not a new method: it is the product's output, which reproduces each built slot's current best. So a brde-1
+cell moves a built slot whose best is brd-rebuild (clean) or brd-dyn (crunch) as if that entry were the read's second
+(`board.PROD_OF`, `prod_second`). Every outcome carries the transfer limits (B8). The wet truths use Morgan's own
+effects, so the setter's grid can reproduce them exactly. The factory prior may be lusher than records. The read is
+against off, not against the song research. Released songs stay unjudged until Phase 4's live A/B.
+
+**Renders (N6: a fresh evaluation counts 2).**
+- Phase 1: the tail check 10; dev builds 32, plus 4 repeats; P0 about 336; FXK 144, plus 16 for the out-of-family
+  twins.
+- Product searches, after FXK-go only: about 265 a form, at most about 6.4k.
+- FXW at most 64; the setter at most 1,664; the dev score beside at most 128.
+- The page's renders are counted at its draw.
+- Fresh prerolled renders on X are not yet measured: the first shard reports the rate.
+
+**Names** (grepped free before this declaration): brd-fx, brd-prod, brde-1, `BRDE_*`, `FXK-*`, `FXW-*`, `SET-*`,
+`phase_board_fx*`, the data folder board-fx, and the twin tags fx-wet and fx-oof. FXR is taken in these docs, so the
+readability check is FXK. Seeds: board seed + 10 for dev, + 11 for the page.
+
+**Implementer calls, for the reviewer.**
+- The bleed-flagged songs stay in the pool, flagged.
+- The grid is recomputed on the Q3 population.
+- Every FXK and setter evaluation is prerolled, effects on or off.
+- The FXK rules are as stated above.
+- The X tail check's design and its −60 dB bar.
+- The x0.5 reduced level.
+- Dev searches only the forms of songs carrying a passing effect.
+
+### Amendment after the code review (2026-12-08, `phase_board_fx_amend`)
+
+The code review passed the code with 3 binding fixes and 12 non-binding ones. The fixes are in the same PR, at zero
+renders. The ledger keeps `phase_board_fx` as first declared and appends `phase_board_fx_amend`, the declaration as
+amended; a test holds the code equal to it.
+- **SET-none is a coded stop at the freeze (binding 1).** `thresholds.json` is written once. The dev score records its
+  sha256. The freeze refuses unless `set-dev.json` is sealed (`phase_board_fx_dev_outcome`), its cell is SET-lean,
+  and its thresholds and their sha256 are `thresholds.json`'s.
+- **The freeze covers every file the setter runs through (binding 2).** `freeze.json` records each file's sha256
+  (`FROZEN_FILES`); Phase 3 refuses on any difference (`freeze_refusal`). The product's own files stay held by the pin.
+- **A non-finite J0 never passes (binding 3).** A song with a non-finite or non-positive J0 in any FXK record is
+  dropped and counted ("non-finite J0"). In the setter such a P drops the form, such a grid point is never chosen,
+  and the dev score leaves such a pair out, counted.
+- **Done from the non-binding list.** Every stage checks the pin first. FXK's features are read on half A like the
+  setter's, with the whole values beside. D1's delay catch and false-on rates sit beside the setter's in
+  `set-dev.json`. The outcome takes the alone split and the class counts beside. The page builder refuses when more
+  than 3 songs play on one letter, counted where the letters are made. An effect whose own dev row leans worse is
+  frozen off, with the reason. The shared backing sessions are named as a limit. The reused crunch answer's sha256 is
+  recorded in the plan (the parity outcome holds no per-song answer to check it against). The grid gains the shipped
+  upper quartile (setter at most 52 renders a form). The draw counts delay blocks outside 60 to 800 ms. The hold
+  test's escape is gone. FXK reports the wet mean's interval beside.
+- **Not done: searching the failing kinds' wet songs as negatives (non-binding 7).** It would add about 1.1k product
+  search renders, so it is named as a transfer limit instead.

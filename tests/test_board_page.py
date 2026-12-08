@@ -1210,3 +1210,87 @@ def test_brdr_under_85_percent_answered_is_brdr_void(tmp_path, monkeypatch):
     assert B.read_log(root)[-1]["event"] == "void" and not B.read_json(RB.READ_REBUILD, root).exists()
     P.cmd_read(A(data_dir=data, read=RB.READ_REBUILD, answers=str(rebuild_answers(tmp_path, key)), sim_draws=0))
     assert json.loads(B.read_json(RB.READ_REBUILD, root).read_text())["code"] == "BRDR-above"
+
+
+# --- brde-1 (brd-fx over brd-prod): the alone aid (B6), the one-letter cap (N8), the tremolo flag ----------------------
+
+def test_the_alone_aid_adds_alone_keys_and_stamps_their_first_use():
+    js = P.alone_aid_js(P.read_js())
+    assert 'k.concat(k.map(x => x + "_al"))' in js and "a0.alone_used = Date.now()" in js and "stampReady" in js
+    assert js.rstrip().endswith("paint();") and js.count("const pickInSong = pick;") == 1
+    html = P.alone_aid_cards(ITEMS, 2)
+    cards = re.findall(r'<article class="item".*?</article>', html, re.S)
+    assert len(cards) == 2 and all('data-alone="1"' in c for c in cards)
+    assert 'data-k="ref_al"' in cards[0] and 'data-k="A_al"' in cards[0] and 'data-k="B_al"' in cards[0]
+    assert 'data-k="B_al"' not in cards[1]                                # one-letter card: its own letters only
+    assert all("Can't judge this one" in c and 'data-r="1"' in c for c in cards)   # the regular card, one rank
+    assert P.alone_used({"i1": {"alone_used": 1}, "i2": {"rank": {}}}) == {"i1": True}
+
+
+def test_the_brde_key_caps_one_letter_cards_and_flags_tremolo():
+    from learn import board_fx as F
+
+    ex = P.brde_key_extra(["b", "a"], ["c"])
+    assert ex["one_letter"] == ["a", "b"] and ex["phase_sensitive"] == ["c"]
+    with pytest.raises(SystemExit, match="N8"):
+        P.brde_key_extra([str(i) for i in range(F.ONE_LETTER_MAX + 1)], [])
+
+
+def test_the_brde_page_plays_each_card_in_the_song_and_alone_and_names_nothing(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    from learn import board_fx as F
+
+    root = made_up_board(tmp_path, monkeypatch)
+    board = json.loads(B.board_json(root).read_text())
+    rng = np.random.default_rng(4)
+    for s in SONGS:
+        td = B.truth_dir(s["tag"], root)
+        td.mkdir(parents=True)
+        np.save(td / "guitar.npy", 0.1 * rng.standard_normal(48000 * 2))
+    for name in (F.FX, F.PROD):
+        B.clips_dir(name, root).mkdir(parents=True)
+        for s in SONGS:
+            for suf in ("", P.ALONE_SUFFIX):
+                np.save(B.clips_dir(name, root) / f"{s['tag']}{suf}.npy", 0.1 * rng.standard_normal(48000 * 2))
+    one, trem = SONGS[0]["tag"], SONGS[1]["tag"]
+    P.build_brde_page(None, SONGS, board, root, None, one_letter=[one], tremolo=[trem])
+    key = json.loads(B.key_path(F.READ, root).read_text())
+    assert key["first"] == F.FX and key["second"] == F.PROD and key["alone_aid"] is True and key["alone"] is False
+    assert key["one_letter"] == [one] and key["phase_sensitive"] == [trem]
+    assert all(len(it["letters"]) == 1 for it in key["items"] if it["tag"] == one)
+    pdir = B.page_dir(F.READ, root)
+    fmap = json.loads((pdir / "files.json").read_text())
+    assert len(fmap["files"]) == sum(2 * (len(it["letters"]) + 1) for it in key["items"])
+    assert all("alone" in v for v in key["levels"].values())
+    page = (pdir / "index.html").read_text()
+    assert page.count('data-alone="1"') == len(key["items"]) and "Headphones, please." in page
+    assert B.leaks(P.text_part(page), {F.FX, F.PROD, *[s["tag"] for s in SONGS]}) == []
+
+
+def test_the_brde_page_counts_one_letter_songs_where_they_are_made(tmp_path, monkeypatch):
+    """The code review's non-binding 5: identical clips play on one letter too; the page is refused, before anything
+    is written, when more songs than ONE_LETTER_MAX play on one letter, even if the caller's list is within the cap."""
+    np = pytest.importorskip("numpy")
+    from learn import board_fx as F
+
+    root = made_up_board(tmp_path, monkeypatch)
+    board = json.loads(B.board_json(root).read_text())
+    rng = np.random.default_rng(5)
+    for s in SONGS:
+        td = B.truth_dir(s["tag"], root)
+        td.mkdir(parents=True)
+        np.save(td / "guitar.npy", 0.1 * rng.standard_normal(48000 * 2))
+    clips = {s["tag"]: 0.1 * rng.standard_normal(48000 * 2) for s in SONGS}
+    for name in (F.FX, F.PROD):
+        B.clips_dir(name, root).mkdir(parents=True)
+        for i, s in enumerate(SONGS):
+            for suf in ("", P.ALONE_SUFFIX):
+                y = clips[s["tag"]] if i < 4 else 0.1 * rng.standard_normal(48000 * 2)   # 4 songs: identical
+                np.save(B.clips_dir(name, root) / f"{s['tag']}{suf}.npy", y)
+    assert F.ONE_LETTER_MAX == 3
+    with pytest.raises(SystemExit, match="4 songs play on one letter, the cap is 3"):
+        P.build_brde_page(None, SONGS, board, root, None, one_letter=[SONGS[0]["tag"]], tremolo=[])
+    assert not B.key_path(F.READ, root).exists() and not B.page_dir(F.READ, root).exists()
+    P.build_read_page(None, F.READ, F.FX, F.PROD, SONGS, board, root, alone_aid=True, max_same=4)
+    key = json.loads(B.key_path(F.READ, root).read_text())
+    assert sum(1 for it in key["items"] if len(it["letters"]) == 1 and not it.get("repeat_of")) == 4

@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-07.
+lives in the linked documents. Last updated 2026-12-08.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -113,6 +113,17 @@ lives in the linked documents. Last updated 2026-12-07.
   2026-12-07) then set crunch to brd-model's gate, as clean has. Phase B passed: 13 of 13 crunch XMLs null at the
   drift floor against their references, the 2 fallback writes give brd-model's settings, and one end-to-end run on a
   brdd-1 crunch song reproduced the parity's inputs and the sealed answer (282 s).
+- **T5, brd-fx, declared 2026-12-08** ([plan section](board-plan.md#brd-fx-effects-set-from-the-song-declared-2026-12-08);
+  ledger `phase_board_fx`; code `learn/board_fx.py`, `learn/board_fx_build.py`, `learn/board_fx_run.py`,
+  `learn/board_fx_set.py`, brde-1's page in `learn/board_page.py`). brd-fx is the product's preset at 0.7.133 with
+  reverb, delay and tremolo set from the song. It is read against brd-prod (the shipped preset, effects off) on the
+  page brde-1 (`BRDE_TABLE`). Built wet twins (a factory block on a built song's dry truth: half as shipped, half at
+  x0.5 on the amount, Q3) make the truth known.
+  - The readability check FXK runs first and stops with no page if no effect is readable through the stem and the
+    carrier (B1). Only then do the product's searches run; crunch dry forms reuse product-parity-crunch's sealed runs
+    (B2).
+  - The setter's thresholds are frozen on dev before the page is drawn on disjoint DI and factory files (B7).
+  - Zero renders so far: the code PR waits on review, then the draw's hash PR.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

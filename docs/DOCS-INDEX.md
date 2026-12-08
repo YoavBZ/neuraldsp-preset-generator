@@ -141,6 +141,12 @@ was declared, what was measured, and the research behind it.
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
   against brd-rebuild; the score cell SFL first (`SFL_TABLE`), page brdf-1 only on SFL-candidate. Run and audited
   2026-12-07: SFL-none, "not shown", by the score (+0.238 [−0.028, +0.503] on 18); no page.
+  **brd-fx** (T5, declared 2026-12-08, its own section of the same plan; code `learn/board_fx.py` (the declaration,
+  the block, draw and size rules, the FXK, FXW, SET and brde-1 outcomes), `learn/board_fx_build.py` (the wet twins,
+  the X tail check, the out-of-family twins), `learn/board_fx_run.py` (Phase 1: the forms, the product's stages, FXK,
+  D1 beside, the dev searches after FXK-go, FXW), `learn/board_fx_set.py` (the setter and its thresholds), and
+  brde-1's page with the alone aid in `learn/board_page.py`; `BRDE_TABLE` in `learn/board.py`; ledger
+  `phase_board_fx` and its later keys). Zero renders at declaration.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
