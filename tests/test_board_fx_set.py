@@ -260,12 +260,17 @@ def test_the_freeze_hashes_every_file_the_setter_runs_through_and_refuses_a_chan
     for p in FS.FROZEN_FILES:
         (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / p).write_text(p)
-    assert {"learn/board_fx_set.py", "learn/board_fx.py", "learn/board_fx_run.py", "learn/fx_t0.py"} <= set(
-        FS.FROZEN_FILES)
+    assert {"learn/board_fx_set.py", "learn/board_fx.py", "learn/board_fx_run.py", "learn/fx_t0.py",
+            "analysis/aligned.py", "learn/knob_ceiling.py"} <= set(FS.FROZEN_FILES)   # J0 and its halves' judge
+    assert all((FS.PLUGIN_ROOT / p).is_file() for p in FS.FROZEN_FILES)
     freeze = {"files": FS.frozen_files(tmp_path)}
     assert FS.freeze_refusal(freeze, tmp_path) is None
     (tmp_path / "learn/fx_t0.py").write_text("changed")
     assert "learn/fx_t0.py" in FS.freeze_refusal(freeze, tmp_path)
+    (tmp_path / "learn/fx_t0.py").write_text("learn/fx_t0.py")
+    assert FS.freeze_refusal(freeze, tmp_path) is None
+    (tmp_path / "analysis/aligned.py").write_text("changed")
+    assert "analysis/aligned.py" in FS.freeze_refusal(freeze, tmp_path)
     assert "does not name" in FS.freeze_refusal({"files": {}}, tmp_path)
 
 

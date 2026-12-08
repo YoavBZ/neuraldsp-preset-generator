@@ -405,7 +405,9 @@ def do_score(plan, recs, thresholds_path, data=None, log=print, make=None, entry
 FROZEN_FILES = ("learn/board_fx_set.py", "learn/board_fx.py", "learn/board_fx_run.py", "learn/board_fx_build.py",
                 "learn/fx_t0.py", "learn/fx_reader.py", "learn/r1_ear.py", "learn/audibility_measure.py",
                 "learn/board_search_run.py", "learn/board_ceil.py", "learn/board_rebuild.py", "learn/pretrain_set.py",
-                "learn/note_replay.py", "learn/local_objective.py")
+                "learn/note_replay.py", "learn/local_objective.py", "analysis/aligned.py", "learn/knob_ceiling.py")
+# analysis/aligned.py is J0 itself (aligned_distance) and learn/knob_ceiling.py its halves' judge: both added before any
+# freeze (the coordinator's re-check, 2026-12-08)
 # The product's own files are held by the pin (board_fx_run.PINNED, 0.7.133); learn/board.py is left out on purpose
 # (every read adds to it): the setter uses only its preset_doc, time_effects_on and file_sha there (the dev score its
 # song_parts and judge_truth).
