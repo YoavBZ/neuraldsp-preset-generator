@@ -27868,6 +27868,75 @@
     "declared": "2026-12-09, after the FXK audit; zero renders",
     "audit_sha256": "c36fe04e3f7dd083c0a90502b783eed4dc61708dc1a1e937881d3321c04363ec",
     "fxk_outcome_sha256": "ade3d5d8ac1bd9d692f69af7e1385aba90d94a3a9dd193f30700054c5960fd7a"
+   },
+   "phase_board_fx_dev": {
+    "declared": "2026-12-09, board_fx_run dev at main 396ceac6 (written once, after phase_board_fx_fxk_outcome; before any dev search); zero renders",
+    "sha256": "ff18ae7e48857a2415f1b12ff927fca8793edd4fef2f4039e786967fa6716553",
+    "fxk_outcome_sha256": "ade3d5d8ac1bd9d692f69af7e1385aba90d94a3a9dd193f30700054c5960fd7a",
+    "passing": [
+     "delay",
+     "reverb",
+     "tremolo"
+    ],
+    "modes": {
+     "reverb": "loop",
+     "delay": "loop",
+     "tremolo": "direct"
+    },
+    "songs": [
+     "0640d7622402",
+     "32b99a60685e",
+     "484bd24d385b",
+     "5979ba307dfb",
+     "63058735d1d4",
+     "7314921d68f2",
+     "77cdebba6b5d",
+     "9130ea6ba4ca",
+     "9d7395b47233",
+     "af8ab2ead5eb",
+     "cfab7fed5df1",
+     "d505ff40a9f3",
+     "eeade83fcc02",
+     "f8de47665a08"
+    ],
+    "search": [
+     "265e83537669",
+     "cfab7fed5df1",
+     "08881bfd3084",
+     "484bd24d385b",
+     "bf0ce21f84dc",
+     "f8de47665a08",
+     "c55687fa8839",
+     "9130ea6ba4ca",
+     "94023c867c90",
+     "77cdebba6b5d",
+     "2ebaff7a237e",
+     "af8ab2ead5eb",
+     "60563aff4e18",
+     "37f68002cc4f",
+     "d627313ce2cd",
+     "dcbd4956d412",
+     "d517dd99640b",
+     "6beea9d2f7b5",
+     "72d4f6047c6d",
+     "6ff57cd4400b"
+    ],
+    "reused": [
+     "32b99a60685e",
+     "9d7395b47233",
+     "eeade83fcc02",
+     "7314921d68f2",
+     "63058735d1d4",
+     "d505ff40a9f3",
+     "0640d7622402",
+     "5979ba307dfb"
+    ],
+    "counts": {
+     "songs": 14,
+     "search": 20,
+     "reused": 8
+    },
+    "next": "the product searches on the search list (product_rebuild.do_search, --route auto as shipped, under the render-path gate), FXW, the setter's measure, thresholds and the dev score (set-dev.json with the beside rows, phase_board_fx_fxk_audit_amend); set-dev.json is sealed later as phase_board_fx_dev_outcome after its audit; no freeze before that"
    }
   }
  ],

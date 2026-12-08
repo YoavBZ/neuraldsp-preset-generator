@@ -390,6 +390,16 @@ def test_the_fxk_outcome_is_sealed_with_its_audit_and_the_audit_amendment_matche
     assert B.leaks(json.dumps(out), patterns=hexless) == [] and B.leaks(json.dumps(am), patterns=hexless) == []
 
 
+def test_the_dev_list_is_sealed_after_the_fxk_outcome():
+    e = _ledger_entry()
+    ks = list(e)
+    dev = e[F.KEY_DEV]
+    assert dev["sha256"].startswith("ff18ae7e") and dev["fxk_outcome_sha256"] == e[F.KEY_FXK_OUT]["sha256"]
+    assert ks.index(F.KEY_DEV) > ks.index(F.KEY_FXK_AUDIT)
+    assert dev["counts"] == {"songs": 14, "search": 20, "reused": 8} and len(set(dev["search"]) & set(dev["reused"])) == 0
+    assert dev["modes"] == {"reverb": "loop", "delay": "loop", "tremolo": "direct"}
+
+
 def _fx_card(i, fx_rank, cls="crunch"):
     item = {"id": f"i{i}", "letters": {"A": [F.FX], "B": [F.PROD]} if i % 2 else {"A": [F.PROD], "B": [F.FX]}}
     heard = {F.FX: {"rank": fx_rank, "close": 2}, F.PROD: {"rank": 3 - fx_rank, "close": 1}}
