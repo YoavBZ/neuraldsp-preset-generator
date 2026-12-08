@@ -787,11 +787,32 @@ def brde_key_extra(one_letter, tremolo, max_one=None):
             "phase_sensitive_note": "tremolo on in either letter's preset: the score is phase-sensitive"}
 
 
-def build_brde_page(args, songs, board, broot, roots, one_letter=(), tremolo=(), extra=None, words=()):
-    """brde-1's page: brd-fx against brd-prod on the page songs, the regular layout with the alone aid (B6), the
-    one-letter songs (N8, capped) on one letter, the tremolo flag in the key."""
+def brde_prerolls(songs, broot, roots=None):
+    """{tag: (brd-fx's clip record preroll_s, brd-prod's)} from each entry's clip record (`board.clip_paths`'s
+    <tag>.json); None where a record or its preroll is missing."""
     from learn import board_fx as F
 
+    out = {}
+    for s in songs:
+        root = (roots or {}).get(s["tag"], broot)
+        got = []
+        for name in (F.FX, F.PROD):
+            p = B.clip_paths(name, s["tag"], root)[2]
+            got.append(json.loads(p.read_text()).get("preroll_s") if p.exists() else None)
+        out[s["tag"]] = tuple(got)
+    return out
+
+
+def build_brde_page(args, songs, board, broot, roots, one_letter=(), tremolo=(), extra=None, words=()):
+    """brde-1's page: brd-fx against brd-prod on the page songs, the regular layout with the alone aid (B6), the
+    one-letter songs (N8, capped) on one letter, the tremolo flag in the key. Refused unless both entries' clips of
+    every song sit at one preroll (phase_board_fx_tail_amend: X's output depends on it; under one preroll two identical
+    presets render bit-exact, so the one-letter equality holds)."""
+    from learn import board_fx as F
+
+    why = F.preroll_refusal(brde_prerolls(songs, broot, roots))
+    if why:
+        raise SystemExit(f"the page: {why}")
     ex = {**brde_key_extra(one_letter, tremolo), **(extra or {})}
     return build_read_page(args, F.READ, F.FX, F.PROD, songs, board, broot, one_letter=ex["one_letter"], extra=ex,
                            roots=roots, words=tuple(words) + (F.FX, F.PROD, "fx-wet", "fx-oof"), alone_aid=True,

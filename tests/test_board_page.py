@@ -1236,6 +1236,11 @@ def test_the_brde_key_caps_one_letter_cards_and_flags_tremolo():
         P.brde_key_extra([str(i) for i in range(F.ONE_LETTER_MAX + 1)], [])
 
 
+def _clip_record(name, tag, root, pre):
+    """A clip's record (board.clip_paths' <tag>.json) with its preroll (phase_board_fx_tail_amend's one-preroll rule)."""
+    B.clip_paths(name, tag, root)[2].write_text(json.dumps({"entry": name, "tag": tag, "preroll_s": pre}))
+
+
 def test_the_brde_page_plays_each_card_in_the_song_and_alone_and_names_nothing(tmp_path, monkeypatch):
     np = pytest.importorskip("numpy")
     from learn import board_fx as F
@@ -1252,7 +1257,17 @@ def test_the_brde_page_plays_each_card_in_the_song_and_alone_and_names_nothing(t
         for s in SONGS:
             for suf in ("", P.ALONE_SUFFIX):
                 np.save(B.clips_dir(name, root) / f"{s['tag']}{suf}.npy", 0.1 * rng.standard_normal(48000 * 2))
+            _clip_record(name, s["tag"], root, 0.0)
     one, trem = SONGS[0]["tag"], SONGS[1]["tag"]
+    _clip_record(F.FX, SONGS[5]["tag"], root, 6.0)                      # brd-fx at board.render_preset's 6 s
+    with pytest.raises(SystemExit, match="different or unrecorded prerolls"):
+        P.build_brde_page(None, SONGS, board, root, None, one_letter=[one], tremolo=[trem])
+    assert not B.key_path(F.READ, root).exists()
+    B.clip_paths(F.FX, SONGS[5]["tag"], root)[2].unlink()
+    with pytest.raises(SystemExit, match="different or unrecorded prerolls"):
+        P.build_brde_page(None, SONGS, board, root, None, one_letter=[one], tremolo=[trem])
+    _clip_record(F.FX, SONGS[5]["tag"], root, 0.0)
+    assert set(P.brde_prerolls(SONGS, root).values()) == {(0.0, 0.0)}
     P.build_brde_page(None, SONGS, board, root, None, one_letter=[one], tremolo=[trem])
     key = json.loads(B.key_path(F.READ, root).read_text())
     assert key["first"] == F.FX and key["second"] == F.PROD and key["alone_aid"] is True and key["alone"] is False
@@ -1287,6 +1302,7 @@ def test_the_brde_page_counts_one_letter_songs_where_they_are_made(tmp_path, mon
             for suf in ("", P.ALONE_SUFFIX):
                 y = clips[s["tag"]] if i < 4 else 0.1 * rng.standard_normal(48000 * 2)   # 4 songs: identical
                 np.save(B.clips_dir(name, root) / f"{s['tag']}{suf}.npy", y)
+            _clip_record(name, s["tag"], root, 0.0)
     assert F.ONE_LETTER_MAX == 3
     with pytest.raises(SystemExit, match="4 songs play on one letter, the cap is 3"):
         P.build_brde_page(None, SONGS, board, root, None, one_letter=[SONGS[0]["tag"]], tremolo=[])

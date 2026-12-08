@@ -137,28 +137,39 @@ def test_a_block_with_no_effect_on_refuses(tmp_path):
         FB.build_wet(s, tmp_path / "out", src, make=None, render=_Render(), place_mix=_mix, pre=6.0)
 
 
-def test_render_doc_is_fresh_primed_prerolled_and_trimmed():
-    from learn import pretrain_set as PS
+class _Recorder:
+    """A made-up renderer: records every input it is given (the process structure) and echoes it in stereo."""
 
     made = []
 
-    class R:
-        def __init__(self):
-            self.n, self.closed = 0, False
-            made.append(self)
+    def __init__(self):
+        self.inputs, self.closed = [], False
+        _Recorder.made.append(self)
 
-        def render(self, di, sel, ed):
-            self.n += 1
-            return np.stack([np.asarray(di, np.float64)] * 2, 1)
+    def render(self, di, sel, ed):
+        self.inputs.append(np.array(di, copy=True))
+        return np.stack([np.asarray(di, np.float64)] * 2, 1)
 
-        def close(self):
-            self.closed = True
+    def close(self):
+        self.closed = True
 
-    di = np.arange(N + 30000, dtype=np.float32)
-    y = FB.render_doc(R, di, B.preset_doc(1, {"amp/gain": "5"}), 2.0)
-    assert len(made) == 1 and made[0].n == 2 and made[0].closed      # one fresh process, primed, closed
+
+def test_render_doc_is_one_silent_prime_then_the_di_at_0_s_trimmed():
+    """phase_board_fx_tail_amend: a fresh process, exactly one silent prime of the DI's length, the DI kept at 0 s."""
+    from learn import pretrain_set as PS
+
+    _Recorder.made = []
+    di = np.arange(N + 30000, dtype=np.float32) + 1
+    y = FB.render_doc(_Recorder, di, B.preset_doc(1, {"amp/gain": "5"}))
+    r = _Recorder.made[0]
+    assert len(_Recorder.made) == 1 and len(r.inputs) == 2 and r.closed           # one fresh process, closed
+    assert r.inputs[0].shape == di.shape and not r.inputs[0].any()               # one silent prime, the DI's length
+    assert np.array_equal(r.inputs[1], di)                                         # the DI itself: 0 s of preroll
     lo = int(PS.TRIM_S * PS.SR)
-    assert y.ndim == 1 and len(y) == int(PS.SEC_S * PS.SR) and y[0] == float(di[lo])   # preroll cut, then trimmed
+    assert y.ndim == 1 and len(y) == int(PS.SEC_S * PS.SR) and y[0] == float(di[lo])   # trimmed as the judge's
+    assert FB.preroll() == F.PRE_COMPARE_S == 0.0
+    with pytest.raises(ValueError, match="0 s of preroll"):
+        FB.render_doc(_Recorder, di, B.preset_doc(1, {"amp/gain": "5"}), 6.0)
 
 
 def test_the_out_of_family_twin_keeps_the_dry_truth_and_spends_no_render(tmp_path):
@@ -208,16 +219,45 @@ def test_a_dry_copy_is_its_source_file_for_file(tmp_path):
 
 
 def test_the_tail_rule_on_x():
+    """As amended: the silent-primed repeat bit-exact, and the silent and DI primes give the same kept render."""
     rng = np.random.default_rng(2)
-    padded = rng.standard_normal(N) * 0.1
-    tail = np.zeros(10 * 48000)
-    ok = FB.tail_record(padded, padded, tail, padded.copy(), padded.copy())
-    assert ok["passes"] and ok["why"] is None and ok["repeat_bit_exact"]
-    long_ = padded + rng.standard_normal(N) * 0.01                   # -20 dB of tail left at 6 s
-    bad = FB.tail_record(padded, padded, tail, long_, padded.copy())
-    assert not bad["passes"] and "tail" in bad["why"]
-    rep = FB.tail_record(padded, padded, tail, padded.copy(), padded + 1e-9)
-    assert not rep["passes"] and "bit-exact" in rep["why"]
+    y = rng.standard_normal(N) * 0.1
+    on, off = {"silent": y, "again": y.copy(), "di": y.copy()}, {"silent": y * 0.5, "di": y * 0.5}
+    ok = FB.tail_record(on, off)
+    assert ok["passes"] and ok["why"] is None and ok["rule"] == F.KEY_TAIL_AMEND and ok["pre_s"] == 0.0
+    tail = {**on, "di": y + rng.standard_normal(N) * 0.01}                 # the DI prime leaves a tail
+    bad = FB.tail_record(tail, off)
+    assert not bad["passes"] and "effects on" in bad["why"] and bad["db_of_out_where_not"]["on"] < -15
+    assert not FB.tail_record(on, {**off, "di": off["di"] + 1e-9})["passes"]
+    rep = FB.tail_record({**on, "again": y + 1e-9}, off)
+    assert not rep["passes"] and "repeat" in rep["why"]
+
+
+def test_the_tail_check_renders_the_probe_silent_and_di_primed(tmp_path, monkeypatch):
+    from learn import amp_di_compare as A1
+    from learn import song_bank as SB
+
+    calls = []
+
+    def silent(make, x, sel, ed):
+        calls.append(("silent", ed[("delay", "delayActive")]))
+        return np.asarray(x, np.float64)
+
+    def di_primed(make, x, sel, ed):
+        calls.append(("di", ed[("delay", "delayActive")]))
+        return np.asarray(x, np.float64)
+
+    plan = tmp_path / "a1"
+    plan.mkdir()
+    (plan / "plan.json").write_text(json.dumps({"stock": {"clean": [{"di_path": "x", "start_s": 0, "di": "d"}]}}))
+    monkeypatch.setattr(A1, "a1_dir", lambda: plan)
+    from learn import pretrain_set as PS
+
+    monkeypatch.setattr(PS, "section_audio", lambda p, s: np.ones(1000))
+    monkeypatch.setattr(SB, "measure", lambda x: np.asarray(x, np.float32))
+    rec = FB.tail_check("MAKE", tmp_path / "tail.json", silent=silent, di_primed=di_primed)
+    assert rec["passes"] and rec["renders"] == FB.TAIL_RENDERS == 10
+    assert calls == [("silent", "true"), ("silent", "true"), ("di", "true"), ("silent", "false"), ("di", "false")]
 
 
 def test_the_tail_check_runs_once(tmp_path):
@@ -227,4 +267,4 @@ def test_the_tail_check_runs_once(tmp_path):
     def no_render(*a):
         raise AssertionError("rendered")
 
-    assert FB.tail_check(None, p, render_kept=no_render) == {"passes": True}
+    assert FB.tail_check(None, p, silent=no_render, di_primed=no_render) == {"passes": True}

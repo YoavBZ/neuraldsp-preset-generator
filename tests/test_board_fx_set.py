@@ -64,7 +64,7 @@ class _Plugin:
         _Plugin.made.append(self)
 
     def render(self, di, sel, ed):
-        self.lengths.append(len(di))
+        self.lengths.append((len(di), bool(pytest.importorskip("numpy").any(di))))
         y = di
         if str(ed.get(("delay", "delayActive"))) == "true":
             y = _echo(y, float(ed[("delay", "delayTime")]), float(ed[("delay", "delayMix")]))
@@ -89,7 +89,7 @@ def _judge(stem):
 def _measure(stem, carrier, modes):
     _Plugin.made = []
     p = B.preset_doc(1, _settings())
-    return FS.measure_form(p, carrier.astype("float32"), stem, modes, _Plugin, 1.0, _judge(stem))
+    return FS.measure_form(p, carrier.astype("float32"), stem, modes, _Plugin, 0.0, _judge(stem))
 
 
 def test_an_echo_at_a_known_lag_is_found_and_a_dry_song_stays_off():
@@ -99,7 +99,7 @@ def test_an_echo_at_a_known_lag_is_found_and_a_dry_song_stays_off():
     assert abs(float(rec["candidates"]["delay/delayTime"]) - 300) < 15
     assert rec["effects"]["delay"]["score"] > 0.05 and rec["effects"]["delay"]["point"]["delay/delayMix"] == 0.29
     assert rec["renders"] == 2 * (1 + 8) and len(_Plugin.made) == 9                    # fresh: one process each
-    assert all(n == [N + SR] * 2 for n in (p.lengths for p in _Plugin.made))           # primed, 1 s of preroll
+    assert all(n == [(N, False), (N, True)] for n in (p.lengths for p in _Plugin.made))   # one silent prime, 0 s
     off = _measure(dry, dry, {"delay": "loop"})
     assert off["effects"]["delay"]["score"] < 0
     assert FS.decide(rec, {"delay": 0.0}) == {"delay": rec["effects"]["delay"]["point"]}
@@ -302,11 +302,11 @@ def test_a_non_finite_p_drops_the_form_before_any_grid_point():
     np = pytest.importorskip("numpy")
     dry = _plucks()
     _Plugin.made = []
-    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 1.0,
+    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 0.0,
                           lambda y: (math.inf, None, "sha"))
     assert rec["dropped"] == F.NON_FINITE and rec["renders"] == 2 and rec["effects"] == {}
     calls = iter([1.0] + [math.inf] * 8)
-    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 1.0,
+    rec = FS.measure_form(B.preset_doc(1, _settings()), dry.astype("float32"), dry, {"delay": "loop"}, _Plugin, 0.0,
                           lambda y: (next(calls), None, "sha"))
     assert rec["effects"]["delay"]["score"] is None and rec["effects"]["delay"]["non_finite_points"] == 8
     assert FS.decide(rec, {"delay": -1.0}) == {}
@@ -328,3 +328,39 @@ def test_d1_is_read_beside_the_setter_on_delay():
     got = FS.d1_beside(plan, recs, {"delay": 0.2}, {"w1": True, "w2": False, "d1": True, "d2": None})
     assert got["setter"] == {"catch": 1.0, "false_on": 0.0, "true": 2, "false": 2, "read": 4}
     assert got["d1"] == {"catch": 0.5, "false_on": 1.0, "true": 2, "false": 1, "read": 3}
+
+
+def test_the_dev_score_renders_both_letters_at_one_preroll(tmp_path, monkeypatch):
+    """phase_board_fx_tail_amend: X's output depends on the preroll, so brd-prod and brd-fx render at one (0 s)."""
+    from learn import board_fx_build as FB
+    from learn import board_fx_run as RUN
+    from learn import product_parity as PP
+    from learn import product_rebuild as PR
+
+    plan = {"forms": [{"form": "w1", "tag": "t1", "of": "wet", "effects": ["delay"], "root": "board"},
+                      {"form": "d1", "tag": "t1", "of": "dry", "effects": [], "root": "board"}]}
+    recs = {"w1": {**_recs()["w1"], "candidates": {"delay/delayTime": "300"}},
+            "d1": {**_recs()["d2"], "candidates": {"delay/delayTime": "300"}}}
+    th = tmp_path / "thresholds.json"
+    th.write_text(json.dumps({"thresholds": {"delay": {"threshold": 0.2}}}))
+    pre = _pre()
+    route = _route(pre)
+    seen = []
+    monkeypatch.setattr(RUN, "require_pin", lambda git=None: None)
+    monkeypatch.setattr(RUN, "sealed", lambda *a, **k: {})
+    monkeypatch.setattr(RUN, "read", lambda p: route if str(p).endswith("route.json") else None)
+    monkeypatch.setattr(PR, "model_preset", lambda d: pre)
+    monkeypatch.setattr(B, "song_parts", lambda t, root=None: {"di": [0.0], "truth": [0.0]})
+    monkeypatch.setattr(B, "judge_truth", lambda truth, y, di: {"A": 1.0, "B": 0.9 if y == "fx" else 1.0})
+    monkeypatch.setattr(PP, "disk_guard", lambda: None)
+    monkeypatch.setattr(PP, "machine_check", lambda: None)
+    monkeypatch.setattr(FB, "preroll", lambda: 0.0)
+
+    def render_doc(make, di, doc, p):
+        seen.append((doc["settings"]["delay/delayActive"], p))
+        return "fx" if doc["settings"]["delay/delayActive"] == "true" else "prod"
+
+    monkeypatch.setattr(FB, "render_doc", render_doc)
+    doc = FS.do_score(plan, recs, th, data=tmp_path, make="MAKE", entry={})
+    assert seen == [("true", 0.0), ("false", 0.0)]                           # one preroll, both letters
+    assert doc["rows"][1]["preroll_s"] == 0.0 and doc["thresholds_sha256"] == B.file_sha(th)

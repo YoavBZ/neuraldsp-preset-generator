@@ -2422,3 +2422,54 @@ amended; a test holds the code equal to it.
   test's escape is gone. FXK reports the wet mean's interval beside.
 - **Not done: searching the failing kinds' wet songs as negatives (non-binding 7).** It would add about 1.1k product
   search renders, so it is named as a transfer limit instead.
+
+### Amendment for X's tail check (2026-12-08, `phase_board_fx_tail_amend`)
+
+Phase 1 stopped at its first stage: the X tail check missed. The 6-s and 12-s kept renders differed by −1.6 dB of the
+clip, against a bar of −60. The priming render's tail alone was silent (−70 LUFS every second), and the 6-s repeat was
+bit-exact. So X carries nothing over between renders. Its output depends on the process's history instead: how much
+audio ran before the kept render, and in how many calls. This holds even with every time effect off, so no preroll can
+pass that bar.
+
+The orchestrator made two technical decisions, and no stop is sealed:
+1. amend the check;
+2. after the silent-prime check below, use a silent prime and 0 s everywhere.
+
+- **The render.** Every compared render of brd-fx is `board_fx_build.silent_render`:
+  - a fresh process;
+  - exactly one silent prime of the DI's length, with the same settings, discarded;
+  - then the kept render at 0 s of preroll.
+
+  The structure is asserted in code. On X it is bit-exact to `board.render_preset`'s DI-primed 0-s render, the
+  sealed reads' convention, so brd-prod stays on it.
+- **The silent-prime check** (scratch, 13 renders):
+  - (a) the repeat is bit-exact;
+  - (c) with effects off, the silent prime equals the old DI prime at 0 s, bit-exact;
+  - (d) with effects on, the silent prime equals the old DI prime at 0 s, bit-exact. So the prime's content leaves
+    nothing: no tail.
+  - (b) one silent prime against two misses (−1.4 dB). That is the process's history, not a tail. One prime against
+    two half-length primes of the same total gives −10.9 dB; one double-length prime against two full ones gives
+    −35.9 dB.
+
+  **Caveat:** every compared render keeps one structure, one prime of the DI's length.
+- **The pass, as amended** (10 renders). The probe runs with its effects on and off. The check passes when the
+  silent-primed repeat is bit-exact and the silent and DI primes give the bit-exact same kept render. A miss is still
+  a technical stop. The first `tail.json` is moved aside, with its sha256 recorded, and re-recorded under this rule.
+- **The 6-s findings, kept for the record.** The first amendment used one 6-s preroll everywhere. It was built, then
+  replaced; it is on a side branch and was never a PR. Its measurements stand (scratch, 44 renders, by the score):
+  - with the probe's delay and reverb, the 6-s and 12-s renders differ by −1.6 dB, J0 1.92 / 2.19;
+  - with reverb alone, −2.0 dB;
+  - with delay alone, −12.5 dB;
+  - with every time effect off, −23.3 dB, J0 0.38 / 0.50.
+
+  For scale, halving both mixes gives J0 3.23 / 3.76. It is not block alignment (12 renders): one sample of offset
+  gives −86.6 dB and 512 samples −38.6 dB, and the difference is full by 4096 samples.
+- **One preroll, 0 s.** It applies to the wet twins' truths, FXK, the setter, the dev score beside (both letters) and
+  FXW.
+  - The hold refuses unless both letters' records carry the same preroll.
+  - The page refuses unless both entries' clip records do. brd-fx's clips must be rendered at 0 s, not at
+    `board.render_preset`'s 6 s for a time effect.
+  - Two identical presets so render bit-exact, and the page's one-letter equality holds.
+  - The wet twins' truths now sit at 0 s, like the stored dry truths.
+- **Earlier sealed reads.** Every stored card and score record of the board's reads (608 records, 111 songs) sits at
+  0 s with no time effect on, and no song mixes prerolls. So none of them compared renders at different prerolls.
