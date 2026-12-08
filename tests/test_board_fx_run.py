@@ -108,14 +108,14 @@ def test_fxk_renders_each_preset_through_the_carrier_with_the_preroll(tmp_path):
         return lambda y: (float(np.mean(np.abs(y))), None, "sha")
 
     f = {"form": "f1", "of": "wet", "effects": ["reverb"]}
-    rec = RUN.fxk_form(f, d, {"reverb/reverbActive": "true", "reverb/reverbMix": "0.3"}, "MAKE", 6.0,
+    rec = RUN.fxk_form(f, d, {"reverb/reverbActive": "true", "reverb/reverbMix": "0.3"}, "MAKE", 0.0,
                        judge_of=judge_of, render=render)
-    assert rec["renders"] == 4 and set(rec["j0"]) == {"base", "reverb"} and rec["preroll_s"] == 6.0
-    assert seen == [(504000, 6.0, "false"), (504000, 6.0, "true")]
+    assert rec["renders"] == 4 and set(rec["j0"]) == {"base", "reverb"} and rec["preroll_s"] == 0.0
+    assert seen == [(504000, 0.0, "false"), (504000, 0.0, "true")]
     assert rec["j0"]["reverb"] == pytest.approx(2 * rec["j0"]["base"])
 
 
-def test_render_full_is_fresh_primed_prerolled_and_untrimmed():
+def test_render_full_is_one_silent_prime_then_the_carrier_at_0_s_untrimmed():
     np = pytest.importorskip("numpy")
     made = []
 
@@ -125,18 +125,20 @@ def test_render_full_is_fresh_primed_prerolled_and_untrimmed():
             made.append(self)
 
         def render(self, di, sel, ed):
-            self.inputs.append(len(di))
+            self.inputs.append((len(di), bool(np.any(di))))
             return np.stack([np.asarray(di, np.float64)] * 2, 1)
 
         def close(self):
             pass
 
     x = np.arange(1000, dtype=np.float32)
-    y = RUN.render_full(R, x, B.preset_doc(0, {"a/b": "1"}), 0.5)
-    assert len(made) == 1 and made[0].inputs == [1000 + 24000] * 2        # primed, the preroll before the carrier
-    assert y.ndim == 1 and len(y) == 1000 and y[0] == 0.0 and y[-1] == 999.0
-    RUN.render_full(R, x, B.preset_doc(0, {"a/b": "1"}), 0.5)
+    y = RUN.render_full(R, x, B.preset_doc(0, {"a/b": "1"}))
+    assert len(made) == 1 and made[0].inputs == [(1000, False), (1000, True)]   # one silent prime, the carrier's length
+    assert y.ndim == 1 and len(y) == 1000 and y[0] == 0.0 and y[-1] == 999.0   # the carrier at 0 s, untrimmed
+    RUN.render_full(R, x, B.preset_doc(0, {"a/b": "1"}), 0.0)
     assert len(made) == 2                                                 # a fresh process each evaluation
+    with pytest.raises(ValueError, match="0 s of preroll"):
+        RUN.render_full(R, x, B.preset_doc(0, {"a/b": "1"}), 6.0)
 
 
 def test_drop_reasons(tmp_path):

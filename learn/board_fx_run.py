@@ -320,18 +320,19 @@ def drop_reason(d):
 
 # --- FXK (renders) -------------------------------------------------------------------------------------------------------------------
 
-def render_full(make, x32, doc, pre, render_kept=None):
-    """One fresh, primed render of a board preset through the whole carrier with `pre` seconds of preroll (cut off),
-    untrimmed (the J0 judge trims), mono."""
+def render_full(make, x32, doc, pre=0.0, silent=None):
+    """One compared render of a board preset through the whole carrier (`board_fx_build.silent_render`: a fresh
+    process, one silent prime of the carrier's length, then the carrier at 0 s; phase_board_fx_tail_amend), untrimmed
+    (the J0 judge trims), mono. pre must be the one preroll, 0 s."""
     import numpy as np
 
-    from learn import audibility_measure as AM
+    from learn import board_fx_build as FB
     from learn import local_objective as LO
-    from learn import r1_ear as R1
 
-    render_kept = render_kept or R1.render_kept
-    x = np.asarray(x32, np.float32)
-    y = np.asarray(render_kept(make, AM, x, doc["select"], LO.tdict(doc["settings"]), (0, len(x)), pre), np.float64)
+    if pre != F.PRE_COMPARE_S:
+        raise ValueError(f"every compared render is at {F.PRE_COMPARE_S:g} s of preroll (phase_board_fx_tail_amend)")
+    silent = silent or FB.silent_render
+    y = np.asarray(silent(make, np.asarray(x32, np.float32), doc["select"], LO.tdict(doc["settings"])), np.float64)
     return np.mean(y, 1) if y.ndim == 2 else y
 
 

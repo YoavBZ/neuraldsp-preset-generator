@@ -232,10 +232,37 @@ def test_brde_stopped_held_and_thin_and_the_one_letter_keep():
 
 
 def test_the_hold_leaves_the_tremolo_flagged_songs_out():
-    fx = {f"t{i}": {"j0_by_half": {"B": 1.2}} for i in range(4)}
-    prod = {f"t{i}": {"j0_by_half": {"B": 1.0}} for i in range(4)}
+    fx = {f"t{i}": {"j0_by_half": {"B": 1.2}, "preroll_s": 0.0} for i in range(4)}
+    prod = {f"t{i}": {"j0_by_half": {"B": 1.0}, "preroll_s": 0.0} for i in range(4)}
     got = F.hold_rule(fx, prod, list(fx), flagged=["t0"])               # no escape (the code review's NB 12)
     assert got["flagged_out"] == ["t0"] and got["cites"] == list(B.BRDE_HOLD_CITES)
+
+
+def test_the_hold_refuses_letters_at_different_prerolls():
+    """phase_board_fx_tail_amend: X's output depends on the preroll, so both letters of a song use one."""
+    fx = {f"t{i}": {"j0_by_half": {"B": 1.2}, "preroll_s": 0.0} for i in range(4)}
+    prod = {f"t{i}": {"j0_by_half": {"B": 1.0}, "preroll_s": 0.0} for i in range(4)}
+    prod["t2"]["preroll_s"] = 6.0
+    with pytest.raises(SystemExit, match=r"different or unrecorded prerolls on \['t2'\]"):
+        F.hold_rule(fx, prod, list(fx))
+    assert F.hold_rule(fx, prod, list(fx), flagged=["t2"])["flagged_out"] == ["t2"]   # a song left out is not read
+    del fx["t1"]["preroll_s"]
+    with pytest.raises(SystemExit, match="t1"):
+        F.hold_rule(fx, prod, list(fx), flagged=["t2"])
+    assert F.preroll_refusal({"a": (6.0, 6)}) is None and "a" in F.preroll_refusal({"a": (6.0, None)})
+
+
+def test_one_preroll_is_0_s_and_the_tail_amendment_is_in_the_ledger():
+    assert F.PRE_COMPARE_S == 0.0
+    e = _ledger_entry()
+    ks = list(e)
+    assert e[F.KEY_TAIL_AMEND] == {**F.tail_amend_doc(), **{k: e[F.KEY_TAIL_AMEND][k] for k in (
+        "declared", "tail_pre_amend_sha256")}}
+    assert ks.index(F.KEY_TAIL_AMEND) > ks.index(F.KEY_DRAW) > ks.index(F.KEY_AMEND)
+    assert F.KEY_TAIL_AMEND not in F.FX_KEYS
+    assert e[F.KEY_TAIL_AMEND]["tail_pre_amend_sha256"].startswith("039aa718")
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(e[F.KEY_TAIL_AMEND]), patterns=hexless) == []
 
 
 def test_the_grid_is_the_installed_factory_folders():

@@ -381,12 +381,13 @@ def do_score(plan, recs, thresholds_path, data=None, log=print, make=None, entry
         troot = F.song_root(f, data) if f["of"] == "dry" else F.part_root("dev", data)
         parts = B.song_parts(f["tag"] if f["of"] == "dry" else f["form"], troot)
         got = {}
-        for name, doc, p in (("fx", fx, pre), ("prod", B.preset_doc(p_doc["select"], p_doc["settings"]), 0.0)):
+        for name, doc, p in (("fx", fx, pre), ("prod", B.preset_doc(p_doc["select"], p_doc["settings"]), pre)):
+            # one preroll for both letters (phase_board_fx_tail_amend): X's output depends on it
             PP.disk_guard()
             PP.machine_check()
             y = FB.render_doc(make, parts["di"], doc, p)
             got[name] = B.judge_truth(parts["truth"], y, parts["di"])[B.HELD_HALF]
-        rows.append({"form": k, "of": f["of"], "set": sorted(chosen), **got})
+        rows.append({"form": k, "of": f["of"], "set": sorted(chosen), **got, "preroll_s": pre})
         log(f"{k} ({f['of']}): set {sorted(chosen)}; fx {got['fx']} prod {got['prod']}")
     pairs, bad = score_pairs(rows)
     out = F.set_outcome({e: S.jk_row(pairs[e]) if pairs.get(e) else None for e in F.EFFECTS})

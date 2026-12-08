@@ -59,6 +59,8 @@ KEY_FREEZE = KEY + "_freeze"             # the setter's frozen rule: its thresho
 KEY_PAGE_DRAW = KEY + "_page_draw"       # the page's draw, sized, with its blocks: before any page song is built (B7)
 KEY_STOP = KEY + "_stop"                 # a coded stop (stop.json's sha256)
 KEY_AMEND = KEY + "_amend"               # the code review's fixes (2026-12-08): the declaration as amended
+KEY_TAIL_AMEND = KEY + "_tail_amend"     # X's tail check and the one-preroll rule (2026-12-08; not in FX_KEYS, which the
+                                         # first amendment holds)
 KEY_ENTRY_FX = B.ENTRY_KEY_PREFIX + FX
 KEY_ENTRY_PROD = B.ENTRY_KEY_PREFIX + PROD
 KEY_READ = B.READ_KEY_PREFIX + READ
@@ -747,12 +749,27 @@ HOLD_RULE = ("by the score, before the page: ln(J0 brd-fx / J0 brd-prod) on half
 HOLD_MEAN = 0.10
 
 
+def preroll_refusal(pairs):
+    """(Pure.) The one-preroll rule (phase_board_fx_tail_amend): pairs {tag: (brd-fx's preroll_s, brd-prod's)}. Why the
+    two letters of some song sit at different prerolls (or one is not recorded), or None."""
+    bad = sorted(t for t, (a, b) in pairs.items() if a is None or b is None or float(a) != float(b))
+    if bad:
+        return (f"brd-fx and brd-prod at different or unrecorded prerolls on {bad}: X's output depends on the "
+                f"preroll, so every compared render uses one ({PRE_COMPARE_S:g} s)")
+    return None
+
+
 def hold_rule(fx_scores, prod_scores, tags, flagged=()):
     """(Pure apart from the interval helpers.) B5's hold: board_search.hold_rule's row on the two-letter songs without
-    the tremolo-flagged ones. fx_scores, prod_scores: score.json "songs"."""
+    the tremolo-flagged ones. fx_scores, prod_scores: score.json "songs", each song's record carrying its preroll_s
+    (refused when the two letters' differ: phase_board_fx_tail_amend)."""
     from learn import board_search as S
 
     use = [t for t in tags if t not in set(flagged)]
+    why = preroll_refusal({t: ((fx_scores.get(t) or {}).get("preroll_s"), (prod_scores.get(t) or {}).get("preroll_s"))
+                           for t in use})
+    if why:
+        raise SystemExit(f"the hold: {why}")
     out = S.hold_rule(fx_scores, prod_scores, use)
     out.update({"flagged_out": sorted(set(tags) & set(flagged)), "rule": HOLD_RULE, "cites": list(B.BRDE_HOLD_CITES)})
     return out
@@ -950,6 +967,83 @@ AMEND = {
     },
     "renders": 0,
 }
+
+
+PRE_COMPARE_S = 0.0                      # the one preroll of every compared brd-fx render, after one silent prime
+TAIL_AMEND = {
+    "decided_by": ("the orchestrator (technical decisions, 2026-12-08): amend, no stop; then, after the silent-prime "
+                   "check, option 1: a silent prime and 0 s of preroll everywhere"),
+    "why": ("the declared X tail check (dev/tail.json, 10 renders) missed: the 6-s and 12-s kept renders differ by "
+            "-1.6 dB of the clip (bar -60), while the priming render's tail alone is silent (-70 LUFS every second) "
+            "and the 6-s repeat is bit-exact. X carries nothing over between renders; its output depends on the "
+            "process's history (how much audio ran before the kept render, and in how many calls), even with every "
+            "time effect off, so no preroll can pass that bar"),
+    "render": ("every compared render of brd-fx is board_fx_build.silent_render: a fresh process, exactly one silent "
+               "prime of the DI's length with the same settings (discarded; it turns X's host run loop for its "
+               "first-render bug and leaves no tail by construction), then the kept render at 0 s of preroll. The "
+               "structure is asserted in code (render_doc and render_full refuse any other preroll). On X it is "
+               "bit-exact to board.render_preset's DI-primed 0-s render, the sealed reads' convention, so brd-prod "
+               "stays on it"),
+    "process_structure_caveat": ("X's kept render depends on the process's history, not only on the preroll: one "
+                                 "silent prime against two gives -1.4 dB (J0 1.90 / 2.21); one prime of the DI's "
+                                 "length against two half-length ones (the same total) -10.9 dB; one double-length "
+                                 "prime against two full ones -35.9 dB. So every compared render keeps one structure: "
+                                 "a fresh process, one prime of the DI's length, the kept render"),
+    "pass": ("the tail check as amended (10 renders): the probe through its clean stock DI, effects on: the "
+             "silent-primed kept render, its repeat and the DI-primed kept render (audibility_measure.fresh_render, "
+             "0 s); effects off: silent and DI-primed. It passes when the repeat is bit-exact and the silent and DI "
+             "primes give the bit-exact same kept render, on and off (the prime's content leaves nothing: no tail). "
+             "A miss stays a technical stop"),
+    "silent_prime_check": {
+        "note": "scratch, 13 renders: a fresh process, one silent prime of the DI's length, the kept render at 0 s",
+        "rows": {"(a) repeat": "bit-exact",
+                 "(b) effects on: one silent prime vs two": "not equal: -1.4 dB, J0 1.90 / 2.21 (the process's "
+                                                             "history, not a tail)",
+                 "(c) effects off: silent prime vs the old DI prime at 0 s": "bit-exact",
+                 "(d) effects on: silent prime vs the old DI prime at 0 s": "bit-exact (no tail)"},
+        "history_check": {"one silent prime vs two half-length (same total), effects on": -10.9,
+                          "one double-length prime vs two full (same total), effects on": -35.9},
+    },
+    "six_s_findings": {
+        "note": ("the first amendment, built and then replaced (local side branch board-fx-run-6s-wip, 58871b33, "
+                 "never a PR): one 6-s preroll everywhere. Its measurements stand, in scratch, 44 renders: the "
+                 "probe kept at 6 s and 12 s of preroll; dB of the output; J0 between the two renders, halves A / B"),
+        "rows": {"delay + reverb (the probe)": {"6_vs_12_db": -1.6, "0_vs_6_db": -1.7, "j0": [1.92, 2.19]},
+                 "reverb only": {"6_vs_12_db": -2.0, "0_vs_6_db": -1.9, "j0": [1.92, 2.20]},
+                 "delay only": {"6_vs_12_db": -12.5, "0_vs_6_db": -11.7, "j0": [0.75, 0.71]},
+                 "every time effect off": {"6_vs_12_db": -23.3, "0_vs_6_db": -23.4, "j0": [0.38, 0.50]}},
+        "scale": "the probe against the same probe at half the delay and reverb mix, both at 6 s: J0 3.23 / 3.76",
+        "effects_off": ("silence in gives silence out (-208 dBFS or below); the gate changes nothing; the difference "
+                        "follows the signal (about -43 dBFS in loud parts, -49 in quiet ones, against -18 out); "
+                        "cross-correlation lag 0: not a time shift"),
+        "block_check": {"note": ("12 renders, effects off: prerolls in samples against 0 samples, dB of the output "
+                                 "and J0 A / B; not block alignment (it grows with the offset and is full by about "
+                                 "4096 samples), so no block-multiple preroll"),
+                        "rows": {"1": [-86.6, 0.0002, 0.0003], "512": [-38.6, 0.0725, 0.0942],
+                                 "4096": [-23.3, 0.3806, 0.46], "286720 (70 x 4096)": [-23.1, 0.407, 0.4991],
+                                 "288000 (6 s)": [-23.4, 0.3856, 0.4777]}},
+    },
+    "preroll_scan": ("zero renders: every stored card and score record of the board's reads (608 records, 111 songs: "
+                     "board, board-screen, board-clean3, board-dyn, board-realamp) sits at 0 s with no time effect on "
+                     "and no song mixes prerolls; cards and scores share board.render_preset (and board_realamp_run's "
+                     "and product_parity_crunch's copies of it), so no sealed read compared renders at different "
+                     "prerolls; the stored truths are at 0 s too"),
+    "one_preroll": ("every compared render of brd-fx is at 0 s after one silent prime: the wet twins' truths, FXK, the "
+                    "setter, the dev score beside (brd-fx and brd-prod), FXW; the hold refuses unless both letters' "
+                    "records carry the same preroll_s, and the page unless both entries' clip records do (brd-prod's "
+                    "clips from board.render_preset at 0 s; brd-fx's must be rendered at 0 s too, not at "
+                    "board.render_preset's 6 s for a time effect). Two identical presets so render bit-exact and the "
+                    "page's one-letter equality holds; the wet twins' truths sit at 0 s like the stored dry truths"),
+    "tail_json": "the first dev/tail.json is moved aside (tail.pre-amend.json, its sha256 recorded) and re-recorded",
+    "renders": ("zero in the code; 89 in scratch for the diagnosis (none under board-fx); 10 to re-record the tail "
+                "check"),
+}
+
+
+def tail_amend_doc():
+    """The code-built part of `phase_board_fx_tail_amend` (the ledger holds it; a test holds them equal)."""
+    return json.loads(json.dumps({"amends": [KEY, KEY_AMEND], "this": KEY_TAIL_AMEND, **TAIL_AMEND,
+                                  "pre_compare_s": PRE_COMPARE_S}))
 
 
 def _cells(table):

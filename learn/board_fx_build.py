@@ -14,12 +14,18 @@ backing.npy, place.json; truth/<tag>/preset.json, di.npy, guitar.npy), so `board
     $MAIN -u -m learn.board_fx_build build --part dev [--shard k/3] --data-dir ~/ndsp-presets   # 2 renders a twin
     $MAIN -m learn.board_fx_build oof --data-dir ~/ndsp-presets                # N3's 4 twins, zero renders
 
-**The tail check on X** (the plan, 10 renders): r1_ear's long-tailed probe (its preset and PROBE_FX: a strong delay and
-reverb) through r1_ear's clean stock DI, as r1-tail did on the original plugin: the kept render as planned (no
-preroll), with 6 s of preroll, the priming render's tail alone; then with 12 s of preroll and the 6-s render again. It
-passes when the 6-s and 12-s kept renders differ by at most -60 dB of the clip (6 s of preroll lets the tails die on
-X) and the 6-s repeat is bit-exact. r1's tail rule on X's numbers is recorded beside (does X need a preroll at all).
-A miss is a technical stop (FXK-stopped). -> dev/tail.json, written once.
+**The render** (`phase_board_fx_tail_amend`, 2026-12-08, the orchestrator's decision): every compared render of brd-fx
+is `silent_render`: a fresh process, ONE silent prime of the DI's length with the same settings (it turns X's host run
+loop for its first-render bug, and leaves no tail by construction), then the kept render at 0 s of preroll. X's output
+depends on the process's history (how much audio ran before, and in how many calls), not on what that audio held, so
+the structure is asserted: exactly one prime, of the DI's length. On X it is bit-exact to `board.render_preset`'s
+DI-primed 0-s render, the sealed reads' convention.
+
+**The tail check on X** (as amended, 8 renders): r1_ear's long-tailed probe (its preset and PROBE_FX: a strong delay and
+reverb) through r1_ear's clean stock DI, with the effects on and off: the silent-primed kept render, its repeat, and the
+DI-primed kept render (`audibility_measure.fresh_render`, 0 s). It passes when the repeat is bit-exact and the silent
+and DI primes give the bit-exact same kept render (the prime's content leaves nothing: no tail). A miss is a technical
+stop (FXK-stopped). -> dev/tail.json, written once.
 
 **The out-of-family twins** (N3, zero renders): the source's dry true guitar through pedalboard's Delay or Reverb
 (`board_fx.OOF_RULE`), placed as every twin. Their truth preset is the dry one (the plugin cannot reproduce the effect);
@@ -50,34 +56,50 @@ from learn import board as B  # noqa: E402  (stdlib at import)
 from learn import board_fx as F  # noqa: E402  (stdlib at import)
 
 REPEAT_FIRST = 2                         # the first two twins of a part render their truth twice (bit-exact)
-TAIL_X_DB = -60.0                        # the 6-s and 12-s kept renders within -60 dB of the clip (r1's TAIL_LUFS level)
-TAIL_LONG_S = 12.0
-TAIL_RENDERS = 10
+TAIL_RENDERS = 10                        # as amended: effects on (silent, its repeat, DI-primed) 6, off (silent, DI) 4
 
 
 # --- the render (injected factory) ------------------------------------------------------------------------------------------
 
-def render_doc(make, di32, doc, pre):
-    """`board.render_preset`'s body with the renderer factory and the preroll given: one fresh, primed render with
-    `pre` seconds of silence before the DI (cut off), trimmed as the judge renders are, mono. -> y float64."""
+def silent_render(make, x, sel, ed):
+    """(phase_board_fx_tail_amend.) One compared render: a fresh process (`make()`), exactly one silent prime of x's
+    length with the same settings (discarded), then x kept at 0 s of preroll; the process is closed whatever happens.
+    The structure is asserted (X's output depends on the process's history). -> the kept render (float64)."""
     import numpy as np
 
-    from learn import audibility_measure as AM
+    x = np.asarray(x, np.float32)
+    prime = np.zeros_like(x)
+    if prime.shape != x.shape or np.any(prime):
+        raise AssertionError("one silent prime of the DI's length")
+    rr = make()
+    try:
+        rr.render(prime, sel, ed)
+        y = np.asarray(rr.render(x, sel, ed), np.float64)
+    finally:
+        rr.close()
+    if len(y) != len(x):
+        raise SystemExit(f"the kept render has {len(y)} samples for the DI's {len(x)}: stop")
+    return y
+
+
+def render_doc(make, di32, doc, pre=0.0):
+    """One compared render of a board preset through a DI section (2 renders: `silent_render`), trimmed as the judge
+    renders are, mono. pre must be the one preroll, 0 s (phase_board_fx_tail_amend). -> y float64."""
+    import numpy as np
+
     from learn import local_objective as LO
     from learn import pretrain_set as PS
-    from learn import r1_ear as R1
 
-    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
-    y = np.asarray(R1.render_kept(make, AM, np.asarray(di32, np.float32), doc["select"], LO.tdict(doc["settings"]),
-                                  trim, pre), np.float64)
+    if pre != F.PRE_COMPARE_S:
+        raise ValueError(f"every compared render is at {F.PRE_COMPARE_S:g} s of preroll (phase_board_fx_tail_amend)")
+    y = silent_render(make, np.asarray(di32, np.float32), doc["select"], LO.tdict(doc["settings"]))
+    y = y[int(PS.TRIM_S * PS.SR):int((PS.TRIM_S + PS.SEC_S) * PS.SR)]
     return np.mean(y, 1) if y.ndim == 2 else y
 
 
 def preroll():
-    """The board's preroll for a time effect (r1_ear.pre_s: the tail rule's decision, 6 s)."""
-    from learn import r1_ear as R1
-
-    return R1.pre_s()
+    """The one preroll of every compared render: 0 s after a silent prime (phase_board_fx_tail_amend)."""
+    return F.PRE_COMPARE_S
 
 
 # --- the wet twin (2 renders) ------------------------------------------------------------------------------------------------
@@ -287,33 +309,36 @@ def db(x):
     return float(10 * np.log10(np.mean(np.square(np.asarray(x, np.float64))) + 1e-20))
 
 
-def tail_record(planned, padded, tail, long_, again, sr=48000):
-    """(numpy.) The X tail check's numbers and decision from its five renders (mono). -> the record."""
+def tail_record(on, off):
+    """(numpy.) The amended X tail check from its kept renders: on = {"silent", "again", "di"} with the probe's effects
+    on, off = {"silent", "di"} with them off (full length). Passes when the silent-primed repeat is bit-exact and the
+    silent and DI primes give the bit-exact same kept render, effects on and off. -> the record."""
     import numpy as np
 
     from learn import audibility_measure as AM
-    from learn import pretrain_set as PS
-    from learn import r1_ear as R1
-    from learn import song_aug as SA
 
-    h = PS.half_slices()["A"]
-    half_a = db(planned[h]) - db(planned[h] - padded[h])
-    secs = [round(float(SA.lufs(tail[int(t * sr):int((t + 1) * sr)])), 1) for t in range(int(len(tail) / sr))]
-    res = db(np.asarray(long_) - np.asarray(padded)) - db(padded)
-    rep = AM.audio_sha(padded) == AM.audio_sha(again)
-    rec = {"half A: planned - padded, dB below the clip": half_a, "the priming tail's level, LUFS by second": secs,
-           "r1_rule_on_x": R1.tail_decision(half_a, secs),
-           f"the {R1.PAD_S:g}-s and {TAIL_LONG_S:g}-s kept renders, dB of the clip": res,
-           "repeat_bit_exact": rep, "pre_s": R1.PAD_S, "bar_db": TAIL_X_DB}
-    rec["passes"] = bool(res <= TAIL_X_DB and rep)
+    def gap(a, b):
+        a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+        return None if np.array_equal(a, b) else round(db(a - b) - db(a), 1)
+
+    rep = AM.audio_sha(on["silent"]) == AM.audio_sha(on["again"])
+    same_on = AM.audio_sha(on["silent"]) == AM.audio_sha(on["di"])
+    same_off = AM.audio_sha(off["silent"]) == AM.audio_sha(off["di"])
+    rec = {"repeat_bit_exact": rep, "silent_equals_di_prime_effects_on": same_on,
+           "silent_equals_di_prime_effects_off": same_off,
+           "db_of_out_where_not": {"repeat": gap(on["silent"], on["again"]), "on": gap(on["silent"], on["di"]),
+                                   "off": gap(off["silent"], off["di"])},
+           "pre_s": F.PRE_COMPARE_S, "prime": "one silent prime of the DI's length", "rule": F.KEY_TAIL_AMEND}
+    rec["passes"] = bool(rep and same_on and same_off)
     rec["why"] = None if rec["passes"] else "; ".join(
-        w for w, bad in ((f"the {R1.PAD_S:g}-s preroll leaves {res:.1f} dB of tail (bar {TAIL_X_DB:g})",
-                          res > TAIL_X_DB), ("the 6-s repeat is not bit-exact", not rep)) if bad)
+        w for w, bad in (("the silent-primed repeat is not bit-exact", not rep),
+                         ("a DI prime leaves something in the kept render (effects on)", not same_on),
+                         ("a DI prime leaves something in the kept render (effects off)", not same_off)) if bad)
     return rec
 
 
-def tail_check(make, out_path, render_kept=None):
-    """X's tail check (10 renders), once -> tail.json. A miss writes the record and stops (FXK-stopped)."""
+def tail_check(make, out_path, silent=None, di_primed=None):
+    """X's tail check as amended (10 renders), once -> tail.json. A miss writes the record and stops (FXK-stopped)."""
     import numpy as np
     from packs.loader import load_pack
 
@@ -326,25 +351,17 @@ def tail_check(make, out_path, render_kept=None):
     out_path = pathlib.Path(out_path)
     if out_path.exists():
         return json.loads(out_path.read_text())
-    render_kept = render_kept or R1.render_kept
-    sel, ed = R1.parse_preset(R1.PROBE, load_pack("morgan"))
-    ed = {**ed, **R1.PROBE_FX}
+    silent = silent or silent_render
+    di_primed = di_primed or (lambda mk, x, sel, ed: AM.fresh_render(mk, x, sel, ed, ed))
+    sel, ed0 = R1.parse_preset(R1.PROBE, load_pack("morgan"))
+    on = {**ed0, **R1.PROBE_FX}
+    off = {**on, ("delay", "delayActive"): "false", ("reverb", "reverbActive"): "false"}
     s = json.loads((A1.a1_dir() / "plan.json").read_text())["stock"]["clean"][0]
     di = SB.measure(PS.section_audio(s["di_path"], s["start_s"])).astype(np.float32)
-    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
-    mono = lambda y: np.mean(y, 1) if np.ndim(y) == 2 else np.asarray(y, np.float64)   # noqa: E731
-    planned = mono(render_kept(make, AM, di, sel, ed, trim, 0.0))
-    padded = mono(render_kept(make, AM, di, sel, ed, trim, R1.PAD_S))
-    rr = make()
-    try:
-        rr.render(di, sel, ed)
-        tail = mono(np.asarray(rr.render(np.zeros_like(di), sel, ed), np.float64))
-    finally:
-        rr.close()
-    long_ = mono(render_kept(make, AM, di, sel, ed, trim, TAIL_LONG_S))
-    again = mono(render_kept(make, AM, di, sel, ed, trim, R1.PAD_S))
+    got_on = {"silent": silent(make, di, sel, on), "again": silent(make, di, sel, on), "di": di_primed(make, di, sel, on)}
+    got_off = {"silent": silent(make, di, sel, off), "di": di_primed(make, di, sel, off)}
     rec = {"schema": F.SCHEMAS["tail"], "probe": R1.PROBE, "fx": {f"{m}/{k}": v for (m, k), v in R1.PROBE_FX.items()},
-           "di": s["di"], **tail_record(planned, padded, tail, long_, again), "renders": TAIL_RENDERS,
+           "di": s["di"], **tail_record(got_on, got_off), "renders": TAIL_RENDERS,
            "render_path": B.RENDER_PATH, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(rec, indent=1, default=float) + "\n")
@@ -381,7 +398,8 @@ def cmd_tail(a):
     PP.disk_guard()
     PP.machine_check()
     rec = tail_check(gate(), F.part_root("dev", a.data_dir) / "tail.json")
-    print(f"TAIL ON X: passes {rec['passes']} ({rec['why'] or 'the 6-s preroll holds on X; the repeat is bit-exact'})")
+    ok = "the silent and DI primes give the same kept render; the repeat is bit-exact"
+    print(f"TAIL ON X: passes {rec['passes']} ({rec['why'] or ok})")
 
 
 def cmd_build(a):
