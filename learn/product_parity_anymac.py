@@ -420,7 +420,9 @@ def do_lock(data=None) -> dict:
 
 def song_state(plan_row, work, xml) -> dict:
     """(Zero renders.) One song of the starved run against its plan row: hashes_equal (every stage and the answers'
-    fields), xml_equal, final, same_amp, fallback_where_searched, and the first differing stage."""
+    fields), xml_equal, final, same_amp, fallback_where_searched, and the first differing stage: the pipeline's in
+    order, then `write` (the writer or the factory start) when every stage is equal but the written XML is not (the
+    PR #699 review's fix 1)."""
     w = pathlib.Path(work)
     got = sealed_hashes(w)
     want = plan_row["hashes"]
@@ -428,10 +430,12 @@ def song_state(plan_row, work, xml) -> dict:
     route = route_summary(w)
     sealed_route = plan_row["route"]
     xml_ok = xml is not None and pathlib.Path(xml).exists()
+    xml_equal = xml_ok and file_sha(xml) == plan_row["reference_xml_sha256"]
     first = next((s for s in ("stem", "answers", "start", "di", "carrier", "answer") if not eq[s]), None)
+    if first is None and not xml_equal:
+        first = "write"
     return {"hashes": got, "equal": eq, "hashes_equal": all(eq.values()),
-            "xml_sha256": file_sha(xml) if xml_ok else None,
-            "xml_equal": xml_ok and file_sha(xml) == plan_row["reference_xml_sha256"],
+            "xml_sha256": file_sha(xml) if xml_ok else None, "xml_equal": xml_equal,
             "final": bool(route["route"]) and xml_ok, "route": route,
             "same_amp": route["select"] is not None and route["select"] == sealed_route["select"],
             "fallback_where_searched": sealed_route["route"] == "rebuild" and route["route"] == "model",
@@ -440,7 +444,8 @@ def song_state(plan_row, work, xml) -> dict:
 
 def trace_stops(report, disposition) -> list:
     """(Pure.) The starved run's reads that stop it: a read classed unclassed, plugin_untracked or not_portable (the
-    U0 code review's carry-forward), or a data-root read the bundle cannot place."""
+    U0 code review's carry-forward), a data-root read the bundle cannot place, or a read of a replaced source that
+    exists in the scratch data root (the run is then not starved; the PR #699 review's item 6)."""
     out = []
     for r in report["paths"]:
         if "r" not in r["modes"]:
@@ -449,12 +454,16 @@ def trace_stops(report, disposition) -> list:
             out.append(f"{r['class']} read")
         elif r["class"] == "data_root":
             exists = r.get("exists") is not False or r.get("source") is not None
-            if disposition(r.get("rel") or "", exists) is None:
+            d = disposition(r.get("rel") or "", exists)
+            if d is None:
                 out.append("a data-root read the bundle cannot place")
+            elif d[0] == "replaced" and r.get("exists") is True:
+                out.append("a replaced source present in the scratch")
     return sorted(set(out))
 
 
-def do_compare(plan, works, xmls, trace_dir, scratch_home, plugin, base_prefixes=(), data=None, label="u5") -> dict:
+def do_compare(plan, works, xmls, trace_dir, scratch_home, plugin, tracked, base_prefixes=(), data=None,
+               label="u5") -> dict:
     """compare-LABEL.json, once (zero renders): per song `song_state`; the trace's leak (B2) with the scratch HOME,
     the exported plugin tree, the trace folder and the product environment's base prefixes allowed, this Mac's three
     venvs forbidden; the trace's stops; the stock record against the plan's (B4)."""
@@ -473,7 +482,7 @@ def do_compare(plan, works, xmls, trace_dir, scratch_home, plugin, base_prefixes
     real_venvs = [str(tools / "msst-venv"), str(tools / "demucs-venv"), str(PLUGIN / ".venv")]
     leak = PT.leak(paths, list(procs.values()), real_home, allowed, real_venvs, spawns)
     places = PT.Places(plugin=plugin, data=pathlib.Path(scratch_home) / "ndsp-presets", home=scratch_home,
-                       tracked=_tracked(plugin), work=[str(pathlib.Path(w).resolve()) for w in works.values()],
+                       tracked=list(tracked), work=[str(pathlib.Path(w).resolve()) for w in works.values()],
                        trace=[str(pathlib.Path(trace_dir).resolve())],
                        temp=[os.path.realpath(tempfile.gettempdir()), tempfile.gettempdir()])
     rep = PT.report(log_dir, places)
@@ -486,10 +495,17 @@ def do_compare(plan, works, xmls, trace_dir, scratch_home, plugin, base_prefixes
     return save_once(run_root(data) / f"compare-{label}.json", doc)
 
 
-def _tracked(plugin):
-    """The exported tree's files (a git-archive export holds tracked files only)."""
-    root = pathlib.Path(plugin)
-    return [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+def tracked_list(listing) -> list:
+    """The tracked files as listed when the export was made (the PR #699 review's item 5): the `git archive` tar's
+    regular files (no --prefix), or a text file of paths, one a line. Files made in the tree during setup or the run
+    are then untracked."""
+    import tarfile
+
+    p = pathlib.Path(listing)
+    if tarfile.is_tarfile(p):
+        with tarfile.open(p) as tf:
+            return sorted(m.name.removeprefix("./") for m in tf.getmembers() if m.isreg())
+    return sorted(ln.strip() for ln in p.read_text().splitlines() if ln.strip())
 
 
 # --- cards (renders: 2 a song whose preset differs) -----------------------------------------------------------------------
@@ -540,7 +556,7 @@ def do_cards(plan, compare, works, data=None, log=print, make=None, render=None)
     with PS.run_marker("anymac-cards", data):
         for t, row in plan["songs"].items():
             s = compare["songs"].get(t)
-            if t in have or s is None or s["equal"].get("answer"):
+            if t in have or s is None or s["equal"].get("answer"):    # equal answer: nothing a card can hear
                 continue
             doc, sh = PP.product_doc(pathlib.Path(works[t]))
             if sh is None:
@@ -559,13 +575,19 @@ def do_cards(plan, compare, works, data=None, log=print, make=None, render=None)
 
 def pcf_state(compare, cards) -> dict:
     """(Pure.) `product_trace.pcf_code`'s state from compare and cards: the leak; stopped when a trace read stops it;
-    per song final, hashes and XML equal, ln_B (0 where the answer is exact), the route rows."""
+    per song final, hashes and XML equal, ln_B, the route rows. ln_B is 0 only where both the answer and the written
+    XML equal the sealed ones; an equal answer with a different XML has no card (a card renders the work records, not
+    the XML, so it cannot hear the writer) and codes PCF-differs, its first differing stage `write` (the PR #699
+    review's fix 1)."""
     songs = {}
     for t, s in (compare.get("songs") or {}).items():
         if s is None:
             songs[t] = None
             continue
-        ln = 0.0 if s["equal"].get("answer") else (cards.get(t) or {}).get("ln_B")
+        if s["equal"].get("answer"):
+            ln = 0.0 if s["xml_equal"] else None
+        else:
+            ln = (cards.get(t) or {}).get("ln_B")
         songs[t] = {"final": s["final"], "hashes_equal": s["hashes_equal"], "xml_equal": s["xml_equal"], "ln_B": ln,
                     "fallback_where_searched": s["fallback_where_searched"], "same_amp": s["same_amp"]}
     return {"leak": bool((compare.get("leak") or {}).get("leak")), "stopped": bool(compare.get("trace_stops")),
@@ -582,8 +604,11 @@ def do_outcome(plan, data=None, label="u5") -> dict:
     code = PT.pcf_code(state)
     doc = {"schema": SCHEMA["outcome"], "code": code, "state": state,
            "first_differing": {t: (s or {}).get("first_differing") for t, s in compare["songs"].items()},
-           "cards": cards, "null_rule": {"db": PT.NULL_DB, "ln": PT.NULL_LN, "read": "beside only"},
-           "wording": "every number by the score; PCF-within reads 'equal by the score'",
+           "cards": cards, "null_rule": {"db": PT.NULL_DB, "ln": PT.NULL_LN, "read": "beside only",
+                                         "songs": "crunch only: clean's sealed card (product_parity) kept no alone "
+                                                  "audio, so clean has no residual"},
+           "wording": "every number by the score; PCF-within reads 'equal by the score'; the null rule is crunch's "
+                      "only",
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     return save_once(run_root(data) / "outcome.json", doc)
 
@@ -691,7 +716,13 @@ def declaration_u3():
                        "not_portable, or a data-root read the bundle cannot place, stops (PCF-stopped)",
             "cards": f"{CARD_RENDERS} renders a song whose preset differs, through the true DI as its sealed card was "
                      "rendered, under a run marker (B4); coded, not run",
-            "outcome": "product_trace.PCF_TABLE by pcf_code, the cards' ln on half B beside, the null rule beside",
+            "outcome": "product_trace.PCF_TABLE by pcf_code, the cards' ln on half B beside, the null rule beside "
+                       "(crunch only: clean's sealed card kept no alone audio)",
+            "review_fixes": "PR #699 review: ln 0 only where the answer and the written XML are both equal, an equal "
+                            "answer with a different XML codes PCF-differs at stage `write` (fix 1); a read of a "
+                            "replaced source present in the scratch stops U5 (item 6); the tracked list is the "
+                            "export's git-archive listing (item 5); the factory-name whitelist scoped to the menu "
+                            "table (item 4)",
             "lock": "B6: the distributions U0's traced runs imported, at the main venv's version (numpy 2.5.1, "
                     "scipy 1.18.0) with torch 2.14.0; conflicts listed for the product session's lock",
             "no_git": "no git call and no read of the remote board branch: seals from the plugin tree's tracked "
@@ -733,6 +764,8 @@ def main(argv=None):
             s.add_argument("--trace", required=True)
             s.add_argument("--home", required=True, help="the scratch HOME")
             s.add_argument("--plugin", required=True, help="the exported plugin tree")
+            s.add_argument("--export-list", required=True,
+                           help="the export's git-archive tar (or a text listing): the tracked files at export time")
             s.add_argument("--base-prefix", action="append", default=[])
     a = ap.parse_args(argv)
     if a.cmd == "starved-answers":
@@ -747,7 +780,7 @@ def main(argv=None):
         make_plan(a.data_dir)
     elif a.cmd == "compare":
         d = do_compare(sealed_plan(a.data_dir), _pairs(a.work), _pairs(a.xml), a.trace, a.home, a.plugin,
-                       a.base_prefix, a.data_dir)
+                       tracked_list(a.export_list), a.base_prefix, a.data_dir)
         print(json.dumps({"leak": d["leak"]["leak"], "stops": d["trace_stops"]}))
     elif a.cmd == "cards":
         plan = sealed_plan(a.data_dir)

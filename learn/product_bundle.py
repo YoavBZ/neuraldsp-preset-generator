@@ -293,6 +293,15 @@ class ScanWords:
         self.bands = tuple(b for b in bands_known if b and len(b) >= 3 and b.lower() not in ok)
         self.whitelist = tuple(sorted((w for w in whitelist if w), key=len, reverse=True))
 
+    def for_member(self, path):
+        """The words for one member: the whitelist applies to the menu table only, where the factory names are (the
+        PR #699 review's item 4); every other member is scanned with none."""
+        if str(path) == PRC.MENU_TABLE:
+            return self
+        out = ScanWords.__new__(ScanWords)
+        out.__dict__.update(self.__dict__, whitelist=())
+        return out
+
 
 def text_hits(text: str, sw: ScanWords) -> list:
     """(Pure.) The scan's hits in one text: home paths, the account name, Downloads, a private title or artist, a band
@@ -685,10 +694,10 @@ def build(data=None, out=None, entry=None) -> dict:
         raise SystemExit("pins: " + "; ".join(bad))
     src = training_sources(data)
     sw = scan_words(data, src)
-    scan = {p: scan_member(p, b, sw) for p, b in sorted(staged.items())}
+    scan = {p: scan_member(p, b, sw.for_member(p)) for p, b in sorted(staged.items())}
     flagged = {p: s for p, s in scan.items() if s["hits"] or s["audio"]}
     tar_bytes = write_tar(staged)
-    tbad = tar_problems(tar_bytes, sw)
+    tbad = tar_problems(tar_bytes, sw.for_member(None))
     entry = local_entry() if entry is None else entry
     man = manifest(staged, tar_bytes, entry)
     mb = canon(man)
@@ -793,7 +802,8 @@ def declaration():
                "scan": "B5: text, the .pt zip internals (names, pickle, small parts as text; storages as bytes), .npy "
                        "headers; home paths, the account name, Downloads, the private title lists (the board's real "
                        "songs), band names outside the attribution list, audio anywhere; the menu table's factory "
-                       "preset names whitelisted (the U1 code review's note 3)",
+                       "preset names whitelisted for the band check, in the menu table only (the U1 code review's "
+                       "note 3, scoped by the PR #699 review's item 4)",
                "tar": "ustar, sorted, uid and gid 0, empty user and group names, mtime 0, mode 0644; gzip with no "
                       "file name and mtime 0",
                "coverage": "every U0 read: a data-root path with a disposition (member, fetched, setup, stock slot, "

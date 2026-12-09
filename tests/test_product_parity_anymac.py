@@ -71,7 +71,7 @@ def _expected(leak, stops, variants):
     def within(r):
         if r[0] and r[1]:
             return True
-        ln = 0.0 if r[2] else r[6]
+        ln = 0.0 if (r[2] and r[1]) else r[6]          # ln 0 only with the answer and the XML equal (fix 1)
         return ln is not None and not math.isnan(ln) and abs(ln) <= PT.SONG_LN and not r[4] and r[5]
     return "PCF-within" if all(within(r) for r in rows) else "PCF-differs"
 
@@ -91,8 +91,18 @@ def test_an_equal_answer_needs_no_card_and_a_differing_one_does():
     compare, _ = _compare(False, [], ("near", "exact"))
     assert PT.pcf_code(PA.pcf_state(compare, {})) == "PCF-differs"
     compare["songs"][TAGS[0]]["equal"]["answer"] = True
+    compare["songs"][TAGS[0]]["xml_equal"] = True
     assert PA.pcf_state(compare, {})["songs"][TAGS[0]]["ln_B"] == 0.0
     assert PT.pcf_code(PA.pcf_state(compare, {})) == "PCF-within"
+
+
+def test_an_equal_answer_with_another_xml_differs():
+    """The PR #699 review's fix 1: the written preset differs and no card can hear the writer."""
+    compare, cards = _compare(False, [], ("xml_only", "exact"))
+    st = PA.pcf_state(compare, cards)
+    assert st["songs"][TAGS[0]]["ln_B"] is None
+    assert PT.pcf_code(st) == "PCF-differs"
+    assert PT.pcf_code(PA.pcf_state(compare, {TAGS[0]: {"ln_B": 0.0}})) == "PCF-differs"
 
 
 # --- the trace's stops ------------------------------------------------------------------------------------------------------
@@ -103,6 +113,7 @@ def test_trace_stops():
 
     rows = [{"class": c, "modes": "r", "rel": None} for c in PA.STOP_CLASSES]
     rows += [{"class": "data_root", "modes": "r", "rel": "ok.json"},
+             {"class": "data_root", "modes": "r", "rel": "gone.json", "exists": False},
              {"class": "data_root", "modes": "r", "rel": "lost.json"},
              {"class": "data_root", "modes": "w", "rel": "lost2.json"},
              {"class": "unclassed", "modes": "w", "rel": None}, {"class": "system", "modes": "r", "rel": None}]
@@ -110,6 +121,42 @@ def test_trace_stops():
     assert out == sorted({"unclassed read", "plugin_untracked read", "not_portable read",
                           "a data-root read the bundle cannot place"})
     assert PA.trace_stops({"paths": rows[3:4]}, disp) == []
+
+
+def test_a_replaced_source_present_in_the_scratch_stops():
+    """The PR #699 review's item 6: in U5 a replaced source that exists means the run is not starved."""
+    from learn import product_bundle as PB
+
+    rel = f"{PB.PF}/c2/records.json"
+    assert PB.disposition(rel)[0] == "replaced"
+    row = {"class": "data_root", "modes": "r", "rel": rel}
+    assert PA.trace_stops({"paths": [{**row, "exists": True}]}, PB.disposition) == \
+        ["a replaced source present in the scratch"]
+    assert PA.trace_stops({"paths": [{**row, "exists": False}]}, PB.disposition) == []
+    assert PA.trace_stops({"paths": [{**row, "rel": PB.CPRIME, "exists": True}]}, PB.disposition) == []
+
+
+def test_the_tracked_list_is_the_exports(tmp_path):
+    """The PR #699 review's item 5: taken when the export is made, so files made later are untracked."""
+    import io
+    import tarfile
+
+    t = tmp_path / "export.tar"
+    with tarfile.open(t, "w") as tf:
+        for n in ("learn/", "learn/a.py", "scripts/b.py"):
+            ti = tarfile.TarInfo(n)
+            if n.endswith("/"):
+                ti.type = tarfile.DIRTYPE
+                tf.addfile(ti)
+            else:
+                ti.size = 1
+                tf.addfile(ti, io.BytesIO(b"x"))
+    assert PA.tracked_list(t) == ["learn/a.py", "scripts/b.py"]
+    txt = tmp_path / "list.txt"
+    txt.write_text("scripts/b.py\n\nlearn/a.py\n")
+    assert PA.tracked_list(txt) == ["learn/a.py", "scripts/b.py"]
+    src = (REPO / "learn" / "product_parity_anymac.py").read_text()
+    assert "rglob" not in src.split("def do_compare", 1)[1].split("\ndef ", 1)[0]
     assert set(PA.STOP_CLASSES) == {"unclassed", "plugin_untracked", "not_portable"}
 
 
@@ -145,6 +192,8 @@ def test_song_state(tmp_path):
     assert s["first_differing"] == "answers" and not s["hashes_equal"]
     fb = PA.song_state(row, _work(tmp_path / "d", route="model", select="pr12", answer=None), xml)
     assert fb["fallback_where_searched"] and not fb["same_amp"]
+    w = PA.song_state(row, _work(tmp_path / "f"), other)
+    assert w["hashes_equal"] and not w["xml_equal"] and w["first_differing"] == "write"
     gone = PA.song_state(row, _work(tmp_path / "e"), tmp_path / "absent.xml")
     assert not gone["final"] and not gone["xml_equal"]
 
@@ -285,7 +334,7 @@ def test_outcome_once(tmp_path):
     (r / "cards.json").write_text(json.dumps({"songs": cards}))
     out = PA.do_outcome({}, tmp_path)
     assert out["code"] == "PCF-within" and out["first_differing"][TAGS[1]] == "carrier"
-    assert out["null_rule"]["read"] == "beside only"
+    assert out["null_rule"]["read"] == "beside only" and out["null_rule"]["songs"].startswith("crunch only")
     with pytest.raises(SystemExit, match="written once"):
         PA.do_outcome({}, tmp_path)
 

@@ -128,6 +128,14 @@ def test_the_whitelist_never_hides_a_home_path_or_a_private_word():
     assert "home path (/Users/)" in hits and "private word: Secret Song" in hits
 
 
+def test_the_whitelist_applies_to_the_menu_table_only():
+    """The PR #699 review's item 4."""
+    assert PB.scan_member(PRC.MENU_TABLE, b'{"p": "Ghost Band Clean"}', SW.for_member(PRC.MENU_TABLE))["hits"] == []
+    other = PB.scan_member(PB.ADOPTED, b'{"p": "Ghost Band Clean"}', SW.for_member(PB.ADOPTED))["hits"]
+    assert other == ["band outside the attribution list: Ghost Band"]
+    assert SW.whitelist and SW.for_member(PB.ADOPTED).whitelist == () and SW.for_member(PB.ADOPTED).bands == SW.bands
+
+
 def _pt(parts):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:

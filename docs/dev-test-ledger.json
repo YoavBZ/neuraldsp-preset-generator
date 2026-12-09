@@ -29967,7 +29967,7 @@
       "portable_sha256": "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4",
       "rule": "the bundle's copy drops each stored answers.json path (74, never read); resolve_input_lufs reads the schema, the key fields and lufs only; this Mac's live file is unchanged: board.MODEL_INPUT_LUFS' sha256 is brd-model's runner's and the stock swap's stock_now's, not the product path's"
      },
-     "scan": "B5: text, the .pt zip internals (names, pickle, small parts as text; storages as bytes), .npy headers; home paths, the account name, Downloads, the private title lists (the board's real songs), band names outside the attribution list, audio anywhere; the menu table's factory preset names whitelisted (the U1 code review's note 3)",
+     "scan": "B5: text, the .pt zip internals (names, pickle, small parts as text; storages as bytes), .npy headers; home paths, the account name, Downloads, the private title lists (the board's real songs), band names outside the attribution list, audio anywhere; the menu table's factory preset names whitelisted for the band check, in the menu table only (the U1 code review's note 3, scoped by the PR #699 review's item 4)",
      "tar": "ustar, sorted, uid and gid 0, empty user and group names, mtime 0, mode 0644; gzip with no file name and mtime 0",
      "coverage": "every U0 read: a data-root path with a disposition (member, fetched, setup, stock slot, replaced, run time, a member's folder, an absent probe), or a class with a source on another Mac (NOT_BUNDLED); a read classed unclassed, plugin_untracked or not_portable stops (the U0 code review's carry-forward)",
      "licences": {
@@ -30011,7 +30011,8 @@
      "stages": "zero renders, each stage on the sealed inputs in a fresh folder (separate, answers, rebuild, carrier), against the sealed hashes; the first differing stage names the package to pin",
      "compare": "the stage hashes, the answers' fields and the written XML against the plan; route, amp, fallback; B2's leak (product_trace.leak); a read classed unclassed, plugin_untracked or not_portable, or a data-root read the bundle cannot place, stops (PCF-stopped)",
      "cards": "2 renders a song whose preset differs, through the true DI as its sealed card was rendered, under a run marker (B4); coded, not run",
-     "outcome": "product_trace.PCF_TABLE by pcf_code, the cards' ln on half B beside, the null rule beside",
+     "outcome": "product_trace.PCF_TABLE by pcf_code, the cards' ln on half B beside, the null rule beside (crunch only: clean's sealed card kept no alone audio)",
+     "review_fixes": "PR #699 review: ln 0 only where the answer and the written XML are both equal, an equal answer with a different XML codes PCF-differs at stage `write` (fix 1); a read of a replaced source present in the scratch stops U5 (item 6); the tracked list is the export's git-archive listing (item 5); the factory-name whitelist scoped to the menu table (item 4)",
      "lock": "B6: the distributions U0's traced runs imported, at the main venv's version (numpy 2.5.1, scipy 1.18.0) with torch 2.14.0; conflicts listed for the product session's lock",
      "no_git": "no git call and no read of the remote board branch: seals from the plugin tree's tracked ledger",
      "stock": "B4: stock_now at plan, stock_refusal at compare; cards hold a run marker"

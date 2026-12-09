@@ -2733,7 +2733,15 @@ from the plugin tree's tracked ledger.
 - `cards`: 2 renders a song whose preset differs, through the true DI as its sealed card was rendered (clean brda-1's
   card, crunch brdd-1's, with the crunch residual against the sealed card's alone audio), under a run marker. Coded,
   not run.
-- `outcome` (once): `PCF_TABLE` by `pcf_code`, the cards' ln on half B and the null rule beside.
+- `outcome` (once): `PCF_TABLE` by `pcf_code`, the cards' ln on half B and the null rule beside (crunch only:
+  clean's sealed card kept no alone audio).
+- The PR review's fixes:
+  - ln counts as 0 only where the answer and the written XML are both equal. An equal answer with a different XML
+    codes PCF-differs at stage `write` (the writer or the factory start), because a card renders the work records and
+    cannot hear it.
+  - A read of a replaced source that exists in the scratch stops U5, because such a run is not starved.
+  - The tracked list is the export's own git-archive listing, taken when the export is made.
+  - The factory-name whitelist applies to the menu table only.
 
 **Results (zero renders; 2 separations in the stages self-check).**
 - The bundle: 33 members, 44.5 MB, every pin holds, the scan is clean (no member and no tar header flagged), and two
