@@ -2662,7 +2662,7 @@ the value is computed as today and must equal the record (with order); where the
 not, behaviour is today's (N3). Each record's sha256 is pinned in the code and in the ledger row; a wrong record refuses.
 - `c3/trained-union.json`: per amp, the controls C2 trained, with the C2 state's sha256. `full_controls_c3.hold_for`
   reads it when C2's records are absent.
-- `goat/mic-lists.json`: per amp, GOAT's short mic lists. `full_controls_c1b.mic_lists` reads it when GOAT's units file
+- `mic-lists.json` (in GOAT's folder): per amp, GOAT's short mic lists. `full_controls_c1b.mic_lists` reads it when GOAT's units file
   is absent, so it never reaches `goat_labels` and never imports set3's `classify` (the U0 code review's fix 2).
 - `recipe-x-portable.json`: X's recipe with the average's path relative (the only change; the path is never read).
   Setup lays it down as `recipe-x.json`; `direct_stems.recipe_x_refusal` accepts either sealed sha256.
