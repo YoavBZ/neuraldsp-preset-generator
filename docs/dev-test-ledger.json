@@ -29712,6 +29712,352 @@
     "audit_sha256": "0556429639d553579be5d733013a9b866adeaaa4df795e9db7ebbc9271f85e46",
     "renders": 0,
     "separations": 0
+   },
+   "phase_product_anymac_bundle": {
+    "declared": "2026-12-09, the any-Mac plan's U2 and U3 as code in one PR (the orchestrator), with the U0 and U1 code reviews' carry-forward; D6 yes (2026-12-09, with every source named); D2 (c): the stock DIs wait for the stock swap's adoption; zero renders",
+    "gate": {
+     "board_entry": "none new: the bundle lets product 0.7.133's entries (brd-rebuild, brd-dyn, brd-model) run off this Mac; drift signal named: no board change at this milestone; brd-delay is the next entry",
+     "product_change": "none on this Mac; another Mac gets the same chain once setup (U4) installs the bundle and the stock swap is adopted",
+     "cheapest": "zero renders: the bundle staged privately and scanned, the runner coded, its cards coded but not run",
+     "next": "U4 (setup, the product session) and the stock swap's adoption fill the slot; then U5's starved run reads PCF_TABLE; a scan hit or a coverage stop is fixed before any release",
+     "end_to_end": "U5: equivalence to the sealed product presets from the song file in a starved HOME, every number by the score"
+    },
+    "u2": {
+     "code": "learn/product_bundle.py",
+     "asset": "songfile-data-1",
+     "stock_asset": "songfile-stock-di-1",
+     "members": [
+      {
+       "path": "tools/xlance/manifest.json",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/LICENSE",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/system_card.md",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/inference.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/configs/gtr_mss.yaml",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/__init__.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/MelRNN.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/MelRoFormer.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/UFormer.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/UNet.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/bs_roformer/__init__.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/bs_roformer/attend.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/bs_roformer/attend_sage.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/bs_roformer/bs_roformer.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/models/bs_roformer/mel_band_roformer.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/__init__.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/spectral_ops.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/generator/__init__.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/generator/ConvNeXt2DBlock.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/generator/RNNBlock.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "tools/xlance/code/modules/generator/RoFormerBlock.py",
+       "kind": "byte_equal",
+       "licence": "xlance-code",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/adopted-model.json",
+       "kind": "byte_equal",
+       "licence": "ours-record",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261042.json",
+       "kind": "byte_equal",
+       "licence": "ours-record",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261042-final.pt",
+       "kind": "byte_equal",
+       "licence": "ours-net",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261043.json",
+       "kind": "byte_equal",
+       "licence": "ours-record",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261043-final.pt",
+       "kind": "byte_equal",
+       "licence": "ours-net",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/model-input-lufs.json",
+       "kind": "changed",
+       "licence": "ours-record",
+       "change": "sources: each stored answers.json path removed, its sha256 and model_lufs kept (strip_input_lufs)"
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/c3/trained-union.json",
+       "kind": "record",
+       "licence": "ours-record",
+       "change": null
+      },
+      {
+       "path": "learn/trusted-data/pipeline-fix/goat/mic-lists.json",
+       "kind": "record",
+       "licence": "ours-record",
+       "change": null
+      },
+      {
+       "path": "learn/song-settings/armB/menu-S-table.json",
+       "kind": "record",
+       "licence": "ours-record",
+       "change": "no factory value: switches, zeros and two booleans (B3)"
+      },
+      {
+       "path": "learn/pretrain-set/recipe-x.json",
+       "kind": "record",
+       "licence": "ours-record",
+       "change": "U1's portable recipe (the average's path relative) laid down as recipe-x.json"
+      },
+      {
+       "path": "learn/direc/cache/average-fold2.npy",
+       "kind": "byte_equal",
+       "licence": "ours-average",
+       "change": null
+      },
+      {
+       "path": "learn/direc-sep/models-ctl-f2/fold2.pt",
+       "kind": "byte_equal",
+       "licence": "ours-net",
+       "change": null
+      }
+     ],
+     "fetched": {
+      "path": "tools/xlance/weights/gtr_mss.pth",
+      "hf_repo": "chenxie95/xlance-msr-ckpt",
+      "hf_revision": "c275b1fda995b98fc061ce571327f91b2ca666a2",
+      "url": "https://huggingface.co/chenxie95/xlance-msr-ckpt/resolve/c275b1fda995b98fc061ce571327f91b2ca666a2/gtr_mss.pth",
+      "sha256": "813a92bd210e1fc7412d658c777e3676b4991e33499437ea2f830d7b58af2684",
+      "bytes": 204409973,
+      "licence": "xlance-weights"
+     },
+     "setup_writes": [
+      "learn/song-settings/armB/menu-S.json",
+      "learn/trusted-data/pipeline-fix/a1/plan.json"
+     ],
+     "stock_slot": {
+      "asset": "songfile-stock-di-1",
+      "refuses_until": "phase_product_stock_adopted",
+      "what": "the class's stock DI sections, the s-table and the stock list (a1/plan.json's `stock`), as the stock swap adopts them (D2 (c): open-licence DIs)",
+      "rows": [
+       "learn/trusted-data/pipeline-fix/captures2/sections/",
+       "learn/trusted-data/pipeline-fix/ls/s-table.json",
+       "learn/trusted-data/pipeline-fix/a1/plan.json"
+      ]
+     },
+     "replaced": [
+      "learn/trusted-data/pipeline-fix/c2/",
+      "learn/trusted-data/pipeline-fix/goat/search-c2/",
+      "learn/trusted-data/pipeline-fix/real/search-c2/",
+      "learn/trusted-data/pipeline-fix/goat/units.json",
+      "learn/trusted-data/pipeline-fix/goat/ear.json",
+      "learn/trusted-data/pipeline-fix/goat/heavy",
+      "learn/trusted-data/pipeline-fix/goat/lags/",
+      "learn/trusted-data/pipeline-fix/goat/search/",
+      "references/datasets-set3/_tools/"
+     ],
+     "run_time": [
+      "learn/render-slots/"
+     ],
+     "input_lufs": {
+      "portable_sha256": "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4",
+      "rule": "the bundle's copy drops each stored answers.json path (74, never read); resolve_input_lufs reads the schema, the key fields and lufs only; this Mac's live file is unchanged: board.MODEL_INPUT_LUFS' sha256 is brd-model's runner's and the stock swap's stock_now's, not the product path's"
+     },
+     "scan": "B5: text, the .pt zip internals (names, pickle, small parts as text; storages as bytes), .npy headers; home paths, the account name, Downloads, the private title lists (the board's real songs), band names outside the attribution list, audio anywhere; the menu table's factory preset names whitelisted for the band check, in the menu table only (the U1 code review's note 3, scoped by the PR #699 review's item 4)",
+     "tar": "ustar, sorted, uid and gid 0, empty user and group names, mtime 0, mode 0644; gzip with no file name and mtime 0",
+     "coverage": "every U0 read: a data-root path with a disposition (member, fetched, setup, stock slot, replaced, run time, a member's folder, an absent probe), or a class with a source on another Mac (NOT_BUNDLED); a read classed unclassed, plugin_untracked or not_portable stops (the U0 code review's carry-forward)",
+     "licences": {
+      "xlance-code": "MIT (LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b1, a subset",
+      "xlance-weights": "the model card's metadata says MIT; fine-tuned from BS-RoFormer-SW (no licence stated; accepted 2026-10-20); trained on MoisesDB and RawStems (its system card); fetched upstream by setup, never re-hosted here (D10)",
+      "ours-record": "this project's own records (MIT): names, numbers and hashes",
+      "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
+      "ours-net": "this project's own network weights, shipped by the user's D6 (2026-12-09) with every training source named (training-sources: SOURCES) and the takedown line"
+     },
+     "sources_terms": {
+      "plugin": "Neural DSP Morgan Amps Suite, this project's licensed copy: renders only, no plugin audio or code",
+      "cambridge-mt": "Cambridge-MT 'Mixing Secrets' multitrack library: educational use; no commercial use without the copyright holders' express permission (each session's Readme); cambridge-mt.com/ms/mtk",
+      "telefunken-lftl": "TELEFUNKEN Live From The Lab: home-studio and educational use, no commercial use; attribution 'All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.'",
+      "guitar-techs": "Guitar-TECHS (Zenodo 14963133), CC BY 4.0",
+      "egfxset": "EGFxSet (Zenodo 7044411), CC BY 4.0",
+      "medleydb": "MedleyDB, CC BY-NC-SA (the docs' licence table)",
+      "goat": "GOAT, CC BY-NC, access granted on request",
+      "tone3000": "TONE3000 captures, each by its creator: downloaded on the user's approval (2026-11-01); the user's green light to train on them and ship the trained model (2026-11-07; no session has seen its wording); the site's Terms (2025-03-12) apply",
+      "tonetwist": "ToneTwist AFx (Zenodo), CC BY-NC 4.0"
+     },
+     "publish": false,
+     "manifest_sha256": "ce41d36006f567c61a2105ae5aa33fe05605dc9653e631f1b87132673fd81f58"
+    },
+    "u3": {
+     "code": "learn/product_parity_anymac.py",
+     "commands": [
+      "lock",
+      "stages [--env PY]",
+      "plan",
+      "compare",
+      "cards",
+      "outcome",
+      "starved-answers"
+     ],
+     "starved_answers": "U1's check moved here from product_records (which sits in the product path's import closure, kept free of the board's modules): traced, on the CPU by default, with the bundle's input level; the scratch moves aside, never deleted (the U1 code review's note 1)",
+     "seals_named": [
+      "phase_product_anymac_plan",
+      "phase_product_anymac_outcome"
+     ],
+     "references": "per song its sealed product run (clean product-parity, crunch product-parity-crunch), its parity plan (sha256 against the tracked ledger), its sealed card and the XML 0.7.133 writes from it (--write-only on a copy, no --name: the starved run passes none either); after the stock swap's adoption, S5's two runs (plan refuses until their reader is coded)",
+     "stages": "zero renders, each stage on the sealed inputs in a fresh folder (separate, answers, rebuild, carrier), against the sealed hashes; the first differing stage names the package to pin",
+     "compare": "the stage hashes, the answers' fields and the written XML against the plan; route, amp, fallback; B2's leak (product_trace.leak); a read classed unclassed, plugin_untracked or not_portable, or a data-root read the bundle cannot place, stops (PCF-stopped)",
+     "cards": "2 renders a song whose preset differs, through the true DI as its sealed card was rendered, under a run marker (B4); coded, not run",
+     "outcome": "product_trace.PCF_TABLE by pcf_code, the cards' ln on half B beside, the null rule beside (crunch only: clean's sealed card kept no alone audio)",
+     "review_fixes": "PR #699 review: ln 0 only where the answer and the written XML are both equal, an equal answer with a different XML codes PCF-differs at stage `write` (fix 1); a read of a replaced source present in the scratch stops U5 (item 6); the tracked list is the export's git-archive listing (item 5); the factory-name whitelist scoped to the menu table (item 4)",
+     "lock": "B6: the distributions U0's traced runs imported, at the main venv's version (numpy 2.5.1, scipy 1.18.0) with torch 2.14.0; conflicts listed for the product session's lock",
+     "no_git": "no git call and no read of the remote board branch: seals from the plugin tree's tracked ledger",
+     "stock": "B4: stock_now at plan, stock_refusal at compare; cards hold a run marker"
+    },
+    "results": {
+     "build": {
+      "members": 33,
+      "asset_bytes": 44454854,
+      "asset_sha256": "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f",
+      "manifest_sha256": "ce41d36006f567c61a2105ae5aa33fe05605dc9653e631f1b87132673fd81f58",
+      "deterministic": "two builds gave the same tar and manifest bytes",
+      "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input level, X-LANCE's gtr_mss entry)",
+      "scan": "clean: no member flagged, no tar header flagged; 14 private words, 38 band names outside the attribution list, 17 factory names whitelisted",
+      "staged": "privately under the data root's product-bundle/; nothing published"
+     },
+     "coverage": {
+      "clean": "0 stops; data-root reads: 45 member, 994 replaced, 5 member folders, 3 stock slot, 2 setup, 1 fetched, 1 absent probe",
+      "crunch": "0 stops; data-root reads: 45 member, 521 replaced, 5 member folders, 3 stock slot, 2 setup, 1 fetched, 1 absent probe"
+     },
+     "sources": {
+      "settings_model": {
+       "cambridge-mt": "18 bands: 1787 plugin rows, 117 real units",
+       "goat": "335 real or capture DI units",
+       "medleydb": "2 bands: 4 real units",
+       "telefunken-lftl": "1 band: 5 real units",
+       "tone3000": "133 capture units (27 creators or packs)",
+       "plugin": "1787 rendered rows"
+      },
+      "cprime_fold2": {
+       "cambridge-mt": "5 K3 bands",
+       "telefunken-lftl": "5 K3 bands",
+       "guitar-techs": "P1, named by the plan's record only",
+       "plugin": "the renders",
+       "separator_library": "chose the kept checkpoint only (step 0 kept, its log)"
+      },
+      "unresolved": [
+       "C' fold 2: the cache's bands outside K3 are not on record since the 2026-11-23 cleanup; Guitar-TECHS P1 is named from the plan's record only"
+      ]
+     },
+     "starved_answers": "rerun with the U1 code review's note 1 (traced, on the CPU, the scratch moved aside) and the bundle's input level: cls, gain_db, model_lufs, answers and stem_feat equal the sealed answers.json on both songs; no read outside the scratch, the plugin tree and the interpreters; no private source path",
+     "stages_this_mac": "the self-check with this Mac's three venvs: stem, answers, DI and carrier equal the sealed runs' on both songs (2 separations, 0 renders)",
+     "reference_xml": "--write-only on copies of both sealed folders: the same bytes twice",
+     "candidate_lock": "25 distributions from U0's traced imports, numpy 2.5.1, scipy 1.18.0 and torch 2.14.0 (B6); no conflict left; written privately for the product session's lock (U4); the traced imports only: their install dependencies (cffi for soundfile; torch's filelock, networkx, jinja2, fsspec) resolve when U4 locks with hashes"
+    },
+    "renders": 0
    }
   }
  ],

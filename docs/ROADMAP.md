@@ -146,6 +146,11 @@ lives in the linked documents. Last updated 2026-12-09.
     union, GOAT's mic lists, X's recipe made portable, the factory starts' table) stand in for private sources only
     where they are absent. On this Mac each equals its computed value; under a scratch HOME the answers stage gives
     the sealed answers on both parity songs, and the menu rebuilt from X's factory folder equals this Mac's.
+  - U2 and U3 (zero renders, `phase_product_anymac_bundle`, `learn/product_bundle.py`,
+    `learn/product_parity_anymac.py`): the bundle staged privately (33 members, every pin holds, the scan clean, the
+    same bytes twice, no coverage stop), the training sources of both nets named (D6), the stock slot refusing until
+    the stock swap's adoption; the starved run's runner with its cards coded, not run. The stages self-check equals
+    the sealed runs on both songs. Next: U4 (setup, the product session).
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in

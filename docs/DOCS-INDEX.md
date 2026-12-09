@@ -142,6 +142,10 @@ was declared, what was measured, and the research behind it.
   chain on the two sealed parity songs; `PCF_TABLE` (with the leak cell) reads the starved run (U5). U1's sealed records: `learn/product_records.py` (tests
   `tests/test_product_records.py`; ledger `phase_product_anymac_records`), read by `full_controls_c3.hold_for`,
   `full_controls_c1b.mic_lists` and `direct_stems.recipe_x_refusal` only where the sources are absent.
+  U2 and U3: the bundle, its manifest, scan and training sources (`learn/product_bundle.py`, tests
+  `tests/test_product_bundle.py`) and the starved run's runner (`learn/product_parity_anymac.py`, tests
+  `tests/test_product_parity_anymac.py`); ledger `phase_product_anymac_bundle`, later seals `phase_product_anymac_plan`
+  and `_outcome`.
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,

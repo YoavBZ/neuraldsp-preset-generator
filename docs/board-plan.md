@@ -2683,6 +2683,86 @@ not, behaviour is today's (N3). Each record's sha256 is pinned in the code and i
   none of the edited files is frozen or pinned. The stock DIs, `a1/plan.json` and `ls/s-table.json` belong to the
   stock-swap plan and are not touched here.
 
+### U2 and U3: the bundle and the starved run's runner (2026-12-09, `phase_product_anymac_bundle`; zero renders)
+
+Gate: no new board entry. The bundle lets product 0.7.133's entries (brd-rebuild for clean, brd-dyn for crunch,
+brd-model as the fallback) run on another Mac; on this Mac the product does not change. Drift signal: no board change
+at this milestone; brd-delay is the task that puts the next entry on the board.
+
+**U2, the bundle (`learn/product_bundle.py`).** `build` stages the asset `songfile-data-1` privately under the data
+root's `product-bundle/` folder, at the same relative paths `learn/` reads, so no code path changes. Nothing is
+published from this module; the release is the product session's, after U5's audited outcome and the user's D9.
+- Members, byte-equal: X-LANCE's manifest and the code subset its separator imports (U0's trace) with its LICENSE and
+  system card (no `.git`, no data lists, no training code); the adopted model record; the settings model's two runs
+  (records and weights); C' fold 2; the average spectrum. U1's records: the trained union, the mic lists, the menu's
+  override table, and the portable recipe laid down as `recipe-x.json`.
+- One declared change (the U1 code review's note 2): `model-input-lufs.json` with each stored answers.json path
+  removed from `sources` (74 home paths, never read). Its sha256 and model level per source stay; the bundle's copy
+  has its own pin. This Mac's live file is unchanged: `board.MODEL_INPUT_LUFS`' sha256 belongs to brd-model's runner
+  and to the stock swap's `stock_now`, not to the product path, which reads the schema, the key fields and `lufs`.
+- Fetched by setup, never in our asset: the separator's weights at their pinned Hugging Face revision (D10). Written
+  by setup: `menu-S.json` (`write_menu_s`, B3) and `a1/plan.json`. Replaced by U1's records: the hold's C2 sources,
+  GOAT's mic-list sources, set3's tools. Made at run time: the render slots.
+- The stock slot (`songfile-stock-di-1`: the stock DI sections, the s-table, the stock list) refuses until the ledger
+  holds `phase_product_stock_adopted`. The stock swap (S1 done, S2 to S5 pending) decides the shipped DIs; no stock
+  audio is staged before that.
+- Coverage (U2's acceptance): every read in U0's two traces is a data-root path with a disposition (member, fetched,
+  setup, stock slot, replaced, run time, a member's folder, an absent probe) or a class with a source on another Mac.
+  A read classed unclassed, plugin_untracked or not_portable stops, as does a data-root read with no disposition (the
+  U0 code review's carry-forward).
+- The scan (B5): text members, the weights' zip internals (names, pickle and small parts as text, storages as bytes)
+  and array headers, for home paths, the account name, Downloads paths, the private title lists, band names outside
+  the attribution list, and audio anywhere. The menu table's factory preset names are whitelisted for the band check
+  only (the U1 code review's note 3). The tar is deterministic: ustar, sorted, uid and gid 0, no user or group names,
+  mtime 0, mode 0644; gzip with no file name and mtime 0. The manifest (path, bytes, sha256, kind, licence, change)
+  has no time field and is pinned.
+- Training sources (D6: yes, with every source named): compiled from the nets' run records on this Mac. The private
+  list keeps the bands; git gets the datasets, their terms and counts.
+
+**U3, the runner (`learn/product_parity_anymac.py`).** It never calls git and never reads origin/board; seals come
+from the plugin tree's tracked ledger.
+- `lock`: the candidate lock (B6) from U0's traced imports, by each venv's metadata.
+- `stages [--env PY]`: separate, answers, rebuild and carrier, each on the sealed run's inputs in a fresh folder,
+  against the sealed hashes (zero renders). The first differing stage names the package to pin.
+- `plan` (once): per song the sealed work folder's hashes and answers' fields, its route, its parity plan (sha256
+  against the tracked ledger), its sealed card (the sealed preset's, on the plan's render path) and the XML 0.7.133
+  writes from it (`--write-only` on a copy, no `--name`); the stock record (B4). After the stock swap's adoption the
+  references are S5's two runs on these songs, and `plan` refuses until their reader is coded.
+- `compare` (U5): the stage hashes, the answers' fields and the written XML against the plan; route, amp, fallback;
+  B2's leak; the trace's stops (as in coverage); the stock record against the plan's (B4).
+- `cards`: 2 renders a song whose preset differs, through the true DI as its sealed card was rendered (clean brda-1's
+  card, crunch brdd-1's, with the crunch residual against the sealed card's alone audio), under a run marker. Coded,
+  not run.
+- `outcome` (once): `PCF_TABLE` by `pcf_code`, the cards' ln on half B and the null rule beside (crunch only:
+  clean's sealed card kept no alone audio).
+- The PR review's fixes:
+  - ln counts as 0 only where the answer and the written XML are both equal. An equal answer with a different XML
+    codes PCF-differs at stage `write` (the writer or the factory start), because a card renders the work records and
+    cannot hear it.
+  - A read of a replaced source that exists in the scratch stops U5, because such a run is not starved.
+  - The tracked list is the export's own git-archive listing, taken when the export is made.
+  - The factory-name whitelist applies to the menu table only.
+
+**Results (zero renders; 2 separations in the stages self-check).**
+- The bundle: 33 members, 44.5 MB, every pin holds, the scan is clean (no member and no tar header flagged), and two
+  builds give the same bytes. Coverage: no stop on either song.
+- Training sources. The settings model: Cambridge-MT (18 bands: 1787 plugin rows, 117 real units), GOAT (335 real or
+  capture DI units), MedleyDB (2 bands, 4 units), Telefunken LFTL (1 band, 5 units), TONE3000 (133 capture units from
+  27 creators or packs), and the plugin's renders. C' fold 2: Cambridge-MT and Telefunken LFTL (5 K3 bands each),
+  Guitar-TECHS P1 and the plugin's renders. The separator fine-tune kept step 0, so its library only chose the kept
+  checkpoint. One item is open: the C' cache's bands outside K3 have had no record since the 2026-11-23 cleanup, so
+  Guitar-TECHS P1 is named from the plan's record only.
+- The starved answers stage, rerun with the U1 code review's note 1 (traced, on the CPU, the scratch moved aside, never
+  deleted) and the bundle's input level: the sealed answers on both songs, no read outside the scratch, the plugin
+  tree and the interpreters, no private source path.
+- The stages self-check with this Mac's three venvs: the stem, answers, DI and carrier equal the sealed runs' on both
+  songs. The reference XML is the same bytes twice.
+- The candidate lock: 25 traced distributions, no conflict once numpy, scipy and torch follow B6; their install
+  dependencies resolve when U4 locks with hashes.
+
+Next: U4 (setup, the product session) installs the bundle and the lock; the stock swap's adoption fills the slot; U5's
+starved run reads `PCF_TABLE`.
+
 ## brd-delay: a delay detector from the song (declared 2026-12-09)
 
 **The gate.**
