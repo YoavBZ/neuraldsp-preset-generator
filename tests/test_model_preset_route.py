@@ -423,3 +423,109 @@ def test_the_canary_compares_with_the_release_pin_per_render_path(monkeypatch):
     assert RC.same_as_release(key, "a" * 64) is True and RC.same_as_release(key, "b" * 64) is False
     assert RC.same_as_release("other|path|x", "a" * 64) is None
     assert "drifted" in M.canary_line({**CANARY, "same_as_release": False})
+
+
+# --- the interpreters (any-Mac plan U4): product-venv when setup marked it ready, else 0.7.133's choice ----------------
+
+def interpreters_0_7_133(TOOLS, main_python):
+    """0.7.133's `interpreters()` (861f819c), verbatim but for its two module names passed in."""
+    import os
+
+    return {"msst": pathlib.Path(os.environ.get("NDSP_MSST_PY", TOOLS / "msst-venv/bin/python")),
+            "torch": pathlib.Path(os.environ.get("NDSP_TORCH_PY", TOOLS / "demucs-venv/bin/python")),
+            "main": pathlib.Path(os.environ["NDSP_MAIN_PY"]) if "NDSP_MAIN_PY" in os.environ else main_python()}
+
+
+VARS = ("NDSP_MSST_PY", "NDSP_TORCH_PY", "NDSP_MAIN_PY")
+
+
+@pytest.fixture
+def tools(tmp_path, monkeypatch):
+    """A data root's tools folder of our own; the main venv found by a stub that counts its calls."""
+    t = tmp_path / "tools"
+    t.mkdir()
+    monkeypatch.setattr(M, "TOOLS", t)
+    monkeypatch.setattr(M, "PRODUCT_VENV", t / "product-venv")
+    monkeypatch.setattr(M, "PRODUCT_READY", t / "product-venv" / "songfile-ready.json")
+    calls = []
+    monkeypatch.setattr(M, "main_python", lambda: calls.append(1) or pathlib.Path("/repo/.venv/bin/python"))
+    for v in VARS:
+        monkeypatch.delenv(v, raising=False)
+    return t, calls
+
+
+def every_override():
+    for mask in range(8):
+        yield {v: f"/set/{v.lower()}" for i, v in enumerate(VARS) if mask >> i & 1}
+
+
+@pytest.mark.parametrize("venv", ["none", "unmarked"])
+def test_with_no_ready_product_venv_the_choice_is_0_7_133s(tools, monkeypatch, venv):
+    t, calls = tools
+    if venv == "unmarked":                      # a half-made environment (setup stopped before its last step)
+        (t / "product-venv" / "bin").mkdir(parents=True)
+        (t / "product-venv" / "bin" / "python").write_text("")
+    for env in every_override():
+        for v in VARS:
+            monkeypatch.delenv(v, raising=False)
+        for k, val in env.items():
+            monkeypatch.setenv(k, val)
+        calls.clear()
+        got = M.interpreters()
+        n = len(calls)
+        calls.clear()
+        assert got == interpreters_0_7_133(t, M.main_python) and n == len(calls), env    # main_python as lazily
+
+
+def test_the_reference_is_0_7_133s_own_text():
+    """The reference above against 861f819c's file, where history is at hand (the PR's version guard needs it too)."""
+    done = subprocess.run(["git", "-C", str(REPO_ROOT), "show", "861f819c:scripts/model_preset.py"],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        pytest.skip("no history for 861f819c")
+    old = done.stdout
+    body = old[old.index("def interpreters() -> dict:"):old.index("def stage_args(")]
+    lines = [ln.strip() for ln in body.splitlines()[1:] if ln.strip()]
+    ref = __import__("inspect").getsource(interpreters_0_7_133)
+    assert lines == [ln.strip() for ln in ref.splitlines() if ln.strip()][-3:]
+
+
+def test_a_ready_product_venv_serves_every_role_and_the_variables_still_override(tools, monkeypatch):
+    t, calls = tools
+    py = t / "product-venv" / "bin" / "python"
+    py.parent.mkdir(parents=True)
+    py.write_text("")
+    (t / "product-venv" / "songfile-ready.json").write_text("{}")
+    assert M.interpreters() == {"msst": py, "torch": py, "main": py} and calls == []   # no repository .venv needed
+    monkeypatch.setenv("NDSP_TORCH_PY", "/set/torch")
+    assert M.interpreters() == {"msst": py, "torch": pathlib.Path("/set/torch"), "main": py}
+    for v in VARS:
+        monkeypatch.setenv(v, f"/set/{v}")
+    assert M.interpreters() == {r: pathlib.Path(f"/set/{v}") for r, v in zip(("msst", "torch", "main"), VARS)}
+
+
+def test_the_ready_marker_is_the_one_setup_writes():
+    import songfile_setup as S
+
+    m = S.load_manifest()
+    assert M.PRODUCT_VENV == M.DATA / m["environment"]["path"]
+    assert M.PRODUCT_READY == M.PRODUCT_VENV / m["environment"]["ready"]
+    assert M.DATA == S.DATA
+
+
+def test_the_missing_data_message_names_setup(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(M, "ADOPTED", tmp_path / "absent.json")
+    monkeypatch.setattr(M, "run_stages", lambda a: pytest.fail("the stages ran"))
+    with pytest.raises(SystemExit):
+        M.run(M.build_parser().parse_args(["--song", "s.wav", "--cls", "clean", "--work", str(tmp_path / "w"),
+                                           "--out", str(tmp_path / "o.xml")]))
+    err = capsys.readouterr().err
+    assert "songfile_setup.py" in err and "status" in err and "research path" in err
+
+
+def test_a_missing_interpreter_names_setup(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(M, "interpreters", lambda: {"msst": tmp_path / "none", "torch": EXAMPLE, "main": EXAMPLE})
+    a = M.build_parser().parse_args(["--song", "s.wav", "--cls", "clean", "--work", str(tmp_path), "--out", "o.xml"])
+    with pytest.raises(SystemExit):
+        M.run_stages(a)
+    assert "songfile_setup.py" in capsys.readouterr().err
