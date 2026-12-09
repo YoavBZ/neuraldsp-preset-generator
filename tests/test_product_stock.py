@@ -731,3 +731,56 @@ def test_real_the_control_songs_have_a_sealed_j0_and_brd_prod_does_not():
         known = S.known_j0(cls)
         assert S.doc_sha(S.ctl_doc(t, cls)) in known
         assert S.doc_sha(S.old_doc(t, cls)) not in known
+
+
+# --- the cards across shards -------------------------------------------------------------------------------------------------
+
+def _cards_case(monkeypatch):
+    order = ["a", "b", "c", "d"]
+    plan = {"order": order, "songs": {t: {"cls": "clean"} for t in order}, "stock": {}, "render_path": "p"}
+    answers = {"rows": {"open-m": {t: {"amp_old": "ac20", "amp_new": "pr12" if t in "bd" else "ac20",
+                                       "changed": t in "bd"} for t in order}}}
+    monkeypatch.setattr(S, "kinds_for", lambda name, plan, answers, data=None: {t: "search" for t in order})
+    monkeypatch.setattr(S, "check_stock", lambda planned, data=None: None)
+    monkeypatch.setattr(S, "CONTROL_SONGS", ("a",))
+    for f in ("old_doc", "ctl_doc"):
+        monkeypatch.setattr(S, f, lambda t, cls, data=None: {"t": t})
+    monkeypatch.setattr(S, "s_doc", lambda amp, cls: {"amp": amp})
+    monkeypatch.setattr(S, "new_doc", lambda name, t, cls, kind, r, data=None: {"t": t, "new": True})
+    return plan, answers
+
+
+def test_two_interleaved_shards_keep_each_others_cards(monkeypatch, tmp_path):
+    """Shard 1 runs whole while shard 0 is inside its first card (the race of one shared cards.json): every song's
+    cards survive, and the outcome's merge holds all four."""
+    plan, answers = _cards_case(monkeypatch)
+    shards = [PP.mine(plan["order"], (k, 2)) for k in (0, 1)]
+    assert sorted(shards[0] + shards[1]) == plan["order"] and not set(shards[0]) & set(shards[1])
+    nested = []
+
+    def card(t, cls, doc, want, data=None):
+        if not nested:
+            nested.append(t)
+            S.do_cards("open-m", plan, answers, shards[1], tmp_path, log=lambda m: None)
+        return {"j0": {"A": 1.0, "B": 1.0}, "renders": 2, "doc": doc}
+    monkeypatch.setattr(S, "card", card)
+    S.do_cards("open-m", plan, answers, shards[0], tmp_path, log=lambda m: None)
+    got = S.load_cards("open-m", tmp_path)
+    assert sorted(got) == plan["order"]
+    want = {t: {"old", "s_old", "new"} | ({"s_new"} if t in "bd" else set()) | ({"ctl"} if t == "a" else set())
+            for t in plan["order"]}
+    assert {t: set(c) for t, c in got.items()} == want
+
+
+def test_the_cards_resume_from_their_own_file_and_refuse_a_misfiled_one(monkeypatch, tmp_path):
+    plan, answers = _cards_case(monkeypatch)
+    calls = []
+    monkeypatch.setattr(S, "card", lambda t, cls, doc, want, data=None: calls.append((t, doc)) or {"j0": {"B": 1.0}})
+    S.do_cards("open-m", plan, answers, ["b"], tmp_path, log=lambda m: None)
+    n = len(calls)
+    S.do_cards("open-m", plan, answers, ["b"], tmp_path, log=lambda m: None)
+    assert n == 4 and len(calls) == n                                       # resumed: nothing rendered twice
+    doc = json.loads(S.card_path("open-m", "b", tmp_path).read_text())
+    S.save(S.card_path("open-m", "c", tmp_path), doc, tmp_path)            # b's cards filed under c
+    with pytest.raises(SystemExit):
+        S.load_cards("open-m", tmp_path)
