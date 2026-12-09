@@ -86,6 +86,18 @@ def draw_refusal(outcome, live, user_yes):
     return None
 
 
+def opponent_changed(outcome, live):
+    """(Pure.) N-e: the grid's cell was read against `outcome["live"]`; when the live product at the draw is the other
+    opponent, the page reads that one (its own picker row in the same grid) and the draw records the change. -> None, or
+    {"outcome": ..., "draw": ..., "note": ...}."""
+    if outcome.get("live") in (None, live):
+        return None
+    return {"outcome": outcome.get("live"), "draw": live,
+            "note": (f"the AFG cell {outcome.get('code')} was read against {outcome.get('live')}; the page plays "
+                     f"against {live}, the product live at the draw, with own-value's picks against it from the same "
+                     "grid (beside in the outcome)")}
+
+
 def draw_songs(outcome, plan, live):
     """(Pure.) The page's songs: own-value's changed-amp songs against the live opponent, every one a two-letter card
     (no one-letter cards), with the amps, the class, the kind and the session."""
@@ -124,6 +136,7 @@ def do_draw(user_yes, data=None, entry=None, dry_run=False, outcome=None, plan=N
     doc = {"schema": SCHEMA["draw"], "phase": A.KEY_GRIDPAGE_DRAW, "read": A.READ_GRID, "first": A.ENTRY,
            "second": live, "grid_code": outcome["code"], "picker": A.PRIMARY, "songs": songs,
            "user_yes": {"said": user_yes.strip(), "time": time.strftime("%Y-%m-%d %H:%M:%S")},
+           "outcome_live": outcome.get("live"), "opponent_changed": opponent_changed(outcome, live),
            "stock_base": base, "plan_sha256": _sha_or_none(RUN.plan_path(data)),
            "outcome_sha256": _sha_or_none(RUN.outcome_path(data)), "caveats": A.declaration()["grid_page"]["caveats"],
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}

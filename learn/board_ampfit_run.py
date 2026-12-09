@@ -8,7 +8,7 @@ the grid on the 26 sealed parity songs (21 routed), every amp searched with `pro
     $MAIN -u -m learn.board_ampfit_run search --shard k/3 --data-dir ~/ndsp-presets  # 2 searches a routed song (~264)
     $MAIN -u -m learn.board_ampfit_run feat --shard k/3 --data-dir ~/ndsp-presets    # 3 renders a routed song
     $MAIN -u -m learn.board_ampfit_run cards --shard k/3 --data-dir ~/ndsp-presets   # 2 a searched preset; control 4
-    $TORCH -m learn.board_ampfit_run outcome --data-dir ~/ndsp-presets               # own-feat's features (torch); AFG
+    $TORCH -m learn.board_ampfit_run outcome [--no-feat] --data-dir ~/ndsp-presets   # own-feat (torch; refused else); AFG
     $MAIN -m learn.board_ampfit_run manifest-check --data-dir ~/ndsp-presets         # the sealed folders unchanged
 
 Every write goes under <data>/board-ampfit/ (guarded); the sealed parity folders are only read, and their sha256
@@ -70,8 +70,10 @@ def manifest_path(data=None):
     return grid_root(data) / "sealed-manifest.json"
 
 
-def cards_path(data=None):
-    return grid_root(data) / "cards.json"
+def card_path(t, data=None):
+    """Song t's cards (F1): one file a song, written only by the shard that holds the song, so parallel shards never
+    share a file; `cards_of` merges them for the outcome."""
+    return song_root(t, data) / "cards.json"
 
 
 def outcome_path(data=None):
@@ -423,17 +425,30 @@ def amp_doc(t, amp, plan, data=None):
     return FS.prod_doc(r, PR.model_preset(d))
 
 
+def cards_of(plan, data=None):
+    """(Zero renders.) Every routed song's cards, merged from the per-song files: {tag: {amp or "ctl": record}}."""
+    out = {}
+    for t in plan["routed"]:
+        doc = read(card_path(t, data))
+        if doc:
+            if doc.get("tag") != t:
+                raise SystemExit(f"{card_path(t, data)} names {doc.get('tag')}: AFG-stopped")
+            out[t] = doc.get("cards") or {}
+    return out
+
+
 def do_cards(plan, tags, data=None, log=print, card=None, stock_now=None):
     """One shard of the cards: every routed song's searched amps through the true DI (`product_stock.card`: the
     parity cards' path, 2 renders a preset), and the card-path control on the control songs (the parity's own sealed
-    preset). cards.json is rewritten as it goes (resumes). -> the songs' rows."""
+    preset). Each song's file (`card_path`) is rewritten after each of its cards (resumes); a song is only ever in
+    one shard, so shards running in parallel never overwrite each other (F1). -> this shard's songs' rows."""
     card = card or (lambda t, cls, doc: S.card(t, cls, doc, plan["render_path"], data))
-    have = (read(cards_path(data)) or {}).get("songs") or {}
+    have = {}
     for t in tags:
         s = plan["songs"][t]
         if not s["routed"]:
             continue
-        row = have.setdefault(t, {})
+        row = have[t] = dict((read(card_path(t, data)) or {}).get("cards") or {})
         jobs = []
         for a in A.AMPS:
             if a in row:
@@ -448,8 +463,8 @@ def do_cards(plan, tags, data=None, log=print, card=None, stock_now=None):
         for k, mk in jobs:
             check_stock(plan, data, stock_now() if stock_now else None)
             row[k] = card(t, s["cls"], mk())
-            save(cards_path(data), {"schema": SCHEMA["cards"], "songs": have, "render_path": plan["render_path"]},
-                 data)
+            save(card_path(t, data), {"schema": SCHEMA["cards"], "tag": t, "cards": row,
+                                      "render_path": plan["render_path"]}, data)
         log(f"AMPFIT CARDS {t}: {sorted(row)}")
     return have
 
@@ -556,19 +571,37 @@ def swap_extras(entry, data=None):
     return lufs_s, new_j0
 
 
-def gain_check_rows(new_j0, j0s):
-    """(Pure.) N1 beside: ln(J0 of the swap's own new preset / J0 of the grid's on the same amp), half B."""
+def gain_check_rows(new_j0, j0s, live=None):
+    """(Pure.) N1 beside: ln(J0 of the swap's own new preset / J0 of the grid's on the same amp), half B. With the
+    swap's entry live it is a flagged control (N-c): the songs beyond GAIN_CHECK_LN are named."""
     out = {t: math.log(j / j0s[t][a]["B"]) for t, (a, j) in new_j0.items()
            if (j0s.get(t) or {}).get(a, {}).get("B")}
-    return {"songs": out, "max_abs": max((abs(v) for v in out.values()), default=None)}
+    flagged = sorted(t for t, v in out.items() if abs(v) > A.GAIN_CHECK_LN) if live == A.OPP_OPEN else []
+    return {"songs": out, "max_abs": max((abs(v) for v in out.values()), default=None), "tol_ln": A.GAIN_CHECK_LN,
+            "flagged": flagged, "control": live == A.OPP_OPEN}
 
 
-def do_outcome(plan, data=None, entry=None, feats=None, tq=None):
+def feat_refusal(plan, feats, no_feat=False):
+    """(Pure.) N-a: the outcome is written once, so it refuses to leave own-feat (a declared beside row) out silently:
+    every routed song needs its distances unless --no-feat says so. -> why, or None."""
+    if no_feat:
+        return None
+    miss = [t for t in plan["routed"] if t not in (feats or {})]
+    if miss:
+        return (f"own-feat's distances are missing on {len(miss)} routed songs ({miss[:3]}): run `feat` and then "
+                "`outcome` in the torch venv, or pass --no-feat to leave own-feat out on the record")
+    return None
+
+
+def do_outcome(plan, data=None, entry=None, feats=None, tq=None, no_feat=False):
     """outcome.json, once (zero renders): the controls, the rows, own-feat's distances (computed by the caller in the
-    torch venv), both opponents, AFG. -> (doc, sha256)."""
+    torch venv; refused when missing unless no_feat), both opponents, AFG. -> (doc, sha256)."""
+    why = feat_refusal(plan, feats, no_feat)
+    if why:
+        raise SystemExit(why)
     entry = PP.main_entry() if entry is None else entry
     rows = rows_of(plan, data)
-    cards = (read(cards_path(data)) or {}).get("songs") or {}
+    cards = cards_of(plan, data)
     man = S.manifest_refusal(read(manifest_path(data)), S.manifest_now(data))
     stk = S.stock_refusal(plan["stock"], S.stock_now(data))
     stop, ctl = control_stops(plan, rows, cards, data, man, stk)
@@ -588,7 +621,8 @@ def do_outcome(plan, data=None, entry=None, feats=None, tq=None):
     body.update({"schema": SCHEMA["outcome"], "phase": A.KEY_OUTCOME,
                  "plan_sha256": file_sha(plan_path(data)), "rows": rows,
                  "control": {"songs": len(ctl), "rel": ctl, "tol": A.CONTROL_REL},
-                 "own_feat_read_on": sorted(feats or {}), "n1_gain_check": gain_check_rows(new_j0, j0s),
+                 "own_feat_read_on": sorted(feats or {}), "own_feat_left_out": bool(no_feat),
+                 "n1_gain_check": gain_check_rows(new_j0, j0s, live),
                  "renders": {"searches": sum(int(r.get("renders") or 0) for t in rows for a, r in rows[t].items()
                                              if plan["songs"][t]["searches"][a] == "grid"),
                              "feat": sum(int((read(song_root(t, data) / "feat.json") or {}).get("renders") or 0)
@@ -611,6 +645,8 @@ def main(argv=None):
             p.add_argument("--shard", type=PP.parse_shard, default=(0, 1))
         if name == "plan":
             p.add_argument("--dry-run", action="store_true")
+        if name == "outcome":
+            p.add_argument("--no-feat", action="store_true", help="leave own-feat out, on the record (N-a)")
     a = ap.parse_args(argv)
     log = lambda m: print(m, flush=True)            # noqa: E731
     if a.cmd == "tables":
@@ -649,12 +685,16 @@ def main(argv=None):
         have = do_cards(plan, PP.mine(plan["routed"], a.shard), a.data_dir, log)
         print(f"AMPFIT CARDS {a.shard[0]}/{a.shard[1]}: {len(have)} songs")
     elif a.cmd == "outcome":
-        try:
-            feats = feat_distances(plan, a.data_dir)
-        except ImportError as e:                    # not the torch venv: own-feat is left out of the outcome
-            print(f"own-feat not read ({e}): run `outcome` in the torch venv to read it", flush=True)
-            feats = {}
-        doc, sha = do_outcome(plan, a.data_dir, feats=feats)
+        feats = None
+        if not a.no_feat:
+            try:
+                feats = feat_distances(plan, a.data_dir)
+            except ImportError as e:                # not the torch venv: refused (N-a), nothing written
+                raise SystemExit(f"own-feat needs the torch venv ({e}): run `outcome` there, or pass --no-feat")
+        doc, sha = do_outcome(plan, a.data_dir, feats=feats, no_feat=a.no_feat)
+        g = doc["n1_gain_check"]
+        if g["flagged"]:
+            print(f"N1 GAIN CHECK FLAGGED (beyond {g['tol_ln']} in ln): {g['flagged']}; max |ln| {g['max_abs']}")
         print(f"AMPFIT {doc['code']} (against {doc['live']}, {len(doc['changed'])} changed songs): {doc['then']}")
         print(f"for the ledger's {A.KEY_OUTCOME}: {json.dumps({'code': doc['code'], 'live': doc['live'], 'sha256': sha})}")
 

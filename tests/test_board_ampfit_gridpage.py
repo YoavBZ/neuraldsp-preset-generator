@@ -57,6 +57,48 @@ def test_do_draw_dry_run_writes_nothing(tmp_path, monkeypatch):
         G.do_draw("yes", tmp_path, entry={}, dry_run=True, outcome=_outcome("AFG-worse"), plan=_plan())
 
 
+def test_the_draw_records_a_changed_opponent(tmp_path, monkeypatch):
+    """N-e: the cell was read against one opponent and the product live at the draw is the other."""
+    out = {**_outcome(), "live": A.OPP_OPEN}
+    assert G.opponent_changed(out, A.OPP_PROD)["outcome"] == A.OPP_OPEN
+    assert G.opponent_changed({**out, "live": A.OPP_PROD}, A.OPP_PROD) is None
+    monkeypatch.setattr(S, "old_stock_record", lambda data=None: STOCK)
+    doc, _ = G.do_draw("yes", tmp_path, entry={}, dry_run=True, outcome=out, plan=_plan())
+    assert doc["outcome_live"] == A.OPP_OPEN and doc["opponent_changed"]["draw"] == A.OPP_PROD
+
+
+def test_the_open_letters_take_the_swaps_stock_gain(tmp_path, monkeypatch):
+    """N-b: against the swap's entry, brd-ampfit's letter is the grid's preset at the output gain the swap's stock
+    gives its amp: equal to `forced_preset` on the set's table and the set's renders."""
+    data = tmp_path
+    name = "set-x"
+    st = {"parameters/outputGain": "2.0", "amp/knob": "0.5"}
+    ans = {"cls": "crunch", "answers": {a: {"select": i, "settings": dict(st)} for i, a in enumerate(A.AMPS)}}
+    old_rec = {"lufs": {a: [-21.0, -21.0] for a in A.AMPS}}
+    new_rec = {"lufs": {a: [-24.0 - i, -24.0 - i] for i, a in enumerate(A.AMPS)}}
+    old_tab = {a: {"clean": [-20.0, -20.0], "crunch": [-20.0, -20.0]} for a in A.AMPS}
+    new_tab = {a: {"clean": [-19.0, -19.0], "crunch": [-18.5, -18.5]} for a in A.AMPS}
+    for p, obj in ((S.sealed_work("t1", "crunch", data) / "answers.json", ans),
+                   (S.work(name, "t1", data) / "renders.json", new_rec),
+                   (S.work_root(name, data) / "s-table.json", {"table": new_tab})):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj))
+    grid_doc = {"select": 0, "amp": "pr12", "settings": A.forced_preset(ans, old_rec, old_tab, "pr12")["settings"]}
+    monkeypatch.setattr(S, "the_answers", lambda data=None, entry=None: {"chosen": name, "rows": {name: {"t1": {}}}})
+    monkeypatch.setattr(S, "the_plan", lambda data=None, entry=None: {})
+    monkeypatch.setattr(S, "kinds_for", lambda n, pl, an, data=None: {"t1": "search"})
+    monkeypatch.setattr(S, "new_doc", lambda n, t, cls, kind, row, data=None: {"select": 2, "amp": "ac20",
+                                                                               "settings": {"x": "1"}})
+    monkeypatch.setattr(RUN, "amp_doc", lambda t, a, plan, data=None: dict(grid_doc))
+    draw = {"first": A.ENTRY, "second": A.OPP_OPEN,
+            "songs": [{"tag": "t1", "cls": "crunch", "amp": "pr12", "opp_amp": "ac20"}]}
+    docs = G.page_docs(draw, _plan(), data)
+    want = A.forced_preset(ans, new_rec, new_tab, "pr12")["settings"]
+    assert docs[A.ENTRY]["t1"]["settings"] == want
+    assert want["parameters/outputGain"] != grid_doc["settings"]["parameters/outputGain"]     # the gain did move
+    assert docs[A.OPP_OPEN]["t1"]["amp"] == "ac20"
+
+
 def test_one_stock_a_page(monkeypatch):
     draw = {"first": A.ENTRY, "second": A.OPP_PROD}
     monkeypatch.setattr(S, "old_stock_record", lambda data=None: STOCK)

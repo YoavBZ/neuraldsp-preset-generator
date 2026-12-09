@@ -2990,3 +2990,9 @@ An exact tie keeps the opponent's amp. An amp whose search refused is not a cand
 **Renders.** ampfit-n3 0. The grid about 11.3k (42 searches of about 264, cards 126, own-feat 63, the control 4), about 1.8 hours on 3 processes. The grid page about 4 to 6 renders a song. The fresh page about 815 a routed song.
 
 **User decisions.** D1: may `generate` take about 9 more minutes a song? D2: on AFG-lean, brdg-1, brdn-1 or park. D2-b: on AFG-thin or AFG-open, brdg-1 or park. D3: release route 3's files if the census is thin. D4: the sittings. D5: the product change after a heard win.
+
+**Code review (PASS WITH FIXES, 2026-12-09), applied.**
+- F1: each song's cards are kept in their own file, merged at the outcome, so parallel card shards never overwrite each other.
+- N-a: `outcome` refuses to leave own-feat out unless `--no-feat` puts that on the record.
+- N-c: with the swap's entry live, the N1 gain check is a flagged control (a song beyond 0.01 in ln is named).
+- N-e: the grid page's draw records the opponent when it differs from the one the AFG cell was read against.

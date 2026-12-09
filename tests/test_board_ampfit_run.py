@@ -122,7 +122,7 @@ def test_a_stock_change_stops_the_run(grid, monkeypatch):
     monkeypatch.setattr(RUN, "amp_doc", lambda t, a, p, d=None: {"amp": a})
     with pytest.raises(SystemExit, match="stock or the model's data changed"):
         RUN.do_cards(plan, plan["routed"], data, log=lambda m: None, card=lambda t, c, d: {}, stock_now=lambda: moved)
-    assert not RUN.cards_path(data).exists()
+    assert not any(RUN.card_path(t, data).exists() for t in plan["routed"])
 
 
 def test_a_changed_sealed_file_stops_the_run(grid):
@@ -168,7 +168,12 @@ def test_the_outcome_is_written_once_and_reproduces_a_hand_made_example(grid, mo
     monkeypatch.setattr(S, "manifest_now", lambda data=None: {"m": 1})
     monkeypatch.setattr(S, "manifest_refusal", lambda a, b: None)
     monkeypatch.setattr(S, "stock_now", lambda data=None: STOCK)
-    body, sha = RUN.do_outcome(plan, data, entry={}, feats={}, tq=tq)
+    with pytest.raises(SystemExit, match="own-feat's distances are missing"):
+        RUN.do_outcome(plan, data, entry={}, feats={"t0": {}}, tq=tq)              # N-a: never silently left out
+    assert not RUN.outcome_path(data).exists()
+    feats = {t: {"pr12": 0.1, "sw50r": 0.2, "ac20": 0.3} for t in plan["routed"]}
+    body, sha = RUN.do_outcome(plan, data, entry={}, feats=feats, tq=tq)
+    assert body["own_feat_read_on"] == ["t0", "t1", "t2"] and body["own_feat_left_out"] is False
     want = [-0.2, -0.3, -0.25]
     assert body["live"] == A.OPP_PROD and body["changed"] == ["t0", "t1", "t2"]
     assert body["deciding"]["mean"] == pytest.approx(sum(want) / 3)
@@ -176,7 +181,7 @@ def test_the_outcome_is_written_once_and_reproduces_a_hand_made_example(grid, mo
     assert body["renders"] == {"searches": 264 * 6, "feat": 0, "cards": 18}
     assert sha == RUN.file_sha(RUN.outcome_path(data))
     with pytest.raises(SystemExit, match="written once"):
-        RUN.do_outcome(plan, data, entry={}, feats={}, tq=tq)
+        RUN.do_outcome(plan, data, entry={}, feats=feats, tq=tq)
     new = _files(tmp_path) - before
     assert new and all(RUN.root(data) in p.parents for p in new)
 
@@ -208,6 +213,54 @@ def test_the_table_file_is_the_live_one_until_the_swap_adopts():
     assert moved != live and moved.parent == live.parent
 
 
-def test_gain_check_rows():
-    r = RUN.gain_check_rows({"a": ("pr12", 2.2), "b": ("ac20", 1.0)}, {"a": {"pr12": {"B": 2.0}}})
-    assert r["songs"] == {"a": math.log(1.1)} and r["max_abs"] == math.log(1.1)
+def test_gain_check_rows_and_the_flag_when_the_swap_is_live():
+    new_j0 = {"a": ("pr12", 2.2), "b": ("ac20", 1.0), "c": ("ac20", 2.0 * 1.005)}
+    j0s = {"a": {"pr12": {"B": 2.0}}, "c": {"ac20": {"B": 2.0}}}
+    r = RUN.gain_check_rows(new_j0, j0s)
+    assert r["songs"] == {"a": math.log(1.1), "c": math.log(1.005)} and r["max_abs"] == math.log(1.1)
+    assert r["flagged"] == [] and r["control"] is False                       # brd-prod live: beside only
+    r = RUN.gain_check_rows(new_j0, j0s, A.OPP_OPEN)
+    assert r["flagged"] == ["a"] and r["control"] is True and r["tol_ln"] == A.GAIN_CHECK_LN == 0.01
+
+
+def test_the_outcome_may_leave_own_feat_out_only_on_the_record():
+    plan = {"routed": ["t0", "t1"]}
+    assert RUN.feat_refusal(plan, None)
+    assert RUN.feat_refusal(plan, {"t0": {}})
+    assert RUN.feat_refusal(plan, {"t0": {}, "t1": {}}) is None
+    assert RUN.feat_refusal(plan, None, no_feat=True) is None
+
+
+def test_two_card_shards_interleaved_keep_each_others_cards(grid, monkeypatch):
+    """F1: shard B runs to its end while shard A is on its first card; every card of both shards survives, and a rerun
+    of either shard renders nothing."""
+    data, plan = grid
+    RUN.do_search(plan, plan["routed"], data, log=lambda m: None, make=object(), stage=_stage(_values(), []),
+                  stock_now=lambda: STOCK)
+    monkeypatch.setattr(RUN, "amp_doc", lambda t, a, p, d=None: {"amp": a})
+    shard_a, shard_b = ["t0"], ["t1", "t2"]
+    seen = []
+
+    def card_b(t, cls, doc):
+        seen.append((t, doc["amp"]))
+        return {"j0": {"A": 1.0, "B": 2.0}, "renders": 2}
+
+    def card_a(t, cls, doc):
+        if not seen:
+            RUN.do_cards(plan, shard_b, data, log=lambda m: None, card=card_b, stock_now=lambda: STOCK)
+        seen.append((t, doc["amp"]))
+        return {"j0": {"A": 1.0, "B": 2.0}, "renders": 2}
+
+    RUN.do_cards(plan, shard_a, data, log=lambda m: None, card=card_a, stock_now=lambda: STOCK)
+    merged = RUN.cards_of(plan, data)
+    assert sorted(merged) == ["t0", "t1", "t2"]
+    assert all(sorted(merged[t]) == sorted(A.AMPS) for t in merged)
+    assert sorted(seen) == sorted((t, a) for t in plan["routed"] for a in A.AMPS)
+
+    def refuse(t, cls, doc):
+        raise AssertionError("a card rendered twice")
+
+    for shard in (shard_a, shard_b):
+        RUN.do_cards(plan, shard, data, log=lambda m: None, card=refuse, stock_now=lambda: STOCK)
+    stop, _ = RUN.control_stops(plan, RUN.rows_of(plan, data), merged, data)
+    assert not [s for s in stop if "no card" in s]

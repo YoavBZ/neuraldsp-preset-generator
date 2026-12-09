@@ -60,6 +60,7 @@ AFN_AGAINST_MIN = 6                       # B1: AFN-against stops only on at lea
 AFG_THIN_MAX = 2                          # B5: 1 or 2 changed songs read AFG-thin (no interval)
 FREEZE_MIN_CHANGED = 3                    # B6: a beside picker needs at least 3 changed songs to be frozen
 CONTROL_REL = S.CONTROL_REL               # a sealed preset's card against its sealed J0, relative
+GAIN_CHECK_LN = 0.01                      # N1 (code review N-c): the swap's own preset against the grid's, flagged above
 
 # --- the pickers (declared before any render; own-value is primary) --------------------------------------------------------
 
@@ -135,7 +136,9 @@ STOCK_RULE = (
     "amp), the latter's preset differing from the grid's on that amp only through the start's output gain, which J0 "
     "does not see when the swap's B3 passed. The deciding opponent is the product at outcome time: the swap's entry "
     "once its adoption is sealed on origin/main (and only with its B3 (a) passed, else AFG-stopped), else the old "
-    "product; the other is beside")
+    "product; the other is beside. With the swap's entry live, the gain check (the swap's own new-preset J0 against "
+    "the grid's on the same amp, half B) is a flagged control: a song beyond 0.01 in ln is named in the outcome and "
+    "the hand-back (the grid's preset then stands in for the swap's less exactly than declared)")
 
 
 # --- the tables ---------------------------------------------------------------------------------------------------------------
