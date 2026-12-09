@@ -111,6 +111,22 @@ def filled(v) -> bool:
     return not (isinstance(v, str) and v.startswith(SLOT))
 
 
+def is_https(url) -> bool:
+    """(Pure.) An https URL with a host, by its parsed parts (as learn/product_bundle.url_source), never by substring."""
+    try:
+        u = urllib.parse.urlsplit(str(url))
+        return u.scheme == "https" and bool(u.hostname)
+    except ValueError:
+        return False
+
+
+def is_file_url(url) -> bool:
+    try:
+        return urllib.parse.urlsplit(str(url)).scheme == "file"
+    except ValueError:
+        return False
+
+
 def bad_rel(p) -> bool:
     """(Pure.) A path that is not a plain relative path under the data root."""
     if not isinstance(p, str) or not p or p.startswith("/") or "\\" in p:
@@ -134,7 +150,7 @@ def problems(m: dict) -> list:
             out.append(f"asset {name!r}: not a plain file name")
         elif filled(name) and not str(name).endswith((".tar", ".tar.gz", ".tgz")):
             out.append(f"asset {name}: not a .tar or .tar.gz")
-        if filled(a.get("url")) and not str(a.get("url", "")).startswith("https://"):
+        if filled(a.get("url")) and not is_https(a.get("url")):
             out.append(f"asset {name}: url {a.get('url')!r} is not https")
         if filled(a.get("bytes")) and not (isinstance(a.get("bytes"), int) and a["bytes"] > 0):
             out.append(f"asset {name}: bytes {a.get('bytes')!r}")
@@ -163,7 +179,7 @@ def problems(m: dict) -> list:
             out.append(f"file {p}: no licence")
         if cls in ("copy", "record") and filled(f.get("asset")) and f.get("asset") not in assets:
             out.append(f"file {p}: asset {f.get('asset')!r} is not listed")
-        if cls == "upstream" and not str(f.get("url", "")).startswith("https://"):
+        if cls == "upstream" and not is_https(f.get("url")):
             out.append(f"file {p}: upstream url {f.get('url')!r}")
         if cls == "setup" and f.get("how") not in HOWS:
             out.append(f"file {p}: setup step {f.get('how')!r}")
@@ -422,7 +438,7 @@ def move_aside(p, data, why) -> pathlib.Path:
 
 def source_url(base, name) -> str:
     """A file `name` under a source: an https base URL or a local folder (a staged bundle). No other scheme."""
-    if base.startswith("https://"):
+    if is_https(base):
         return base.rstrip("/") + "/" + urllib.parse.quote(name)
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", base):
         raise SetupError(f"source {base!r}: https or a local folder only")
@@ -433,7 +449,7 @@ class HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
     """Follow a redirect only to another https URL."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not newurl.startswith("https://"):
+        if not is_https(newurl):
             raise SetupError(f"{req.full_url}: redirected to {newurl!r}, not https; refused")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -444,9 +460,9 @@ def https_open(req, timeout=60):
 
 def open_from(url, offset, opener=None):
     """A readable stream of `url` from byte `offset`. -> (stream, offset the stream starts at)."""
-    if not url.startswith(("https://", "file://")):
+    if not (is_https(url) or is_file_url(url)):
         raise SetupError(f"{url}: https only")
-    if url.startswith("file://"):
+    if is_file_url(url):
         f = open(urllib.request.url2pathname(urllib.parse.urlparse(url).path), "rb")
         f.seek(offset)
         return f, offset

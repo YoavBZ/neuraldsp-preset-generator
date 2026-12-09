@@ -492,6 +492,17 @@ def test_a_source_is_https_or_a_local_folder(base, tmp_path):
         S.open_from("http://example.invalid/a.tar", 0)
 
 
+def test_https_is_read_from_the_parsed_url_as_the_bundle_does():
+    from learn import product_bundle as PB
+
+    assert S.is_https("https://example.invalid/a.tar") and S.is_https(TRACKED["assets"][0]["url"])
+    for bad in ("https:///a.tar", "http://example.invalid/https://x", "file:///https://a", "ftp://h/a", "", None):
+        assert not S.is_https(bad), bad
+    with pytest.raises(S.SetupError, match="https or a local folder"):
+        S.source_url("https:///no-host", "a.tar")
+    assert PB.url_source("http://example.invalid/") is None          # the same rule in #699: https by its scheme
+
+
 def test_a_redirect_to_http_is_refused():
     import urllib.request
 
