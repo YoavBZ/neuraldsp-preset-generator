@@ -2716,10 +2716,10 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 **The two candidate sets (S1, zero renders).**
 - **open-m:** four 10.25 s sections (a 0.25 s lead-in, then 10 s) cut from Guitar-TECHS P1/P2 direct-input scales and chords. Each is the nearest window to one stock DI in use by `r1_di.distance`, each on its own file, assigned greedily. Out: P3, the hum list, held-out material, files the user drops (D-a), and any window that clips or fails B8.
 - **open-r:** the shipped riffs, copied bit-exact (clean `chords` and `line-mid`, crunch `line` and `chords-high`). The clean `chords` riff is synthetic; the user is told at D-a.
-- **The checks:** the licence record (cc-by-4.0 with its Zenodo id), activity, clipping, length, and stereo sources dual-mono or one channel declared.
-  - **B8:** the measure step's wanted correction beyond ±15 dB must cover no larger share of the 80 Hz–8 kHz bins than the worst stock section in use. Today that share is 0.314.
-  - Beside it, the measured balance off the average guitar.
-  - A smoke cut on 6 source files found open-m sections at 0.24–0.31. Three of the four riffs read 0.38–0.43, so open-r will likely be SDS-unfit, with no recut.
+- **The checks:** the licence record (cc-by-4.0 with its Zenodo id), activity, clipping, length, and stereo sources dual-mono over the cut span or one channel declared.
+  - **B8 (the orchestrator's call on the code review, 2026-12-09):** the measure step's own consequence decides. After `song_bank.measure`, the section's balance against the average guitar (each level-free, mean |dB| over 80 Hz–8 kHz) must be at or under the worst stock section in use: 3.5 dB today. The other three sections in use read 0.4–1.2 dB.
+  - Beside it: the max dB, and the share of the band's bins whose wanted correction lies beyond ±15 dB. That share was the first bar (0.314 today). It would have removed three of the four riffs; under the balance bar all four riffs pass (2.0–3.3 dB).
+  - open-m's cut skips any window that fails B8.
 - **The choice:** the set with fewer amp changes on the 26 songs against the sealed picks. A tie goes to open-r, and an unfit set is out. Never by score. The count is in-sample (N1).
 
 **The steps.**
@@ -2729,11 +2729,11 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
    - Then per set: the table, each song's stored answers through the set's DIs, and the pick.
    - `_answers` is sealed before any search.
 3. **S3:** B3, the searches, the cards and the outcome.
-   - **Kinds.** "gain": same amp, the sealed preset at the new gain, only after B3. "search": a changed amp, a B3 failure, or a fallback whose reason depends on the start. "model": a changed amp on a carrier or rebuild fallback.
-   - **B3 (a)** (about 20 renders): on the two same-amp songs a class with the largest gain change, J0 and the peak follow the gain change through the carrier and the true DI.
+   - **Kinds.** "gain": same amp, the sealed preset at the new gain, only after B3. "search": a changed amp, a B3 failure, or a fallback whose reason depends on the start (any fallback code other than carrier and rebuild is searched, the safe side; none of the 26 has one). "model": a changed amp on a carrier or rebuild fallback.
+   - **B3 (a)** (32 renders, 8 a song): on the two same-amp songs a class with the largest gain change, J0 and the peak follow the gain change through the carrier and the true DI.
    - **B3 (b)** (zero renders): every evaluation of the sealed search keeps its usable status under the shifted peak bound.
    - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one.
-   - **The card-path control:** the parity's own sealed preset is rendered again on the two Any-Mac songs (4 renders) against its sealed J0. brd-prod's presets have no sealed J0, because 0.7.133's gate step changes their bytes.
+   - **The card-path control:** the parity's own sealed preset is rendered again on the two Any-Mac songs (4 renders) against its sealed J0. brd-prod's presets have no sealed J0: A8's inert time-effect reset (every routed song) and the canonical gate (some songs) change their bytes. The 5 crunch fallbacks have none in either form.
 4. **S4:** page brdo-1, only on SDS-open with D-b = page.
 5. **S5:** adoption after the audit and the go.
    - B4's live check, then B6: the new `a1/plan.json` equals the old except `stock`, and the s-table names match.
@@ -2747,7 +2747,7 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 |---|---|---|
 | SDS-stopped | a control fails, a sealed file is missing, a technical stop | fix and rerun; nothing is read |
 | SDS-unfit | the set fails a check | open-m is recut without the file; open-r is out |
-| SDS-same | no amp changed and B3 holds | adopt at S5 |
+| SDS-same | no amp changed and every song's kind is "gain" (B3 held, nothing searched) | adopt at S5 |
 | SDS-worse | the pooled interval, or the changed-amp songs' interval alone, lies wholly above 0 (B1) | the other set; both worse is D-c |
 | SDS-level | the pooled interval lies inside ±0.05 | "not readable by the score", never "equal" (B2); adopt |
 | SDS-better | the pooled interval lies wholly below 0 | adopt; it "passes" only at −0.10 or beyond |
@@ -2757,8 +2757,11 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 
 **B4 (runners sharing the stock).**
 - Every product-path runner records `stock_now` (the model data and the stock sections' audio sha256) at plan time and per song, and refuses on a change (`stock_refusal`).
-- A page refuses mixed stock (`mixed_stock_refusal`). The delay page's runner and Any-Mac U3/U5 call these, and the delay page declares its base.
-- S5 adopts only after `live_refusal` (run markers and the process table) finds nothing live.
+- `stock_now` reads this Mac's live files only. Any-Mac U5's installed bundle rests on U2's manifest hashes.
+- A page refuses mixed stock (`mixed_stock_refusal`), and, given its declared base, any record that differs from it. The delay page's runner and Any-Mac U3/U5 call these, and the delay page declares its base.
+- Songs that reuse sealed 0.7.133 presets (the delay page's 28) carry the explicit old-stock record: `old_stock_record` (product-stock `plan.json`'s `stock`, recorded before S5), or `reused_records` for a list of songs.
+- S5 adopts only after `live_refusal` (run markers and the process table) finds nothing live. The table catches every `learn.product_*` runner, Any-Mac's `learn.product_parity_anymac` included.
+- The restore line guards each move: the source must exist and the target must not, so it stops before overwriting anything.
 
 **B5.** New runs write only under `<data>/product-stock/`. A sha256 manifest of the sealed parity folders is taken at `plan` and checked at the outcome. Nothing writes under `pipeline-fix/` before S5.
 

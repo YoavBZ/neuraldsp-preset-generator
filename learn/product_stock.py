@@ -110,7 +110,7 @@ CANDIDATE_RULE = {
               "file, `r1_di.seg_features` on the window, at least 80% active), on a 0.5-s hop, each on a distinct file; "
               "assigned greedily, the smallest distance first. Out: P3 (never used), the single-note and technique "
               "files, `pretrain_set.HUM_SUSPECT`, anything `clean_di.refuse_held_out` refuses, a file the user "
-              "dropped (D-a), any window that clips or fails B8's measure-clip check (the next nearest is taken)",
+              "dropped (D-a), any window that clips or fails B8 (the next nearest is taken)",
     "open-r": "the shipped riffs, nothing new ships: clean `chords` and `line-mid`, crunch `line` and `chords-high` "
               "(samples/riffs, riffs.json's sha256), copied bit-exact; start 0, so the 0.25-s lead-in is silence. "
               "The clean `chords` riff is synthetic (EGFxSet single notes retuned, denoised above 3 kHz, assembled): "
@@ -118,11 +118,12 @@ CANDIDATE_RULE = {
     "checks": "zero renders, every section: the source's licence record reads cc-by-4.0 with its Zenodo id; not P3, "
               "not on the hum list, not held out, not dropped by the user; at least 80% active (r1_di); no clipping "
               "(`clean_di.clip_runs`: one flat top near full scale, else three); the length (open-m 10.25 s, a riff "
-              "at least 9.9 s); B8: the measure step's wanted correction (`song_bank.measure`: avg - (own - mean)) "
-              "beyond +-15 dB on no larger share of the 80 Hz - 8 kHz bins than the worst stock section in use "
-              "(the clip is a known fault of the current stock too, 2026-11-22); beside, the measured section's balance "
-              "off the average guitar (mean and max dB over the band); a stereo source dual-mono (r >= 0.999, RMS "
-              "within 0.1 dB) or its left channel taken and declared",
+              "at least 9.9 s); B8 (the orchestrator's call on the code review, 2026-12-09): the measure step's own "
+              "consequence decides, the section after `song_bank.measure` against the average guitar, each level-free, "
+              "mean |dB| over 80 Hz - 8 kHz, at or under the worst stock section in use (3.5 dB today; the 2026-11-22 "
+              "clip is a known fault of the current stock too); beside, its max dB and the share of the band's bins "
+              "whose wanted correction lies beyond +-15 dB; a stereo source dual-mono over the cut span (r >= 0.999, "
+              "RMS within 0.1 dB) or its left channel taken and declared",
     "unfit": "a set failing a check is SDS-unfit: open-m is recut by the same rule without the failing file; open-r "
              "has no recut and is out",
 }
@@ -140,7 +141,8 @@ SDS_TABLE = (
     {"code": "SDS-unfit", "when": "a set fails a zero-render check (licence record, hum list, held out, activity, "
                                   "clipping, length, B8, the user's drop)",
      "then": "open-m: recut by the same rule, rerun step 3 for it; open-r: out"},
-    {"code": "SDS-same", "when": "no amp differs on the 26",
+    {"code": "SDS-same", "when": "no amp differs on the 26 and every song's kind is 'gain' (B3 held: no song "
+                                 "searched)",
      "then": "adopt (with SDL); report the gain changes"},
     {"code": "SDS-worse", "when": "the pooled 90% interval of ln(J0 new / J0 old) on half B lies wholly above 0, or "
                                   "the changed-amp songs' interval does (B1)",
@@ -232,14 +234,15 @@ def cluster_interval(lns, clusters, tq=None):
     return out
 
 
-def sds_code(stopped, unfit, changed, pooled, changed_read):
-    """(Pure.) The one SDS_TABLE cell (first match wins). changed: the number of songs whose amp differs; pooled,
-    changed_read: `place` of the pooled and the changed-amp intervals."""
+def sds_code(stopped, unfit, changed, all_gain, pooled, changed_read):
+    """(Pure.) The one SDS_TABLE cell (first match wins). changed: the number of songs whose amp differs; all_gain:
+    every song's kind is "gain" (no song searched: B3 held); pooled, changed_read: `place` of the pooled and the
+    changed-amp intervals. A same-amp set with a song searched (B3 failed) reads its intervals."""
     if stopped:
         return "SDS-stopped"
     if unfit:
         return "SDS-unfit"
-    if changed == 0:
+    if changed == 0 and all_gain:
         return "SDS-same"
     if pooled["above"] or changed_read["above"]:
         return "SDS-worse"
@@ -251,12 +254,13 @@ def sds_code(stopped, unfit, changed, pooled, changed_read):
 
 
 def sds_states():
-    """Every (stopped, unfit, changed, pooled place, changed place) state the reads can reach (`place`'s
-    combinations: inside may sit with above or below; above and below never together)."""
+    """Every (stopped, unfit, changed, all_gain, pooled place, changed place) state the reads can reach (`place`'s
+    combinations: inside may sit with above or below; above and below never together; all_gain only with no amp
+    changed, since a changed amp is never a "gain" song)."""
     places = [{"above": a, "inside": i, "below": b} for a in (False, True) for i in (False, True)
               for b in (False, True) if not (a and b)]
-    return [(s, u, c, p, q) for s in (False, True) for u in (False, True) for c in (0, 1, 10) for p in places
-            for q in places]
+    return [(s, u, c, g, p, q) for s in (False, True) for u in (False, True) for c in (0, 1, 10)
+            for g in (False, True) if not (g and c) for p in places for q in places]
 
 
 def sds_table_problems():
@@ -533,8 +537,8 @@ def stock_problems(stock):
 
 def checks_problems(row):
     """(Pure.) One section's zero-render check row -> [failed checks]. row: {licence_ok, held_ok, hum_ok, dropped,
-    active, clip_flagged, length_ok, measure_clip_share, measure_clip_ref, dual_mono (None, True or False),
-    channel}."""
+    active, clip_flagged, length_ok, measure_balance_off_db {mean, max}, b8_ref_db, dual_mono (None, True or False),
+    channel}. B8 decides on the measured balance's mean; the bin share (measure_clip_share) is beside only."""
     out = []
     if not row.get("licence_ok"):
         out.append("licence")
@@ -550,9 +554,9 @@ def checks_problems(row):
         out.append("clipping")
     if not row.get("length_ok"):
         out.append("length")
-    s, ref = row.get("measure_clip_share"), row.get("measure_clip_ref")
-    if not (isinstance(s, (int, float)) and isinstance(ref, (int, float)) and s <= ref + 1e-12):
-        out.append("B8 measure clip")
+    s, ref = (row.get("measure_balance_off_db") or {}).get("mean"), row.get("b8_ref_db")
+    if not (isinstance(s, (int, float)) and isinstance(ref, (int, float)) and s <= ref + 1e-9):
+        out.append("B8 measured balance")
     if row.get("dual_mono") is False and row.get("channel") is None:
         out.append("B8 stereo: not dual-mono and no channel declared")
     if row.get("dual_mono") is True and row.get("channel") is not None:
@@ -595,8 +599,9 @@ def measure_clip_share(x, band=CLIP_BAND_HZ, clip=MEASURE_CLIP_DB):
 
 
 def measure_balance_off(x, band=CLIP_BAND_HZ):
-    """(numpy.) Beside B8: after `song_bank.measure`, the section's smoothed spectrum against the average guitar's,
-    each level-free over the band: (mean |difference| dB, max |difference| dB). The fault's own consequence."""
+    """(numpy.) B8's deciding measure: after `song_bank.measure`, the section's smoothed spectrum against the
+    average guitar's, each level-free over the band: (mean |difference| dB, max |difference| dB). The fault's own
+    consequence, in its own unit."""
     import numpy as np
 
     from learn import confirm_run as CR
@@ -612,12 +617,14 @@ def measure_balance_off(x, band=CLIP_BAND_HZ):
     return float(np.mean(np.abs(d[m]))), float(np.max(np.abs(d[m])))
 
 
-def measure_clip_ref():
-    """B8's reference: the largest share (`measure_clip_share`) among the stock sections in use."""
+def b8_ref():
+    """B8's reference over the stock sections in use: {"balance_off_db": the largest mean (`measure_balance_off`;
+    deciding), "share": the largest bin share (`measure_clip_share`; beside)}."""
     from learn import pretrain_set as PS
 
-    return max(measure_clip_share(PS.section_audio(s["di_path"], s["start_s"]))[0]
-               for c in CLASSES for s in live_stock()[c])
+    xs = [PS.section_audio(s["di_path"], s["start_s"]) for c in CLASSES for s in live_stock()[c]]
+    return {"balance_off_db": max(measure_balance_off(x)[0] for x in xs),
+            "share": max(measure_clip_share(x)[0] for x in xs)}
 
 
 # --- the pure parts: B4, B5, B6 --------------------------------------------------------------------------------------------
@@ -637,16 +644,21 @@ def stock_refusal(planned, now):
     return f"the stock or the model's data changed since the run's record ({bad}): stop (B4)" if bad else None
 
 
-def mixed_stock_refusal(records):
+def mixed_stock_refusal(records, declared=None):
     """(Pure.) B4: a page or a set of runs must sit wholly on one stock: why not, or None. records: {name: stock
-    record}."""
+    record}; a song reusing a sealed 0.7.133 preset carries `old_stock_record()` as its record. declared: the page's
+    declared base (e.g. `old_stock_record()`), when given every record must equal it."""
     keys = {json.dumps(r, sort_keys=True) for r in records.values() if r is not None}
     if any(r is None for r in records.values()):
         return f"runs without a stock record: {sorted(n for n, r in records.items() if r is None)} (B4)"
-    return f"the runs sit on {len(keys)} stocks: one only (B4)" if len(keys) > 1 else None
+    if len(keys) > 1:
+        return f"the runs sit on {len(keys)} stocks: one only (B4)"
+    if declared is not None and keys and keys != {json.dumps(declared, sort_keys=True)}:
+        return "the runs' stock is not the page's declared base (B4)"
+    return None
 
 
-RUN_PATTERNS = (r"learn\.product_(path|rebuild|parity|parity_crunch|trace\w*)\b", r"learn\.board_\w+",
+RUN_PATTERNS = (r"learn\.product_(?!stock\b)\w+", r"learn\.board_\w+",
                 r"learn\.loudness_step\b", r"learn\.amp_di_compare\b", r"model_preset\.py", r"route_canary\.py",
                 r"learn\.product_stock\s+(table|render|pick|gain-check|search|cards|candidates|check-sets|repick)\b")
 
@@ -720,12 +732,16 @@ def adoption_moves(set_name):
 
 def restore_line(set_name, moves=None):
     """(Pure.) B6: the one-line restore for the ledger, relative to "$PF" (pipeline-fix/): the set's files moved aside
-    (never deleted), the Cambridge files moved back."""
+    (never deleted), the Cambridge files moved back. Each move is guarded: its source must exist and its target must
+    not (`mv -n` alone skips an existing target with exit 0), so the chain stops, non-zero, before anything is
+    overwritten or half-restored."""
     moves = moves or adoption_moves(set_name)
     parts = ['cd "$PF"']
     for live, aside in moves:
         mine = str(pathlib.PurePosixPath(live).with_suffix(f".{set_name}{pathlib.PurePosixPath(live).suffix}"))
-        parts += [f"mv -n {shlex.quote(live)} {shlex.quote(mine)}", f"mv -n {shlex.quote(aside)} {shlex.quote(live)}"]
+        for a, b in ((live, mine), (aside, live)):
+            qa, qb = shlex.quote(a), shlex.quote(b)
+            parts += [f"[ -e {qa} ]", f"[ ! -e {qb} ]", f"mv -n {qa} {qb}"]
     return " && ".join(parts)
 
 
@@ -836,12 +852,31 @@ def stock_audio(stock):
 def stock_now(data=None):
     """B4: the model's data as the product's stages read it (`board_model.model_data_now`: adopted-model.json, the
     s-table, a1/plan.json, the input level, the nets, the hold state) and the live stock sections' audio sha256.
-    Other runners record it at plan time and per song (the delay page, Any-Mac U3/U5)."""
+    Other runners record it at plan time and per song (the delay page, Any-Mac U3/U5). It reads this Mac's live
+    pipeline-fix/ files only (`data` is not used): an installed bundle elsewhere (Any-Mac U5's scratch install) is
+    covered by U2's manifest hashes, not by this record."""
     from learn import board_model as BM
 
     md = BM.model_data_now()
     stock = json.loads((pf_dir() / LIVE_FILES["stock_dis"]).read_text())["stock"]
     return {"model_data": md, "stock_audio": stock_audio(stock)}
+
+
+def old_stock_record(data=None):
+    """B4: the 0.7.133 (Cambridge) stock record, for runs that reuse sealed 0.7.133 presets without a product run
+    (the delay page's 28 reused brd-prod presets): product-stock's plan.json `stock`, recorded by `plan` before any
+    set exists and sealed in KEY_SETS before S5 can move the live files. Pass it as each reused song's record and as
+    `mixed_stock_refusal`'s declared base. Refuses when `plan` has not run."""
+    doc = read(plan_path(data))
+    if not doc or not (doc.get("stock") or {}).get("model_data"):
+        raise SystemExit("no product-stock plan.json with a stock record: run `plan` first (B4's old-stock base)")
+    return json.loads(json.dumps(doc["stock"]))
+
+
+def reused_records(tags, data=None):
+    """B4: {tag: the old-stock record} for songs whose sealed 0.7.133 presets are reused (`old_stock_record`)."""
+    rec = old_stock_record(data)
+    return {t: json.loads(json.dumps(rec)) for t in tags}
 
 
 def check_stock(planned, data=None):
@@ -1104,7 +1139,7 @@ def do_candidates(name, data=None, log=print):
         raise SystemExit(f"{d}/plan.json exists: a recut moves the folder aside first (never deleted)")
     _guard(d, data)
     dropped = (read(root(data) / "sets" / "dropped.json") or {}).get("files") or []
-    ref = measure_clip_ref()
+    ref = b8_ref()["balance_off_db"]
     targets = {}
     for c in CLASSES:
         for j, s in enumerate(live_stock()[c]):
@@ -1113,11 +1148,9 @@ def do_candidates(name, data=None, log=print):
     stock, srcs = {c: [] for c in CLASSES}, {}
     d.mkdir(parents=True, exist_ok=True)
     if name == "open-m":
-        cands, chan = [], {}
+        cands = []
         for rel in gt_files(data, dropped):
-            chs = load_channels(datasets_root(data) / rel)
-            x, ch = mono_of(chs)
-            chan[rel] = ch
+            x, _ = mono_of(load_channels(datasets_root(data) / rel))      # the whole file for tracking only
             midi, voiced, active, on, hop = R.track(x, 48000)
             for a in windows(len(x) / 48000):
                 f = R.seg_features(midi, voiced, active, on, a, a + SECTION_S, hop)
@@ -1127,14 +1160,15 @@ def do_candidates(name, data=None, log=print):
         audio = {}
 
         def cut_of(c):
+            """The window's section and its channel: dual-mono decided over the cut span itself (as `check_row`)."""
             if c["file"] not in audio:
-                audio[c["file"]] = mono_of(load_channels(datasets_root(data) / c["file"]))[0]
-            x = audio[c["file"]]
-            return x[int(round((c["start"] - LEAD_S) * 48000)):int(round((c["start"] + SECTION_S) * 48000))]
+                audio[c["file"]] = load_channels(datasets_root(data) / c["file"])
+            a = int(round((c["start"] - LEAD_S) * 48000))
+            return mono_of(audio[c["file"]][:, a:a + int(round((SECTION_S + LEAD_S) * 48000))])
 
         def window_ok(c):
-            y = cut_of(c)
-            return not clip_flag(y)[0] and measure_clip_share(y)[0] <= ref + 1e-12
+            y = cut_of(c)[0]
+            return not clip_flag(y)[0] and measure_balance_off(y)[0] <= ref + 1e-9
 
         got = assign(targets, cands, window_ok)
         if len(got) != len(targets):
@@ -1142,11 +1176,12 @@ def do_candidates(name, data=None, log=print):
         for k, c in sorted(got.items()):
             cls, j = k.split("/")
             out = d / f"{cls}-{j}.flac"
-            sf.write(str(out), cut_of(c), 48000, subtype="PCM_24")
+            y, ch = cut_of(c)
+            sf.write(str(out), y, 48000, subtype="PCM_24")
             di = f"{c['file']}@{c['start']:g}"
             stock[cls].append({"unit": f"{name}/{cls}/{j}", "di": di, "cls": cls, "di_path": str(out),
                                "start_s": LEAD_S})
-            srcs[di] = {"file": c["file"], "start_s": c["start"], "channel": chan[c["file"]],
+            srcs[di] = {"file": c["file"], "start_s": c["start"], "channel": ch,
                         "distance": c["distance"], "target": k, "features": {f: c[f] for f in (
                             "median", "p10", "p90", "voiced", "onset_rate", "active")},
                         "licence": "/".join(c["file"].split("/")[:2]), "sha256": file_sha(out)}
@@ -1196,7 +1231,7 @@ def held_ok(rel, data=None):
     return True
 
 
-def check_row(entry, source, ref_share, data=None, dropped=()):
+def check_row(entry, source, ref, data=None, dropped=()):
     """S1's zero-render checks on one section (`checks_problems` reads it). B8's stereo check is recomputed from the
     source's channels over the cut span."""
     import soundfile as sf
@@ -1224,15 +1259,15 @@ def check_row(entry, source, ref_share, data=None, dropped=()):
             "hum_ok": f not in PS.HUM_SUSPECT, "dropped": f in set(dropped),
             "active": float(sum(active) / len(active)) if len(active) else 0.0,
             "clip_flagged": clip, "clip_runs": runs, "length_ok": length_ok, "duration_s": info.duration,
-            "measure_clip_share": share, "measure_clip_max_db": gmax, "measure_clip_ref": ref_share,
-            "measure_balance_off_db": {"mean": off, "max": off_max},
+            "measure_balance_off_db": {"mean": off, "max": off_max}, "b8_ref_db": ref["balance_off_db"],
+            "measure_clip_share": share, "measure_clip_max_db": gmax, "measure_clip_ref": ref["share"],
             "dual_mono": dm, "channel": source.get("channel"), "sha256": sha, "sha_ok": sha == source["sha256"]}
 
 
 def do_check_sets(data=None, log=print):
     """S1's checks on every set present, zero renders: checks.json in each set (rewritten), and the seal line for
-    KEY_SETS. B8's reference: the worst share among the stock sections in use."""
-    ref = measure_clip_ref()
+    KEY_SETS. B8's reference: the worst stock section in use (`b8_ref`)."""
+    ref = b8_ref()
     dropped = (read(root(data) / "sets" / "dropped.json") or {}).get("files") or []
     out = {}
     for name in SETS:
@@ -1249,7 +1284,7 @@ def do_check_sets(data=None, log=print):
                 log(f"{name} {c}: {s['di']}: {r['problems'] or 'ok'}")
         probs = {k: r["problems"] for k, r in rows.items() if r["problems"]} | (
             {"stock": stock_problems(doc["stock"])} if stock_problems(doc["stock"]) else {})
-        body = {"schema": SCHEMA["checks"], "set": name, "rows": rows, "measure_clip_ref": ref,
+        body = {"schema": SCHEMA["checks"], "set": name, "rows": rows, "b8_ref": ref,
                 "code": "SDS-unfit" if probs else None, "problems": probs,
                 "plan_sha256": file_sha(sd / "plan.json"), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         save(sd / "checks.json", body, data)
@@ -1580,7 +1615,8 @@ def new_doc(name, t, cls, kind, row, data=None):
 def ctl_doc(t, cls, data=None):
     """The card-path control's preset: the parity's own sealed product preset for song t (`product_parity.product_doc`
     on the sealed folder, before 0.7.133's canonical gate and time-effect reset), whose J0 on half B is sealed in the
-    parity cards. brd-prod's preset itself (`old_doc`) has no sealed J0: the gate step changes its bytes."""
+    parity cards. brd-prod's preset itself (`old_doc`) has no sealed J0: A8's inert time-effect reset (on every
+    routed song) and the canonical gate (on some) change its bytes; the 5 crunch fallbacks have none in either form."""
     doc, sha = PP.product_doc(sealed_work(t, cls, data))
     if doc is None or doc_sha(doc) != sha:
         raise SystemExit(f"{t}: no sealed product preset for the control: SDS-stopped")
@@ -1835,7 +1871,8 @@ def outcome_body(plan, answers, name, kinds, cards, b3a, b3b, ampfit, truth_amp,
     pooled = interval([lns[t] for t in plan["order"] if t in lns], tq)
     ch = interval([lns[t] for t in changed if t in lns], tq)
     stopped = bool(stop) or len(lns) != len(plan["order"])
-    code = sds_code(stopped, False, len(changed), place(pooled), place(ch))
+    all_gain = all(kinds[t] == "gain" for t in plan["order"])
+    code = sds_code(stopped, False, len(changed), all_gain, place(pooled), place(ch))
     by_cls = {c: {"pooled": interval([lns[t] for t in plan["order"] if t in lns and plan["songs"][t]["cls"] == c], tq),
                   "changed": interval([lns[t] for t in changed if t in lns and plan["songs"][t]["cls"] == c], tq)}
               for c in CLASSES}
@@ -1958,8 +1995,10 @@ def declaration():
                           "for every class and B3 (b) for the song; ln J0 is 0 by construction (J0 is level-free) and "
                           "the loudness moves by the gain change",
                   "search": "a changed amp on a routed song, or a same-amp routed song failing B3, or a fallback "
-                            "whose reason depends on the start: `product_rebuild.do_search` from the new start in a "
-                            "copy of the sealed folder",
+                            "whose reason depends on the start, or any fallback code outside (carrier, rebuild) "
+                            "(`reference`, `assets`, `average`, the not-routed codes: searched, the safe side; none "
+                            "of the 26 has one): `product_rebuild.do_search` from the new start in a copy of the "
+                            "sealed folder",
                   "model": "a changed amp on a fallback song whose reason is decided before the start (carrier, "
                            "rebuild): brd-model's new preset (the stage run with a renderer that refuses)",
                   "product_preset": "as 0.7.133 writes it: route.json's settings with brd-model's gate "
@@ -1976,8 +2015,9 @@ def declaration():
                           "(clean brda-1's card, crunch brdd-1's), J0 on both halves, the render path origin/main's "
                           "`phase_product_render_path`; the old card renders fresh beside the new one",
                  "control": f"the card path: on the two Any-Mac songs the parity's own sealed product preset "
-                            f"(before 0.7.133's gate step, which changes brd-prod's bytes, so brd-prod's presets have "
-                            f"no sealed J0) rendered again (4 renders); every card whose preset has a sealed J0 "
+                            f"(before 0.7.133's A8 time-effect reset and canonical gate, which change brd-prod's bytes, "
+                            f"so brd-prod's presets have no sealed J0; the crunch fallbacks have none in either form) "
+                            f"rendered again (4 renders); every card whose preset has a sealed J0 "
                             f"(the parity plans' answers, cards and gate rows) within {CONTROL_REL} relative on half "
                             f"B, else SDS-stopped",
                  "deciding": "ln(J0 new / J0 old) on half B, a 90% t interval by song over the 26 (pooled) and over "
@@ -2000,22 +2040,30 @@ def declaration():
               "song's own rebuilt DI) is a later entry with its own gate",
         "b4": "every product-path runner records the stock and model data (`stock_now`: `board_model."
               "model_data_now` and the stock sections' audio sha256) at plan time and per song and refuses on a "
-              "change (`stock_refusal`); a page refuses mixed stock (`mixed_stock_refusal`): the delay page's runner "
-              "and Any-Mac U3/U5 call them, and the delay page declares its base (old stock or brd-open) for all its "
-              "songs; S5 adopts only after `live_refusal` (run markers and the process table) reads nothing live",
+              "change (`stock_refusal`); a page refuses mixed stock (`mixed_stock_refusal`, with the page's declared "
+              "base when given): the delay page's runner and Any-Mac U3/U5 call them, and the delay page declares its "
+              "base (old stock or brd-open) for all its songs; songs reusing sealed 0.7.133 presets (the delay page's "
+              "28) carry the explicit old-stock record (`old_stock_record`, `reused_records`: product-stock plan.json's "
+              "`stock`, recorded before S5); `stock_now` reads this Mac's live files only, and Any-Mac U5's installed "
+              "bundle rests on U2's manifest hashes; S5 adopts only after `live_refusal` (run markers and the process "
+              "table, every `learn.product_*` runner but this one's read-only steps) reads nothing live",
         "b5": "new runs write only under <data>/product-stock/ (every write guarded); a sha256 manifest of "
               "product-parity/work and product-parity-crunch/work is taken at `plan`, checked at the outcome, and "
               "must match after S5; the --write-only done test runs on a copy",
         "b6": "the new a1/plan.json equals the old except `stock` (`units`, `phase`, `time` kept); the new s-table's "
               "`stock` names equal plan.json's `di` names in order; the old files move beside as *.cambridge.json "
               "with their sha256 in the ledger; the restore line is tested",
-        "b8": "S1: the measure step's wanted correction beyond +-15 dB on no larger share of the 80 Hz - 8 kHz bins "
-              "than the worst stock section in use (open-m's cut skips a window that fails it; a riff that fails "
-              "makes open-r SDS-unfit); beside, the measured balance off the average; a stereo source dual-mono or "
-              "its left channel declared",
+        "b8": "S1 (the orchestrator's call on the code review, 2026-12-09): the measure step's own consequence "
+              "decides, the section after `song_bank.measure` against the average guitar (each level-free, mean |dB| "
+              "over 80 Hz - 8 kHz, `measure_balance_off`) at or under the worst stock section in use (3.5 dB today); "
+              "open-m's cut skips a window that fails it; a riff that fails makes open-r SDS-unfit; beside, its max "
+              "dB and the share of bins whose wanted correction lies beyond +-15 dB (the first bar, 0.314 today, "
+              "which would have removed three of the four riffs); a stereo source dual-mono over the cut span or its "
+              "left channel declared",
         "user_decisions": list(USER_DECISIONS),
-        "renders": "S0 none; S1 none; S2 48 + 336 a set; S3 about 20 (B3 a) + about 264 a searched song + cards about "
-                   "2 a preset (old, S, new, S new) + 4 for the card-path control; about 4.1k expected",
+        "renders": "S0 none; S1 none; S2 48 + 336 a set; S3 32 for B3 (a) (8 a song, 4 songs) + about 264 a "
+                   "searched song + cards about 2 a preset (old, S, new, S new) + 4 for the card-path control; about "
+                   "4.1k expected",
         "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside) "
                    "and stops below the 15 GB disk guard; nothing writes under pipeline-fix/ before S5",
         "seals": "read from origin/main's ledger: _sets (the sets, plan.json, the manifest), _answers, _outcome, "

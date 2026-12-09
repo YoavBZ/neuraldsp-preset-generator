@@ -29217,9 +29217,9 @@
      "open-r"
     ],
     "candidate_rule": {
-     "open-m": "four 10.25-s sections (0.25 s lead-in, then 10 s) cut from Guitar-TECHS P1 and P2 direct-input scales and chords (48 kHz, 24-bit FLAC): for each stock DI in use (clean 1, clean 2, crunch 1, crunch 2), the nearest 10-s window by `r1_di.distance` (pYIN register, texture and density, `r1_di.track` on each file, `r1_di.seg_features` on the window, at least 80% active), on a 0.5-s hop, each on a distinct file; assigned greedily, the smallest distance first. Out: P3 (never used), the single-note and technique files, `pretrain_set.HUM_SUSPECT`, anything `clean_di.refuse_held_out` refuses, a file the user dropped (D-a), any window that clips or fails B8's measure-clip check (the next nearest is taken)",
+     "open-m": "four 10.25-s sections (0.25 s lead-in, then 10 s) cut from Guitar-TECHS P1 and P2 direct-input scales and chords (48 kHz, 24-bit FLAC): for each stock DI in use (clean 1, clean 2, crunch 1, crunch 2), the nearest 10-s window by `r1_di.distance` (pYIN register, texture and density, `r1_di.track` on each file, `r1_di.seg_features` on the window, at least 80% active), on a 0.5-s hop, each on a distinct file; assigned greedily, the smallest distance first. Out: P3 (never used), the single-note and technique files, `pretrain_set.HUM_SUSPECT`, anything `clean_di.refuse_held_out` refuses, a file the user dropped (D-a), any window that clips or fails B8 (the next nearest is taken)",
      "open-r": "the shipped riffs, nothing new ships: clean `chords` and `line-mid`, crunch `line` and `chords-high` (samples/riffs, riffs.json's sha256), copied bit-exact; start 0, so the 0.25-s lead-in is silence. The clean `chords` riff is synthetic (EGFxSet single notes retuned, denoised above 3 kHz, assembled): the user is told at D-a",
-     "checks": "zero renders, every section: the source's licence record reads cc-by-4.0 with its Zenodo id; not P3, not on the hum list, not held out, not dropped by the user; at least 80% active (r1_di); no clipping (`clean_di.clip_runs`: one flat top near full scale, else three); the length (open-m 10.25 s, a riff at least 9.9 s); B8: the measure step's wanted correction (`song_bank.measure`: avg - (own - mean)) beyond +-15 dB on no larger share of the 80 Hz - 8 kHz bins than the worst stock section in use (the clip is a known fault of the current stock too, 2026-11-22); beside, the measured section's balance off the average guitar (mean and max dB over the band); a stereo source dual-mono (r >= 0.999, RMS within 0.1 dB) or its left channel taken and declared",
+     "checks": "zero renders, every section: the source's licence record reads cc-by-4.0 with its Zenodo id; not P3, not on the hum list, not held out, not dropped by the user; at least 80% active (r1_di); no clipping (`clean_di.clip_runs`: one flat top near full scale, else three); the length (open-m 10.25 s, a riff at least 9.9 s); B8 (the orchestrator's call on the code review, 2026-12-09): the measure step's own consequence decides, the section after `song_bank.measure` against the average guitar, each level-free, mean |dB| over 80 Hz - 8 kHz, at or under the worst stock section in use (3.5 dB today; the 2026-11-22 clip is a known fault of the current stock too); beside, its max dB and the share of the band's bins whose wanted correction lies beyond +-15 dB; a stereo source dual-mono over the cut span (r >= 0.999, RMS within 0.1 dB) or its left channel taken and declared",
      "unfit": "a set failing a check is SDS-unfit: open-m is recut by the same rule without the failing file; open-r has no recut and is out"
     },
     "choice_rule": "declared before any render: the set with fewer amp changes on the 26 songs against the sealed picks; a tie goes to open-r; a set that is SDS-unfit is out; never by score. The count is in-sample (the set is chosen on these songs): a lower bound on other songs (N1)",
@@ -29232,7 +29232,7 @@
     },
     "kinds": {
      "gain": "same amp: the sealed product preset at the new gain. Routed songs only after B3 (a) passed for every class and B3 (b) for the song; ln J0 is 0 by construction (J0 is level-free) and the loudness moves by the gain change",
-     "search": "a changed amp on a routed song, or a same-amp routed song failing B3, or a fallback whose reason depends on the start: `product_rebuild.do_search` from the new start in a copy of the sealed folder",
+     "search": "a changed amp on a routed song, or a same-amp routed song failing B3, or a fallback whose reason depends on the start, or any fallback code outside (carrier, rebuild) (`reference`, `assets`, `average`, the not-routed codes: searched, the safe side; none of the 26 has one): `product_rebuild.do_search` from the new start in a copy of the sealed folder",
      "model": "a changed amp on a fallback song whose reason is decided before the start (carrier, rebuild): brd-model's new preset (the stage run with a renderer that refuses)",
      "product_preset": "as 0.7.133 writes it: route.json's settings with brd-model's gate (`board_fx_set.prod_doc`, `model_preset.canonical_gate`)"
     },
@@ -29243,7 +29243,7 @@
     },
     "read": {
      "cards": "old and new product presets through the song's true DI as its parity cards render them (clean brda-1's card, crunch brdd-1's), J0 on both halves, the render path origin/main's `phase_product_render_path`; the old card renders fresh beside the new one",
-     "control": "the card path: on the two Any-Mac songs the parity's own sealed product preset (before 0.7.133's gate step, which changes brd-prod's bytes, so brd-prod's presets have no sealed J0) rendered again (4 renders); every card whose preset has a sealed J0 (the parity plans' answers, cards and gate rows) within 0.001 relative on half B, else SDS-stopped",
+     "control": "the card path: on the two Any-Mac songs the parity's own sealed product preset (before 0.7.133's A8 time-effect reset and canonical gate, which change brd-prod's bytes, so brd-prod's presets have no sealed J0; the crunch fallbacks have none in either form) rendered again (4 renders); every card whose preset has a sealed J0 (the parity plans' answers, cards and gate rows) within 0.001 relative on half B, else SDS-stopped",
      "deciding": "ln(J0 new / J0 old) on half B, a 90% t interval by song over the 26 (pooled) and over the changed-amp songs alone (B1)",
      "beside": "by class (clean 8, crunch 18; pooled and changed), clustered by session (brda-1's intake sessions, brdd-1's draw session ids), songs beyond +-0.10 each way, N3, picked amp = true amp on crunch (old, new; clean truths are real amps)",
      "within_ln": 0.05,
@@ -29264,7 +29264,7 @@
      },
      {
       "code": "SDS-same",
-      "when": "no amp differs on the 26",
+      "when": "no amp differs on the 26 and every song's kind is 'gain' (B3 held: no song searched)",
       "then": "adopt (with SDL); report the gain changes"
      },
      {
@@ -29322,10 +29322,10 @@
      "applies": "in every adopting cell, SDS-same and SDS-better included, and on D-b's adopt (B7)"
     },
     "n3": "beside only: on each changed-amp searched song, the amp with the lower final search value (carrier against the stem) against the amp better through the true DI; brd-ampfit (the amp picked on the song's own rebuilt DI) is a later entry with its own gate",
-    "b4": "every product-path runner records the stock and model data (`stock_now`: `board_model.model_data_now` and the stock sections' audio sha256) at plan time and per song and refuses on a change (`stock_refusal`); a page refuses mixed stock (`mixed_stock_refusal`): the delay page's runner and Any-Mac U3/U5 call them, and the delay page declares its base (old stock or brd-open) for all its songs; S5 adopts only after `live_refusal` (run markers and the process table) reads nothing live",
+    "b4": "every product-path runner records the stock and model data (`stock_now`: `board_model.model_data_now` and the stock sections' audio sha256) at plan time and per song and refuses on a change (`stock_refusal`); a page refuses mixed stock (`mixed_stock_refusal`, with the page's declared base when given): the delay page's runner and Any-Mac U3/U5 call them, and the delay page declares its base (old stock or brd-open) for all its songs; songs reusing sealed 0.7.133 presets (the delay page's 28) carry the explicit old-stock record (`old_stock_record`, `reused_records`: product-stock plan.json's `stock`, recorded before S5); `stock_now` reads this Mac's live files only, and Any-Mac U5's installed bundle rests on U2's manifest hashes; S5 adopts only after `live_refusal` (run markers and the process table, every `learn.product_*` runner but this one's read-only steps) reads nothing live",
     "b5": "new runs write only under <data>/product-stock/ (every write guarded); a sha256 manifest of product-parity/work and product-parity-crunch/work is taken at `plan`, checked at the outcome, and must match after S5; the --write-only done test runs on a copy",
     "b6": "the new a1/plan.json equals the old except `stock` (`units`, `phase`, `time` kept); the new s-table's `stock` names equal plan.json's `di` names in order; the old files move beside as *.cambridge.json with their sha256 in the ledger; the restore line is tested",
-    "b8": "S1: the measure step's wanted correction beyond +-15 dB on no larger share of the 80 Hz - 8 kHz bins than the worst stock section in use (open-m's cut skips a window that fails it; a riff that fails makes open-r SDS-unfit); beside, the measured balance off the average; a stereo source dual-mono or its left channel declared",
+    "b8": "S1 (the orchestrator's call on the code review, 2026-12-09): the measure step's own consequence decides, the section after `song_bank.measure` against the average guitar (each level-free, mean |dB| over 80 Hz - 8 kHz, `measure_balance_off`) at or under the worst stock section in use (3.5 dB today); open-m's cut skips a window that fails it; a riff that fails makes open-r SDS-unfit; beside, its max dB and the share of bins whose wanted correction lies beyond +-15 dB (the first bar, 0.314 today, which would have removed three of the four riffs); a stereo source dual-mono over the cut span or its left channel declared",
     "user_decisions": [
      {
       "id": "D-a",
@@ -29353,7 +29353,7 @@
       "when": "after S3's audited outcome, on an adopting cell or D-b's adopt"
      }
     ],
-    "renders": "S0 none; S1 none; S2 48 + 336 a set; S3 about 20 (B3 a) + about 264 a searched song + cards about 2 a preset (old, S, new, S new) + 4 for the card-path control; about 4.1k expected",
+    "renders": "S0 none; S1 none; S2 48 + 336 a set; S3 32 for B3 (a) (8 a song, 4 songs) + about 264 a searched song + cards about 2 a preset (old, S, new, S new) + 4 for the card-path control; about 4.1k expected",
     "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside) and stops below the 15 GB disk guard; nothing writes under pipeline-fix/ before S5",
     "seals": "read from origin/main's ledger: _sets (the sets, plan.json, the manifest), _answers, _outcome, _adopted",
     "code": "learn/product_stock.py; tests/test_product_stock.py"

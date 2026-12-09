@@ -83,21 +83,27 @@ def test_every_sds_state_hits_one_known_cell_and_every_cell_is_hit():
 
 
 def test_each_sds_cell_first_match_wins():
-    assert S.sds_code(True, True, 0, P(above=True), P(above=True)) == "SDS-stopped"
-    assert S.sds_code(False, True, 0, P(), P()) == "SDS-unfit"
-    assert S.sds_code(False, False, 0, P(above=True), P(above=True)) == "SDS-same"
-    assert S.sds_code(False, False, 3, P(above=True), P()) == "SDS-worse"
-    assert S.sds_code(False, False, 3, P(inside=True), P()) == "SDS-level"
-    assert S.sds_code(False, False, 3, P(below=True), P()) == "SDS-better"
-    assert S.sds_code(False, False, 3, P(), P()) == "SDS-open"
+    assert S.sds_code(True, True, 0, True, P(above=True), P(above=True)) == "SDS-stopped"
+    assert S.sds_code(False, True, 0, True, P(), P()) == "SDS-unfit"
+    assert S.sds_code(False, False, 0, True, P(above=True), P(above=True)) == "SDS-same"
+    assert S.sds_code(False, False, 3, False, P(above=True), P()) == "SDS-worse"
+    assert S.sds_code(False, False, 3, False, P(inside=True), P()) == "SDS-level"
+    assert S.sds_code(False, False, 3, False, P(below=True), P()) == "SDS-better"
+    assert S.sds_code(False, False, 3, False, P(), P()) == "SDS-open"
+    # binding fix 1: no amp changed but a song searched (B3 failed) reads its intervals, never SDS-same
+    assert S.sds_code(False, False, 0, False, P(above=True), P()) == "SDS-worse"
+    assert S.sds_code(False, False, 0, False, P(inside=True), P()) == "SDS-level"
+    assert S.sds_code(False, False, 0, False, P(), P()) == "SDS-open"
+    assert all(not (g and c) for _, _, c, g, _, _ in S.sds_states())
+    assert any(c == 0 and not g for _, _, c, g, _, _ in S.sds_states())
     # inside and below: level first (an interval inside +-0.05 is not readable by the score)
-    assert S.sds_code(False, False, 3, P(inside=True, below=True), P()) == "SDS-level"
+    assert S.sds_code(False, False, 3, False, P(inside=True, below=True), P()) == "SDS-level"
 
 
 def test_b1_the_changed_amp_interval_wholly_above_zero_reads_worse_before_level_and_open():
-    assert S.sds_code(False, False, 3, P(inside=True), P(above=True)) == "SDS-worse"
-    assert S.sds_code(False, False, 3, P(), P(above=True)) == "SDS-worse"
-    assert S.sds_code(False, False, 3, P(below=True), P(above=True)) == "SDS-worse"
+    assert S.sds_code(False, False, 3, False, P(inside=True), P(above=True)) == "SDS-worse"
+    assert S.sds_code(False, False, 3, False, P(), P(above=True)) == "SDS-worse"
+    assert S.sds_code(False, False, 3, False, P(below=True), P(above=True)) == "SDS-worse"
     assert not S.db_adopt_allowed(P(), P(above=True)) and not S.db_adopt_allowed(P(above=True), P())
     assert S.db_adopt_allowed(P(), P())
 
@@ -291,13 +297,17 @@ def test_the_stock_block_and_the_check_rows():
     assert S.stock_problems(bad)
     assert S.stock_problems({"clean": []})
     ok = {"licence_ok": True, "held_ok": True, "hum_ok": True, "dropped": False, "active": 0.9, "clip_flagged": False,
-          "length_ok": True, "measure_clip_share": 0.2, "measure_clip_ref": 0.31, "dual_mono": None, "channel": None}
+          "length_ok": True, "measure_balance_off_db": {"mean": 3.3, "max": 11.2}, "b8_ref_db": 3.5,
+          "measure_clip_share": 0.4, "measure_clip_ref": 0.31, "dual_mono": None, "channel": None}
     assert S.checks_problems(ok) == []
     for k, v, want in (("licence_ok", False, "licence"), ("hum_ok", False, "hum list"), ("held_ok", False, "held out"),
                        ("dropped", True, "the user's drop"), ("active", 0.7, "activity"),
                        ("clip_flagged", True, "clipping"), ("length_ok", False, "length"),
-                       ("measure_clip_share", 0.4, "B8 measure clip")):
+                       ("measure_balance_off_db", {"mean": 3.6, "max": 5.0}, "B8 measured balance"),
+                       ("b8_ref_db", None, "B8 measured balance")):
         assert S.checks_problems({**ok, k: v}) == [want]
+    # binding fix 2: the bin share is beside only (0.4 over the 0.31 reference passes)
+    assert S.checks_problems({**ok, "measure_clip_share": 0.9}) == []
     assert S.checks_problems({**ok, "dual_mono": False}) == ["B8 stereo: not dual-mono and no channel declared"]
     assert S.checks_problems({**ok, "dual_mono": False, "channel": 0}) == []
     assert S.checks_problems({**ok, "dual_mono": True, "channel": 0}) == ["B8 stereo: dual-mono but cut from one channel"]
@@ -326,6 +336,24 @@ def test_b4_stock_records_refuse_a_change_and_mixed_stock():
     assert S.mixed_stock_refusal({"s1": a, "s2": json.loads(json.dumps(a))}) is None
     assert "2 stocks" in S.mixed_stock_refusal({"s1": a, "s2": b})
     assert "without a stock record" in S.mixed_stock_refusal({"s1": a, "s2": None})
+    # a declared base: every record must equal it
+    assert S.mixed_stock_refusal({"s1": a, "s2": json.loads(json.dumps(a))}, declared=a) is None
+    assert "declared base" in S.mixed_stock_refusal({"s1": b}, declared=a)
+
+
+def test_b4_the_old_stock_record_for_reused_sealed_presets(tmp_path):
+    """The delay page's 28 reused 0.7.133 presets: product-stock plan.json's `stock` as each song's record and as the
+    declared base, which `mixed_stock_refusal` accepts; a song on another stock is refused."""
+    with pytest.raises(SystemExit):
+        S.old_stock_record(tmp_path)
+    rec = {"model_data": {"s_table": "1", "stock_dis": "2"}, "stock_audio": {"clean": ["x", "y"]}}
+    S.save_once(S.plan_path(tmp_path), {"stock": rec, "order": []}, tmp_path)
+    assert S.old_stock_record(tmp_path) == rec
+    recs = S.reused_records([f"t{i}" for i in range(28)], tmp_path)
+    assert len(recs) == 28 and S.mixed_stock_refusal(recs, declared=S.old_stock_record(tmp_path)) is None
+    other = json.loads(json.dumps(rec))
+    other["model_data"]["stock_dis"] = "open-m"
+    assert S.mixed_stock_refusal({**recs, "fresh": other}, declared=rec)
 
 
 def test_b4_the_live_check_reads_the_process_table_and_the_markers():
@@ -339,6 +367,14 @@ def test_b4_the_live_check_reads_the_process_table_and_the_markers():
           {"pid": 99, "name": "gone", "ended": None}]
     assert [p for p, _ in S.live_from_ps([(16, "zsh"), (14, "vim")], markers=mk)] == [16]
     assert S.live_refusal([(16, "zsh")]) is None and "S5 waits" in S.live_refusal(ps)
+
+
+def test_b4_the_live_check_catches_any_mac_u3_and_every_product_runner():
+    ps = [(20, "/v/bin/python -m learn.product_parity_anymac run --song x"),
+          (21, "/v/bin/python -m learn.product_parity_crunch cards"), (22, "/v/bin/python -m learn.product_trace hook"),
+          (23, "/v/bin/python -m learn.product_whatever_next go"), (24, "/v/bin/python -m learn.board_delay_run page"),
+          (25, "/v/bin/python -m learn.product_stock live-check"), (26, "/v/bin/python -m learn.product_stock tables")]
+    assert [p for p, _ in S.live_from_ps(ps)] == [20, 21, 22, 23, 24]
 
 
 def test_b4_a_run_marker_is_rewritten_never_deleted(tmp_path):
@@ -400,6 +436,31 @@ def test_b6_the_restore_line_brings_the_old_files_back_and_keeps_the_new(tmp_pat
     assert (pf / "a1/plan.json").read_text() == "old plan" and (pf / "ls/s-table.json").read_text() == "old table"
     assert (pf / "a1/plan.open-m.json").read_text() == "new a1/plan.json"
     assert not (pf / "a1/plan.cambridge.json").exists()
+
+
+def test_b6_the_restore_line_stops_before_overwriting(tmp_path):
+    """A target that already exists (`mv -n` alone would skip it with exit 0) stops the chain non-zero, with every
+    file where it was."""
+    pf = tmp_path / "pf"
+    for rel, body in (("a1/plan.json", "old plan"), ("ls/s-table.json", "old table")):
+        (pf / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pf / rel).write_text(body)
+    for live, aside in S.adoption_moves("open-m"):
+        os.rename(pf / live, pf / aside)
+        (pf / live).write_text("new " + live)
+    (pf / "a1/plan.open-m.json").write_text("an earlier set file")
+    before = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")}
+    r = subprocess.run(["sh", "-c", S.restore_line("open-m")], env={**os.environ, "PF": str(pf)})
+    assert r.returncode != 0
+    assert {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")} == before
+    (pf / "a1/plan.open-m.json").unlink()                       # a test file in tmp_path
+    os.rename(pf / "a1/plan.cambridge.json", pf / "a1/plan.elsewhere.json")       # the Cambridge copy is missing
+    before = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")}
+    r = subprocess.run(["sh", "-c", S.restore_line("open-m")], env={**os.environ, "PF": str(pf)})
+    assert r.returncode != 0
+    after = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")}
+    assert "a1/plan.json" not in after and after["a1/plan.open-m.json"] == "new a1/plan.json"   # moved aside, kept
+    assert len(after) == len(before)
 
 
 # --- the pick, the controls, the answers -------------------------------------------------------------------------------------
@@ -542,6 +603,20 @@ def test_the_outcome_stops_without_the_control_card(monkeypatch):
     assert out["code"] == "SDS-level" and out["control"]["songs"] == 2
 
 
+def test_the_outcome_reads_same_only_when_nothing_was_searched():
+    """Binding fix 1: no amp changed, but B3 failed so two songs were searched: their intervals are read."""
+    plan, ans, kinds, cards = outcome_case(0.2)
+    for r in ans["rows"]["open-m"].values():
+        r["changed"], r["amp_new"] = False, r["amp_old"]
+    out = body(plan, ans, kinds, cards, searched={"c", "d"})
+    assert out["changed"] == [] and out["code"] != "SDS-same" and out["code"] == "SDS-open"
+    assert body(plan, ans, kinds, cards, searched={"c", "d"})["pooled"]["mean"] > 0
+    gain = {t: "gain" for t in kinds}
+    for t in "cd":
+        del cards[t]["new"]
+    assert body(plan, ans, gain, cards, searched=set())["code"] == "SDS-same"
+
+
 def test_the_outcome_with_every_song_searched():
     out = body(*outcome_case(0.01, gain=False))
     assert out["ln_B"]["a"] == 0.0 and out["loudness"]["a"]["new"] == -19.5
@@ -637,6 +712,15 @@ def test_real_the_sealed_folders_hold_what_the_plan_reads():
             assert float(r["settings"]["parameters/outputGain"]) == float(p["output_gain"]["to"])   # finding 3
         else:
             assert r["reason"] in S.START_FREE_FALLBACKS
+
+
+@pytest.mark.skipif(not _have_parity(), reason="the sealed parity records are not on this machine")
+def test_real_b8_the_reference_is_the_worst_section_in_use():
+    """B8 decides on the measured balance: the worst stock section in use reads about 3.5 dB mean off the average (the
+    others 0.4-1.2); the bin share, beside, about 0.314."""
+    pytest.importorskip("numpy")
+    ref = S.b8_ref()
+    assert 3.3 < ref["balance_off_db"] < 3.7 and 0.30 < ref["share"] < 0.33
 
 
 @pytest.mark.skipif(not _have_parity(), reason="the sealed parity records are not on this machine")
