@@ -28116,6 +28116,103 @@
      "learn/knob_ceiling.py": "c0c9034a515ce35be826f3e35c3fffe3baaa8ae27bb6af987a9e34d57cea18d9"
     },
     "renders": 0
+   },
+   "phase_board_fx_page": {
+    "this": "phase_board_fx_page",
+    "after": [
+     "phase_board_fx_dev_outcome",
+     "phase_board_fx_freeze"
+    ],
+    "user": {
+     "date": "2026-12-09",
+     "relayed_by": "the coordinator",
+     "page": "the page as declared (PAGE_RULE, SIZE_RULE with CATCH_RULE, capped by the pool)",
+     "thin": "agreed in advance: a BRDE-thin result means 'park, or build more songs', with no re-analysis of brde-1's cards, scores or splits"
+    },
+    "thin_then": "BRDE-thin (the user, 2026-12-09, in advance): park brd-fx, or build more songs for a second page; no re-analysis of this page",
+    "gate": {
+     "board_entry": "brd-fx against brd-prod on brde-1: this codes the page that puts brd-fx on the board (T5), on built wet twins and dry controls",
+     "product_change": "on BRDE-above, the product sets reverb, delay and tremolo from the song (Phase 4, a separate plan); otherwise the product's preset is unchanged (time effects off)",
+     "cheapest": "the page as declared, sized by CATCH_RULE and capped by the pool (no new song is built beyond the page's wet twins); the frozen setter as frozen; card renders 2 a letter",
+     "next": "BRDE-above: Phase 4's plan. BRDE-unknown or BRDE-below: as BRDE_TABLE says. BRDE-thin: park, or build more songs (the user, 2026-12-09), no re-analysis. BRDE-held: to the user with F47 and F70. BRDE-stopped: the stop to the user",
+     "end_to_end": "yes: song file -> the product's preset -> the setter -> heard against the song on brde-1"
+    },
+    "implementer_calls": {
+     "1 size": "n = page_size(catch, false_on, cap) with (catch, false_on) = dev_page_rates(dev's plan, set-dev.json's rows) (CATCH_RULE, per form) and cap = the pool's DI files less dev's (N5: one form a DI file)",
+     "2 tags": "a wet song's page tag is wet_tag(row, SEED_PAGE); its kind is its effects joined by '+' in EFFECTS order; a dry song keeps its own tag",
+     "3 blocks": "block_settings(the factory file, every effect the file has on, the level, the backing's tempo), as dev's resolved_blocks; the draw refuses a block key the dry true preset lacks",
+     "4 builds": "wet twins by build_wet (2 renders; the first two wet twins repeated, bit-exact); dry songs copied by copy_song (zero renders); both under the page root",
+     "5 product": "dev's stages on every page form (separate, rebuild, model, carriers, search --route auto, pinned to 0.7.133); a dry crunch song reuses product-parity-crunch's sealed run (B2), checked as dev's (reuse_refusal)",
+     "6 setter": "freeze.json sealed at phase_board_fx_freeze, freeze_refusal None, set-dev.json sealed SET-lean; measure_form with dev.json's modes (every passing effect measured as on dev, delay's points included though frozen 'never': decide's output does not depend on them); decide at the frozen thresholds, apply on brd-prod's preset; a form the setter cannot read (drop_reason, or P's J0 not finite) keeps brd-prod's preset",
+     "7 entries": "brd-prod = prod_doc, brd-fx = apply(P, decide); both scope 'built' over the page's songs under the page root, sealed (presets_sha256 and entry.json's sha256) before any card render",
+     "8 one letter": "no-change songs (brd-fx's preset equal to brd-prod's) by one_letter_keep (at most 3, SEED_PAGE) stay as one-letter cards; the rest leave the page and count as ties in the all-songs row only",
+     "9 cards": "every letter of every song on the page and its truth control (the true preset and Cen) rendered by render_doc at 0 s through the song's true DI; the clip records carry preroll_s and the render's name",
+     "10 hold": "score.json's rows with each letter's preroll_s from its clip record, over the two-letter songs; the tremolo-flagged songs (tremolo on in brd-fx's preset; brd-prod never has it) left out (B5)",
+     "11 page": "build_brde_page under the board root (reads/brde-1), the songs' roots the page root; the alone aid; the board's intro asks for headphones and what the page is played on",
+     "12 read": "brde_outcome with forms, backing sessions, the tremolo flags, every no-change song and the alone split; under min_read a void row and no read.json; a hold without the user's yes is read --held (BRDE-held, no page); a sealed page stop is read --stopped (BRDE-stopped)",
+     "13 scores": "score.json over the songs on the page (the songs left off have no clips)"
+    },
+    "order": [
+     "declare (this row: phase_board_fx_page)",
+     "draw (sealed: phase_board_fx_page_draw)",
+     "build (wet twins; dry copies)",
+     "plan",
+     "separate",
+     "rebuild",
+     "model",
+     "carriers",
+     "search",
+     "set (the frozen setter)",
+     "entries (sealed: phase_board_entry_brd-fx, phase_board_entry_brd-prod)",
+     "render",
+     "score",
+     "hold",
+     "page (sealed: phase_board_read_brde-1)",
+     "read",
+     "outcome (sealed: phase_board_read_brde-1_outcome)"
+    ],
+    "renders": {
+     "builds": "2 a wet twin, 4 on the first two",
+     "product": "about 12 (model) + about 265 (search) an own form",
+     "setter": "at most 52 a form",
+     "cards": "2 a letter, 2 letters a song on the page; 4 a song's truth control",
+     "expected": "on the audit's draw (22 wet, 6 dry, 3 dry crunch reused): about 48 + 25 x 277 + 28 x 52 + 28 x 8, about 8.7k"
+    },
+    "unchanged": [
+     "board_fx.page_draw",
+     "board_fx.page_size",
+     "board_fx.dev_page_rates",
+     "board_fx.hold_rule",
+     "board_fx.brde_outcome",
+     "board.BRDE_TABLE",
+     "board_fx_set.FROZEN_FILES (freeze_refusal holds them)"
+    ],
+    "keys": {
+     "draw": "phase_board_fx_page_draw",
+     "entries": [
+      "phase_board_entry_brd-fx",
+      "phase_board_entry_brd-prod"
+     ],
+     "read": "phase_board_read_brde-1",
+     "outcome": "phase_board_read_brde-1_outcome",
+     "stop": "phase_board_fx_stop",
+     "read_from": "origin/main"
+    },
+    "schemas": {
+     "plan": "board-fx-page-plan-1",
+     "set": "board-fx-page-set-1",
+     "entries": "board-fx-page-entries-1",
+     "control": "board-fx-page-control-1",
+     "clip": "board-fx-page-clip-1",
+     "hold": "board-fx-page-hold-1",
+     "stop": "board-fx-page-stop-1"
+    },
+    "render": "silent_render",
+    "pre_s": 0.0,
+    "one_letter_max": 3,
+    "thin": 8,
+    "code": "learn/board_fx_page.py",
+    "declared": "2026-12-09, before the page draw, after phase_board_fx_freeze; the user's choice relayed by the coordinator; zero renders; no draw and no render before the independent code review"
    }
   }
  ],
