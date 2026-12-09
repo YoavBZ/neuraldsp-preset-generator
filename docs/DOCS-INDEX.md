@@ -149,6 +149,9 @@ was declared, what was measured, and the research behind it.
   read and outcome; ledger `phase_board_fx_page`), and
   brde-1's page with the alone aid in `learn/board_page.py`; `BRDE_TABLE` in `learn/board.py`; ledger
   `phase_board_fx` and its later keys). Zero renders at declaration.
+  - **The page brde-1 (2026-12-09):** BRDE-thin, certain, with no sitting (`phase_board_read_brde-1_outcome`,
+    audited). The setter set no effect on any of the 28 songs, so brd-fx equals brd-prod.
+  - **Parked by the user:** "Park, plan a delay detector". The product is unchanged.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan

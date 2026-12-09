@@ -647,3 +647,26 @@ def test_both_entries_are_sealed_after_the_draw_and_the_page_is_sure_thin():
     assert len(lists["one_letter"]) == F.ONE_LETTER_MAX and lists["set"] == {}
     for d in (fx, prod):
         assert d["songs"] == 28 and d["scope"] == "built" and B.leaks(json.dumps(d), patterns=HEXLESS) == []
+
+
+def test_brde1_outcome_is_thin_certain_with_no_sitting_and_brd_fx_parked():
+    e = _ledger_entry()
+    ks = list(e)
+    o = e[F.KEY_READ_OUT]
+    assert ks.index(F.KEY_READ_OUT) == ks.index(F.KEY_ENTRY_PROD) + 1 and F.KEY_READ not in e and F.KEY_STOP not in e
+    cell = B.coded_cell(F.FX, F.PROD, o["code"], rid=F.READ)
+    assert o["code"] == "BRDE-thin" and cell is not None and o["cell"]["then"] == cell["then"]
+    assert o["certain"] is True and o["read_sha256"] is None and o["thin_then"] == FP.THIN_THEN
+    c = o["counts"]
+    assert c["two_letter"] == 0 and c["setter_not_read"] + c["two_letter"] < B.BRDE_THIN   # certain, as the audit says
+    assert c["songs"] == c["no_change"] == 28 and c["setter_read"] + c["setter_not_read"] == 28
+    assert c["tremolo_in_the_truth"] == 4 and c["tremolo_set_by_brd_fx"] == 0               # the audit's correction 1
+    assert o["entries_json_sha256"] == e[F.KEY_ENTRY_FX]["entries_json_sha256"]
+    assert o["presets_sha256"] == e[F.KEY_ENTRY_FX]["presets_sha256"] == e[F.KEY_ENTRY_PROD]["presets_sha256"]
+    r = o["renders"]                                                                         # the audit's correction 2
+    assert r["page"]["total"] == 6181 == sum(v for k, v in r["page"].items() if k != "total")
+    assert r["page"]["setter"] == 1092 and r["controls_and_cards"] == 0
+    assert r["brd_fx_total"]["total"] == 13579 == r["brd_fx_total"]["fxk"] + r["brd_fx_total"]["dev"] + 6181
+    assert o["audit_sha256"].startswith("eecd70fd") and set(o["corrections"]) == {"1", "2"}
+    assert o["decision"]["words"] == "Park, plan a delay detector" and "unchanged" in o["decision"]["product"]
+    assert B.leaks(json.dumps(o), patterns=HEXLESS) == []

@@ -125,8 +125,15 @@ lives in the linked documents. Last updated 2026-12-08.
   - The setter's thresholds are frozen on dev before the page is drawn on disjoint DI and factory files (B7).
   - Dev ran (6,787 renders): SET-lean by the score, in-sample; the setter is frozen (reverb, tremolo; delay never).
   - Phase 3 (`learn/board_fx_page.py`, ledger `phase_board_fx_page`): the user chose the page as declared
-    (2026-12-09); a BRDE-thin result means park, or build more songs, with no re-analysis. The code waits on
-    review; then the draw, its seal, and the runs.
+    (2026-12-09); a BRDE-thin result means park, or build more songs, with no re-analysis.
+  - **brde-1: BRDE-thin, certain, with no sitting (2026-12-09, audited, `phase_board_read_brde-1_outcome`).**
+    - The frozen setter turned no effect on for any of the 28 page songs, so brd-fx equals brd-prod and the page has
+      0 two-letter songs.
+    - It read 21 songs. The product fell back to brd-model on the other 7 (6 carrier checks, 1 rebuild).
+    - The highest reverb score was +0.0008, against a threshold of +0.0031. The thresholds were set in-sample on dev.
+    - Renders: 6,181 on the page and 13,579 for brd-fx in all.
+  - **The user's call (2026-12-09): "Park, plan a delay detector".** brd-fx is parked. A delay detector will be
+    planned separately. The product is unchanged (time effects off), and brd-prod keeps the built slots.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

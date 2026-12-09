@@ -28336,6 +28336,68 @@
     "songs": 28,
     "scope": "built",
     "commit": "057165f5290b8fbbcd82f406d00d19b0141a23fc"
+   },
+   "phase_board_read_brde-1_outcome": {
+    "code": "BRDE-thin",
+    "certain": true,
+    "reached": "at the sealed entries, with no page: 0 two-letter songs (entries.json sure_thin) under BRDE_THIN 8. Certain: had all 7 songs the setter could not read fired, the page would hold 7 two-letter songs, still under 8. No declared read path fits this case: `read --stopped` codes BRDE-stopped, which is for a coded phase stop (BRDE_STOPS), and the answers path needs a sitting. So this row records the thin cell by the sealed entries' counts, and read.json is not written",
+    "sitting": "none held: no truth control, no card render, no score, no hold and no page; phase_board_read_brde-1 is not sealed. The 3 one-letter songs are skipped (audit (e): with 0 two-letter cards they check nothing, and every no-change song already counts as a tie in the all-songs row)",
+    "read_sha256": null,
+    "cell": {
+     "when": "fewer than 8 two-letter first hearings judged (ranked, not can't-judge): at 8 the board's power at a true share of 0.8 is 0.5",
+     "then": "not a read: the counts and the share go to the user; a second page sized from the observed share and dev's catch rate, or the user decides",
+     "best": "the row's second entry"
+    },
+    "thin_then": "BRDE-thin (the user, 2026-12-09, in advance): park brd-fx, or build more songs for a second page; no re-analysis of this page",
+    "counts": {
+     "songs": 28,
+     "two_letter": 0,
+     "one_letter": 3,
+     "left_off": 25,
+     "no_change": 28,
+     "setter_read": 21,
+     "setter_not_read": 7,
+     "tremolo_in_the_truth": 4,
+     "tremolo_set_by_brd_fx": 0
+    },
+    "entries_json_sha256": "26a2a43deb3c1ad6b6833eb74c4c178d08da176ffae7de77b510147678eacccf",
+    "entry_sha256": {
+     "brd-fx": "b47e16ab45914f39a4ec3ea0b325f3e2dbd67b42cd3d07233c9d12d9eb661d61",
+     "brd-prod": "f2bd6ab28eb082b873334118eecc8d979ce036c9211cf52208f1c7cfbe80e490"
+    },
+    "presets_sha256": "e3a2d8adbc750127aeb6c87c9d7d53ffd55a33633eec9c705bbe78c58f4d5642",
+    "audit_doc": "brd-fx-page-audit.md (CONFIRMED WITH CORRECTIONS, wording only)",
+    "audit_sha256": "eecd70fd79fb5df8804e9497219f2b2e2060656e5124d7a834ede3e2f2bea610",
+    "corrections": {
+     "1": "the page has 4 tremolo songs, not 3: the 3 measured read mod_p 16.07, 12.35 and 11.99 against 22.12; the fourth, 4c6a81b0accd (tremolo as shipped), was not measured because its rebuild fell back",
+     "2": "entries.json's `renders` (1,092) counts only the setter; the page's stages used 6,181 (builds 48, model 300, searches 4,741, setter 1,092); brd-fx in all 13,579 (FXK 611, dev 6,787, the page 6,181)"
+    },
+    "renders": {
+     "page": {
+      "builds": 48,
+      "model": 300,
+      "searches": 4741,
+      "setter": 1092,
+      "total": 6181
+     },
+     "controls_and_cards": 0,
+     "brd_fx_total": {
+      "fxk": 611,
+      "dev": 6787,
+      "page": 6181,
+      "total": 13579
+     }
+    },
+    "decision": {
+     "date": "2026-12-09",
+     "by": "the user, relayed by the coordinator",
+     "words": "Park, plan a delay detector",
+     "brd_fx": "parked: no second page and no re-analysis of brde-1 (the user's advance choice for BRDE-thin)",
+     "next": "a delay detector, planned separately under its own gate (delay is frozen 'never' in this setter); no run until that plan is reviewed",
+     "product": "unchanged: 0.7.133 ships every time effect off, as brd-prod"
+    },
+    "best_after": "brd-prod (the product at 0.7.133) keeps the built slots; brd-fx is not on the board",
+    "sealed": "2026-12-09, after the independent audit (CONFIRMED WITH CORRECTIONS, wording only) and the user's decision; entries.json, the entries and every run file untouched; zero renders"
    }
   }
  ],
