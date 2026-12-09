@@ -618,3 +618,16 @@ def test_the_draw_step_on_a_made_up_pool(tmp_path, monkeypatch):
         FP.make_draw(tmp_path / "x", entry, dry_run=True, **{**kw, "preset_of": lambda s, data=None: {"amp/gain": "5"}})
     with pytest.raises(SystemExit, match="no phase_board_fx_page"):
         FP.make_draw(tmp_path, {}, dry_run=True, **kw)
+
+
+def test_the_page_draw_is_sealed_after_the_declaration_with_the_frozen_setter():
+    e = _ledger_entry()
+    ks = list(e)
+    d = e[F.KEY_PAGE_DRAW]
+    assert ks.index(F.KEY_PAGE_DRAW) == ks.index(FP.KEY_PAGE) + 1 and d["renders"] == 0
+    assert d["sha256"].startswith("c24bf62a") and d["freeze_sha256"] == e[F.KEY_FREEZE]["sha256"]
+    assert d["set_dev_sha256"] == e[F.KEY_DEV_OUT]["sha256"] and d["seed"] == F.SEED_PAGE
+    assert d["size"]["n"] == 28 == d["size"]["wet"] + d["size"]["dry"] and d["size"]["dry"] == 6
+    assert d["counts"]["reused"] == d["counts"]["dry"]["crunch"] == 3
+    assert d["expected_two_letter"] < d["thin"] == B.BRDE_THIN
+    assert B.leaks(json.dumps(d), patterns=HEXLESS) == []
