@@ -30441,6 +30441,43 @@
     "searches": 42,
     "table_sha256": "523616d7e5fd7df4ea8c3bf7741a65d8903d9640d45bdb2dbf6a95479bb8c2b3",
     "renders": 0
+   },
+   "phase_product_stock_sets": {
+    "sealed": "2026-12-09, S1 at origin/main 2f6c1d37 (zero renders): plan, candidates open-r and open-m, check-sets, repick (26 of 26); both sets fit (B8 on the measured balance, reference 3.47 dB); then D-a",
+    "plan_sha256": "ba9270b79584180db8ea5106e453fb84c2658252e66793084c18c785ca1db9d5",
+    "manifest_sha256": "7ae6802b3ba439b63a0425c700d57a47575f8a0e57eface1ebb379b21059d3c7",
+    "sets": {
+     "open-m": {
+      "plan_sha256": "9d7c6caad4baa8d0aec0dc94da16d2f265fe98d67afe6dc80cd03795b6bcaf14",
+      "checks_sha256": "f156fe27c58b6bce5a03913b6efd8edcca90015cb76614fd0dccb7c24a561e49",
+      "unfit": false,
+      "sections_sha256": [
+       "b2b93241891ca7607bf8fb5fe69524ea357aa878fac268c94cf8e02241ce25ca",
+       "efacca0b0221594e2018d8e9aa85a8916263812d26043226c3059f69a9ff4784",
+       "2aeb61ac83836833cb031d1a750c817953b6555cdb664852693f3c7bb0bb03a2",
+       "f488495aafe1e4a703375c338ac713b77cbf3948ff23a2d58e918e0f8ea3a20d"
+      ]
+     },
+     "open-r": {
+      "plan_sha256": "5bc5e4bc019573f7f790b55955e23af0b664ac418ea44f393642033fe1582694",
+      "checks_sha256": "417b8b8eb8354dfb7d2e6fc303d5171b47a7df3debd339a6a989ee81747199d3",
+      "unfit": false,
+      "sections_sha256": [
+       "29e03e216661dd9186e2852266fd9766056aa0b65c8673a5b133b843a1df9517",
+       "e51ba2a4b921558c4a0f70b2a1f10c4610af960a926567eac5ba6c5f1fd09f56",
+       "5bca695a5319c1c4fb487f34fde25ec4a489b27756b5669ec4dbef663f4879bf",
+       "f010268002249e198e2eedc6d74b67b64ddc01548ccfecbcc6f2f88c63cf0e8a"
+      ]
+     }
+    },
+    "sets_seal_sha256": "98a1a321af67138355e22b3f48578220b4380710226815ee6c4c6d5a052cb049",
+    "d_a": {
+     "sha256": "98a38a41809896a90847245fff28e2e7c6244ec1949232c32917c42765e87ad2",
+     "kept": 8,
+     "of": 8,
+     "read": "the user kept all 8 candidate sections by ear (open-r's chords riff told as synthetic); no recut"
+    },
+    "next": "S2: the controls (48 renders), then per set the table and the answers (336 a set)"
    }
   }
  ],
