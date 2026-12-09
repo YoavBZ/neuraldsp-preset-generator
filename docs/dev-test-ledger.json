@@ -30058,6 +30058,379 @@
      "candidate_lock": "25 distributions from U0's traced imports, numpy 2.5.1, scipy 1.18.0 and torch 2.14.0 (B6); no conflict left; written privately for the product session's lock (U4); the traced imports only: their install dependencies (cffi for soundfile; torch's filelock, networkx, jinja2, fsspec) resolve when U4 locks with hashes"
     },
     "renders": 0
+   },
+   "phase_board_ampfit": {
+    "declared": "2026-12-09, the brd-ampfit plan (planner) with its review PASS WITH AMENDMENTS (B1-B7 binding, all accepted; N1, N2 and N4 taken; N3 noted) and the orchestrator's decisions; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-ampfit: the product's preset except that the amp is the one whose searched preset fits the song's stem best through the song's own rebuilt DI (own-value), against the product at page time (brd-open once the swap adopts, else brd-prod 0.7.133); both opponents read from one grid",
+     "product_change": "`generate` searches each of the three amps through the carrier and keeps own-value's (about +9 min a song, D1); the output gain and the fallback stay as they are",
+     "cheapest": "U0+U1 code only, zero renders; ampfit-n3 is free inside the swap's S3; the grid is one score cell on the 21 routed sealed songs (about 11.3k renders); B4's grid page about 100 renders; the fresh page (30k to 36k) only on AFG-candidate or the user's D2",
+     "next": "the AFG table: AFG-candidate -> freeze, census, brdn-1; AFG-thin, AFG-lean, AFG-open -> the user with the grid page brdg-1 (B4); AFG-same, AFG-worse, AFG-flat -> park with the measured size",
+     "end_to_end": "song file -> one preset against the song by ear: brdg-1 (the grid's changed-amp songs) or brdn-1 (fresh built songs), the score beside; ampfit-n3 and the grid are score gates on true-DI cards"
+    },
+    "drift": "the grid's 'best amp by the truth' row and the 'picked amp = true amp' count are oracle and diagnostic rows, beside only; the 26 parity songs are scored again (read on brda-1, brdd-1, both parities and the swap); a stop at ampfit-n3 or the grid is a milestone with no board change, the next entry the user's pick; a third gate that is score-only and parks without an ear read is the 'deciding read is a proxy' signal (B4's grid page answers it)",
+    "evidence": "B2's corrected record: F73 (22,684 renders, audited) is a decided small cost of a wrong amp after a true-DI search, -0.054 [-0.063, -0.044] against a blind pick (about 0.05 to 0.08 against one other amp); the real-song exam's stock pick before any search read at chance, -0.005 [-0.066, +0.056]; dyn-raw-di's wrong/right-amp split and P1's split are neutral (same-amp comparisons; P1's right-amp losses were the rule's re-EQ); brdd-1's zero-render between-song read is weak. Odds (judgements): planner 10 to 15% heard win, reviewer under 10% for AFG-candidate, both unconditional",
+    "entry": "brd-ampfit",
+    "opponents": [
+     "brd-prod",
+     "brd-open"
+    ],
+    "reads": {
+     "fresh": "brdn-1",
+     "grid": "brdg-1"
+    },
+    "unchanged": [
+     "learn/product_path.py",
+     "learn/product_rebuild.py",
+     "scripts/model_preset.py",
+     "learn/product_stock.py"
+    ],
+    "songs": {
+     "clean": [
+      "14561c71fa72",
+      "27af973299e3",
+      "535de94945fc",
+      "635f78ef5f20",
+      "8e2aa53f8d9f",
+      "95311fb9adb6",
+      "be845a7cf64b",
+      "ef92319b966b"
+     ],
+     "crunch": [
+      "0445c76d197b",
+      "0640d7622402",
+      "210bf663dd50",
+      "32b99a60685e",
+      "4d65a816cc27",
+      "5979ba307dfb",
+      "63058735d1d4",
+      "7314921d68f2",
+      "8a64ed9e8177",
+      "8fbd62e887e3",
+      "997c6caddd4f",
+      "9d7395b47233",
+      "9ebc6f5a2142",
+      "b4e3699d0013",
+      "b8b74bdbd731",
+      "bdebd6ccb669",
+      "d505ff40a9f3",
+      "eeade83fcc02"
+     ],
+     "routed": "the 21 whose sealed route.json is 'rebuild'; the 5 crunch fallbacks are equal by construction"
+    },
+    "pickers": [
+     {
+      "name": "own-value",
+      "role": "primary",
+      "input": "value",
+      "band_ln": 0.05,
+      "rule": "the amp with the lowest final search value (`route.json`'s final_value: the carrier against the stem, the search half); it leaves the opponent's amp only when ln(value of the opponent's amp / value of the best) exceeds 0.05: inside that band the judge cannot read the difference",
+      "product_cost": "2 more searches a song (about 528 renders, about +9 min at 276 s a search)"
+     },
+     {
+      "name": "own-value-0",
+      "role": "beside",
+      "input": "value",
+      "band_ln": 0.0,
+      "rule": "the plain lowest final search value, no band (shows what the band cost)",
+      "product_cost": "the same as own-value"
+     },
+     {
+      "name": "own-start",
+      "role": "beside",
+      "input": "start",
+      "band_ln": 0.0,
+      "rule": "the lowest start value: each amp's start (the model's answer with its output gain) through the carrier, before any search (`start.json`'s value)",
+      "product_cost": "6 renders (2 a start), then one search on the amp it names"
+     },
+     {
+      "name": "own-feat",
+      "role": "beside",
+      "input": "feat",
+      "band_ln": 0.0,
+      "rule": "the product's own cosine (`product_path.pick_amp` on `product_path._feats`) with each amp's model answer rendered through the carrier instead of the stock DIs",
+      "product_cost": "3 renders, then one search on the amp it names"
+     },
+     {
+      "name": "own-value-at-50",
+      "role": "beside",
+      "input": "at50",
+      "band_ln": 0.05,
+      "rule": "own-value read at the search's 50-render checkpoint (`search.json`'s checkpoints, step 1's incumbent, the search half), the same 0.05 band (N2)",
+      "product_cost": "about 50 renders a further amp, then the rest of one search (about +2 min)"
+     },
+     {
+      "name": "own-value-at-100",
+      "role": "beside",
+      "input": "at100",
+      "band_ln": 0.05,
+      "rule": "own-value read at the 100-render checkpoint, the same 0.05 band (N2)",
+      "product_cost": "about 100 renders a further amp, then the rest of one search"
+     }
+    ],
+    "primary": "own-value",
+    "band_ln": 0.05,
+    "tie_rule": "on an exact tie the opponent's amp stays; between two other amps the earlier in AMPS order (pr12, sw50r, ac20)",
+    "unavailable_rule": "an amp whose search refused (route 'model': start_forms, start_score, start_miss, time_effects) or whose picker input is missing or not finite and positive is not a candidate; a song with no carrier (a carrier or rebuild fallback) and a song whose opponent amp has no searched value keep the opponent's preset (as today)",
+    "freeze_rule": "B6, for the fresh page only: the entry's picker is own-value, unless a beside picker with at least 3 changed songs has a mean over all 21 routed songs (unchanged songs at 0) lower than own-value's by more than own-value's 90% half-width over the same 21; then the lowest such picker is frozen instead, and the hand-back says it was chosen in sample. Pickers the user's D1 rules out are left out. Never on changed-song means alone. The grid page brdg-1 (B4) always plays own-value, frozen before the grid",
+    "class_gate": "declared now: if the cell is AFG-candidate or AFG-lean and one class's own mean (own-value, all songs of the class, unchanged at 0) is above 0, the page and any product change take the other class only; the page tests that choice on fresh songs",
+    "tier_rule": "the fresh page's songs by tier (U3's census prints the supply and the projection; nothing is picked by hand): 1. the fold-2 DI files outside the screen, each a new song by brdd-1's rule (a new true preset from another DI file's label, true amps balanced three ways a class, a new backing session); 2. brdd-1's crunch DI files, each with a new true preset and a new backing session, flagged 'DI seen by the screen' and read apart; the B7 deciding share is also reported without tier 2; 3. the real-amp crunch songs taken in for brda-1 and never on a page (less the scope page's drops): true DIs, read apart; 4. route 3's sealed DI files only on the user's release (D3). Out: the clean fold-0 files (the product's rebuild net saw those DIs). The tier-1 crunch DI files that selected the LUFS-only carrier are flagged seen by the carrier choice (N10)",
+    "home_ground": "B7: every built song's true preset is one of brd-model's training labels, so the model's answer on the true amp may start near the truth and the true-amp search gets a head start; that inflates own-value on built songs, crunch most of all, where the opponent's amp is usually wrong. Leak-free songs: the grid's 8 clean real-amp songs and the fresh page's tier-3 real-amp crunch songs, reported as their own row in the grid, both pages and the board row. A heard win resting on built songs alone carries 'home ground: truths are model training labels' in the board row and in D5's text",
+    "gain_note": "N4: 'and its gain' is read as the output gain, which stays on the loudness step for the kept amp: J0 is level-free and the cards are loudness-matched, so the board cannot judge a gain taken on the rebuilt DI; the amp's own gain and drive controls are searched. Beside: the kept amp's level gap to the factory start S on its amp through the true DI (SDL style), where an S card exists",
+    "stock_rule": "N1: the grid does not wait for the swap's adoption or D-a. Every start takes its output gain from the sealed stock renders (`renders.json`) and the table that reproduces the sealed picks (the live s-table, or its Cambridge copy once the swap has adopted); a forced start for the sealed amp must reproduce the sealed preset.json body and start_sha256 on every routed song, else the plan refuses. The stock and model data now (`product_stock.stock_now`) are recorded at plan time and checked before every search and card: a change is AFG-stopped. Both opponents are read from the one grid: the old stock's product amp (the sealed pick) and the swap's (its sealed _answers' new amp), the latter's preset differing from the grid's on that amp only through the start's output gain, which J0 does not see when the swap's B3 passed. The deciding opponent is the product at outcome time: the swap's entry once its adoption is sealed on origin/main (and only with its B3 (a) passed, else AFG-stopped), else the old product; the other is beside",
+    "start": "forced_preset: the model's answer on the amp (answers.json), its output gain by `loudness_step.matched_gain` on the sealed stock renders (renders.json) and the plan's table; the sealed folder's answers, window, rebuild and carrier copied and hash-checked; `product_rebuild.do_search` unchanged in <data>/board-ampfit/grid/<tag>/<amp>/",
+    "ampfit_n3": {
+     "reads": "only the swap's sealed, audited S3 outcome (its _outcome seal on origin/main), its cards and the two route records of each changed-amp searched song",
+     "table": [
+      {
+       "code": "AFN-none",
+       "when": "the swap's sealed S3 outcome gives fewer than 3 changed-amp songs searched on both amps with both cards (B5)",
+       "then": "no free read: each song's numbers are printed (1 or 2 songs), no interval; the grid runs on this plan's own case; say so"
+      },
+      {
+       "code": "AFN-against",
+       "when": "'take the lower value' is decided worse than the old amp (its 90% interval wholly above 0) on at least 6 songs or with both classes present (B1)",
+       "then": "the carrier's value misleads: stop before the grid and park; the hand-back gives every row"
+      },
+      {
+       "code": "AFN-flat",
+       "when": "the two-amp bound's 90% interval has its lower end above -0.05 (even a perfect choice between the two stock-picked amps is not readable by the score)",
+       "then": "a reported lean only, never a park (B1: ampfit-n3 sees only the two stock-picked amps, never pr12 on crunch nor sw50r on clean); the grid runs"
+      },
+      {
+       "code": "AFN-go",
+       "when": "anything else (an AFN-against on fewer than 6 songs and one class reads here, a lean)",
+       "then": "the grid runs; ampfit-n3's numbers are reported as a lean only"
+      }
+     ],
+     "min": 3,
+     "against_min": 6,
+     "sequence": "ampfit-n3 runs once the swap's _outcome is sealed; the grid does not wait for it (N1: S3 waits on the user's D-a). An AFN-against sealed before the grid's plan stops the grid (`plan` refuses); sealed after it, ampfit-n3 sits beside the AFG cell, which reads all three amps"
+    },
+    "grid": {
+     "read": "for picker p and song s, d = ln(J0 of p's preset / J0 of the opponent's preset), half B, through the true DI (the swap's card path); d is 0 where p keeps the opponent's amp. Deciding: own-value against the live opponent over the songs where it changes the amp, the mean and a 90% t interval by song (df n-1). Beside: the mean over all 21 (unchanged at 0), by class, the leak-free clean real-amp row against the built crunch row (B7), clustered by session, songs beyond +-0.10, every other picker, both opponents, the best amp by the truth (in sample), picked amp = true amp on crunch, the kept amp's level gap to S (N4)",
+     "table": [
+      {
+       "code": "AFG-stopped",
+       "when": "a control fails: a sealed preset's card beyond 1e-3 relative of its sealed J0, a sealed file missing or changed (the manifest), the stock or the model data changed (mixed stock), a search input but the start not the sealed one, a needed search or card missing, or a technical stop",
+       "then": "fix and rerun; nothing is read"
+      },
+      {
+       "code": "AFG-same",
+       "when": "own-value changes the amp on no song",
+       "then": "the entry equals the opponent: park, with the rows beside (the best amp by the truth, in sample)"
+      },
+      {
+       "code": "AFG-thin",
+       "when": "own-value changes the amp on 1 or 2 songs (B5: no interval is read)",
+       "then": "each song's d is reported, no interval; then the user (B4): the grid page brdg-1 on those songs (about 4 to 6 renders a song and one sitting), or park"
+      },
+      {
+       "code": "AFG-worse",
+       "when": "the 90% interval over the changed songs lies wholly above 0",
+       "then": "drop: through the rebuilt DI own-value picks amps the score reads worse than the product's; no page"
+      },
+      {
+       "code": "AFG-candidate",
+       "when": "the interval lies wholly below 0 and the mean is at -0.10 or beyond (passes)",
+       "then": "the freeze (B6, phase_board_ampfit_freeze), then the census and the fresh page brdn-1 (U3, U4)"
+      },
+      {
+       "code": "AFG-flat",
+       "when": "the interval lies inside +-0.05",
+       "then": "'not readable by the score, which is a coin flip for the ear under 0.05' (B3; the score has misread amps before). Park, no page; a heard changed amp on the swap's own page reopens it"
+      },
+      {
+       "code": "AFG-lean",
+       "when": "the mean is at -0.10 or beyond and the interval reaches 0",
+       "then": "undecided, not failed. The user (D2, B4): the grid page brdg-1 (about 100 renders, one sitting), the fresh page brdn-1 at the stated power (30k to 36k renders), or park"
+      },
+      {
+       "code": "AFG-open",
+       "when": "anything else",
+       "then": "undecided, not failed, never 'closed' (B3: the record's size, -0.05 to -0.08 against one other amp even with a perfect carrier, sits under the grid's resolution of about +-0.13). The user (B4): the grid page brdg-1 (about 100 renders, one sitting), or park with the effect size"
+      }
+     ],
+     "thin_max": 2,
+     "pass_ln": -0.1,
+     "within_ln": 0.05,
+     "song_ln": 0.1,
+     "controls": [
+      "the card path: the parity's own sealed preset on the two Any-Mac songs within 1e-3 relative of its sealed J0 on half B (4 renders)",
+      "the sealed parity folders' sha256 manifest taken at plan and equal at the outcome",
+      "the stock and model data recorded at plan and equal before every search, card and the outcome",
+      "every grid search's stem, DI, carrier, net and average hashes equal the sealed route's",
+      "a forced start for the sealed amp reproduces the sealed preset.json and start_sha256 (plan)"
+     ],
+     "power": "about 10 to 14 changed songs; at a per-song spread like brd-dyn's (about 0.25) the 90% half-width is about 0.12 to 0.14: a true -0.10 would read AFG-lean, the record's -0.05 to -0.08 AFG-open"
+    },
+    "grid_page": {
+     "read": "brdg-1",
+     "when": "AFG-thin, AFG-lean or AFG-open, and the user's yes (B4); own-value frozen before the grid, no in-sample switch",
+     "songs": "own-value's changed-amp songs against the live opponent at the draw, every one a two-letter card; no one-letter cards",
+     "letters": "brd-ampfit (the grid's searched preset on own-value's amp, as the product writes it: route.json with brd-model's gate) against the live product's own preset; on the swap's stock both letters take that stock's output gain (one stock a page)",
+     "cards": "the songs' files copied from brdd-1's and brda-1's roots (sha256 checked against their build records) under <data>/board-ampfit/gridpage/; crunch letters by `board.render_song` (its truth control first), clean by brda-1's `card_song`, both on the sealed render path",
+     "page": "the regular layout (`board_page.build_read_page`): one card a song, its own play and answer buttons, blind letters, ties allowed, two repeats; the key sealed before publishing",
+     "table": [
+      {
+       "code": "BRDG-void",
+       "match": [
+        {
+         "stopped": true
+        },
+        {
+         "stopped": false,
+         "read": false
+        }
+       ],
+       "when": "a technical stop, or under 85% of the first hearings answered (board.min_read)",
+       "then": "fix or re-sit; the page is not read",
+       "best": "the row's second entry"
+      },
+      {
+       "code": "BRDG-above",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "heard above"
+       },
+       "when": "brd-ampfit heard above the product on the grid's changed-amp songs (the all row, 90%, songs the clusters)",
+       "then": "a heard lean on in-sample songs heard before (brdd-1, brda-1), most crunch songs one player's, B7's home ground on the built ones: not the board's current best yet. The user picks: the fresh page brdn-1 as the confirmation (D2), or the product change on this read (D5)",
+       "best": "the row's second entry"
+      },
+      {
+       "code": "BRDG-below",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "heard below"
+       },
+       "when": "brd-ampfit heard below the product on those songs",
+       "then": "drop; the amp stays on the stock pick; the score beside and the clips are audited first",
+       "best": "the row's second entry"
+      },
+      {
+       "code": "BRDG-unknown",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "not known by ear"
+       },
+       "when": "not known by ear",
+       "then": "undecided, not failed: the share, its interval and the power go to the user: the fresh page brdn-1, or park",
+       "best": "the row's second entry"
+      }
+     ],
+     "caveats": "the songs were heard before (brdd-1, brda-1); most crunch songs are one player's; B7's home ground on the built songs; in sample for the grid"
+    },
+    "fresh_page": {
+     "read": "brdn-1",
+     "table": [
+      {
+       "code": "BRDN-void",
+       "match": [
+        {
+         "stopped": true
+        },
+        {
+         "stopped": false,
+         "read": false
+        }
+       ],
+       "when": "a technical stop, or under 85% of the first hearings answered (board.min_read)",
+       "then": "fix or re-sit; the page is not read",
+       "best": "the row's second entry"
+      },
+      {
+       "code": "BRDN-above",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "heard above"
+       },
+       "when": "the share's 90% interval lies wholly above 0.5 (brd-ampfit heard above the product, the all row)",
+       "then": "brd-ampfit is the current best where it was read; the product change is the user's call (D5). B7: a win resting on built songs alone carries 'home ground: truths are model training labels'; the share without tier 2 is printed",
+       "best": "the row's first entry"
+      },
+      {
+       "code": "BRDN-below",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "heard below"
+       },
+       "when": "the share's 90% interval lies wholly below 0.5",
+       "then": "drop; the amp stays on the stock pick",
+       "best": "the row's second entry"
+      },
+      {
+       "code": "BRDN-unknown",
+       "match": {
+        "stopped": false,
+        "read": true,
+        "reading": "not known by ear"
+       },
+       "when": "anything else (not known by ear)",
+       "then": "stays a candidate; the user chooses a second page (sized from the observed share, its supply named) or parks it. Never 'failed'",
+       "best": "the row's second entry"
+      }
+     ],
+     "steps": "U3 (freeze, census, draw) and U4 (the page run): later code, on AFG-candidate or D2"
+    },
+    "user_decisions": [
+     {
+      "id": "D1",
+      "question": "if it wins, may `generate` take about 9 more minutes a song (three searches)?",
+      "when": "before the freeze",
+      "recommendation": "yes if the page is to test own-value; else only a cheap picker"
+     },
+     {
+      "id": "D2",
+      "question": "on AFG-lean: the grid page brdg-1 (B4, about 100 renders), the fresh page brdn-1 (30k to 36k renders) at the stated power, or park",
+      "when": "after the grid",
+      "recommendation": "decide on the numbers then"
+     },
+     {
+      "id": "D2-b",
+      "question": "on AFG-thin or AFG-open (B4): the grid page brdg-1, or park with the effect size",
+      "when": "after the grid",
+      "recommendation": "the grid page: the cheapest heard read"
+     },
+     {
+      "id": "D3",
+      "question": "if the census is thin: release route 3's sealed DI files to brdn-1?",
+      "when": "after the census",
+      "recommendation": "only if the projected two-letter cards fall under 13"
+     },
+     {
+      "id": "D4",
+      "question": "sit brdn-1 (or brdg-1) and any new sessions' scope cards",
+      "when": "at the page"
+     },
+     {
+      "id": "D5",
+      "question": "on BRDN-above (or brdg-1's above with the user's pick): switch the product, for the classes read",
+      "when": "after the read"
+     }
+    ],
+    "renders": {
+     "ampfit_n3": 0,
+     "grid": "42 searches (21 routed songs x 2 amps, about 264 each: about 11.1k) + cards 3 a song x 2 renders (126) + own-feat 3 a song (63) + the card-path control 4: about 11.3k, about 1.8 h at 6,407 an hour on 3 processes; no S3 search is reused (one stock, one gain rule for every search)",
+     "grid_page": "the songs copied (zero renders), 2 a letter, 2 letters a song, the truth control 4 a built song",
+     "fresh_page": "about 815 a routed song (three searches): 30k to 36k on about 50 songs (U3, U4)"
+    },
+    "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside) and stops below the 15 GB disk guard; nothing is written outside <data>/board-ampfit/ (the board root's reads/brdg-1 for the grid page's key and page); the sealed folders are only read",
+    "seals": {
+     "n3": "phase_board_ampfit_n3",
+     "plan": "phase_board_ampfit_plan",
+     "outcome": "phase_board_ampfit_outcome",
+     "freeze": "phase_board_ampfit_freeze",
+     "page_draw": "phase_board_ampfit_page_draw",
+     "gridpage_draw": "phase_board_ampfit_gridpage_draw",
+     "gridpage_entries": "phase_board_ampfit_gridpage_entries",
+     "gridpage_key": "phase_board_read_brdg-1"
+    },
+    "code": "learn/board_ampfit.py, learn/board_ampfit_run.py, learn/board_ampfit_gridpage.py; their tests"
    }
   }
  ],
