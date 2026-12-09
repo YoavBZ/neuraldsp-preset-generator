@@ -486,9 +486,39 @@ def session_source(rel_ref, inventory=None):
         return "tone3000"
     if top == "datasets-set5":
         s = next((x for x in (inventory or {}).get("sessions") or [] if x.get("folder") == sub), None)
-        url = (s or {}).get("url") or ""
-        if "cambridgemusictechnology" in url or ("web.archive.org" in url and "cambridge" in url.lower()):
-            return "cambridge-mt"
+        return url_source((s or {}).get("url") or "")
+    return None
+
+
+CAMBRIDGE_HOSTS = frozenset({"mtkdata.cambridgemusictechnology.co.uk", "multitracks.cambridge-mt.com",
+                             "cambridge-mt.com", "www.cambridge-mt.com"})
+WAYBACK_HOST = "web.archive.org"
+
+
+def url_source(url) -> str | None:
+    """(Pure.) A download URL's source by its parsed host, never by substring: https with the host exactly one of
+    CAMBRIDGE_HOSTS, or https on exactly web.archive.org whose archived URL (the path after /web/<stamp>/) has such a
+    host. -> "cambridge-mt" or None."""
+    import urllib.parse
+
+    try:
+        u = urllib.parse.urlsplit(str(url))
+        host = u.hostname
+    except ValueError:
+        return None
+    if u.scheme != "https" or host is None:
+        return None
+    if host in CAMBRIDGE_HOSTS:
+        return "cambridge-mt"
+    if host == WAYBACK_HOST:
+        parts = u.path.split("/", 3)                    # ["", "web", "<stamp>", "<archived URL>"]
+        if len(parts) == 4 and parts[1] == "web":
+            try:
+                inner = urllib.parse.urlsplit(parts[3])
+                if inner.scheme in ("http", "https") and inner.hostname in CAMBRIDGE_HOSTS:
+                    return "cambridge-mt"
+            except ValueError:
+                return None
     return None
 
 

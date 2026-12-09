@@ -225,7 +225,8 @@ def test_session_and_unit_sources():
     assert S("datasets/cambridge") == "cambridge-mt" and S("datasets/telefunken") == "telefunken-lftl"
     assert S("datasets-set3/tonetwist") == "tonetwist" and S("datasets-set4/x") == "cambridge-mt"
     assert S("datasets-goat") == "goat" and S("somewhere/else") is None
-    inv = {"sessions": [{"folder": "A", "url": "https://www.cambridgemusictechnology.com/x"}, {"folder": "B", "url": ""}]}
+    inv = {"sessions": [{"folder": "A", "url": "https://mtkdata.cambridgemusictechnology.co.uk/x.zip"},
+                        {"folder": "B", "url": ""}]}
     assert S("datasets-set5/A", inv) == "cambridge-mt" and S("datasets-set5/B", inv) is None
     U = PB.unit_source
     assert U({"unit": "goat/1"}) == {"di": "goat", "amp": "goat"}
@@ -234,6 +235,24 @@ def test_session_and_unit_sources():
     assert U({"unit": "set5/1", "sd": "/r/references/datasets-set5/A/x"}, inv) == {"di": "cambridge-mt",
                                                                                      "amp": "cambridge-mt"}
     assert U({"unit": "other/1"}) == {"di": None, "amp": None}
+
+
+def test_a_url_source_is_read_by_its_parsed_host():
+    """CodeQL py/incomplete-url-substring-sanitization: hosts compared exactly, https only, never by substring."""
+    U = PB.url_source
+    assert U("https://mtkdata.cambridgemusictechnology.co.uk/a/b.zip") == "cambridge-mt"
+    assert U("https://web.archive.org/web/20241217203914id_/https://multitracks.cambridge-mt.com/b.zip") == \
+        "cambridge-mt"
+    assert U("https://web.archive.org.evil.com/web/1/https://multitracks.cambridge-mt.com/b.zip") is None
+    assert U("https://evil.com/web/1/https://web.archive.org/web/1/https://multitracks.cambridge-mt.com/x") is None
+    assert U("https://evil.com/mtkdata.cambridgemusictechnology.co.uk/x.zip") is None
+    assert U("https://evil.com/?u=https://multitracks.cambridge-mt.com/x") is None
+    assert U("http://mtkdata.cambridgemusictechnology.co.uk/x.zip") is None
+    assert U("http://web.archive.org/web/1/https://multitracks.cambridge-mt.com/x") is None
+    assert U("https://mtkdata.cambridgemusictechnology.co.uk.evil.com/x.zip") is None
+    assert U("https://web.archive.org/web/1/https://cambridge-mt.com.evil.com/x") is None
+    assert U("https://web.archive.org/other/1/https://multitracks.cambridge-mt.com/x") is None
+    assert U("") is None and U("not a url") is None and U("https://[::1/x") is None
 
 
 def test_the_public_summary_names_no_band():
