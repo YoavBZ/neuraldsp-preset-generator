@@ -264,7 +264,9 @@ def test_on_this_mac_the_portable_recipe_is_sealed():
 UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     "learn/product_path.py": "235b67fec4382dae9a3b5cbb2a9992fefff2a9465e404578825f5f8e8a8d8f18",
     "learn/product_rebuild.py": "f60957e575e60ddee48d17d3f9686bf82a4b5ac010a9d85303a2af3159cb3f12",
-    "scripts/model_preset.py": "5e73a9672109e47b82499b0079b2e5f431eabba29b6d6aa51579f7ee57857cb1",
+    # moved by any-Mac U4 (the plan's interpreter choice; was 5e73a967... at 0.7.133, 861f819c): with no product-venv
+    # the choice is 0.7.133's, pinned in tests/test_model_preset_route.py
+    "scripts/model_preset.py": "c1cf6b63b1eb44c615908723ec5c760bbb2fb8f8fd20aa8f53eca548ee21215d",
 }
 
 

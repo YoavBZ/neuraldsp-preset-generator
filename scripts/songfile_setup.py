@@ -124,6 +124,8 @@ def problems(m: dict) -> list:
             if name in assets:
                 out.append(f"asset {name}: listed twice")
             assets[name] = a
+        if filled(name) and not str(name).endswith((".tar", ".tar.gz", ".tgz")):
+            out.append(f"asset {name}: not a .tar or .tar.gz")
         if filled(a.get("url")) and not str(a.get("url", "")).startswith(("https://", "file://")):
             out.append(f"asset {name}: url {a.get('url')!r} is not https")
         if filled(a.get("bytes")) and not (isinstance(a.get("bytes"), int) and a["bytes"] > 0):
@@ -473,6 +475,15 @@ def member_refusal(ti: tarfile.TarInfo, listed: dict):
     return None
 
 
+def tar_mode(name) -> str:
+    """(Pure.) The asset's read mode by its name: gzip or plain tar only (no compression guessed)."""
+    if name.endswith((".tar.gz", ".tgz")):
+        return "r:gz"
+    if name.endswith(".tar"):
+        return "r:"
+    raise SetupError(f"{name}: not a .tar or .tar.gz asset")
+
+
 def stage_asset(archive, m, name, stage, data, log=print) -> dict:
     """Unpack one asset into `stage`, member by member, checking each against the manifest (a member whose path under
     the data root already holds its sha256 is hashed and not written). Any refusal or a wrong member hash moves the
@@ -484,7 +495,7 @@ def stage_asset(archive, m, name, stage, data, log=print) -> dict:
     stage.mkdir(parents=True)
     staged, seen, bad = {}, set(), []
     try:
-        with tarfile.open(archive, "r:*") as tf:
+        with tarfile.open(archive, tar_mode(name)) as tf:
             for ti in tf:
                 why = member_refusal(ti, listed)
                 if why:

@@ -343,6 +343,7 @@ def test_the_tracked_manifest_installs_nothing(tmp_path, mac, capsys):
     (lambda m: m["stock"].update(clean=[{"unit": "u", "di": "d", "path": "learn/menu-S.json", "start_s": 0}]),
      "class copy"),
     (lambda m: m["assets"][0].update(url="ftp://x"), "not https"),
+    (lambda m: m["assets"][0].update(name="data-1.zip"), "not a .tar"),
 ])
 def test_a_malformed_manifest_is_refused(b, mac, bad, said):
     bad(b.m)
@@ -499,6 +500,26 @@ def test_a_listed_member_missing_from_the_archive_is_refused(tmp_path, mac):
     with pytest.raises(S.SetupError, match="learn/menu-table.json: listed in the manifest, not in the archive"):
         b.install()
     assert b.placed() == []
+
+
+def test_archives_open_without_guessing_a_compression(tmp_path, mac, monkeypatch):
+    """Only gzip or plain tar: `r:*` would probe lzma, bz2 and zstd, and fail where one is broken (as with
+    learn/separator_screen.lzma_stub's stand-in, left in sys.modules by an earlier test in the full suite)."""
+    import types
+
+    stub = types.ModuleType("lzma")
+
+    class Broken:
+        def __init__(self, *a, **k):
+            raise RuntimeError("lzma is not available in this Python build")
+    stub.LZMAFile, stub.LZMAError = Broken, RuntimeError
+    monkeypatch.setitem(sys.modules, "lzma", stub)
+    assert S.tar_mode("a.tar.gz") == "r:gz" and S.tar_mode("a.tgz") == "r:gz" and S.tar_mode("a.tar") == "r:"
+    with pytest.raises(S.SetupError):
+        S.tar_mode("a.tar.xz")
+    b = Bundle(tmp_path)
+    b.install()
+    assert (b.data / "stock/a.di.wav").read_bytes() == DI_A
 
 
 def test_member_refusal_is_pure():
