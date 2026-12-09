@@ -276,6 +276,11 @@ def test_a_card_renders_at_0_s_and_its_record_carries_the_preroll(tmp_path, monk
     monkeypatch.setattr(B, "level_check", lambda ref, mix: ({"ref": -23.0}, []))
     monkeypatch.setattr(B, "knob_record", lambda doc, tp: {"same_amp": True})
     doc = B.preset_doc(5, {"amp/gain": "4", "reverb/reverbActive": "true"})
+    with pytest.raises(SystemExit, match="run `controls` first"):
+        FP.render_card(F.FX, "t00000000001", doc, tmp_path, object(), render)
+    assert "no truth control" in FP.controls_refusal(["t00000000001"], tmp_path)
+    FP.page_control("t00000000001", parts, tmp_path, object(), render)
+    assert FP.controls_refusal(["t00000000001"], tmp_path) is None
     rec = FP.render_card(F.FX, "t00000000001", doc, tmp_path, object(), render)
     assert [p for _, p in calls] == [0.0, 0.0, 0.0] and [s for s, _ in calls] == [3, 7, 5]   # truth, Cen, the letter
     assert rec["preroll_s"] == 0.0 and rec["render"] == FP.RENDER and rec["time_effects"] == B.time_effects_on(doc["settings"])
@@ -366,7 +371,7 @@ def test_the_users_ask_lets_the_page_be_built(tmp_path, monkeypatch):
     monkeypatch.setattr(FP, "entries_sealed", lambda data=None, entry=None: (ent, {}))
     monkeypatch.setattr(FP, "sealed_page_draw", lambda data=None, entry=None: {"songs": [
         {"tag": "src1", "page_tag": "t1", "wet": "t1", "di": "di-one", "session": "ses-x", "file": "Artists/x.xml"}]})
-    monkeypatch.setattr(FP, "load_plan", lambda data=None: {"forms": [{"form": "t1", "cls": "crunch"},
+    monkeypatch.setattr(FP, "load_plan", lambda data=None, entry=None: {"forms": [{"form": "t1", "cls": "crunch"},
                                                                       {"form": "t2", "cls": "clean"}]})
     monkeypatch.setattr(B, "load_board", lambda root=None: {"songs": []})
     kp = B.key_path(F.READ, B.board_root(tmp_path))
@@ -429,3 +434,187 @@ def test_the_leak_words_cover_every_private_field():
                        "who": "player", "session": "session-a", "file": "Artists/Someone/x.xml"}]}
     assert FP.leak_words(draw) == {"src000000001", "w00000000001", "di-file-1", "player", "session-a",
                                    "Artists/Someone/x.xml"}
+
+
+# --- the review's fixes (PR #690, 2026-12-09) ---------------------------------------------------------------------------------
+
+def test_page_tags_are_disjoint_from_devs_source_wet_and_out_of_family_tags():
+    pool = _pool()
+    dev = {"songs": [{"di": "di-0", "file": "dev.xml", "tag": "devsrc000001", "wet": "devwet000001"}],
+           "oof": [{"tag": "devsrc000001", "oof": "devoof000001"}]}
+    ok = [{**pool[3], "form": "dry", "page_tag": pool[3]["tag"]}]
+    assert FP.page_refusal_rows({"songs": ok, "short": None}, dev) is None
+    for clash in ("devsrc000001", "devwet000001", "devoof000001"):
+        row = [{**pool[3], "form": "dry", "tag": clash, "page_tag": clash}]
+        assert "shared with dev" in FP.page_refusal_rows({"songs": row, "short": None}, dev), clash
+    wet = [{**pool[3], "form": "wet", "page_tag": "devwet000001", "file": "f1.xml"}]
+    assert "shared with dev" in FP.page_refusal_rows({"songs": wet, "short": None}, dev)
+
+
+def test_a_missed_control_on_an_old_path_song_is_a_path_mismatch_never_brde_stopped():
+    old = FP.control_failure("t1", {"mode": "built"}, "half A: ...")
+    assert "PATH MISMATCH" in old and "not BRDE-stopped" in old and "RENDER_PATH_RULE" in old
+    new = FP.control_failure("t1", {"render_path": B.RENDER_PATH}, "half A: ...")
+    assert "technical fault" in new and "MISMATCH" not in new
+
+
+def test_every_truth_control_runs_before_any_letter_and_misses_are_reported_together(tmp_path, monkeypatch):
+    from learn import product_parity as PP
+
+    tags = ["song00000001", "song00000002", "song00000003"]
+    monkeypatch.setattr(RUN, "require_pin", lambda git=None: None)
+    monkeypatch.setattr(PP, "disk_guard", lambda: None)
+    monkeypatch.setattr(PP, "machine_check", lambda: None)
+    monkeypatch.setattr(FP, "entries_sealed", lambda data=None, entry=None: ({"on_page": tags}, {}))
+    monkeypatch.setattr(B, "song_parts", lambda t, root: {"place": {}})
+    seen = []
+
+    def control(t, parts, root, make, render=None):
+        seen.append(t)
+        rec = {"passed": t != tags[1], "why": None if t != tags[1] else "half B: 0.05 over 0.02", "renders": 4}
+        p = B.control_path(t, root)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(rec))
+        return rec
+
+    monkeypatch.setattr(FP, "page_control", control)
+    with pytest.raises(SystemExit, match=f"{tags[1]}: a PATH MISMATCH"):
+        FP.do_controls(tmp_path, entry={}, make=object(), log=lambda s: None)
+    assert seen == tags                                        # the whole pass ran before the report
+    assert "missed on" in FP.controls_refusal(tags, FP.page_root(tmp_path))
+    monkeypatch.setattr(FP, "entries_sealed", lambda data=None, entry=None: ({"on_page": tags}, {F.FX: {}, F.PROD: {}}))
+    with pytest.raises(SystemExit, match="missed on"):
+        FP.do_render(tmp_path, entry={}, make=object())        # no letter renders after a missed control
+
+
+def test_every_step_after_the_plan_rereads_the_draws_seal(tmp_path):
+    with pytest.raises(SystemExit, match="no phase_board_fx_page"):
+        FP.load_plan(tmp_path, entry={})
+
+
+def _set_rec(form, prod_st, fx_st):
+    return {"form": form, "prod": {"select": 1, "settings": prod_st}, "fx": {"select": 1, "settings": fx_st},
+            "prod_sha256": FP.doc_sha(1, prod_st), "fx_sha256": FP.doc_sha(1, fx_st), "freeze_sha256": "fz",
+            "set": [] if fx_st == prod_st else ["reverb"], "dropped": None, "renders": 52}
+
+
+def _entries_data(tmp_path, monkeypatch, recs):
+    plan = {"forms": [{"form": f, "cls": "clean" if i % 2 else "crunch", "of": "wet" if i else "dry"}
+                      for i, f in enumerate(recs)]}
+    p = FP.run_root(tmp_path) / "plan.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(plan))
+    for f, r in recs.items():
+        FP.set_path(f, tmp_path).parent.mkdir(parents=True, exist_ok=True)
+        FP.set_path(f, tmp_path).write_text(json.dumps(r))     # the JSON round trip the setter's records take
+    monkeypatch.setattr(FP, "sealed_page_draw", lambda data=None, entry=None: {})
+    monkeypatch.setattr(FP, "frozen_setter", lambda data=None, entry=None: ({}, "fz", {}, "sd"))
+    monkeypatch.setattr(B, "head_commit", lambda: "a" * 40)
+    return plan
+
+
+def test_the_entries_are_written_from_the_setters_records_with_sure_thin(tmp_path, monkeypatch):
+    off = {"reverb/reverbActive": "false", "reverb/reverbMix": "0", "amp/gain": "5"}
+    on = {**off, "reverb/reverbActive": "true", "reverb/reverbMix": "0.17"}
+    recs = {"song00000001": _set_rec("song00000001", off, dict(off)), "song00000002": _set_rec("song00000002", off, on),
+            "song00000003": _set_rec("song00000003", off, on)}
+    plan = _entries_data(tmp_path, monkeypatch, recs)
+    doc = FP.do_entries(plan, tmp_path, log=lambda s: None, entry={})
+    assert doc["no_change"] == ["song00000001"] and doc["one_letter"] == ["song00000001"]
+    assert doc["two_letter"] == ["song00000002", "song00000003"] and doc["sure_thin"] and doc["thin"] == B.BRDE_THIN
+    stored = json.loads(FP.entries_path(tmp_path).read_text())
+    assert stored["sure_thin"] is True and stored["entries"][F.FX]["sha256"] == B.file_sha(
+        B.entry_json(F.FX, FP.page_root(tmp_path)))
+    e, _, docs = B.load_entry(F.FX, FP.page_root(tmp_path))
+    assert docs["song00000002"]["settings"] == on and e["scope"] == "built"
+    with pytest.raises(SystemExit, match="written once"):
+        FP.do_entries(plan, tmp_path, log=lambda s: None, entry={})
+
+
+def test_the_entries_refuse_a_preset_the_setter_did_not_record_and_a_time_effect_on_brd_prod(tmp_path, monkeypatch):
+    off = {"reverb/reverbActive": "false", "amp/gain": "5"}
+    bad = _set_rec("song00000001", off, off)
+    bad["fx_sha256"] = "0" * 64
+    plan = _entries_data(tmp_path / "a", monkeypatch, {"song00000001": bad})
+    with pytest.raises(SystemExit, match="not the preset the setter recorded"):
+        FP.do_entries(plan, tmp_path / "a", log=lambda s: None, entry={})
+    wet = {"reverb/reverbActive": "true", "amp/gain": "5"}
+    plan = _entries_data(tmp_path / "b", monkeypatch, {"song00000001": _set_rec("song00000001", wet, wet)})
+    with pytest.raises(SystemExit, match="time effects on"):
+        FP.do_entries(plan, tmp_path / "b", log=lambda s: None, entry={})
+    assert not B.entry_json(F.PROD, FP.page_root(tmp_path / "b")).exists()
+
+
+def test_the_setter_step_measures_readable_forms_only_and_records_both_presets(tmp_path, monkeypatch):
+    from learn import board_fx_set as FS
+    from learn import product_rebuild as PR
+
+    modes = {"reverb": "loop", "delay": "loop", "tremolo": "direct"}
+    monkeypatch.setattr(RUN, "require_pin", lambda git=None: None)
+    monkeypatch.setattr(FP, "sealed_page_draw", lambda data=None, entry=None: {})
+    monkeypatch.setattr(FP, "frozen_setter", lambda data=None, entry=None: (
+        {"thresholds": {"reverb": 0.0031, "tremolo": 22.1, "delay": "never"}}, "fz", {}, "sd"))
+    monkeypatch.setattr(RUN, "sealed", lambda path, key, entry=None: {"modes": modes})
+    monkeypatch.setattr(RUN, "drop_reason", lambda d: "the carrier fell back" if d.name == "dryform00001" else None)
+    order = []
+    monkeypatch.setattr(PR, "model_preset", lambda d: order.append(("pre", d.name)) or {"cls": "crunch"})
+    monkeypatch.setattr(FS, "prod_doc", lambda route, pre: order.append(("prod", route["route"])) or _p_doc())
+    plan = {"freeze_sha256": "fz", "forms": [
+        {"form": "wetform00001", "of": "wet", "cls": "crunch", "reuse": False, "tag": "src000000001"},
+        {"form": "dryform00001", "of": "dry", "cls": "clean", "reuse": False, "tag": "dryform00001"}]}
+    for f in plan["forms"]:
+        FP.work(f["form"], tmp_path).mkdir(parents=True)
+        (FP.work(f["form"], tmp_path) / "route.json").write_text(json.dumps({"route": "rebuild", "reason": None}))
+    measured = []
+
+    def measure_of(d, p_doc, got_modes, make, pre):
+        measured.append((d.name, got_modes, pre))
+        return _measure()
+
+    renders = FP.do_set(plan, data=tmp_path, log=lambda s: None, make=object(), entry={}, measure_of=measure_of)
+    assert renders == 52 and measured == [("wetform00001", modes, 0.0)]
+    assert order == [("pre", "wetform00001"), ("prod", "rebuild"), ("pre", "dryform00001"), ("prod", "rebuild")]
+    w = json.loads(FP.set_path("wetform00001", tmp_path).read_text())
+    d = json.loads(FP.set_path("dryform00001", tmp_path).read_text())
+    assert w["set"] == ["reverb"] and not w["no_change"] and w["fx_sha256"] == FP.doc_sha(1, w["fx"]["settings"])
+    assert d["dropped"] == "the carrier fell back" and d["no_change"] and d["measure"] is None
+    assert FP.do_set(plan, data=tmp_path, log=lambda s: None, make=object(), entry={}, measure_of=measure_of) == 0
+    with pytest.raises(SystemExit, match="another freeze"):
+        FP.do_set({**plan, "freeze_sha256": "other"}, data=tmp_path, make=object(), entry={}, measure_of=measure_of)
+
+
+def test_the_draw_step_on_a_made_up_pool(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")                              # board.power, beside
+    from learn import board_fx_build as FB
+
+    pool, factory = _pool(), _factory_set()
+    dev = {"songs": [{"di": "di-0", "file": "dev.xml", "tag": "devsrc000001", "wet": "devwet000001"},
+                     {"di": "di-1", "file": "dev2.xml", "tag": "devsrc000002", "wet": "devwet000002"}], "oof": []}
+    plan = {"forms": [{"form": f"w{i}", "of": "wet"} for i in range(4)] + [{"form": f"d{i}", "of": "dry"}
+                                                                           for i in range(2)]}
+    rows = [{"form": "w0", "set": ["reverb"]}, {"form": "w1", "set": []}, {"form": "w2", "set": []},
+            {"form": "w3", "set": []}, {"form": "d0", "set": []}, {"form": "d1", "set": []}]
+    for p in (F.part_root("dev", tmp_path) / "draw.json", RUN.run_root(tmp_path) / "plan.json"):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("{}")
+    monkeypatch.setattr(FP, "frozen_setter", lambda data=None, entry=None: ({}, "fz", {"rows": rows}, "sd"))
+    monkeypatch.setattr(FB, "sealed_draw", lambda data=None, entry=None: dev)
+    monkeypatch.setattr(RUN, "load_plan", lambda data=None: plan)
+    entry = {FP.KEY_PAGE: FP.page_doc()}
+    keys = _factory(**{"reverb/reverbActive": "false"})
+    kw = {"factory": factory, "pool": pool, "tempo_of": lambda s, data=None: 120.0,
+          "preset_of": lambda s, data=None: keys}
+    doc, sha = FP.make_draw(tmp_path, entry, dry_run=True, **kw)
+    assert sha is None and not (FP.page_root(tmp_path) / "draw.json").exists()
+    assert doc["catch"] == 0.25 and doc["false_on"] == 0.0 and doc["cap"] == 10 and doc["n"] == 10
+    assert doc["n_dry"] == 2 and doc["freeze_sha256"] == "fz" and doc["user"] == FP.USER
+    assert {s["di"] for s in doc["songs"]}.isdisjoint({"di-0", "di-1"}) and doc["expected_two_letter"] == 2.0
+    assert set(doc["power_beside"]) == {"0.7", "0.8"} and doc["tremolo_out_of_range"]["count"] >= 0
+    doc2, sha = FP.make_draw(tmp_path, entry, **kw)
+    assert sha == B.file_sha(FP.page_root(tmp_path) / "draw.json") and doc2["songs"] == doc["songs"]
+    with pytest.raises(SystemExit, match="written once"):
+        FP.make_draw(tmp_path, entry, **kw)
+    with pytest.raises(SystemExit, match="lacks"):
+        FP.make_draw(tmp_path / "x", entry, dry_run=True, **{**kw, "preset_of": lambda s, data=None: {"amp/gain": "5"}})
+    with pytest.raises(SystemExit, match="no phase_board_fx_page"):
+        FP.make_draw(tmp_path, {}, dry_run=True, **kw)

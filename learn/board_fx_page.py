@@ -16,7 +16,8 @@ rule: it calls the frozen ones.
     $MAIN -u -m learn.board_fx_page search [--shard k/3] --data-dir D     # the product's stage: about 265 renders a form
     $MAIN -u -m learn.board_fx_page set [--shard k/3] --data-dir D        # the frozen setter: at most 52 renders a form
     $MAIN -m learn.board_fx_page entries --data-dir D                     # zero renders; seal both entries
-    $MAIN -u -m learn.board_fx_page render [--shard k/3] --data-dir D     # 2 a card letter, 4 a song's truth control
+    $MAIN -u -m learn.board_fx_page controls [--shard k/3] --data-dir D   # every song's truth control first: 4 a song
+    $MAIN -u -m learn.board_fx_page render [--shard k/3] --data-dir D     # 2 a card letter
     $MAIN -m learn.board_fx_page score --data-dir D                       # zero renders
     $MAIN -m learn.board_fx_page hold [--user-yes WORDS] --data-dir D     # zero renders (B5)
     $MAIN -m learn.board_fx_page page --data-dir D                        # zero renders; seal phase_board_read_brde-1
@@ -96,8 +97,11 @@ CHOICES = {
                   "page root, sealed (presets_sha256 and entry.json's sha256) before any card render"),
     "8 one letter": ("no-change songs (brd-fx's preset equal to brd-prod's) by one_letter_keep (at most 3, SEED_PAGE) "
                      "stay as one-letter cards; the rest leave the page and count as ties in the all-songs row only"),
-    "9 cards": ("every letter of every song on the page and its truth control (the true preset and Cen) rendered by "
-                "render_doc at 0 s through the song's true DI; the clip records carry preroll_s and the render's name"),
+    "9 cards": ("every page song's truth control (the true preset and Cen) first, in one pass before any letter; a "
+                "miss on a song whose truth was rendered on the original plugin is a path mismatch (RENDER_PATH_RULE: "
+                "the X check, then a declared re-render of its truth on X), never BRDE-stopped; then every letter, "
+                "both by render_doc at 0 s through the song's true DI; the clip records carry preroll_s and the "
+                "render's name"),
     "10 hold": ("score.json's rows with each letter's preroll_s from its clip record, over the two-letter songs; the "
                 "tremolo-flagged songs (tremolo on in brd-fx's preset; brd-prod never has it) left out (B5)"),
     "11 page": ("build_brde_page under the board root (reads/brde-1), the songs' roots the page root; the alone aid; "
@@ -110,7 +114,8 @@ CHOICES = {
 RUN_ORDER = ("declare (this row: phase_board_fx_page)", "draw (sealed: phase_board_fx_page_draw)",
              "build (wet twins; dry copies)", "plan", "separate", "rebuild", "model", "carriers", "search",
              "set (the frozen setter)", "entries (sealed: phase_board_entry_brd-fx, phase_board_entry_brd-prod)",
-             "render", "score", "hold", "page (sealed: phase_board_read_brde-1)", "read", "outcome (sealed: "
+             "controls (every page song's truth control, one pass before any letter)", "render", "score", "hold",
+             "page (sealed: phase_board_read_brde-1)", "read", "outcome (sealed: "
              "phase_board_read_brde-1_outcome)")
 RENDERS = {"builds": "2 a wet twin, 4 on the first two", "product": "about 12 (model) + about 265 (search) an own form",
            "setter": "at most 52 a form", "cards": "2 a letter, 2 letters a song on the page; 4 a song's truth control",
@@ -238,7 +243,8 @@ def draw_counts(songs):
 
 
 def page_refusal_rows(page, dev):
-    """(Pure.) The frozen draw's refusal (`board_fx.page_draw_refusal`) and its short count, and the page tags unique."""
+    """(Pure.) The frozen draw's refusal (`board_fx.page_draw_refusal`) and its short count, the page tags unique, and
+    every page tag (source and page) disjoint from dev's (source, wet and out-of-family)."""
     why = F.page_draw_refusal(page, dev)
     if why:
         return why
@@ -247,6 +253,11 @@ def page_refusal_rows(page, dev):
     tags = [s["page_tag"] for s in page["songs"]]
     if len(set(tags)) != len(tags):
         return "two page songs share a tag"
+    dev_tags = {s.get(k) for s in dev["songs"] for k in ("tag", "wet")} | {
+        o.get(k) for o in dev.get("oof") or () for k in ("tag", "oof")}
+    shared = sorted(({s["tag"] for s in page["songs"]} | set(tags)) & (dev_tags - {None}))
+    if shared:
+        return f"page tags shared with dev: {shared[:3]} (B7)"
     if any(s["form"] == "wet" and not s.get("file") for s in page["songs"]):
         return "a wet song without a factory file"
     return None
@@ -280,12 +291,25 @@ def power_beside(k, shares=(0.7, 0.8), draws=None):
     return {str(s): B.power(k, s, draws=draws or B.POWER_DRAWS) for s in shares}
 
 
-def make_draw(data=None, entry=None, factory=None, pool=None, dry_run=False):
-    """page/draw.json, once (zero renders): the declared rules on the pool less dev, sized by CATCH_RULE, capped by the
-    pool, each wet row's block resolved, the frozen setter's hash. -> (doc, sha256 or None on a dry run)."""
+def backing_tempo(s, data=None):
+    """A drawn row's backing tempo (`board_fx.tempo_of` on its stored backing; numpy)."""
     import numpy as np
 
+    return F.tempo_of(np.load(B.song_dir(s["tag"], F.song_root(s, data)) / B.SONG_FILES["backing"]))
+
+
+def dry_preset(s, data=None):
+    """A drawn row's dry true preset's settings."""
+    return json.loads((B.truth_dir(s["tag"], F.song_root(s, data)) / B.TRUTH_FILES["preset"]).read_text())["settings"]
+
+
+def make_draw(data=None, entry=None, factory=None, pool=None, dry_run=False, tempo_of=None, preset_of=None):
+    """page/draw.json, once (zero renders): the declared rules on the pool less dev, sized by CATCH_RULE, capped by the
+    pool, each wet row's block resolved, the frozen setter's hash. -> (doc, sha256 or None on a dry run)."""
     from learn import board_fx_build as FB
+
+    tempo_of = tempo_of or backing_tempo
+    preset_of = preset_of or dry_preset
 
     entry = _entry(entry)
     why = declaration_refusal(entry)
@@ -300,17 +324,12 @@ def make_draw(data=None, entry=None, factory=None, pool=None, dry_run=False):
     left = dev_dis_left(pool, dev)
     n, r = F.page_size(catch, false_on, len(left))
     page = F.page_draw(pool, dev, factory, n, false_on)
-    tempos = {}
-    for s in page["songs"]:
-        if s["form"] == "wet":
-            bk = np.load(B.song_dir(s["tag"], F.song_root(s, data)) / B.SONG_FILES["backing"])
-            tempos[s["tag"]] = F.tempo_of(bk)
+    tempos = {s["tag"]: tempo_of(s, data) for s in page["songs"] if s["form"] == "wet"}
     page["songs"] = resolve_rows(page["songs"], factory, tempos)
     why = page_refusal_rows(page, dev)
     if why:
         raise SystemExit(f"the page draw breaks its rule: {why}")
-    presets = {s["tag"]: json.loads((B.truth_dir(s["tag"], F.song_root(s, data)) / B.TRUTH_FILES["preset"])
-                                    .read_text())["settings"] for s in page["songs"]}
+    presets = {s["tag"]: preset_of(s, data) for s in page["songs"]}
     why = block_key_refusal(page["songs"], presets)
     if why:
         raise SystemExit(f"the page draw: {why}")
@@ -430,7 +449,10 @@ def make_plan(data=None, entry=None):
     return plan, B.file_sha(p)
 
 
-def load_plan(data=None):
+def load_plan(data=None, entry=None):
+    """page/run/plan.json, refused unless the page draw is still the sealed one on origin/main (every step re-reads the
+    seal) and the plan is about it."""
+    sealed_page_draw(data, entry)
     p = run_root(data) / "plan.json"
     if not p.exists():
         raise SystemExit(f"{p}: no plan (`plan` first)")
@@ -439,6 +461,10 @@ def load_plan(data=None):
         raise SystemExit("the plan is not about the page draw on disk")
     return plan
 
+
+# The product's stages below copy board_fx_run's (separate, rebuild, model, carriers, search) with the page's folders:
+# board_fx_run.py is one of the setter's FROZEN_FILES, so parameterising it there would break freeze_refusal. They call
+# the same pinned product code (RUN.require_pin) in the same way.
 
 def do_separate(plan, data=None, log=print, run=None):
     RUN.require_pin()
@@ -561,17 +587,33 @@ def doc_sha(select, settings):
     return hashlib.sha256(B.preset_bytes(B.preset_doc(int(select), settings))).hexdigest()
 
 
-def do_set(plan, shard=(0, 1), data=None, log=print, make=None, entry=None, measure_form=None):
-    """The frozen setter on each page form (at most 52 renders a form): brd-prod's preset (prod_doc), the measurement
-    (board_fx_set.measure_form with dev.json's modes) and the decision at freeze.json's thresholds; brd-fx's preset
-    (apply). Refused on freeze_refusal, an unsealed freeze or set-dev, or a dev cell other than SET-lean. -> renders."""
+def measure_at(d, p_doc, modes, make, pre):
+    """`board_fx_set.measure_form` on one form's folder, as dev's do_measure calls it: the carrier, the stem, J0 on
+    half A against the blanked stem at the rebuild's lag (renders; numpy)."""
     import numpy as np
 
     from learn import board_ceil as BCE
-    from learn import board_fx_build as FB
     from learn import board_fx_set as FS
     from learn import board_rebuild as RB
     from learn import board_search_run as BSR
+    from learn import product_parity as PP
+    from learn import product_rebuild as PR
+
+    x32 = np.load(pathlib.Path(d) / "carrier.npy").astype(np.float32)
+    stem = PR.stem_of(d)
+    judge = BSR.j0_judge(x32, BCE.blank_truth(stem), RB.LAG, B.SEARCH_HALF)
+    PP.disk_guard()
+    PP.machine_check()
+    return FS.measure_form(p_doc, x32, stem, modes, make, pre, judge)
+
+
+def do_set(plan, shard=(0, 1), data=None, log=print, make=None, entry=None, measure_of=None):
+    """The frozen setter on each page form (at most 52 renders a form): brd-prod's preset (prod_doc), the measurement
+    (board_fx_set.measure_form with dev.json's modes, `measure_at`) and the decision at freeze.json's thresholds;
+    brd-fx's preset (apply). Refused on freeze_refusal, an unsealed freeze or set-dev, or a dev cell other than
+    SET-lean. -> renders."""
+    from learn import board_fx_build as FB
+    from learn import board_fx_set as FS
     from learn import product_parity as PP
     from learn import product_rebuild as PR
 
@@ -583,7 +625,7 @@ def do_set(plan, shard=(0, 1), data=None, log=print, make=None, entry=None, meas
         raise SystemExit("the plan names another freeze.json")
     dev = RUN.sealed(RUN.run_root(data) / "dev.json", F.KEY_DEV, entry)
     thresholds = {e: FS.th_in(v) for e, v in fz["thresholds"].items()}
-    measure_form = measure_form or FS.measure_form
+    measure_of = measure_of or measure_at
     make = make or PP.gate_for(plan)
     pre = FB.preroll()
     k, n = shard
@@ -603,15 +645,7 @@ def do_set(plan, shard=(0, 1), data=None, log=print, make=None, entry=None, meas
             raise SystemExit(f"{f['form']}: no brd-model preset: a technical stop")
         p_doc = FS.prod_doc(route, PR.model_preset(d))
 
-        def measure(d=d, p_doc=p_doc):
-            x32 = np.load(d / "carrier.npy").astype(np.float32)
-            stem = PR.stem_of(d)
-            judge = BSR.j0_judge(x32, BCE.blank_truth(stem), RB.LAG, B.SEARCH_HALF)
-            PP.disk_guard()
-            PP.machine_check()
-            return measure_form(p_doc, x32, stem, dev["modes"], make, pre, judge)
-
-        got = set_form(p_doc, why, measure, thresholds)
+        got = set_form(p_doc, why, lambda d=d, p_doc=p_doc: measure_of(d, p_doc, dev["modes"], make, pre), thresholds)
         prod_sha = doc_sha(p_doc["select"], p_doc["settings"])
         fx_sha = doc_sha(p_doc["select"], got["fx_settings"])
         rec = {"schema": SCHEMAS["set"], "form": f["form"], "of": f["of"], "cls": f["cls"], "route": route.get("route"),
@@ -685,8 +719,8 @@ def do_entries(plan, data=None, log=print, entry=None):
         e, sha = B.write_entry(name, docs[name], ABOUT[name], commit, "built", True, board, page_root(data))
         out[name] = {"presets_sha256": e["presets_sha256"], "sha256": sha}
     lists = entries_doc(recs, {f["form"]: f["of"] for f in plan["forms"]})
-    doc = {"schema": SCHEMAS["entries"], **lists, "entries": out, "plan_sha256": B.file_sha(run_root(data) /
-                                                                                            "plan.json"),
+    doc = {"schema": SCHEMAS["entries"], **lists, "sure_thin": len(lists["two_letter"]) < B.BRDE_THIN,
+           "thin": B.BRDE_THIN, "entries": out, "plan_sha256": B.file_sha(run_root(data) / "plan.json"),
            "freeze_sha256": fz_sha, "renders": sum(r["renders"] for r in recs.values()),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     RUN.save_once(entries_path(data), doc)
@@ -753,9 +787,63 @@ def page_control(t, parts, root, make, render=None):
     return rec
 
 
+def control_failure(t, place, why):
+    """(Pure.) A failed truth control's message. A song whose truth was rendered on the original plugin (place.json
+    with no render_path) re-rendered on X is a path mismatch (RENDER_PATH_RULE): it goes to the X check and its truth
+    is re-rendered on X by a declared amendment before any of its cards is heard; never a fault, never BRDE-stopped.
+    On X it is a technical fault, for the coordinator."""
+    if B.render_path_of(place) == B.RENDER_PATH_ORIGINAL:
+        return (f"{t}: a PATH MISMATCH, not a fault and not BRDE-stopped: its truth was rendered on the original plugin "
+                f"and X's re-render misses the control ({why}). RENDER_PATH_RULE: to the X check; re-render its truth "
+                "on X by a declared amendment before any of its cards is heard")
+    return f"{t}: THE TRUTH CONTROL FAILED on X ({why}): a technical fault, for the coordinator; no letter rendered"
+
+
+def do_controls(data=None, shard=(0, 1), log=print, entry=None, make=None, render=None):
+    """Every page song's truth control (4 renders a song), one pass before any letter renders: all of the shard's
+    songs are checked, then the failures reported together (`control_failure`). Refused unless both entries are
+    sealed. -> renders."""
+    from learn import board_fx_build as FB
+    from learn import product_parity as PP
+
+    RUN.require_pin()
+    entry = _entry(entry)
+    ent, _ = entries_sealed(data, entry)
+    make = make or FB.gate(entry)
+    root = page_root(data)
+    k, n = shard
+    total, bad = 0, []
+    for i, t in enumerate(ent["on_page"]):
+        if i % n != k:
+            continue
+        done = B.control_path(t, root).exists()
+        if not done:
+            PP.disk_guard()
+            PP.machine_check()
+        parts = B.song_parts(t, root)
+        ctl = page_control(t, parts, root, make, render)
+        total += 0 if done else ctl["renders"]
+        log(f"{t}: truth control {'passed' if ctl['passed'] else 'MISSED'}")
+        if not ctl["passed"]:
+            bad.append(control_failure(t, parts["place"], ctl["why"]))
+    if bad:
+        raise SystemExit("\n".join(bad))
+    return total
+
+
+def controls_refusal(tags, root):
+    """(Zero renders.) Why a letter may not render yet, or None: every page song's truth control recorded and passed."""
+    miss = [t for t in tags if not B.control_path(t, root).exists()]
+    if miss:
+        return f"no truth control for {miss[:3]} ({len(miss)} songs): run `controls` over every page song first"
+    failed = [t for t in tags if not json.loads(B.control_path(t, root).read_text()).get("passed")]
+    return f"truth controls missed on {failed[:3]}: see `controls`" if failed else None
+
+
 def render_card(name, t, doc, root, make, render=None):
-    """One letter of one page song (2 renders, plus its truth control once: 4): `board.render_song`'s body with the
-    render `board_fx_build.render_doc` at 0 s (phase_board_fx_tail_amend), the record carrying preroll_s. -> record."""
+    """One letter of one page song (2 renders): `board.render_song`'s body with the render
+    `board_fx_build.render_doc` at 0 s (phase_board_fx_tail_amend), the record carrying preroll_s; the song's truth
+    control must have passed (`do_controls`). -> record."""
     import numpy as np
 
     from learn import audibility_measure as AM
@@ -764,9 +852,12 @@ def render_card(name, t, doc, root, make, render=None):
 
     render = render or FB.render_doc
     parts = B.song_parts(t, root)
-    ctl = page_control(t, parts, root, make, render)
+    cp_ = B.control_path(t, root)
+    if not cp_.exists():
+        raise SystemExit(f"{t}: no truth control: run `controls` first")
+    ctl = json.loads(cp_.read_text())
     if not ctl["passed"]:
-        raise SystemExit(f"{t}: THE TRUTH CONTROL FAILED ({ctl['why']}): stop; nothing of this song is rendered")
+        raise SystemExit(control_failure(t, parts["place"], ctl["why"]))
     y = np.asarray(render(make, parts["di"], doc, F.PRE_COMPARE_S), np.float64)
     j0 = B.judge_truth(parts["truth"], y, parts["di"])
     place = parts["place"]
@@ -796,13 +887,16 @@ def render_card(name, t, doc, root, make, render=None):
 
 def do_render(data=None, shard=(0, 1), log=print, entry=None, make=None, render=None):
     """One shard of the cards: both letters of every song on the page (entries.json's on_page) through the song's true
-    DI. Refused unless both entries are sealed. -> renders."""
+    DI. Refused unless both entries are sealed and every page song's truth control passed (`do_controls`). -> renders."""
     from learn import board_fx_build as FB
     from learn import product_parity as PP
 
     RUN.require_pin()
     entry = _entry(entry)
     ent, docs = entries_sealed(data, entry)
+    why = controls_refusal(ent["on_page"], page_root(data))
+    if why:
+        raise SystemExit(why)
     make = make or FB.gate(entry)
     k, n = shard
     total = 0
@@ -814,9 +908,8 @@ def do_render(data=None, shard=(0, 1), log=print, entry=None, make=None, render=
                 continue
             PP.disk_guard()
             PP.machine_check()
-            ctl = B.control_path(t, page_root(data)).exists()
             rec = render_card(name, t, docs[name][t], page_root(data), make, render)
-            total += rec["renders"] + (0 if ctl else 4)
+            total += rec["renders"]
             log(f"{name} {t}: J0 A {rec['j0']['A']:.4f} B {rec['j0']['B']:.4f}; renders so far {total}")
     return total
 
@@ -824,7 +917,7 @@ def do_render(data=None, shard=(0, 1), log=print, entry=None, make=None, render=
 def do_score(data=None, entry=None):
     """Both entries' score.json over the songs on the page (zero renders), each written once. -> {name: sha256}."""
     ent, _ = entries_sealed(data, entry)
-    plan = load_plan(data)
+    plan = load_plan(data, entry)
     board = page_board(ent["on_page"], {f["form"]: f["cls"] for f in plan["forms"]})
     out = {}
     for name in F.PAIR:
@@ -939,7 +1032,7 @@ def do_page(data=None, entry=None, build=None):
     if hold.get("entries_sha256") != B.file_sha(entries_path(data)):
         raise SystemExit("hold.json was checked on another entries.json: stop and audit")
     draw = sealed_page_draw(data, entry)
-    plan = load_plan(data)
+    plan = load_plan(data, entry)
     cls = {f["form"]: f["cls"] for f in plan["forms"]}
     board = B.load_board(broot)
     songs = page_songs(ent, cls)
@@ -966,7 +1059,6 @@ def do_read(data=None, answers_file=None, held=False, stopped=False, entry=None,
     has not asked (no page); --stopped: a sealed page stop. -> read.json's body."""
     from learn import board_page as P
     from learn import board_search as S
-    from learn import ear_eat as EE
 
     entry = _entry(entry)
     rid, broot = F.READ, B.board_root(data)
@@ -1004,6 +1096,8 @@ def do_read(data=None, answers_file=None, held=False, stopped=False, entry=None,
     why = B.read_path_refusal(key, [broot, root])
     if why:
         raise SystemExit(f"{rid}: {why}")
+    from learn import ear_eat as EE      # numpy (bakeoff_render): the answers path only, never --held/--stopped
+
     raw = pathlib.Path(answers_file).read_text()
     ex = EE.stored_answers(raw)
     if ex.get("build") != key["build"]:
@@ -1099,7 +1193,7 @@ def do_outcome(data=None):
 # --- the command line -------------------------------------------------------------------------------------------------------------
 
 STEPS = ("declare", "draw", "build", "plan", "separate", "rebuild", "model", "carriers", "search", "set", "entries",
-         "render", "score", "hold", "page", "read", "outcome", "stop")
+         "controls", "render", "score", "hold", "page", "read", "outcome", "stop")
 
 
 def cmd(a):
@@ -1142,6 +1236,8 @@ def cmd(a):
             print(f"setter renders {do_set(plan, shard, a.data_dir)}")
         else:
             do_entries(plan, a.data_dir)
+    elif a.cmd == "controls":
+        print(f"truth-control renders {do_controls(a.data_dir, shard)}")
     elif a.cmd == "render":
         print(f"card renders {do_render(a.data_dir, shard)}")
     elif a.cmd == "score":
