@@ -2863,10 +2863,11 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
    - **Kinds.** "gain": same amp, the sealed preset at the new gain, only after B3. "search": a changed amp, a B3 failure, or a fallback whose reason depends on the start (any fallback code other than carrier and rebuild is searched, the safe side; none of the 26 has one). "model": a changed amp on a carrier or rebuild fallback.
    - **B3 (a)** (32 renders, 8 a song): on the two same-amp songs a class with the largest gain change, J0 and the peak follow the gain change through the carrier and the true DI.
    - **B3 (b)** (zero renders): every evaluation of the sealed search keeps its usable status under the shifted peak bound.
-   - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one.
+   - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one. Each song's cards go to their own file (`cards/<tag>.json`), written only by the shard that holds the song; the outcome merges them (`load_cards`) and writes the merged `cards.json` beside. Fixed 2026-12-09 before S3 ran: one shared `cards.json` let parallel shards drop each other's rows.
    - **The card-path control:** the parity's own sealed preset is rendered again on the two Any-Mac songs (4 renders) against its sealed J0. brd-prod's presets have no sealed J0: A8's inert time-effect reset (every routed song) and the canonical gate (some songs) change their bytes. The 5 crunch fallbacks have none in either form.
 4. **S4:** page brdo-1, only on SDS-open with D-b = page.
 5. **S5:** adoption after the audit and the go.
+   - **S5 waits for brd-ampfit's grid outcome** (2026-12-09). An adoption mid-grid would stop the grid.
    - B4's live check, then B6: the new `a1/plan.json` equals the old except `stock`, and the s-table names match.
    - The old files move beside as `*.cambridge.json`; the restore line is tested.
    - Two real `model_preset` runs on the Any-Mac songs.
