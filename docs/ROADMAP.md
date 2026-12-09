@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-08.
+lives in the linked documents. Last updated 2026-12-09.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -134,6 +134,14 @@ lives in the linked documents. Last updated 2026-12-08.
     - Renders: 6,181 on the page and 13,579 for brd-fx in all.
   - **The user's call (2026-12-09): "Park, plan a delay detector".** brd-fx is parked. A delay detector will be
     planned separately. The product is unchanged (time effects off), and brd-prod keeps the built slots.
+- **Any Mac, declared 2026-12-09** ([plan section](board-plan.md#any-mac-the-song-file-path-off-this-mac-declared-2026-12-09);
+  ledger `phase_product_anymac`; code `learn/product_trace.py`). No board change: it ships product 0.7.133's entries to
+  any Apple Silicon Mac, as the user chose; the delay detector is the next entry. The user's D2: swap the stock DIs to
+  open-licence ones (its own plan); D6: our nets ship with every training source named.
+  - B1 (2 renders): Morgan Amps Suite X rendered under an empty scratch HOME, the canary the same as at release; no
+    second account needed (D8).
+  - U0: the traced runs on the two sealed parity songs list every file the chain reads, by class and by the plan's
+    row; the starved run's table (`PCF_TABLE`, with B2's leak cell) is coded before U5.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

@@ -11,7 +11,7 @@ read, and where does each one come from on another Mac?
 The hook is a `sitecustomize.py` that every Python process started with it on `PYTHONPATH` loads (the stages run in
 three environments; the children inherit the variable). It installs an audit hook (`sys.addaudithook`) that writes one
 log per process: a header (interpreter, prefixes, argv) and each distinct file opened, listed, globbed, made, renamed
-or removed, each library loaded (`ctypes.dlopen`) and each child started. `soundfile` opens its files in C, so the
+or removed (not a name relative to an open folder, as a tree removal makes), each library loaded (`ctypes.dlopen`) and each child started. `soundfile` opens its files in C, so the
 hook wraps `soundfile.SoundFile` at import to log those too. It sees Python's own opens only: not the plugin's, not
 the Swift server's, not an extension module's dlopen and not `os.stat` (a file only tested for existence). The
 starved run (U5) is the proof; this trace is the list.
@@ -32,7 +32,6 @@ Standard library at import.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import pathlib
@@ -65,7 +64,8 @@ CLASS_TEXT = {
     "unclassed": "none of the above: stops the bundle",
 }
 SYSTEM_ROOTS = ("/System", "/Library", "/usr", "/bin", "/sbin", "/dev", "/etc", "/private/etc", "/var/db",
-                "/private/var/db", "/Applications", "/opt/homebrew", "/Volumes/Preboot", "/cores")
+                "/private/var/db", "/Applications", "/opt/homebrew", "/Volumes/Preboot", "/cores",
+                "/proc")       # /proc: Linux's, absent on macOS; libraries probe it (an open that fails)
 TEMP_ROOTS = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
 CACHE_PARTS = ("__pycache__",)
 CACHE_HOME = ("Library/Caches/neuraldsp-preset-generator",)      # scripts/_swift.py's build cache, under HOME
@@ -248,10 +248,12 @@ def _install():
                 if p is not None:
                     emit({"k": "io", "e": "glob.glob", "p": p, "m": "r"})
             elif ev in ("os.mkdir", "os.remove", "os.rmdir"):
-                io(ev, args[0], "w")
+                if args[-1] is None:                 # dir_fd: a name relative to an open folder is skipped
+                    io(ev, args[0], "w")
             elif ev == "os.rename":
-                io(ev, args[0], "w")
-                io(ev, args[1], "w")
+                if args[2] is None and args[3] is None:
+                    io(ev, args[0], "w")
+                    io(ev, args[1], "w")
             elif ev == "shutil.copyfile":
                 io(ev, args[0], "r")
                 io(ev, args[1], "w")
@@ -394,7 +396,7 @@ def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
             except OSError:
                 size = None
         row = {"path": p, "class": cls, "events": sorted(info["events"]), "modes": sorted(info["modes"]),
-               "roles": sorted(info["roles"]), "bytes": size}
+               "roles": sorted(info["roles"]), "bytes": size, "exists": os.path.lexists(p) if sizes else None}
         if cls == "data_root":
             row["rel"] = p[len(places.data):].lstrip("/")
             row["plan_row"] = data_row(row["rel"])
@@ -418,6 +420,7 @@ def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
     return {"schema": SCHEMA["report"], "classes": {c: CLASS_TEXT[c] for c in CLASSES}, "table": table,
             "unclassed": [r for r in rows if r["class"] == "unclassed"],
             "plugin_untracked": [r for r in rows if r["class"] == "plugin_untracked"],
+            "plugin_untracked_read": [r for r in rows if r["class"] == "plugin_untracked" and "r" in r["modes"]],
             "data_unlisted": [r for r in rows if r["class"] == "data_root" and not r.get("plan_row")
                               and "r" in r["modes"]],
             "data_rows": data_rows,
@@ -666,6 +669,7 @@ def main(argv=None):
             pathlib.Path(a.out).write_text(text)
         print(json.dumps({"table": doc["table"], "unclassed": len(doc["unclassed"]),
                           "plugin_untracked": len(doc["plugin_untracked"]),
+                          "plugin_untracked_read": len(doc["plugin_untracked_read"]),
                           "data_unlisted": len(doc["data_unlisted"])}, indent=1))
     elif a.cmd == "hashes":
         got, sealed = stage_hashes(a.work), stage_hashes(a.sealed)
