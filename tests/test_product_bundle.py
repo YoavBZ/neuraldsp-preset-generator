@@ -296,7 +296,10 @@ def test_the_ledger_row_is_the_declaration():
 def test_the_declaration_is_public_safe():
     text = json.dumps(PB.declaration(), ensure_ascii=False)
     assert not any(p in text for p in ("/Users/", "~/", "ndsp-presets", ".wav", "/Downloads/"))
-    assert pathlib.Path.home().name not in text
+    home = pathlib.Path.home()
+    assert str(home) not in text
+    if home.parent == pathlib.Path("/Users"):          # a Mac account's name is private; CI's ("runner") is a word
+        assert home.name not in text
     assert len(PB.INPUT_LUFS_PORTABLE) == len(PB.MANIFEST_PIN) == len(PB.ASSET_PIN) == 64
 
 
