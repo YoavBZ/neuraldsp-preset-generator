@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO_ROOT))
 import songfile_setup as S  # noqa: E402
 
 TRACKED = S.load_manifest()
+HAS_SWIFTC = S.has_swiftc          # the real probe (the `mac` fixture stubs it)
 
 
 def sha(b: bytes) -> str:
@@ -37,9 +38,9 @@ def test_the_tracked_manifest_is_well_formed_and_refuses_while_its_slots_remain(
     left = S.slots(TRACKED)
     assert left, "the stock DIs and U2's asset hashes are not known yet: the manifest must say so"
     owners = {re.match(r"SLOT:([\w-]+)", t).group(1) for _, t in left}
-    assert owners == {"U2", "stock-swap", "D6"}
+    assert owners == {"stock-swap", "D6"}          # U2's are filled from #699 (learn/product_bundle)
     assert ("/stock/clean" in dict(left)) and ("/stock/crunch" in dict(left))
-    assert any(w.startswith("/assets[0]/sha256") for w, _ in left)
+    assert any(w.startswith("/assets[1]/sha256") for w, _ in left)                  # the stock asset
     assert "unfilled slot" in S.refusal(TRACKED)
 
 
@@ -66,12 +67,12 @@ def test_the_tracked_records_are_u1s_pins():
     by = {f["path"]: f for f in TRACKED["files"]}
     assert by[R.TRAINED_UNION]["sha256"] == R.PINS["trained_union"]
     assert by[R.MIC_LISTS]["sha256"] == R.PINS["mic_lists"]
-    assert by[R.RECIPE_PORTABLE]["sha256"] == R.PINS["recipe_portable"]
     assert by[R.MENU_TABLE]["sha256"] == R.PINS["menu_table"]
     assert by[R.MENU_S]["sha256"] == R.PINS["menu_s"] and by[R.MENU_S]["how"] == "menu-s"
-    recipe = by[R.RECIPE_X]
-    assert recipe["how"] == "recipe" and recipe["from"] == R.RECIPE_PORTABLE
-    assert recipe["sha256"] == R.PINS["recipe_portable"]
+    recipe = by[R.RECIPE_X]                     # U2 ships the portable seal as recipe-x.json; this Mac's is accepted
+    assert recipe["class"] == "record" and recipe["sha256"] == R.PINS["recipe_portable"]
+    assert recipe["also_accepted"] == ["2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894"]
+    assert R.RECIPE_PORTABLE not in by
     assert TRACKED["plugin"]["factory"] == R.FACTORY
 
 
@@ -79,6 +80,33 @@ def test_the_tracked_manifest_holds_no_home_path_or_audio():
     text = S.MANIFEST.read_text()
     assert "/Users/" not in text and "/home/" not in text and "Downloads" not in text     # "~/" only, generic
     assert not any(f["path"].endswith((".wav", ".flac", ".mp3")) for f in TRACKED["files"])
+
+
+def test_the_data_assets_members_are_u2s_bundle():
+    """Review fix 2: the manifest's songfile-data-1 rows are learn/product_bundle's members, at its pins."""
+    from learn import product_bundle as PB
+
+    asset = TRACKED["assets"][0]
+    assert asset["name"] == PB.ASSET + ".tar.gz" and asset["sha256"] == PB.ASSET_PIN
+    rows = S.asset_members(TRACKED, asset["name"])
+    assert sorted(rows) == sorted(PB.MEMBER_PATHS)
+    assert rows[PB.INPUT_LUFS]["sha256"] == PB.INPUT_LUFS_PORTABLE
+    stock = TRACKED["assets"][1]["name"]
+    by = {f["path"]: f for f in TRACKED["files"]}
+    assert by[PB.PF + "/ls/s-table.json"]["asset"] == stock and not S.filled(stock)     # the stock slot (#699)
+    assert by[PB.GTR_MSS["path"]]["sha256"] == PB.GTR_MSS["sha256"] and by[PB.GTR_MSS["path"]]["url"] == PB.GTR_MSS["url"]
+
+
+def test_the_data_asset_matches_the_staged_bundle_where_it_is_on_disk():
+    staged = S.DATA / "product-bundle" / "manifest.json"
+    if not staged.exists():
+        pytest.skip("U2's staged bundle is on its own Mac only")
+    u = json.loads(staged.read_text())
+    assert (u["asset"]["bytes"], u["asset"]["sha256"]) == (TRACKED["assets"][0]["bytes"],
+                                                           TRACKED["assets"][0]["sha256"])
+    rows = S.asset_members(TRACKED, TRACKED["assets"][0]["name"])
+    assert {r["path"]: (r["sha256"], r["bytes"]) for r in u["members"]} == {
+        p: (f["sha256"], f["bytes"]) for p, f in rows.items()}
 
 
 def test_the_upstream_weights_are_x_lances_pinned_revision():
@@ -183,14 +211,14 @@ class Bundle:
         for d in (self.src, self.up, self.data):
             d.mkdir(parents=True, exist_ok=True)
         self.members = data_members or [("learn/model.json", MODEL), ("learn/net.pt", NET),
-                                        ("learn/recipe-portable.json", RECIPE), ("learn/menu-table.json", TABLE)]
+                                        ("learn/recipe.json", RECIPE), ("learn/menu-table.json", TABLE)]
         tar = data_tar if data_tar is not None else tar_bytes(self.members)
         (self.src / "data-1.tar.gz").write_bytes(tar)
         stock = tar_bytes([("stock/a.di.wav", DI_A), ("stock/b.di.wav", DI_B)], gz=False)
         (self.src / "stock-1.tar").write_bytes(stock)
         (self.up / "w.pth").write_bytes(WEIGHTS)
         (root / "lock.txt").write_text(LOCK)
-        rows = {"learn/model.json": MODEL, "learn/net.pt": NET, "learn/recipe-portable.json": RECIPE,
+        rows = {"learn/model.json": MODEL, "learn/net.pt": NET, "learn/recipe.json": RECIPE,
                 "learn/menu-table.json": TABLE}
 
         def copy(p, body, asset="data-1.tar.gz", cls="copy"):
@@ -200,7 +228,8 @@ class Bundle:
             "schema": "songfile-manifest-1", "platform": {"machine": "arm64", "macos_min": "14.0", "python": "3.14"},
             "plugin": {"name": "Morgan Amps Suite X", "bundle": "X.component", "version": "1.0.0",
                        "component_dirs": [str(root / "nowhere")], "factory": str(root / "factory")},
-            "environment": {"path": "tools/product-venv", "requirements": str(root / "lock.txt"),
+            "environment": {"path": "tools/product-venv", "requirements": "scripts/songfile-requirements.txt",
+                            "lock_file": str(root / "lock.txt"),
                             "ready": "songfile-ready.json", "packages": 1, "wheel_bytes": 10},
             "classes": dict.fromkeys(S.CLASSES, "t"),
             "assets": [{"name": "data-1.tar.gz", "url": "https://example.invalid/r/data-1.tar.gz", "bytes": len(tar),
@@ -211,8 +240,6 @@ class Bundle:
             + [copy("stock/a.di.wav", DI_A, "stock-1.tar"), copy("stock/b.di.wav", DI_B, "stock-1.tar"),
                {"path": "tools/w/w.pth", "class": "upstream", "url": "https://example.invalid/u/w.pth",
                 "revision": "r1", "bytes": len(WEIGHTS), "sha256": sha(WEIGHTS), "licence": "MIT", "row": "r"},
-               {"path": "learn/recipe.json", "class": "setup", "how": "recipe", "from": "learn/recipe-portable.json",
-                "bytes": len(RECIPE), "sha256": sha(RECIPE), "licence": "t", "row": "r"},
                {"path": "learn/menu-S.json", "class": "setup", "how": "menu-s", "from": "learn/menu-table.json",
                 "bytes": len(MENU), "sha256": sha(MENU), "licence": "t", "row": "r"},
                {"path": "learn/a1/plan.json", "class": "setup", "how": "stock-plan", "from": "stock", "licence": "t",
@@ -237,6 +264,14 @@ class Bundle:
 
 
 PY = "/opt/py/bin/python3.14"
+LOCK_PATH = S.lock_path
+
+
+@pytest.fixture(autouse=True)
+def test_lock(monkeypatch):
+    """A test manifest's lock (`environment.lock_file`, tests only) in place of the plugin's."""
+    monkeypatch.setattr(S, "lock_path", lambda m: pathlib.Path(m["environment"]["lock_file"])
+                        if "lock_file" in m["environment"] else LOCK_PATH(m))
 
 
 @pytest.fixture
@@ -277,6 +312,16 @@ def aside(bd) -> list:
 
 
 # --- plan and accept --------------------------------------------------------------------------------------------------
+
+def test_the_printed_install_command_is_quoted(b, mac, capsys):
+    mp = b.root / "manifest.json"
+    mp.write_text(json.dumps(b.m))
+    src = b.root / "a folder"
+    src.mkdir()
+    assert S.main(["--data-dir", str(b.data), "--manifest", str(mp), "plan", "--source", str(src)]) == 0
+    line = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("To install")][0]
+    assert f"--source '{src}'" in line
+
 
 def test_the_plan_lists_every_file_with_source_size_hash_and_licence(b, mac):
     text = b.plan()
@@ -343,7 +388,15 @@ def test_the_tracked_manifest_installs_nothing(tmp_path, mac, capsys):
     (lambda m: m["stock"].update(clean=[{"unit": "u", "di": "d", "path": "learn/menu-S.json", "start_s": 0}]),
      "class copy"),
     (lambda m: m["assets"][0].update(url="ftp://x"), "not https"),
+    (lambda m: m["assets"][0].update(url="file:///tmp/data-1.tar.gz"), "not https"),
+    (lambda m: m["assets"][0].update(url="http://example.invalid/data-1.tar.gz"), "not https"),
     (lambda m: m["assets"][0].update(name="data-1.zip"), "not a .tar"),
+    (lambda m: m["assets"][0].update(name="../../escape.tar.gz"), "not a plain file name"),
+    (lambda m: m["assets"][0].update(name=".hidden.tar"), "not a plain file name"),
+    (lambda m: m["environment"].update(path="../../outside"), "environment path"),
+    (lambda m: m["environment"].update(path="/abs/venv"), "environment path"),
+    (lambda m: m["environment"].update(ready="../marker"), "ready marker"),
+    (lambda m: m["files"][0].update(also_accepted=["nothex"]), "also_accepted"),
 ])
 def test_a_malformed_manifest_is_refused(b, mac, bad, said):
     bad(b.m)
@@ -373,7 +426,21 @@ def test_a_second_install_downloads_and_places_nothing_new(b, mac, monkeypatch):
     b.install()
     monkeypatch.setattr(S, "open_from", lambda *a, **k: pytest.fail("downloaded again"))
     rec = b.install()
-    assert rec["placed"] == 0 and aside(b) == [] and not (S.setup_dir(b.data) / "staging").exists()
+    assert rec["placed"] == 0 and not (S.setup_dir(b.data) / "staging").exists()
+    assert [n.split(".")[0] for n in aside(b)] == ["songfile-ready"]    # the old marker, moved aside at the start
+
+
+def test_a_reinstall_unmarks_the_environment_before_it_changes_anything(b, mac, monkeypatch):
+    b.install()
+    seen = []
+
+    def venv(m, data, py, log=print):
+        seen.append(S.ready_path(m, data).exists())
+        raise S.SetupError("pip could not install the lock")
+    monkeypatch.setattr(S, "make_venv", venv)
+    with pytest.raises(S.SetupError):
+        b.install()
+    assert seen == [False] and not S.ready_path(b.m, b.data).exists()      # model_preset.py falls back meanwhile
 
 
 def test_a_download_resumes_from_its_part(b, mac, monkeypatch):
@@ -415,6 +482,56 @@ def test_an_https_download_resumes_with_a_range(tmp_path):
     assert seen == ["bytes=1000-"] and dest.read_bytes() == body
 
 
+@pytest.mark.parametrize("base", ["http://example.invalid/r", "file:///tmp/r", "ftp://example.invalid/r"])
+def test_a_source_is_https_or_a_local_folder(base, tmp_path):
+    with pytest.raises(S.SetupError, match="https or a local folder"):
+        S.source_url(base, "a.tar")
+    assert S.source_url("https://example.invalid/r/", "a b.tar") == "https://example.invalid/r/a%20b.tar"
+    assert S.source_url(str(tmp_path), "a.tar") == (tmp_path / "a.tar").resolve().as_uri()
+    with pytest.raises(S.SetupError, match="https only"):
+        S.open_from("http://example.invalid/a.tar", 0)
+
+
+def test_a_redirect_to_http_is_refused():
+    import urllib.request
+
+    h = S.HttpsOnlyRedirects()
+    req = urllib.request.Request("https://example.invalid/a.tar")
+    with pytest.raises(S.SetupError, match="not https"):
+        h.redirect_request(req, None, 302, "Found", {}, "http://example.invalid/a.tar")
+    assert h.redirect_request(req, None, 302, "Found", {}, "https://cdn.example.invalid/a.tar").full_url == \
+        "https://cdn.example.invalid/a.tar"
+
+
+def test_a_download_stops_one_byte_past_its_size(tmp_path):
+    body = b"x" * 5000
+    reads = []
+
+    class Endless(Response):
+        def read(self, n=-1):
+            reads.append(n)
+            return b"y" * (n if n > 0 else 1)
+    with pytest.raises(S.SetupError, match="moved aside"):
+        S.fetch("https://example.invalid/f.bin", tmp_path / "f.bin", len(body), sha(body), tmp_path,
+                lambda req, timeout=None: Endless(b"", 200), log=lambda *a: None)
+    kept = list((S.setup_dir(tmp_path) / "aside").iterdir())
+    assert len(kept) == 1 and kept[0].stat().st_size == len(body) + 1 and not (tmp_path / "f.bin").exists()
+
+
+def test_a_network_error_is_said_and_the_part_kept(tmp_path):
+    import urllib.error
+
+    body = b"z" * 3000
+    (tmp_path / "f.bin.part").write_bytes(body[:1000])
+
+    def down(req, timeout=None):
+        raise urllib.error.URLError("no route to host")
+    with pytest.raises(S.SetupError, match="run install again: it resumes from the 1,000 bytes kept"):
+        S.fetch("https://example.invalid/f.bin", tmp_path / "f.bin", len(body), sha(body), tmp_path, down,
+                log=lambda *a: None)
+    assert (tmp_path / "f.bin.part").read_bytes() == body[:1000]
+
+
 def test_a_server_that_ignores_the_range_starts_again(tmp_path):
     body = b"whole body " * 300
     dest = tmp_path / "f.bin"
@@ -446,7 +563,7 @@ def test_a_wrong_upstream_hash_places_nothing(b, mac):
 
 def test_a_wrong_member_hash_places_nothing(tmp_path, mac):
     members = [("learn/model.json", b"tampered model"), ("learn/net.pt", NET),
-               ("learn/recipe-portable.json", RECIPE), ("learn/menu-table.json", TABLE)]
+               ("learn/recipe.json", RECIPE), ("learn/menu-table.json", TABLE)]
     b = Bundle(tmp_path, data_tar=tar_bytes(members))         # the asset's own hash fits the archive; a member does not
     for f in b.m["files"]:
         if f["path"] == "learn/model.json":
@@ -474,7 +591,7 @@ def fifo(tf):
     tf.addfile(ti)
 
 
-GOOD = [("learn/model.json", MODEL), ("learn/net.pt", NET), ("learn/recipe-portable.json", RECIPE),
+GOOD = [("learn/model.json", MODEL), ("learn/net.pt", NET), ("learn/recipe.json", RECIPE),
         ("learn/menu-table.json", TABLE)]
 
 
@@ -533,14 +650,16 @@ def test_member_refusal_is_pure():
     assert "absolute" in S.member_refusal(tarfile.TarInfo("C:/x"), listed)
 
 
-def test_an_existing_file_with_other_content_is_never_overwritten(b, mac):
+def test_an_existing_file_with_other_content_is_never_overwritten_and_nothing_downloads(b, mac, monkeypatch):
     p = b.data / "learn/net.pt"
     p.parent.mkdir(parents=True)
     p.write_bytes(b"someone else's file")
+    monkeypatch.setattr(S, "open_from", lambda *a, **k: pytest.fail("downloaded before the conflict check"))
     with pytest.raises(S.SetupError, match="learn/net.pt") as e:
         b.install()
-    assert "never overwrites" in str(e.value)
+    assert "never overwrites" in str(e.value) and "nothing was downloaded" in str(e.value)
     assert p.read_bytes() == b"someone else's file" and b.placed() == ["learn/net.pt"]
+    assert not S.setup_dir(b.data).exists()
 
 
 def test_an_existing_file_with_the_same_content_is_kept(b, mac):
@@ -553,7 +672,7 @@ def test_an_existing_file_with_the_same_content_is_kept(b, mac):
 
 def test_a_recipe_under_its_other_sealed_hash_is_accepted(b, mac):
     for f in b.m["files"]:
-        if f["path"] == "learn/recipe.json":
+        if f["path"] == "learn/recipe.json":            # a record member, as U2 ships recipe-x.json
             f["also_accepted"] = [sha(b"the original seal")]
     p = b.data / "learn/recipe.json"
     p.parent.mkdir(parents=True)
@@ -630,6 +749,38 @@ def test_a_failed_pip_leaves_the_environment_unmarked(tmp_path, monkeypatch):
 
 
 # --- status -----------------------------------------------------------------------------------------------------------
+
+def test_the_swiftc_stand_in_is_not_taken_for_the_tools(monkeypatch, tmp_path):
+    """Review fix 1: /usr/bin/swiftc is on every Mac (a stand-in that asks to install the tools); only a developer
+    directory holding a swiftc counts."""
+    monkeypatch.setattr(S.shutil, "which", lambda n: "/usr/bin/" + n)          # the stand-in is always found
+    calls = []
+
+    def run(cmd, timeout=20):
+        calls.append(cmd)
+        return None                                                            # xcode-select -p fails: no tools
+    monkeypatch.setattr(S, "run_text", run)
+    assert S.has_swiftc() is False and calls == [["/usr/bin/xcode-select", "-p"]]
+    dev = tmp_path / "CommandLineTools"
+    monkeypatch.setattr(S, "run_text", lambda cmd, timeout=20: str(dev))
+    assert S.has_swiftc() is False                                             # selected, but no swiftc in it
+    (dev / "usr/bin").mkdir(parents=True)
+    (dev / "usr/bin/swiftc").write_text("")
+    assert S.has_swiftc() is True
+    xcode = tmp_path / "Xcode.app/Contents/Developer"
+    (xcode / "Toolchains/XcodeDefault.xctoolchain/usr/bin").mkdir(parents=True)
+    (xcode / "Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc").write_text("")
+    monkeypatch.setattr(S, "run_text", lambda cmd, timeout=20: str(xcode))
+    assert S.has_swiftc() is True
+
+
+def test_status_refuses_a_mac_with_only_the_swiftc_stand_in(b, mac, monkeypatch):
+    monkeypatch.setattr(S, "has_swiftc", HAS_SWIFTC)
+    monkeypatch.setattr(S.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setattr(S, "run_text", lambda cmd, timeout=20: None)
+    st = S.status(b.m, b.data)
+    assert not st["supported"] and st["reasons"] == [next(r for r in st["reasons"] if "no swiftc" in r)]
+
 
 @pytest.mark.parametrize("probe,value,said", [
     ("apple_silicon", lambda: False, "Intel Mac"),

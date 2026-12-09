@@ -8,14 +8,17 @@
 
 `plan` prints every file setup would lay down, with its source, revision, size, sha256 and licence, then the Python
 packages, and ends with a hash of that text. `install` runs only with `--accept` of that hash, so nothing downloads
-unless the list was shown (and a changed list, source or interpreter gives a new hash). It downloads each release
-asset and upstream file (sha256-checked, resumable: run the same command again), unpacks the assets (refusing any
-member with an absolute path, a `..`, a link or a name the manifest does not list, and checking each member's
-sha256), writes the three files made on this Mac (the render recipe, the factory starts' menu from your own Morgan
-Amps Suite X, the stock list with this Mac's paths), then makes `~/ndsp-presets/tools/product-venv` from the hashed
-lock (`scripts/songfile-requirements.txt`) and marks it ready. A file whose hash is wrong is moved aside under
-`<data>/songfile-setup/aside/`, never deleted, and nothing from that step is put in place. An existing file with
-other content is never overwritten: setup stops and names it.
+unless the list was shown (and a changed list, source or interpreter gives a new hash). An existing file with other
+content is never overwritten: setup stops and names it before downloading anything. A reinstall first moves the
+environment's ready marker aside, so `model_preset.py` does not use it while it changes. Then it downloads each
+release asset and upstream file over https only (a redirect elsewhere is refused; a local folder may stand in for the
+release with --source), sha256-checked, at most one byte past its size, resumable (run the same command again);
+unpacks the assets as gzip or plain tar (refusing any member with an absolute path, a `..`, a link or a name the
+manifest does not list, and checking each member's sha256); writes the two files made on this Mac (the factory
+starts' menu from your own Morgan Amps Suite X, the stock list with this Mac's paths); then makes
+`~/ndsp-presets/tools/product-venv` from the hashed lock (`scripts/songfile-requirements.txt`) and marks it ready.
+A file whose hash is wrong is moved aside under `<data>/songfile-setup/aside/`, never deleted, and nothing from that
+step is put in place.
 
 `verify` re-hashes everything installed, checks the environment's versions, then renders the fixed canary
 (`scripts/route_canary.py`, 2 renders): "the same as at release" means this Mac's renderer is bit-identical to the
@@ -23,8 +26,8 @@ release's; with no release pin for this renderer the method is the same and pres
 bit-identical (not drift).
 
 `status` exits 0 when this Mac is supported and set up, 2 when supported and not set up, 1 when not supported (the
-reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, `swiftc` from the
-Xcode command line tools, a CPython 3.14 to build the environment from).
+reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, a real `swiftc` in the
+developer directory `xcode-select -p` names (not the /usr/bin stand-in), a CPython 3.14 to build the environment from).
 
 What is laid down is `scripts/songfile_manifest.json`, one row per file the song-file path reads (U0's traced class
 table). A value starting with "SLOT:" is not filled yet: `plan` gives no hash and `install` refuses while one remains.
@@ -42,11 +45,13 @@ import pathlib
 import platform
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -57,11 +62,12 @@ SETUP_DIR = "songfile-setup"          # under the data root: downloads, staging,
 SLOT = "SLOT:"
 CLASSES = ("copy", "record", "setup", "upstream", "system", "not_needed")
 FILE_CLASSES = ("copy", "record", "setup", "upstream")     # the classes a file row may hold
-HOWS = ("recipe", "menu-s", "stock-plan")                 # what setup writes, by its row's `how`
+HOWS = ("menu-s", "stock-plan")                           # what setup writes, by its row's `how`
 READY_SCHEMA = "songfile-ready-1"
 CHUNK = 1 << 20
 USER_AGENT = "songfile-setup/1"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+PLAIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")   # an asset's file name: no folder, no dot first
 EXIT_READY, EXIT_UNSUPPORTED, EXIT_NOT_SET_UP = 0, 1, 2
 # Where a CPython 3.14 is looked for, after --python and `python3.14` on PATH (patterns under HOME expand first).
 PYTHON_PLACES = ("/opt/homebrew/bin/python3.14", "/usr/local/bin/python3.14",
@@ -124,14 +130,23 @@ def problems(m: dict) -> list:
             if name in assets:
                 out.append(f"asset {name}: listed twice")
             assets[name] = a
-        if filled(name) and not str(name).endswith((".tar", ".tar.gz", ".tgz")):
+        if filled(name) and not (isinstance(name, str) and PLAIN_NAME.match(name)):
+            out.append(f"asset {name!r}: not a plain file name")
+        elif filled(name) and not str(name).endswith((".tar", ".tar.gz", ".tgz")):
             out.append(f"asset {name}: not a .tar or .tar.gz")
-        if filled(a.get("url")) and not str(a.get("url", "")).startswith(("https://", "file://")):
+        if filled(a.get("url")) and not str(a.get("url", "")).startswith("https://"):
             out.append(f"asset {name}: url {a.get('url')!r} is not https")
         if filled(a.get("bytes")) and not (isinstance(a.get("bytes"), int) and a["bytes"] > 0):
             out.append(f"asset {name}: bytes {a.get('bytes')!r}")
         if filled(a.get("sha256")) and not HEX64.match(str(a.get("sha256"))):
             out.append(f"asset {name}: sha256 {a.get('sha256')!r}")
+    env = m.get("environment", {})
+    if bad_rel(env.get("path")):
+        out.append(f"environment path {env.get('path')!r}: not a relative path under the data root")
+    if not (isinstance(env.get("ready"), str) and PLAIN_NAME.match(env["ready"])):
+        out.append(f"environment ready marker {env.get('ready')!r}: not a plain file name")
+    if bad_rel(env.get("requirements")):
+        out.append(f"environment lock {env.get('requirements')!r}: not a relative path in the plugin")
     seen = set()
     for f in m.get("files", []):
         p = f.get("path")
@@ -157,9 +172,11 @@ def problems(m: dict) -> list:
                 out.append(f"file {p}: bytes {f.get('bytes')!r}")
             if filled(f.get("sha256")) and not HEX64.match(str(f.get("sha256"))):
                 out.append(f"file {p}: sha256 {f.get('sha256')!r}")
+        if not all(isinstance(h, str) and HEX64.match(h) for h in f.get("also_accepted", [])):
+            out.append(f"file {p}: also_accepted {f.get('also_accepted')!r}")
     by_path = {f.get("path"): f for f in m.get("files", [])}
     for f in m.get("files", []):
-        if f.get("class") == "setup" and f.get("how") in ("recipe", "menu-s") and f.get("from") not in by_path:
+        if f.get("class") == "setup" and f.get("how") == "menu-s" and f.get("from") not in by_path:
             out.append(f"file {f.get('path')}: made from {f.get('from')!r}, which no row lays down")
     stock = m.get("stock", {})
     for cls in ("clean", "crunch"):
@@ -210,11 +227,17 @@ def system_name() -> str:
 
 def apple_silicon() -> bool:
     """True on an Apple Silicon Mac, also from a translated (Rosetta) interpreter."""
-    return platform.machine() == "arm64" or run_text(["sysctl", "-n", "hw.optional.arm64"]) == "1"
+    return platform.machine() == "arm64" or run_text(["/usr/sbin/sysctl", "-n", "hw.optional.arm64"]) == "1"
+
+
+SWIFTC_IN = ("usr/bin/swiftc", "Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc")   # command line tools; Xcode
 
 
 def has_swiftc() -> bool:
-    return shutil.which("swiftc") is not None
+    """A real swiftc in the selected developer directory. `/usr/bin/swiftc` is a stand-in on every Mac (it asks to
+    install the tools when run), so neither `which` nor running it can tell; `xcode-select -p` fails without them."""
+    d = run_text(["/usr/bin/xcode-select", "-p"])
+    return bool(d) and any((pathlib.Path(d) / rel).exists() for rel in SWIFTC_IN)
 
 
 def factory_present(m: dict) -> bool:
@@ -353,6 +376,12 @@ def expected_sha(m, row, data):
     return [row["sha256"], *row.get("also_accepted", [])]
 
 
+def in_place(m, row, data) -> bool:
+    """The row's path under the data root holds one of its accepted sha256s."""
+    p = pathlib.Path(data) / row["path"]
+    return p.exists() and file_sha(p) in expected_sha(m, row, data)
+
+
 def missing(m, data) -> list:
     """What is not in place (by existence and size; `verify` re-hashes). Slotted rows count as missing."""
     out = []
@@ -392,14 +421,31 @@ def move_aside(p, data, why) -> pathlib.Path:
 
 
 def source_url(base, name) -> str:
-    """A file `name` under a source: an https base URL, a file:// URL, or a local folder."""
-    if base.startswith(("https://", "http://", "file://")):
+    """A file `name` under a source: an https base URL or a local folder (a staged bundle). No other scheme."""
+    if base.startswith("https://"):
         return base.rstrip("/") + "/" + urllib.parse.quote(name)
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", base):
+        raise SetupError(f"source {base!r}: https or a local folder only")
     return pathlib.Path(base).expanduser().resolve().joinpath(name).as_uri()
+
+
+class HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to another https URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise SetupError(f"{req.full_url}: redirected to {newurl!r}, not https; refused")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def https_open(req, timeout=60):
+    return urllib.request.build_opener(HttpsOnlyRedirects()).open(req, timeout=timeout)
 
 
 def open_from(url, offset, opener=None):
     """A readable stream of `url` from byte `offset`. -> (stream, offset the stream starts at)."""
+    if not url.startswith(("https://", "file://")):
+        raise SetupError(f"{url}: https only")
     if url.startswith("file://"):
         f = open(urllib.request.url2pathname(urllib.parse.urlparse(url).path), "rb")
         f.seek(offset)
@@ -407,7 +453,7 @@ def open_from(url, offset, opener=None):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     if offset:
         req.add_header("Range", f"bytes={offset}-")
-    r = (opener or urllib.request.urlopen)(req, timeout=60)
+    r = (opener or https_open)(req, timeout=60)
     status = getattr(r, "status", None) or r.getcode()
     if offset and status == 206:
         got = re.match(r"bytes (\d+)-", r.headers.get("Content-Range", "") or "")
@@ -417,6 +463,12 @@ def open_from(url, offset, opener=None):
         r.close()
         raise SetupError(f"{url}: the server resumed at another byte ({said!r})")
     return r, 0                      # a whole body (the server ignored the range, or none was asked)
+
+
+def http_errors():
+    import http.client
+
+    return http.client.HTTPException
 
 
 def fetch(url, dest, size, sha, data, opener=None, log=print) -> pathlib.Path:
@@ -435,14 +487,23 @@ def fetch(url, dest, size, sha, data, opener=None, log=print) -> pathlib.Path:
         log(f"  {part.name}: longer than the file; moved aside to {move_aside(part, data, 'too-long')}")
         have = 0
     if have < size:
-        stream, start = open_from(url, have, opener)
-        if start != have:
-            log(f"  {dest.name}: the source does not resume; starting again")
-        with stream, open(part, "r+b" if start else "wb") as out:
-            out.seek(start)
-            out.truncate()
-            for b in iter(lambda: stream.read(CHUNK), b""):
-                out.write(b)
+        try:
+            stream, start = open_from(url, have, opener)
+            if start != have:
+                log(f"  {dest.name}: the source does not resume; starting again")
+            with stream, open(part, "r+b" if start else "wb") as out:
+                out.seek(start)
+                out.truncate()
+                left = size - start + 1                  # at most one byte past the size: a longer file is refused
+                while left > 0:
+                    b = stream.read(min(CHUNK, left))
+                    if not b:
+                        break
+                    out.write(b)
+                    left -= len(b)
+        except (urllib.error.URLError, OSError, http_errors()) as e:
+            raise SetupError(f"{dest.name}: the download stopped ({getattr(e, 'reason', None) or e}); run install "
+                             f"again: it resumes from the {part.stat().st_size if part.exists() else 0:,} bytes kept")
         log(f"  {dest.name}: {'resumed at ' + format(start, ',') + ' B, ' if start else ''}"
             f"{part.stat().st_size:,} of {size:,} B")
     got, n = file_sha(part), part.stat().st_size
@@ -509,8 +570,7 @@ def stage_asset(archive, m, name, stage, data, log=print) -> dict:
                     continue
                 seen.add(ti.name)
                 row = listed[ti.name]
-                here = pathlib.Path(data) / ti.name
-                keep = not (here.exists() and here.stat().st_size == row["bytes"] and file_sha(here) == row["sha256"])
+                keep = not in_place(m, row, data)
                 out = stage / ti.name
                 h, n = hashlib.sha256(), 0
                 with tf.extractfile(ti) as src:
@@ -598,8 +658,7 @@ def plan_text(m, data, source=None, upstream_source=None, python=None) -> str:
     lines += ["", "Written on this Mac:"]
     for f in m["files"]:
         if f["class"] == "setup":
-            src = {"recipe": f"a copy of {f.get('from')}",
-                   "menu-s": f"from your {m['plugin']['name']} factory presets ({m['plugin']['factory']}) and "
+            src = {"menu-s": f"from your {m['plugin']['name']} factory presets ({m['plugin']['factory']}) and "
                              f"{f.get('from')}, checked to sha256 {f.get('sha256')}",
                    "stock-plan": "the stock list (below) with this Mac's paths"}[f["how"]]
             lines.append(f"  {f['path']}: {src}")
@@ -666,10 +725,7 @@ def make_setup_files(m, data, staged: dict, stage) -> dict:
             continue                                  # in place already (under any accepted seal): kept as it is
         dest = pathlib.Path(stage) / f["path"]
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if f["how"] == "recipe":
-            src = staged.get(f["from"]) or pathlib.Path(data) / f["from"]
-            shutil.copyfile(src, dest)
-        elif f["how"] == "menu-s":
+        if f["how"] == "menu-s":
             table = staged.get(f["from"]) or pathlib.Path(data) / f["from"]
             write_menu_s(dest, table, m["plugin"]["factory"])
         else:
@@ -747,9 +803,17 @@ def install(m, data, accept, source=None, upstream_source=None, python=None, ope
     if reasons:
         raise SetupError("this Mac cannot run the song-file path:\n  " + "\n  ".join(reasons))
     py, _ = find_python(m, python)
+    planned = {f["path"]: expected_sha(m, f, data) for f in m["files"]}
+    bad = conflicts(m, data, planned)
+    if bad:
+        raise SetupError("these files exist with other content and setup never overwrites one; move them aside "
+                         "and run install again (nothing was downloaded):\n  " + "\n  ".join(bad))
     t0 = time.time()
     with install_lock(data):
         sd = setup_dir(data)
+        ready = ready_path(m, data)
+        if ready.exists():                  # a reinstall: model_preset.py stops using the environment until it is done
+            log(f"  {m['environment']['path']}: its ready marker moved aside to {move_aside(ready, data, 'reinstall')}")
         dl = sd / "downloads"
         log("Downloading (resumable; sha256-checked):")
         archives = {}
@@ -774,7 +838,6 @@ def install(m, data, accept, source=None, upstream_source=None, python=None, ope
         for a in m["assets"]:
             staged.update(stage_asset(archives[a["name"]], m, a["name"], stage / "assets" / a["name"], data, log))
         made = make_setup_files(m, data, staged, stage / "setup")
-        planned = {p: expected_sha(m, f, data) for f in m["files"] for p in [f["path"]]}
         bad = conflicts(m, data, planned)
         if bad:
             raise SetupError("these files exist with other content and setup never overwrites one; move them aside "
@@ -916,10 +979,11 @@ def main(argv=None) -> int:
             if why:
                 print(f"\nNot installable: {why}")
                 return 1
-            print(f"\nPlan hash: {plan_hash(text)}\nTo install exactly this list: python3 {pathlib.Path(__file__).name} "
-                  f"install --accept {plan_hash(text)}" + (f" --source {a.source}" if a.source else "")
-                  + (f" --upstream-source {a.upstream_source}" if a.upstream_source else "")
-                  + (f" --python {a.python}" if a.python else ""))
+            cmd = ["python3", str(pathlib.Path(__file__).resolve()), "install", "--accept", plan_hash(text)]
+            for flag, v in (("--source", a.source), ("--upstream-source", a.upstream_source), ("--python", a.python)):
+                if v:
+                    cmd += [flag, v]
+            print(f"\nPlan hash: {plan_hash(text)}\nTo install exactly this list: {' '.join(shlex.quote(c) for c in cmd)}")
             return 0
         if a.cmd == "install":
             install(m, data, a.accept, a.source, a.upstream_source, a.python)

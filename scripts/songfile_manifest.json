@@ -39,9 +39,9 @@
   {
    "name": "songfile-data-1.tar.gz",
    "url": "https://github.com/YoavBZ/neuraldsp-preset-generator/releases/download/songfile-data-1/songfile-data-1.tar.gz",
-   "bytes": "SLOT:U2: the bundle's own bytes and sha256, filled when U2 seals songfile-data-1",
-   "sha256": "SLOT:U2: the bundle's own bytes and sha256, filled when U2 seals songfile-data-1",
-   "members": "every file row naming this asset; a member's name is its path under the data root"
+   "bytes": 44454854,
+   "sha256": "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f",
+   "members": "every file row naming this asset; a member's name is its path under the data root (learn/product_bundle.MEMBER_PATHS)"
   },
   {
    "name": "SLOT:stock-swap: the stock DIs' asset (its own, or inside songfile-data-1), from the swap's adopted set",
@@ -101,8 +101,8 @@
    "path": "learn/trusted-data/pipeline-fix/model-input-lufs.json",
    "class": "record",
    "asset": "songfile-data-1.tar.gz",
-   "bytes": "SLOT:U2: the input-level record with its unread `sources` paths removed (U1 review note 2), re-pinned",
-   "sha256": "SLOT:U2: the input-level record with its unread `sources` paths removed (U1 review note 2), re-pinned",
+   "bytes": 10292,
+   "sha256": "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4",
    "licence": "ours (this repository's MIT licence): names, numbers and hashes",
    "row": "answers: our asset, its sources' paths removed"
   },
@@ -125,12 +125,15 @@
    "row": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
   },
   {
-   "path": "learn/pretrain-set/recipe-x-portable.json",
+   "path": "learn/pretrain-set/recipe-x.json",
    "class": "record",
    "asset": "songfile-data-1.tar.gz",
    "bytes": 591,
    "sha256": "65a455e3220d867a4ce1fab55c2609be6b16c52cf039127c1e4c252311d4fb11",
-   "licence": "ours (this repository's MIT licence): the render recipe, its average's path made relative (learn/product_records.PINS)",
+   "also_accepted": [
+    "2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894"
+   ],
+   "licence": "ours (this repository's MIT licence): U1's portable render recipe (its average's path made relative), shipped as recipe-x.json; this Mac's original seal is also accepted (learn/product_records.PINS)",
    "row": "render, search, canary: the recipe, re-sealed without its home path"
   },
   {
@@ -163,7 +166,7 @@
   {
    "path": "learn/trusted-data/pipeline-fix/ls/s-table.json",
    "class": "record",
-   "asset": "songfile-data-1.tar.gz",
+   "asset": "SLOT:stock-swap: the stock DIs' asset (its own, or inside songfile-data-1), from the swap's adopted set",
    "bytes": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
    "sha256": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
    "licence": "ours (this repository's MIT licence): per-amp numbers measured through the stock DIs",
@@ -350,6 +353,15 @@
    "row": "separate: X-LANCE manifest and code, a subset in our asset"
   },
   {
+   "path": "tools/xlance/code/system_card.md",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 2304,
+   "sha256": "0495ab571e61006a6bb6d5a781681169b49a9ab271f669333423c07b1d0372d5",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads, and its system card",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
    "path": "tools/xlance/weights/gtr_mss.pth",
    "class": "upstream",
    "url": "https://huggingface.co/chenxie95/xlance-msr-ckpt/resolve/c275b1fda995b98fc061ce571327f91b2ca666a2/gtr_mss.pth",
@@ -358,19 +370,6 @@
    "sha256": "813a92bd210e1fc7412d658c777e3676b4991e33499437ea2f830d7b58af2684",
    "licence": "MIT (Hugging Face model card metadata); fine-tuned from BS-RoFormer-SW (no licence stated); trained on MoisesDB and RawStems (its system card)",
    "row": "separate: X-LANCE weights, fetched upstream (D10)"
-  },
-  {
-   "path": "learn/pretrain-set/recipe-x.json",
-   "class": "setup",
-   "how": "recipe",
-   "from": "learn/pretrain-set/recipe-x-portable.json",
-   "bytes": 591,
-   "sha256": "65a455e3220d867a4ce1fab55c2609be6b16c52cf039127c1e4c252311d4fb11",
-   "also_accepted": [
-    "2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894"
-   ],
-   "licence": "ours (this repository's MIT licence)",
-   "row": "render, search, canary: the recipe, re-sealed without its home path"
   },
   {
    "path": "learn/song-settings/armB/menu-S.json",
