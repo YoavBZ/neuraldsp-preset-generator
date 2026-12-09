@@ -1,0 +1,459 @@
+{
+ "schema": "songfile-manifest-1",
+ "about": "What scripts/songfile_setup.py lays under the data root (~/ndsp-presets) so that scripts/model_preset.py runs product 0.7.133's routes (clean: brd-rebuild; crunch: brd-dyn; fallback: brd-model) on another Mac. One row per file the song-file path reads (any-Mac plan 2026-12-09, U0's traced class table, learn/product_trace.DATA_ROWS). Paths are relative to the data root; no home path, title or audio.",
+ "slot_rule": "A string value starting with 'SLOT:' is not filled yet and names what fills it. While any slot remains, `plan` gives no hash to accept and `install` refuses.",
+ "platform": {
+  "machine": "arm64",
+  "macos_min": "14.0",
+  "python": "3.14",
+  "why": "torch 2.14.0 has only a macOS 14 arm64 wheel for CPython 3.14"
+ },
+ "plugin": {
+  "name": "Morgan Amps Suite X",
+  "bundle": "Morgan Amps Suite X.component",
+  "version": "1.0.0",
+  "component_dirs": [
+   "/Library/Audio/Plug-Ins/Components",
+   "~/Library/Audio/Plug-Ins/Components"
+  ],
+  "factory": "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X",
+  "why": "learn/direct_stems.check_recipe refuses another plugin version (the recipe seals 1.0.0)"
+ },
+ "environment": {
+  "path": "tools/product-venv",
+  "requirements": "scripts/songfile-requirements.txt",
+  "ready": "songfile-ready.json",
+  "packages": 41,
+  "wheel_bytes": 220669213,
+  "why": "one environment for the three roles (msst, torch, main); review B6's lock"
+ },
+ "classes": {
+  "copy": "byte-equal copy, in our release asset",
+  "record": "a sealed derived record (or a declared change of one), in our release asset",
+  "setup": "written by setup on the user's Mac",
+  "upstream": "fetched from its upstream source at a pinned revision",
+  "system": "the user's own: macOS, the developer tools, Morgan Amps Suite X and its factory folder",
+  "not_needed": "read on this Mac only: a sealed record stands in, or it is made at run time"
+ },
+ "assets": [
+  {
+   "name": "songfile-data-1.tar.gz",
+   "url": "https://github.com/YoavBZ/neuraldsp-preset-generator/releases/download/songfile-data-1/songfile-data-1.tar.gz",
+   "bytes": "SLOT:U2: the bundle's own bytes and sha256, filled when U2 seals songfile-data-1",
+   "sha256": "SLOT:U2: the bundle's own bytes and sha256, filled when U2 seals songfile-data-1",
+   "members": "every file row naming this asset; a member's name is its path under the data root"
+  },
+  {
+   "name": "SLOT:stock-swap: the stock DIs' asset (its own, or inside songfile-data-1), from the swap's adopted set",
+   "url": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "bytes": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "sha256": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "licence": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set"
+  }
+ ],
+ "files": [
+  {
+   "path": "learn/trusted-data/pipeline-fix/adopted-model.json",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 1317,
+   "sha256": "528f70a0fd97a1e555e71cb7bdb72ce599ebce83ecaa6b5bd0d9352c18b91827",
+   "licence": "ours (this repository's MIT licence)",
+   "row": "answers, pick: our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261042.json",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 626027,
+   "sha256": "dc5d8313898e3414356d4ca6d50fa5f943571dc10c736beb1fe7330d7f8b9f74",
+   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "row": "answers, pick: the settings model's runs, our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261042-final.pt",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 4297389,
+   "sha256": "142517a2dce41bcd81e9ca4b7b332aac455e6b0c0cb8e7bde9377128d03a7643",
+   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "row": "answers, pick: the settings model's runs, our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261043.json",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 626258,
+   "sha256": "113821fb5579f53561e16793b9753fd4e1ecaa5a0fa9d915b58b10b0f65a4da9",
+   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "row": "answers, pick: the settings model's runs, our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/runs/C3r-all-20261043-final.pt",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 4297389,
+   "sha256": "ad2fd3fbc8f292f8a67af46af87683e7b279088c0631f9de0e6316fa4c0de76d",
+   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "row": "answers, pick: the settings model's runs, our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/model-input-lufs.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": "SLOT:U2: the input-level record with its unread `sources` paths removed (U1 review note 2), re-pinned",
+   "sha256": "SLOT:U2: the input-level record with its unread `sources` paths removed (U1 review note 2), re-pinned",
+   "licence": "ours (this repository's MIT licence): names, numbers and hashes",
+   "row": "answers: our asset, its sources' paths removed"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/c3/trained-union.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 4481,
+   "sha256": "a7d8f135ef7228cbafc1ff72031b00e27b0c4ddd2fe152aa8418677c18cdf819",
+   "licence": "ours (this repository's MIT licence): names and a hash (learn/product_records.PINS)",
+   "row": "the hold: replaced by a sealed record (c3/trained-union.json)"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/goat/mic-lists.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 689,
+   "sha256": "6ca2a85c826797c0a941c4c8aa223b647e66c23c2088061f7704917716cbcd7b",
+   "licence": "ours (this repository's MIT licence): names (learn/product_records.PINS)",
+   "row": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "path": "learn/pretrain-set/recipe-x-portable.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 591,
+   "sha256": "65a455e3220d867a4ce1fab55c2609be6b16c52cf039127c1e4c252311d4fb11",
+   "licence": "ours (this repository's MIT licence): the render recipe, its average's path made relative (learn/product_records.PINS)",
+   "row": "render, search, canary: the recipe, re-sealed without its home path"
+  },
+  {
+   "path": "learn/song-settings/armB/menu-S-table.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 24824,
+   "sha256": "a88c026755764c395845983f56ac71bf64c9d20c23ee64a6cba9be54bb9023aa",
+   "licence": "ours (this repository's MIT licence): key order and switch/zero overrides, no factory knob value (review B3; learn/product_records.PINS)",
+   "row": "answers: derived at setup from the user's factory XML (B3)"
+  },
+  {
+   "path": "learn/direc/cache/average-fold2.npy",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 8324,
+   "sha256": "9aa3c3bfefc2bc5ba21394be29876b5ef5e0120ad2f55f0b890e599ec3bee9a8",
+   "licence": "ours (this repository's MIT licence): a smoothed average spectrum, not audio",
+   "row": "render, search, canary: the average, our asset, byte-equal"
+  },
+  {
+   "path": "learn/direc-sep/models-ctl-f2/fold2.pt",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 39151541,
+   "sha256": "7b8b83f2349f287dcbd987eb77c0b089f9f88acf8a713c6087d650b1f8f81a92",
+   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "row": "rebuild: C' fold 2, our asset, byte-equal"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/ls/s-table.json",
+   "class": "record",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "sha256": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "licence": "ours (this repository's MIT licence): per-amp numbers measured through the stock DIs",
+   "row": "pick: our asset, byte-equal"
+  },
+  {
+   "path": "tools/xlance/manifest.json",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 1398,
+   "sha256": "e2bdbcd5eec31353d33fa3ee0c933e3b912d1d35a851b05b8f146c362736a46c",
+   "licence": "ours (this repository's MIT licence): the record of X-LANCE's upstream fetch",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/LICENSE",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 1068,
+   "sha256": "6af3eda47faa057340b901beca436d53230e6a9e12f8cc9e0acbe2a02a17e5b1",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/configs/gtr_mss.yaml",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 2585,
+   "sha256": "e8862ef29a2d0f0a025157b73b0fe255e2b58dd304a5e9b4def7cd16399361a1",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/inference.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 10207,
+   "sha256": "3a1d15b35549ad26c545fc197b103e9ff53a16b88d36305b2882723efd04ff55",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/MelRNN.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 2323,
+   "sha256": "42155dae8588fad1310a7c6ac06fa4e85a0e1e45cff3197bda29f0c8978edc86",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/MelRoFormer.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 2419,
+   "sha256": "e6e5b49fc6720fb46279ab4502ca23eb9f9b46099fcd21b903558627028611f1",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/UFormer.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 16174,
+   "sha256": "04a2e40fcf903cf38a7dd6a82abfb1f8923fe4df44bc4a447e74d015fe3a67eb",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/UNet.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 2595,
+   "sha256": "1dd5ea7991837160171cf41a71faa580be6afe97575aeff6f08223f63e6c6d57",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/__init__.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/bs_roformer/__init__.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/bs_roformer/attend.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 3681,
+   "sha256": "0459d799ade55541df2994b0becf7aec12214491360c5a06e346f6d615eaed15",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/bs_roformer/attend_sage.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 5799,
+   "sha256": "fc9fdfe3bd896edc2949b65d02196b2a683b55a886bc5a6b3794b24d453c1d02",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/bs_roformer/bs_roformer.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 22062,
+   "sha256": "9dc3b07369340f90e9ce007b47a0c9a800d55c91af60724eaa9793ffa7232b09",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/models/bs_roformer/mel_band_roformer.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 21227,
+   "sha256": "e1dfe6661d7e8844cb566a2dbf18b740caeb05ba6c55d855c319b88157222b4e",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/__init__.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/generator/ConvNeXt2DBlock.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 3269,
+   "sha256": "915cc40719ebd4845ec8154bd79b0191180bc28fb17b149801091491f76cc345",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/generator/RNNBlock.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 4294,
+   "sha256": "4602d7898379c8c544a80cd188b901ae1dc045decf9b66788af66173983b0fa8",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/generator/RoFormerBlock.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 4310,
+   "sha256": "183c00b17b7e3f28b9d59f786b7ba75cb259d634da6a94d57ab23aa01549c838",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/generator/__init__.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/code/modules/spectral_ops.py",
+   "class": "copy",
+   "asset": "songfile-data-1.tar.gz",
+   "bytes": 7984,
+   "sha256": "43d4766e893de38fe2737447f1bd249dfc401720e30251f708d773253e08aec4",
+   "licence": "MIT (its LICENSE, (c) 2025 Yongyi Zang): ModistAndrew/xlance-msr at 7f55df1f84b127aaa27f57f9436538529ad09643, the files the separate stage reads",
+   "row": "separate: X-LANCE manifest and code, a subset in our asset"
+  },
+  {
+   "path": "tools/xlance/weights/gtr_mss.pth",
+   "class": "upstream",
+   "url": "https://huggingface.co/chenxie95/xlance-msr-ckpt/resolve/c275b1fda995b98fc061ce571327f91b2ca666a2/gtr_mss.pth",
+   "revision": "c275b1fda995b98fc061ce571327f91b2ca666a2",
+   "bytes": 204409973,
+   "sha256": "813a92bd210e1fc7412d658c777e3676b4991e33499437ea2f830d7b58af2684",
+   "licence": "MIT (Hugging Face model card metadata); fine-tuned from BS-RoFormer-SW (no licence stated); trained on MoisesDB and RawStems (its system card)",
+   "row": "separate: X-LANCE weights, fetched upstream (D10)"
+  },
+  {
+   "path": "learn/pretrain-set/recipe-x.json",
+   "class": "setup",
+   "how": "recipe",
+   "from": "learn/pretrain-set/recipe-x-portable.json",
+   "bytes": 591,
+   "sha256": "65a455e3220d867a4ce1fab55c2609be6b16c52cf039127c1e4c252311d4fb11",
+   "also_accepted": [
+    "2cdb778139ccaa29d506528e0458d49504f043f0e7f5387498666a1414596894"
+   ],
+   "licence": "ours (this repository's MIT licence)",
+   "row": "render, search, canary: the recipe, re-sealed without its home path"
+  },
+  {
+   "path": "learn/song-settings/armB/menu-S.json",
+   "class": "setup",
+   "how": "menu-s",
+   "from": "learn/song-settings/armB/menu-S-table.json",
+   "bytes": 25999,
+   "sha256": "48e322a3dffef8ccb14c1d892981ff8e5e05b62e8ab1ad73b75bbf240bad673d",
+   "licence": "derived on your Mac from your own Morgan Amps Suite X factory presets; never shipped",
+   "row": "answers: derived at setup from the user's factory XML (B3)"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/a1/plan.json",
+   "class": "setup",
+   "how": "stock-plan",
+   "from": "stock",
+   "licence": "ours (this repository's MIT licence): the stock list, with this Mac's paths",
+   "row": "render: the stock list, written by setup"
+  }
+ ],
+ "stock": {
+  "clean": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+  "crunch": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+  "form": "per class, a list of {unit, di, path, start_s}: `path` under the data root, a file row of class copy; setup writes a1/plan.json's `stock` with each path made absolute"
+ },
+ "not_needed": [
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/c2/",
+   "why": "the hold: replaced by a sealed record (c3/trained-union.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/search-c2/",
+   "why": "the hold: replaced by a sealed record (c3/trained-union.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/real/search-c2/",
+   "why": "the hold: replaced by a sealed record (c3/trained-union.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/units.json",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/ear.json",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/heavy",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/lags/",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "prefix": "learn/trusted-data/pipeline-fix/goat/search/",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"
+  },
+  {
+   "prefix": "references/datasets-set3/_tools/",
+   "why": "search: mic lists, replaced by a sealed record (goat/mic-lists.json): goat_labels imports classify from here (the code review's fix 2)"
+  },
+  {
+   "prefix": "learn/render-slots/",
+   "why": "all renders: created at run time"
+  }
+ ],
+ "system": [
+  {
+   "path": "/Library/Audio/Plug-Ins/Components/Morgan Amps Suite X.component",
+   "why": "the plugin (status)"
+  },
+  {
+   "path": "/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X",
+   "why": "the factory starts (menu-S.json, the written preset)"
+  },
+  {
+   "path": "/Library/Developer/CommandLineTools/SDKs",
+   "why": "swiftc builds the render server (status)"
+  },
+  {
+   "path": "/System/Library/CoreServices/SystemVersion.plist",
+   "why": "the macOS version"
+  }
+ ]
+}

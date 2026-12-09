@@ -37,9 +37,11 @@ the delay reader's delay, below): the generate skill adds the song research's ef
 research's mix and feedback (`--delay-mix` and `--delay-feedback`, 0-1, together) or a declared 0.30/0.30 default.
 When it hears none, the delay is left as research sets it.
 
-Only on a machine with the model's data (`~/ndsp-presets`) and its environments. Interpreters can be
-set with NDSP_MSST_PY, NDSP_TORCH_PY and NDSP_MAIN_PY. A stage whose output exists is not run again,
-so a stopped run resumes with the same command (add `--force` when the stopped run already wrote --out); a
+Only on a machine with the model's data (`~/ndsp-presets`) and its environments: this repository's Mac, or a Mac
+set up with `scripts/songfile_setup.py` (any-Mac plan U4). Interpreters: `~/ndsp-presets/tools/product-venv` for all
+three roles once setup has marked it ready (`songfile-ready.json`), else this Mac's three as before (msst-venv,
+demucs-venv, the repository's .venv); NDSP_MSST_PY, NDSP_TORCH_PY and NDSP_MAIN_PY override either.
+A stage whose output exists is not run again, so a stopped run resumes with the same command (add `--force` when the stopped run already wrote --out); a
 stopped search restarts its own stage from the start, because its record is written only at its end.
 `--write-only` writes from an existing WORK_DIR (route.json's preset when the rebuild route made one).
 No render slot is taken here: each child that renders (render, search, the canary) takes its own
@@ -53,6 +55,7 @@ import argparse
 import json
 import os
 import pathlib
+import shlex
 import subprocess
 import sys
 import time
@@ -71,6 +74,11 @@ TOOLS = DATA / "tools"
 # Morgan Amps Suite X's factory folder: the same 108 presets at the same paths as the original's (2026-12-05).
 FACTORY = pathlib.Path("/Library/Audio/Presets/Neural DSP/Morgan Amps Suite X")
 ADOPTED = DATA / "learn/trusted-data/pipeline-fix/adopted-model.json"
+# The one environment songfile_setup.py makes (scripts/songfile_manifest.json `environment`); used only once setup has
+# written its ready marker, the install's last step.
+PRODUCT_VENV = TOOLS / "product-venv"
+PRODUCT_READY = PRODUCT_VENV / "songfile-ready.json"
+SETUP = "python3 " + shlex.quote(str(PLUGIN_ROOT / "scripts" / "songfile_setup.py"))   # said where data is missing
 DELAY_DEFAULT_FROM = "the declared default (no song research given)"   # product_path's record of the default
 VERSIONS = ("stem", "stem_C", "stem_L", "stem_R", "stem_S", "xlst_mdxc")   # learn/product_path.VERSIONS
 VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L": "the left channel",
@@ -114,13 +122,24 @@ def main_python() -> pathlib.Path:
         if p.exists():
             return p
     die("No main .venv found at or above the plugin root (an installed copy has none): set NDSP_MAIN_PY to the "
-        "repository's .venv/bin/python.")
+        f"repository's .venv/bin/python, or set this Mac up with `{SETUP} plan` (then install).")
+
+
+def product_python():
+    """product-venv's interpreter once setup has marked it ready, else None (a half-made environment is not used)."""
+    p = PRODUCT_VENV / "bin/python"
+    return p if PRODUCT_READY.exists() and p.exists() else None
 
 
 def interpreters() -> dict:
-    return {"msst": pathlib.Path(os.environ.get("NDSP_MSST_PY", TOOLS / "msst-venv/bin/python")),
-            "torch": pathlib.Path(os.environ.get("NDSP_TORCH_PY", TOOLS / "demucs-venv/bin/python")),
-            "main": pathlib.Path(os.environ["NDSP_MAIN_PY"]) if "NDSP_MAIN_PY" in os.environ else main_python()}
+    """{role: interpreter}. NDSP_*_PY first; then product-venv for every role when ready; else 0.7.133's choice."""
+    prod = product_python()
+    if prod is None:
+        return {"msst": pathlib.Path(os.environ.get("NDSP_MSST_PY", TOOLS / "msst-venv/bin/python")),
+                "torch": pathlib.Path(os.environ.get("NDSP_TORCH_PY", TOOLS / "demucs-venv/bin/python")),
+                "main": pathlib.Path(os.environ["NDSP_MAIN_PY"]) if "NDSP_MAIN_PY" in os.environ else main_python()}
+    return {role: pathlib.Path(os.environ[var]) if var in os.environ else prod
+            for role, var in (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))}
 
 
 def stage_args(stage: str, args) -> list:
@@ -170,7 +189,8 @@ def run_stages(args) -> dict:
     times = {}
     for name, p in py.items():
         if not p.exists():
-            die(f"The {name} interpreter is missing: {p}")
+            die(f"The {name} interpreter is missing: {p}\n  On a Mac without this repository's environments, set it up "
+                f"with `{SETUP} plan` (then install).")
     done = args.work / "window.json"
     if done.exists():                     # a resumed run must be the same song and window
         w = json.loads(done.read_text())
@@ -555,7 +575,8 @@ def run(args) -> None:
         if not args.song or not args.cls:
             die("--song and --cls are required unless --write-only.")
         if not ADOPTED.exists():
-            die(f"The model path needs the model's data ({ADOPTED}); use the research path instead.")
+            die(f"The model path needs the model's data ({ADOPTED}): set this Mac up with `{SETUP} status`, then "
+                f"`plan` and `install`; or use the research path instead.")
         args.work.mkdir(parents=True, exist_ok=True)
         times = run_stages(args)
     result = json.loads((args.work / "preset.json").read_text())
