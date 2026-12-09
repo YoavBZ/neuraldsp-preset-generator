@@ -200,3 +200,23 @@ def test_the_twin_report_checks_on_fixed_rows_and_reads_the_transfer():
     assert tr["at_threshold"]["wet"] + tr["at_threshold"]["dry"] == 80 and "B2" in tr["note"]
     one = TW.twin_report_of([r for r in rows if r.get("batch") in (None, 0)])
     assert one["dlt"]["code"] == "DLT-round" and one["checks"] == []
+
+
+def test_the_first_round_draw_is_sealed_after_the_declaration():
+    import json
+    import pathlib
+
+    from learn import board as B
+
+    doc = json.loads((pathlib.Path(__file__).resolve().parents[1] / B.LEDGER_PATH).read_text())
+    e = next(t for t in doc["tests"] if t["test_id"] == B.LEDGER_ID)
+    ks = list(e)
+    d = e[D.KEY_TWINS]
+    assert ks.index(D.KEY_TWINS) > ks.index(D.KEY) and d["renders"] == 0 and d["seed"] == D.SEED_TWINS
+    assert d["sha256"].startswith("e2cdeeee") and d["batches"] == list(range(D.FIRST_ROUND))
+    assert d["counts"]["twins"] == D.BATCH * D.FIRST_ROUND == sum(d["counts"]["by_kind"].values())
+    assert d["counts"]["reverb_on_both"] == TW.REVERB_PER_BATCH * D.FIRST_ROUND and d["leak"]["hits"] == 0
+    assert TW.MIN_TIME_MS <= d["wet_time_ms"]["min"] and d["wet_time_ms"]["max"] <= 800.0
+    assert d["renders_next"] == TW.RENDERS_PER_TWIN * d["counts"]["twins"]
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(d), patterns=hexless) == []
