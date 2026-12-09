@@ -1554,7 +1554,8 @@ def test_read_tables_key_brda1_by_its_read_id_and_never_through_brdr():
     assert B.READ_TABLES[B.SPLIT_PAIR] is B.BRDP_TABLE and B.READ_TABLES[B.READ_REALAMP] is B.BRDA_TABLE
     assert B.READ_TABLES[B.REBUILD_PAIR] is B.BRDR_TABLE and B.READ_ID_TABLES == (B.READ_REALAMP, B.READ_REBUILD4,
                                                                                   B.READ_DYN_CRUNCH, B.READ_DYN_CLEAN,
-                                                                                  B.READ_FX)
+                                                                                  B.READ_FX, B.READ_DELAY,
+                                                                                  B.READ_DELAY_2)
     for first, second in B.REALAMP_ROWS.values():
         assert B.table_of_read(B.READ_REALAMP, first, second) is B.BRDA_TABLE
         assert P.read_table(B.READ_REALAMP, first, second) is B.BRDA_TABLE

@@ -2042,6 +2042,73 @@ def brde_table_problems(table=BRDE_TABLE):
     return table_problems(table, (ROW_FIRST, ROW_SECOND), brde_states())
 
 
+# brd-delay (declared 2026-12-09; ledger `phase_board_delay`; its pure core and declaration are `learn/board_delay.py`):
+# the product's preset at 0.7.133 (brd-prod) with the delay block set from the song by a dedicated detector. Its first
+# page brdl-1 (the review's B5: the 28 held-out brd-fx page songs when the frozen detector fires on 8 or more of them,
+# else fresh songs), a later fresh page brdl-2 (its own deciding row; the pooled row beside at 95%). Keyed by read id;
+# brd-prod stands for each built slot's product entry (`PROD_OF`, `prod_second`) as on brde-1. No held cell: the score
+# sits beside and never holds the page (brd-fx showed J0 cannot tell the right delay from none).
+DELAY = "brd-delay"
+READ_DELAY, READ_DELAY_2 = "brdl-1", "brdl-2"
+DELAY_PAIR = (DELAY, PROD)             # first over second
+PROD_READS = (READ_FX, READ_DELAY, READ_DELAY_2)
+BRDL_THIN = BRDE_THIN                  # judged two-letter first hearings: under 8, not a read
+BRDL_STOPS = ("DLS-stop: no board read (the held-out read neither fired on enough songs nor showed the merit and "
+              "supply for a fresh page); never 'delay cannot be set from the song'",
+              "a technical stop of phase_board_delay (a data fault rerun under the unchanged freeze hash, the render "
+              "path, a repeat not bit-exact)")
+BRDL_TABLE = (
+    {"code": "BRDL-stopped", "match": {"stopped": True},
+     "when": "no page: " + "; ".join(BRDL_STOPS),
+     "then": ("no board read; the part that fell short (time, on/off or level) with its numbers goes to the user; "
+              "delay stays as research sets it; the user picks the next effects route. The built slots keep their "
+              "best"), "best": ROW_SECOND},
+    {"code": "BRDL-void", "match": {"stopped": False, "read": False},
+     "when": "the page has under 85% of its first hearings answered (board.min_read)",
+     "then": "the page is not read; finish it", "best": ROW_SECOND},
+    {"code": "BRDL-thin", "match": {"stopped": False, "read": True, "thin": True},
+     "when": (f"fewer than {BRDL_THIN} two-letter first hearings judged (ranked, not can't-judge): at 8 the board's "
+              "power at a true share of 0.8 is 0.5"),
+     "then": "not a read: the counts and the share go to the user", "best": ROW_SECOND},
+    {"code": "BRDL-above", "match": {"stopped": False, "read": True, "thin": False, "reading": HEARD_ABOVE},
+     "when": "brd-delay heard above brd-prod on the pooled two-letter cards (the all row, 90%, delete-one-song)",
+     "then": ("brd-delay is the current best for built songs where a delay is read (Morgan's own delay in the truth; "
+              "released songs stay unjudged). The product stage (Phase 5) is planned; the user's call. Its parity runs "
+             "on the stock DIs in force at that time, named in its plan (board_delay.STOCK_RULE)"),
+     "best": ROW_FIRST},
+    {"code": "BRDL-unknown", "match": {"stopped": False, "read": True, "thin": False, "reading": NOT_KNOWN},
+     "when": "brd-delay over brd-prod not known by ear (the all row)",
+     "then": ("brd-delay stays a candidate: the share, its 90% interval, the closeness gap, the power at the "
+              "interval's upper end and the split rows to the user, who chooses a second page (brdl-2, sized from the "
+              "observed share, its supply named) or parks it. Never 'failed'"), "best": ROW_SECOND},
+    {"code": "BRDL-below", "match": {"stopped": False, "read": True, "thin": False, "reading": HEARD_BELOW},
+     "when": "brd-delay heard below brd-prod (the all row)",
+     "then": ("dropped as built, with its effect size; the card notes and the rows (true-on against false-on cards, "
+              "right against wrong time, shipped against reduced) say what lost; one evidence-led fix to that part, "
+              "then the user decides on a re-read"), "best": ROW_SECOND},
+)
+for _rid in (READ_DELAY, READ_DELAY_2):
+    READ_TABLES[_rid] = BRDL_TABLE                                 # keyed by read id: its second resolves per slot
+    READ_SLOTS[_rid] = (("built", "clean"), ("built", "crunch"))
+del _rid
+READ_ID_TABLES = tuple(k for k in READ_TABLES if isinstance(k, str))
+
+
+def brdl_states():
+    """Every reachable state of BRDL_TABLE: a stop; a page not read (any thinness and reading); a read page thin (any
+    reading) or not thin with each reading. No hold: the score sits beside."""
+    out = [{"stopped": True}]
+    for r in (False, True):
+        for th in (False, True):
+            out += [{"stopped": False, "read": r, "thin": th, "reading": x} for x in READINGS]
+    return out
+
+
+def brdl_table_problems(table=BRDL_TABLE):
+    """(Pure.) BRDL_TABLE's guard over its states; a cell's best is the read's first or second entry."""
+    return table_problems(table, (ROW_FIRST, ROW_SECOND), brdl_states())
+
+
 def prod_second(rid, second, slot, cur):
     """(Pure.) The read's second as seen by a slot: on a brd-prod read (`PROD_READS`), brd-prod stands for the entry
     the product reproduces on that slot (`PROD_OF`) when that entry is the slot's current best; otherwise `second`."""
