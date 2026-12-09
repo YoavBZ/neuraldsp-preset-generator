@@ -28615,6 +28615,16 @@
      "N5": "done: the label-source overlap (pool DI files that are only twin label sources) reported beside the leak test",
      "screen_stop_wording": "a screen stop reads 'no board read', never 'delay can't be read'"
     },
+    "code_review": {
+     "doc": "delay-code-review.md (2026-12-09, PR #695: PASS WITH FIXES, 5 binding, 11 not)",
+     "fix_1": "the freeze covers every file and pinned function the read depends on, and numpy's version (FREEZE_RULE)",
+     "fix_2": "report.json's sha256 is checked by the freeze (its false-on rate decides the DLS cell)",
+     "fix_3": "DLS-broken writes the fault only, to held-out-broken-<k>.json, and the read reruns only under the same freeze (HELD_OUT_RULE broken)",
+     "fix_4": "B2's E1e-to-twins transfer row in the twin report (TWIN_RULE transfer)",
+     "fix_5": "the declared stock base (STOCK_RULE)",
+     "taken": "N1 (199 E1e clips), N2 (the plan doc's wording), N3 (short factory times redrawn), N4 (DLT on fixed evaluation rows), N6 (float64 band levels), N7 (3/4 of a beat), N8 (the census in the freeze), N9 (route 3's overlap check if released), N10 (the disk estimate), N11 (window sha256s)",
+     "noted": "N5: the level prior 0.30 is right (0.32 was the grid's upper point); for the next user update"
+    },
     "implementer_calls": [
      "the measure's own constants (echo_asym.CONSTANTS_SOURCE): 1-ms frames of 1024 samples, whole-tone bands 100 to 6,400 Hz, a strong start rises 3 dB over 5 ms (largest within 15 ms; level the peak within 20 ms; within 40 dB of the band's loudest), a start weighs its rise capped at 30 dB, one-way when 1 to 40 dB quieter, the lag histogram smoothed by 1% of the lag (at least 1 ms), lags to 1.7 s; set a priori and checked on synthetic signals only",
      "a band-support feature: the share of bands near the peak lag with more forward than backward weight (on the synthetic notes, two partials beating in one band made decaying one-way rises at their own period)",
@@ -28629,7 +28639,10 @@
      "a fresh page's wet blocks hold the delay module only (B7's pin)",
      "B6's beat multiples: 1/4, 1/2, 1 and 2 beats, within 10%",
      "the level prior recomputed from the installed factory folder: mix 0.17 (the test population) and feedback 0.30 (the delay-on blocks as shipped); the user's 'about 0.32' was board_fx.GRID's upper feedback point",
-     "the catch's lower bound for the projection: the 90% Wilson interval"
+     "the catch's lower bound for the projection: the 90% Wilson interval",
+     "the code review's fix 1: board.py is pinned by its cell functions' source (it changes with every board step); the other read files whole",
+     "the code review's N3: a short factory time is redrawn, not declared",
+     "the code review's N4: DLT's check on the evaluation rows without the newest batch, fitted with and without it"
     ],
     "limits": [
      "dev and the held-out set share the four pool backing sessions (unavoidable; B2): dev rows are in-sample and beside only",
@@ -28641,14 +28654,15 @@
     "held_out": {
      "set": "the 28 brd-fx page forms (16 with a delay, 12 without: 6 dry, 6 reverb or tremolo without delay)",
      "wording": "read once by brd-fx's frozen setter (stem cepstrum time, cep_h, J0 delay loop; 21 forms; recorded in set/*.json, not inspected beyond the audit's maximum); never read by the new detector; never heard",
-     "guard": "the held-out loader (board_delay_screen.held_out) refuses unless phase_board_delay_freeze is sealed on origin/main with freeze.json's sha256 and the frozen files are unchanged, and refuses a second read (held-out-read.json exists, or phase_board_delay_screen_outcome is in the ledger). It reads the page draw's truth and the work folders' window audio and rebuilt guitar; it never opens set/*.json's delay fields",
+     "guard": "the held-out loader (board_delay_screen.held_out) refuses unless phase_board_delay_freeze is sealed on origin/main with freeze.json's sha256 and everything it records is unchanged (FREEZE_RULE), and refuses a second read (held-out-read.json exists, or phase_board_delay_screen_outcome is in the ledger, or an earlier record is not DLS-broken under this same freeze). It reads the page draw's truth and the work folders' window audio and rebuilt guitar; it never opens set/*.json's delay fields",
      "d1_beside": "D1's row on the held-out set is labelled 'already computed by brd-fx' (brd-fx's setter read the same stems' cepstrum); it is read after the freeze and decides nothing",
-     "broken": "DLS-broken reruns the held-out read only with the freeze hash unchanged (a data fault, not a result)",
+     "broken": "every form is measured before any detector runs; a data fault writes held-out-broken-<k>.json holding the fault and the freeze's sha256 only (no form, count or detector output), never held-out-read.json; after the data is fixed the read reruns only under the same freeze (a data fault, not a result)",
+     "window_sha256": "the read records each form's window audio file's sha256 for the audit (code review N11)",
      "sessions": "3 backing sessions carry 13, 11 and 3 forms, a fourth 1: the by-session rows are beside",
      "beat": "3 of the 16 delay forms have true times within 1% of 512 ms, the Hazael backing's beat: time hits are split by a beat multiple (BEAT_RULE)",
      "out_of_range": "one delay form at 16 ms (mix 1.0) lies outside 60 to 800 ms: it counts as a miss, declared"
     },
-    "e1e": "E1e's 770 clips (original plugin; mixes over each song's own session) train or tune nothing the freeze holds unless their DI file and backing session are outside every held-out form and every page tier (the four pool roots' songs, folds 0 and 2): about 206 clips. E1e is a transfer row beside (trained on E1e, tested on X: dev now, the twins after Phase 2), never the held-out set's sessions",
+    "e1e": "E1e's 770 clips (original plugin; mixes over each song's own session) train or tune nothing the freeze holds unless their DI file and backing session are outside every held-out form and every page tier (the four pool roots' songs, folds 0 and 2): 199 clips kept on 4 sessions (157, 22, 15 and 5 clips); 498 leave by session and 73 by DI file (a fifth pool DI file among them, 7 clips, beyond the plan review's four). E1e is a transfer row beside (trained on E1e and the bank, tested on X: dev in Phase 1, the twins in Phase 2's report), never the held-out set's sessions",
     "measure": {
      "features": [
       "excess",
@@ -28746,10 +28760,11 @@
      "level_prior_rule": "the user (2026-12-09): an unreadable level takes the factory population's median, recomputed from the installed X factory folder (board_fx.FACTORY_RULE): the delay mix over the test population (the delay-on blocks' mix as shipped and halved in equal share: Q3, as board_fx.GRID), the feedback over the delay-on blocks as shipped (feedback is never reduced); rounded to 2 decimals (72 delay-on files on 2026-12-09: mix 0.17, feedback 0.30)",
      "time_tol": 0.1,
      "time_tol_tight": 0.05,
-     "beat": "B6: a delay form's true time is 'on the beat' when it lies within 10% of 1/4, 1/2, 1 or 2 beats of its backing's tempo (the backing's tempo as the page draw resolved it, board_fx.tempo_of); time hits are reported apart on and off the beat",
+     "beat": "B6: a delay form's true time is 'on the beat' when it lies within 10% of 1/4, 1/2, 3/4 (a dotted eighth), 1 or 2 beats of its backing's tempo (the backing's tempo as the page draw resolved it, board_fx.tempo_of); time hits are reported apart on and off the beat",
      "beat_fractions": [
       0.25,
       0.5,
+      0.75,
       1.0,
       2.0
      ],
@@ -28785,9 +28800,12 @@
      "recipes": "pairs of the stem-pairs bank (plan.json: a DI window, a dry true preset from another DI file's label, a backing section of the bank's 7 sessions, the mix draws), usable (rendered, built, not dropped), one twin a DI window per round, seeded (SEED_TWINS)",
      "leak": "no twin's DI window is a DI file of any of the four pool roots (folds 0 and 2) or of the held-out set, and no twin's backing session is a pool or page session (B7); pool DI files that appear only as label sources are counted beside (N5)",
      "forms": "each twin has a dry form (the label preset, every time effect off) and a wet form (the same preset with the drawn delay block, and with the drawn reverb on both forms where drawn); both rendered on X by board_fx_build.render_doc (a fresh process, one silent prime, the kept render at 0 s), mixed by stem_pairs.mix_of with the pair's own recipe, separated by X-LANCE (stem_pairs' separator): 4 renders and 2 separations a twin. The two forms differ only in the delay block (tested)",
-     "blocks": "per batch of 200: 100 factory delay modules (the delay module only, board_fx.block_settings at the bank backing's tempo; 50 as shipped, 50 reduced: Q3) from the twins' factory files, and 100 uniform draws (time log-uniform in 60 to 800 ms, mix uniform in 0.04 to 0.60, feedback uniform in 0 to 0.60, the other delay keys from a twin factory file); 50 twins carry a factory reverb module as shipped on both forms (N3: the curve with and without them)",
+     "blocks": "per batch of 200: 100 factory delay modules (the delay module only, board_fx.block_settings at the bank backing's tempo; 50 as shipped, 50 reduced: Q3) from the twins' factory files, and 100 uniform draws (time log-uniform in 60 to 800 ms, mix uniform in 0.04 to 0.60, feedback uniform in 0 to 0.60, the other delay keys from a twin factory file); 50 twins carry a factory reverb module as shipped on both forms (N3: the curve with and without them). A factory module whose resolved time is under 60 ms (free-running times are not folded) is redrawn from the next file of the twin's seeded order, so every wet twin's true time lies in 60 to 800 ms (code review N3)",
      "factory_split": "the delay-on factory files less every file brd-fx's page draw used (the held-out truths) are split once, seeded (SEED_TWINS): half the twins', half the fresh page's (BLOCK_RULE), so no page block's file trained the detector",
      "repeat": "the first 2 twins of a round render their wet form twice; the two must be bit-exact, else a technical stop",
+     "stop_rule": "DLT's check compares two AUCs on the same evaluation rows: every training row except the newest batch's twins, scored leave-one-backing-session-out by a fit without and a fit with the newest batch added to every fold's training rows (its own session's rows left out too) (code review N4)",
+     "transfer": "B2's transfer row in the twin report: a fit on E1e (kept) and the bank alone, read on every twin form: the AUC, and at its threshold the true-ons, wrong times and false-ons (code review fix 4)",
+     "disk": "about 5.4 MB a twin form (render, mix, stem): about 4.3 GB a first round (code review N10)",
      "machine": "renders under product_parity's machine check (a render slot, at most 3 machine-wide); disk guard 15 GB; separations in the MSST venv after the renders, never beside them",
      "batch": 200,
      "first_round": 2,
@@ -28804,7 +28822,7 @@
          "first_round": false,
          "improves": true
         },
-        "when": "after the first round, the cross-validated on/off AUC with the newest batch exceeds the AUC without it by more than the half-width of its own 90% delete-one-session interval",
+        "when": "after the first round, on the same evaluation rows (every training row but the newest batch's twins), the cross-validated on/off AUC with the newest batch in training exceeds the AUC without it by more than the half-width of the first's 90% delete-one-session interval (TWIN_RULE stop_rule)",
         "then": "add a batch of 200 (its draw sealed under phase_board_delay_twins' rule), then check again",
         "best": "unchanged"
        },
@@ -28834,7 +28852,12 @@
      "levels": "each level regressor is kept when its cross-validated mean absolute error on the true-on delay-on rows (the read time within 10%) is below LEVEL_PRIOR's, the 90% delete-one-session interval of the difference wholly below 0; else that level is LEVEL_PRIOR's",
      "constants": "every constant of the fit is declared in board_delay_fit (CLASSIFIER, RIDGE); none is tuned"
     },
-    "freeze": "after Phase 2's evidence stop (DLT-freeze), never from Phase 1 alone (B3): fit on the training rows, the operating point on the cross-validated scores (OPERATING_RULE), the level regressors or the prior (FIT_RULE); weights.json written once; freeze.json records the sha256 of weights.json and of every frozen code file (board_delay_fit.FROZEN_FILES) and the report's; sealed as phase_board_delay_freeze before the held-out read; every later stage refuses on any difference",
+    "freeze": "after Phase 2's evidence stop (DLT-freeze), never from Phase 1 alone (B3): fit on the training rows, the operating point on the cross-validated scores (OPERATING_RULE), the level regressors or the prior (FIT_RULE); weights.json written once; freeze.json records the sha256 of weights.json and report.json (its false-on rate decides DLS-fresh against DLS-stop), of the detector's code (board_delay_fit.FROZEN_FILES), of every file that builds the read's inputs or decides its cell (READ_FILES: board_delay, board_delay_screen, board_delay_page, song_aug, board_fx), the source of board.py's cell functions (READ_FUNCTIONS: table_code, cells_of, matches), numpy's version, and the census (the supply the projection uses, never recomputed at the read: N8); sealed as phase_board_delay_freeze before the held-out read; every later stage refuses on any difference (code review fixes 1 and 2)",
+    "stock": {
+     "held_out": "the held-out page's base is one for all its songs: the 0.7.133 stock DIs (Cambridge) under brd-prod's sealed presets, for all 28 songs; its draw records the sealed brd-prod entry (phase_board_entry_brd-prod: presets_sha256 and entry.json's sha256) and this base, and builds no product run",
+     "fresh": "a fresh page takes one base for all its songs: its runner (U6) records board_model.model_data_now() at plan time and for each song, and refuses on any change (stock_refusal; the stock-DI swap review's B4)",
+     "phase_5": "on BRDL-above, Phase 5's parity runs on the stock in force at that time, named in its plan"
+    },
     "held_out_read": {
      "fire_min": 8,
      "catch": "B6: the size rule's catch rate is per wet form: the share of the held-out set's delay forms on which the frozen detector made any on-call (a wrong time included); the false-on rate is the bank's dry stems' on-call share at the frozen threshold under the session cross-validation (the freeze report's row), the held-out set's dry rate beside",
@@ -28852,7 +28875,7 @@
          "broken": true
         },
         "when": "a data fault in the held-out read (a non-finite feature, a misaligned or missing stem or truth)",
-        "then": "fix and rerun the read with the freeze hash unchanged (B1); not a result",
+        "then": "held-out-broken-<k>.json holds the fault and the freeze's sha256 only; fix the data and rerun the read with the freeze unchanged (B1); not a result",
         "best": "unchanged"
        },
        "DLS-page": {
@@ -28931,7 +28954,7 @@
       "fold0-clean": "tier 1 of a fresh page: the clean fold-0 DI files of the four pool roots (the product's rebuild net saw them; the orchestrator's 7.4(c)), less E1e's DI files (B2)",
       "screen": "tier 2: the 28 held-out DI files, each with a new section, backing, true preset and delay (7.4(a))",
       "dev": "tier 3: brd-fx dev's 16 DI files (the planner's look tuned on them), the same way, last",
-      "route-3": "tier 4: route 3's 31 sealed fresh DI files: NOT released (the user's 7.4(b)); the census reports whether a fresh page would need them and never opens their list"
+      "route-3": "tier 4: route 3's 31 sealed fresh DI files: NOT released (the user's 7.4(b)); the census reports whether a fresh page would need them and never opens their list; if they are ever released, their DI files are first checked against the kept E1e clips, the bank's windows and the twins (code review N9)"
      },
      "route_3_files": 31,
      "blocks": "B7, pinned: a fresh page's wet song holds the delay module only (board_fx.block_settings with ('delay',), sync resolved at its backing's tempo, ping-pong and width off: board_fx.FIXED), from the fresh page's half of the factory split (TWIN_RULE factory_split: files no twin used), half the wet songs as shipped and half reduced (the user's Q3, 2026-12-08); dry songs carry no time effect. The held-out page (B5) keeps its truths as built (whole factory blocks as shipped by brd-fx's PAGE_RULE)",
@@ -28940,7 +28963,12 @@
       "fresh": "DLS-fresh: n songs (SIZE_RULE) from the tiers in order (fold0-clean, screen, dev; route-3 never), one song a DI file, built as brdd-1's (board_dyn_page.draw_page's label rule, new sections and backings on non-bank sessions), the dry share by board_fx.dry_share; BLOCK_RULE's blocks; the draw sealed before any build (phase_board_delay_page_draw)",
       "cards": "the regular layout: one card a song with its own play and answer buttons, ties allowed, can't-judge and a note, headphones asked, a guitar-alone switch as an aid only (its use recorded, a beside split)",
       "score": "J0 sits beside and never holds the page (unlike brd-fx's BRDE-held)",
-      "renders": "every compared render with delay on: a fresh process, one silent prime, 0 s (phase_board_fx_tail_amend)"
+      "renders": "every compared render with delay on: a fresh process, one silent prime, 0 s (phase_board_fx_tail_amend)",
+      "stock": {
+       "held_out": "the held-out page's base is one for all its songs: the 0.7.133 stock DIs (Cambridge) under brd-prod's sealed presets, for all 28 songs; its draw records the sealed brd-prod entry (phase_board_entry_brd-prod: presets_sha256 and entry.json's sha256) and this base, and builds no product run",
+       "fresh": "a fresh page takes one base for all its songs: its runner (U6) records board_model.model_data_now() at plan time and for each song, and refuses on any change (stock_refusal; the stock-DI swap review's B4)",
+       "phase_5": "on BRDL-above, Phase 5's parity runs on the stock in force at that time, named in its plan"
+      }
      },
      "pool": "a fresh page 2 (brdl-2) after BRDL-unknown or BRDL-thin decides alone with its own BRDL cell at 90%; the pooled row (brdl-1's and brdl-2's two-letter songs, one song one cluster) is beside at 95%, never deciding (as brdr-1 and brdr-2)",
      "beside": [
@@ -29002,7 +29030,7 @@
          "reading": "heard above"
         },
         "when": "brd-delay heard above brd-prod on the pooled two-letter cards (the all row, 90%, delete-one-song)",
-        "then": "brd-delay is the current best for built songs where a delay is read (Morgan's own delay in the truth; released songs stay unjudged). The product stage (Phase 5) is planned; the user's call",
+        "then": "brd-delay is the current best for built songs where a delay is read (Morgan's own delay in the truth; released songs stay unjudged). The product stage (Phase 5) is planned; the user's call. Its parity runs on the stock DIs in force at that time, named in its plan (board_delay.STOCK_RULE)",
         "best": "the row's first entry"
        },
        "BRDL-unknown": {
@@ -29047,7 +29075,7 @@
     "renders": {
      "phase_0_1_3": "0 renders, 0 separations (CPU: the bank's 2,941 stems and mixes, minutes)",
      "phase_2_batch": "800 renders and 400 separations a batch of 200 twins: about 10 min of renders on 3 processes (5,050 an hour, brd-fx dev) and 29 min of separations at 4.3 s a clip, serial, never beside renders",
-     "phase_2_first_round": "1,600 renders and 800 separations (about 19 min of renders, 57 min of separations, 3 GB)",
+     "phase_2_first_round": "1,600 renders and 800 separations (about 19 min of renders, 57 min of separations, about 4.3 GB: N10)",
      "held_out_page": "about 4 renders a card (2 a letter: brd-delay's clip and brd-prod's), only where it fires",
      "fresh_page": "about 210 renders a fresh song (build 2, model 12, search about 263 on the 75% that do not fall back, cards 4; N2) and one separation"
     },
@@ -29060,6 +29088,7 @@
      "weights": "board-delay-weights-1",
      "freeze": "board-delay-freeze-1",
      "held-out-read": "board-delay-held-out-read-1",
+     "held-out-broken": "board-delay-held-out-broken-1",
      "census": "board-delay-census-1",
      "page-draw": "board-delay-page-draw-1"
     },
@@ -29072,6 +29101,7 @@
     },
     "plan_sha256": "e284e50ec9a05576b44138c0065727c914570d37daae489732ac5a891b934b5c",
     "review_sha256": "6a8aa883551af6253f52be0445e3ac12ff7c5797f9215fcaba18e2ac1cc73ef8",
+    "code_review_sha256": "42d87244c33aed57c07119bbfe0fb072b21f2752e574b81f1e30a5135376cabf",
     "plan_doc": "delay-detector-plan.md (2026-12-09, with its appended review decisions)",
     "review_doc": "delay-detector-plan-review.md (PASS WITH AMENDMENTS: B1 to B7 binding, all accepted)"
    }

@@ -95,11 +95,11 @@ def band_levels(y, sr=SR):
     y = _mono(y)
     if len(y) < N_FFT:
         y = np.pad(y, (0, N_FFT - len(y)))
-    fr = np.lib.stride_tricks.sliding_window_view(y.astype(np.float32), N_FFT)[::HOP]
-    win = np.hanning(N_FFT).astype(np.float32)
+    fr = np.lib.stride_tricks.sliding_window_view(y.astype(np.float64), N_FFT)[::HOP]   # float64 throughout (N6)
+    win = np.hanning(N_FFT)
     f = np.fft.rfftfreq(N_FFT, 1.0 / sr)
     edges = band_edges()
-    m = np.zeros((len(f), BANDS), np.float32)
+    m = np.zeros((len(f), BANDS), np.float64)
     for b in range(BANDS):
         m[(f >= edges[b]) & (f < edges[b + 1]), b] = 1.0
     out = np.empty((len(fr), BANDS), np.float64)

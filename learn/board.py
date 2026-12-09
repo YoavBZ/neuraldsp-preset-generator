@@ -2073,7 +2073,8 @@ BRDL_TABLE = (
     {"code": "BRDL-above", "match": {"stopped": False, "read": True, "thin": False, "reading": HEARD_ABOVE},
      "when": "brd-delay heard above brd-prod on the pooled two-letter cards (the all row, 90%, delete-one-song)",
      "then": ("brd-delay is the current best for built songs where a delay is read (Morgan's own delay in the truth; "
-              "released songs stay unjudged). The product stage (Phase 5) is planned; the user's call"),
+              "released songs stay unjudged). The product stage (Phase 5) is planned; the user's call. Its parity runs "
+             "on the stock DIs in force at that time, named in its plan (board_delay.STOCK_RULE)"),
      "best": ROW_FIRST},
     {"code": "BRDL-unknown", "match": {"stopped": False, "read": True, "thin": False, "reading": NOT_KNOWN},
      "when": "brd-delay over brd-prod not known by ear (the all row)",

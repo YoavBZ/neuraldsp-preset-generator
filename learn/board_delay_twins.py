@@ -44,6 +44,7 @@ REVERB_PER_BATCH = 50                    # twins with a factory reverb module on
 REVERB_SPLIT = {("factory", "shipped"): 12, ("factory", "reduced"): 13, ("uniform", None): 25}
 UNIFORM = {"time_ms": (60.0, 800.0), "mix": (0.04, 0.60), "feedback": (0.0, 0.60)}   # time log-uniform; the others flat
 REPEAT_FIRST = 2                         # the first two twins of a draw render their wet form twice: bit-exact
+MIN_TIME_MS = 60.0                       # N3: a wet twin's true time lies in echo_asym.LAG_MS (60 to 800 ms)
 RENDERS_PER_TWIN = 4                     # 2 forms x render_doc's 2 (one silent prime, the kept render)
 
 
@@ -151,9 +152,17 @@ def twin_draw(pairs, batch, factory, twin_files, tempos, used_windows=(), label_
     out = []
     for j, (p, (kind, level, rv)) in enumerate(zip(order, batch_slots(batch, seed))):
         r = random.Random(f"{seed}|twin|{batch}|{p['id']}")
-        file = r.choice(twin_files)
+        files = list(twin_files)
+        r.shuffle(files)                                       # the twin's seeded order of factory files
+        file, skipped = files[0], 0
         if kind == "factory":
-            blk = F.block_settings(factory[file], ("delay",), level, tempos.get(p["sid"]), tables)
+            for file in files:                                 # N3: a resolved time under 60 ms takes the next file
+                blk = F.block_settings(factory[file], ("delay",), level, tempos.get(p["sid"]), tables)
+                if float(blk["delay/delayTime"]) >= MIN_TIME_MS:
+                    break
+                skipped += 1
+            else:
+                raise SystemExit(f"twin {p['id']}: no twin factory file resolves to {MIN_TIME_MS} ms or more")
         else:
             base = {k: str(v) for k, v in factory[file].items() if k.startswith("delay/")}
             blk = uniform_block(base, r)
@@ -166,7 +175,7 @@ def twin_draw(pairs, batch, factory, twin_files, tempos, used_windows=(), label_
                     "pair": p["id"], "window": p["window"], "di": p["di"], "session": p["session"], "sid": p["sid"],
                     "label_key": p["label_key"], "label_cluster": p.get("label_cluster"), "kind": kind,
                     "level": level, "file": file, "delay": blk, "reverb_file": rfile, "reverb": rblk,
-                    "window_reused": p["window"] in used})
+                    "window_reused": p["window"] in used, "short_files_skipped": skipped})
     return out
 
 
@@ -201,6 +210,7 @@ def draw_doc(twins, pool_dis, pool_sessions, factory_files, held_files):
                        "by_level": {lv: sum(1 for t in twins if t["level"] == lv) for lv in F.LEVELS},
                        "reverb": sum(1 for t in twins if t["reverb"]),
                        "windows_reused": sum(1 for t in twins if t["window_reused"]),
+                       "short_files_skipped": sum(t.get("short_files_skipped", 0) for t in twins),
                        "sessions": sorted({t["session"] for t in twins})},
             "leak": {"hits": hits, "label_source_overlap": labels, "pool_dis": len(set(pool_dis)),
                      "pool_sessions": len(set(pool_sessions))},
@@ -497,28 +507,54 @@ def form_audio(r, data=None):
     return np.load(fp["stem"]), np.load(fp["mix"])
 
 
-def batch_curve(rows, batches):
-    """The cross-validated AUC (leave one backing session out) on the training rows with the twins of `batches` only,
-    and N3's beside: without the reverb-on-both twins."""
+def batch_check(rows, batch):
+    """TWIN_RULE stop_rule: the AUC on the same evaluation rows (every row but `batch`'s twins and later batches'),
+    scored leave-one-session-out by a fit without and with `batch`'s twins in every fold's training rows; N3's row
+    beside without the reverb-on-both twins. -> {"batch", "with", "without", "without_reverb_twins"}."""
     from learn import board_delay_fit as FIT
 
-    use = [r for r in rows if r["source"] != "twins" or r["batch"] in set(batches)]
-    out = FIT.auc_interval(use, FIT.cv_scores(use, "session"), "session")
-    nr = [r for r in use if not (r["source"] == "twins" and r["reverb"])]
-    out["without_reverb_twins"] = FIT.auc_rows(nr, FIT.cv_scores(nr, "session"))
+    rows = [r for r in rows if r["source"] != "twins" or r["batch"] <= batch]
+    ev = [r for r in rows if not (r["source"] == "twins" and r["batch"] == batch)]
+    new = [r for r in rows if r["source"] == "twins" and r["batch"] == batch]
+    out = {"batch": batch, "rows": len(ev), "added": len(new),
+           "with": FIT.auc_interval(ev, FIT.cv_scores(ev, "session", extra=new), "session"),
+           "without": FIT.auc_interval(ev, FIT.cv_scores(ev, "session"), "session")}
+    ev_nr = [r for r in ev if not (r["source"] == "twins" and r["reverb"])]
+    new_nr = [r for r in new if not r["reverb"]]
+    out["without_reverb_twins"] = {"with": FIT.auc_rows(ev_nr, FIT.cv_scores(ev_nr, "session", extra=new_nr)),
+                                   "without": FIT.auc_rows(ev_nr, FIT.cv_scores(ev_nr, "session"))}
     return out
 
 
-def twin_report(data=None):
-    """Phase 2's evidence: the curve after each batch and DLT_TABLE's cell (zero renders)."""
+def transfer_to_twins(rows):
+    """B2's transfer row (code review fix 4): a fit on E1e (kept) and the bank alone, read on every twin form."""
+    from learn import board_delay_fit as FIT
     from learn import board_delay_screen as SC
 
-    rows = SC.training_rows(data)
+    train = [r for r in rows if r["source"] in ("e1e", "bank")]
+    twins = [r for r in rows if r["source"] == "twins"]
+    if not twins or not any(r["wet"] for r in train) or all(r["wet"] for r in train):
+        return None
+    weights, _ = FIT.fit_all(train)
+    return SC.transfer_row(weights, twins, "fitted on E1e (filtered, original plugin) and the bank; read on the twins "
+                                           "(X): beside, never a projection (B2)")
+
+
+def twin_report_of(rows):
+    """(Pure apart from the fits.) Phase 2's evidence from the training rows: each batch's check from the first round
+    on, DLT_TABLE's cell on the newest, and B2's transfer row."""
     batches = sorted({r["batch"] for r in rows if r["source"] == "twins"})
-    curves = [batch_curve(rows, batches[:i + 1]) for i in range(len(batches))]
-    code, state = D.twin_next(curves)
-    return {"schema": D.SCHEMAS["twin-report"], "batches": batches, "curves": curves,
-            "dlt": {"code": code, "state": state}, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    checks = [batch_check(rows, b) for b in batches[D.FIRST_ROUND - 1:]] if len(batches) >= D.FIRST_ROUND else []
+    code, state = D.twin_next(len(batches), checks[-1] if checks else None)
+    return {"schema": D.SCHEMAS["twin-report"], "batches": batches, "checks": checks,
+            "dlt": {"code": code, "state": state}, "transfer_e1e_to_twins": transfer_to_twins(rows)}
+
+
+def twin_report(data=None):
+    """Phase 2's evidence from disk (zero renders)."""
+    from learn import board_delay_screen as SC
+
+    return {**twin_report_of(SC.training_rows(data)), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 # --- the command line ---------------------------------------------------------------------------------------------------------

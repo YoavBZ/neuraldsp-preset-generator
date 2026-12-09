@@ -32,6 +32,11 @@ from learn import board_delay as D  # noqa: E402  (stdlib at import)
 from learn import echo_asym as EA  # noqa: E402  (stdlib at import: numpy inside its functions)
 
 FROZEN_FILES = ("learn/echo_asym.py", "learn/board_delay_fit.py")   # the detector's code: freeze.json holds their sha256
+READ_FILES = ("learn/board_delay.py", "learn/board_delay_screen.py", "learn/board_delay_page.py", "learn/song_aug.py",
+              "learn/board_fx.py")       # what builds the held-out read's inputs and decides its cell (review fix 1)
+READ_FUNCTIONS = (("learn.board", "table_code"), ("learn.board", "cells_of"), ("learn.board", "matches"))
+# board.py changes with every board step, so only the functions that pick a table's cell are pinned, by their source
+VERSIONS = ("numpy",)                    # the numeric library's version, recorded and checked
 CLASSIFIER = {"family": "L2 logistic regression", "ridge": 1.0, "iterations": 100, "tol": 1e-10,
               "class_weight": "balanced (each class weighs half)", "standardise": "the training rows' mean and sd"}
 RIDGE = 1.0                              # the level regressors' ridge on standardised inputs
@@ -137,21 +142,29 @@ def group_of(row, scheme):
     return D.session_name(row["session"]) if scheme == "session" else D.di_name(row["di"])
 
 
-def cv_scores(rows, scheme="session"):
-    """Each row's on/off score from a fit without its group (leave one group out). -> [score] in the rows' order. A
-    group whose removal leaves one class only keeps its rows' scores None."""
+def cv_scores(rows, scheme="session", extra=()):
+    """Each row's on/off score from a fit without its group (leave one group out). extra: rows added to every fold's
+    training rows, less those of the left-out group (DLT's check, TWIN_RULE stop_rule); they are never scored. -> [score]
+    in the rows' order. A group whose removal leaves one class only keeps its rows' scores None."""
     import numpy as np
 
     X = matrix(rows)
     y = np.array([1.0 if r["wet"] else 0.0 for r in rows])
     g = [group_of(r, scheme) for r in rows]
+    extra = list(extra)
+    Xe = matrix(extra) if extra else np.zeros((0, X.shape[1]))
+    ye = np.array([1.0 if r["wet"] else 0.0 for r in extra])
+    ge = [group_of(r, scheme) for r in extra]
     out = [None] * len(rows)
     for grp in sorted(set(g)):
         test = [i for i, x in enumerate(g) if x == grp]
         train = [i for i, x in enumerate(g) if x != grp]
-        if len({y[i] for i in train}) < 2:
+        etrain = [i for i, x in enumerate(ge) if x != grp]
+        Xt = np.vstack([X[train], Xe[etrain]])
+        yt = np.concatenate([y[train], ye[etrain]])
+        if len(set(yt.tolist())) < 2:
             continue
-        m = fit_logistic(X[train], y[train])
+        m = fit_logistic(Xt, yt)
         for i, s in zip(test, predict_logistic(m, X[test])):
             out[i] = float(s)
     return out
@@ -335,29 +348,78 @@ def delay_settings(result, base):
     return out
 
 
-def frozen_files(root=PLUGIN_ROOT):
-    return {p: B.file_sha(pathlib.Path(root) / p) for p in FROZEN_FILES}
+def frozen_files(root=PLUGIN_ROOT, files=FROZEN_FILES):
+    return {p: B.file_sha(pathlib.Path(root) / p) for p in files}
 
 
-def freeze_doc(weights_path, report_path, root=PLUGIN_ROOT):
-    """freeze.json's body: the sha256 of weights.json, report.json and every frozen code file."""
+def function_shas(functions=READ_FUNCTIONS):
+    """{"module.name": sha256 of the function's source} (the pinned functions of shared modules)."""
+    import hashlib
+    import importlib
+    import inspect
+
+    out = {}
+    for mod, name in functions:
+        src = inspect.getsource(getattr(importlib.import_module(mod), name))
+        out[f"{mod}.{name}"] = hashlib.sha256(src.encode()).hexdigest()
+    return out
+
+
+def versions_now():
+    import importlib
+
+    return {m: getattr(importlib.import_module(m), "__version__", None) for m in VERSIONS}
+
+
+def census_record(census):
+    """(Pure.) The census as the freeze records it (N8: the held-out read takes its supply from here, never recomputed)."""
+    import hashlib
+
+    body = {"supply": census["supply"], "tiers": census["tiers"]}
+    return {**body, "sha256": hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()}
+
+
+def freeze_doc(weights_path, report_path, root=PLUGIN_ROOT, census=None):
+    """freeze.json's body: the sha256 of weights.json, report.json, every frozen code file, every read file and pinned
+    function, the numeric library's version, and the census (its supply)."""
     return {"schema": D.SCHEMAS["freeze"], "weights_sha256": B.file_sha(weights_path),
-            "report_sha256": B.file_sha(report_path), "files": frozen_files(root), "rule": D.FREEZE_RULE,
+            "report_sha256": B.file_sha(report_path), "files": frozen_files(root),
+            "read_files": frozen_files(root, READ_FILES), "functions": function_shas(), "versions": versions_now(),
+            "census": census_record(census) if census else None, "rule": D.FREEZE_RULE,
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
-def freeze_refusal(freeze, weights_path, root=PLUGIN_ROOT):
-    """(Zero renders.) Why the detector here is not the frozen one, or None: weights.json and every FROZEN_FILES sha256
-    must equal freeze.json's."""
+def freeze_refusal(freeze, weights_path, root=PLUGIN_ROOT, report_path=None, functions=None, versions=None):
+    """(Zero renders.) Why the detector and the read here are not the frozen ones, or None: weights.json, report.json
+    (beside weights.json unless given), every FROZEN_FILES and READ_FILES sha256, every pinned function's source and the
+    numeric library's version must equal freeze.json's, and the census must be recorded."""
     fz = freeze or {}
     if set(fz.get("files") or {}) != set(FROZEN_FILES):
         return "freeze.json does not name the frozen files"
+    if set(fz.get("read_files") or {}) != set(READ_FILES):
+        return "freeze.json does not name the read's files"
     now = frozen_files(root)
     diff = sorted(p for p in FROZEN_FILES if now[p] != fz["files"][p])
     if diff:
         return f"the detector's code differs from the frozen code: {diff}"
+    now = frozen_files(root, READ_FILES)
+    diff = sorted(p for p in READ_FILES if now[p] != fz["read_files"][p])
+    if diff:
+        return f"the read's code differs from the frozen code: {diff}"
+    fn = function_shas() if functions is None else functions
+    if fn != fz.get("functions"):
+        return f"a pinned function differs: {sorted(k for k in fn if fn[k] != (fz.get('functions') or {}).get(k))}"
+    vs = versions_now() if versions is None else versions
+    if vs != fz.get("versions"):
+        return f"the numeric library's version differs: {vs} against {fz.get('versions')}"
     if not pathlib.Path(weights_path).exists() or B.file_sha(weights_path) != fz.get("weights_sha256"):
         return "weights.json is not the frozen weights"
+    rp = pathlib.Path(report_path) if report_path else pathlib.Path(weights_path).with_name("report.json")
+    if not rp.exists() or B.file_sha(rp) != fz.get("report_sha256"):
+        return "report.json is not the frozen report"
+    c = fz.get("census")
+    if not c or census_record(c) != c:
+        return "freeze.json holds no census, or a changed one"
     return None
 
 
@@ -412,7 +474,10 @@ def cmd_freeze(a):
     for n in ("weights.json", "report.json"):
         if not (d / n).exists():
             raise SystemExit(f"{d / n}: `fit` first")
-    write_once(d / "freeze.json", freeze_doc(d / "weights.json", d / "report.json"))
+    from learn import board_delay_page as PG
+
+    cen = PG.census(a.data_dir)
+    write_once(d / "freeze.json", freeze_doc(d / "weights.json", d / "report.json", census=cen))
     print(f"for the ledger's {D.KEY_FREEZE}: freeze.json sha256 {B.file_sha(d / 'freeze.json')}")
 
 

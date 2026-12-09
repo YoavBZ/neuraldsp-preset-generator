@@ -11,6 +11,7 @@ import pytest
 from learn import board_delay as D
 from learn import board_delay_twins as TW
 from learn import board_fx as F
+from learn import echo_asym as EA
 
 DELAY = {"delay/delayActive": "true", "delay/delayTime": "350", "delay/delayMix": "0.3", "delay/delayFeedback": "0.3",
          "delay/delaySync": "0", "delay/delaySyncNote": "4", "delay/delayPingPong": "false", "delay/delayWidth": "0"}
@@ -146,3 +147,56 @@ def test_the_batch_keys():
     assert TW.twin_key(None) == D.KEY_TWINS and TW.twin_key(1) == D.KEY_TWINS
     assert TW.twin_key(2) == D.KEY_TWINS + "_b2"
     assert TW.draw_path(0).name == "draw.json" and TW.draw_path(3).name == "draw-b3.json"
+
+
+def test_a_short_factory_time_is_redrawn(monkeypatch):
+    monkeypatch.setattr(F, "block_settings", lambda fac, eff, lv, tempo=None, tables=None:
+                        {k: v for k, v in fac.items() if k.split("/")[0] in eff and k != F.SECTION_KEY})
+    fac = _factory()
+    for i in range(0, 12, 2):                                                       # half the files free-run at 44 ms
+        fac[f"Fac{i:02d}.xml"]["delay/delayTime"] = "44"
+    tw, _ = TW.factory_split(fac, [])
+    got = TW.twin_draw(_pairs(), 0, fac, tw, {}, n=30)
+    fact = [t for t in got if t["kind"] == "factory"]
+    assert fact and all(float(t["delay"]["delay/delayTime"]) >= TW.MIN_TIME_MS for t in fact)
+    assert sum(t["short_files_skipped"] for t in fact) > 0
+    for f in tw:
+        fac[f]["delay/delayTime"] = "44"
+    with pytest.raises(SystemExit, match="no twin factory file"):
+        TW.twin_draw(_pairs(), 0, fac, tw, {}, n=30)
+
+
+def _trow(i, source, wet, batch=None, reverb=False):
+    import random
+
+    rng = random.Random(f"{i}|{source}|{batch}")
+    feats = {k: rng.gauss(0.0, 1.0) + (2.5 if wet else 0.0) for k in ("excess", "prominence", "asym", "support")}
+    feats = {k: feats.get(k, rng.gauss(0.0, 1.0)) for k in EA.FEATURES}
+    t = rng.uniform(100, 600) if wet else None
+    sig = {"time_ms": t if wet else 300.0, "features": feats, "starts": 20}
+    return {"id": f"{source}-{batch}-{i}", "source": source, "session": f"S{i % 4}", "di": f"d{i % 6}", "wet": wet,
+            "true_ms": t, "true_mix": None, "true_fb": None, "reverb": reverb, "batch": batch,
+            "stem": sig, "mix": sig, "exposure_db": -3.0}
+
+
+def _report_rows():
+    rows = [_trow(i, "bank", False) for i in range(40)] + [_trow(i, "e1e", i % 2 == 0) for i in range(40, 80)]
+    for b in (0, 1):
+        rows += [_trow(i, "twins", i % 2 == 0, batch=b, reverb=i % 5 == 0) for i in range(100 * b, 100 * b + 40)]
+    return rows
+
+
+def test_the_twin_report_checks_on_fixed_rows_and_reads_the_transfer():
+    pytest.importorskip("numpy")
+    rows = _report_rows()
+    chk = TW.batch_check(rows, 1)
+    assert chk["rows"] == len(rows) - 40 and chk["added"] == 40
+    assert chk["with"]["groups"] == chk["without"]["groups"] == 4
+    assert set(chk["without_reverb_twins"]) == {"with", "without"}
+    rep = TW.twin_report_of(rows)
+    assert rep["batches"] == [0, 1] and len(rep["checks"]) == 1 and rep["checks"][0]["batch"] == 1
+    assert rep["dlt"]["code"] in ("DLT-more", "DLT-freeze")
+    tr = rep["transfer_e1e_to_twins"]
+    assert tr["at_threshold"]["wet"] + tr["at_threshold"]["dry"] == 80 and "B2" in tr["note"]
+    one = TW.twin_report_of([r for r in rows if r.get("batch") in (None, 0)])
+    assert one["dlt"]["code"] == "DLT-round" and one["checks"] == []

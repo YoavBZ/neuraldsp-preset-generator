@@ -153,7 +153,9 @@ lives in the linked documents. Last updated 2026-12-09.
     brde-1 songs (`DLS_TABLE`).
   - When the frozen detector fires on 8 or more held-out songs, they are brdl-1 (B5). Otherwise a fresh-song page
     follows only with merit and supply (`DLS-fresh`), or no board read (`DLS-stop`).
-  - Zero renders and zero separations so far.
+  - Zero renders and zero separations so far. The code review passed with fixes (PR #695); the five binding
+    fixes are in: the freeze covers every file the held-out read depends on, a data fault keeps the fault only,
+    the E1e-to-twins transfer row, and one declared stock base per page.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

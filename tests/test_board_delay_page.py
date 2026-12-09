@@ -73,13 +73,19 @@ def _read(on):
     return {"code": "DLS-page", "forms": [{"id": f"f{i:02d}", "on": i in on} for i in range(28)]}
 
 
-def test_the_held_out_page_takes_the_on_calls():
-    d = PG.held_out_page(_read(set(range(9))))
+PROD = {"presets_sha256": "a" * 64, "sha256": "b" * 64}
+
+
+def test_the_held_out_page_takes_the_on_calls_on_one_declared_base():
+    d = PG.held_out_page(_read(set(range(9))), PROD)
     assert len(d["two_letter"]) == 9 and len(d["one_letter"]) == F.ONE_LETTER_MAX
     assert len(d["one_letter"]) + len(d["left_off"]) == 19 and not d["thin_now"]
-    assert PG.held_out_page(_read(set(range(9)))) == d
+    assert d["base"] == {"stock": D.STOCK_HELD_OUT, "brd_prod_entry": PROD, "songs": "all"}
+    assert PG.held_out_page(_read(set(range(9))), PROD) == d
     with pytest.raises(SystemExit, match="DLS-stop"):
-        PG.held_out_page({"code": "DLS-stop", "forms": []})
+        PG.held_out_page({"code": "DLS-stop", "forms": []}, PROD)
+    with pytest.raises(SystemExit, match="brd-prod entry"):
+        PG.held_out_page(_read(set(range(9))), {})
 
 
 def test_a_fresh_draw_keeps_its_rule():

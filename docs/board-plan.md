@@ -2674,15 +2674,15 @@ The plan is `delay-detector-plan.md` (2026-12-09, with its appended review decis
 - `learn/board_delay_page.py` (U5): the census (the supply by tier, the sessions a fresh page may use, the projection) and the page draw.
 - `learn/board.py`: `BRDL_TABLE`, the reads brdl-1 and brdl-2.
 
-**The held-out set (B1).** The 28 brd-fx page forms were read once by brd-fx's frozen setter (delay frozen at never), and their delay truth has not been opened. The held-out loader refuses to run before the freeze is sealed, refuses a second read, reads only the page draw and the work folders' audio, and never opens the page's set records. D1's row there is labelled "already computed by brd-fx". `DLS-broken` reruns only with the freeze hash unchanged.
+**The held-out set (B1).** The 28 brd-fx page forms were read once by brd-fx's frozen setter (delay frozen at never). This work has not opened their delay truth beyond the plan review's counts (the beat forms, the 16-ms form). The held-out loader refuses to run before the freeze is sealed, refuses a second read, reads only the page draw and the work folders' audio, and never opens the page's set records. D1's row there is labelled "already computed by brd-fx". Every form is measured before the detector runs. A data fault (`DLS-broken`) writes `held-out-broken-<k>.json` with the fault and the freeze's sha256 only, never the read itself; after the data is fixed, the read reruns only under the same freeze.
 
 **Phases and their keys.**
 1. Phase 1, screen part A (`phase_board_delay_screen_a`): time hits within 10% and 5%, the cross-validated on/off AUC (by backing session; by DI file beside), the operating point, the bank's false-on rate, the level tests, the E1e-to-X transfer row and the classic rule and D1 beside. A report only.
 2. Phase 2, the twins (`phase_board_delay_twins`, then `_b<K>` per later batch): 200 twins a batch, a first round of 2 batches (B3), then `DLT_TABLE`:
    - `DLT-round`: the first round is not built yet;
-   - `DLT-more`: the newest batch raised the AUC by more than its interval's half-width; add a batch;
+   - `DLT-more`: on the same evaluation rows (all but the newest batch's twins), the AUC with the newest batch in training beat the AUC without it by more than its interval's half-width; add a batch;
    - `DLT-freeze`: it did not; fit on every batch and freeze.
-3. The freeze (`phase_board_delay_freeze`): the code files' sha256, the weights and the threshold.
+3. The freeze (`phase_board_delay_freeze`): the weights and the threshold, and the sha256 of `weights.json`, `report.json` (its false-on rate decides DLS-fresh against DLS-stop), the detector's code, every file that builds the read's inputs or decides its cell (`board_delay`, `board_delay_screen`, `board_delay_page`, `song_aug`, `board_fx`), the source of `board.py`'s cell functions, numpy's version, and the census (the supply the projection uses). Every later stage refuses on any difference.
 4. Phase 3, the held-out read (`phase_board_delay_screen_outcome`), `DLS_TABLE`:
    - `DLS-broken`: a data fault; fix and rerun with the freeze unchanged;
    - `DLS-page`: on-calls on 8 or more held-out songs; brdl-1 on them (at most 3 one-letter cards);
@@ -2695,5 +2695,7 @@ The plan is `delay-detector-plan.md` (2026-12-09, with its appended review decis
    - `BRDL-above`: brd-delay heard above brd-prod (the all row, 90%); brd-delay becomes the best entry;
    - `BRDL-unknown`, `BRDL-below`: brd-prod stays.
    A fresh page 2 (brdl-2) decides alone; the pooled row is beside at 95%.
+
+**The code review (2026-12-09, PR #695: PASS WITH FIXES).** The five binding fixes are in: the freeze covers the read's files, `report.json` is checked, DLS-broken keeps the fault only, B2's E1e-to-twins transfer row is in the twin report, and the stock base is declared (`STOCK_RULE`). The held-out page's base is the 0.7.133 stock under brd-prod's sealed presets for all 28 songs, and its draw records the sealed brd-prod entry. A fresh page records `board_model.model_data_now()` at plan time and for each song, and refuses on a change. On BRDL-above, Phase 5's parity runs on the stock in force then. Also taken: E1e keeps 199 clips; a twin's factory time under 60 ms is redrawn; 3/4 of a beat joins the beat split; band levels in float64; each held-out window's sha256 is recorded.
 
 **Fixed rules.** An on-call at the wrong time counts as a false-on (the orchestrator's section 7.2). An unreadable delay level takes the factory population's median: mix 0.17, feedback 0.30 (the user, 2026-12-09; the user's "about 0.32" was the grid's upper feedback point, and the measured median is 0.30). A fresh page keeps half as shipped and half reduced, and its wet blocks hold the delay module only (B7). Route 3's 31 files are not released; the census reports whether they would be needed.

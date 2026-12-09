@@ -63,9 +63,11 @@ PARTS = ("screen", "twins", "freeze", "page")
 SEED_TWINS = B.BOARD_SEED + 14           # the twin draw (offsets 3 to 13 are taken)
 SEED_PAGE = B.BOARD_SEED + 15            # the page draw
 SCHEMAS = {k: f"board-delay-{k}-1" for k in ("features", "screen-a", "twin-draw", "twin-row", "twin-report",
-                                              "weights", "freeze", "held-out-read", "census", "page-draw")}
+                                              "weights", "freeze", "held-out-read", "held-out-broken", "census",
+                                              "page-draw")}
 PLAN_SHA256 = "e284e50ec9a05576b44138c0065727c914570d37daae489732ac5a891b934b5c"
 REVIEW_SHA256 = "6a8aa883551af6253f52be0445e3ac12ff7c5797f9215fcaba18e2ac1cc73ef8"
+CODE_REVIEW_SHA256 = "42d87244c33aed57c07119bbfe0fb072b21f2752e574b81f1e30a5135376cabf"
 
 
 def root(data=None):
@@ -164,13 +166,17 @@ HELD_OUT_WORDING = ("read once by brd-fx's frozen setter (stem cepstrum time, ce
 HELD_OUT_RULE = {
     "wording": HELD_OUT_WORDING,
     "guard": ("the held-out loader (board_delay_screen.held_out) refuses unless phase_board_delay_freeze is sealed on "
-              "origin/main with freeze.json's sha256 and the frozen files are unchanged, and refuses a second read "
-              "(held-out-read.json exists, or phase_board_delay_screen_outcome is in the ledger). It reads the page "
-              "draw's truth and the work folders' window audio and rebuilt guitar; it never opens set/*.json's delay "
-              "fields"),
+              "origin/main with freeze.json's sha256 and everything it records is unchanged (FREEZE_RULE), and refuses "
+              "a second read (held-out-read.json exists, or phase_board_delay_screen_outcome is in the ledger, or an "
+              "earlier record is not DLS-broken under this same freeze). It reads the page draw's truth and the work "
+              "folders' window audio and rebuilt guitar; it never opens set/*.json's delay fields"),
     "d1_beside": ("D1's row on the held-out set is labelled 'already computed by brd-fx' (brd-fx's setter read the "
                   "same stems' cepstrum); it is read after the freeze and decides nothing"),
-    "broken": "DLS-broken reruns the held-out read only with the freeze hash unchanged (a data fault, not a result)",
+    "broken": ("every form is measured before any detector runs; a data fault writes held-out-broken-<k>.json "
+               "holding the fault and the freeze's sha256 only (no form, count or detector output), never "
+               "held-out-read.json; after the data is fixed the read reruns only under the same freeze (a data "
+               "fault, not a result)"),
+    "window_sha256": "the read records each form's window audio file's sha256 for the audit (code review N11)",
     "sessions": "3 backing sessions carry 13, 11 and 3 forms, a fourth 1: the by-session rows are beside",
     "beat": ("3 of the 16 delay forms have true times within 1% of 512 ms, the Hazael backing's beat: time hits are "
              "split by a beat multiple (BEAT_RULE)"),
@@ -181,8 +187,10 @@ HELD_OUT_RULE = {
 
 E1E_RULE = ("E1e's 770 clips (original plugin; mixes over each song's own session) train or tune nothing the freeze "
             "holds unless their DI file and backing session are outside every held-out form and every page tier "
-            "(the four pool roots' songs, folds 0 and 2): about 206 clips. E1e is a transfer row beside (trained on "
-            "E1e, tested on X: dev now, the twins after Phase 2), never the held-out set's sessions")
+            "(the four pool roots' songs, folds 0 and 2): 199 clips kept on 4 sessions (157, 22, 15 and 5 clips); "
+            "498 leave by session and 73 by DI file (a fifth pool DI file among them, 7 clips, beyond the plan "
+            "review's four). E1e is a transfer row beside (trained on E1e and the bank, tested on X: dev in Phase 1, "
+            "the twins in Phase 2's report), never the held-out set's sessions")
 
 
 def session_name(s):
@@ -250,8 +258,9 @@ DETECTOR_RULE = {
                        "planner's look, 7 of 7), but it is missing on the product's fallbacks and on the twins"),
 }
 TIME_TOL, TIME_TOL_TIGHT = 0.10, 0.05    # a true-on's time gate (D1's); the 5% row beside
-BEAT_FRACTIONS = (0.25, 0.5, 1.0, 2.0)   # B6: a true time is on the beat when within 10% of one of these x the beat
-BEAT_RULE = ("B6: a delay form's true time is 'on the beat' when it lies within 10% of 1/4, 1/2, 1 or 2 beats of its "
+BEAT_FRACTIONS = (0.25, 0.5, 0.75, 1.0, 2.0)   # B6: on the beat within 10% of one of these x the beat (3/4: N7)
+BEAT_RULE = ("B6: a delay form's true time is 'on the beat' when it lies within 10% of 1/4, 1/2, 3/4 (a dotted "
+             "eighth), 1 or 2 beats of its "
              "backing's tempo (the backing's tempo as the page draw resolved it, board_fx.tempo_of); time hits are "
              "reported apart on and off the beat")
 
@@ -335,18 +344,27 @@ TWIN_RULE = {
                "bank backing's tempo; 50 as shipped, 50 reduced: Q3) from the twins' factory files, and 100 uniform "
                "draws (time log-uniform in 60 to 800 ms, mix uniform in 0.04 to 0.60, feedback uniform in 0 to 0.60, "
                "the other delay keys from a twin factory file); 50 twins carry a factory reverb module as shipped on "
-               "both forms (N3: the curve with and without them)"),
+               "both forms (N3: the curve with and without them). A factory module whose resolved time is under "
+               "60 ms (free-running times are not folded) is redrawn from the next file of the twin's seeded order, "
+               "so every wet twin's true time lies in 60 to 800 ms (code review N3)"),
     "factory_split": ("the delay-on factory files less every file brd-fx's page draw used (the held-out truths) are "
                       "split once, seeded (SEED_TWINS): half the twins', half the fresh page's (BLOCK_RULE), so no "
                       "page block's file trained the detector"),
     "repeat": "the first 2 twins of a round render their wet form twice; the two must be bit-exact, else a technical stop",
+    "stop_rule": ("DLT's check compares two AUCs on the same evaluation rows: every training row except the newest "
+                  "batch's twins, scored leave-one-backing-session-out by a fit without and a fit with the newest "
+                  "batch added to every fold's training rows (its own session's rows left out too) (code review N4)"),
+    "transfer": ("B2's transfer row in the twin report: a fit on E1e (kept) and the bank alone, read on every twin "
+                 "form: the AUC, and at its threshold the true-ons, wrong times and false-ons (code review fix 4)"),
+    "disk": "about 5.4 MB a twin form (render, mix, stem): about 4.3 GB a first round (code review N10)",
     "machine": "renders under product_parity's machine check (a render slot, at most 3 machine-wide); disk guard 15 GB; "
                "separations in the MSST venv after the renders, never beside them",
 }
 DLT_TABLE = (
     {"code": "DLT-more", "match": {"first_round": False, "improves": True},
-     "when": ("after the first round, the cross-validated on/off AUC with the newest batch exceeds the AUC without it "
-              "by more than the half-width of its own 90% delete-one-session interval"),
+     "when": ("after the first round, on the same evaluation rows (every training row but the newest batch's twins), "
+              "the cross-validated on/off AUC with the newest batch in training exceeds the AUC without it by more "
+              "than the half-width of the first's 90% delete-one-session interval (TWIN_RULE stop_rule)"),
      "then": "add a batch of 200 (its draw sealed under phase_board_delay_twins' rule), then check again",
      "best": F.UNCHANGED},
     {"code": "DLT-round", "match": {"first_round": True},
@@ -367,14 +385,13 @@ def dlt_table_problems(table=DLT_TABLE):
     return B.table_problems(table, (F.UNCHANGED,), dlt_states())
 
 
-def twin_next(aucs):
-    """(Pure.) DLT_TABLE's cell after k batches. aucs: [{"auc", "lo90", "hi90"}], the cross-validated AUC on the first
-    i batches for i = 1..k. -> (code, state)."""
-    k = len(aucs)
-    if k < FIRST_ROUND:
+def twin_next(batches, check=None):
+    """(Pure.) DLT_TABLE's cell after `batches` batches. check: {"with": {"auc", "lo90", "hi90"}, "without": {"auc"}},
+    the newest batch's TWIN_RULE stop_rule read (needed from FIRST_ROUND batches on). -> (code, state)."""
+    if batches < FIRST_ROUND:
         state = {"first_round": True}
     else:
-        new, old = aucs[-1], aucs[-2]
+        new, old = check["with"], check["without"]
         half = (new["hi90"] - new["lo90"]) / 2 if new.get("hi90") is not None and new.get("lo90") is not None else 0.0
         state = {"first_round": False, "improves": bool(new["auc"] - old["auc"] > half)}
     return B.table_code(state, DLT_TABLE), state
@@ -393,9 +410,14 @@ FIT_RULE = {
 }
 FREEZE_RULE = ("after Phase 2's evidence stop (DLT-freeze), never from Phase 1 alone (B3): fit on the training rows, "
                "the operating point on the cross-validated scores (OPERATING_RULE), the level regressors or the prior "
-               "(FIT_RULE); weights.json written once; freeze.json records the sha256 of weights.json and of every "
-               "frozen code file (board_delay_fit.FROZEN_FILES) and the report's; sealed as phase_board_delay_freeze "
-               "before the held-out read; every later stage refuses on any difference")
+               "(FIT_RULE); weights.json written once; freeze.json records the sha256 of weights.json and report.json "
+               "(its false-on rate decides DLS-fresh against DLS-stop), of the detector's code "
+               "(board_delay_fit.FROZEN_FILES), of every file that builds the read's inputs or decides its cell "
+               "(READ_FILES: board_delay, board_delay_screen, board_delay_page, song_aug, board_fx), the source of "
+               "board.py's cell functions (READ_FUNCTIONS: table_code, cells_of, matches), numpy's version, and the "
+               "census (the supply the projection uses, never recomputed at the read: N8); sealed as "
+               "phase_board_delay_freeze before the held-out read; every later stage refuses on any difference "
+               "(code review fixes 1 and 2)")
 
 # --- Phase 3: the held-out read and DLS_TABLE (B5) --------------------------------------------------------------------------------
 
@@ -410,7 +432,8 @@ MERIT_RULE = ("on the held-out set: true-ons (delay forms switched on with the t
 DLS_TABLE = (
     {"code": "DLS-broken", "match": {"broken": True},
      "when": "a data fault in the held-out read (a non-finite feature, a misaligned or missing stem or truth)",
-     "then": "fix and rerun the read with the freeze hash unchanged (B1); not a result", "best": F.UNCHANGED},
+     "then": ("held-out-broken-<k>.json holds the fault and the freeze's sha256 only; fix the data and rerun the "
+              "read with the freeze unchanged (B1); not a result"), "best": F.UNCHANGED},
     {"code": "DLS-page", "match": {"broken": False, "fires": True},
      "when": f"the frozen detector makes an on-call on at least {FIRE_MIN} of the 28 held-out songs (B5: readability "
              "only; true-on and false-on counts beside)",
@@ -540,7 +563,9 @@ TIER_RULE = {
     "screen": "tier 2: the 28 held-out DI files, each with a new section, backing, true preset and delay (7.4(a))",
     "dev": "tier 3: brd-fx dev's 16 DI files (the planner's look tuned on them), the same way, last",
     "route-3": ("tier 4: route 3's 31 sealed fresh DI files: NOT released (the user's 7.4(b)); the census reports "
-                "whether a fresh page would need them and never opens their list"),
+                "whether a fresh page would need them and never opens their list; if they are ever released, "
+                "their DI files are first checked against the kept E1e clips, the bank's windows and the twins "
+                "(code review N9)"),
 }
 ROUTE3_FILES = 31                        # the plan's count; the sealed list is never opened here
 BLOCK_RULE = ("B7, pinned: a fresh page's wet song holds the delay module only (board_fx.block_settings with "
@@ -548,6 +573,25 @@ BLOCK_RULE = ("B7, pinned: a fresh page's wet song holds the delay module only (
               "fresh page's half of the factory split (TWIN_RULE factory_split: files no twin used), half the wet "
               "songs as shipped and half reduced (the user's Q3, 2026-12-08); dry songs carry no time effect. The "
               "held-out page (B5) keeps its truths as built (whole factory blocks as shipped by brd-fx's PAGE_RULE)")
+STOCK_HELD_OUT = "the 0.7.133 stock DIs (Cambridge) under brd-prod's sealed presets, for all 28 songs"
+STOCK_RULE = {
+    "held_out": ("the held-out page's base is one for all its songs: " + STOCK_HELD_OUT + "; its draw records the "
+                 "sealed brd-prod entry (phase_board_entry_brd-prod: presets_sha256 and entry.json's sha256) and this "
+                 "base, and builds no product run"),
+    "fresh": ("a fresh page takes one base for all its songs: its runner (U6) records board_model.model_data_now() at "
+              "plan time and for each song, and refuses on any change (stock_refusal; the stock-DI swap review's B4)"),
+    "phase_5": "on BRDL-above, Phase 5's parity runs on the stock in force at that time, named in its plan",
+}
+
+
+def stock_refusal(at_plan, now):
+    """(Pure.) STOCK_RULE's fresh-page check: why a song's model data differs from the plan's, or None."""
+    if not at_plan:
+        return "no model data recorded at plan time"
+    diff = sorted(k for k in set(at_plan) | set(now or {}) if (now or {}).get(k) != at_plan.get(k))
+    return f"the model data changed since the plan: {diff}" if diff else None
+
+
 PAGE_RULE = {
     "held_out": ("DLS-page: every held-out song where the frozen detector made an on-call is a two-letter song; at "
                  "most 3 of the rest are one-letter consistency cards (board_fx.one_letter_keep at SEED_PAGE); the rest "
@@ -561,6 +605,7 @@ PAGE_RULE = {
               "a note, headphones asked, a guitar-alone switch as an aid only (its use recorded, a beside split)"),
     "score": "J0 sits beside and never holds the page (unlike brd-fx's BRDE-held)",
     "renders": "every compared render with delay on: a fresh process, one silent prime, 0 s (phase_board_fx_tail_amend)",
+    "stock": STOCK_RULE,
 }
 POOL_RULE = ("a fresh page 2 (brdl-2) after BRDL-unknown or BRDL-thin decides alone with its own BRDL cell at 90%; the "
              "pooled row (brdl-1's and brdl-2's two-letter songs, one song one cluster) is beside at 95%, never "
@@ -574,10 +619,24 @@ RENDERS = {
     "phase_2_batch": ("800 renders and 400 separations a batch of 200 twins: about 10 min of renders on 3 processes "
                       "(5,050 an hour, brd-fx dev) and 29 min of separations at 4.3 s a clip, serial, never beside "
                       "renders"),
-    "phase_2_first_round": "1,600 renders and 800 separations (about 19 min of renders, 57 min of separations, 3 GB)",
+    "phase_2_first_round": "1,600 renders and 800 separations (about 19 min of renders, 57 min of separations, about 4.3 GB: N10)",
     "held_out_page": "about 4 renders a card (2 a letter: brd-delay's clip and brd-prod's), only where it fires",
     "fresh_page": ("about 210 renders a fresh song (build 2, model 12, search about 263 on the 75% that do not fall "
                    "back, cards 4; N2) and one separation"),
+}
+
+CODE_REVIEW = {
+    "doc": "delay-code-review.md (2026-12-09, PR #695: PASS WITH FIXES, 5 binding, 11 not)",
+    "fix_1": "the freeze covers every file and pinned function the read depends on, and numpy's version (FREEZE_RULE)",
+    "fix_2": "report.json's sha256 is checked by the freeze (its false-on rate decides the DLS cell)",
+    "fix_3": ("DLS-broken writes the fault only, to held-out-broken-<k>.json, and the read reruns only under the same "
+              "freeze (HELD_OUT_RULE broken)"),
+    "fix_4": "B2's E1e-to-twins transfer row in the twin report (TWIN_RULE transfer)",
+    "fix_5": "the declared stock base (STOCK_RULE)",
+    "taken": ("N1 (199 E1e clips), N2 (the plan doc's wording), N3 (short factory times redrawn), N4 (DLT on fixed "
+              "evaluation rows), N6 (float64 band levels), N7 (3/4 of a beat), N8 (the census in the freeze), N9 "
+              "(route 3's overlap check if released), N10 (the disk estimate), N11 (window sha256s)"),
+    "noted": "N5: the level prior 0.30 is right (0.32 was the grid's upper point); for the next user update",
 }
 
 IMPLEMENTER_CALLS = [
@@ -608,6 +667,10 @@ IMPLEMENTER_CALLS = [
     "the level prior recomputed from the installed factory folder: mix 0.17 (the test population) and feedback 0.30 "
     "(the delay-on blocks as shipped); the user's 'about 0.32' was board_fx.GRID's upper feedback point",
     "the catch's lower bound for the projection: the 90% Wilson interval",
+    "the code review's fix 1: board.py is pinned by its cell functions' source (it changes with every board step); "
+    "the other read files whole",
+    "the code review's N3: a short factory time is redrawn, not declared",
+    "the code review's N4: DLT's check on the evaluation rows without the newest batch, fitted with and without it",
 ]
 
 
@@ -627,7 +690,8 @@ def declaration():
                             "learn/board_delay_twins.py", "learn/board_delay_fit.py", "learn/board_delay_page.py",
                             "learn/board.py (BRDL_TABLE)"]},
          "gate": GATE, "drift_signals": list(DRIFT_SIGNALS), "user": USER, "orchestrator": ORCHESTRATOR,
-         "review": REVIEW, "implementer_calls": IMPLEMENTER_CALLS, "limits": list(LIMITS),
+         "review": REVIEW, "code_review": CODE_REVIEW, "implementer_calls": IMPLEMENTER_CALLS,
+         "limits": list(LIMITS),
          "held_out": {"set": HELD_OUT, **HELD_OUT_RULE}, "e1e": E1E_RULE,
          "measure": EA.declaration(),
          "detector": {**DETECTOR_RULE, "level_prior": LEVEL_PRIOR, "level_prior_rule": LEVEL_PRIOR_RULE,
@@ -637,7 +701,7 @@ def declaration():
          "screen_a": SCREEN_A_RULE,
          "twins": {**TWIN_RULE, "batch": BATCH, "first_round": FIRST_ROUND, "seed": SEED_TWINS,
                    "table": {"order": [c["code"] for c in DLT_TABLE], "cells": _cells(DLT_TABLE)}},
-         "fit": FIT_RULE, "freeze": FREEZE_RULE,
+         "fit": FIT_RULE, "freeze": FREEZE_RULE, "stock": STOCK_RULE,
          "held_out_read": {"fire_min": FIRE_MIN, "catch": CATCH_RULE, "merit": MERIT_RULE,
                            "table": {"order": [c["code"] for c in DLS_TABLE], "cells": _cells(DLS_TABLE)}},
          "page": {"size": SIZE_RULE, "size_rows": [dict(r) for r in SIZE_ROWS], "target_two_letter": TARGET_TWO_LETTER,
@@ -658,6 +722,7 @@ DECLARED = {"date": "2026-12-09", "unit": "U0 to U5 (one code PR; U6 only on DLS
 def ledger_row():
     """phase_board_delay as the ledger holds it: the declaration, when, and the plan's and review's sha256."""
     return {**declaration(), "declared": DECLARED, "plan_sha256": PLAN_SHA256, "review_sha256": REVIEW_SHA256,
+            "code_review_sha256": CODE_REVIEW_SHA256,
             "plan_doc": "delay-detector-plan.md (2026-12-09, with its appended review decisions)",
             "review_doc": "delay-detector-plan-review.md (PASS WITH AMENDMENTS: B1 to B7 binding, all accepted)"}
 

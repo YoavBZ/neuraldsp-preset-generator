@@ -386,6 +386,21 @@ def by_session(rows, scores, threshold, held_sessions):
     return out
 
 
+def transfer_row(weights, rows, note):
+    """B2's transfer row: a fit's scores on rows it never saw (X forms): the AUC, and at its threshold the true-ons,
+    wrong times and false-ons."""
+    from learn import board_delay_fit as FIT
+
+    ds = FIT.predict_logistic(weights["classifier"], FIT.matrix(rows)).tolist()
+    dr = FIT.op_rows(rows, ds)
+    th = weights["threshold"]
+    return {"note": note, "auc": FIT.auc_rows(rows, ds), "threshold": th, "at_threshold": {
+        "true_on": sum(1 for x in dr if x["wet"] and x["score"] >= th and x["time_ok"]),
+        "wrong_time": sum(1 for x in dr if x["wet"] and x["score"] >= th and not x["time_ok"]),
+        "false_on": sum(1 for x in dr if not x["wet"] and x["score"] >= th),
+        "wet": sum(1 for x in dr if x["wet"]), "dry": sum(1 for x in dr if not x["wet"])}}
+
+
 def screen_a(rows, held_sessions=()):
     """Phase 1's report (SCREEN_A_RULE) from the feature rows (dev, e1e kept, bank). -> the report; never a cell (B3)."""
     from learn import board_delay_fit as FIT
@@ -405,17 +420,9 @@ def screen_a(rows, held_sessions=()):
         sc = FIT.cv_scores(train, "session")
         rep["by_session"] = by_session(train, sc, weights["threshold"], held_sessions)
         if dev:
-            ds = FIT.predict_logistic(weights["classifier"], FIT.matrix(dev)).tolist()
-            dr = FIT.op_rows(dev, ds)
-            rep["transfer_e1e_to_x"] = {
-                "note": "fitted on E1e (filtered) and the bank (original plugin); read on brd-fx dev (X), in-sample "
-                        "for the measure's constants (B4): beside, never a projection",
-                "auc": FIT.auc_rows(dev, ds), "at_threshold": {
-                    "true_on": sum(1 for x in dr if x["wet"] and x["score"] >= weights["threshold"] and x["time_ok"]),
-                    "wrong_time": sum(1 for x in dr if x["wet"] and x["score"] >= weights["threshold"]
-                                      and not x["time_ok"]),
-                    "false_on": sum(1 for x in dr if not x["wet"] and x["score"] >= weights["threshold"]),
-                    "wet": sum(1 for x in dr if x["wet"]), "dry": sum(1 for x in dr if not x["wet"])}}
+            rep["transfer_e1e_to_x"] = transfer_row(
+                weights, dev, "fitted on E1e (filtered) and the bank (original plugin); read on brd-fx dev (X), "
+                              "in-sample for the measure's constants (B4): beside, never a projection")
     rep["classic_beside"] = {s: rule_rows([r for r in rows if r["source"] == s], classic) for s in ("dev", "e1e", "bank")}
     rep["d1_beside"] = {"dev": rule_rows(dev, d1_of), "bank": rule_rows([r for r in rows if r["source"] == "bank"],
                                                                        d1_of), "e1e": D1_NOT_E1E}
@@ -429,12 +436,23 @@ def held_out_path(data=None):
     return screen_root(data) / "held-out-read.json"
 
 
-def held_out_refusal(entry, path):
-    """(Pure apart from the path.) Why the held-out set may not be read now (a second read), or None."""
+def broken_paths(data=None):
+    """The DLS-broken records so far, in order (each holds the fault and the freeze's sha256 only)."""
+    d = screen_root(data)
+    return sorted(d.glob("held-out-broken-*.json"), key=lambda x: int(x.stem.rsplit("-", 1)[1])) if d.exists() else []
+
+
+def held_out_refusal(entry, path, freeze_sha=None, broken=()):
+    """(Pure apart from the paths.) Why the held-out set may not be read now, or None. Read once (B1): refused when the
+    read exists or is sealed; a rerun follows only DLS-broken records, each under this same freeze (review fix 3)."""
     if pathlib.Path(path).exists():
         return f"{path} exists: the held-out set is read once (B1)"
     if (entry or {}).get(D.KEY_SCREEN_OUT):
         return f"{D.KEY_SCREEN_OUT} is in the ledger: the held-out set is read once (B1)"
+    for b in broken:
+        r = json.loads(pathlib.Path(b).read_text())
+        if r.get("code") != "DLS-broken" or r.get("freeze_sha256") != freeze_sha:
+            return f"{b}: an earlier read under another freeze or not DLS-broken: no rerun (B1)"
     return None
 
 
@@ -446,15 +464,15 @@ def held_out_kind(song):
 
 
 def held_out(data=None, entry=None):
-    """The held-out forms with their truth and audio folders, after the freeze, once (B1). -> (forms, freeze sha256,
-    weights)."""
+    """The held-out forms with their truth and audio folders, after the freeze, once (B1). -> (forms, freeze, freeze
+    sha256, weights)."""
     from learn import board_delay_fit as FIT
     from learn import board_fx_page as FP
     from learn import product_parity as PP
 
     entry = PP.main_entry() if entry is None else entry
-    _, weights, fz_sha = FIT.sealed_freeze(data, entry)
-    why = held_out_refusal(entry, held_out_path(data))
+    fz, weights, fz_sha = FIT.sealed_freeze(data, entry)
+    why = held_out_refusal(entry, held_out_path(data), fz_sha, broken_paths(data))
     if why:
         raise SystemExit(why)
     draw = FP.sealed_page_draw(data, entry)
@@ -469,43 +487,44 @@ def held_out(data=None, entry=None):
                       "amp": s.get("amp"), "kind": kind, "wet": kind == "delay",
                       "true_ms": float(blk["delay/delayTime"]) if kind == "delay" else None,
                       "level": s.get("level"), "tempo": s.get("tempo"), "dir": str(FP.form_dir(f, data))})
-    return forms, fz_sha, weights
+    return forms, fz, fz_sha, weights
 
 
 def read_held_out(forms, weights, measure_row, supply, d1=None):
-    """(Pure apart from the measure.) The held-out read: the detector on each form, the counts (B6), D1 beside (B1's
-    label), the projection (SIZE_RULE) and the DLS cell. measure_row(form) -> features_row's dict; d1(form) -> D1's
-    read or None. -> the read's body."""
+    """(Pure apart from the measure.) The held-out read. Every form is measured first; a data fault returns the fault
+    alone (DLS-broken: no detector output, count or form is kept, review fix 3). Else the detector on each form, the
+    counts (B6), D1 beside (B1's label), the projection (SIZE_RULE) and the DLS cell. measure_row(form) -> features_row's
+    dict (with its window's sha256); d1(form) -> D1's read. -> the read's body."""
     from learn import board_delay_fit as FIT
 
-    rows, broken = [], None
+    rows = []
     for f in forms:
         try:
             r = {**f, **measure_row(f)}
         except (OSError, KeyError, ValueError) as e:
-            broken = broken or f"{f['id']}: {type(e).__name__}: {e}"
-            continue
+            return {"code": "DLS-broken", "broken": f"{f['id']}: {type(e).__name__}: {e}"}
         why = row_problems(r)
         if why:
-            broken = broken or why
-            continue
+            return {"code": "DLS-broken", "broken": why}
+        rows.append(r)
+    for r in rows:
         det = FIT.detect(r, weights)
         r.update({"detector": det, "on": det["on"],
                   "time_ok": bool(r["wet"] and det["on"] and EA.time_hit(det["time_ms"], r["true_ms"])),
                   "on_beat": D.on_beat(r["true_ms"], r.get("tempo")) if r["wet"] else None})
         if d1 is not None:
-            r["d1"] = d1(f)
-        rows.append(r)
-    counts = D.held_out_counts(rows) if not broken else None
-    proj = None
-    if counts:
-        wet_n = counts["wet"]
-        proj = D.projection(counts["catch"] or 0.0, supply["false_on_bank"], supply["supply"],
-                            catch_k=sum(1 for r in rows if r["wet"] and r["on"]), catch_n=wet_n)
-    out = D.dls_outcome(counts or {}, (proj or {}).get("cards_after_cj"), broken)
+            try:
+                r["d1"] = d1(r)
+            except (OSError, KeyError, ValueError, SystemExit) as e:
+                r["d1"] = {"on": False, "error": f"{type(e).__name__}: {e}"}
+    counts = D.held_out_counts(rows)
+    proj = D.projection(counts["catch"] or 0.0, supply["false_on_bank"], supply["supply"],
+                        catch_k=sum(1 for r in rows if r["wet"] and r["on"]), catch_n=counts["wet"])
+    out = D.dls_outcome(counts, proj["cards_after_cj"])
     out.update({"schema": D.SCHEMAS["held-out-read"], "wording": D.HELD_OUT_WORDING, "projection": proj,
                 "supply": supply, "forms": [{k: r.get(k) for k in ("id", "kind", "cls", "session", "on", "time_ok",
-                                                                    "on_beat", "detector", "d1", "true_ms", "level")}
+                                                                    "on_beat", "detector", "d1", "true_ms", "level",
+                                                                    "window_sha256")}
                                             for r in rows],
                 "d1_beside": {"label": D1_LABEL_HELD_OUT,
                               "rows": rule_rows(rows, d1_of) if d1 is not None and rows else None},
@@ -515,31 +534,47 @@ def read_held_out(forms, weights, measure_row, supply, d1=None):
     return out
 
 
+def broken_record(out, fz_sha, attempt):
+    """(Pure.) A DLS-broken record: the fault and the freeze's sha256 only (B1: nothing of the read itself)."""
+    return {"schema": D.SCHEMAS["held-out-broken"], "code": "DLS-broken", "broken": out["broken"],
+            "freeze_sha256": fz_sha, "attempt": attempt, "then": next(c["then"] for c in D.DLS_TABLE
+                                                                      if c["code"] == "DLS-broken"),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
 def do_held_out(data=None, entry=None, log=print):
-    """Phase 3: the one held-out read -> held-out-read.json (written once; sealed next as phase_board_delay_screen_out)."""
+    """Phase 3: the held-out read -> held-out-read.json (written once; sealed next as phase_board_delay_screen_outcome),
+    or on a data fault held-out-broken-<k>.json (the fault only; fix the data and rerun under the same freeze)."""
     import numpy as np
 
-    from learn import board_delay_page as PG
     from learn import product_parity as PP
 
     entry = PP.main_entry() if entry is None else entry
-    forms, fz_sha, weights = held_out(data, entry)
-    report = json.loads((D.part_root("freeze", data) / "report.json").read_text())
-    cen = PG.census(data, entry)
-    supply = {"supply": cen["supply"]["fresh"], "false_on_bank": report["false_on_bank"], "tiers": cen["tiers"]}
+    forms, fz, fz_sha, weights = held_out(data, entry)
+    report = json.loads((D.part_root("freeze", data) / "report.json").read_text())   # checked by the freeze
+    supply = {"supply": fz["census"]["supply"]["fresh"], "false_on_bank": report["false_on_bank"],
+              "tiers": fz["census"]["tiers"], "census_sha256": fz["census"]["sha256"]}
 
     def measure_row(f):
         d = pathlib.Path(f["dir"])
         w = np.load(d / "window.npz")
         rb = np.load(d / "rebuilt.npy") if (d / "rebuilt.npy").exists() else None
-        return features_row(w["stem"], w["mix"], rb)
+        return {**features_row(w["stem"], w["mix"], rb), "window_sha256": B.file_sha(d / "window.npz")}
 
     def d1(f):
         w = np.load(pathlib.Path(f["dir"]) / "window.npz")
         return d1_read(np.asarray(w["stem"], np.float64), f["amp"])
 
     out = read_held_out(forms, weights, measure_row, supply, d1)
-    out.update({"freeze_sha256": fz_sha, "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    if out["code"] == "DLS-broken":
+        k = len(broken_paths(data))
+        p = screen_root(data) / f"held-out-broken-{k}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(broken_record(out, fz_sha, k), indent=1) + "\n")
+        log(f"DLS-broken: {out['broken']} ({p.name}); fix the data and rerun with freeze.json unchanged")
+        return out
+    out.update({"freeze_sha256": fz_sha, "broken_before": len(broken_paths(data)),
+                "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     p = held_out_path(data)
     if p.exists():
         raise SystemExit(f"{p} exists: read once")

@@ -93,18 +93,58 @@ def test_the_detector_sets_the_delay_block_only(np):
         FIT.delay_settings(det, {"amp/gain": "5"})
 
 
-def test_the_freeze_refuses_changed_weights_or_code(tmp_path):
+def _repo_copy(tmp_path):
+    import shutil
+
+    root = tmp_path / "repo"
+    for f in FIT.FROZEN_FILES + FIT.READ_FILES:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(FIT.PLUGIN_ROOT / f, root / f)
+    return root
+
+
+CENSUS = {"supply": {"held_out": 28, "fresh": 55, "route_3_not_released": 31}, "tiers": {"dev": 16}}
+
+
+def test_the_freeze_covers_the_read_and_refuses_any_change(tmp_path):
+    pytest.importorskip("numpy")
+    root = _repo_copy(tmp_path)
     w = tmp_path / "weights.json"
     w.write_text("{}\n")
     r = tmp_path / "report.json"
-    r.write_text("{}\n")
-    fz = FIT.freeze_doc(w, r)
-    assert FIT.freeze_refusal(fz, w) is None
+    r.write_text('{"false_on_bank": 0.05}\n')
+    fz = FIT.freeze_doc(w, r, root, census=CENSUS)
+    assert set(fz["read_files"]) == set(FIT.READ_FILES) and fz["versions"]["numpy"]
+    assert set(fz["functions"]) == {"learn.board.table_code", "learn.board.cells_of", "learn.board.matches"}
+    assert FIT.freeze_refusal(fz, w, root) is None
+    builder = root / "learn" / "board_delay_screen.py"                                 # an input builder edited
+    builder.write_text(builder.read_text() + "\n# changed\n")
+    assert "read's code differs" in FIT.freeze_refusal(fz, w, root)
+    root = _repo_copy(tmp_path / "again")
+    assert "pinned function" in FIT.freeze_refusal(fz, w, root, functions={**fz["functions"],
+                                                                              "learn.board.matches": "0" * 64})
+    assert "version" in FIT.freeze_refusal(fz, w, root, versions={"numpy": "0.0"})
+    r.write_text('{"false_on_bank": 0.5}\n')                                          # the report edited (fix 2)
+    assert "frozen report" in FIT.freeze_refusal(fz, w, root)
+    r.write_text('{"false_on_bank": 0.05}\n')
+    assert FIT.freeze_refusal({**fz, "census": {**fz["census"], "supply": {"fresh": 99}}}, w, root) is not None
+    assert "census" in FIT.freeze_refusal({**fz, "census": None}, w, root)
     w.write_text('{"x": 1}\n')
-    assert "frozen weights" in FIT.freeze_refusal(fz, w)
+    assert "frozen weights" in FIT.freeze_refusal(fz, w, root)
     bad = {**fz, "files": {**fz["files"], "learn/echo_asym.py": "0" * 64}}
-    assert "differs" in FIT.freeze_refusal(bad, w)
-    assert "name" in FIT.freeze_refusal({}, w)
+    assert "differs" in FIT.freeze_refusal(bad, w, root)
+    assert "name" in FIT.freeze_refusal({}, w, root)
+
+
+def test_cv_scores_with_extra_rows_leave_their_session_out_too(np):
+    rows = _rows(60)
+    extra = [_row(i, "twins", wet=(i % 2 == 0), seed=9, session=f"Sess{i % 5}_Full") for i in range(40)]
+    a = FIT.cv_scores(rows, "session")
+    b = FIT.cv_scores(rows, "session", extra=extra)
+    assert len(b) == len(rows) and a != b
+    only = FIT.cv_scores(rows, "session", extra=[_row(0, "twins", wet=True, session="Sess0_Full", seed=3)])
+    s0 = [i for i, r in enumerate(rows) if r["session"] == "Sess0_Full"]
+    assert [only[i] for i in s0] == [a[i] for i in s0]               # an extra row of the left-out session never trains
 
 
 # --- the screen ---------------------------------------------------------------------------------------------------------
@@ -157,10 +197,25 @@ def test_row_problems_name_a_fault():
 
 def test_the_held_out_read_refuses_a_second_read(tmp_path):
     p = tmp_path / "held-out-read.json"
-    assert SC.held_out_refusal({}, p) is None
-    assert "read once" in SC.held_out_refusal({D.KEY_SCREEN_OUT: {"sha256": "x"}}, p)
+    assert SC.held_out_refusal({}, p, "f" * 64) is None
+    assert "read once" in SC.held_out_refusal({D.KEY_SCREEN_OUT: {"sha256": "x"}}, p, "f" * 64)
+    b0 = tmp_path / "held-out-broken-0.json"
+    b0.write_text(json.dumps({"code": "DLS-broken", "freeze_sha256": "f" * 64}))
+    assert SC.held_out_refusal({}, p, "f" * 64, [b0]) is None                         # a rerun under the same freeze
+    assert "another freeze" in SC.held_out_refusal({}, p, "e" * 64, [b0])
+    b1 = tmp_path / "held-out-broken-1.json"
+    b1.write_text(json.dumps({"code": "DLS-page", "freeze_sha256": "f" * 64}))
+    assert "not DLS-broken" in SC.held_out_refusal({}, p, "f" * 64, [b0, b1])
     p.write_text("{}")
-    assert "read once" in SC.held_out_refusal({}, p)
+    assert "read once" in SC.held_out_refusal({}, p, "f" * 64)
+
+
+def test_broken_paths_in_order(tmp_path):
+    d = tmp_path / D.DATA_DIR / "screen"
+    d.mkdir(parents=True)
+    for k in (10, 2, 0):
+        (d / f"held-out-broken-{k}.json").write_text("{}")
+    assert [x.name for x in SC.broken_paths(tmp_path)] == [f"held-out-broken-{k}.json" for k in (0, 2, 10)]
 
 
 def test_the_held_out_loader_refuses_before_the_freeze(tmp_path):
@@ -214,10 +269,31 @@ def test_the_held_out_read_codes_dls_from_injected_measures(np):
     assert wrong["code"] == "DLS-stop" and wrong["counts"]["wrong_time"] == 6
 
 
-def test_a_data_fault_is_dls_broken(np):
+def test_a_data_fault_is_dls_broken_and_keeps_the_fault_only(np):
+    detected = []
+
     def bad(f):
-        if f["id"] == "f3":
+        if f["id"] == "f20":
             raise OSError("missing window")
-        return _measure_for(set())(f)
-    out = SC.read_held_out(_forms(), _weights(), bad, {"supply": 55, "false_on_bank": 0.05, "tiers": {}})
-    assert out["code"] == "DLS-broken" and "f3" in out["broken"]
+        return _measure_for({f"f{i}" for i in range(28)})(f)
+
+    w = _weights()
+    out = SC.read_held_out(_forms(), w, bad, {"supply": 55, "false_on_bank": 0.05, "tiers": {}},
+                           d1=lambda f: detected.append(f) or {"on": False})
+    assert out == {"code": "DLS-broken", "broken": "f20: OSError: missing window"} and detected == []
+    rec = SC.broken_record(out, "f" * 64, 0)
+    assert set(rec) == {"schema", "code", "broken", "freeze_sha256", "attempt", "then", "time"}
+    assert rec["schema"] == D.SCHEMAS["held-out-broken"] and rec["freeze_sha256"] == "f" * 64
+    nan = _measure_for(set())
+    out2 = SC.read_held_out(_forms(), w, lambda f: {**nan(f), "exposure_db": math.nan} if f["id"] == "f1" else nan(f),
+                            {"supply": 55, "false_on_bank": 0.05, "tiers": {}})
+    assert out2["code"] == "DLS-broken" and set(out2) == {"code", "broken"}
+
+
+def test_the_transfer_row_reads_a_fit_on_unseen_forms(np):
+    rows = _rows()
+    weights, _ = FIT.fit_all(rows)
+    x = [_row(i, "twins", wet=bool(i % 2), seed=7) for i in range(20)]
+    t = SC.transfer_row(weights, x, "a note")
+    assert t["auc"] > 0.8 and t["at_threshold"]["wet"] == 10 and t["at_threshold"]["dry"] == 10
+    assert t["at_threshold"]["true_on"] + t["at_threshold"]["wrong_time"] <= 10 and t["threshold"] == weights["threshold"]

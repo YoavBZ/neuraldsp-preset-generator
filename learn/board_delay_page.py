@@ -162,17 +162,21 @@ def census(data=None, entry=None, rates=None):
 
 # --- the page draw --------------------------------------------------------------------------------------------------------------
 
-def held_out_page(read, seed=D.SEED_PAGE):
+def held_out_page(read, prod_entry, seed=D.SEED_PAGE):
     """(Pure apart from `random`.) DLS-page's songs: every held-out form the detector switched on is a two-letter song;
-    at most 3 of the rest are one-letter cards (board_fx.one_letter_keep); the rest leave the page."""
+    at most 3 of the rest are one-letter cards (board_fx.one_letter_keep); the rest leave the page. prod_entry: the
+    sealed brd-prod entry ({"presets_sha256", "sha256"}); the base is STOCK_RULE's held-out one for every song."""
     if read.get("code") != "DLS-page":
         raise SystemExit(f"the held-out read is {read.get('code')}: no held-out page (DLS_TABLE)")
+    if not (prod_entry or {}).get("presets_sha256") or not prod_entry.get("sha256"):
+        raise SystemExit("no sealed brd-prod entry: the held-out page's base is its presets (STOCK_RULE)")
     on = sorted(f["id"] for f in read["forms"] if f["on"])
     rest = sorted(f["id"] for f in read["forms"] if not f["on"])
     kept = F.one_letter_keep(rest, seed=seed, k=F.ONE_LETTER_MAX)
     return {"schema": D.SCHEMAS["page-draw"], "page": D.READ, "kind": "held-out", "two_letter": on,
             "one_letter": kept, "left_off": sorted(set(rest) - set(kept)), "no_change": rest,
-            "rule": D.PAGE_RULE["held_out"], "seed": seed, "thin_now": len(on) < B.BRDL_THIN}
+            "rule": D.PAGE_RULE["held_out"], "seed": seed, "thin_now": len(on) < B.BRDL_THIN,
+            "base": {"stock": D.STOCK_HELD_OUT, "brd_prod_entry": dict(prod_entry), "songs": "all"}}
 
 
 def fresh_rows(tiers, n, false_on, page_files, seed=D.SEED_PAGE):
@@ -268,7 +272,10 @@ def cmd_draw(a):
 
     read = sealed_read(a.data_dir)
     if read["code"] == "DLS-page":
-        doc = held_out_page(read)
+        from learn import board_fx_page as FP
+
+        ent, _ = FP.entries_sealed(a.data_dir)
+        doc = held_out_page(read, ent["entries"][F.PROD])
     elif read["code"] == "DLS-fresh":
         raise SystemExit("DLS-fresh: the fresh page's draw (fresh_rows, then brdd-1's sessions and labels) runs with "
                          "U6's sessions step, coded only then")

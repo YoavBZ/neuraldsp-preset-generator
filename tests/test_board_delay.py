@@ -66,10 +66,10 @@ def _auc(a, half):
 
 
 def test_twin_next_on_its_edges():
-    assert D.twin_next([_auc(0.7, 0.05)])[0] == "DLT-round"
-    assert D.twin_next([_auc(0.70, 0.05), _auc(0.76, 0.05)])[0] == "DLT-more"
-    assert D.twin_next([_auc(0.70, 0.05), _auc(0.75, 0.05)])[0] == "DLT-freeze"      # a gain equal to the half-width
-    assert D.twin_next([_auc(0.70, 0.05), _auc(0.69, 0.05)])[0] == "DLT-freeze"
+    assert D.twin_next(1)[0] == "DLT-round" and D.twin_next(0)[0] == "DLT-round"
+    assert D.twin_next(2, {"without": _auc(0.70, 0.04), "with": _auc(0.76, 0.05)})[0] == "DLT-more"
+    assert D.twin_next(2, {"without": _auc(0.70, 0.04), "with": _auc(0.75, 0.05)})[0] == "DLT-freeze"   # = half-width
+    assert D.twin_next(3, {"without": _auc(0.70, 0.04), "with": _auc(0.69, 0.05)})[0] == "DLT-freeze"
 
 
 def _rows(on_wet_ok, on_wet_wrong, off_wet, on_dry, off_dry):
@@ -100,7 +100,24 @@ def test_held_out_counts_and_the_dls_cells():
 
 def test_on_beat():
     assert D.on_beat(500.0, 120) and D.on_beat(250.0, 120) and D.on_beat(1000.0, 120) and D.on_beat(545.0, 120)
-    assert not D.on_beat(375.0, 120) and D.on_beat(500.0, None) is None
+    assert D.on_beat(375.0, 120)                                                     # 3/4 of a beat (N7)
+    assert not D.on_beat(300.0, 120) and D.on_beat(500.0, None) is None
+
+
+def test_the_stock_base_is_declared_and_checked():
+    assert D.PAGE_RULE["stock"] is D.STOCK_RULE and "0.7.133" in D.STOCK_HELD_OUT
+    assert "model_data_now" in D.STOCK_RULE["fresh"] and "stock" in D.STOCK_RULE["phase_5"]
+    assert "STOCK_RULE" in next(c for c in B.BRDL_TABLE if c["code"] == "BRDL-above")["then"]
+    md = {"stock_dis": "a" * 64, "s_table": "b" * 64}
+    assert D.stock_refusal(md, dict(md)) is None
+    assert "stock_dis" in D.stock_refusal(md, {**md, "stock_dis": "c" * 64})
+    assert "s_table" in D.stock_refusal(md, {"stock_dis": "a" * 64})
+    assert "no model data" in D.stock_refusal({}, md)
+
+
+def test_the_code_review_is_recorded():
+    assert set(D.CODE_REVIEW) >= {f"fix_{i}" for i in range(1, 6)}
+    assert D.ledger_row()["code_review_sha256"] == D.CODE_REVIEW_SHA256 and len(D.CODE_REVIEW_SHA256) == 64
 
 
 # --- the operating point and the page size ------------------------------------------------------------------------------
@@ -164,7 +181,7 @@ def test_the_declaration_text_has_no_paths_or_values():
     text = json.dumps(D.ledger_row())
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(text, patterns=hexless) == []
-    hexes = set(B.leaks(text)) - {D.PLAN_SHA256, D.REVIEW_SHA256}
+    hexes = set(B.leaks(text)) - {D.PLAN_SHA256, D.REVIEW_SHA256, D.CODE_REVIEW_SHA256}
     assert all(h.isdigit() for h in hexes), hexes                                     # long floats' digits only
 
 
