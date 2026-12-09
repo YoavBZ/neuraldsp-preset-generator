@@ -188,8 +188,10 @@ def test_the_declaration_text_has_no_paths_or_values():
 def test_the_ledger_holds_the_declaration():
     e = _ledger_entry()
     assert e[D.KEY] == json.loads(json.dumps(D.ledger_row()))
-    later = list(e)[list(e).index(D.KEY) + 1:]
-    assert all(k in D.KEYS for k in later)                                          # appended last, then its own keys
+    ks = list(e)
+    own = [k for k in ks if k in D.KEYS or k.startswith(D.KEY + "_") or k == D.KEY_ENTRY
+           or k.startswith(B.READ_KEY_PREFIX + "brdl-")]
+    assert all(ks.index(k) > ks.index(D.KEY) for k in own if k != D.KEY)            # its own keys after it; others may follow
 
 
 def test_no_numpy_at_import():

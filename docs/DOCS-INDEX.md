@@ -156,6 +156,11 @@ was declared, what was measured, and the research behind it.
   - **The page brde-1 (2026-12-09):** BRDE-thin, certain, with no sitting (`phase_board_read_brde-1_outcome`,
     audited). The setter set no effect on any of the 28 songs, so brd-fx equals brd-prod.
   - **Parked by the user:** "Park, plan a delay detector". The product is unchanged.
+  **brd-open, the stock-DI swap** (declared 2026-12-09, its own section of the same plan; code
+  `learn/product_stock.py` (the declaration, the SDS and SDL tables, the candidate cut and checks, the controls, the
+  answers, B3, the searches, the cards, the outcome, and B4's stock-record helpers for other product-path runners);
+  ledger `phase_product_stock` and its later keys). The four stock DI sections swapped for CC BY 4.0 audio, read
+  against brd-prod by the score on the 26 sealed parity songs. Zero renders at declaration.
 
   **brd-delay** (declared 2026-12-09, its own section of the same plan; code `learn/board_delay.py` (the declaration,
   the DLT, DLS and size rules, B2's E1e filter, the operating point), `learn/echo_asym.py` (the time-order echo

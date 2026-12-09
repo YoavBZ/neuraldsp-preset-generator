@@ -156,6 +156,17 @@ lives in the linked documents. Last updated 2026-12-09.
   - Zero renders and zero separations so far. The code review passed with fixes (PR #695); the five binding
     fixes are in: the freeze covers every file the held-out read depends on, a data fault keeps the fault only,
     the E1e-to-twins transfer row, and one declared stock base per page.
+- **brd-open, the stock-DI swap, declared 2026-12-09** ([plan section](board-plan.md#brd-open-the-stock-di-swap-declared-2026-12-09);
+  ledger `phase_product_stock`; code `learn/product_stock.py`). The product's model path picks the amp through four
+  stock DI sections from Cambridge-MT multitracks, which Any-Mac cannot ship (the user's D2 (c)). brd-open runs the
+  product's routes on four CC BY 4.0 sections, against brd-prod, on the 26 sealed parity songs.
+  - A data-only swap: the product's code does not change, and nothing writes the live files before S5's adoption.
+  - Two candidate sets: open-m (cut from Guitar-TECHS P1/P2 direct inputs, nearest to each stock DI in use) and
+    open-r (the shipped riffs). The one with fewer amp changes is chosen, never by score.
+  - The SDS table reads it by the score: worse if the pooled or the changed-amp interval lies wholly above 0; "not
+    readable by the score" inside ±0.05, never "equal". A parity entry: at best it reads level.
+  - S0 (the code, zero renders) is done. The 26 sealed picks repick exactly from stored renders. Next: S1's
+    candidates and checks (zero renders), then S2's controls and answers.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
