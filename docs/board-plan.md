@@ -2576,3 +2576,81 @@ So the outcome row records the thin cell from the sealed entries' counts, and `r
 - brd-fx is parked. There is no second page and no re-analysis of brde-1, as the user agreed in advance for BRDE-thin.
 - A delay detector will be planned separately, under its own gate. This setter froze delay at "never".
 - The product is unchanged: 0.7.133 ships every time effect off. brd-prod keeps the built slots.
+
+## Any Mac: the song-file path off this Mac (declared 2026-12-09)
+
+**Declared 2026-12-09** (ledger `board` `phase_product_anymac`). From the any-Mac plan (planner) and its independent
+review (PASS WITH AMENDMENTS: B1 to B6 binding, all accepted; N1 adopted). The user's decisions: D2, swap the stock DIs
+to open-licence ones in a separate plan (the stock DIs are not touched here); D6, yes, our nets ship with every
+training source named. This unit is U0: the trace's code, the starved run's outcome table, B1's canary and the traced
+runs. No preset the product ships changes.
+
+**Gate.**
+1. Board entry: none new. It ships the current best entries (product 0.7.133: clean brd-rebuild, crunch brd-dyn,
+   fallback brd-model) to any Apple Silicon Mac, as the user chose on 2026-12-09. Drift signal: this milestone passes
+   with no board change; the delay detector (brd-delay) is the next entry.
+2. Product change: `generate` with a song file gives the same route and preset off this Mac. Today it stops for want
+   of the model's data and answers by research. This Mac is unchanged.
+3. Cheapest: B1's canary under a scratch HOME first (2 renders), then U0's trace trimmed by N1, before any record,
+   bundle or setup code.
+4. Next: if B1 does not render, stop and ask the user D8 (a second macOS account). Otherwise U0's list fixes U1's
+   sealed records and U2's manifest, and the starved run (U5) reads `PCF_TABLE`.
+5. End to end: equivalence to the sealed product presets (heard on brda-1 and brdd-1) from the song file in a starved
+   HOME. No new quality claim; every number is by the score.
+
+**B1, the canary under a scratch HOME (run 2026-12-09, before the declaration).** `scripts/route_canary.py` from a
+tracked-files export, under `env -i` with a scratch HOME empty but for part C's two recipe files in its data root
+(byte-equal copies), because the canary's renderer checks them. The copied recipe still carries its unread home path;
+U1's re-sealed recipe replaces it. Morgan Amps Suite X rendered: not silent, no
+refusal, no licence prompt seen by the run. The kept render's sha256 equals the release pin (`same_as_release` true),
+and the Swift server rebuilt under the scratch HOME has the same sha256. 2 renders. D8 is not needed.
+
+**U0, the trace** (`learn/product_trace.py`):
+- `hook` writes a `sitecustomize.py` that every stage's Python process loads through `PYTHONPATH`. Its audit hook logs,
+  per process, each distinct file opened, listed, globbed, made, renamed or removed, each library loaded and each
+  child started. `soundfile` opens in C, so the hook wraps its `SoundFile` at import. It does not see the plugin's or
+  the Swift server's reads, extension modules' loads, or `os.stat`. The starved run is the proof; the trace is the
+  list.
+- `report` gives each path one location class (`CLASSES`): the trace, the run's work, the input song, the
+  environments, caches, the plugin's tracked files, its untracked files, the data root, temp, places not on every Mac
+  (Homebrew, `/usr/local`, `/Applications`), the system, or unclassed. A bytecode file takes its source's class (with a
+  valid `.pyc` the import system opens only the bytecode); only an environment's bytecode and the Swift build cache are
+  "cache". A data-root read also gets the plan's row (`DATA_ROWS`: how the file gets to another Mac), or is listed as
+  unlisted for U1 and U2. For U5 the report also flags a Python child with no process header and a temp path read but
+  never written.
+- `hashes` compares a work folder's stage hashes (stem, start, DI, carrier, answer) with the sealed product run's and
+  the board's plan row.
+- The runs (N1): the clean parity song (635f78ef5f20) in full by the default route; the crunch parity song
+  (63058735d1d4) by `--route model`, then its rebuild and carrier alone at zero renders. The reference XMLs come from
+  `--write-only` on copies of the sealed records. About 300 renders.
+
+**After the code review of U0's code (PASS WITH FIXES, 2026-12-09).**
+- Fix 1: a bytecode file is classed by its source. The clean search had opened set3's `_tools/classify` module from
+  its `.pyc` only, which the first report classed as cache. The chain: `full_controls_c1b.mic_lists` →
+  `pipeline_fix.goat_labels` → `goat_ear_passed` → `goat_ear_page.heavy_candidates` → `firmly_driven`, which imports
+  and runs `classify`. On another Mac without
+  that folder it would be an ImportError.
+- Fix 2: `references/datasets-set3/_tools/` is a mic-list source row. U1's acceptance carries it: with the sources
+  hidden, the mic lists come from the sealed record without reaching `goat_labels`, so without importing `classify`.
+- Fix 3: the leak cell tests each path as logged and resolved, and each child's executable as well as each header's
+  prefix (a child started with a stripped environment leaves no header).
+- Also: a song row without a final preset codes PCF-stopped; the places not on every Mac have their own class.
+- The report was rerun on U0's logs (zero renders).
+- The scratch HOME (N8): the data root's `product-parity-anymac/home/` is a scratch HOME for B1 and U5. It holds a
+  scratch data root and a scratch `Library/Caches`; neither is real data, and real data is never placed there except as
+  the declared copies.
+
+**The starved run's table (`PCF_TABLE`, for U5; precedence top to bottom).**
+
+| Code | When | Then |
+|---|---|---|
+| PCF-leak | a read under the real HOME outside its allowances (the scratch HOME, the exported plugin tree, the trace's folder, the base CPython), each path as logged and resolved, or any process or child on one of this Mac's three venvs (B2) | void: fix the leak and rerun; no outcome sealed |
+| PCF-stopped | setup or a stage stopped, or a song is missing or has no final preset | the gap names itself; fix; rerun |
+| PCF-exact | on both songs every stage hash and the written XML equal the sealed ones | ship |
+| PCF-within | on each song the preset through the true DI on half B within 0.10 in ln J0 of the sealed product card, no new fallback, the same amp | ship; "equal by the score"; name the first differing stage; the null rule beside |
+| PCF-differs | anything else | do not ship; pin or split the environment; rerun |
+
+The starved run goes under `env -i` with the trace on. A canary with no release pin for its server (`None`) reads
+"equal by the score" and is not called drift. With two songs no interval is declared. One product environment if the
+run reads PCF-exact or PCF-within; otherwise the three version sets are locked separately and the row is rerun. The
+lock starts from the main venv's numpy 2.5.1 and scipy 1.18.0, with torch 2.14.0 (B6).

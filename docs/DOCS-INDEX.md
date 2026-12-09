@@ -136,6 +136,10 @@ was declared, what was measured, and the research behind it.
   its 5 fallbacks as sealed and the gate row (PCG). Parity PCR-within with PCG-acts (audited, CONFIRMED WITH
   CORRECTIONS): equal by the score, 5 of 13 exact, 10 of 13 the same sound (null rule, not heard). In the product
   from 0.7.133 (crunch → the rebuild route; brd-model's gate on both classes, crunch's by ML's D3 by the score).
+  **Any Mac** (declared 2026-12-09, its own section of the same plan; code `learn/product_trace.py`, the trace and the
+  starved run's table; tests `tests/test_product_trace.py`; ledger `phase_product_anymac`): the song-file path on any
+  Apple Silicon Mac with the same presets. B1's canary rendered under a scratch HOME; U0 traces every read of the
+  chain on the two sealed parity songs; `PCF_TABLE` (with the leak cell) reads the starved run (U5).
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,

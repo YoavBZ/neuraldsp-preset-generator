@@ -28398,6 +28398,122 @@
     },
     "best_after": "brd-prod (the product at 0.7.133) keeps the built slots; brd-fx is not on the board",
     "sealed": "2026-12-09, after the independent audit (CONFIRMED WITH CORRECTIONS, wording only) and the user's decision; entries.json, the entries and every run file untouched; zero renders"
+   },
+   "phase_product_anymac": {
+    "declared": "2026-12-09, the any-Mac plan (planner, sha256 d2bee77dd880), its review PASS WITH AMENDMENTS (B1-B6 binding, all accepted; N1 adopted); the user's D2 (swap the stock DIs to open-licence ones, its own plan; the stock DIs are not touched here) and D6 (yes, our nets ship with every training source named); zero renders at declaration beyond B1",
+    "gate": {
+     "board_entry": "none new: it ships the current best entries (product 0.7.133: clean brd-rebuild, crunch brd-dyn, fallback brd-model) to any Apple Silicon Mac, as the user chose on 2026-12-09. Drift signal named: this milestone passes with no board change; the delay detector (brd-delay) is the next entry",
+     "product_change": "generate with a song file gives the same route and preset off this Mac (today it stops for want of the model's data and answers by research); this Mac unchanged",
+     "cheapest": "B1's canary under a scratch HOME first (2 renders), then U0's trace trimmed by N1 (the clean song in full, the crunch song by --route model with its rebuild and carrier at zero renders), before any record, bundle or setup code",
+     "next": "B1 not rendering: stop, the user's D8 (a second macOS account). Otherwise U0's list fixes U1's records and U2's manifest; the starved run (U5) reads PCF_TABLE; PCF-exact or PCF-within ship after the user's D9, the rest are fixed and rerun",
+     "end_to_end": "equivalence to the sealed product presets (heard on brda-1 and brdd-1) from the song file in a starved HOME: no new quality claim, every number by the score"
+    },
+    "b1": {
+     "ran": "2026-12-09, before this declaration (review B1): scripts/route_canary.py from a tracked-files export, under env -i with a scratch HOME empty but for part C's two recipe files (recipe-x.json and the average, byte-equal: the canary's renderer checks them; the copied recipe still carries its unread home path, which U1's re-sealed recipe replaces), the main venv",
+     "result": "X rendered: not silent (peak -1.279 dBFS), no refusal, no licence prompt seen by the run; kept render sha256 b6e1edc42aaa on Morgan Amps Suite X 1.0.0, server a4bff5118236 (rebuilt under the scratch HOME, the same sha256): same_as_release true",
+     "renders": 2,
+     "d8": "not needed"
+    },
+    "u0": {
+     "code": "learn/product_trace.py: an audit-hook sitecustomize on PYTHONPATH in every stage's process (open, os.listdir, os.scandir, glob.glob, mkdir, rename, remove, copyfile, ctypes.dlopen, the children started; soundfile's C opens through a wrapper); report merges and classes",
+     "songs": {
+      "clean": "635f78ef5f20",
+      "crunch": "63058735d1d4"
+     },
+     "runs": {
+      "clean": "scripts/model_preset.py --cls clean --start 0, the default route (canary 2, brd-model 12, the search as sealed)",
+      "crunch": "scripts/model_preset.py --cls crunch --start 0 --route model (canary 2, brd-model 12), then product_rebuild rebuild and the carrier (lufs) alone, zero renders (N1)",
+      "reference": "--write-only on copies of the sealed work folders' preset, window and route records (zero renders)"
+     },
+     "classes": {
+      "trace": "this trace's own hook and logs",
+      "work": "the run's work folders and its preset (written by the run)",
+      "input": "the song file (the user's)",
+      "environment": "an interpreter's prefix: the venvs and the base CPython (site-packages, stdlib)",
+      "cache": "bytecode whose source is in an environment, and the Swift build cache: made at run time (any other bytecode file takes its source's class)",
+      "plugin_tracked": "the plugin tree, a tracked file (or a folder holding one): a GitHub install has it",
+      "plugin_untracked": "the plugin tree, not tracked: an install lacks it",
+      "data_root": "the data root (the plan's table: DATA_ROWS)",
+      "temp": "the temp folders",
+      "not_portable": "Homebrew, /usr/local and /Applications: not on every Mac",
+      "system": "macOS, the developer tools, and the user's plugin and its factory folder under /Library; /proc, Linux's, probed by libraries and absent on every Mac",
+      "unclassed": "none of the above: stops the bundle"
+     },
+     "data_rows": {
+      "tools/xlance/weights/": "separate: X-LANCE weights, fetched upstream (D10)",
+      "tools/xlance/": "separate: X-LANCE manifest and code, a subset in our asset",
+      "learn/trusted-data/pipeline-fix/adopted-model.json": "answers, pick: our asset, byte-equal",
+      "learn/trusted-data/pipeline-fix/runs/C3r-all-": "answers, pick: the settings model's runs, our asset, byte-equal",
+      "learn/trusted-data/pipeline-fix/model-input-lufs.json": "answers: our asset, its sources' paths removed",
+      "learn/trusted-data/pipeline-fix/c2/": "the hold: replaced by a sealed record (c3/trained-union.json)",
+      "learn/trusted-data/pipeline-fix/goat/search-c2/": "the hold: replaced by a sealed record (c3/trained-union.json)",
+      "learn/trusted-data/pipeline-fix/real/search-c2/": "the hold: replaced by a sealed record (c3/trained-union.json)",
+      "learn/song-settings/armB/menu-S.json": "answers: derived at setup from the user's factory XML (B3)",
+      "learn/trusted-data/pipeline-fix/a1/plan.json": "render: the stock list, written by setup",
+      "learn/trusted-data/pipeline-fix/captures2/sections/": "render: the stock DIs (D2: a CC BY swap, its own plan)",
+      "learn/pretrain-set/recipe-x.json": "render, search, canary: the recipe, re-sealed without its home path",
+      "learn/direc/cache/average-fold2.npy": "render, search, canary: the average, our asset, byte-equal",
+      "learn/trusted-data/pipeline-fix/ls/s-table.json": "pick: our asset, byte-equal",
+      "learn/direc-sep/models-ctl-f2/fold2.pt": "rebuild: C' fold 2, our asset, byte-equal",
+      "learn/trusted-data/pipeline-fix/goat/units.json": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "learn/trusted-data/pipeline-fix/goat/ear.json": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "learn/trusted-data/pipeline-fix/goat/heavy": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "learn/trusted-data/pipeline-fix/goat/lags/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "learn/trusted-data/pipeline-fix/goat/search/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "references/datasets-set3/_tools/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json): goat_labels imports classify from here (the code review's fix 2)",
+      "learn/render-slots/": "all renders: created at run time"
+     },
+     "acceptance": "no unclassed read and no plugin-untracked read, a bytecode file classed by its source (the code review's fix 1: a data-root module, set3's classify, hid as cache); every data-root read in a plan row or listed as unlisted for U1/U2; the stage hashes against the sealed product run and the board plan rows reported; expect PCF-within-like differences in the search (N1: the search is path-dependent at 1e-6)",
+     "limits": "Python's opens only: not the plugin's, the Swift server's, extension modules' or os.stat",
+     "renders": "about 300: 2 + 12 + the search (about 255-275) clean, 2 + 12 crunch"
+    },
+    "starved_run": {
+     "table": [
+      {
+       "code": "PCF-leak",
+       "when": "the starved run read under the real HOME outside its allowances (the scratch HOME, the exported plugin tree, the trace's own folder, the base CPython the product environment was made from), each path tested as logged and resolved, or any process ran on one of this Mac's three venvs (msst-venv, demucs-venv, the checkout's .venv), by its header's prefix or by the executable any child was started with",
+       "then": "the run is void: fix the leak, rerun; no outcome is sealed"
+      },
+      {
+       "code": "PCF-stopped",
+       "when": "setup or a stage stopped (a missing file, a hash mismatch, the plugin does not render), or a song has no final preset",
+       "then": "the gap names itself; fix the manifest or setup; rerun"
+      },
+      {
+       "code": "PCF-exact",
+       "when": "on both songs the stem, start, DI, carrier and answer hashes equal the sealed ones, and the written XML equals the reference XML (--write-only on the sealed folder, 0.7.133)",
+       "then": "ship"
+      },
+      {
+       "code": "PCF-within",
+       "when": "not exact; on each song the scratch preset through the true DI on half B is within SONG_LN in ln J0 of the sealed product card, with no fallback where the sealed run searched and the same amp",
+       "then": "ship; say 'equal by the score', name the first differing stage, report the null rule beside"
+      },
+      {
+       "code": "PCF-differs",
+       "when": "anything else",
+       "then": "do not ship; pin the differing stage's packages or split the environment; rerun"
+      }
+     ],
+     "precedence": [
+      "PCF-leak",
+      "PCF-stopped",
+      "PCF-exact",
+      "PCF-within",
+      "PCF-differs"
+     ],
+     "song_ln": 0.1,
+     "null_rule": {
+      "db": -40.0,
+      "ln": 0.01,
+      "read": "beside only"
+     },
+     "env": "env -i (no NDSP_*_PY, PYTHONPATH but the trace's, VIRTUAL_ENV), HOME the scratch HOME, the plugin a git-archive export outside the checkout, the trace on (B2)",
+     "canary_none": "a canary with no release pin for its server sha256 (same_as_release None) reads the docs' line 'equal by the score'; it is not called drift (B2)",
+     "two_songs": "no interval is declared; the per-song limit carries the read",
+     "one_environment": "one product environment if the starved run reads PCF-exact or PCF-within; otherwise the three version sets are locked separately, as today, and the row is rerun. The lock starts from the main venv's numpy 2.5.1 and scipy 1.18.0, with torch 2.14.0 and X-LANCE's dependencies (B6)"
+    },
+    "privacy": "records under the data root's product-parity-anymac folder; git gets tags, hashes, counts and codes only"
    }
   }
  ],
