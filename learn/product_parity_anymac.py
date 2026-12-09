@@ -498,13 +498,17 @@ def do_compare(plan, works, xmls, trace_dir, scratch_home, plugin, tracked, base
 def tracked_list(listing) -> list:
     """The tracked files as listed when the export was made (the PR #699 review's item 5): the `git archive` tar's
     regular files (no --prefix), or a text file of paths, one a line. Files made in the tree during setup or the run
-    are then untracked."""
+    are then untracked. The tar is opened by explicit mode (plain, then gzip), never by `tarfile.is_tarfile`'s probe of
+    every compression: that probe imports lzma, which another test may have stubbed (`separator_screen.lzma_stub`)."""
     import tarfile
 
     p = pathlib.Path(listing)
-    if tarfile.is_tarfile(p):
-        with tarfile.open(p) as tf:
-            return sorted(m.name.removeprefix("./") for m in tf.getmembers() if m.isreg())
+    for mode in ("r:", "r:gz"):
+        try:
+            with tarfile.open(p, mode) as tf:
+                return sorted(m.name.removeprefix("./") for m in tf.getmembers() if m.isreg())
+        except (tarfile.ReadError, OSError, EOFError):
+            continue
     return sorted(ln.strip() for ln in p.read_text().splitlines() if ln.strip())
 
 

@@ -1804,15 +1804,35 @@ def s_doc(amp, cls):
     return B.preset_doc(sel, LO.sdict(S))
 
 
+def card_path(name, t, data=None):
+    """One song's cards: its own file, written only by the shard that holds the song (`PP.mine` splits the songs), so
+    parallel shards never rewrite each other's rows."""
+    return work_root(name, data) / "cards" / f"{t}.json"
+
+
+def load_cards(name, data=None):
+    """{tag: {card key: card}}: every song's card file merged (the outcome's input)."""
+    d = work_root(name, data) / "cards"
+    out = {}
+    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+        doc = read(f) or {}
+        if doc.get("set") != name or doc.get("tag") != f.stem:
+            raise SystemExit(f"{f.name}: not set {name}'s card file for {f.stem}: SDS-stopped")
+        out[f.stem] = doc.get("cards") or {}
+    return out
+
+
 def do_cards(name, plan, answers, tags, data=None, log=print):
     """S3's cards: per song the old product preset and S on its amp through the true DI (J0, LUFS, peak); the new
-    preset where its kind is not "gain", and S on the new amp where the amp changed. Resumes; rewritten as it goes."""
+    preset where its kind is not "gain", and S on the new amp where the amp changed. Each song's cards go to its own
+    file (`card_path`), rewritten after every card and resumed from it; `load_cards` merges them. -> {tag: cards} for
+    the tags given."""
     kinds = kinds_for(name, plan, answers, data)
-    out_p = work_root(name, data) / "cards.json"
-    have = (read(out_p) or {}).get("songs") or {}
+    have = {}
     for t in tags:
         cls, r = plan["songs"][t]["cls"], answers["rows"][name][t]
-        row = have.setdefault(t, {})
+        out_p = card_path(name, t, data)
+        row = have[t] = (read(out_p) or {}).get("cards") or {}
         jobs = [("old", lambda: old_doc(t, cls, data)), ("s_old", lambda: s_doc(r["amp_old"], cls))]
         if t in CONTROL_SONGS:
             jobs.append(("ctl", lambda: ctl_doc(t, cls, data)))
@@ -1825,8 +1845,8 @@ def do_cards(name, plan, answers, tags, data=None, log=print):
                 continue
             check_stock(plan["stock"], data)
             row[k] = card(t, cls, mk(), plan["render_path"], data)
-            save(out_p, {"schema": SCHEMA["cards"], "set": name, "songs": have, "render_path": plan["render_path"]},
-                 data)
+            save(out_p, {"schema": SCHEMA["cards"], "set": name, "tag": t, "cards": row,
+                         "render_path": plan["render_path"]}, data)
         log(f"{name} {t}: cards {sorted(row)}")
     return have
 
@@ -1914,7 +1934,10 @@ def do_outcome(name, plan, answers, data=None):
     from learn import board as B
 
     kinds = kinds_for(name, plan, answers, data)
-    cards = (read(work_root(name, data) / "cards.json") or {}).get("songs") or {}
+    cards = load_cards(name, data)
+    save(work_root(name, data) / "cards.json", {"schema": SCHEMA["cards"], "set": name, "songs": cards,
+                                                "merged_from": "cards/<tag>.json", "render_path": plan["render_path"]},
+         data)
     searched = {t for t in plan["order"] if (work(name, t, data) / "route.json").exists()}
     man = manifest_refusal(read(manifest_path(data)), manifest_now(data))
     stk = stock_refusal(plan["stock"], stock_now(data))

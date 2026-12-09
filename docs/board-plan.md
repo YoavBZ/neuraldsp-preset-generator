@@ -2863,10 +2863,11 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
    - **Kinds.** "gain": same amp, the sealed preset at the new gain, only after B3. "search": a changed amp, a B3 failure, or a fallback whose reason depends on the start (any fallback code other than carrier and rebuild is searched, the safe side; none of the 26 has one). "model": a changed amp on a carrier or rebuild fallback.
    - **B3 (a)** (32 renders, 8 a song): on the two same-amp songs a class with the largest gain change, J0 and the peak follow the gain change through the carrier and the true DI.
    - **B3 (b)** (zero renders): every evaluation of the sealed search keeps its usable status under the shifted peak bound.
-   - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one.
+   - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one. Each song's cards go to their own file (`cards/<tag>.json`), written only by the shard that holds the song; the outcome merges them (`load_cards`) and writes the merged `cards.json` beside. Fixed 2026-12-09 before S3 ran: one shared `cards.json` let parallel shards drop each other's rows.
    - **The card-path control:** the parity's own sealed preset is rendered again on the two Any-Mac songs (4 renders) against its sealed J0. brd-prod's presets have no sealed J0: A8's inert time-effect reset (every routed song) and the canonical gate (some songs) change their bytes. The 5 crunch fallbacks have none in either form.
 4. **S4:** page brdo-1, only on SDS-open with D-b = page.
 5. **S5:** adoption after the audit and the go.
+   - **S5 waits for brd-ampfit's grid outcome** (2026-12-09). An adoption mid-grid would stop the grid.
    - B4's live check, then B6: the new `a1/plan.json` equals the old except `stock`, and the s-table names match.
    - The old files move beside as `*.cambridge.json`; the restore line is tested.
    - Two real `model_preset` runs on the Any-Mac songs.
@@ -2902,3 +2903,97 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 - **D-c:** both sets worse.
 - **D-d:** decided: this Mac switches too at adoption.
 - **D-e:** SDL-worse.
+
+## brd-ampfit: the amp picked on the song's own rebuilt guitar (declared 2026-12-09)
+
+Code `learn/board_ampfit.py` (the declaration, the AFN, AFG, BRDN and BRDG tables with their guards, the pickers, B6's freeze rule, the class gate, the forced start, ampfit-n3's read, the grid's outcome), `learn/board_ampfit_run.py` (ampfit-n3 and the grid: plan, search, feat, cards, outcome) and `learn/board_ampfit_gridpage.py` (B4's grid page brdg-1: draw, copy, entries, cards, page, read, outcome); ledger `phase_board_ampfit` and its later keys. The plan passed review with amendments: B1–B7 are binding and accepted; N1, N2 and N4 are taken. Zero renders at declaration. `learn/product_path.py`, `learn/product_rebuild.py`, `scripts/model_preset.py` and `learn/product_stock.py` are not changed; `product_rebuild.do_search` runs unchanged.
+
+**Why.** The amp is the one final setting the product's search never moves. Today the stock-DI pick sets it, and that pick flips with the stock DI on about half the songs. On brdd-1's 18 crunch songs it never picks pr12, which is the true amp on 5 of the 13 routed ones.
+
+**The gate.**
+- **Board entry:** brd-ampfit, the product's preset except the amp: each amp is searched through the song's own carrier, and own-value keeps the best fit. The opponent is the product at page time (brd-open once the swap adopts, else brd-prod 0.7.133). Both are read from one grid (N1).
+- **Product change:** `generate` searches all three amps and keeps own-value's. That costs about 9 minutes more a song (D1). The output gain and the fallback stay as they are.
+- **Cheapest:** this code, zero renders. ampfit-n3 is free inside the swap's S3. The grid is one score cell of about 11.3k renders. B4's grid page costs about 100 renders. The fresh page (30k to 36k) runs only on AFG-candidate, or on the user's D2.
+- **Next:** the AFG table below.
+- **End to end:** song file → one preset, judged against the song by ear, on brdg-1 (the grid's changed-amp songs) or brdn-1 (fresh built songs), the score beside. ampfit-n3 and the grid are score gates on true-DI cards.
+
+**Drift signals, named.** The grid's "best amp by the truth" row and the "picked amp = true amp" count are oracle and diagnostic rows, beside only. The 26 parity songs are scored again. A stop at ampfit-n3 or the grid is a milestone with no board change. A score-only gate that parks without an ear read is the proxy signal; B4's grid page answers it.
+
+**The record (B2, corrected).** F73 is a decided small cost of a wrong amp after a true-DI search: −0.054 [−0.063, −0.044] against a blind pick, about 0.05 to 0.08 against one other amp. The real-song exam's stock pick, before any search, read at chance. dyn-raw-di's and P1's wrong/right-amp splits are neutral. So the grid's likely cell, if the route works modestly, is AFG-open: undecided, which is not failed (B3).
+
+**The start.** For each amp, the model's answer on that amp with the loudness step's output gain (`forced_preset`). The gain comes from the sealed stock renders and the table that made the sealed picks. Checked at zero renders on 2026-12-09: on all 26 sealed folders the forced start for the sealed amp is the sealed preset body, and on the 21 routed songs it hashes to the sealed start. The output gain is the "gain" of the brief (N4): J0 is level-free and the cards are loudness-matched, so the board cannot judge a gain taken on the rebuilt DI. The level gap to the factory start S sits beside where an S card exists.
+
+**The pickers (declared before any render).**
+
+| Picker | Rule | Product cost |
+|---|---|---|
+| own-value (primary) | the lowest final search value; it leaves the opponent's amp only beyond 0.05 in ln | 2 more searches a song |
+| own-value-0 | the same, no band | the same |
+| own-start | the lowest start value through the carrier | 6 renders, then one search |
+| own-feat | the product's own cosine, with each amp's answer rendered through the carrier | 3 renders, then one search |
+| own-value-at-50, own-value-at-100 (N2) | own-value at the search's 50- and 100-render checkpoints, the same band | about +2 min |
+
+An exact tie keeps the opponent's amp. An amp whose search refused is not a candidate. A song with no carrier keeps the opponent's preset.
+
+**ampfit-n3 (zero renders).** It reads the swap's sealed, audited S3 outcome: on each changed-amp song searched on both amps, both carrier values and both true-DI J0s. It never parks the route on its own (B1): it sees only the two stock-picked amps. It runs once the swap's outcome is sealed; the grid does not wait for it (N1). An AFN-against sealed before the grid's plan stops the grid.
+
+| Cell | When | Then |
+|---|---|---|
+| AFN-none | under 3 such songs (B5) | each song's numbers, no interval; the grid runs |
+| AFN-against | "take the lower value" decided worse, on at least 6 songs or both classes (B1) | stop and park |
+| AFN-flat | the two-amp bound's lower end above −0.05 | a reported lean only; the grid runs (B1) |
+| AFN-go | anything else | the grid runs; ampfit-n3 is a lean |
+
+**The grid (AFG).** Every amp is searched on the 21 routed sealed parity songs (8 clean real-amp, 13 crunch built): 42 searches. The 5 fallbacks are equal by construction. Each searched preset goes through the true DI, as the product writes it. For picker p, d = ln(J0 of p's preset / J0 of the opponent's), half B; d is 0 where p keeps the opponent's amp. The deciding read is own-value against the live opponent, over the songs where it changes the amp: the mean and a 90% t interval by song (df n−1). Beside: the mean over all 21; by class; the leak-free clean real-amp row against the built crunch row (B7); clustered by session; every other picker; both opponents; the best amp by the truth (in sample); picked amp = true amp on crunch; the level gap to S (N4).
+
+| Cell | When | Then |
+|---|---|---|
+| AFG-stopped | a control fails (the card path, the manifest, the stock, the search inputs, a missing search or card) | fix and rerun |
+| AFG-same | own-value changes no amp | park |
+| AFG-thin | 1 or 2 changed songs (B5) | each song's d, no interval; the user: brdg-1 or park |
+| AFG-worse | the interval wholly above 0 | drop; no page |
+| AFG-candidate | wholly below 0 and the mean at −0.10 or beyond | freeze (B6), census, brdn-1 |
+| AFG-flat | inside ±0.05 | "not readable by the score, which is a coin flip for the ear under 0.05" (B3); park |
+| AFG-lean | the mean at −0.10 or beyond, the interval reaching 0 | undecided, not failed; the user: brdg-1, brdn-1 or park (D2) |
+| AFG-open | anything else | undecided, not failed, never "closed" (B3); the user: brdg-1 or park (B4) |
+
+**The class gate.** On AFG-candidate or AFG-lean, if one class's own mean is above 0, the page and any product change take the other class only.
+
+**B6's freeze (the fresh page only).** own-value stays, unless a beside picker with at least 3 changed songs has a mean over all 21 songs lower than own-value's by more than own-value's 90% half-width. Then it is frozen instead, and the hand-back says it was chosen in sample. brdg-1 always plays own-value, frozen before the grid.
+
+**B4's grid page brdg-1.** Offered on AFG-thin, AFG-lean or AFG-open, and drawn only with the user's yes.
+- The songs are own-value's changed-amp songs against the live product, every one a two-letter card.
+- The letters are brd-ampfit (the grid's preset on own-value's amp) and the live product's own preset, on one stock.
+- The songs' files are copied from brdd-1's and brda-1's roots, each copy checked against its build record. Crunch letters render with their truth control first; clean letters as brda-1's cards.
+- The regular layout: one card a song, its own play and answer buttons, blind letters, ties allowed. The key is sealed before publishing.
+- Caveats printed: the songs were heard before (brdd-1, brda-1); most crunch songs are one player's; B7's home ground on the built ones.
+
+| Cell | When | Then |
+|---|---|---|
+| BRDG-void | a stop, or under 85% answered | fix or re-sit |
+| BRDG-above | heard above the product (the all row, 90%) | a heard lean, not yet the board's best: the user picks brdn-1 as the confirmation, or the product change (D5) |
+| BRDG-below | heard below | drop |
+| BRDG-unknown | not known by ear | undecided, not failed; the user: brdn-1 or park |
+
+**The fresh page brdn-1 (U3, U4: later code).** On AFG-candidate, or the user's D2. The tiers: the fold-2 DI files outside the screen; brdd-1's crunch DI files, flagged and read apart; the real-amp crunch songs taken in for brda-1, read apart; route 3's sealed files only on the user's release (D3). The clean fold-0 files are out.
+
+| Cell | When | Then |
+|---|---|---|
+| BRDN-void | a stop, or under 85% answered | fix or re-sit |
+| BRDN-above | the share's 90% interval wholly above 0.5 | the current best where read; the product change is the user's (D5) |
+| BRDN-below | wholly below 0.5 | drop |
+| BRDN-unknown | anything else | a candidate; a second page or park |
+
+**B7, home ground.** Every built song's true preset is one of brd-model's training labels, so the true-amp search may start near the truth. That inflates own-value on built songs, crunch most of all. The leak-free songs (the grid's clean real-amp songs, the fresh page's real-amp crunch songs) are their own row in the grid, both pages and the board row. A heard win resting on built songs alone carries "home ground: truths are model training labels".
+
+**The stock (N1).** The grid does not wait for the swap's adoption or D-a. The stock and model data are recorded at the plan and checked before every search and card; a change is AFG-stopped. The swap's entry is the deciding opponent only once its adoption is sealed, and only with its B3 (a) passed.
+
+**Renders.** ampfit-n3 0. The grid about 11.3k (42 searches of about 264, cards 126, own-feat 63, the control 4), about 1.8 hours on 3 processes. The grid page about 4 to 6 renders a song. The fresh page about 815 a routed song.
+
+**User decisions.** D1: may `generate` take about 9 more minutes a song? D2: on AFG-lean, brdg-1, brdn-1 or park. D2-b: on AFG-thin or AFG-open, brdg-1 or park. D3: release route 3's files if the census is thin. D4: the sittings. D5: the product change after a heard win.
+
+**Code review (PASS WITH FIXES, 2026-12-09), applied.**
+- F1: each song's cards are kept in their own file, merged at the outcome, so parallel card shards never overwrite each other.
+- N-a: `outcome` refuses to leave own-feat out unless `--no-feat` puts that on the record.
+- N-c: with the swap's entry live, the N1 gain check is a flagged control (a song beyond 0.01 in ln is named).
+- N-e: the grid page's draw records the opponent when it differs from the one the AFG cell was read against.

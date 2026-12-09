@@ -155,8 +155,39 @@ def test_the_tracked_list_is_the_exports(tmp_path):
     txt = tmp_path / "list.txt"
     txt.write_text("scripts/b.py\n\nlearn/a.py\n")
     assert PA.tracked_list(txt) == ["learn/a.py", "scripts/b.py"]
+    gz = tmp_path / "export.tar.gz"
+    with tarfile.open(gz, "w:gz") as tf:
+        ti = tarfile.TarInfo("learn/c.py")
+        ti.size = 1
+        tf.addfile(ti, io.BytesIO(b"x"))
+    assert PA.tracked_list(gz) == ["learn/c.py"]
     src = (REPO / "learn" / "product_parity_anymac.py").read_text()
     assert "rglob" not in src.split("def do_compare", 1)[1].split("\ndef ", 1)[0]
+
+
+def test_the_tracked_list_never_probes_lzma(tmp_path, monkeypatch):
+    """An earlier test may leave `separator_screen.lzma_stub`'s stand-in in sys.modules; the listing must not touch it."""
+    import io
+    import sys
+    import tarfile
+    import types
+
+    stub = types.ModuleType("lzma")
+
+    def _missing(*a, **k):
+        raise RuntimeError("lzma is not available in this Python build")
+
+    stub.LZMAFile = stub.open = _missing
+    stub.LZMAError = RuntimeError
+    monkeypatch.setitem(sys.modules, "lzma", stub)
+    t = tmp_path / "export.tar"
+    with tarfile.open(t, "w") as tf:
+        ti = tarfile.TarInfo("learn/a.py")
+        ti.size = 1
+        tf.addfile(ti, io.BytesIO(b"x"))
+    txt = tmp_path / "list.txt"
+    txt.write_text("learn/a.py\n")
+    assert PA.tracked_list(t) == PA.tracked_list(txt) == ["learn/a.py"]
     assert set(PA.STOP_CLASSES) == {"unclassed", "plugin_untracked", "not_portable"}
 
 

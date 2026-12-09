@@ -186,6 +186,16 @@ lives in the linked documents. Last updated 2026-12-09.
     readable by the score" inside ±0.05, never "equal". A parity entry: at best it reads level.
   - S0 (the code, zero renders) is done. The 26 sealed picks repick exactly from stored renders. Next: S1's
     candidates and checks (zero renders), then S2's controls and answers.
+- **brd-ampfit, declared 2026-12-09** ([plan section](board-plan.md#brd-ampfit-the-amp-picked-on-the-songs-own-rebuilt-guitar-declared-2026-12-09);
+  ledger `phase_board_ampfit`; code `learn/board_ampfit.py`, `learn/board_ampfit_run.py`,
+  `learn/board_ampfit_gridpage.py`). brd-ampfit is the product's preset except the amp: each amp is searched through
+  the song's own rebuilt carrier, and own-value keeps the best fit. It is read against the product at page time (the
+  swap's entry once it adopts, else brd-prod); both opponents come from one grid.
+  - U0 and U1 (zero renders) are done: the AFN, AFG, BRDN and BRDG tables with guards, the pickers (with the 50- and
+    100-render checkpoints beside), B6's freeze, the grid runner and B4's changed-amp page brdg-1. At zero renders the
+    forced start reproduces all 26 sealed picks and the 21 routed starts.
+  - Next: review, then the grid (42 searches on the 21 routed parity songs, about 11.3k renders) and its AFG cell.
+    AFG-candidate goes to the fresh page brdn-1; AFG-thin, AFG-lean and AFG-open go to the user with brdg-1 (B4).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
