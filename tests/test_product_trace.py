@@ -106,7 +106,14 @@ def _places(**kw):
     ("/h/data/songs/s/song.wav", "input"),
     ("/h/data/tools/msst-venv/lib/python3.14/site-packages/torch/__init__.py", "environment"),
     ("/h/.pyenv/versions/3.14.6/lib/python3.14/json/__init__.py", "environment"),
-    ("/h/plug/learn/__pycache__/a.cpython-314.pyc", "cache"),
+    ("/h/plug/learn/__pycache__/a.cpython-314.pyc", "plugin_tracked"),
+    ("/h/plug/learn/__pycache__/b.cpython-314.opt-1.pyc", "plugin_untracked"),
+    ("/h/data/references/datasets-set3/_tools/__pycache__/classify.cpython-314.pyc", "data_root"),
+    ("/h/data/tools/msst-venv/lib/python3.14/site-packages/x/__pycache__/y.cpython-314.pyc", "cache"),
+    ("/h/elsewhere/__pycache__/z.cpython-314.pyc", "unclassed"),
+    ("/opt/homebrew/lib/libsndfile.dylib", "not_portable"),
+    ("/usr/local/lib/x.dylib", "not_portable"),
+    ("/Applications/X.app/Contents/Info.plist", "not_portable"),
     ("/h/Library/Caches/neuraldsp-preset-generator/swift/abc", "cache"),
     ("/h/plug/learn/a.py", "plugin_tracked"),
     ("/h/plug/learn", "plugin_tracked"),
@@ -143,6 +150,8 @@ def test_the_classes_are_declared_in_order():
     ("tools/xlance/code/inference.py", "separate: X-LANCE manifest and code"),
     ("learn/render-slots/slot-0.lock", "all renders"),
     ("learn/render-slots", "all renders"),
+    ("references/datasets-set3/_tools/classify.py", "search: mic lists"),
+    ("references/datasets-set3/_tools", "search: mic lists"),
     ("learn/trusted-data/pipeline-fix/goat/answers/x.json", None),
     ("learn/trusted-data/pipeline-fix/runs/C3r-all-k0-20261042.json", "answers, pick"),
 ])
@@ -166,16 +175,27 @@ def test_the_report_classes_and_counts(tmp_path):
             {"k": "io", "e": "open", "p": "/h/plug/learn/b.py", "m": "r"},
             {"k": "io", "e": "open", "p": "/h/Documents/x", "m": "r"},
             {"k": "io", "e": "open", "p": "/h/data/anymac/work/answers.json", "m": "w"},
-            {"k": "spawn", "e": "subprocess.Popen", "exe": "/usr/bin/swiftc", "argv": ["swiftc", "-O"]}]
+            {"k": "io", "e": "open", "p": "/h/data/references/datasets-set3/_tools/__pycache__/classify.cpython-314.pyc",
+             "m": "r"},
+            {"k": "io", "e": "open", "p": "/private/var/folders/xy/T/made-by-c.log", "m": "r"},
+            {"k": "spawn", "e": "subprocess.Popen", "exe": "/usr/bin/swiftc", "argv": ["swiftc", "-O"]},
+            {"k": "spawn", "e": "subprocess.Popen", "exe": "/h/data/tools/msst-venv/bin/python",
+             "argv": ["/h/data/tools/msst-venv/bin/python", "-m", "learn.product_path"]},
+            {"k": "spawn", "e": "subprocess.Popen", "exe": "/h/plug/.venv/bin/python",
+             "argv": ["/h/plug/.venv/bin/python", "-m", "learn.product_rebuild", "search"]}]
     (logs / "trace-1.jsonl").write_text("\n".join(json.dumps(r) for r in [head] + rows) + "\n")
     doc = T.report(logs, _places(), venvs={"msst": "/h/data/tools/msst-venv"}, sizes=False)
-    assert doc["table"]["data_root"]["paths"] == 2 and doc["table"]["work"]["written_only"] == 1
+    assert doc["table"]["data_root"]["paths"] == 3 and doc["table"]["work"]["written_only"] == 1
+    pyc = next(r for r in doc["paths"] if r["path"].endswith(".pyc"))
+    assert pyc["rel"] == "references/datasets-set3/_tools/classify.py" and pyc["plan_row"].startswith("search: mic")
+    assert [s["argv"] for s in doc["python_spawns_unseen"]] == ["/h/plug/.venv/bin/python -m learn.product_rebuild search"]
+    assert [r["path"] for r in doc["temp_read_not_written"]] == ["/private/var/folders/xy/T/made-by-c.log"]
     assert [r["path"] for r in doc["unclassed"]] == ["/h/Documents/x"]
     assert [r["path"] for r in doc["plugin_untracked"]] == ["/h/plug/learn/b.py"]
     assert [r["path"] for r in doc["plugin_untracked_read"]] == ["/h/plug/learn/b.py"]
     assert [r["rel"] for r in doc["data_unlisted"]] == ["learn/other/x.json"]
-    assert doc["procs"][0]["role"] == "msst" and doc["spawns"][0]["exe"] == "/usr/bin/swiftc"
-    assert sum(t["paths"] for t in doc["table"].values()) == 6
+    assert doc["procs"][0]["role"] == "msst" and "/usr/bin/swiftc" in {s["exe"] for s in doc["spawns"]}
+    assert sum(t["paths"] for t in doc["table"].values()) == 8
 
 
 # --- the stage hashes ------------------------------------------------------------------------------------------------------
@@ -203,7 +223,7 @@ def test_stage_hashes_read_the_records(tmp_path):
 
 # --- the starved run's table (U5, declared now) ----------------------------------------------------------------------------
 
-SONG_STATES = [
+SONG_STATES = [{"final": True, **s} for s in (
     {"hashes_equal": True, "xml_equal": True},
     {"hashes_equal": True, "xml_equal": False, "ln_B": 0.0, "same_amp": True},
     {"hashes_equal": False, "xml_equal": False, "ln_B": 0.05, "same_amp": True},
@@ -213,21 +233,23 @@ SONG_STATES = [
     {"hashes_equal": False, "ln_B": 0.01, "same_amp": True, "fallback_where_searched": True},
     {"hashes_equal": False, "ln_B": None, "same_amp": True},
     {"hashes_equal": False, "ln_B": float("nan"), "same_amp": True},
-]
+)]
+NO_FINAL = [{"final": False, "hashes_equal": True, "xml_equal": True}, {"hashes_equal": True, "xml_equal": True}]
+MISSING = object()
 
 
 def test_every_state_hits_one_cell():
     tags = list(T.PARITY_SONGS.values())
     seen = set()
-    for leak, stopped, a, b in itertools.product((False, True), (False, True), SONG_STATES + [None],
-                                                 SONG_STATES + [None]):
-        songs = {t: s for t, s in zip(tags, (a, b)) if s is not None}
+    rows = SONG_STATES + NO_FINAL + [None, MISSING]
+    for leak, stopped, a, b in itertools.product((False, True), (False, True), rows, rows):
+        songs = {t: s for t, s in zip(tags, (a, b)) if s is not MISSING}
         code = T.pcf_code({"leak": leak, "stopped": stopped, "songs": songs})
         assert code in T.PCF_CODES
         seen.add(code)
         if leak:
             assert code == "PCF-leak"
-        elif stopped or len(songs) < 2:
+        elif stopped or any(s is MISSING or s is None or s.get("final") is not True for s in (a, b)):
             assert code == "PCF-stopped"
         elif all(T.song_exact(s) for s in (a, b)):
             assert code == "PCF-exact"
@@ -252,6 +274,32 @@ def test_the_leak_cell():
                  real_venvs=["/h/data/tools/msst-venv", "/h/data/tools/demucs-venv", "/h/plug/.venv"])
     assert out == {"reads": ["/h/data/learn/a.json"], "interpreters": ["/h/data/tools/msst-venv"], "leak": True}
     assert not T.leak(["/h/scratch/a"], procs[:1], "/h", ["/h/scratch"], ["/h/data/tools/msst-venv"])["leak"]
+
+
+def test_the_leak_cell_resolves_symlinks(tmp_path):
+    """Fix 3a: a symlink in the scratch HOME into the real data root is a leak (the hook logs normpath)."""
+    real = tmp_path / "home"
+    (real / "data").mkdir(parents=True)
+    (real / "data" / "a.json").write_text("{}")
+    scratch = real / "scratch"
+    scratch.mkdir()
+    (scratch / "a.json").symlink_to(real / "data" / "a.json")
+    out = T.leak([str(scratch / "a.json")], [], str(real), allowed=[str(scratch)], real_venvs=[])
+    assert out["leak"] and out["reads"] == [str(scratch / "a.json")]
+
+
+def test_the_leak_cell_sees_every_childs_interpreter(tmp_path):
+    """Fix 3b: a child started on a real venv with a stripped environment leaves no header; its executable is seen."""
+    venv = tmp_path / "data" / "tools" / "msst-venv"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").symlink_to(sys.executable)
+    link = tmp_path / "scratch-bin"
+    link.symlink_to(venv / "bin")
+    spawns = [{"exe": str(venv / "bin" / "python"), "argv": []}, {"exe": None, "argv": [str(link / "python")]},
+              {"exe": "/usr/bin/swiftc", "argv": ["swiftc"]}]
+    out = T.leak([], [], str(tmp_path), allowed=[], real_venvs=[str(venv)], spawns=spawns)
+    assert out["interpreters"] == sorted([str(venv / "bin" / "python"), str(link / "python")]) and out["leak"]
+    assert not T.leak([], [], str(tmp_path), [], [str(venv)], spawns=[spawns[2]])["leak"]
 
 
 def test_the_leak_cell_comes_first():

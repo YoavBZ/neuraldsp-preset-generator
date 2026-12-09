@@ -28409,7 +28409,7 @@
      "end_to_end": "equivalence to the sealed product presets (heard on brda-1 and brdd-1) from the song file in a starved HOME: no new quality claim, every number by the score"
     },
     "b1": {
-     "ran": "2026-12-09, before this declaration (review B1): scripts/route_canary.py from a tracked-files export, under env -i with an empty scratch HOME holding only part C's two recipe files (recipe-x.json and the average, byte-equal: the canary's renderer checks them), the main venv",
+     "ran": "2026-12-09, before this declaration (review B1): scripts/route_canary.py from a tracked-files export, under env -i with a scratch HOME empty but for part C's two recipe files (recipe-x.json and the average, byte-equal: the canary's renderer checks them; the copied recipe still carries its unread home path, which U1's re-sealed recipe replaces), the main venv",
      "result": "X rendered: not silent (peak -1.279 dBFS), no refusal, no licence prompt seen by the run; kept render sha256 b6e1edc42aaa on Morgan Amps Suite X 1.0.0, server a4bff5118236 (rebuilt under the scratch HOME, the same sha256): same_as_release true",
      "renders": 2,
      "d8": "not needed"
@@ -28430,12 +28430,13 @@
       "work": "the run's work folders and its preset (written by the run)",
       "input": "the song file (the user's)",
       "environment": "an interpreter's prefix: the venvs and the base CPython (site-packages, stdlib)",
-      "cache": "bytecode (__pycache__) and the Swift build cache: made at run time",
+      "cache": "bytecode whose source is in an environment, and the Swift build cache: made at run time (any other bytecode file takes its source's class)",
       "plugin_tracked": "the plugin tree, a tracked file (or a folder holding one): a GitHub install has it",
       "plugin_untracked": "the plugin tree, not tracked: an install lacks it",
       "data_root": "the data root (the plan's table: DATA_ROWS)",
       "temp": "the temp folders",
-      "system": "macOS, the developer tools, and the user's plugin and its factory folder under /Library",
+      "not_portable": "Homebrew, /usr/local and /Applications: not on every Mac",
+      "system": "macOS, the developer tools, and the user's plugin and its factory folder under /Library; /proc, Linux's, probed by libraries and absent on every Mac",
       "unclassed": "none of the above: stops the bundle"
      },
      "data_rows": {
@@ -28459,9 +28460,10 @@
       "learn/trusted-data/pipeline-fix/goat/heavy": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
       "learn/trusted-data/pipeline-fix/goat/lags/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
       "learn/trusted-data/pipeline-fix/goat/search/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json)",
+      "references/datasets-set3/_tools/": "search: mic lists, replaced by a sealed record (goat/mic-lists.json): goat_labels imports classify from here (the code review's fix 2)",
       "learn/render-slots/": "all renders: created at run time"
      },
-     "acceptance": "no unclassed read and no plugin-untracked read; every data-root read in a plan row or listed as unlisted for U1/U2; the stage hashes against the sealed product run and the board plan rows reported; expect PCF-within-like differences in the search (N1: the search is path-dependent at 1e-6)",
+     "acceptance": "no unclassed read and no plugin-untracked read, a bytecode file classed by its source (the code review's fix 1: a data-root module, set3's classify, hid as cache); every data-root read in a plan row or listed as unlisted for U1/U2; the stage hashes against the sealed product run and the board plan rows reported; expect PCF-within-like differences in the search (N1: the search is path-dependent at 1e-6)",
      "limits": "Python's opens only: not the plugin's, the Swift server's, extension modules' or os.stat",
      "renders": "about 300: 2 + 12 + the search (about 255-275) clean, 2 + 12 crunch"
     },
@@ -28469,7 +28471,7 @@
      "table": [
       {
        "code": "PCF-leak",
-       "when": "the starved run read under the real HOME outside its allowances (the scratch HOME, the exported plugin tree, the trace's own folder, the base CPython the product environment was made from), or any process ran on one of this Mac's three venvs (msst-venv, demucs-venv, the checkout's .venv)",
+       "when": "the starved run read under the real HOME outside its allowances (the scratch HOME, the exported plugin tree, the trace's own folder, the base CPython the product environment was made from), each path tested as logged and resolved, or any process ran on one of this Mac's three venvs (msst-venv, demucs-venv, the checkout's .venv), by its header's prefix or by the executable any child was started with",
        "then": "the run is void: fix the leak, rerun; no outcome is sealed"
       },
       {

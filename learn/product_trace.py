@@ -11,14 +11,15 @@ read, and where does each one come from on another Mac?
 The hook is a `sitecustomize.py` that every Python process started with it on `PYTHONPATH` loads (the stages run in
 three environments; the children inherit the variable). It installs an audit hook (`sys.addaudithook`) that writes one
 log per process: a header (interpreter, prefixes, argv) and each distinct file opened, listed, globbed, made, renamed
-or removed (not a name relative to an open folder, as a tree removal makes), each library loaded (`ctypes.dlopen`) and each child started. `soundfile` opens its files in C, so the
-hook wraps `soundfile.SoundFile` at import to log those too. It sees Python's own opens only: not the plugin's, not
+or removed (not a name relative to an open folder, as a tree removal makes), each library loaded (`ctypes.dlopen`)
+and each child started. `soundfile` opens its files in C, so the hook wraps `soundfile.SoundFile` at import to log those too. It sees Python's own opens only: not the plugin's, not
 the Swift server's, not an extension module's dlopen and not `os.stat` (a file only tested for existence). The
 starved run (U5) is the proof; this trace is the list.
 
 `report` merges the logs and gives each path one location class (`CLASSES`, in this order): the trace's own files,
 the run's work folders and its input song, the interpreters' environments, bytecode and build caches, the plugin's
-tracked files, the plugin's untracked files, the data root, temp, the system. A data-root path also gets the plan's
+tracked files, the plugin's untracked files, the data root, temp, the places not on every Mac, the system. A bytecode
+file is classed by its source (with a valid .pyc the import system opens only the bytecode). A data-root path also gets the plan's
 row (`DATA_ROWS`, "How it gets to another Mac"); one with no row is listed as unlisted. Anything else is unclassed.
 
 `hashes` gives a work folder's stage hashes (stem, start, DI, carrier, answer) as the parity checks compute them, beside
@@ -49,25 +50,28 @@ HOOK_DIR, LOG_DIR = "hook", "logs"
 # --- the classes ---------------------------------------------------------------------------------------------------------
 
 CLASSES = ("trace", "work", "input", "environment", "cache", "plugin_tracked", "plugin_untracked", "data_root",
-           "temp", "system", "unclassed")
+           "temp", "not_portable", "system", "unclassed")
 CLASS_TEXT = {
     "trace": "this trace's own hook and logs",
     "work": "the run's work folders and its preset (written by the run)",
     "input": "the song file (the user's)",
     "environment": "an interpreter's prefix: the venvs and the base CPython (site-packages, stdlib)",
-    "cache": "bytecode (__pycache__) and the Swift build cache: made at run time",
+    "cache": "bytecode whose source is in an environment, and the Swift build cache: made at run time (any other "
+             "bytecode file takes its source's class)",
     "plugin_tracked": "the plugin tree, a tracked file (or a folder holding one): a GitHub install has it",
     "plugin_untracked": "the plugin tree, not tracked: an install lacks it",
     "data_root": "the data root (the plan's table: DATA_ROWS)",
     "temp": "the temp folders",
-    "system": "macOS, the developer tools, and the user's plugin and its factory folder under /Library",
+    "not_portable": "Homebrew, /usr/local and /Applications: not on every Mac",
+    "system": "macOS, the developer tools, and the user's plugin and its factory folder under /Library; /proc, "
+              "Linux's, probed by libraries and absent on every Mac",
     "unclassed": "none of the above: stops the bundle",
 }
 SYSTEM_ROOTS = ("/System", "/Library", "/usr", "/bin", "/sbin", "/dev", "/etc", "/private/etc", "/var/db",
-                "/private/var/db", "/Applications", "/opt/homebrew", "/Volumes/Preboot", "/cores",
+                "/private/var/db", "/Volumes/Preboot", "/cores",
                 "/proc")       # /proc: Linux's, absent on macOS; libraries probe it (an open that fails)
+NOT_PORTABLE_ROOTS = ("/opt/homebrew", "/usr/local", "/Applications")   # checked before SYSTEM_ROOTS (/usr)
 TEMP_ROOTS = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
-CACHE_PARTS = ("__pycache__",)
 CACHE_HOME = ("Library/Caches/neuraldsp-preset-generator",)      # scripts/_swift.py's build cache, under HOME
 
 # The plan's table "What the shipped chain reads", by path under the data root (the first match wins). The row says how
@@ -94,6 +98,8 @@ DATA_ROWS = (
     (PF + "goat/heavy", "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"),
     (PF + "goat/lags/", "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"),
     (PF + "goat/search/", "search: mic lists, replaced by a sealed record (goat/mic-lists.json)"),
+    ("references/datasets-set3/_tools/", "search: mic lists, replaced by a sealed record (goat/mic-lists.json): "
+                                         "goat_labels imports classify from here (the code review's fix 2)"),
     ("learn/render-slots/", "all renders: created at run time"),
 )
 
@@ -138,9 +144,24 @@ class Places:
         self.temp = tuple(str(t) for t in temp) + TEMP_ROOTS
 
 
+def source_of(path):
+    """(Pure.) A bytecode file's source: `.../__pycache__/NAME.cpython-NN[.opt-N].pyc` -> `.../NAME.py`; else None.
+    With a valid .pyc the import system opens only the bytecode, so the read is the source's (the code review's fix 1:
+    a data-root module once hid as "cache")."""
+    parts = str(path).split("/")
+    if len(parts) < 2 or parts[-2] != "__pycache__" or not parts[-1].endswith(".pyc"):
+        return None
+    return "/".join(parts[:-2] + [parts[-1].split(".")[0] + ".py"])
+
+
 def classify(path, pl: Places) -> str:
-    """(Pure.) One path's location class (`CLASSES`, first match in that order)."""
+    """(Pure.) One path's location class (`CLASSES`, first match in that order). A bytecode file takes its source's
+    class (`source_of`), but for an environment's, which is "cache"."""
     p = str(path)
+    src = source_of(p)
+    if src is not None:
+        cls = classify(src, pl)
+        return "cache" if cls == "environment" else cls
     if any(under(p, t) for t in pl.trace):
         return "trace"
     if any(under(p, w) for w in pl.work):
@@ -149,7 +170,7 @@ def classify(path, pl: Places) -> str:
         return "input"
     if any(under(p, e) for e in pl.env):
         return "environment"
-    if any(c in p.split("/") for c in CACHE_PARTS) or any(under(p, f"{pl.home}/{c}") for c in CACHE_HOME):
+    if any(under(p, f"{pl.home}/{c}") for c in CACHE_HOME):
         return "cache"
     if under(p, pl.plugin):
         rel = p[len(pl.plugin):].lstrip("/")
@@ -158,6 +179,8 @@ def classify(path, pl: Places) -> str:
         return "data_root"
     if any(under(p, t) for t in pl.temp):
         return "temp"
+    if any(under(p, s) for s in NOT_PORTABLE_ROOTS):
+        return "not_portable"
     if p == "/" or any(under(p, s) for s in SYSTEM_ROOTS):
         return "system"
     return "unclassed"
@@ -367,7 +390,9 @@ def role(h, venvs: dict) -> str:
 
 
 def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
-    """The class table, every path with its class and (data root) its plan row, the processes and their children."""
+    """The class table, every path with its class and (data root) its plan row, the processes and their children, and
+    two flags for U5 (the code review's item 6): a Python child with no process header (its interpreter unseen), and a
+    temp path read but never written by the run."""
     procs, recs = read_logs(log_dir)
     places.env = tuple(sorted(set(places.env) | set(env_prefixes(procs))))
     venvs = venvs or {}
@@ -397,8 +422,11 @@ def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
                 size = None
         row = {"path": p, "class": cls, "events": sorted(info["events"]), "modes": sorted(info["modes"]),
                "roles": sorted(info["roles"]), "bytes": size, "exists": os.path.lexists(p) if sizes else None}
+        src = source_of(p)
+        if src is not None:
+            row["source"] = src
         if cls == "data_root":
-            row["rel"] = p[len(places.data):].lstrip("/")
+            row["rel"] = (src or p)[len(places.data):].lstrip("/")
             row["plan_row"] = data_row(row["rel"])
         rows.append(row)
         t = table[cls]
@@ -408,6 +436,10 @@ def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
     spawns = sorted({(role(procs.get(r["pid"], {}), venvs), r.get("exe") or "", " ".join(r.get("argv") or [])[:400])
                      for r in recs if r.get("k") == "spawn"})
     libs = sorted({r["p"] for r in recs if r.get("k") == "lib"})
+    headers = {tuple((h.get("argv") or [])[1:]) for h in procs.values()}
+    unseen = sorted({(r.get("exe") or "", " ".join(r.get("argv") or [])[:400]) for r in recs
+                     if r.get("k") == "spawn" and python_exe(r.get("exe") or (r.get("argv") or [""])[0])
+                     and tuple((r.get("argv") or [])[1:]) not in headers})
     data_rows = {}
     for r in rows:
         if r["class"] == "data_root" and "r" in r["modes"]:
@@ -424,9 +456,16 @@ def report(log_dir, places: Places, venvs=None, sizes=True) -> dict:
             "data_unlisted": [r for r in rows if r["class"] == "data_root" and not r.get("plan_row")
                               and "r" in r["modes"]],
             "data_rows": data_rows,
+            "python_spawns_unseen": [{"exe": a, "argv": b} for a, b in unseen],
+            "temp_read_not_written": [r for r in rows if r["class"] == "temp" and "w" not in r["modes"]],
             "procs": [{"pid": pid, "role": role(h, venvs), "exe": h.get("exe"), "prefix": h.get("prefix"),
                        "argv": (h.get("argv") or [])[:12], "env": h.get("env")} for pid, h in sorted(procs.items())],
             "spawns": [{"role": a, "exe": b, "argv": c} for a, b, c in spawns], "libs": libs, "paths": rows}
+
+
+def python_exe(exe) -> bool:
+    """(Pure.) Does this executable look like a Python interpreter (python, python3, python3.14)?"""
+    return os.path.basename(str(exe)).startswith("python")
 
 
 # --- the stage hashes (main venv: numpy) --------------------------------------------------------------------------------------
@@ -442,9 +481,10 @@ def _read(p):
 
 
 def stage_hashes(d) -> dict:
-    """A work folder's stage hashes as the parity checks compute them (`product_parity`): the stem's npy_sha, the start's
-    preset_sha, rebuild.json's DI, carrier.json's carrier, route.json's answer (the board preset before A8's reset).
-    A stage not run is None."""
+    """A work folder's stage hashes: the stem's npy_sha and the start's preset_sha computed as `product_parity` does;
+    the DI, the carrier and the answer read as recorded in rebuild.json (`di_sha256`, the file sha of rebuilt.npy),
+    carrier.json (`carrier_sha256`, npy_sha) and route.json (`answer_sha256`, the board preset before A8's reset), not
+    recomputed from the files. A stage not run is None."""
     from learn import product_parity as PP
 
     d = pathlib.Path(d)
@@ -491,8 +531,9 @@ NULL_DB, NULL_LN = -40.0, 0.01      # the null rule, beside (the same sound at -
 PCF_TABLE = (
     {"code": "PCF-leak",
      "when": "the starved run read under the real HOME outside its allowances (the scratch HOME, the exported plugin "
-             "tree, the trace's own folder, the base CPython the product environment was made from), or any process "
-             "ran on one of this Mac's three venvs (msst-venv, demucs-venv, the checkout's .venv)",
+             "tree, the trace's own folder, the base CPython the product environment was made from), each path tested "
+             "as logged and resolved, or any process ran on one of this Mac's three venvs (msst-venv, demucs-venv, the "
+             "checkout's .venv), by its header's prefix or by the executable any child was started with",
      "then": "the run is void: fix the leak, rerun; no outcome is sealed"},
     {"code": "PCF-stopped",
      "when": "setup or a stage stopped (a missing file, a hash mismatch, the plugin does not render), or a song has no "
@@ -530,12 +571,14 @@ def song_within(s) -> bool:
 
 
 def pcf_code(state) -> str:
-    """(Pure.) The starved run's code. state: {leak, stopped, songs: {tag: {hashes_equal, xml_equal, ln_B,
-    fallback_where_searched, same_amp}}}. Precedence: leak, stopped (a missing song stops), exact, within, differs."""
+    """(Pure.) The starved run's code. state: {leak, stopped, songs: {tag: {final, hashes_equal, xml_equal, ln_B,
+    fallback_where_searched, same_amp}}}. `final` must be true: the song has a final preset (the code review's item 5).
+    Precedence: leak, stopped (a song missing, None or without a final preset stops), exact, within, differs."""
     songs = state.get("songs") or {}
     if state.get("leak"):
         return "PCF-leak"
-    if state.get("stopped") or any(t not in songs for t in PARITY_SONGS.values()):
+    if state.get("stopped") or any(not isinstance(songs.get(t), dict) or songs[t].get("final") is not True
+                                   for t in PARITY_SONGS.values()):
         return "PCF-stopped"
     rows = [songs[t] for t in PARITY_SONGS.values()]
     if all(song_exact(s) for s in rows):
@@ -545,12 +588,33 @@ def pcf_code(state) -> str:
     return "PCF-differs"
 
 
-def leak(paths, procs, real_home, allowed, real_venvs) -> dict:
-    """(Pure.) B2's leak cell. paths: every traced path; procs: process headers (prefix); allowed: folders under the
-    real HOME the starved run may read; real_venvs: this Mac's venv folders. -> {reads, interpreters, leak}."""
-    reads = sorted(p for p in paths if under(p, real_home) and not any(under(p, a) for a in allowed))
-    interp = sorted({h.get("prefix") for h in procs if h.get("prefix")
-                     and any(under(h["prefix"], v) or under(os.path.realpath(h["prefix"]), v) for v in real_venvs)})
+def resolved_exe(exe) -> str:
+    """An executable with its folder resolved but not its own name: a venv's bin/python is a symlink to the base
+    interpreter, so resolving the whole path would hide the venv it was started from."""
+    exe = str(exe)
+    return os.path.join(os.path.realpath(os.path.dirname(exe)), os.path.basename(exe))
+
+
+def leak(paths, procs, real_home, allowed, real_venvs, spawns=()) -> dict:
+    """B2's leak cell (the code review's fix 3). paths: every traced path; procs: process headers (prefix); spawns: the
+    children started (spawn records, or executables); allowed: folders under the real HOME the starved run may read;
+    real_venvs: this Mac's venv folders. Each path is tested as logged and resolved (the hook logs normpath, so a
+    symlink in the scratch HOME into the real data root would otherwise pass); each interpreter by its header's prefix
+    and each child's executable, as given and with its folder resolved (a child started with a stripped environment
+    leaves no header). Reads the file system (realpath). -> {reads, interpreters, leak}."""
+    def bad(p):
+        return under(p, real_home) and not any(under(p, a) for a in allowed)
+    reads = sorted(p for p in paths if bad(p) or bad(os.path.realpath(p)))
+
+    def venv(p):
+        return any(under(p, v) for v in real_venvs)
+    interp = {h.get("prefix") for h in procs if h.get("prefix")
+              and (venv(h["prefix"]) or venv(os.path.realpath(h["prefix"])))}
+    for s in spawns:
+        exe = s.get("exe") or (s.get("argv") or [None])[0] if isinstance(s, dict) else s
+        if exe and (venv(exe) or venv(resolved_exe(exe))):
+            interp.add(exe)
+    interp = sorted(interp)
     return {"reads": reads, "interpreters": interp, "leak": bool(reads or interp)}
 
 
@@ -578,8 +642,9 @@ def declaration():
                  "end_to_end": "equivalence to the sealed product presets (heard on brda-1 and brdd-1) from the song "
                                "file in a starved HOME: no new quality claim, every number by the score"},
         "b1": {"ran": "2026-12-09, before this declaration (review B1): scripts/route_canary.py from a tracked-files "
-                      "export, under env -i with an empty scratch HOME holding only part C's two recipe files "
-                      "(recipe-x.json and the average, byte-equal: the canary's renderer checks them), the main venv",
+                      "export, under env -i with a scratch HOME empty but for part C's two recipe files "
+                      "(recipe-x.json and the average, byte-equal: the canary's renderer checks them; the copied "
+                      "recipe still carries its unread home path, which U1's re-sealed recipe replaces), the main venv",
                "result": "X rendered: not silent (peak -1.279 dBFS), no refusal, no licence prompt seen by the run; "
                          "kept render sha256 b6e1edc42aaa on Morgan Amps Suite X 1.0.0, server a4bff5118236 (rebuilt "
                          "under the scratch HOME, the same sha256): same_as_release true",
@@ -596,7 +661,8 @@ def declaration():
                                      "records (zero renders)"},
                "classes": dict(CLASS_TEXT),
                "data_rows": {p: r for p, r in DATA_ROWS},
-               "acceptance": "no unclassed read and no plugin-untracked read; every data-root read in a plan row or "
+               "acceptance": "no unclassed read and no plugin-untracked read, a bytecode file classed by its source "
+                             "(the code review's fix 1: a data-root module, set3's classify, hid as cache); every data-root read in a plan row or "
                              "listed as unlisted for U1/U2; the stage hashes against the sealed product run and the "
                              "board plan rows reported; expect PCF-within-like differences in the search (N1: the "
                              "search is path-dependent at 1e-6)",
