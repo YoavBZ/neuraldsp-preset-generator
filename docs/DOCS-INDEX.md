@@ -144,7 +144,9 @@ was declared, what was measured, and the research behind it.
   **brd-fx** (T5, declared 2026-12-08, its own section of the same plan; code `learn/board_fx.py` (the declaration,
   the block, draw and size rules, the FXK, FXW, SET and brde-1 outcomes), `learn/board_fx_build.py` (the wet twins,
   the X tail check, the out-of-family twins), `learn/board_fx_run.py` (Phase 1: the forms, the product's stages, FXK,
-  D1 beside, the dev searches after FXK-go, FXW), `learn/board_fx_set.py` (the setter and its thresholds), and
+  D1 beside, the dev searches after FXK-go, FXW), `learn/board_fx_set.py` (the setter and its thresholds),
+  `learn/board_fx_page.py` (Phase 3: the page's draw, builds, product runs, setter, entries, cards, hold, page,
+  read and outcome; ledger `phase_board_fx_page`), and
   brde-1's page with the alone aid in `learn/board_page.py`; `BRDE_TABLE` in `learn/board.py`; ledger
   `phase_board_fx` and its later keys). Zero renders at declaration.
 

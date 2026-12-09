@@ -123,7 +123,10 @@ lives in the linked documents. Last updated 2026-12-08.
     carrier (B1). Only then do the product's searches run; crunch dry forms reuse product-parity-crunch's sealed runs
     (B2).
   - The setter's thresholds are frozen on dev before the page is drawn on disjoint DI and factory files (B7).
-  - Zero renders so far: the code PR waits on review, then the draw's hash PR.
+  - Dev ran (6,787 renders): SET-lean by the score, in-sample; the setter is frozen (reverb, tremolo; delay never).
+  - Phase 3 (`learn/board_fx_page.py`, ledger `phase_board_fx_page`): the user chose the page as declared
+    (2026-12-09); a BRDE-thin result means park, or build more songs, with no re-analysis. The code waits on
+    review; then the draw, its seal, and the runs.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

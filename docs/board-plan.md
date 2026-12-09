@@ -2520,3 +2520,28 @@ The setter made 4 calls, all true and all on shipped blocks. Three of the four s
 **The pool caps the page at 28 songs** (22 wet, 6 dry). About 6 two-letter cards are expected, so BRDE-thin is the likely outcome, and the pool cannot supply a second page.
 
 **The page's form is the user's call before any draw.** The options are to sit the page as declared, to amend it to whole blocks as shipped, or to park brd-fx.
+
+### Phase 3: the page (declared 2026-12-09, `phase_board_fx_page`; code `learn/board_fx_page.py`)
+
+**The user's choice (2026-12-09, relayed by the coordinator).** The page is sat as declared. The user agreed in advance that a BRDE-thin result means "park, or build more songs", with no re-analysis of the page's cards, scores or splits. The outcome prints that decision beside a BRDE-thin cell.
+
+**The gate.**
+- **Board entry:** brd-fx against brd-prod on brde-1.
+- **Product change:** on BRDE-above, the product sets reverb, delay and tremolo from the song (Phase 4, a separate plan).
+- **Cheapest:** the page as declared, sized by `CATCH_RULE` and capped by the pool, with no songs beyond the page's wet twins.
+- **Next:** each `BRDE_TABLE` cell's own "then"; BRDE-thin as the user decided.
+- **End to end:** song → the product's preset → the setter → heard against the song.
+
+**What runs, in order.** None of these steps change a rule. They call the frozen `page_draw`, `page_size`, `dev_page_rates`, `hold_rule` and `brde_outcome`, and the frozen setter.
+1. **The draw (zero renders, sealed as `phase_board_fx_page_draw`).** The pool less dev's DI files, one form a DI file (N5), and factory files that dev never used (B7). The dry share follows N4; dry crunch songs come only from the reusable brdd-1 runs (B2). The size is n = `page_size(catch, false_on, cap)`, where the cap is the DI files left. Each wet row's block is resolved at its backing's tempo. The draw records `delay_out_of_range`, `tremolo_out_of_range`, the expected two-letter count with its power beside, and the frozen setter's hash. A short draw, or a block key the dry preset lacks, is refused.
+2. **The builds.** A wet twin costs 2 renders (the first two are repeated, bit-exact). A dry song is copied under the page root at zero renders.
+3. **The product's stages, as on dev.** Separate, rebuild, model, carriers, then search with `--route auto`, pinned to 0.7.133. A dry crunch song reuses product-parity-crunch's sealed run (B2).
+4. **The setter.** It is refused unless `freeze.json` is sealed, `freeze_refusal` is None, and `set-dev.json` is sealed with SET-lean. The step measures each form with dev's modes, decides at the frozen thresholds and applies the decision on brd-prod's preset. A form the setter cannot read keeps brd-prod's preset.
+5. **The entries (sealed as `phase_board_entry_brd-fx` and `phase_board_entry_brd-prod`).** A song where brd-fx's preset equals brd-prod's is a no-change song. At most 3 of them stay on the page as one-letter cards (`one_letter_keep`); the rest leave the page and count as ties in the all-songs row only. `entries.json` records `sure_thin` when fewer than 8 songs are two-letter, since such a page can only read BRDE-thin.
+6. **The truth controls, then the cards.** Every page song's truth control runs first, in one pass before any letter renders. A miss on a song whose truth was rendered on the original plugin is a path mismatch (`RENDER_PATH_RULE`): it goes to the X check, and its truth is re-rendered on X by a declared amendment. It is never a fault and never BRDE-stopped.
+   Then both letters of every song on the page are rendered. Controls and letters both go through `render_doc`: one silent prime, then 0 s of preroll. Each clip record carries its `preroll_s`.
+7. **The score and the hold (B5).** The hold reads each letter's `preroll_s` from its clip record. A song whose letters sit at different prerolls is refused. The tremolo-flagged songs are left out.
+8. **The page.** `build_brde_page` under the board root (`reads/brde-1`), with the alone aid; the intro asks for headphones. It is sealed as `phase_board_read_brde-1`.
+9. **The read and the outcome.** `brde_outcome` on the answers. A hold without the user's ask reads BRDE-held with no page; a sealed page stop reads BRDE-stopped.
+
+No draw and no render runs before the independent code review.
