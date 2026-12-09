@@ -142,6 +142,18 @@ lives in the linked documents. Last updated 2026-12-09.
     second account needed (D8).
   - U0: the traced runs on the two sealed parity songs list every file the chain reads, by class and by the plan's
     row; the starved run's table (`PCF_TABLE`, with B2's leak cell) is coded before U5.
+- **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
+  ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
+  `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in
+  `learn/board.py`). brd-delay is the product's preset with delay set from the song by a detector (a time-order echo
+  measure, one-way quieter repeats in pitch bands, which survives tape drift where the cepstrum does not). It is read
+  against brd-prod on the page brdl-1. The user said go (2026-12-09); an unreadable level takes the factory median.
+  - Order: zero-render code (this declaration), then Phase 1's screen (a report), Phase 2's twins (wet and dry forms
+    of one performance, 200 a batch, rendered on X, `DLT_TABLE`), the freeze, and one held-out read on the 28 unheard
+    brde-1 songs (`DLS_TABLE`).
+  - When the frozen detector fires on 8 or more held-out songs, they are brdl-1 (B5). Otherwise a fresh-song page
+    follows only with merit and supply (`DLS-fresh`), or no board read (`DLS-stop`).
+  - Zero renders and zero separations so far.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

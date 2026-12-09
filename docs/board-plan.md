@@ -2654,3 +2654,46 @@ The starved run goes under `env -i` with the trace on. A canary with no release 
 "equal by the score" and is not called drift. With two songs no interval is declared. One product environment if the
 run reads PCF-exact or PCF-within; otherwise the three version sets are locked separately and the row is rerun. The
 lock starts from the main venv's numpy 2.5.1 and scipy 1.18.0, with torch 2.14.0 (B6).
+
+## brd-delay: a delay detector from the song (declared 2026-12-09)
+
+**The gate.**
+1. Board entry: brd-delay (the product's preset at 0.7.133 with delay set from the song) against brd-prod, on the page brdl-1.
+2. Product change: on BRDL-above, `generate` sets delay from the song (Phase 5, its own plan).
+3. Cheapest: zero-render code first; then the screen, the twin round and the freeze; then one held-out read on the 28 unheard brde-1 songs, which are the first page when the frozen detector fires on 8 or more (B5).
+4. Next: the DLS and BRDL cells below.
+5. End to end: a page by ear, the score beside and never a hold.
+
+The plan is `delay-detector-plan.md` (2026-12-09, with its appended review decisions). Its review passed with amendments B1 to B7, all binding and all accepted. The ledger row `phase_board_delay` holds the declaration (`learn/board_delay.py`, `declaration()`), the plan's and review's sha256 and every implementer call. Zero renders and zero separations at declaration.
+
+**Code.**
+- `learn/echo_asym.py` (U1): the time-order echo measure. In pitch bands, strong note starts followed by a quieter, one-way repeat at the same lag; unlike the cepstrum it survives tape drift. Its constants are declared with their sources (B4).
+- `learn/board_delay_screen.py` (U2): the feature table (dev in-sample, E1e as B2 filters it, the bank's dry stems, the twins), Phase 1's report (`screen-a.json`, a report, never a cell: B3) and Phase 3's one held-out read.
+- `learn/board_delay_twins.py` (U3): Phase 2's wet and dry twins of one performance from the stem-pairs bank's recipes, rendered on X; the leak test (B7, N5); the twin report and its DLT cell.
+- `learn/board_delay_fit.py` (U4): the classifier (L2 logistic on 32 inputs), the level regressors or the user's prior (the factory median), the operating point, and the freeze.
+- `learn/board_delay_page.py` (U5): the census (the supply by tier, the sessions a fresh page may use, the projection) and the page draw.
+- `learn/board.py`: `BRDL_TABLE`, the reads brdl-1 and brdl-2.
+
+**The held-out set (B1).** The 28 brd-fx page forms were read once by brd-fx's frozen setter (delay frozen at never), and their delay truth has not been opened. The held-out loader refuses to run before the freeze is sealed, refuses a second read, reads only the page draw and the work folders' audio, and never opens the page's set records. D1's row there is labelled "already computed by brd-fx". `DLS-broken` reruns only with the freeze hash unchanged.
+
+**Phases and their keys.**
+1. Phase 1, screen part A (`phase_board_delay_screen_a`): time hits within 10% and 5%, the cross-validated on/off AUC (by backing session; by DI file beside), the operating point, the bank's false-on rate, the level tests, the E1e-to-X transfer row and the classic rule and D1 beside. A report only.
+2. Phase 2, the twins (`phase_board_delay_twins`, then `_b<K>` per later batch): 200 twins a batch, a first round of 2 batches (B3), then `DLT_TABLE`:
+   - `DLT-round`: the first round is not built yet;
+   - `DLT-more`: the newest batch raised the AUC by more than its interval's half-width; add a batch;
+   - `DLT-freeze`: it did not; fit on every batch and freeze.
+3. The freeze (`phase_board_delay_freeze`): the code files' sha256, the weights and the threshold.
+4. Phase 3, the held-out read (`phase_board_delay_screen_outcome`), `DLS_TABLE`:
+   - `DLS-broken`: a data fault; fix and rerun with the freeze unchanged;
+   - `DLS-page`: on-calls on 8 or more held-out songs; brdl-1 on them (at most 3 one-letter cards);
+   - `DLS-fresh`: fewer on-calls, but true-ons exceed false-ons and the census supply gives 8 or more expected cards; a fresh-song page (U6, coded only then);
+   - `DLS-stop`: otherwise; no board read, never "delay cannot be read".
+5. The page draw (`phase_board_delay_page_draw`), then the entry (`phase_board_entry_brd-delay`) and the read (`phase_board_read_brdl-1`), `BRDL_TABLE`:
+   - `BRDL-stopped`: no page (DLS-stop or a technical stop);
+   - `BRDL-void`: under 85% of first hearings answered;
+   - `BRDL-thin`: fewer than 8 two-letter first hearings judged;
+   - `BRDL-above`: brd-delay heard above brd-prod (the all row, 90%); brd-delay becomes the best entry;
+   - `BRDL-unknown`, `BRDL-below`: brd-prod stays.
+   A fresh page 2 (brdl-2) decides alone; the pooled row is beside at 95%.
+
+**Fixed rules.** An on-call at the wrong time counts as a false-on (the orchestrator's section 7.2). An unreadable delay level takes the factory population's median: mix 0.17, feedback 0.30 (the user, 2026-12-09; the user's "about 0.32" was the grid's upper feedback point, and the measured median is 0.30). A fresh page keeps half as shipped and half reduced, and its wet blocks hold the delay module only (B7). Route 3's 31 files are not released; the census reports whether they would be needed.

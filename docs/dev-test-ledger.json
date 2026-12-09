@@ -28514,6 +28514,566 @@
      "one_environment": "one product environment if the starved run reads PCF-exact or PCF-within; otherwise the three version sets are locked separately, as today, and the row is rerun. The lock starts from the main venv's numpy 2.5.1 and scipy 1.18.0, with torch 2.14.0 and X-LANCE's dependencies (B6)"
     },
     "privacy": "records under the data root's product-parity-anymac folder; git gets tags, hashes, counts and codes only"
+   },
+   "phase_board_delay": {
+    "keys": {
+     "this": "phase_board_delay",
+     "declared_for_later": [
+      "phase_board_delay_screen_a",
+      "phase_board_delay_twins",
+      "phase_board_delay_freeze",
+      "phase_board_delay_screen_outcome",
+      "phase_board_delay_page_draw",
+      "phase_board_entry_brd-delay",
+      "phase_board_read_brdl-1",
+      "phase_board_read_brdl-1_outcome"
+     ],
+     "read_from": "origin/main"
+    },
+    "names": {
+     "entry": "brd-delay",
+     "opponent": "brd-prod",
+     "reads": [
+      "brdl-1",
+      "brdl-2"
+     ],
+     "pair": [
+      "brd-delay",
+      "brd-prod"
+     ],
+     "data_folder": "<data>/board-delay",
+     "parts": [
+      "screen",
+      "twins",
+      "freeze",
+      "page"
+     ],
+     "grepped_free": [
+      "brd-delay",
+      "brdl-",
+      "BRDL",
+      "DLS-",
+      "DLT-",
+      "board_delay",
+      "board-delay",
+      "phase_board_delay",
+      "echo_asym"
+     ],
+     "seeds": {
+      "twins": 20262115,
+      "page": 20262116
+     },
+     "code": [
+      "learn/board_delay.py",
+      "learn/echo_asym.py",
+      "learn/board_delay_screen.py",
+      "learn/board_delay_twins.py",
+      "learn/board_delay_fit.py",
+      "learn/board_delay_page.py",
+      "learn/board.py (BRDL_TABLE)"
+     ]
+    },
+    "gate": {
+     "board_entry": "brd-delay = the product's preset at 0.7.133 (brd-prod) plus the delay block (on/off, time, mix, feedback) set from the song by a dedicated detector; opponent brd-prod (the shipped preset, delay off on every built song); page brdl-1 (BRDL_TABLE)",
+     "product_change": "on BRDL-above, generate sets the delay block from the song (Phase 5, its own plan): the detector runs as a zero-render stage after separation on both routes and replaces D1's --delay-reader, which today forces the model route; song reading wins over research and the product asks the user on a conflict (the user, 2026-12-08)",
+     "cheapest": "zero-render code first; Phase 1 at zero renders and zero separations; Phase 2's first round (1,600 renders, 800 separations) before the freeze (B3); then one held-out read of the 28 unheard brd-fx page songs, which are the first page if the detector fires on 8 or more (B5: their brd-prod presets and true DIs are sealed on disk, about 4 renders a card); fresh songs only if not",
+     "next": "DLS_TABLE: DLS-page -> brdl-1 on the held-out songs; DLS-fresh -> a fresh-song page sized from the held-out rates; DLS-stop -> no board read, delay stays as research sets it, the user picks the next effects route; DLS-broken -> fix and rerun under the unchanged freeze hash. After a page, BRDL_TABLE",
+     "end_to_end": "yes: song -> the product's preset -> the detector's delay, heard against the song on brdl-1, paired, ties allowed; J0 beside and never a hold"
+    },
+    "drift_signals": [
+     "(a) the screen is a component read on known truth (wet and dry twins); it only gates the page spend, never adoption",
+     "(b) the planner's look explains why brd-fx's delay loop failed; it is bounded and chose the design; no further diagnosis runs before the freeze (the review)"
+    ],
+    "user": {
+     "date": "2026-12-09",
+     "go": "GO on the reviewed plan (section 3, how this differs from what failed), with B1 to B7 accepted",
+     "level": "unreadable delay level -> the factory population's median (LEVEL_PRIOR, recomputed from the installed factory folder: mix 0.17, feedback 0.30)",
+     "page_levels": "the page keeps half the delays as shipped and half at a reduced level (the user, 2026-12-08, Q3)",
+     "route_3": "section 7.4(b), releasing route 3's 31 sealed DI files: NOT released (the orchestrator relayed); the census reports whether a fresh page would need them",
+     "spend": "section 7.6 with the go: Phase 2's first round; the page as the held-out read sizes it",
+     "scope": "section 7.7: delay only; reverb and tremolo stay parked; ping-pong and width out (the board is mono)"
+    },
+    "orchestrator": {
+     "date": "2026-12-09",
+     "7.2": "the wrong-echo trade-off: the declared rule, most true-ons minus false-ons at the page's wet share, the whole curve reported; an on-call at the wrong time counts as a false-on (N4 merged into it)",
+     "7.4a": "yes: fresh page songs may use DI files brd-fx already used, with a new section, backing, true preset and delay",
+     "7.4c": "yes: the 13 clean fold-0 DI files may be page songs (the product's rebuild net saw them; both letters share the dry preset); B2 removes the two that are E1e DI files"
+    },
+    "review": {
+     "verdict": "PASS WITH AMENDMENTS (B1 to B7 binding, all accepted; N1 to N5 not binding)",
+     "B1": "the held-out wording (HELD_OUT_WORDING); no one opens the delay fields of brd-fx's page set records before the freeze (the held-out loader reads only the page draw and the work folders' audio, after the freeze); D1's beside row there is labelled 'already computed by brd-fx'; DLS-broken reruns only with the freeze hash unchanged",
+     "B2": "E1e trains or tunes nothing the freeze holds unless filtered (E1E_RULE: its DI file and backing session outside the held-out forms and every page tier); a transfer row (trained on E1e, tested on X: dev now, the twins after Phase 2); the leave-out by session reports the held-out set's sessions apart; dev's four shared sessions named as a limit (LIMITS)",
+     "B3": "no freeze from Phase 1 alone: Phase 2's first round runs before the freeze (FREEZE_RULE)",
+     "B4": "every constant of the measure declared with its source (echo_asym.CONSTANTS_SOURCE); dev rows are in-sample and excluded from every rate that drives a projection; later constant changes only from the declared cross-validation on the twins and filtered E1e; '7 of 8' is quoted only as an unaudited first look",
+     "B5": "the held-out set is page tier 0: the frozen detector fires on 8 or more of the 28 -> brdl-1 on them (readability only, true-on and false-on counts beside); otherwise a fresh page with its own merit gate, or DLS-stop. A fresh page 2 decides alone; the pooled row is beside at 95% (POOL_RULE)",
+     "B6": "time hits split by a beat multiple of the backing's tempo; false-ons apart on dry forms and reverb-only forms, and per session; the 16-ms form counts as a miss; catch per wet form on any on-call, false-on from the bank's dry stems with the held-out dry rate beside; the size rows corrected (96 and 59, 67 and 42); the cards expected after can't-judge answers (brdd-1's share)",
+     "B7": "the fresh page's wet blocks hold the delay module only (BLOCK_RULE); the twins' leak test covers all four pool roots, fold 0 and the page's sessions (board_delay_twins.leak_hits); the census lists the backing sessions a fresh page may use",
+     "N1": "not done here: the planner's look was not saved (the review accepted the statement on trust)",
+     "N2": "done: the costs count about 25% fallbacks (about 210 renders a fresh song) and separation at 4.3 s a clip",
+     "N3": "done: the twins' on/off curve with and without the reverb-on-both-sides pairs (twin report)",
+     "N4": "done: merged into the orchestrator's section 7.2 call",
+     "N5": "done: the label-source overlap (pool DI files that are only twin label sources) reported beside the leak test",
+     "screen_stop_wording": "a screen stop reads 'no board read', never 'delay can't be read'"
+    },
+    "implementer_calls": [
+     "the measure's own constants (echo_asym.CONSTANTS_SOURCE): 1-ms frames of 1024 samples, whole-tone bands 100 to 6,400 Hz, a strong start rises 3 dB over 5 ms (largest within 15 ms; level the peak within 20 ms; within 40 dB of the band's loudest), a start weighs its rise capped at 30 dB, one-way when 1 to 40 dB quieter, the lag histogram smoothed by 1% of the lag (at least 1 ms), lags to 1.7 s; set a priori and checked on synthetic signals only",
+     "a band-support feature: the share of bands near the peak lag with more forward than backward weight (on the synthetic notes, two partials beating in one band made decaying one-way rises at their own period)",
+     "the classifier: L2 logistic regression (ridge 1.0 on standardised inputs, IRLS, classes weighted equally) on 32 inputs (15 stem features, 15 mix features, the stem-to-mix time agreement, the exposure); the level regressors ridge 1.0; no tuning",
+     "the rebuilt guitar's reads beside only (missing on fallbacks and on the twins)",
+     "the operating point at the first page's wet share 16/28 (B5), curves at 4/5 and 2/3 beside",
+     "BRDL_TABLE gains BRDL-stopped (DLS-stop or a technical stop) and BRDL-void (the 85% rule) beside the plan's four cells; no held cell",
+     "DLS_TABLE gains DLS-fresh: under B5 a fresh page follows only when the held-out set fires on fewer than 8 songs but shows merit and supply",
+     "the twins' composition per batch: 100 factory delay modules (50 shipped, 50 reduced), 100 uniform draws (time log-uniform 60 to 800 ms, mix 0.04 to 0.60, feedback 0 to 0.60), 50 with a factory reverb on both forms",
+     "the factory split: the delay-on files less brd-fx's page draw's files, halved by seed between the twins and a fresh page",
+     "Phase 2's evidence stop: add a batch while the cross-validated AUC gains more than the half-width of its 90% delete-one-session interval (DLT_TABLE)",
+     "a fresh page's wet blocks hold the delay module only (B7's pin)",
+     "B6's beat multiples: 1/4, 1/2, 1 and 2 beats, within 10%",
+     "the level prior recomputed from the installed factory folder: mix 0.17 (the test population) and feedback 0.30 (the delay-on blocks as shipped); the user's 'about 0.32' was board_fx.GRID's upper feedback point",
+     "the catch's lower bound for the projection: the 90% Wilson interval"
+    ],
+    "limits": [
+     "dev and the held-out set share the four pool backing sessions (unavoidable; B2): dev rows are in-sample and beside only",
+     "home ground: the built songs' truths use Morgan's own delay; real records use other units and stereo echoes, and the board is mono",
+     "the held-out page (B5) has three main backing sessions, and its truths' reverb and tremolo are shared by both letters",
+     "the bank's dry stems were rendered on the original plugin (dry parity on X measured at J0 0.009); the twins render both forms on X",
+     "E1e is on the original plugin, whose time effects differ from X's (x-editions-state 2026-12-05): a transfer row only"
+    ],
+    "held_out": {
+     "set": "the 28 brd-fx page forms (16 with a delay, 12 without: 6 dry, 6 reverb or tremolo without delay)",
+     "wording": "read once by brd-fx's frozen setter (stem cepstrum time, cep_h, J0 delay loop; 21 forms; recorded in set/*.json, not inspected beyond the audit's maximum); never read by the new detector; never heard",
+     "guard": "the held-out loader (board_delay_screen.held_out) refuses unless phase_board_delay_freeze is sealed on origin/main with freeze.json's sha256 and the frozen files are unchanged, and refuses a second read (held-out-read.json exists, or phase_board_delay_screen_outcome is in the ledger). It reads the page draw's truth and the work folders' window audio and rebuilt guitar; it never opens set/*.json's delay fields",
+     "d1_beside": "D1's row on the held-out set is labelled 'already computed by brd-fx' (brd-fx's setter read the same stems' cepstrum); it is read after the freeze and decides nothing",
+     "broken": "DLS-broken reruns the held-out read only with the freeze hash unchanged (a data fault, not a result)",
+     "sessions": "3 backing sessions carry 13, 11 and 3 forms, a fourth 1: the by-session rows are beside",
+     "beat": "3 of the 16 delay forms have true times within 1% of 512 ms, the Hazael backing's beat: time hits are split by a beat multiple (BEAT_RULE)",
+     "out_of_range": "one delay form at 16 ms (mix 1.0) lies outside 60 to 800 ms: it counts as a miss, declared"
+    },
+    "e1e": "E1e's 770 clips (original plugin; mixes over each song's own session) train or tune nothing the freeze holds unless their DI file and backing session are outside every held-out form and every page tier (the four pool roots' songs, folds 0 and 2): about 206 clips. E1e is a transfer row beside (trained on E1e, tested on X: dev now, the twins after Phase 2), never the held-out set's sessions",
+    "measure": {
+     "features": [
+      "excess",
+      "prominence",
+      "asym",
+      "rhythm",
+      "second",
+      "halves_dev",
+      "bands_dev",
+      "halves_agree",
+      "bands_agree",
+      "support",
+      "rep_db",
+      "rep_sd",
+      "dull_db",
+      "fb_db",
+      "starts_per_s"
+     ],
+     "sr": 48000,
+     "n_fft": 1024,
+     "hop": 48,
+     "bands": 36,
+     "f_lo": 100.0,
+     "f_hi": 6400.0,
+     "rise_ms": 5,
+     "rise_db": 3.0,
+     "peak_ms": 15,
+     "level_ms": 20,
+     "rise_cap_db": 30.0,
+     "floor_db": 40.0,
+     "quieter_db": 1.0,
+     "depth_db": 40.0,
+     "lag_ms": [
+      60.0,
+      800.0
+     ],
+     "lag_max_ms": 1700.0,
+     "smooth_rel": 0.01,
+     "agree": 0.1,
+     "rep_win_rel": 0.02,
+     "low_bands": 18,
+     "fill": {
+      "rep_db": -40.0,
+      "rep_sd": 20.0,
+      "dull_db": 0.0,
+      "fb_db": -40.0
+     },
+     "classic": {
+      "prominence": 4.0,
+      "asym": 0.2,
+      "support": 0.6
+     },
+     "source": {
+      "planner's look (2026-12-09), chosen on brd-fx's dev stems in-sample (B4)": [
+       "BANDS 36 pitch bands",
+       "the strong-start rule (a rise, the largest nearby)",
+       "the 5% and 10% time gates (AGREE 0.10; the screen's within-5% row)"
+      ],
+      "the implementer, a priori, before any data was read (checked on synthetic signals only)": [
+       "N_FFT 1024",
+       "HOP 48 (1 ms)",
+       "F_LO 100, F_HI 6400 (whole tones)",
+       "RISE_MS 5",
+       "RISE_DB 3",
+       "RISE_CAP_DB 30",
+       "PEAK_MS 15",
+       "LEVEL_MS 20",
+       "FLOOR_DB 40",
+       "QUIETER_DB 1",
+       "DEPTH_DB 40",
+       "LAG_MAX_MS 1700",
+       "SMOOTH_REL 0.01",
+       "REP_WIN_REL 0.02",
+       "LOW_BANDS 18",
+       "FILL",
+       "CLASSIC (prominence 4, one-way share 0.2, band support 0.6)",
+       "the band-support feature (an echo repeats every band a note sounds in at one lag; two partials beating in one band rise and decay at their own period, band by band)"
+      ],
+      "declared elsewhere": [
+       "LAG_MS 60 to 800 (knob_ceiling2.EFFECTS, fx_reader.CEP_RANGE)"
+      ]
+     }
+    },
+    "detector": {
+     "time": "echo_asym's highest one-way lag on the stem in 60 to 800 ms (refined by a parabola); the mix's lag beside, never used",
+     "on_off": "an L2 logistic regression (board_delay_fit.CLASSIFIER) on the stem's and the mix's FEATURES, the stem-to-mix time agreement and the window's exposure (lufs stem - lufs mix), standardised on the training rows; classes weighted equally",
+     "level": "ridge regressors for the mix (in log) and the feedback on the repeat-to-source and second-repeat level reads; each kept only when it beats LEVEL_PRIOR under the declared cross-validation (FIT_RULE), else LEVEL_PRIOR",
+     "output": "brd-prod's preset with delay/delayActive on, delayTime the read time (ms, sync off: board_fx.FIXED), delayMix and delayFeedback from the regressors or the prior; every other delay key as brd-prod's preset holds it (product_rebuild's inert reset: brd-model's values); nothing else changes",
+     "renders": "none: the detector reads the stem and the mix only (asserted in U6 through the injected renderer)",
+     "rebuilt_guitar": "the rebuilt guitar's reads are beside only (dev, the held-out set): it carries the echo (the planner's look, 7 of 7), but it is missing on the product's fallbacks and on the twins",
+     "level_prior": {
+      "delay/delayMix": 0.17,
+      "delay/delayFeedback": 0.3
+     },
+     "level_prior_rule": "the user (2026-12-09): an unreadable level takes the factory population's median, recomputed from the installed X factory folder (board_fx.FACTORY_RULE): the delay mix over the test population (the delay-on blocks' mix as shipped and halved in equal share: Q3, as board_fx.GRID), the feedback over the delay-on blocks as shipped (feedback is never reduced); rounded to 2 decimals (72 delay-on files on 2026-12-09: mix 0.17, feedback 0.30)",
+     "time_tol": 0.1,
+     "time_tol_tight": 0.05,
+     "beat": "B6: a delay form's true time is 'on the beat' when it lies within 10% of 1/4, 1/2, 1 or 2 beats of its backing's tempo (the backing's tempo as the page draw resolved it, board_fx.tempo_of); time hits are reported apart on and off the beat",
+     "beat_fractions": [
+      0.25,
+      0.5,
+      1.0,
+      2.0
+     ],
+     "fixed": {
+      "delay/delaySync": "0",
+      "delay/delayPingPong": "false",
+      "delay/delayWidth": "0"
+     }
+    },
+    "operating_point": {
+     "rule": "on the declared cross-validation's held-out scores (FIT_RULE), the threshold that maximises expected true-ons minus false-ons per page song at the page's wet share: wet_share x (true-on rate - wrong-time rate) on delay-on rows - (1 - wet_share) x on-call rate on delay-off rows. A true-on is an on-call on a delay-on row with the read time within 10% of the truth; an on-call on a delay-on row at the wrong time counts as a false-on (the orchestrator, section 7.2). Ties go to the higher threshold (fewer on-calls); no on-call at all is the floor (objective 0). The whole curve is reported, and beside it the curves at wet shares 4/5 and 2/3",
+     "wet_share": [
+      16,
+      28
+     ],
+     "beside": [
+      [
+       4,
+       5
+      ],
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    "screen_a": {
+     "sources": "brd-fx dev (16 songs, wet and dry forms: stems, mixes, rebuilt guitars on disk; in-sample for the measure's constants, B4: beside only), E1e filtered by B2 (training and the transfer row), the stem-pairs bank's dry stems (2,941 usable: negatives; the false-on measure; their mixes recomputed by stem_pairs.mix_of at zero renders). The held-out stems are not opened",
+     "reads": "time within 10% and 5% on delay-on rows (stem, mix, rebuilt guitar on dev), by source; the on/off curve under leave-one-backing-session-out and leave-one-DI-file-out (FIT_RULE) with OPERATING_RULE's point; the bank's false-on at that point; the mix and feedback error against LEVEL_PRIOR; the E1e-to-X transfer row (fitted on E1e, read on dev); D1 beside on the same forms (dev: brd-fx's stored D1 reads); classic_on beside",
+     "then": "a report (screen-a.json), audited, sealed as phase_board_delay_screen_a; never a freeze (B3): Phase 2's first round runs next whatever it shows"
+    },
+    "twins": {
+     "recipes": "pairs of the stem-pairs bank (plan.json: a DI window, a dry true preset from another DI file's label, a backing section of the bank's 7 sessions, the mix draws), usable (rendered, built, not dropped), one twin a DI window per round, seeded (SEED_TWINS)",
+     "leak": "no twin's DI window is a DI file of any of the four pool roots (folds 0 and 2) or of the held-out set, and no twin's backing session is a pool or page session (B7); pool DI files that appear only as label sources are counted beside (N5)",
+     "forms": "each twin has a dry form (the label preset, every time effect off) and a wet form (the same preset with the drawn delay block, and with the drawn reverb on both forms where drawn); both rendered on X by board_fx_build.render_doc (a fresh process, one silent prime, the kept render at 0 s), mixed by stem_pairs.mix_of with the pair's own recipe, separated by X-LANCE (stem_pairs' separator): 4 renders and 2 separations a twin. The two forms differ only in the delay block (tested)",
+     "blocks": "per batch of 200: 100 factory delay modules (the delay module only, board_fx.block_settings at the bank backing's tempo; 50 as shipped, 50 reduced: Q3) from the twins' factory files, and 100 uniform draws (time log-uniform in 60 to 800 ms, mix uniform in 0.04 to 0.60, feedback uniform in 0 to 0.60, the other delay keys from a twin factory file); 50 twins carry a factory reverb module as shipped on both forms (N3: the curve with and without them)",
+     "factory_split": "the delay-on factory files less every file brd-fx's page draw used (the held-out truths) are split once, seeded (SEED_TWINS): half the twins', half the fresh page's (BLOCK_RULE), so no page block's file trained the detector",
+     "repeat": "the first 2 twins of a round render their wet form twice; the two must be bit-exact, else a technical stop",
+     "machine": "renders under product_parity's machine check (a render slot, at most 3 machine-wide); disk guard 15 GB; separations in the MSST venv after the renders, never beside them",
+     "batch": 200,
+     "first_round": 2,
+     "seed": 20262115,
+     "table": {
+      "order": [
+       "DLT-more",
+       "DLT-round",
+       "DLT-freeze"
+      ],
+      "cells": {
+       "DLT-more": {
+        "match": {
+         "first_round": false,
+         "improves": true
+        },
+        "when": "after the first round, the cross-validated on/off AUC with the newest batch exceeds the AUC without it by more than the half-width of its own 90% delete-one-session interval",
+        "then": "add a batch of 200 (its draw sealed under phase_board_delay_twins' rule), then check again",
+        "best": "unchanged"
+       },
+       "DLT-round": {
+        "match": {
+         "first_round": true
+        },
+        "when": "fewer than 2 batches built (B3: the first round)",
+        "then": "build the next batch of the first round",
+        "best": "unchanged"
+       },
+       "DLT-freeze": {
+        "match": {
+         "first_round": false,
+         "improves": false
+        },
+        "when": "the newest batch did not improve the curve beyond its interval",
+        "then": "fit on every batch and freeze (FREEZE_RULE)",
+        "best": "unchanged"
+       }
+      }
+     }
+    },
+    "fit": {
+     "training": "the twins (both forms, every batch), the bank's dry stems (negatives) and E1e as filtered by B2; dev and the held-out set never train or tune",
+     "cross_validation": "leave one backing session out (every session's rows predicted by a fit without them), and beside it leave one DI file out; the operating point, the level regressors' test and the projection's false-on rate read the session scheme's predictions",
+     "levels": "each level regressor is kept when its cross-validated mean absolute error on the true-on delay-on rows (the read time within 10%) is below LEVEL_PRIOR's, the 90% delete-one-session interval of the difference wholly below 0; else that level is LEVEL_PRIOR's",
+     "constants": "every constant of the fit is declared in board_delay_fit (CLASSIFIER, RIDGE); none is tuned"
+    },
+    "freeze": "after Phase 2's evidence stop (DLT-freeze), never from Phase 1 alone (B3): fit on the training rows, the operating point on the cross-validated scores (OPERATING_RULE), the level regressors or the prior (FIT_RULE); weights.json written once; freeze.json records the sha256 of weights.json and of every frozen code file (board_delay_fit.FROZEN_FILES) and the report's; sealed as phase_board_delay_freeze before the held-out read; every later stage refuses on any difference",
+    "held_out_read": {
+     "fire_min": 8,
+     "catch": "B6: the size rule's catch rate is per wet form: the share of the held-out set's delay forms on which the frozen detector made any on-call (a wrong time included); the false-on rate is the bank's dry stems' on-call share at the frozen threshold under the session cross-validation (the freeze report's row), the held-out set's dry rate beside",
+     "merit": "on the held-out set: true-ons (delay forms switched on with the time within 10%) exceed false-ons (no-delay forms switched on, and delay forms switched on at a wrong time). It gates a fresh page's spend only; on the held-out page itself the gate is the count of on-calls (the review's condition 2)",
+     "table": {
+      "order": [
+       "DLS-broken",
+       "DLS-page",
+       "DLS-fresh",
+       "DLS-stop"
+      ],
+      "cells": {
+       "DLS-broken": {
+        "match": {
+         "broken": true
+        },
+        "when": "a data fault in the held-out read (a non-finite feature, a misaligned or missing stem or truth)",
+        "then": "fix and rerun the read with the freeze hash unchanged (B1); not a result",
+        "best": "unchanged"
+       },
+       "DLS-page": {
+        "match": {
+         "broken": false,
+         "fires": true
+        },
+        "when": "the frozen detector makes an on-call on at least 8 of the 28 held-out songs (B5: readability only; true-on and false-on counts beside)",
+        "then": "brdl-1 on those songs (their sealed brd-prod presets and true DIs; at most 3 one-letter consistency cards among the rest); page draw sealed (phase_board_delay_page_draw); BRDL_TABLE",
+        "best": "unchanged"
+       },
+       "DLS-fresh": {
+        "match": {
+         "broken": false,
+         "fires": false,
+         "merit": true,
+         "supply": true
+        },
+        "when": "fewer than 8 on-calls on the held-out set, but its true-ons exceed its false-ons (MERIT_RULE) and the census supply x the expected two-letter share (SIZE_RULE, from the held-out read's catch and the bank's false-on) gives at least 8 two-letter cards",
+        "then": "a fresh-song page brdl-1, sized from the held-out read's observed rates (board_delay_page's census and draw; its run is U6, coded only then); BRDL_TABLE",
+        "best": "unchanged"
+       },
+       "DLS-stop": {
+        "match": [
+         {
+          "broken": false,
+          "fires": false,
+          "merit": false
+         },
+         {
+          "broken": false,
+          "fires": false,
+          "merit": true,
+          "supply": false
+         }
+        ],
+        "when": "otherwise: too few on-calls, and no merit or not enough supply for a readable fresh page",
+        "then": "no board read (never 'delay cannot be read'); report which part fell short (on/off, time or level) with its numbers; delay stays as research sets it; the user picks the next effects route (BRDL-stopped)",
+        "best": "unchanged"
+       }
+      }
+     }
+    },
+    "page": {
+     "size": "board_fx.page_size with no base: n = ceil(13 / r), r = wet share x catch + dry share x false-on (board_fx.dry_share: 1/5 when false-on is at most 0.10, else 1/3), capped by the supply; catch per wet form on any on-call, false-on from the bank (CATCH_RULE). Printed at the point and at catch's 90% Wilson lower bound; the cards expected on the supply = supply x r, and after can't-judge answers at brdd-1's observed share (0 of 13). The DLS supply cell reads the point",
+     "size_rows": [
+      {
+       "rates": "D1 on brd-fx dev (1 of 7; 1 of 21)",
+       "catch": 0.14285714285714285,
+       "false_on": 0.047619047619047616,
+       "n13": 105,
+       "n8": 65
+      },
+      {
+       "rates": "D1 on the 770 synthetic clips, all delays (15.2%; 10.6%)",
+       "catch": 0.152,
+       "false_on": 0.106,
+       "n13": 96,
+       "n8": 59
+      },
+      {
+       "rates": "D1, audible third (23.9%; 10.6%)",
+       "catch": 0.239,
+       "false_on": 0.106,
+       "n13": 67,
+       "n8": 42
+      }
+     ],
+     "target_two_letter": 13,
+     "brdd1_cant_judge": [
+      0,
+      13
+     ],
+     "tiers": {
+      "held-out": "tier 0 (B5): the 28 held-out songs as built, with their sealed brd-prod presets and true DIs; the first page when the detector fires on 8 or more",
+      "fold0-clean": "tier 1 of a fresh page: the clean fold-0 DI files of the four pool roots (the product's rebuild net saw them; the orchestrator's 7.4(c)), less E1e's DI files (B2)",
+      "screen": "tier 2: the 28 held-out DI files, each with a new section, backing, true preset and delay (7.4(a))",
+      "dev": "tier 3: brd-fx dev's 16 DI files (the planner's look tuned on them), the same way, last",
+      "route-3": "tier 4: route 3's 31 sealed fresh DI files: NOT released (the user's 7.4(b)); the census reports whether a fresh page would need them and never opens their list"
+     },
+     "route_3_files": 31,
+     "blocks": "B7, pinned: a fresh page's wet song holds the delay module only (board_fx.block_settings with ('delay',), sync resolved at its backing's tempo, ping-pong and width off: board_fx.FIXED), from the fresh page's half of the factory split (TWIN_RULE factory_split: files no twin used), half the wet songs as shipped and half reduced (the user's Q3, 2026-12-08); dry songs carry no time effect. The held-out page (B5) keeps its truths as built (whole factory blocks as shipped by brd-fx's PAGE_RULE)",
+     "rule": {
+      "held_out": "DLS-page: every held-out song where the frozen detector made an on-call is a two-letter song; at most 3 of the rest are one-letter consistency cards (board_fx.one_letter_keep at SEED_PAGE); the rest leave the page and count as ties in the all-songs row beside. brd-prod: brd-fx's sealed entry (phase_board_entry_brd-prod) on the page root; brd-delay: those presets plus the detector's block",
+      "fresh": "DLS-fresh: n songs (SIZE_RULE) from the tiers in order (fold0-clean, screen, dev; route-3 never), one song a DI file, built as brdd-1's (board_dyn_page.draw_page's label rule, new sections and backings on non-bank sessions), the dry share by board_fx.dry_share; BLOCK_RULE's blocks; the draw sealed before any build (phase_board_delay_page_draw)",
+      "cards": "the regular layout: one card a song with its own play and answer buttons, ties allowed, can't-judge and a note, headphones asked, a guitar-alone switch as an aid only (its use recorded, a beside split)",
+      "score": "J0 sits beside and never holds the page (unlike brd-fx's BRDE-held)",
+      "renders": "every compared render with delay on: a fresh process, one silent prime, 0 s (phase_board_fx_tail_amend)"
+     },
+     "pool": "a fresh page 2 (brdl-2) after BRDL-unknown or BRDL-thin decides alone with its own BRDL cell at 90%; the pooled row (brdl-1's and brdl-2's two-letter songs, one song one cluster) is beside at 95%, never deciding (as brdr-1 and brdr-2)",
+     "beside": [
+      "true-on against false-on cards",
+      "right against wrong time",
+      "shipped against reduced",
+      "by class",
+      "by backing session (95%) and clustered by session",
+      "fresh against reused DI file",
+      "the guitar-alone aid used or not",
+      "the all-songs row with the no-delay songs as ties",
+      "the score beside (ln J0 brd-delay / brd-prod, half B), never a hold"
+     ],
+     "one_letter_max": 3,
+     "thin": 8,
+     "seed": 20262116,
+     "table": {
+      "order": [
+       "BRDL-stopped",
+       "BRDL-void",
+       "BRDL-thin",
+       "BRDL-above",
+       "BRDL-unknown",
+       "BRDL-below"
+      ],
+      "cells": {
+       "BRDL-stopped": {
+        "match": {
+         "stopped": true
+        },
+        "when": "no page: DLS-stop: no board read (the held-out read neither fired on enough songs nor showed the merit and supply for a fresh page); never 'delay cannot be set from the song'; a technical stop of phase_board_delay (a data fault rerun under the unchanged freeze hash, the render path, a repeat not bit-exact)",
+        "then": "no board read; the part that fell short (time, on/off or level) with its numbers goes to the user; delay stays as research sets it; the user picks the next effects route. The built slots keep their best",
+        "best": "the row's second entry"
+       },
+       "BRDL-void": {
+        "match": {
+         "stopped": false,
+         "read": false
+        },
+        "when": "the page has under 85% of its first hearings answered (board.min_read)",
+        "then": "the page is not read; finish it",
+        "best": "the row's second entry"
+       },
+       "BRDL-thin": {
+        "match": {
+         "stopped": false,
+         "read": true,
+         "thin": true
+        },
+        "when": "fewer than 8 two-letter first hearings judged (ranked, not can't-judge): at 8 the board's power at a true share of 0.8 is 0.5",
+        "then": "not a read: the counts and the share go to the user",
+        "best": "the row's second entry"
+       },
+       "BRDL-above": {
+        "match": {
+         "stopped": false,
+         "read": true,
+         "thin": false,
+         "reading": "heard above"
+        },
+        "when": "brd-delay heard above brd-prod on the pooled two-letter cards (the all row, 90%, delete-one-song)",
+        "then": "brd-delay is the current best for built songs where a delay is read (Morgan's own delay in the truth; released songs stay unjudged). The product stage (Phase 5) is planned; the user's call",
+        "best": "the row's first entry"
+       },
+       "BRDL-unknown": {
+        "match": {
+         "stopped": false,
+         "read": true,
+         "thin": false,
+         "reading": "not known by ear"
+        },
+        "when": "brd-delay over brd-prod not known by ear (the all row)",
+        "then": "brd-delay stays a candidate: the share, its 90% interval, the closeness gap, the power at the interval's upper end and the split rows to the user, who chooses a second page (brdl-2, sized from the observed share, its supply named) or parks it. Never 'failed'",
+        "best": "the row's second entry"
+       },
+       "BRDL-below": {
+        "match": {
+         "stopped": false,
+         "read": true,
+         "thin": false,
+         "reading": "heard below"
+        },
+        "when": "brd-delay heard below brd-prod (the all row)",
+        "then": "dropped as built, with its effect size; the card notes and the rows (true-on against false-on cards, right against wrong time, shipped against reduced) say what lost; one evidence-led fix to that part, then the user decides on a re-read",
+        "best": "the row's second entry"
+       }
+      }
+     },
+     "slots": [
+      [
+       "built",
+       "clean"
+      ],
+      [
+       "built",
+       "crunch"
+      ]
+     ],
+     "prod_of": {
+      "built clean": "brd-rebuild",
+      "built crunch": "brd-dyn"
+     }
+    },
+    "renders": {
+     "phase_0_1_3": "0 renders, 0 separations (CPU: the bank's 2,941 stems and mixes, minutes)",
+     "phase_2_batch": "800 renders and 400 separations a batch of 200 twins: about 10 min of renders on 3 processes (5,050 an hour, brd-fx dev) and 29 min of separations at 4.3 s a clip, serial, never beside renders",
+     "phase_2_first_round": "1,600 renders and 800 separations (about 19 min of renders, 57 min of separations, 3 GB)",
+     "held_out_page": "about 4 renders a card (2 a letter: brd-delay's clip and brd-prod's), only where it fires",
+     "fresh_page": "about 210 renders a fresh song (build 2, model 12, search about 263 on the 75% that do not fall back, cards 4; N2) and one separation"
+    },
+    "schemas": {
+     "features": "board-delay-features-1",
+     "screen-a": "board-delay-screen-a-1",
+     "twin-draw": "board-delay-twin-draw-1",
+     "twin-row": "board-delay-twin-row-1",
+     "twin-report": "board-delay-twin-report-1",
+     "weights": "board-delay-weights-1",
+     "freeze": "board-delay-freeze-1",
+     "held-out-read": "board-delay-held-out-read-1",
+     "census": "board-delay-census-1",
+     "page-draw": "board-delay-page-draw-1"
+    },
+    "declared": {
+     "date": "2026-12-09",
+     "unit": "U0 to U5 (one code PR; U6 only on DLS-page)",
+     "renders": 0,
+     "separations": 0,
+     "by": "the implementer, on the orchestrator's brief; independent review before merge"
+    },
+    "plan_sha256": "e284e50ec9a05576b44138c0065727c914570d37daae489732ac5a891b934b5c",
+    "review_sha256": "6a8aa883551af6253f52be0445e3ac12ff7c5797f9215fcaba18e2ac1cc73ef8",
+    "plan_doc": "delay-detector-plan.md (2026-12-09, with its appended review decisions)",
+    "review_doc": "delay-detector-plan-review.md (PASS WITH AMENDMENTS: B1 to B7 binding, all accepted)"
    }
   }
  ],

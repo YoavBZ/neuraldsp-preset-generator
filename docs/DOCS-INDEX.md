@@ -157,6 +157,14 @@ was declared, what was measured, and the research behind it.
     audited). The setter set no effect on any of the 28 songs, so brd-fx equals brd-prod.
   - **Parked by the user:** "Park, plan a delay detector". The product is unchanged.
 
+  **brd-delay** (declared 2026-12-09, its own section of the same plan; code `learn/board_delay.py` (the declaration,
+  the DLT, DLS and size rules, B2's E1e filter, the operating point), `learn/echo_asym.py` (the time-order echo
+  measure), `learn/board_delay_screen.py` (the feature table, Phase 1's report, Phase 3's one held-out read),
+  `learn/board_delay_twins.py` (Phase 2's wet and dry twins, their leak test and report),
+  `learn/board_delay_fit.py` (the classifier, the levels, the operating point and the freeze),
+  `learn/board_delay_page.py` (the census and the page draw); `BRDL_TABLE` in `learn/board.py`; ledger
+  `phase_board_delay` and its later keys). Zero renders at declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
