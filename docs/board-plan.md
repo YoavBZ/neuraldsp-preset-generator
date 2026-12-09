@@ -2545,3 +2545,34 @@ The setter made 4 calls, all true and all on shipped blocks. Three of the four s
 9. **The read and the outcome.** `brde_outcome` on the answers. A hold without the user's ask reads BRDE-held with no page; a sealed page stop reads BRDE-stopped.
 
 No draw and no render runs before the independent code review.
+
+### brde-1's outcome: BRDE-thin, certain, with no sitting; brd-fx parked (2026-12-09, `phase_board_read_brde-1_outcome`; audited: CONFIRMED WITH CORRECTIONS, wording only)
+
+**The run.** Every stage from build to entries ran at main 057165f5 and exited 0. The two entries were sealed in PR #692.
+
+**The result.** The frozen setter turned no effect on for any of the 28 page songs, so brd-fx's presets equal brd-prod's on every song (one `presets_sha256`).
+- 0 songs are two-letter, 3 are one-letter and 25 are left off. All 28 are no-change songs.
+- The setter read 21 songs. It could not read the other 7, because the product fell back to brd-model's preset: on 6 the carrier failed its ±2 ms placement check, and on 1 the rebuild was not finite.
+- The highest scores stayed under the frozen thresholds:
+  - reverb: +0.0008 against +0.0031 (ln J0);
+  - tremolo: mod_p 21.09, on a dry clean song, against 22.12;
+  - delay: frozen at "never".
+
+**Why it is certain.** BRDE-thin needs fewer than 8 two-letter songs. Even if all 7 unread songs had fired, the page would hold 7. No declared read path fits a page that is thin before it is built:
+- `read --stopped` codes BRDE-stopped, which is for a coded phase stop;
+- the answers path needs a sitting.
+
+So the outcome row records the thin cell from the sealed entries' counts, and `read.json` is not written. No sitting was held: no truth control, card render, score, hold or page. The 3 one-letter songs were skipped, because with no two-letter card they check nothing.
+
+**The audit's corrections (wording).**
+1. The page has 4 tremolo songs, not 3. The 3 that were measured read 16.07, 12.35 and 11.99. The fourth, 4c6a81b0accd, was not measured because its rebuild fell back.
+2. `entries.json`'s `renders` field (1,092) counts only the setter.
+   - The page's stages used 6,181 renders: builds 48, model 300, searches 4,741, setter 1,092.
+   - brd-fx used 13,579 in all: FXK 611, dev 6,787 and the page 6,181.
+
+**Why the setter fired on none of these songs.** This is the known weakness, not a bug. Each frozen threshold sits on dev's second-best true score, so the thresholds are in-sample. Below dev's top two, the page's reverb scores look like dev's. The dev audit had already rated the reverb signal weak, and it had noted that tremolo reads low through the stem.
+
+**The user's decision (2026-12-09): "Park, plan a delay detector".**
+- brd-fx is parked. There is no second page and no re-analysis of brde-1, as the user agreed in advance for BRDE-thin.
+- A delay detector will be planned separately, under its own gate. This setter froze delay at "never".
+- The product is unchanged: 0.7.133 ships every time effect off. brd-prod keeps the built slots.
