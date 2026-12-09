@@ -30431,6 +30431,16 @@
      "gridpage_key": "phase_board_read_brdg-1"
     },
     "code": "learn/board_ampfit.py, learn/board_ampfit_run.py, learn/board_ampfit_gridpage.py; their tests"
+   },
+   "phase_board_ampfit_plan": {
+    "sealed": "2026-12-09, before any grid render; zero renders so far (plan)",
+    "sha256": "fd8c4448326cf2027a785cd42feb930472cb34f79e3d25126c26e7eec0e06ec1",
+    "manifest_sha256": "7ae6802b3ba439b63a0425c700d57a47575f8a0e57eface1ebb379b21059d3c7",
+    "commit": "d7a352a0377b502f9bc702420dd3994eb8a5bc18",
+    "routed": 21,
+    "searches": 42,
+    "table_sha256": "523616d7e5fd7df4ea8c3bf7741a65d8903d9640d45bdb2dbf6a95479bb8c2b3",
+    "renders": 0
    }
   }
  ],
