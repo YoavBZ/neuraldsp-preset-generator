@@ -4,7 +4,6 @@ stand in for private sources on a Mac that lacks them, and the factory starts' t
     $MAIN -m learn.product_records build [--data-dir D]       # write the records from this Mac's sources (once)
     $MAIN -m learn.product_records check [--data-dir D]       # computed equals record; the menu built equals menu-S.json
     $MAIN -m learn.product_records menu-s --out F [--factory DIR] [--table T]   # standard library: setup's step
-    $TORCH -m learn.product_records starved-answers WORK --sealed SEALED_ANSWERS [--data-dir D]   # zero renders
 
 The records (each a file under the data root, its sha256 pinned here and in the ledger row):
 - `c3/trained-union.json` (`TRAINED_UNION`): per amp, the control names C2 trained (`full_controls_c3.trained_union`),
@@ -278,45 +277,9 @@ def cmd_check(a):
         raise SystemExit("a record is not its computed value or its pin")
 
 
-def starved_answers(work, sealed, data=None, torch_py=None, tmp=None) -> dict:
-    """Zero renders: `product_path answers` on a copy of a sealed work folder under a scratch HOME whose data root holds
-    only what answers reads (the adopted model, its runs, the input level), the trained-union record, and menu-S.json
-    built by `write_menu_s` from the table and the factory folder: no C2 source, no GOAT source.
-    -> {equal: per answers.json field, c2_records_in_scratch, scratch}."""
-    import shutil
-    import subprocess
-    import tempfile
-
-    from learn import pipeline_fix as P
-
-    root = data_root(data)
-    a = json.loads((P.out_dir(root) / "adopted-model.json").read_text())
-    base = a["model"]["base"]
-    need = [f"{PF}/adopted-model.json", f"{PF}/model-input-lufs.json", TRAINED_UNION]
-    need += [f"{PF}/runs/{base}-{sd}{x}" for sd in P.SEEDS for x in (".json", "-final.pt")]
-    t = pathlib.Path(tempfile.mkdtemp(prefix="anymac-u1-", dir=tmp))
-    home = t / "home"
-    for rel in need:
-        dst = home / "ndsp-presets" / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(root / rel, dst)
-    write_menu_s(home / "ndsp-presets" / MENU_S, root / MENU_TABLE)
-    w = t / "work"
-    w.mkdir()
-    for f in ("window.npz", "window.json"):
-        shutil.copy2(pathlib.Path(work) / f, w / f)
-    cls = json.loads(pathlib.Path(sealed).read_text())["cls"]
-    env = {"HOME": str(home), "PATH": "/usr/bin:/bin"}
-    r = subprocess.run([torch_py or sys.executable, "-m", "learn.product_path", "answers", str(w), "--cls", cls],
-                       cwd=pathlib.Path(__file__).resolve().parents[1], env=env, capture_output=True, text=True)
-    if r.returncode:
-        raise SystemExit(f"answers stopped under the scratch HOME: {r.stderr[-800:]}")
-    got = json.loads((w / "answers.json").read_text())
-    want = json.loads(pathlib.Path(sealed).read_text())
-    keys = ("cls", "gain_db", "model_lufs", "answers", "stem_feat")
-    return {"equal": {k: same_json(got.get(k), want.get(k)) for k in keys}, "scratch": str(t),
-            "c2_records_in_scratch": (home / "ndsp-presets" / PF / "c2" / "records.json").exists(),
-            "goat_units_in_scratch": (home / "ndsp-presets" / PF / "goat" / "units.json").exists()}
+# U1's starved answers check moved to `product_parity_anymac.starved_answers` (2026-12-09, U2/U3): with the trace
+# and the bundle's input level it imports the board's modules, and this module sits in the product path's import
+# closure (`board_model.import_closure`), which stays free of them.
 
 
 def declaration():
@@ -376,11 +339,6 @@ def main(argv=None):
     m.add_argument("--table", default=None)
     m.add_argument("--factory", default=FACTORY)
     m.add_argument("--data-dir", default=None)
-    s = sub.add_parser("starved-answers")
-    s.add_argument("work")
-    s.add_argument("--sealed", required=True, help="the sealed answers.json")
-    s.add_argument("--torch-py", default=None)
-    s.add_argument("--data-dir", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "build":
         cmd_build(a)
@@ -390,8 +348,6 @@ def main(argv=None):
         print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
     elif a.cmd == "menu-s":
         print(write_menu_s(a.out, a.table or data_root(a.data_dir) / MENU_TABLE, a.factory))
-    else:
-        print(json.dumps(starved_answers(a.work, a.sealed, a.data_dir, a.torch_py), indent=1))
     return 0
 
 
