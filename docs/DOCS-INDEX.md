@@ -177,6 +177,13 @@ was declared, what was measured, and the research behind it.
   `phase_board_delay` and its later keys). Zero renders at declaration. Parked before the held-out read on
   2026-12-09 (the user's call; `phase_board_delay_stopped`, BRDL-stopped; the 28 held-out songs unread).
 
+  **brd-ampfit** (declared 2026-12-09, its own section of the same plan; code `learn/board_ampfit.py` (the
+  declaration, the AFN, AFG, BRDN and BRDG tables, the pickers, B6's freeze, the class gate, the forced start,
+  ampfit-n3's read, the grid's outcome), `learn/board_ampfit_run.py` (ampfit-n3 and the grid: plan, search, feat,
+  cards, outcome), `learn/board_ampfit_gridpage.py` (B4's changed-amp page brdg-1); ledger `phase_board_ampfit` and
+  its later keys). The amp picked by searching each amp through the song's own rebuilt carrier. Zero renders at
+  declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
