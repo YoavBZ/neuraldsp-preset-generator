@@ -1627,13 +1627,18 @@ def board_ledger_entry():
     return next((t for t in doc.get("tests", []) if t.get("test_id") == "board"), None)
 
 
+RECIPE_X_PORTABLE_PHASE = "phase_product_anymac_records"   # the any-Mac plan's U1: the same recipe, average relative
+
+
 def recipe_x_refusal(sha, entry):
     """(Pure.) Why X's recipe file (sha256 `sha`) may not be used, or None: the ledger's `board` entry must seal it
-    (`phase_board_x_recipe`'s `recipe_sha256`)."""
+    (`phase_board_x_recipe`'s `recipe_sha256`), or it is the portable re-seal (`phase_product_anymac_records`'s
+    `recipe_portable_sha256`: every field the same but the average's path, which is never read, relative)."""
     rec = (entry or {}).get(RECIPE_X_PHASE)
     if not isinstance(rec, dict) or not rec.get("recipe_sha256"):
         return f"the ledger's board entry has no {RECIPE_X_PHASE} recipe_sha256: X's recipe is not sealed"
-    if rec["recipe_sha256"] != sha:
+    portable = ((entry or {}).get(RECIPE_X_PORTABLE_PHASE) or {}).get("recipe_portable_sha256")
+    if rec["recipe_sha256"] != sha and (not portable or portable != sha):
         return f"{RECIPE_X_NAME}'s sha256 {sha[:12]} is not {RECIPE_X_PHASE}'s {rec['recipe_sha256'][:12]}"
     return None
 

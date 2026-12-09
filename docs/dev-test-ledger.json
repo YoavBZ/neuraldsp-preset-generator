@@ -29357,6 +29357,70 @@
     "machine": "every render step holds a render slot (3 render processes machine-wide, no separation beside) and stops below the 15 GB disk guard; nothing writes under pipeline-fix/ before S5",
     "seals": "read from origin/main's ledger: _sets (the sets, plan.json, the manifest), _answers, _outcome, _adopted",
     "code": "learn/product_stock.py; tests/test_product_stock.py"
+   },
+   "phase_product_anymac_records": {
+    "declared": "2026-12-09, the any-Mac plan's U1 with review B3 and N3/N4, and the U0 code review's carry-forward (set3's classify never imported where the sources are hidden); zero renders",
+    "gate": {
+     "board_entry": "none new: the records let product 0.7.133's entries (brd-rebuild, brd-dyn, brd-model) run off this Mac; the delay detector (brd-delay) is the next entry",
+     "product_change": "none on this Mac (sources present: computed as today, checked against the records); on another Mac the answers and the search read the records",
+     "cheapest": "four small records and one table, checked at zero renders, before any bundle",
+     "next": "U2 stages them in the bundle; U5's starved run reads PCF_TABLE",
+     "end_to_end": "the starved answers stage gives the sealed answers.json on both parity songs; the board read stays the heard entries'"
+    },
+    "records": {
+     "trained_union": {
+      "path": "learn/trusted-data/pipeline-fix/c3/trained-union.json",
+      "sha256": "a7d8f135ef7228cbafc1ff72031b00e27b0c4ddd2fe152aa8418677c18cdf819",
+      "reader": "full_controls_c3.hold_for (via _union_state)"
+     },
+     "mic_lists": {
+      "path": "learn/trusted-data/pipeline-fix/goat/mic-lists.json",
+      "sha256": "6ca2a85c826797c0a941c4c8aa223b647e66c23c2088061f7704917716cbcd7b",
+      "reader": "full_controls_c1b.mic_lists"
+     },
+     "menu_table": {
+      "path": "learn/song-settings/armB/menu-S-table.json",
+      "sha256": "a88c026755764c395845983f56ac71bf64c9d20c23ee64a6cba9be54bb9023aa",
+      "reader": "product_records.write_menu_s (setup, standard library)",
+      "allowed_overrides": [
+       "false",
+       "true",
+       "0"
+      ]
+     }
+    },
+    "recipe_portable_sha256": "65a455e3220d867a4ce1fab55c2609be6b16c52cf039127c1e4c252311d4fb11",
+    "recipe_portable": {
+     "path": "learn/pretrain-set/recipe-x-portable.json",
+     "laid_down_as": "learn/pretrain-set/recipe-x.json",
+     "average": "learn/direc/cache/average-fold2.npy",
+     "rule": "every field of phase_board_x_recipe's recipe but the average's path (never read); direct_stems.recipe_x_refusal accepts either sha256"
+    },
+    "menu_s_sha256": "48e322a3dffef8ccb14c1d892981ff8e5e05b62e8ab1ad73b75bbf240bad673d",
+    "rules": {
+     "sources_present": "computed as today; a record present too must equal it (with order), else refused",
+     "sources_absent": "the record is read, its sha256 pinned; a wrong record refuses",
+     "sources_present_record_absent": "exactly today's behaviour (review N3)",
+     "present_means": {
+      "trained_union": "C2's records.json",
+      "mic_lists": "GOAT's units.json"
+     }
+    },
+    "results": {
+     "check": "on this Mac every record equals its computed value and its pin; the menu built from X's factory folder through the table equals menu-S.json byte for byte (B3 holds; D7 not needed)",
+     "starved_answers": "product_path answers on copies of the two sealed parity work folders, under a scratch HOME with no C2 or GOAT source and menu-S built from the table: cls, gain_db, model_lufs, answers and stem_feat equal the sealed answers.json on both songs",
+     "mic_lists_hidden": "with GOAT's sources hidden the record is read and set3's classify (and goat_ear_page) is never imported (tested)"
+    },
+    "unchanged": [
+     "learn/product_path.py",
+     "learn/product_rebuild.py",
+     "scripts/model_preset.py",
+     "board_fx_set.FROZEN_FILES",
+     "board_fx_run.PINNED",
+     "board_rebuild2.GUARD_FILES"
+    ],
+    "not_here": "the stock DIs, a1/plan.json and ls/s-table.json (the stock-swap plan's)",
+    "renders": 0
    }
   }
  ],

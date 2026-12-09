@@ -2655,6 +2655,34 @@ The starved run goes under `env -i` with the trace on. A canary with no release 
 run reads PCF-exact or PCF-within; otherwise the three version sets are locked separately and the row is rerun. The
 lock starts from the main venv's numpy 2.5.1 and scipy 1.18.0, with torch 2.14.0 (B6).
 
+### U1: the sealed records (2026-12-09, `phase_product_anymac_records`; code `learn/product_records.py`; zero renders)
+
+Each record stands in for a private source only on a Mac that lacks the source. Where the source exists (this Mac),
+the value is computed as today and must equal the record (with order); where the source exists and the record does
+not, behaviour is today's (N3). Each record's sha256 is pinned in the code and in the ledger row; a wrong record refuses.
+- `c3/trained-union.json`: per amp, the controls C2 trained, with the C2 state's sha256. `full_controls_c3.hold_for`
+  reads it when C2's records are absent.
+- `mic-lists.json` (in GOAT's folder): per amp, GOAT's short mic lists. `full_controls_c1b.mic_lists` reads it when GOAT's units file
+  is absent, so it never reaches `goat_labels` and never imports set3's `classify` (the U0 code review's fix 2).
+- `recipe-x-portable.json`: X's recipe with the average's path relative (the only change; the path is never read).
+  Setup lays it down as `recipe-x.json`; `direct_stems.recipe_x_refusal` accepts either sealed sha256.
+- `menu-S-table.json` (B3): per amp and class the factory start's file, its key order and the values the stored menu
+  canonicalised: switches off, amp reverb 0, the effects section on, and the original layout's two per-side cab stereo
+  switches. Only `true`, `false` and `0`: no factory knob value. `write_menu_s` (standard library, setup's step) builds
+  `menu-S.json` from the user's own X factory folder.
+
+**Results (zero renders).**
+- On this Mac every record equals its computed value and its pin. The menu built from X's factory folder through the
+  table equals `menu-S.json` byte for byte, so B3 holds and D7 is not needed.
+- `product_path answers` ran on copies of the two sealed parity work folders under a scratch HOME. The scratch held no
+  C2 or GOAT source, and its menu-S was built from the table. `cls`, `gain_db`, `model_lufs`, `answers` and
+  `stem_feat` equal the sealed `answers.json` on both songs.
+- With GOAT's sources hidden, the mic lists come from the record and `classify` is never imported (tested in a fresh
+  process).
+- `learn/product_path.py`, `learn/product_rebuild.py` and `scripts/model_preset.py` are byte-unchanged (tested), and
+  none of the edited files is frozen or pinned. The stock DIs, `a1/plan.json` and `ls/s-table.json` belong to the
+  stock-swap plan and are not touched here.
+
 ## brd-delay: a delay detector from the song (declared 2026-12-09)
 
 **The gate.**

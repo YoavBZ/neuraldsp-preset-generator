@@ -154,12 +154,33 @@ def rooms_dims(x):
     return [E._dim(k) for k in keys]
 
 
-def mic_lists():
-    """GOAT's label-derived short mic lists (`night2.mic_lists`), the alternatives stage B tries. -> {amp: {key: values}}."""
+def compute_mic_lists():
+    """GOAT's label-derived short mic lists (`night2.mic_lists`) from GOAT's labels. -> {amp: {key: values}}."""
     from learn import night2 as N
     from learn import pipeline_fix as P
 
     return N.mic_lists(P.goat_labels()[0])
+
+
+def mic_lists():
+    """GOAT's label-derived short mic lists, the alternatives stage B tries. -> {amp: {key: values}}. Where GOAT's
+    units file exists (this Mac) computed as always (`compute_mic_lists`), and, when the sealed record
+    `goat/mic-lists.json` exists too, refused unless it equals them (with order); where it is absent (another Mac: the
+    any-Mac plan's U1) read from the record, its sha256 pinned (`product_records`), never reaching `goat_labels` and so
+    never importing set3's `classify`."""
+    from learn import pipeline_fix as P
+    from learn import product_records as PRC
+
+    if (P.out_dir() / P.GOAT_DIR / "units.json").exists():
+        lists = compute_mic_lists()
+        rec = PRC.read_mics(P.out_dir())
+        if rec is not None and not PRC.same_json(rec, PRC.mics_doc(lists)):
+            raise SystemExit("goat/mic-lists.json is not GOAT's mic lists: refused")
+        return lists
+    rec = PRC.read_mics(P.out_dir())
+    if rec is None:
+        raise SystemExit("neither GOAT's labels nor the sealed goat/mic-lists.json is here")
+    return rec["lists"]
 
 
 def mics_eq_dims(x, amp, lists):

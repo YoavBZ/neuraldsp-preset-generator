@@ -139,7 +139,9 @@ was declared, what was measured, and the research behind it.
   **Any Mac** (declared 2026-12-09, its own section of the same plan; code `learn/product_trace.py`, the trace and the
   starved run's table; tests `tests/test_product_trace.py`; ledger `phase_product_anymac`): the song-file path on any
   Apple Silicon Mac with the same presets. B1's canary rendered under a scratch HOME; U0 traces every read of the
-  chain on the two sealed parity songs; `PCF_TABLE` (with the leak cell) reads the starved run (U5).
+  chain on the two sealed parity songs; `PCF_TABLE` (with the leak cell) reads the starved run (U5). U1's sealed records: `learn/product_records.py` (tests
+  `tests/test_product_records.py`; ledger `phase_product_anymac_records`), read by `full_controls_c3.hold_for`,
+  `full_controls_c1b.mic_lists` and `direct_stems.recipe_x_refusal` only where the sources are absent.
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,
