@@ -296,22 +296,44 @@ def at_S_of(tag, adoption=None):
 _STATE = {}
 
 
+def _union_state():
+    """(C2's sha256, trained union), cached per process. Where C2's records exist (this Mac) from C2's complete state
+    as always, and, when the sealed record `c3/trained-union.json` exists too, refused unless it equals them; where they
+    are absent (another Mac: the any-Mac plan's U1) from the record, its sha256 pinned (`product_records`)."""
+    if "union" not in _STATE:
+        from learn import full_controls_c2 as C2
+        from learn import product_records as PRC
+
+        if (C2.c2_dir() / "records.json").exists():
+            if "state" not in _STATE:
+                _STATE["state"] = c2_state()
+            st = _STATE["state"]
+            union = trained_union(st)
+            rec = PRC.read_union(c3_dir().parent)
+            if rec is not None and rec != PRC.union_doc(st["sha256"], union):
+                raise SystemExit("c3/trained-union.json is not C2's trained union: refused")
+            _STATE["union"] = (st["sha256"], union)
+        else:
+            rec = PRC.read_union(c3_dir().parent)
+            if rec is None:
+                raise SystemExit("neither C2's records nor the sealed c3/trained-union.json is here")
+            _STATE["union"] = (rec["c2_sha256"], PRC.union_of(rec))
+    return _STATE["union"]
+
+
 def hold_for(tag):
-    """The hold of a C3 tag, on C2's complete state (cached per process)."""
-    if "state" not in _STATE:
-        _STATE["state"] = c2_state()
+    """The hold of a C3 tag, on C2's complete state or its sealed record (`_union_state`; cached per process)."""
+    sha, union = _union_state()
     adoption = None
     if tag == ADOPT_TAG:
         adoption = json.loads((c3_dir() / "adoption.json").read_text())
-        if adoption["c2_sha256"] != _STATE["state"]["sha256"]:
+        if adoption["c2_sha256"] != sha:
             raise SystemExit("the adoption record was made on another C2 state")
-    return hold_spec(trained_union(_STATE["state"]), at_S_of(tag, adoption))
+    return hold_spec(union, at_S_of(tag, adoption))
 
 
 def c2_sha():
-    if "state" not in _STATE:
-        _STATE["state"] = c2_state()
-    return _STATE["state"]["sha256"]
+    return _union_state()[0]
 
 
 def read_check(rec):
