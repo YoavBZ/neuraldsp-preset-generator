@@ -631,3 +631,19 @@ def test_the_page_draw_is_sealed_after_the_declaration_with_the_frozen_setter():
     assert d["counts"]["reused"] == d["counts"]["dry"]["crunch"] == 3
     assert d["expected_two_letter"] < d["thin"] == B.BRDE_THIN
     assert B.leaks(json.dumps(d), patterns=HEXLESS) == []
+
+
+def test_both_entries_are_sealed_after_the_draw_and_the_page_is_sure_thin():
+    e = _ledger_entry()
+    ks = list(e)
+    fx, prod = e[F.KEY_ENTRY_FX], e[F.KEY_ENTRY_PROD]
+    assert ks.index(F.KEY_ENTRY_FX) == ks.index(F.KEY_PAGE_DRAW) + 1 and ks.index(F.KEY_ENTRY_PROD) == ks.index(
+        F.KEY_ENTRY_FX) + 1
+    assert fx["sha256"].startswith("b47e16ab") and prod["sha256"].startswith("f2bd6ab2")
+    assert fx["presets_sha256"] == prod["presets_sha256"]            # the setter changed no song: one preset set
+    assert fx["page_draw_sha256"] == e[F.KEY_PAGE_DRAW]["sha256"] and fx["freeze_sha256"] == e[F.KEY_FREEZE]["sha256"]
+    lists = fx["page_lists"]
+    assert lists["two_letter"] == 0 and lists["sure_thin"] is True and lists["songs"] == 28 == lists["no_change"]
+    assert len(lists["one_letter"]) == F.ONE_LETTER_MAX and lists["set"] == {}
+    for d in (fx, prod):
+        assert d["songs"] == 28 and d["scope"] == "built" and B.leaks(json.dumps(d), patterns=HEXLESS) == []

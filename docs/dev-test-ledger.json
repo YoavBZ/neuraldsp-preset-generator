@@ -28285,6 +28285,57 @@
     "pool": 51,
     "note": "about 6.3 two-letter songs expected (under BRDE_THIN, 8), so the page is likely BRDE-thin; the user decided in advance (2026-12-09): park, or build more songs, no re-analysis",
     "renders": 0
+   },
+   "phase_board_entry_brd-fx": {
+    "sealed": "2026-12-09, `board_fx_page entries` at main 057165f5 after build, plan, separate, rebuild, model, carriers, search and set (every stage exit 0, 09:03:58 to 10:11:24); before any truth control or card render",
+    "entries_json_sha256": "26a2a43deb3c1ad6b6833eb74c4c178d08da176ffae7de77b510147678eacccf",
+    "plan_sha256": "2e840cd74465a76f4f846df4194cedd9cfeb51f59fbd907163caec787caeed65",
+    "page_draw_sha256": "c24bf62aeec31963c8a9e2a01b664b707b096f5b5b334b59193242f7d4dcf081",
+    "freeze_sha256": "57700a2f303f9d1deff7cde7dc7e800a78bb8895d00e78203f21252af99fbbc8",
+    "page_root": "board-fx/page",
+    "entry": "brd-fx",
+    "presets_sha256": "e3a2d8adbc750127aeb6c87c9d7d53ffd55a33633eec9c705bbe78c58f4d5642",
+    "sha256": "b47e16ab45914f39a4ec3ea0b325f3e2dbd67b42cd3d07233c9d12d9eb661d61",
+    "songs": 28,
+    "scope": "built",
+    "commit": "057165f5290b8fbbcd82f406d00d19b0141a23fc",
+    "page_lists": {
+     "songs": 28,
+     "two_letter": 0,
+     "no_change": 28,
+     "one_letter": [
+      "2a253990cc7c",
+      "2b60a01f65dc",
+      "e6407bf5613f"
+     ],
+     "left_off": 25,
+     "sure_thin": true,
+     "set": {},
+     "setter_not_read": {
+      "0d6a6f6a7555": "the carrier fell back",
+      "477324edb13a": "the carrier fell back",
+      "4c6a81b0accd": "the rebuild fell back",
+      "730de6fd6f94": "the carrier fell back",
+      "8161394f6941": "the carrier fell back",
+      "89c9a7fef43e": "the carrier fell back",
+      "a85c5196851b": "the carrier fell back"
+     }
+    },
+    "note": "the frozen setter set no effect on any of the 28 page songs (21 measured; 7 not read: 6 carriers and 1 rebuild fell back, so the product shipped brd-model's preset and the setter kept it). brd-fx's presets equal brd-prod's on every song (one presets_sha256): 0 two-letter songs, sure_thin. Highest scores: reverb +0.0008 against the threshold +0.0031 (ln J0), tremolo mod_p 21.09 (a dry clean song) against 22.12; delay frozen never. Renders: builds 48, model 300, searches 4,741, setter 1,092; the page's stages 6,181"
+   },
+   "phase_board_entry_brd-prod": {
+    "sealed": "2026-12-09, `board_fx_page entries` at main 057165f5 after build, plan, separate, rebuild, model, carriers, search and set (every stage exit 0, 09:03:58 to 10:11:24); before any truth control or card render",
+    "entries_json_sha256": "26a2a43deb3c1ad6b6833eb74c4c178d08da176ffae7de77b510147678eacccf",
+    "plan_sha256": "2e840cd74465a76f4f846df4194cedd9cfeb51f59fbd907163caec787caeed65",
+    "page_draw_sha256": "c24bf62aeec31963c8a9e2a01b664b707b096f5b5b334b59193242f7d4dcf081",
+    "freeze_sha256": "57700a2f303f9d1deff7cde7dc7e800a78bb8895d00e78203f21252af99fbbc8",
+    "page_root": "board-fx/page",
+    "entry": "brd-prod",
+    "presets_sha256": "e3a2d8adbc750127aeb6c87c9d7d53ffd55a33633eec9c705bbe78c58f4d5642",
+    "sha256": "f2bd6ab28eb082b873334118eecc8d979ce036c9211cf52208f1c7cfbe80e490",
+    "songs": 28,
+    "scope": "built",
+    "commit": "057165f5290b8fbbcd82f406d00d19b0141a23fc"
    }
   }
  ],
