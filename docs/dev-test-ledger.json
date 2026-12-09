@@ -28214,6 +28214,77 @@
     "thin": 8,
     "code": "learn/board_fx_page.py",
     "declared": "2026-12-09, before the page draw, after phase_board_fx_freeze; the user's choice relayed by the coordinator; zero renders; no draw and no render before the independent code review"
+   },
+   "phase_board_fx_page_draw": {
+    "sealed": "2026-12-09, `board_fx_page draw` at main bd5800a0 (after PR #690's review), as declared (phase_board_fx_page); zero renders; before any page song is built (B7)",
+    "sha256": "c24bf62aeec31963c8a9e2a01b664b707b096f5b5b334b59193242f7d4dcf081",
+    "freeze_sha256": "57700a2f303f9d1deff7cde7dc7e800a78bb8895d00e78203f21252af99fbbc8",
+    "set_dev_sha256": "d9c2c3108e0948f5bd70ff6176a659be2d3f9f787ab92c0249d678960d55ae13",
+    "dev_draw_sha256": "f0c8cbf10add11281caf45e3b776bc0aa84a01c111a57c949e1a3cad55e920fa",
+    "seed": 20262112,
+    "size": {
+     "n": 28,
+     "wet": 22,
+     "dry": 6,
+     "cap": 28,
+     "catch": 0.2857,
+     "false_on": 0.0,
+     "dry_share": 0.2,
+     "r": 0.2286
+    },
+    "counts": {
+     "wet": {
+      "clean": 7,
+      "crunch": 15
+     },
+     "dry": {
+      "crunch": 3,
+      "clean": 3
+     },
+     "levels": {
+      "shipped": 12,
+      "reduced": 10
+     },
+     "effects": {
+      "reverb": 5,
+      "reverb+delay": 11,
+      "delay": 2,
+      "reverb+tremolo": 1,
+      "reverb+delay+tremolo": 3
+     },
+     "reused": 3
+    },
+    "expected_two_letter": 6.29,
+    "power_beside": {
+     "0.7": 0.118,
+     "0.8": 0.262
+    },
+    "thin": 8,
+    "delay_out_of_range": {
+     "count": 1,
+     "tags": [
+      "210bf663dd50"
+     ],
+     "range_ms": [
+      60.0,
+      800.0
+     ]
+    },
+    "tremolo_out_of_range": {
+     "count": 0,
+     "tags": [],
+     "range_hz": [
+      1.0,
+      10.0
+     ]
+    },
+    "factory": {
+     "files": 108,
+     "left_with_an_effect_not_dev": 83
+    },
+    "pool": 51,
+    "note": "about 6.3 two-letter songs expected (under BRDE_THIN, 8), so the page is likely BRDE-thin; the user decided in advance (2026-12-09): park, or build more songs, no re-analysis",
+    "renders": 0
    }
   }
  ],
