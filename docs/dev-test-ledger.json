@@ -29421,6 +29421,297 @@
     ],
     "not_here": "the stock DIs, a1/plan.json and ls/s-table.json (the stock-swap plan's)",
     "renders": 0
+   },
+   "phase_board_delay_screen_a": {
+    "sealed": "2026-12-09, after its audit (folded into the Phase 2 audit), at main 3773730a; the report was written once by `board_delay_screen screen-a` at main 58a24c2d; zero renders, zero separations",
+    "sha256": "2a51276b55323811d44cb5de54da444f64ddc0bf7668e7c432c25e21f0c86cf0",
+    "counts": {
+     "dev": {
+      "rows": 36,
+      "delay": 10
+     },
+     "e1e": {
+      "rows": 199,
+      "delay": 125
+     },
+     "bank": {
+      "rows": 2941,
+      "delay": 0
+     }
+    },
+    "time_within_10_and_5": {
+     "e1e": {
+      "stem": [
+       4,
+       3
+      ],
+      "mix": [
+       8,
+       3
+      ],
+      "of": 125
+     },
+     "dev_beside": {
+      "stem": [
+       2,
+       2
+      ],
+      "mix": [
+       3,
+       2
+      ],
+      "rebuilt": [
+       3,
+       3
+      ],
+      "of": 10
+     }
+    },
+    "auc": {
+     "session": {
+      "auc": 0.909,
+      "lo90": 0.854,
+      "hi90": 0.964,
+      "groups": 11
+     },
+     "di": {
+      "auc": 0.946,
+      "lo90": 0.917,
+      "hi90": 0.975,
+      "groups": 84
+     }
+    },
+    "operating_point": "none fires (threshold +inf) at the wet share 16/28 and at 4/5 and 2/3; bank false-on 0",
+    "levels": "mix and feedback took the prior (4 true-on rows)",
+    "transfer_e1e_to_dev": {
+     "auc": 0.531,
+     "note": "beside, in-sample for the measure's constants (B4)"
+    },
+    "beside": {
+     "classic_bank_false_on": [
+      181,
+      2941
+     ],
+     "d1_dev": {
+      "true_on": 2,
+      "false_on": 2,
+      "wet": 10,
+      "dry": 26
+     },
+     "d1_bank_false_on": [
+      214,
+      2941
+     ]
+    },
+    "audit": {
+     "doc": "delay-twins-audit.md (2026-12-09, independent, adversarial; CPU only)",
+     "sha256": "0556429639d553579be5d733013a9b866adeaaa4df795e9db7ebbc9271f85e46",
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "finding": "the 0.909 measured the source (E1e on the original plugin against the bank), not the delay: within E1e 0.504, dry E1e against the dry bank 0.916, wet E1e against the bank 0.919",
+     "corrections": "listed under phase_board_delay_twin_report; 1 and 2 bear on screen-a's operating point and levels"
+    },
+    "renders": 0,
+    "then": "a report, never a freeze (B3); Phase 2's first round ran next (phase_board_delay_twin_report)"
+   },
+   "phase_board_delay_twin_report": {
+    "sealed": "2026-12-09, after its audit, at main 3773730a; the report written by `board_delay_twins report` at main 1b297fb4 from the twins' feature rows; zero renders in this step",
+    "sha256": "2ca058f9c229b62f31ae0f03c220ada6e772168c216230bfb947626d4697887a",
+    "run": {
+     "twins": 400,
+     "renders": 1604,
+     "repeat_bit_exact": [
+      2,
+      2
+     ],
+     "separations": 800,
+     "order": "renders (3 shards) first, then the separations, never beside them; every stage exited 0"
+    },
+    "features": {
+     "rows": 800,
+     "sha256": {
+      "0of3": "d0ce1b3e9444eb3eb3a248095dbc046011563e0f0d13face863b58d2d5f6d397",
+      "1of3": "22ba11a6d39fad5d64f916d8bc066c6ef5ee047d5afb4b294f74e9fe8dfebb2f",
+      "2of3": "2e02ab07e96ba502ebe3ebfe38c065d0a41129c9d6f8306fe631011680833035"
+     }
+    },
+    "dlt": {
+     "code": "DLT-freeze",
+     "state": {
+      "first_round": false,
+      "improves": false
+     },
+     "check": {
+      "batch": 1,
+      "rows": 3540,
+      "added": 400,
+      "groups": 11,
+      "with": {
+       "auc": 0.762,
+       "lo90": 0.689,
+       "hi90": 0.835
+      },
+      "without": {
+       "auc": 0.759,
+       "lo90": 0.671,
+       "hi90": 0.848
+      },
+      "without_reverb_twins": {
+       "with": 0.757,
+       "without": 0.754
+      }
+     }
+    },
+    "transfer_e1e_to_twins": {
+     "auc": 0.563,
+     "note": "none fires (threshold +inf); beside, never a projection (B2)"
+    },
+    "time_beside": {
+     "note": "in no cell: the time read on the twins' 400 wet forms, within 10% / within 5%: the declared measure, two variants of it (A: a normalised kernel; C: A with note starts) and D1's cepstrum; the guitar-alone render (before the mix and the separation) as the ceiling",
+     "sha256": "8a8fa54944771800ff470aad4aa9d266a08e97602d70b73a92cd5ab7af81ae34",
+     "summary_sha256": "0841d7f7b8a03cf8ba330c178004b5fb1afa07d90d5e698cf577aa7fd8030166",
+     "of": 400,
+     "stem": {
+      "declared": [
+       125,
+       105
+      ],
+      "A": [
+       113,
+       99
+      ],
+      "C": [
+       116,
+       103
+      ],
+      "cepstrum": [
+       125,
+       119
+      ]
+     },
+     "render": {
+      "declared": [
+       186,
+       163
+      ],
+      "A": [
+       171,
+       162
+      ],
+      "C": [
+       161,
+       153
+      ],
+      "cepstrum": [
+       168,
+       166
+      ]
+     },
+     "stem_factory_of_200": {
+      "declared": [
+       62,
+       50
+      ],
+      "A": [
+       39,
+       32
+      ],
+      "C": [
+       38,
+       32
+      ],
+      "cepstrum": [
+       41,
+       39
+      ]
+     },
+     "stem_uniform_of_200": {
+      "declared": [
+       63,
+       55
+      ],
+      "A": [
+       74,
+       67
+      ],
+      "C": [
+       78,
+       71
+      ],
+      "cepstrum": [
+       84,
+       80
+      ]
+     },
+     "stem_reverb_on_of_100": {
+      "declared": [
+       20,
+       16
+      ],
+      "A": [
+       20,
+       16
+      ],
+      "C": [
+       23,
+       20
+      ],
+      "cepstrum": [
+       32,
+       30
+      ]
+     },
+     "chance_stem_factory_within_10": {
+      "declared": 30.8,
+      "A": 11.3,
+      "C": 12.1,
+      "cepstrum": 12.1
+     }
+    },
+    "audit": {
+     "doc": "delay-twins-audit.md (2026-12-09, independent, adversarial; CPU only)",
+     "sha256": "0556429639d553579be5d733013a9b866adeaaa4df795e9db7ebbc9271f85e46",
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "corrections": [
+      "1. The freeze would not be 'never': the hand-backs quote screen-a's and the transfer row's +inf, but fit_all on the full training rows (what FREEZE_RULE fits) gives a finite threshold, 0.924; under the session cross-validation it fires on 5 of 400 twin wet forms (all 5 at the right time), 1 of 400 twin dry forms, 0 of 125 E1e and 2 of 2,941 bank stems; projected on the 28 held-out songs (16 wet, 12 dry), about 0.2 on-calls",
+      "2. At the freeze the mix level would come from its regressor, not the prior: its cross-validated mean error 0.095 against the prior's 0.156, the difference [-0.082, -0.039] over 9 groups, on right-time rows; feedback stays the prior (0.30). 'Both levels take the prior' was true at screen-a only",
+      "3. DLT's check is mostly confounded pairs: of its (wet, dry) pairs 35% are wet E1e against the bank and 56% wet twins against the bank; matched twin pairs are 4%; dry twins against the bank read 0.54 (a small X-against-the-original effect). Within the twins batch 1 gains +0.011 (0.657 to 0.668): still no improvement, so DLT-freeze stands on substance too. A later DLT-style check should be scored within the twins",
+      "4. 'About 0.67 on matched twins' is an unpaired AUC across twins, not an on/off rate. Within a pair the wet form scores above its own dry form on 303 of 400 (76%), a pair the product never has. A fit to the twins alone reads 0.660 [0.638, 0.682] by session; by mix 0.49 under 0.15, 0.69 at 0.15 to 0.3, 0.77 at 0.3 to 0.6; by factory level 0.67 as shipped and 0.56 reduced: the on/off read is at chance where the factory delays sit",
+      "5. On the stem the cepstrum is the more informative time reader, not tied with the declared measure: both 125 of 400, but above the shuffle the cepstrum is +29 on factory and +70 on uniform (the declared measure +31 and +48), and within 5% 119 against 105; the declared measure's long-lag bias inflates its factory row. Minor; no conclusion changes",
+      "6. The twins' factory levels (mix q10/50/90 0.07/0.17/0.35; shipped median 0.17, reduced 0.09) are built as the held-out set (9 shipped, 7 reduced) and the fresh page (the user's half factory, half subtler, 2026-12-08), so they stand for the board's built songs; their exposure -3.3 dB at the median (brd-fx dev -3.6 dB, a more buried tail: q10 -6.0 against -4.4). Released records have no measure of their delay level in Morgan units; the uniform half (median 0.35) covers louder delays, which read better but still fail"
+     ]
+    },
+    "renders": 0,
+    "then": "DLT-freeze; the user parked brd-delay before the freeze (phase_board_delay_stopped)"
+   },
+   "phase_board_delay_stopped": {
+    "code": "BRDL-stopped",
+    "kind": "a stop before the held-out read: no freeze, no held-out read, no page",
+    "decided": {
+     "by": "the user",
+     "date": "2026-12-09",
+     "choice": "park brd-delay and keep the 28 held-out songs unread (parked, not dropped: every control is still to be learned, 2026-11-09 and 2026-11-12)"
+    },
+    "why_this_code": "BRDL_TABLE's BRDL-stopped (match: stopped) is the cell for no page, and its 'then' is this park's: no board read, the part that fell short goes to the user, delay stays as research sets it, the built slots keep their best (brd-prod). DLS-stop is not used: its match is an outcome of the held-out read (fires, merit), and that read never runs, so every DLS cell stays unreached",
+    "basis": "the audit's projection (delay-twins-audit.md, CONFIRMED WITH CORRECTIONS): under the declared rule the frozen detector would make about 0.2 on-calls on the 28 held-out songs (its threshold on the full training rows fires under the session cross-validation on 5 of 400 twin wet forms, all at the right time, 1 of 400 twin dry forms, 0 of 125 E1e forms and 2 of 2,941 bank stems), so DLS-stop above 99%, and DLS-fresh would need about 1,000 songs against a supply of 57 to 88; the read would spend the held-out set and B5's cheap page for no information",
+    "fell_short": "time: on the twins' separated stems the best reader is within 10% on 125 of 400 (the declared measure and D1's cepstrum; the cepstrum the more informative above chance), on the guitar-alone renders 186 of 400 at best, and near chance under mix 0.15 where the factory delays sit; on/off: AUC 0.660 [0.638, 0.682] by session on a fit to the twins alone, 0.49 under mix 0.15 and 0.56 at the reduced factory level",
+    "held_out": "unread: board_delay_screen.held_out refuses while this key is in the ledger, before the freeze or any file is opened",
+    "twins": "the 400 twins stay on disk as reusable data; nothing deleted",
+    "reopen": {
+     "any_of": [
+      "a stem time reader within 10% of the true time on at least 60% of the factory-kind twins' wet stems, scored with the twins' backing sessions held out (no session of its training in its test)",
+      "an ear check showing that factory-level delays (as shipped and reduced) are heard in the band mix"
+     ],
+     "how": "a sealed amendment names the condition met and its evidence, and lifts this stop in code; until then the held-out read refuses and the 28 songs stay unread"
+    },
+    "then": "delay stays as research sets it; the user picks the next route; brd-delay's entry, page and read keys stay unsealed",
+    "cell": {
+     "code": "BRDL-stopped",
+     "then": "no board read; the part that fell short (time, on/off or level) with its numbers goes to the user; delay stays as research sets it; the user picks the next effects route. The built slots keep their best",
+     "best": "the row's second entry"
+    },
+    "audit_sha256": "0556429639d553579be5d733013a9b866adeaaa4df795e9db7ebbc9271f85e46",
+    "renders": 0,
+    "separations": 0
    }
   }
  ],

@@ -210,6 +210,33 @@ def test_the_held_out_read_refuses_a_second_read(tmp_path):
     assert "read once" in SC.held_out_refusal({}, p, "f" * 64)
 
 
+def test_the_held_out_read_refuses_while_stopped(tmp_path):
+    stop = {D.KEY_STOPPED: D.stop_row()}
+    for broken in ((), [tmp_path / "held-out-broken-0.json"]):
+        assert "stays unread" in SC.held_out_refusal(stop, tmp_path / "held-out-read.json", "f" * 64, broken)
+    with pytest.raises(SystemExit, match="stays unread"):                    # before the freeze or any file
+        SC.held_out(tmp_path, entry=stop)
+    assert SC.stop_refusal({}) is None and "BRDL-stopped" in SC.stop_refusal(stop)
+
+
+def test_the_held_out_command_refuses_while_stopped(tmp_path, np):
+    with pytest.raises(SystemExit, match="stays unread"):
+        SC.do_held_out(tmp_path, entry={D.KEY_STOPPED: D.stop_row()})
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_ledger_stops_the_held_out_read(tmp_path):
+    import pathlib
+
+    from learn import board as B
+
+    doc = json.loads((pathlib.Path(__file__).resolve().parents[1] / B.LEDGER_PATH).read_text())
+    entry = next(t for t in doc["tests"] if t["test_id"] == B.LEDGER_ID)
+    with pytest.raises(SystemExit, match="stays unread"):
+        SC.held_out(tmp_path, entry=entry)
+    assert not list(tmp_path.iterdir())                                       # nothing written
+
+
 def test_broken_paths_in_order(tmp_path):
     d = tmp_path / D.DATA_DIR / "screen"
     d.mkdir(parents=True)

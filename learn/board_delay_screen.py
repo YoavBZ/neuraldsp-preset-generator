@@ -6,7 +6,7 @@ feature table, Phase 1's report (screen part A, zero renders and zero separation
     $MAIN -m learn.board_delay_screen features --source bank [--shard k/n] --data-dir ~/ndsp-presets   # the bank's dry stems
     $MAIN -m learn.board_delay_screen features --source twins --data-dir ~/ndsp-presets  # Phase 2's twins (after `separate`)
     $MAIN -m learn.board_delay_screen screen-a --data-dir ~/ndsp-presets                 # screen-a.json, once (B3: a report)
-    $MAIN -m learn.board_delay_screen held-out --data-dir ~/ndsp-presets                 # after the freeze: once (B1, B5)
+    $MAIN -m learn.board_delay_screen held-out --data-dir ~/ndsp-presets                 # refused: stopped (amendment 1)
 
 Sources (SOURCES): `dev` (brd-fx dev's 36 forms: in-sample for the measure's constants, beside only), `e1e` (B2's filter
 applied: the clips outside every pool DI file and session; the rest are counted, never read), `bank` (the stem-pairs
@@ -15,8 +15,10 @@ page forms; only after the freeze, once). A row's features are `echo_asym.measur
 rebuilt guitar where the product made one, beside), with the window's exposure (lufs stem - lufs mix). D1 (the
 product's `--delay-reader`) is beside on the same forms where its library allows.
 
-The held-out loader (B1) refuses unless the freeze is sealed and unchanged, and refuses a second read. It reads the
-page draw's truth and the work folders' audio; it never opens brd-fx's set/*.json. No numpy at import.
+The held-out loader refuses while `phase_board_delay_stopped` is sealed (amendment 1, 2026-12-09: the user's park;
+the 28 songs stay unread). Otherwise (B1) it refuses unless the freeze is sealed and unchanged, and refuses a second
+read. It reads the page draw's truth and the work folders' audio; it never opens brd-fx's set/*.json. No numpy at
+import.
 """
 
 from __future__ import annotations
@@ -442,9 +444,23 @@ def broken_paths(data=None):
     return sorted(d.glob("held-out-broken-*.json"), key=lambda x: int(x.stem.rsplit("-", 1)[1])) if d.exists() else []
 
 
+def stop_refusal(entry):
+    """(Pure.) Amendment 1: while phase_board_delay_stopped is sealed, the held-out set stays unread. -> why, or None."""
+    s = D.stopped(entry)
+    if s:
+        return (f"{D.KEY_STOPPED} is in the ledger ({s.get('code')}, decided by the user on "
+                f"{(s.get('decided') or {}).get('date')}): the held-out set stays unread; it reopens only by a sealed "
+                "amendment naming the reopen condition met (board_delay.REOPEN)")
+    return None
+
+
 def held_out_refusal(entry, path, freeze_sha=None, broken=()):
-    """(Pure apart from the paths.) Why the held-out set may not be read now, or None. Read once (B1): refused when the
-    read exists or is sealed; a rerun follows only DLS-broken records, each under this same freeze (review fix 3)."""
+    """(Pure apart from the paths.) Why the held-out set may not be read now, or None. Refused while the stop is sealed
+    (amendment 1). Read once (B1): refused when the read exists or is sealed; a rerun follows only DLS-broken records,
+    each under this same freeze (review fix 3)."""
+    why = stop_refusal(entry)
+    if why:
+        return why
     if pathlib.Path(path).exists():
         return f"{path} exists: the held-out set is read once (B1)"
     if (entry or {}).get(D.KEY_SCREEN_OUT):
@@ -471,6 +487,9 @@ def held_out(data=None, entry=None):
     from learn import product_parity as PP
 
     entry = PP.main_entry() if entry is None else entry
+    why = stop_refusal(entry)                       # amendment 1: before the freeze or any file
+    if why:
+        raise SystemExit(why)
     fz, weights, fz_sha = FIT.sealed_freeze(data, entry)
     why = held_out_refusal(entry, held_out_path(data), fz_sha, broken_paths(data))
     if why:

@@ -170,7 +170,8 @@ was declared, what was measured, and the research behind it.
   `learn/board_delay_twins.py` (Phase 2's wet and dry twins, their leak test and report),
   `learn/board_delay_fit.py` (the classifier, the levels, the operating point and the freeze),
   `learn/board_delay_page.py` (the census and the page draw); `BRDL_TABLE` in `learn/board.py`; ledger
-  `phase_board_delay` and its later keys). Zero renders at declaration.
+  `phase_board_delay` and its later keys). Zero renders at declaration. Parked before the held-out read on
+  2026-12-09 (the user's call; `phase_board_delay_stopped`, BRDL-stopped; the 28 held-out songs unread).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
