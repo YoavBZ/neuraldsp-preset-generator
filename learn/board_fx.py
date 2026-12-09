@@ -406,6 +406,23 @@ def page_size(catch, false_on, cap, base=PAGE_BASE, target=BRDD1_TWO_LETTER):
     return min(n, cap), r
 
 
+CATCH_RULE = ("pinned 2026-12-09 (the dev audit's correction 6; phase_board_fx_dev_outcome): SIZE_RULE's catch rate is "
+              "per wet form, the share of dev's wet forms on which the frozen setter set any effect (page_size: 'any "
+              "effect on where the truth has one'; r is the expected two-letter share, and a card is two-letter when "
+              "the setter changes anything on its song), not per effect instance; the false-on rate is per dry form, "
+              "the share of dev's dry forms given any effect. Both from set-dev.json's rows (dev_page_rates)")
+
+
+def dev_page_rates(plan, rows):
+    """(Pure.) CATCH_RULE: (catch, false_on) per form from set-dev.json's rows ({form, set}) and the plan's forms."""
+    of = {f["form"]: f["of"] for f in plan["forms"]}
+    wet = [r for r in rows if of.get(r["form"]) == "wet"]
+    dry = [r for r in rows if of.get(r["form"]) == "dry"]
+    if not wet or not dry:
+        raise SystemExit("the page size needs dev's wet and dry forms")
+    return (sum(1 for r in wet if r["set"]) / len(wet), sum(1 for r in dry if r["set"]) / len(dry))
+
+
 def page_draw(pool, dev, factory, n, false_on=None, seed=SEED_PAGE):
     """(Pure apart from `random`.) The page's songs (PAGE_RULE). -> {"songs": [...], "short": why or None}."""
     rng = random.Random(seed)

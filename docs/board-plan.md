@@ -2501,3 +2501,22 @@ The audit made 7 wording corrections and changed no values:
 5. Every row again without f8de47665a08.
 
 **Next.** The dev stage goes ahead as declared: `phase_board_fx_dev`, then the searches. It waits on disk space.
+
+### The dev outcome and the freeze (2026-12-09, `phase_board_fx_dev_outcome`, `phase_board_fx_freeze`; audited: CONFIRMED WITH CORRECTIONS)
+
+The dev stage ran at 42303c3a in 53 min and used 6,787 renders. All 20 searches took the rebuild route. Every number here is by the score (J0) and in-sample on dev.
+
+**The cells.** FXW-none: d = +0.068 [−0.040, +0.176] on 14 songs. SET-lean: reverb −0.173 on 2 forms, tremolo −0.022 on 2 forms, delay never set.
+
+**The freeze, as declared:**
+- **reverb:** on when −gain ≥ +0.0031 ln J0. This threshold is a tie broken by the declared rule, inside the band where the score cannot be read.
+- **tremolo:** on when the stem's mod_p ≥ 22.12. It is kept on a J0 row that cannot be read; its own evidence is the feature.
+- **delay:** never.
+
+The setter made 4 calls, all true and all on shipped blocks. Three of the four set the amount below the truth's.
+
+**The page-size catch rate is pinned per wet form** (`CATCH_RULE`): 4/14, against a false-on rate of 0/14.
+
+**The pool caps the page at 28 songs** (22 wet, 6 dry). About 6 two-letter cards are expected, so BRDE-thin is the likely outcome, and the pool cannot supply a second page.
+
+**The page's form is the user's call before any draw.** The options are to sit the page as declared, to amend it to whole blocks as shipped, or to park brd-fx.

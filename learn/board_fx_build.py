@@ -18,10 +18,10 @@ backing.npy, place.json; truth/<tag>/preset.json, di.npy, guitar.npy), so `board
 is `silent_render`: a fresh process, ONE silent prime of the DI's length with the same settings (it turns X's host run
 loop for its first-render bug, and leaves no tail by construction), then the kept render at 0 s of preroll. X's output
 depends on the process's history (how much audio ran before, and in how many calls), not on what that audio held, so
-the structure is asserted: exactly one prime, of the DI's length. On X it is bit-exact to `board.render_preset`'s
+the structure is fixed: exactly one prime, of the DI's length. On X it is bit-exact to `board.render_preset`'s
 DI-primed 0-s render, the sealed reads' convention.
 
-**The tail check on X** (as amended, 8 renders): r1_ear's long-tailed probe (its preset and PROBE_FX: a strong delay and
+**The tail check on X** (as amended, 10 renders): r1_ear's long-tailed probe (its preset and PROBE_FX: a strong delay and
 reverb) through r1_ear's clean stock DI, with the effects on and off: the silent-primed kept render, its repeat, and the
 DI-primed kept render (`audibility_measure.fresh_render`, 0 s). It passes when the repeat is bit-exact and the silent
 and DI primes give the bit-exact same kept render (the prime's content leaves nothing: no tail). A miss is a technical
@@ -64,13 +64,12 @@ TAIL_RENDERS = 10                        # as amended: effects on (silent, its r
 def silent_render(make, x, sel, ed):
     """(phase_board_fx_tail_amend.) One compared render: a fresh process (`make()`), exactly one silent prime of x's
     length with the same settings (discarded), then x kept at 0 s of preroll; the process is closed whatever happens.
-    The structure is asserted (X's output depends on the process's history). -> the kept render (float64)."""
+    The structure is fixed by construction: the prime is zeros_like(x), one call, then x (X's output depends on the
+    process's history). -> the kept render (float64)."""
     import numpy as np
 
     x = np.asarray(x, np.float32)
-    prime = np.zeros_like(x)
-    if prime.shape != x.shape or np.any(prime):
-        raise AssertionError("one silent prime of the DI's length")
+    prime = np.zeros_like(x)                               # silent and of the DI's length by construction
     rr = make()
     try:
         rr.render(prime, sel, ed)

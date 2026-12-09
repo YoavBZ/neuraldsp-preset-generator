@@ -27937,6 +27937,185 @@
      "reused": 8
     },
     "next": "the product searches on the search list (product_rebuild.do_search, --route auto as shipped, under the render-path gate), FXW, the setter's measure, thresholds and the dev score (set-dev.json with the beside rows, phase_board_fx_fxk_audit_amend); set-dev.json is sealed later as phase_board_fx_dev_outcome after its audit; no freeze before that"
+   },
+   "phase_board_fx_dev_outcome": {
+    "sealed": "2026-12-09, after the independent audit (CONFIRMED WITH CORRECTIONS, wording and interpretation only); set-dev.json as written at main 42303c3a, no value changes",
+    "code": "SET-lean",
+    "sha256": "d9c2c3108e0948f5bd70ff6176a659be2d3f9f787ab92c0249d678960d55ae13",
+    "audit_sha256": "4a4dbecfe0c81fcedb62aa942c51a18b4ba22a88ac808cd740090510d820c885",
+    "audit_doc": "brd-fx-dev-audit.md (CONFIRMED WITH CORRECTIONS)",
+    "thresholds_sha256": "3c0c0174c112e2aaec73957666b81b4c7b15297755ca3740d3024b6b289978d5",
+    "dev_sha256": "ff18ae7e48857a2415f1b12ff927fca8793edd4fef2f4039e786967fa6716553",
+    "in_sample": "every row is in-sample on dev, by the score (J0); nothing heard",
+    "effect_rows": {
+     "reverb": {
+      "mean": -0.173,
+      "lo90": null,
+      "hi90": null,
+      "songs": 2.0,
+      "p_above": 0.894
+     },
+     "delay": null,
+     "tremolo": {
+      "mean": -0.022,
+      "lo90": null,
+      "hi90": null,
+      "songs": 2.0,
+      "p_above": 0.5563
+     }
+    },
+    "per_form": {
+     "265e83537669": -0.1448,
+     "60563aff4e18": 0.1009,
+     "d627313ce2cd": -0.2329,
+     "dcbd4956d412": -0.1132
+    },
+    "thresholds": {
+     "delay": "never",
+     "reverb": 0.0031,
+     "tremolo": 22.1235
+    },
+    "on_calls": [
+     {
+      "form": "265e83537669",
+      "tag": "cfab7fed5df1",
+      "effect": "tremolo",
+      "truth_on": true,
+      "gain": -0.0128,
+      "j0": "rewards",
+      "at_lowest_amount": true
+     },
+     {
+      "form": "60563aff4e18",
+      "tag": "32b99a60685e",
+      "effect": "tremolo",
+      "truth_on": true,
+      "gain": 0.2882,
+      "j0": "smaller penalty",
+      "at_lowest_amount": false
+     },
+     {
+      "form": "d627313ce2cd",
+      "tag": "eeade83fcc02",
+      "effect": "reverb",
+      "truth_on": true,
+      "gain": -0.0031,
+      "j0": "rewards",
+      "at_lowest_amount": true
+     },
+     {
+      "form": "dcbd4956d412",
+      "tag": "7314921d68f2",
+      "effect": "reverb",
+      "truth_on": true,
+      "gain": -0.0038,
+      "j0": "rewards",
+      "at_lowest_amount": false
+     }
+    ],
+    "fxw": {
+     "code": "FXW-none",
+     "sha256": "cb758b76e04f69e86ec6916c7ee8165954d654ce54d617874bda4f88c9efa6c4",
+     "row": {
+      "mean": 0.0682,
+      "lo90": -0.0396,
+      "hi90": 0.176,
+      "songs": 14.0,
+      "p_above": 0.1415
+     },
+     "d_by_song": {
+      "0640d7622402": -0.0577,
+      "32b99a60685e": 0.387,
+      "484bd24d385b": -0.0534,
+      "5979ba307dfb": -0.0801,
+      "63058735d1d4": -0.0594,
+      "7314921d68f2": 0.0297,
+      "77cdebba6b5d": -0.0262,
+      "9130ea6ba4ca": -0.0747,
+      "9d7395b47233": 0.0664,
+      "af8ab2ead5eb": -0.2076,
+      "cfab7fed5df1": 0.2795,
+      "d505ff40a9f3": -0.0665,
+      "eeade83fcc02": 0.1823,
+      "f8de47665a08": 0.6349
+     },
+     "renders": 56
+    },
+    "d1_beside": {
+     "setter": {
+      "catch": 0.0,
+      "false_on": 0.0,
+      "true": 7,
+      "false": 21,
+      "read": 28
+     },
+     "d1": {
+      "catch": 0.14285714285714285,
+      "false_on": 0.047619047619047616,
+      "true": 7,
+      "false": 21,
+      "read": 28
+     },
+     "note": "in-sample on dev; D1's reader is unchanged"
+    },
+    "renders": {
+     "searches": 5259,
+     "fxw": 56,
+     "setter measure": 1456,
+     "dev score": 16,
+     "stage": 6787,
+     "brd_fx_so_far": 7398
+    },
+    "runtime": "53 min 19 s (2026-12-09 00:47:44 to 01:41:03), every stage exit 0; all 20 searches on the rebuild route",
+    "corrections": {
+     "1": "FXW: not two songs: f8de47665a08 +0.64, 32b99a60685e +0.39, cfab7fed5df1 +0.28 and eeade83fcc02 +0.18 lean the same way, then 10 songs from +0.07 to -0.21 (d_by_song); without f8de47665a08 +0.025 [-0.057, +0.106], without 32b99a60685e +0.044 [-0.064, +0.151]; p_above 0.14 is a one-sided jackknife-t p-value, not a probability; the cell is unchanged (FXW-none)",
+     "2": "reverb's threshold is a tie broken by the declared rule, not a better net: t = +0.00002 also nets 2 (3 true-ons, 1 false-on: 37f68002cc4f, a crunch delay wet form) and the tie goes to the higher threshold; the margin is 0.0028; 27 of 28 scores lie within +-0.005 ln J0, about 100 times inside the +-0.05 band J0 can read; the ranking signal is weak (AUC 0.71; p about 0.06 that the top two are both true by chance): the decision rests on differences of 0.001 to 0.004 ln J0",
+     "3": "tremolo is kept at the freeze on an unreadable row: its dev mean -0.022 is two forms of opposite sign inside +-0.05, on an effect J0 is declared unable to read (B5, J0_EFFECTS); at +0.02 the same rule would have frozen it off. Its own evidence is its feature (mod_p ranks both shipped true forms at the top, p about 0.008 by chance, AUC 0.88, matching FXK; rates within 3% of the truth). A tension between declared rules, reported, not amended (amending now would be post hoc)",
+     "4": "SET-lean is weak evidence: against a wet truth, adding the truth's effect at any grid amount almost always beats off by J0, so the dev score on true forms nearly always leans; what the cell shows is in-sample precision (4 of 4 calls true), partly built in by the tie rule (the zero-false-on threshold wins whenever the top scores are true forms); it is what the declared lenient gate asks, no more",
+     "5": "the page size: 'n about 57, capped by the pool' hides that the cap binds hard: the pool less dev's 16 DI files leaves 28 DI files (one form a DI file, N5), so n = 28 (22 wet, 6 dry at the 1/5 dry share); expected two-letter cards 6.4 per form (P(at least 8) 0.30), so BRDE-thin is the likely outcome (about 70 to 85%), and the pool leaves no second page (it would need new built songs or a change to B7 or N5)",
+     "6": "SIZE_RULE's catch rate was ambiguous (per wet form 4/14 or per effect instance 4/17; both give n = 28 after the cap): pinned per wet form (board_fx.CATCH_RULE, dev_page_rates), as page_size's 'any effect on where the truth has one' and 'the expected two-letter share' imply"
+    },
+    "notes": {
+     "least_harm": "3 of 4 calls set the amount below the truth's (reverb mix 0.12 vs 0.21 and 0.17 vs 0.42, tremolo depth 0.23 vs 0.51): the least-harm pattern the FXK audit predicted; on 265e83537669 the carrier already carries the tremolo (render mod_p 22.8 at depth 0.23 vs the stem's 22.1), so the direct read under-sets the depth",
+     "shipped_only": "all 4 on-calls are on shipped blocks (reduced 0/3 reverb, 0/1 tremolo); reverb fires on crunch only (2/4; clean 0/3); f8de47665a08 is never on, so every row without it is unchanged",
+     "fxw_rule_text": "FXW_RULE (sealed in phase_board_fx_amend) still names board.render_preset; FXW renders through board_fx_build.render_doc at 0 s after one silent prime (phase_board_fx_tail_amend), bit-exact to it on X: the sealed text stands, this note corrects it",
+     "page_call": "before the page draw, the page's form is the user's call (the audit's options: sit as declared, likely thin; whole blocks as shipped by a declared amendment; or park); not drawn here"
+    },
+    "catch_rate": "pinned 2026-12-09 (the dev audit's correction 6; phase_board_fx_dev_outcome): SIZE_RULE's catch rate is per wet form, the share of dev's wet forms on which the frozen setter set any effect (page_size: 'any effect on where the truth has one'; r is the expected two-letter share, and a card is two-letter when the setter changes anything on its song), not per effect instance; the false-on rate is per dry form, the share of dev's dry forms given any effect. Both from set-dev.json's rows (dev_page_rates)",
+    "next": "freeze as declared (phase_board_fx_freeze: reverb +0.0031, tremolo mod_p 22.12, delay never); the page draw waits on the user's call on the page's form"
+   },
+   "phase_board_fx_freeze": {
+    "sealed": "2026-12-09, board_fx_set's freeze (freeze_doc) as declared, after phase_board_fx_dev_outcome; with that row's entry from this same PR (sealed together); thresholds unchanged",
+    "sha256": "57700a2f303f9d1deff7cde7dc7e800a78bb8895d00e78203f21252af99fbbc8",
+    "set_dev_sha256": "d9c2c3108e0948f5bd70ff6176a659be2d3f9f787ab92c0249d678960d55ae13",
+    "thresholds_sha256": "3c0c0174c112e2aaec73957666b81b4c7b15297755ca3740d3024b6b289978d5",
+    "thresholds": {
+     "delay": "never",
+     "reverb": 0.0031025718801628186,
+     "tremolo": 22.123517634232293
+    },
+    "frozen_off": {
+     "delay": "no dev row: never set on dev"
+    },
+    "files": {
+     "learn/board_fx_set.py": "7093fd74f5bbc0aa399938cf94c7d8fe4de4b6440ea6ae9001c30a8b5f6eed2b",
+     "learn/board_fx.py": "2cfda7bb07486c3e5b342d60eb419db3a189b12e9ac4fd1aeccc8409a7a1c277",
+     "learn/board_fx_run.py": "76683458cb33604c20498d80f3e89cbccf0a2b7aea0a5d6266babcb84578a7d4",
+     "learn/board_fx_build.py": "36ceddc9a0e930e943a9b07236360db473fab2c3ee9cd1f943d95130fde35dcb",
+     "learn/fx_t0.py": "ef171f996cfd50ab903699370918c0c548477ef0207bec65bbcba7f933519aa4",
+     "learn/fx_reader.py": "662e4c84cede7aef6f7e7bbe26e59eae706ffdc70c96130799749da1fdca36b4",
+     "learn/r1_ear.py": "dc57ea8a7a204547b3d3c6fd933889d0168fd5aae06a2bf4bf54c66f5fa01c8d",
+     "learn/audibility_measure.py": "5eff9fd5189461102992065a9ba86740997afe533f31ca12dd16cac4e3495107",
+     "learn/board_search_run.py": "083cda9aba0d9de558c05e3b440ccb353ee1cdc05d17fe2e0a1dfd333a61d388",
+     "learn/board_ceil.py": "ae25e84a0e594a155e4b48382efef63c3f319121760315740b11dc18ad10a81a",
+     "learn/board_rebuild.py": "0a51070feb6dcc6a1b847d93beeadd70bfd8f4e0ef2ca0f07b1e4e6ea7eedead",
+     "learn/pretrain_set.py": "9268e681b0ba9c16c647061aee95cb96ed70560ce2d06a355070506cd0f7039c",
+     "learn/note_replay.py": "bd490d2f3b71f188581a1c6e8d4fce9439563dd1ccb981b5f8d2f3196ab98870",
+     "learn/local_objective.py": "33d8b50a7cf7d5c0e3b97c1b591680fe9bf05ab879e3da6ff26fa6def9b7abf8",
+     "analysis/aligned.py": "2c452eadb720dc46cc4bb7563539e4bd5db4d9af3100deb5ac86322745b56e5c",
+     "learn/knob_ceiling.py": "c0c9034a515ce35be826f3e35c3fffe3baaa8ae27bb6af987a9e34d57cea18d9"
+    },
+    "renders": 0
    }
   }
  ],
