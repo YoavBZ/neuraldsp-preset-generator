@@ -17,6 +17,10 @@ Phase 3, the one held-out read of the 28 brd-fx page songs (DLS_TABLE) -> DLS-pa
 brd-prod presets and true DIs; about 4 renders a card); DLS-fresh: a fresh-song page (`learn/board_delay_page.py`'s
 census and draw; U6 codes its run, only then); DLS-stop: no board read.
 
+Amendment 1 (2026-12-09, `phase_board_delay_stopped`): after Phase 2's first round read DLT-freeze and its audit, the
+user parked brd-delay before the held-out read (BRDL-stopped, STOP): the 28 held-out songs stay unread, the held-out
+read refuses, and REOPEN names what reopens it.
+
     $MAIN -m learn.board_delay table                    # the tables and their guards (zero renders)
     $MAIN -m learn.board_delay declare                  # phase_board_delay's code-built part, as JSON
 
@@ -725,6 +729,75 @@ def ledger_row():
             "code_review_sha256": CODE_REVIEW_SHA256,
             "plan_doc": "delay-detector-plan.md (2026-12-09, with its appended review decisions)",
             "review_doc": "delay-detector-plan-review.md (PASS WITH AMENDMENTS: B1 to B7 binding, all accepted)"}
+
+
+# --- amendment 1 (2026-12-09): the stop before the held-out read ------------------------------------------------------------
+# After Phase 2's first round (DLT-freeze) and its audit, the user parked brd-delay and kept the 28 held-out songs unread.
+# phase_board_delay above stays as sealed; these keys come after it.
+
+KEY_TWIN_REPORT = KEY + "_twin_report"   # Phase 2's first-round report (report-round1.json) and the time diagnostic beside
+KEY_STOPPED = KEY + "_stopped"           # the pre-read stop (BRDL-stopped): the held-out read refuses while it is sealed
+AMENDMENT_KEYS = (KEY_SCREEN_A, KEY_TWIN_REPORT, KEY_STOPPED)
+AUDIT_SHA256 = "0556429639d553579be5d733013a9b866adeaaa4df795e9db7ebbc9271f85e46"   # delay-twins-audit.md
+STOP_CODE = "BRDL-stopped"
+REOPEN_TIME_SHARE = 0.60                 # a stem time reader's share within TIME_TOL on factory-kind twins
+REOPEN = {
+    "any_of": [
+        (f"a stem time reader within {TIME_TOL:.0%} of the true time on at least {REOPEN_TIME_SHARE:.0%} of the "
+         "factory-kind twins' wet stems, scored with the twins' backing sessions held out (no session of its training "
+         "in its test)"),
+        "an ear check showing that factory-level delays (as shipped and reduced) are heard in the band mix",
+    ],
+    "how": ("a sealed amendment names the condition met and its evidence, and lifts this stop in code; until then the "
+            "held-out read refuses and the 28 songs stay unread"),
+}
+STOP = {
+    "code": STOP_CODE,
+    "kind": "a stop before the held-out read: no freeze, no held-out read, no page",
+    "decided": {"by": "the user", "date": "2026-12-09",
+                "choice": ("park brd-delay and keep the 28 held-out songs unread (parked, not dropped: every control "
+                           "is still to be learned, 2026-11-09 and 2026-11-12)")},
+    "why_this_code": ("BRDL_TABLE's BRDL-stopped (match: stopped) is the cell for no page, and its 'then' is this "
+                      "park's: no board read, the part that fell short goes to the user, delay stays as research sets "
+                      "it, the built slots keep their best (brd-prod). DLS-stop is not used: its match is an outcome of "
+                      "the held-out read (fires, merit), and that read never runs, so every DLS cell stays unreached"),
+    "basis": ("the audit's projection (delay-twins-audit.md, CONFIRMED WITH CORRECTIONS): under the declared rule the "
+              "frozen detector would make about 0.2 on-calls on the 28 held-out songs (its threshold on the full "
+              "training rows fires under the session cross-validation on 5 of 400 twin wet forms, all at the right "
+              "time, 1 of 400 twin dry forms, 0 of 125 E1e forms and 2 of 2,941 bank stems), so DLS-stop above 99%, "
+              "and DLS-fresh would need about 1,000 songs against a supply of 57 to 88; the read would spend the "
+              "held-out set and B5's cheap page for no information"),
+    "fell_short": ("time: on the twins' separated stems the best reader is within 10% on 125 of 400 (the declared "
+                   "measure and D1's cepstrum; the cepstrum the more informative above chance), on the guitar-alone "
+                   "renders 186 of 400 at best, and near chance under mix 0.15 where the factory delays sit; "
+                   "on/off: AUC 0.660 [0.638, 0.682] by session on a fit to the twins alone, 0.49 under mix 0.15 and "
+                   "0.56 at the reduced factory level"),
+    "held_out": ("unread: board_delay_screen.held_out refuses while this key is in the ledger, before the freeze or "
+                 "any file is opened"),
+    "twins": "the 400 twins stay on disk as reusable data; nothing deleted",
+    "reopen": REOPEN,
+    "then": ("delay stays as research sets it; the user picks the next route; brd-delay's entry, page and read keys "
+             "stay unsealed"),
+}
+
+
+def stop_cell():
+    """(Pure.) BRDL_TABLE's cell for the stop: (code, then, best)."""
+    code = B.table_code({"stopped": True}, BRDL_TABLE)
+    cell = next(c for c in BRDL_TABLE if c["code"] == code)
+    return code, cell["then"], cell["best"]
+
+
+def stop_row():
+    """phase_board_delay_stopped as the ledger holds it (a test holds them equal)."""
+    code, then, best = stop_cell()
+    return json.loads(json.dumps({**STOP, "cell": {"code": code, "then": then, "best": best},
+                                  "audit_sha256": AUDIT_SHA256, "renders": 0, "separations": 0}))
+
+
+def stopped(entry):
+    """(Pure.) The stop as sealed in the ledger's entry, or None."""
+    return (entry or {}).get(KEY_STOPPED) or None
 
 
 # --- the command line (zero renders) ----------------------------------------------------------------------------------------

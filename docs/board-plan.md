@@ -2726,6 +2726,29 @@ The plan is `delay-detector-plan.md` (2026-12-09, with its appended review decis
 
 **The code review (2026-12-09, PR #695: PASS WITH FIXES).** The five binding fixes are in: the freeze covers the read's files, `report.json` is checked, DLS-broken keeps the fault only, B2's E1e-to-twins transfer row is in the twin report, and the stock base is declared (`STOCK_RULE`). The held-out page's base is the 0.7.133 stock under brd-prod's sealed presets for all 28 songs, and its draw records the sealed brd-prod entry. A fresh page records `board_model.model_data_now()` at plan time and for each song, and refuses on a change. On BRDL-above, Phase 5's parity runs on the stock in force then. Also taken: E1e keeps 199 clips; a twin's factory time under 60 ms is redrawn; 3/4 of a beat joins the beat split; band levels in float64; each held-out window's sha256 is recorded.
 
+**Phases 1 and 2 ran; brd-delay is parked before the held-out read (2026-12-09, amendment 1).**
+- **Phase 1, screen-a** (`phase_board_delay_screen_a`, zero renders):
+  - The on/off AUC was 0.909 by session (0.946 by DI file). Time was within 10% on 4 of E1e's 125 delay stems. The operating point fired on nothing.
+  - The audit found that the 0.909 measured the source, not the delay: within E1e the AUC is 0.504, and dry E1e against the dry bank already gives 0.916.
+- **Phase 2, the first round** (`phase_board_delay_twin_report`): 400 twins, 1,604 renders, 800 separations. The repeat check was bit-exact.
+  - `DLT-freeze`: with batch 1 in training the AUC is 0.762 [0.689, 0.835], against 0.759 without it.
+  - The E1e-to-twins transfer AUC is 0.563.
+  - Beside, in no cell: on the twins' 400 wet stems the best time reader is within 10% on 125 (the declared measure and D1's cepstrum alike). On the guitar-alone renders it reaches 186 at most. Under mix 0.15 every reader is near chance, and that is where the factory delays sit.
+- **The audit** (`delay-twins-audit.md`, sha256 05564296…) **is CONFIRMED WITH CORRECTIONS.** Its six corrections are in the twin-report row. The main ones:
+  - The freeze would get a finite threshold: about 0.2 on-calls are projected on the 28 held-out songs, so DLS-stop is above 99%.
+  - The mix level would come from its regressor.
+  - On the twins alone, the on/off read is at chance where the factory delays sit: 0.49 under mix 0.15, and 0.56 at the reduced level.
+- **The user parked brd-delay and kept the 28 held-out songs unread** (`phase_board_delay_stopped`, code `BRDL-stopped`).
+  - It is a stop before the read: no freeze, no held-out read, no page.
+  - `BRDL-stopped` is the cell for "no page", and its "then" is this park's: delay stays as research sets it, and brd-prod keeps the built slots.
+  - DLS-stop is not used, because its match is an outcome of a held-out read that never runs.
+  - The held-out loader refuses while the key is sealed, before the freeze or any file is opened; a test holds this.
+- **Reopen** (`board_delay.REOPEN`), on either condition:
+  - a stem time reader within 10% on at least 60% of factory-kind twins' wet stems, scored with the twins' backing sessions held out;
+  - an ear check showing that factory-level delays are heard in the band mix.
+
+  A sealed amendment must name the condition met and lift the stop. The twins stay on disk as reusable data.
+
 **Fixed rules.** An on-call at the wrong time counts as a false-on (the orchestrator's section 7.2). An unreadable delay level takes the factory population's median: mix 0.17, feedback 0.30 (the user, 2026-12-09; the user's "about 0.32" was the grid's upper feedback point, and the measured median is 0.30). A fresh page keeps half as shipped and half reduced, and its wet blocks hold the delay module only (B7). Route 3's 31 files are not released; the census reports whether they would be needed.
 
 ## brd-open: the stock-DI swap (declared 2026-12-09)

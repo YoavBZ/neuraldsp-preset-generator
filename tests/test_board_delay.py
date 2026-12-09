@@ -205,3 +205,50 @@ def test_the_plan_names_the_codes():
     doc = (REPO / "docs" / "board-plan.md").read_text()
     for code in [c["code"] for c in D.DLS_TABLE + D.DLT_TABLE + B.BRDL_TABLE] + [D.READ, D.KEY]:
         assert code in doc, code
+
+
+# --- amendment 1 (2026-12-09): the stop before the held-out read ---------------------------------------------------------------
+
+def test_the_stop_is_brdl_stopped_and_the_ledger_holds_it():
+    code, then, best = D.stop_cell()
+    assert code == D.STOP_CODE == "BRDL-stopped" and best == B.ROW_SECOND and "no board read" in then
+    assert D.STOP["decided"]["by"] == "the user" and D.STOP["decided"]["date"] == "2026-12-09"
+    assert "DLS-stop is not used" in D.STOP["why_this_code"]
+    assert D.REOPEN_TIME_SHARE == 0.60 and D.TIME_TOL == 0.10 and len(D.REOPEN["any_of"]) == 2
+    first, second = D.REOPEN["any_of"]
+    assert "60%" in first and "factory-kind" in first and "held out" in first and "ear check" in second
+    e = _ledger_entry()
+    assert e[D.KEY_STOPPED] == D.stop_row() and D.stopped(e) == e[D.KEY_STOPPED] and D.stopped({}) is None
+    ks = list(e)
+    assert ks.index(D.KEY) < ks.index(D.KEY_TWINS) < ks.index(D.KEY_SCREEN_A) < ks.index(D.KEY_TWIN_REPORT) \
+        < ks.index(D.KEY_STOPPED)
+    assert not set(D.AMENDMENT_KEYS[1:]) & set(D.KEYS) and D.KEY_SCREEN_A in D.KEYS     # the declaration stays as sealed
+    assert all(k not in e for k in (D.KEY_FREEZE, D.KEY_SCREEN_OUT, D.KEY_PAGE_DRAW, D.KEY_ENTRY, D.KEY_READ))
+
+
+def test_the_sealed_reports_and_the_audit():
+    e = _ledger_entry()
+    sa, tr = e[D.KEY_SCREEN_A], e[D.KEY_TWIN_REPORT]
+    assert sa["sha256"].startswith("2a51276b") and tr["sha256"].startswith("2ca058f9")
+    assert tr["time_beside"]["sha256"].startswith("8a8fa549") and "in no cell" in tr["time_beside"]["note"]
+    for row in (sa, tr):
+        assert row["audit"]["sha256"] == D.AUDIT_SHA256 and row["audit"]["verdict"] == "CONFIRMED WITH CORRECTIONS"
+        assert row["renders"] == 0
+    assert [c.split(".")[0] for c in tr["audit"]["corrections"]] == [str(i) for i in range(1, 7)]
+    chk = tr["dlt"]["check"]
+    assert D.twin_next(D.FIRST_ROUND, chk) == (tr["dlt"]["code"], tr["dlt"]["state"]) == \
+        ("DLT-freeze", {"first_round": False, "improves": False})
+    assert tr["run"]["renders"] == 4 * 400 + 4 and tr["features"]["rows"] == 800
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    shas = {D.AUDIT_SHA256, sa["sha256"], tr["sha256"], tr["time_beside"]["sha256"],
+            tr["time_beside"]["summary_sha256"], *tr["features"]["sha256"].values()}
+    for k in D.AMENDMENT_KEYS:
+        text = json.dumps(e[k])
+        assert B.leaks(text, patterns=hexless) == [], k
+        assert all(h.isdigit() or h in shas for h in B.leaks(text)), k
+
+
+def test_the_plan_and_roadmap_name_the_stop():
+    for doc in ("board-plan.md", "ROADMAP.md"):
+        text = (REPO / "docs" / doc).read_text()
+        assert D.KEY_STOPPED in text and "BRDL-stopped" in text, doc

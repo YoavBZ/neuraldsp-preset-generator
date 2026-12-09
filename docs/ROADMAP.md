@@ -157,9 +157,19 @@ lives in the linked documents. Last updated 2026-12-09.
     brde-1 songs (`DLS_TABLE`).
   - When the frozen detector fires on 8 or more held-out songs, they are brdl-1 (B5). Otherwise a fresh-song page
     follows only with merit and supply (`DLS-fresh`), or no board read (`DLS-stop`).
-  - Zero renders and zero separations so far. The code review passed with fixes (PR #695); the five binding
-    fixes are in: the freeze covers every file the held-out read depends on, a data fault keeps the fault only,
-    the E1e-to-twins transfer row, and one declared stock base per page.
+  - The code review passed with fixes (PR #695); the five binding fixes are in: the freeze covers every file the
+    held-out read depends on, a data fault keeps the fault only, the E1e-to-twins transfer row, and one declared
+    stock base per page.
+  - **Parked before the held-out read (2026-12-09, the user's call; `phase_board_delay_stopped`, BRDL-stopped).**
+    No board change: brd-prod keeps the built slots, and delay stays off as research sets it.
+    - Phase 1's screen-a (`phase_board_delay_screen_a`) measured the source, not the delay.
+    - Phase 2's first round (`phase_board_delay_twin_report`: 400 twins, 1,604 renders, 800 separations) read
+      `DLT-freeze`.
+    - Time was the part that fell short: within 10% on 125 of 400 twin stems at best.
+    - The audit (CONFIRMED WITH CORRECTIONS) projects about 0.2 on-calls on the 28 held-out songs, so the 28 stay
+      unread, and the held-out read refuses while the stop is sealed.
+    - Reopen: a stem time reader at 60% or better within 10% on session-held-out factory-kind twins, or an ear
+      check showing factory-level delays are heard.
 - **brd-open, the stock-DI swap, declared 2026-12-09** ([plan section](board-plan.md#brd-open-the-stock-di-swap-declared-2026-12-09);
   ledger `phase_product_stock`; code `learn/product_stock.py`). The product's model path picks the amp through four
   stock DI sections from Cambridge-MT multitracks, which Any-Mac cannot ship (the user's D2 (c)). brd-open runs the
