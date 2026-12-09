@@ -29104,6 +29104,49 @@
     "code_review_sha256": "42d87244c33aed57c07119bbfe0fb072b21f2752e574b81f1e30a5135376cabf",
     "plan_doc": "delay-detector-plan.md (2026-12-09, with its appended review decisions)",
     "review_doc": "delay-detector-plan-review.md (PASS WITH AMENDMENTS: B1 to B7 binding, all accepted)"
+   },
+   "phase_board_delay_twins": {
+    "sealed": "2026-12-09, `board_delay_twins draw` at main 58a24c2d (the merge of PR #695, after its code review), as declared (phase_board_delay, TWIN_RULE); zero renders; before any twin is rendered (B3)",
+    "sha256": "e2cdeeeed2ffdb0180911a7f6caf3bc75f9e59e1f9b74d53aecdd9fd0ca99fc3",
+    "seed": 20262115,
+    "batches": [
+     0,
+     1
+    ],
+    "counts": {
+     "twins": 400,
+     "by_kind": {
+      "factory": 200,
+      "uniform": 200
+     },
+     "by_level": {
+      "shipped": 100,
+      "reduced": 100
+     },
+     "reverb_on_both": 100,
+     "windows_reused": 0,
+     "short_factory_files_skipped": 3,
+     "backing_sessions": 7,
+     "labels": 148
+    },
+    "wet_time_ms": {
+     "min": 60.1,
+     "max": 798.0
+    },
+    "leak": {
+     "hits": 0,
+     "label_source_overlap": 94,
+     "pool_di_files": 58,
+     "pool_sessions": 4
+    },
+    "factory": {
+     "twin_files": 28,
+     "held_out_files_left_out": 22
+    },
+    "renders": 0,
+    "renders_next": 1600,
+    "separations_next": 800,
+    "then": "render (3 shards, the executor watching), then separate in the MSST venv after the renders, then the twins' feature rows and the twin report (DLT_TABLE)"
    }
   }
  ],
