@@ -30760,6 +30760,28 @@
      "product_runs": "clean 12 + 269 + 2 canary, crunch 12 + 255 + 2 canary"
     },
     "next": "Any-Mac: the runs' stage hashes, routes and XMLs (adopt/runs.json) are U3/U5's references; the stock asset ships with the product session's release (D9)"
+   },
+   "phase_product_anymac_references": {
+    "declared": "2026-12-12, after the stock swap's adoption (product_stock S5, sealed in its _adopted row): U3's plan reads S5's two runs as the references, as U3 declared (the orchestrator's brief); zero renders",
+    "gate": {
+     "board_entry": "none new: the Any-Mac bundle of the shipped product (brd-prod, now on the open-r stock)",
+     "product_change": "none here; it lets U5 check that the product installs and runs on any Mac from the published bundle",
+     "cheapest": "code with zero renders; S5's records read and checked, not rerun",
+     "next": "U5's starved run as declared; it passes: D9 (publish) to the user; it fails: fixed first",
+     "end_to_end": "U5: song file to preset under a starved HOME against S5's runs on this Mac, by the score"
+    },
+    "references": {
+     "kind": "s5 once the tracked ledger holds the stock swap's _adopted row, else parity",
+     "records": "the stock swap's adopt/runs.json (sha256 = _adopted's sha256) and adoption.json (_adopted's adoption_sha256); runs ok, the set the seal's, each song agreeing, its route, preset and XML the seal's",
+     "per_song": "the run's folder: stage hashes and answers' fields, route and preset (board_fx_set.prod_doc, product_stock.doc_sha) equal to runs.json's; its XML file equal to the recorded sha256 and to --write-only on a copy (no --name); the song file's sha256; S5's card (J0 on both halves) as the sealed card",
+     "render_path": "the stock swap's sealed plan (product_stock.the_plan with the tracked entry)",
+     "stock": "B4: the live stock equal to the runs' at plan, the plan's at compare"
+    },
+    "cards": "for S5's references, product_stock.card (as S5 rendered its cards) on board_fx_set.prod_doc; ln J0 on half B against S5's card",
+    "stages": "seeded from and compared with the reference run's folder (S5's once adopted)",
+    "null_rule": "none: S5's cards (product_stock.card) kept no alone audio, so neither song has a residual; ln J0 on half B alone",
+    "unchanged": "PCF_TABLE, compare, the trace's stops, the leak, the parity path before adoption",
+    "renders": 0
    }
   }
  ],
