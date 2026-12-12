@@ -30478,6 +30478,41 @@
      "read": "the user kept all 8 candidate sections by ear (open-r's chords riff told as synthetic); no recut"
     },
     "next": "S2: the controls (48 renders), then per set the table and the answers (336 a set)"
+   },
+   "phase_product_stock_answers": {
+    "sealed": "2026-12-09, S2 at origin/main f4818c14: the controls (after the live pick, which the first chain skipped: a plumbing stop, fixed with zero renders) and both sets' tables, renders and picks; 720 renders (48 control + 336 a set)",
+    "sha256": "1c70c29e1b8e9b62916e07af7a54486d1c43aa30b6b357ae7a8a1b08fcf73063",
+    "chosen": "open-r",
+    "changes": {
+     "open-m": 14,
+     "open-r": 8
+    },
+    "unfit": [],
+    "gain_moves": {
+     "open-m": {
+      "median_abs_db": 0.9,
+      "over_1_db": 12
+     },
+     "open-r": {
+      "median_abs_db": 1.25,
+      "over_1_db": 15
+     }
+    },
+    "control": {
+     "sha256": "9ada58bfa1bbc7afe196ce46fcd1e9e030ae144c2a67710493dfa2bc0da10902",
+     "ok": true,
+     "s_table_max_abs_db": 0.04751159694684404,
+     "anymac_exact": 2,
+     "repick": "26/26"
+    },
+    "s_tables_sha256": {
+     "live": "f1cddbbb7fc48ec278c2b9c6bfc48927d58814b8ecf45579206e26fef25c5cf8",
+     "open-m": "270a7c7a37f1ac8c06cb21645e88753bc578c149e2b51723e550b25da793b4cb",
+     "open-r": "9c2f09135cde652bf0184135b56cd61d2d805dbbaf2204634fcb306a4fe73e71"
+    },
+    "renders": 720,
+    "note": "the change count is in-sample (the set is chosen on these 26 songs): a lower bound elsewhere (N1)",
+    "next": "S3 on open-r: B3 (b) peak check, B3 (a) gain check, the searches, the cards, the outcome"
    }
   }
  ],

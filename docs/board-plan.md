@@ -2857,8 +2857,9 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 1. **S1 (zero renders):** `plan` (the 26 songs and the B5 manifest of the sealed parity folders), `candidates`, `check-sets`, `repick`. `repick` reproduced all 26 sealed picks from stored renders on 2026-12-09.
 2. **S2 (48 + 336 a set):**
    - Controls: the live s-table within 0.05 dB, and the two Any-Mac songs' picks (the sealed amp, the gain within one 0.1 dB step).
-   - Then per set: the table, each song's stored answers through the set's DIs, and the pick.
+   - The order: `table --set live`, `render --set live --anymac`, `$TORCH … pick --set live`, then `control`. Then, for each set: `table --set S`, `render --set S --shard k/3` and `$TORCH … pick --set S`. Then `answers`. (Wording fix, 2026-12-09: the first chain went from the live renders straight to `control` with no live pick, read the Any-Mac picks as null and stopped; the live pick, zero renders, then gave the sealed amp and gain exactly.)
    - `_answers` is sealed before any search.
+   - **The result (2026-12-09, 720 renders):** the controls passed (s-table within 0.048 dB; both Any-Mac picks exact; repick 26/26). Amp changes on the 26: open-m 14, open-r 8. Neither set is unfit, so by the choice rule **open-r** is chosen (fewer changes). The count is in-sample (N1).
 3. **S3:** B3, the searches, the cards and the outcome.
    - **Kinds.** "gain": same amp, the sealed preset at the new gain, only after B3. "search": a changed amp, a B3 failure, or a fallback whose reason depends on the start (any fallback code other than carrier and rebuild is searched, the safe side; none of the 26 has one). "model": a changed amp on a carrier or rebuild fallback.
    - **B3 (a)** (32 renders, 8 a song): on the two same-amp songs a class with the largest gain change, J0 and the peak follow the gain change through the carrier and the true DI.

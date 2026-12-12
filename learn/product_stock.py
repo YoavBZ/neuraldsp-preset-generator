@@ -13,7 +13,8 @@ crunch) against brd-prod (0.7.133), never touching a sealed folder (B5) and neve
     $TORCH -m learn.product_stock check-sets --data-dir ~/ndsp-presets      # licence, hum, held-out, activity, clip,
                                                                             # length, B8; seal line for _sets
     $TORCH -m learn.product_stock repick --data-dir ~/ndsp-presets          # zero renders: the 26 sealed picks
-    S2 (renders: 48 control, 336 a set)
+    S2 (renders: 48 control, 336 a set; live first: table --set live, render --set live --anymac, pick --set live,
+        then control; then per set table, render shards, pick; then answers)
     $MAIN -u -m learn.product_stock table --set live|open-m|open-r --data-dir ~/ndsp-presets      # 24 renders
     $MAIN -u -m learn.product_stock render --set S [--anymac] [--shard k/3] --data-dir ~/ndsp-presets   # 12 a song
     $TORCH -m learn.product_stock pick --set S --data-dir ~/ndsp-presets
