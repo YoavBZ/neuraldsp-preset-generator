@@ -343,14 +343,20 @@ def test_b4_stock_records_refuse_a_change_and_mixed_stock():
 
 def test_b4_the_old_stock_record_for_reused_sealed_presets(tmp_path):
     """The delay page's 28 reused 0.7.133 presets: product-stock plan.json's `stock` as each song's record and as the
-    declared base, which `mixed_stock_refusal` accepts; a song on another stock is refused."""
+    declared base, which `mixed_stock_refusal` accepts; a song on another stock is refused. The record is read only
+    from the sealed plan.json (KEY_SETS' plan_sha256: the S0 re-check's carry-forward)."""
     with pytest.raises(SystemExit):
-        S.old_stock_record(tmp_path)
+        S.old_stock_record(tmp_path, {})
     rec = {"model_data": {"s_table": "1", "stock_dis": "2"}, "stock_audio": {"clean": ["x", "y"]}}
     S.save_once(S.plan_path(tmp_path), {"stock": rec, "order": []}, tmp_path)
-    assert S.old_stock_record(tmp_path) == rec
-    recs = S.reused_records([f"t{i}" for i in range(28)], tmp_path)
-    assert len(recs) == 28 and S.mixed_stock_refusal(recs, declared=S.old_stock_record(tmp_path)) is None
+    with pytest.raises(SystemExit, match="no phase_product_stock_sets plan_sha256"):
+        S.old_stock_record(tmp_path, {})
+    with pytest.raises(SystemExit, match="is not phase_product_stock_sets'"):
+        S.old_stock_record(tmp_path, {S.KEY_SETS: {"plan_sha256": "0" * 64}})
+    entry = {S.KEY_SETS: {"plan_sha256": S.file_sha(S.plan_path(tmp_path))}}
+    assert S.old_stock_record(tmp_path, entry) == rec
+    recs = S.reused_records([f"t{i}" for i in range(28)], tmp_path, entry)
+    assert len(recs) == 28 and S.mixed_stock_refusal(recs, declared=S.old_stock_record(tmp_path, entry)) is None
     other = json.loads(json.dumps(rec))
     other["model_data"]["stock_dis"] = "open-m"
     assert S.mixed_stock_refusal({**recs, "fresh": other}, declared=rec)
@@ -454,13 +460,30 @@ def test_b6_the_restore_line_stops_before_overwriting(tmp_path):
     assert r.returncode != 0
     assert {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")} == before
     (pf / "a1/plan.open-m.json").unlink()                       # a test file in tmp_path
-    os.rename(pf / "a1/plan.cambridge.json", pf / "a1/plan.elsewhere.json")       # the Cambridge copy is missing
-    before = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")}
-    r = subprocess.run(["sh", "-c", S.restore_line("open-m")], env={**os.environ, "PF": str(pf)})
-    assert r.returncode != 0
-    after = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json")}
-    assert "a1/plan.json" not in after and after["a1/plan.open-m.json"] == "new a1/plan.json"   # moved aside, kept
-    assert len(after) == len(before)
+    for gone in ("a1/plan.cambridge.json", "ls/s-table.cambridge.json"):    # either Cambridge copy missing
+        os.rename(pf / gone, pf / (gone + ".elsewhere"))
+        before = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json*")}
+        r = subprocess.run(["sh", "-c", S.restore_line("open-m")], env={**os.environ, "PF": str(pf)})
+        assert r.returncode != 0
+        after = {q.relative_to(pf).as_posix(): q.read_text() for q in pf.rglob("*.json*")}
+        assert after == before                                  # every check runs first: nothing moved, no half-restore
+        os.rename(pf / (gone + ".elsewhere"), pf / gone)
+
+
+def test_b6_the_restore_checks_run_before_every_move():
+    """The S0 re-check's carry-forward: the four sources must exist and the two `.<set>` targets must not, all checked
+    before the first move; the live targets are freed by the move just before them, so they are checked as that
+    move's source."""
+    moves = S.restore_moves("open-r")
+    assert moves == [("a1/plan.json", "a1/plan.open-r.json"), ("a1/plan.cambridge.json", "a1/plan.json"),
+                     ("ls/s-table.json", "ls/s-table.open-r.json"), ("ls/s-table.cambridge.json", "ls/s-table.json")]
+    checks = S.restore_checks(moves)
+    assert sorted(checks) == sorted([("a1/plan.json", True), ("a1/plan.open-r.json", False),
+                                     ("a1/plan.cambridge.json", True), ("ls/s-table.json", True),
+                                     ("ls/s-table.open-r.json", False), ("ls/s-table.cambridge.json", True)])
+    line = S.restore_line("open-r")
+    first_mv = line.index("mv -n")
+    assert all(line.index(("[ -e " if must else "[ ! -e ") + p + " ]") < first_mv for p, must in checks)
 
 
 # --- the pick, the controls, the answers -------------------------------------------------------------------------------------
@@ -784,3 +807,174 @@ def test_the_cards_resume_from_their_own_file_and_refuse_a_misfiled_one(monkeypa
     S.save(S.card_path("open-m", "c", tmp_path), doc, tmp_path)            # b's cards filed under c
     with pytest.raises(SystemExit):
         S.load_cards("open-m", tmp_path)
+
+
+# --- S5: the adoption ------------------------------------------------------------------------------------------------------
+
+def test_s5_the_adopted_stock_and_its_targets():
+    stock = {c: [{**stock_entry(c, j), "di": f"riffs/{c}-{j}.flac"} for j in (0, 1)] for c in S.CLASSES}
+    new = S.adopted_stock(stock, "/pf")
+    assert new["clean"][1] == {**stock["clean"][1], "di_path": "/pf/stock-open/clean-1.flac"}
+    assert S.stock_problems(new) == []
+    tg = S.adoption_targets(stock)
+    assert tg["new"] == [f"stock-open/{c}-{j}.flac" for c in S.CLASSES for j in (0, 1)]
+    assert tg["live"] == ["a1/plan.json", "ls/s-table.json"]
+    assert tg["aside"] == ["a1/plan.cambridge.json", "ls/s-table.cambridge.json"]
+
+
+def test_s5_refuses_unless_the_sealed_outcome_adopts_and_every_target_is_as_expected():
+    ok = {"set": "open-r", "code": "SDS-level", "sdl": "SDL-ok"}
+    ex = {"a1/plan.json": True, "ls/s-table.json": True, "a1/plan.cambridge.json": False,
+          "ls/s-table.cambridge.json": False, "stock-open/x.flac": False}
+    assert S.adoption_refusal(ok, "open-r", ex) == []
+    assert S.adoption_refusal({**ok, "code": "SDS-open"}, "open-r", ex)              # D-b first
+    assert S.adoption_refusal({**ok, "code": "SDS-worse"}, "open-r", ex)
+    assert "D-e" in S.adoption_refusal({**ok, "sdl": "SDL-worse"}, "open-r", ex)[0]
+    assert S.adoption_refusal(ok, "open-m", ex)
+    assert S.adoption_refusal(ok, "open-r", {**ex, "a1/plan.cambridge.json": True})    # never replace an aside copy
+    assert S.adoption_refusal(ok, "open-r", {**ex, "stock-open/x.flac": True})
+    assert S.adoption_refusal(ok, "open-r", {**ex, "ls/s-table.json": False})
+    assert S.adoption_refusal(ok, "open-r", ex, "runs live: [(1, 'x')]: S5 waits (B4)")
+    assert S.adoption_refusal(ok, "open-r", ex, None, ["units changed"]) == ["units changed"]
+
+
+def test_s5_the_real_runs_agree_with_the_runner_or_say_why():
+    row = {"amp_new": "sw50r", "gain_new": -3.0}
+    pre = {"amp": "sw50r", "output_gain": {"to": -3.1}}
+    assert S.runs_agree(row, pre, 0.05) == []
+    assert S.runs_agree(row, pre, -0.10) == []
+    assert S.runs_agree(row, {**pre, "amp": "ac20"}, 0.0)
+    assert S.runs_agree(row, {**pre, "output_gain": {"to": -3.2}}, 0.0)              # two steps
+    assert S.runs_agree(row, pre, 0.11)
+    assert S.runs_agree(row, pre, math.nan)
+
+
+@pytest.fixture
+def s5_world(tmp_path, monkeypatch):
+    """A data root with the set's sealed files and a pipeline-fix/ with the live Cambridge files (all made up), the
+    seals as an entry."""
+    data, pf = tmp_path / "data", tmp_path / "pf"
+    sd = S.set_dir("open-r", data)
+    sd.mkdir(parents=True)
+    stock = {}
+    for c in S.CLASSES:
+        stock[c] = []
+        for j in (0, 1):
+            f = sd / f"{c}-{j}.flac"
+            f.write_bytes(f"riff {c} {j}".encode())
+            stock[c].append({"unit": f"open-r/{c}/{j}", "di": f"riffs/{c}{j}.flac", "cls": c, "di_path": str(f),
+                             "start_s": 0.0})
+    (sd / "plan.json").write_text(json.dumps(S.set_doc("open-r", stock)))
+    w = S.work_root("open-r", data)
+    w.mkdir(parents=True)
+    table = {"phase": "phase_ls", "table": {a: {c: [-9.0, -10.0] for c in S.CLASSES} for a in S.AMPS},
+             "stock": {c: [s["di"] for s in stock[c]] for c in S.CLASSES}}
+    (w / "s-table.json").write_text(json.dumps(table))
+    (w / "outcome.json").write_text(json.dumps({"set": "open-r", "code": "SDS-level"}))
+    (S.root(data) / "answers.json").write_text(json.dumps({"chosen": "open-r", "rows": {}}))
+    old = {c: [{"unit": f"cap/{c}{j}", "di": f"cambridge/{c}{j}.wav", "cls": c,
+                "di_path": str(pf / f"captures2/sections/{c}{j}.wav"), "start_s": 0.25} for j in (0, 1)]
+           for c in S.CLASSES}
+    for c in S.CLASSES:
+        for s_ in old[c]:
+            pathlib.Path(s_["di_path"]).parent.mkdir(parents=True, exist_ok=True)
+            pathlib.Path(s_["di_path"]).write_bytes(b"cambridge " + s_["di"].encode())
+    (pf / "a1").mkdir(parents=True)
+    (pf / "ls").mkdir(parents=True)
+    (pf / "a1/plan.json").write_text(json.dumps({"phase": "phase_a1", "stock": old, "units": [{"u": 1}], "time": "t"}))
+    (pf / "ls/s-table.json").write_text(json.dumps({"phase": "phase_ls", "stock": {}, "table": {}}))
+    entry = {S.KEY_SETS: {"sets": {"open-r": {"plan_sha256": S.file_sha(sd / "plan.json"),
+                                              "sections_sha256": sorted(S.file_sha(s_["di_path"]) for c in S.CLASSES
+                                                                        for s_ in stock[c])}}},
+             S.KEY_ANSWERS: {"sha256": S.file_sha(S.root(data) / "answers.json"),
+                             "s_tables_sha256": {"open-r": S.file_sha(w / "s-table.json")}},
+             S.KEY_OUTCOME: {"set": "open-r", "code": "SDS-level", "sdl": "SDL-ok",
+                             "sha256": S.file_sha(w / "outcome.json")}}
+    return {"data": data, "pf": pf, "entry": entry, "stock": stock, "old": old}
+
+
+def test_s5_the_check_writes_nothing_under_pipeline_fix(s5_world):
+    w = s5_world
+    before = sorted(p.relative_to(w["pf"]).as_posix() for p in w["pf"].rglob("*"))
+    doc = S.adopt_check(w["data"], w["entry"], w["pf"], ps=[])
+    assert doc["refusal"] == [] and doc["restore_line"] == S.restore_line("open-r")
+    assert sorted(p.relative_to(w["pf"]).as_posix() for p in w["pf"].rglob("*")) == before
+    live = S.adopt_check(w["data"], w["entry"], w["pf"], ps=[(4242, "python -m learn.product_path render /w")])
+    assert any("S5 waits" in r for r in live["refusal"])
+    bad = json.loads(json.dumps(w["entry"]))
+    bad[S.KEY_OUTCOME]["code"] = "SDS-open"
+    assert S.adopt_check(w["data"], bad, w["pf"], ps=[])["refusal"]
+    bad = json.loads(json.dumps(w["entry"]))
+    bad[S.KEY_ANSWERS]["s_tables_sha256"]["open-r"] = "0" * 64
+    assert any("s-table" in r for r in S.adopt_check(w["data"], bad, w["pf"], ps=[])["refusal"])
+
+
+def test_s5_the_switch_then_the_restore_line_gives_the_old_files_back(s5_world):
+    w, pf = s5_world, s5_world["pf"]
+    old_plan, old_table = (pf / "a1/plan.json").read_bytes(), (pf / "ls/s-table.json").read_bytes()
+    with pytest.raises(SystemExit, match="S5 refuses"):
+        S.do_adopt(w["data"], w["entry"], pf, ps=[(4242, "python scripts/model_preset.py --song x")],
+                   xmls=lambda *a: {"t": "x"})
+    assert not (pf / "a1/plan.cambridge.json").exists() and not (pf / "stock-open").exists()
+    doc = S.do_adopt(w["data"], w["entry"], pf, ps=[], log=lambda *a: None, xmls=lambda *a: {"t": "x"})
+    assert (pf / "a1/plan.cambridge.json").read_bytes() == old_plan
+    assert (pf / "ls/s-table.cambridge.json").read_bytes() == old_table
+    assert (pf / "ls/s-table.json").read_bytes() == (S.work_root("open-r", w["data"]) / "s-table.json").read_bytes()
+    new = json.loads((pf / "a1/plan.json").read_text())
+    assert S.plan_equality_problems(json.loads(old_plan), new) == []
+    assert new["stock"] == S.adopted_stock(w["stock"], pf)
+    assert S.stock_audio(new["stock"]) == S.stock_audio(w["stock"])
+    assert doc["old"]["stock_audio"] == S.stock_audio(w["old"]) and doc["xml_before"] == {"t": "x"}
+    assert doc["restore_line"] == S.restore_line("open-r")
+    with pytest.raises(SystemExit):                                      # once: the targets exist now
+        S.do_adopt(w["data"], w["entry"], pf, ps=[], xmls=lambda *a: {"t": "x"})
+    subprocess.run(["sh", "-c", doc["restore_line"]], env={**os.environ, "PF": str(pf)}, check=True)
+    assert (pf / "a1/plan.json").read_bytes() == old_plan and (pf / "ls/s-table.json").read_bytes() == old_table
+    assert json.loads((pf / "a1/plan.open-r.json").read_text()) == new
+
+
+def test_s5_the_real_runs_are_read_against_the_runner(s5_world, monkeypatch):
+    """Two real runs (stubbed: a made-up preset.json and route.json each), a card each (stubbed), the runner's J0 from
+    S3's card files, the XMLs again: runs.json agrees, then refuses a second time; a run on another amp is named."""
+    from learn import board_fx_set as FS
+    from learn import product_parity_anymac as PA
+    from learn import product_rebuild as PR
+
+    w, data = s5_world, s5_world["data"]
+    S.save_once(S.adopt_root(data) / "adoption.json", {"set": "open-r", "new": {"stock_audio": {"a": 1}},
+                                                       "xml_before": {"t": "x"}}, data)
+    monkeypatch.setattr(S, "stock_now", lambda data=None: {"model_data": {}, "stock_audio": {"a": 1}})
+    monkeypatch.setattr(S, "the_plan", lambda data=None, entry=None: {"render_path": "rp"})
+    rows = {t: {"amp_new": "sw50r", "gain_new": -3.0} for t in S.ANYMAC_SONGS.values()}
+    monkeypatch.setattr(S, "the_answers", lambda data=None, entry=None: {"chosen": "open-r", "rows": {"open-r": rows}})
+    monkeypatch.setattr(S, "kinds_for", lambda *a, **k: {t: "gain" for t in S.ANYMAC_SONGS.values()})
+    for t in S.ANYMAC_SONGS.values():
+        S.save(S.card_path("open-r", t, data), {"set": "open-r", "tag": t, "cards": {"old": {"j0": {"B": 2.0}}}}, data)
+    amp = {"x": "sw50r"}
+
+    def run(cmd, cwd=None):
+        d = pathlib.Path(cmd[cmd.index("--work") + 1])
+        (d / "preset.json").write_text(json.dumps({"amp": amp["x"], "output_gain": {"to": -3.0}}))
+        (d / "route.json").write_text(json.dumps({"route": "rebuild"}))
+        pathlib.Path(cmd[cmd.index("--out") + 1]).write_text("<xml/>")
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(PA, "song_file", lambda cls, data=None: w["pf"] / "a1/plan.json")
+    monkeypatch.setattr(PA, "sealed_hashes", lambda d: {"stem": "s"})
+    monkeypatch.setattr(PA, "route_summary", lambda d: {"route": "rebuild"})
+    monkeypatch.setattr(PR, "model_preset", lambda d: json.loads((pathlib.Path(d) / "preset.json").read_text()))
+    monkeypatch.setattr(FS, "prod_doc", lambda route, pre: {"select": 1, "settings": {}, "amp": pre["amp"]})
+    monkeypatch.setattr(S, "doc_sha", lambda doc: "p")
+    card = lambda t, cls, doc, want, data=None: {"j0": {"B": 2.1}, "renders": 2}   # noqa: E731
+    doc = S.do_adopt_runs(data, w["entry"], log=lambda *a: None, run=run, cards=card, xmls=lambda *a: {"t": "x"})
+    assert doc["ok"] and doc["renders"] == 4 and set(doc["songs"]) == set(S.ANYMAC_SONGS.values())
+    assert all(abs(s_["ln_B"] - math.log(2.1 / 2.0)) < 1e-12 and s_["xml_sha256"] for s_ in doc["songs"].values())
+    with pytest.raises(SystemExit, match="written once"):
+        S.do_adopt_runs(data, w["entry"], log=lambda *a: None, run=run, cards=card, xmls=lambda *a: {"t": "x"})
+    for f in ("runs.json",):
+        (S.adopt_root(data) / f).rename(S.adopt_root(data) / (f + ".first"))
+    for t in S.ANYMAC_SONGS.values():
+        (S.adopt_root(data) / S.ADOPT_RUNS / t / "route.json").unlink()
+    amp["x"] = "ac20"
+    doc = S.do_adopt_runs(data, w["entry"], log=lambda *a: None, run=run, cards=card, xmls=lambda *a: {"t": "y"})
+    assert not doc["ok"] and any("amp ac20" in r for r in doc["why"]) and any("--write-only" in r for r in doc["why"])

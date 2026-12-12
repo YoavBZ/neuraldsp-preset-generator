@@ -164,7 +164,8 @@ was declared, what was measured, and the research behind it.
   - **Parked by the user:** "Park, plan a delay detector". The product is unchanged.
   **brd-open, the stock-DI swap** (declared 2026-12-09, its own section of the same plan; code
   `learn/product_stock.py` (the declaration, the SDS and SDL tables, the candidate cut and checks, the controls, the
-  answers, B3, the searches, the cards, the outcome, and B4's stock-record helpers for other product-path runners);
+  answers, B3, the searches, the cards, the outcome, S5's adoption (`adopt-check`, `adopt`, `adopt-runs`), and B4's
+  stock-record helpers for other product-path runners);
   ledger `phase_product_stock` and its later keys). The four stock DI sections swapped for CC BY 4.0 audio, read
   against brd-prod by the score on the 26 sealed parity songs. Zero renders at declaration.
 

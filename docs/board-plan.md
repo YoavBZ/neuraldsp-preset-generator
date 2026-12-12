@@ -2703,9 +2703,12 @@ published from this module; the release is the product session's, after U5's aud
 - Fetched by setup, never in our asset: the separator's weights at their pinned Hugging Face revision (D10). Written
   by setup: `menu-S.json` (`write_menu_s`, B3) and `a1/plan.json`. Replaced by U1's records: the hold's C2 sources,
   GOAT's mic-list sources, set3's tools. Made at run time: the render slots.
-- The stock slot (`songfile-stock-di-1`: the stock DI sections, the s-table, the stock list) refuses until the ledger
-  holds `phase_product_stock_adopted`. The stock swap (S1 to S3 done, S5 pending) decides the shipped DIs; no stock
-  audio is staged before that.
+- The stock asset (`songfile-stock-di-1`: open-r's four CC BY 4.0 riffs at `stock-open/`, byte-equal to the plugin's
+  `samples/riffs/`, and open-r's s-table; the stock list in the song-file manifest) is filled and pinned by the S5 PR
+  (2,802,281 bytes, `STOCK_ASSET_PIN` 2b579b38…). Its pin and the manifest's (`MANIFEST_PIN` f03bc271…, the adopted
+  form) are computed from the set's sealed files, so the adoption on disk moves neither; `build` stages it only once
+  the ledger holds `phase_product_stock_adopted`, and reports the manifest unpinned before. songfile-data-1's
+  `ASSET_PIN` is unchanged. The song-file manifest has no slot left (0.7.136).
 - Coverage (U2's acceptance): every read in U0's two traces is a data-root path with a disposition (member, fetched,
   setup, stock slot, replaced, run time, a member's folder, an absent probe) or a class with a source on another Mac.
   A read classed unclassed, plugin_untracked or not_portable stops, as does a data-root read with no disposition (the
@@ -2877,10 +2880,10 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
 4. **S4:** page brdo-1, only on SDS-open with D-b = page.
 5. **S5:** adoption after the audit and the go.
    - S5 waited for brd-ampfit's grid outcome (2026-12-09); the grid is sealed and brd-ampfit parked (#711), so the wait is over. The orchestrator's go came on 2026-12-12, under the user's D2.
-   - B4's live check, then B6: the new `a1/plan.json` equals the old except `stock`, and the s-table names match.
-   - The old files move beside as `*.cambridge.json`; the restore line is tested.
-   - Two real `model_preset` runs on the Any-Mac songs.
-   - The S5 command itself is not coded yet; its pure checks are.
+   - Coded in the S5 PR (0.7.136), run after its review and merge: `adopt-check` (zero renders, no write under `pipeline-fix/`: the sealed `_outcome` adopts, SDL-ok, its set is `_answers`' choice, the set's plan, sections and s-table are the sealed ones, B6, every target as expected, nothing live (B4), the restore line), `adopt` (zero renders: the switch, once), `adopt-runs` (two real runs and a card each; the seal line for `_adopted`).
+   - `adopt`: the 0.7.133 XMLs written from copies of the two Any-Mac songs' sealed folders first; the four riffs copied byte-equal to `pipeline-fix/stock-open/`; each live file moved aside as `*.cambridge.json` (a hard link, then the unlink: never a replaced file) and the new one written in its place (`a1/plan.json`: the old with `stock` alone replaced, B6; `ls/s-table.json`: open-r's sealed table, byte-equal); read back (B6, the live stock's audio is the set's).
+   - `adopt-runs`: the real `scripts/model_preset.py --song … --cls … --start 0` on the Any-Mac songs (clean 635f78ef5f20, crunch 63058735d1d4) must agree with the runner: the same amp, the output gain within one 0.1 dB step, and the product preset within 0.10 of the runner's by the score (|ln J0| on half B, a card each). The XMLs written again from copies of the sealed folders must equal the ones before. The runs' stage hashes, routes and XMLs become Any-Mac's references.
+   - The restore line (the S0 re-check's carry-forward): every existence check runs before any of the four moves (the four sources exist, the two `.<set>` targets do not; each live target is freed by the move just before it), so a missing or present file stops it with nothing moved. `old_stock_record` now reads `plan.json` only when it is `_sets`' sealed `plan_sha256`.
 
 **SDS (first match wins).**
 

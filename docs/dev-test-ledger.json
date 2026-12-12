@@ -29942,12 +29942,47 @@
      "stock_slot": {
       "asset": "songfile-stock-di-1",
       "refuses_until": "phase_product_stock_adopted",
-      "what": "the class's stock DI sections, the s-table and the stock list (a1/plan.json's `stock`), as the stock swap adopts them (D2 (c): open-licence DIs)",
+      "what": "the class's stock DI sections, the s-table and the stock list (a1/plan.json's `stock`), as the stock swap adopts them (D2 (c): open-licence DIs); captures2/sections/ is where U0's traces read the Cambridge sections before the swap",
       "rows": [
        "learn/trusted-data/pipeline-fix/captures2/sections/",
+       "learn/trusted-data/pipeline-fix/stock-open/",
        "learn/trusted-data/pipeline-fix/ls/s-table.json",
        "learn/trusted-data/pipeline-fix/a1/plan.json"
-      ]
+      ],
+      "set": "open-r",
+      "members": [
+       {
+        "path": "learn/trusted-data/pipeline-fix/stock-open/chords.flac",
+        "kind": "byte_equal",
+        "licence": "cc-by-egfxset",
+        "sha256": "e51ba2a4b921558c4a0f70b2a1f10c4610af960a926567eac5ba6c5f1fd09f56"
+       },
+       {
+        "path": "learn/trusted-data/pipeline-fix/stock-open/line-mid.flac",
+        "kind": "byte_equal",
+        "licence": "cc-by-guitar-techs",
+        "sha256": "5bca695a5319c1c4fb487f34fde25ec4a489b27756b5669ec4dbef663f4879bf"
+       },
+       {
+        "path": "learn/trusted-data/pipeline-fix/stock-open/line.flac",
+        "kind": "byte_equal",
+        "licence": "cc-by-guitar-techs",
+        "sha256": "f010268002249e198e2eedc6d74b67b64ddc01548ccfecbcc6f2f88c63cf0e8a"
+       },
+       {
+        "path": "learn/trusted-data/pipeline-fix/stock-open/chords-high.flac",
+        "kind": "byte_equal",
+        "licence": "cc-by-guitar-techs",
+        "sha256": "29e03e216661dd9186e2852266fd9766056aa0b65c8673a5b133b843a1df9517"
+       },
+       {
+        "path": "learn/trusted-data/pipeline-fix/ls/s-table.json",
+        "kind": "record",
+        "licence": "ours-record",
+        "sha256": "9c2f09135cde652bf0184135b56cd61d2d805dbbaf2204634fcb306a4fe73e71"
+       }
+      ],
+      "asset_sha256": "2b579b38a0ddc5277e4b9e7e4a5dece8d0b462212ef4d64b790ebd571b62485d"
      },
      "replaced": [
       "learn/trusted-data/pipeline-fix/c2/",
@@ -29975,7 +30010,9 @@
       "xlance-weights": "the model card's metadata says MIT; fine-tuned from BS-RoFormer-SW (no licence stated; accepted 2026-10-20); trained on MoisesDB and RawStems (its system card); fetched upstream by setup, never re-hosted here (D10)",
       "ours-record": "this project's own records (MIT): names, numbers and hashes",
       "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
-      "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request"
+      "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request",
+      "cc-by-guitar-techs": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record 14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/riffs.json; NOTICE.md)",
+      "cc-by-egfxset": "CC BY 4.0: EGFxSet (Pedroza, Meza and Roman; Zenodo record 7044411); Clean-set single notes retuned, denoised above 3 kHz, faded and assembled into chords (samples/riffs/riffs.json; NOTICE.md)"
      },
      "sources_terms": {
       "plugin": "Neural DSP Morgan Amps Suite, this project's licensed copy: renders only, no plugin audio or code",
@@ -29989,7 +30026,7 @@
       "tonetwist": "ToneTwist AFx (Zenodo), CC BY-NC 4.0"
      },
      "publish": false,
-     "manifest_sha256": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a"
+     "manifest_sha256": "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c"
     },
     "u3": {
      "code": "learn/product_parity_anymac.py",
@@ -30022,7 +30059,7 @@
       "members": 33,
       "asset_bytes": 44454854,
       "asset_sha256": "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f",
-      "manifest_sha256": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a",
+      "manifest_sha256": "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c",
       "deterministic": "two builds gave the same tar and manifest bytes",
       "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input level, X-LANCE's gtr_mss entry)",
       "scan": "clean: no member flagged, no tar header flagged; 14 private words, 38 band names outside the attribution list, 17 factory names whitelisted",
@@ -30051,6 +30088,15 @@
       "unresolved": [
        "C' fold 2: the cache's bands outside K3 are not on record since the 2026-11-23 cleanup; Guitar-TECHS P1 is named from the plan's record only"
       ]
+     },
+     "stock_asset": {
+      "set": "open-r",
+      "members": 5,
+      "bytes": 2802281,
+      "sha256": "2b579b38a0ddc5277e4b9e7e4a5dece8d0b462212ef4d64b790ebd571b62485d",
+      "manifest_sha256": "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c",
+      "built": "2026-12-12, zero renders, from the set's sealed files (stock_from_set, the bytes S5 writes): two builds gave the same tar and manifest bytes; songfile-data-1 unchanged at ASSET_PIN; the s-table scans clean and the four riffs pass at their pins",
+      "adoption": "the manifest's pin is the adopted form: before phase_product_stock_adopted, build stages songfile-data-1 alone and reports the manifest unpinned"
      },
      "starved_answers": "rerun with the U1 code review's note 1 (traced, on the CPU, the scratch moved aside) and the bundle's input level: cls, gain_db, model_lufs, answers and stem_feat equal the sealed answers.json on both songs; no read outside the scratch, the plugin tree and the interpreters; no private source path",
      "stages_this_mac": "the self-check with this Mac's three venvs: stem, answers, DI and carrier equal the sealed runs' on both songs (2 separations, 0 renders)",

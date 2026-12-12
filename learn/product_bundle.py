@@ -4,7 +4,7 @@ privacy scan and the training sources of the nets it holds. Zero renders.
     $MAIN -m learn.product_bundle build [--data-dir D]        # stage songfile-data-1 privately, scan it, write the tar
     $MAIN -m learn.product_bundle coverage [--data-dir D]     # every U0 read: in the manifest, the plugin or the system
     $MAIN -m learn.product_bundle sources [--data-dir D]      # the training sources of C' and the settings model (D6)
-    $MAIN -m learn.product_bundle stock [--data-dir D]        # the stock-DI slot: refuses until the stock is adopted
+    $MAIN -m learn.product_bundle stock [--data-dir D]        # the stock asset's members: refuses until adopted
     $MAIN -m learn.product_bundle declaration                 # the ledger row, printed
 
 What another Mac gets (`MEMBERS`, each at its data-root path, so `learn/` needs no path change):
@@ -20,9 +20,12 @@ Fetched upstream by setup, never in our asset: `gtr_mss.pth` at its pinned Huggi
 setup: `menu-S.json` (`product_records.write_menu_s`, B3) and `a1/plan.json` (the stock list). Replaced by U1's
 records: the hold's C2 sources, GOAT's mic-list sources and set3's `_tools`. Made at run time: the render slots.
 
-The stock DIs and the s-table sit in their own asset's slot (`STOCK_SLOT`), which refuses until the ledger holds the
-stock swap's adoption (`product_stock.KEY_ADOPTED`): the swap (S1 done, S2 to S5 pending) decides the shipped DIs
-(D2 (c)). No stock-DI audio is staged before that.
+The stock DIs and the s-table sit in their own asset (`STOCK_ASSET`, `STOCK_SLOT`), which stages only once the
+ledger holds the stock swap's adoption (`product_stock.KEY_ADOPTED`). The swap's audited outcome chose open-r (D2 (c)):
+its four CC BY 4.0 riffs at `stock-open/` and its s-table (`STOCK_MEMBERS`, each pinned in `STOCK_PINS`), the same
+bytes S5 writes on this Mac. The stock asset's own pin (`STOCK_ASSET_PIN`) and the manifest's (`MANIFEST_PIN`, the
+adopted form) are computed from the set's sealed files (`stock_from_set`), so the adoption moves neither; before it,
+`build` stages songfile-data-1 alone and reports the manifest unpinned. songfile-data-1 (`ASSET_PIN`) is unchanged.
 
 `build` writes everything under <data>/product-bundle/ (private), checks every pin it knows (U1's records, C' fold 2,
 the average, the settings model's weights, the portable input level), scans each member (B5: text, the .pt zip
@@ -96,8 +99,9 @@ MEMBER_PATHS = tuple(m[0] for m in MEMBERS)
 
 # The bundle's own pins, beside U1's (`PRC.PINS`) and the board's (`board_rebuild.NETS`, `AVERAGE_SHA`).
 INPUT_LUFS_PORTABLE = "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4"
-MANIFEST_PIN = "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a"   # before the stock slot fills
+MANIFEST_PIN = "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c"   # the adopted form (the stock asset staged)
 ASSET_PIN = "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f"
+STOCK_ASSET_PIN = "2b579b38a0ddc5277e4b9e7e4a5dece8d0b462212ef4d64b790ebd571b62485d"
 
 GTR_MSS = {"path": f"{XL}/weights/gtr_mss.pth", "hf_repo": "chenxie95/xlance-msr-ckpt",
            "hf_revision": "c275b1fda995b98fc061ce571327f91b2ca666a2",
@@ -111,9 +115,29 @@ SETUP_WRITES = (
     (f"{PF}/a1/plan.json", "the stock list from the stock asset (STOCK_SLOT), each DI path under the user's data root"),
 )
 STOCK_SLOT = {"asset": STOCK_ASSET, "refuses_until": STOCK_ADOPTED_KEY,
-              "rows": (f"{PF}/captures2/sections/", f"{PF}/ls/s-table.json", f"{PF}/a1/plan.json"),
+              "rows": (f"{PF}/captures2/sections/", f"{PF}/{PS.STOCK_DIR}/", f"{PF}/ls/s-table.json",
+                       f"{PF}/a1/plan.json"),
               "what": "the class's stock DI sections, the s-table and the stock list (a1/plan.json's `stock`), as "
-                      "the stock swap adopts them (D2 (c): open-licence DIs)"}
+                      "the stock swap adopts them (D2 (c): open-licence DIs); captures2/sections/ is where U0's "
+                      "traces read the Cambridge sections before the swap"}
+# The stock asset: open-r, the set the stock swap's audited outcome adopts (`product_stock.KEY_OUTCOME`): (path in
+# the asset and on the user's Mac, the set's sealed file it equals, kind, licence id). The riffs are the plugin's own
+# samples/riffs/ files, byte-equal; the s-table is the set's sealed table (`_answers`' s_tables_sha256).
+STOCK_SET = "open-r"
+STOCK_MEMBERS = (
+    (f"{PF}/{PS.STOCK_DIR}/chords.flac", "sets/open-r/clean-0.flac", "byte_equal", "cc-by-egfxset"),
+    (f"{PF}/{PS.STOCK_DIR}/line-mid.flac", "sets/open-r/clean-1.flac", "byte_equal", "cc-by-guitar-techs"),
+    (f"{PF}/{PS.STOCK_DIR}/line.flac", "sets/open-r/crunch-0.flac", "byte_equal", "cc-by-guitar-techs"),
+    (f"{PF}/{PS.STOCK_DIR}/chords-high.flac", "sets/open-r/crunch-1.flac", "byte_equal", "cc-by-guitar-techs"),
+    (f"{PF}/ls/s-table.json", "work/open-r/s-table.json", "record", "ours-record"),
+)
+STOCK_PINS = {
+    f"{PF}/{PS.STOCK_DIR}/chords.flac": "e51ba2a4b921558c4a0f70b2a1f10c4610af960a926567eac5ba6c5f1fd09f56",
+    f"{PF}/{PS.STOCK_DIR}/line-mid.flac": "5bca695a5319c1c4fb487f34fde25ec4a489b27756b5669ec4dbef663f4879bf",
+    f"{PF}/{PS.STOCK_DIR}/line.flac": "f010268002249e198e2eedc6d74b67b64ddc01548ccfecbcc6f2f88c63cf0e8a",
+    f"{PF}/{PS.STOCK_DIR}/chords-high.flac": "29e03e216661dd9186e2852266fd9766056aa0b65c8673a5b133b843a1df9517",
+    f"{PF}/ls/s-table.json": "9c2f09135cde652bf0184135b56cd61d2d805dbbaf2204634fcb306a4fe73e71",
+}
 REPLACED = (
     (f"{PF}/c2/", PRC.TRAINED_UNION), (f"{PF}/goat/search-c2/", PRC.TRAINED_UNION),
     (f"{PF}/real/search-c2/", PRC.TRAINED_UNION),
@@ -145,6 +169,12 @@ LICENCES = {
     "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
     "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial "
                 "use only; takedown on request",          # D6 as revised (2026-12-09, ML's wording)
+    "cc-by-guitar-techs": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record "
+                          "14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/"
+                          "riffs.json; NOTICE.md)",
+    "cc-by-egfxset": "CC BY 4.0: EGFxSet (Pedroza, Meza and Roman; Zenodo record 7044411); Clean-set single notes "
+                     "retuned, denoised above 3 kHz, faded and assembled into chords (samples/riffs/riffs.json; "
+                     "NOTICE.md)",
 }
 # The training sources' terms, as recorded on this Mac (catalogs, the docs' licence tables, the user's approvals).
 SOURCES = {
@@ -686,36 +716,87 @@ def local_entry():
     return next(t for t in led["tests"] if t["test_id"] == "board")
 
 
-def stock_members(entry, data=None):
-    """The stock slot's rows once adopted. Refuses before. The adopted files' reader is coded with S5's record."""
+def stock_pin_problems(staged: dict) -> list:
+    """(Pure.) The stock asset's members against STOCK_PINS: every member, each at its pin."""
+    out = [f"{p}: missing" for p in STOCK_PINS if p not in staged]
+    out += [f"{p}: not a stock member" for p in staged if p not in STOCK_PINS]
+    return out + [f"{p}: sha256 {sha(b)[:12]} is not the pin {STOCK_PINS[p][:12]}" for p, b in sorted(staged.items())
+                  if p in STOCK_PINS and sha(b) != STOCK_PINS[p]]
+
+
+def stock_from_set(data=None) -> dict:
+    """{member path: bytes} of the stock asset from the adopted set's sealed files under <data>/product-stock/ (the
+    bytes S5 writes on this Mac), checked against STOCK_PINS: how the pins are computed before the adoption."""
+    root = data_root(data) / PS.ROOT_DIR
+    staged = {m[0]: (root / m[1]).read_bytes() for m in STOCK_MEMBERS}
+    bad = stock_pin_problems(staged)
+    if bad:
+        raise SystemExit("stock pins: " + "; ".join(bad))
+    return staged
+
+
+def stock_members(entry, data=None) -> dict:
+    """{member path: bytes} of the stock asset, read at each member's path under the data root (the live files S5
+    wrote), checked against STOCK_PINS. Refuses before the adoption."""
     why = stock_slot_refusal(entry)
     if why:
         raise SystemExit(why)
-    raise SystemExit("the stock swap is adopted: code the stock asset's rows from its _adopted record before staging")
+    root = data_root(data)
+    missing = [m[0] for m in STOCK_MEMBERS if not (root / m[0]).is_file()]
+    if missing:
+        raise SystemExit(f"the stock is adopted but {missing} are not on this Mac")
+    staged = {m[0]: (root / m[0]).read_bytes() for m in STOCK_MEMBERS}
+    bad = stock_pin_problems(staged)
+    if bad:
+        raise SystemExit("stock pins: " + "; ".join(bad))
+    return staged
+
+
+def stock_scan_problems(staged: dict, sw) -> list:
+    """(Pure.) B5 on the stock asset: the s-table scanned as every member is; the riffs are audio by design, so each
+    passes only at its pin (the plugin's own samples/riffs/ bytes, already public)."""
+    out = []
+    for p, b in sorted(staged.items()):
+        r = scan_member(p, b, sw.for_member(p))
+        if r["audio"] and not (p.endswith(".flac") and STOCK_PINS.get(p) == sha(b)):
+            out.append(f"{p}: audio not pinned")
+        if not r["audio"] and r["hits"]:
+            out.append(f"{p}: {r['hits']}")
+    return out
 
 
 # --- build ------------------------------------------------------------------------------------------------------------------
 
-def manifest(staged: dict, tar_bytes: bytes, entry) -> dict:
-    """(Pure but for the stock slot's state.) The public manifest: no time, no home path; pinned."""
+def manifest(staged: dict, tar_bytes: bytes, entry, stock=None, stock_tar=None) -> dict:
+    """(Pure but for the stock slot's state.) The public manifest: no time, no home path; pinned. With the stock
+    asset staged (adopted), its file, size, sha256 and members go in the stock slot."""
     kinds = {m[0]: m for m in MEMBERS}
     rows = [{"path": p, "bytes": len(b), "sha256": sha(b), "kind": kinds[p][2], "licence": kinds[p][3],
              "change": kinds[p][4]} for p, b in sorted(staged.items())]
     why = stock_slot_refusal(entry)
+    slot = {"asset": STOCK_SLOT["asset"], "rows": list(STOCK_SLOT["rows"]), "what": STOCK_SLOT["what"],
+            "state": why or "adopted"}
+    if not why and stock is not None and stock_tar is not None:
+        sk = {m[0]: m for m in STOCK_MEMBERS}
+        slot.update({"file": STOCK_ASSET + ".tar.gz", "bytes": len(stock_tar), "sha256": sha(stock_tar),
+                     "set": STOCK_SET,
+                     "members": [{"path": p, "bytes": len(b), "sha256": sha(b), "kind": sk[p][2],
+                                  "licence": sk[p][3]} for p, b in sorted(stock.items())]})
     return {"schema": SCHEMA["manifest"],
             "asset": {"name": ASSET, "file": ASSET + ".tar.gz", "bytes": len(tar_bytes), "sha256": sha(tar_bytes),
                       "members": len(rows)},
             "members": rows, "fetched": [GTR_MSS],
             "setup_writes": [{"path": p, "how": h} for p, h in SETUP_WRITES],
-            "stock_slot": {"asset": STOCK_SLOT["asset"], "rows": list(STOCK_SLOT["rows"]), "what": STOCK_SLOT["what"],
-                           "state": why or "adopted"},
+            "stock_slot": slot,
             "replaced": [{"prefix": p, "by": r} for p, r in REPLACED], "run_time": list(RUN_TIME),
             "licences": dict(LICENCES), "publish": PUBLISH}
 
 
-def build(data=None, out=None, entry=None) -> dict:
+def build(data=None, out=None, entry=None, stock=None) -> dict:
     """Stage the asset under <data>/product-bundle/ (private), check the pins, scan, write the tar and the manifest.
-    Refuses on a pin, a scan hit or audio. -> {manifest_sha256, asset_sha256, scan, sources_summary}."""
+    Once the stock is adopted, the stock asset too (`stock_members`, or `stock` given: `stock_from_set` checks the
+    pins before the adoption). Refuses on a pin, a scan hit or audio (the stock riffs pass at their pins only).
+    -> {manifest_sha256, asset_sha256, stock_asset_sha256, scan, sources_summary}."""
     root = data_root(data)
     out = pathlib.Path(out) if out else stage_root(data)
     staged = {m[0]: member_bytes(m, data) for m in MEMBERS}
@@ -729,7 +810,17 @@ def build(data=None, out=None, entry=None) -> dict:
     tar_bytes = write_tar(staged)
     tbad = tar_problems(tar_bytes, sw.for_member(None))
     entry = local_entry() if entry is None else entry
-    man = manifest(staged, tar_bytes, entry)
+    stock_tar = None
+    if stock_slot_refusal(entry) is None:
+        stock = stock_members(entry, data) if stock is None else stock
+        bad = stock_pin_problems(stock) + stock_scan_problems(stock, sw)
+        if bad:
+            raise SystemExit("the stock asset: " + "; ".join(bad))
+        stock_tar = write_tar(stock)
+        tbad += tar_problems(stock_tar, sw.for_member(None))
+    else:
+        stock = None
+    man = manifest(staged, tar_bytes, entry, stock, stock_tar)
     mb = canon(man)
     out.mkdir(parents=True, exist_ok=True)
     tree = out / ASSET
@@ -738,6 +829,12 @@ def build(data=None, out=None, entry=None) -> dict:
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(b)
     (out / (ASSET + ".tar.gz")).write_bytes(tar_bytes)
+    if stock_tar is not None:
+        for p, b in stock.items():
+            f = out / STOCK_ASSET / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b)
+        (out / (STOCK_ASSET + ".tar.gz")).write_bytes(stock_tar)
     (out / "manifest.json").write_bytes(mb)
     (out / "training-sources.json").write_text(json.dumps(src, indent=1, ensure_ascii=False) + "\n")
     scan_doc = {"schema": SCHEMA["scan"], "members": {p: {"kind": s["kind"], "hits": s["hits"], "audio": s["audio"]}
@@ -748,7 +845,10 @@ def build(data=None, out=None, entry=None) -> dict:
     if flagged or tbad:
         raise SystemExit(f"the scan flags {sorted(flagged)} and the tar {tbad[:3]}: nothing ships (scan.json)")
     return {"manifest_sha256": sha(mb), "asset_sha256": sha(tar_bytes), "asset_bytes": len(tar_bytes),
-            "pinned": {"manifest": sha(mb) == MANIFEST_PIN, "asset": sha(tar_bytes) == ASSET_PIN},
+            "stock_asset_sha256": sha(stock_tar) if stock_tar is not None else None,
+            "stock_asset_bytes": len(stock_tar) if stock_tar is not None else None,
+            "pinned": {"manifest": sha(mb) == MANIFEST_PIN, "asset": sha(tar_bytes) == ASSET_PIN,
+                       "stock_asset": stock_tar is not None and sha(stock_tar) == STOCK_ASSET_PIN},
             "members": len(staged), "scan": {"flagged": 0, "tar": 0, "private_words": len(sw.words),
                                               "bands_checked": len(sw.bands), "whitelist": len(sw.whitelist)},
             "sources": sources_summary(src), "stock_slot": man["stock_slot"]["state"]}
@@ -786,6 +886,13 @@ RESULTS = {             # this Mac, 2026-12-09, zero renders (a test holds the l
                                  "separator_library": "chose the kept checkpoint only (step 0 kept, its log)"},
                 "unresolved": ["C' fold 2: the cache's bands outside K3 are not on record since the 2026-11-23 "
                                "cleanup; Guitar-TECHS P1 is named from the plan's record only"]},
+    "stock_asset": {"set": STOCK_SET, "members": 5, "bytes": 2802281, "sha256": STOCK_ASSET_PIN,
+                    "manifest_sha256": MANIFEST_PIN,
+                    "built": "2026-12-12, zero renders, from the set's sealed files (stock_from_set, the bytes S5 "
+                             "writes): two builds gave the same tar and manifest bytes; songfile-data-1 unchanged "
+                             "at ASSET_PIN; the s-table scans clean and the four riffs pass at their pins",
+                    "adoption": f"the manifest's pin is the adopted form: before {STOCK_ADOPTED_KEY}, build "
+                                "stages songfile-data-1 alone and reports the manifest unpinned"},
     "starved_answers": "rerun with the U1 code review's note 1 (traced, on the CPU, the scratch moved aside) and the "
                        "bundle's input level: cls, gain_db, model_lufs, answers and stem_feat equal the sealed "
                        "answers.json on both songs; no read outside the scratch, the plugin tree and the interpreters; "
@@ -822,7 +929,10 @@ def declaration():
         "u2": {"code": "learn/product_bundle.py", "asset": ASSET, "stock_asset": STOCK_ASSET,
                "members": [{"path": m[0], "kind": m[2], "licence": m[3], "change": m[4]} for m in MEMBERS],
                "fetched": dict(GTR_MSS), "setup_writes": [p for p, _ in SETUP_WRITES],
-               "stock_slot": {**{k: v for k, v in STOCK_SLOT.items() if k != "rows"}, "rows": list(STOCK_SLOT["rows"])},
+               "stock_slot": {**{k: v for k, v in STOCK_SLOT.items() if k != "rows"}, "rows": list(STOCK_SLOT["rows"]),
+                              "set": STOCK_SET, "members": [{"path": m[0], "kind": m[2], "licence": m[3],
+                                                             "sha256": STOCK_PINS[m[0]]} for m in STOCK_MEMBERS],
+                              "asset_sha256": STOCK_ASSET_PIN},
                "replaced": [p for p, _ in REPLACED], "run_time": list(RUN_TIME),
                "input_lufs": {"portable_sha256": INPUT_LUFS_PORTABLE,
                               "rule": "the bundle's copy drops each stored answers.json path (74, never read); "
@@ -867,7 +977,8 @@ def main(argv=None):
     elif a.cmd == "sources":
         print(json.dumps(sources_summary(training_sources(a.data_dir)), indent=1))
     elif a.cmd == "stock":
-        stock_members(local_entry(), a.data_dir)
+        st = stock_members(local_entry(), a.data_dir)
+        print(json.dumps({p: sha(b) for p, b in sorted(st.items())}, indent=1))
     elif a.cmd == "declaration":
         print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
     return 0

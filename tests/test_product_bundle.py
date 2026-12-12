@@ -202,7 +202,7 @@ def test_the_manifest_has_no_time_and_is_canonical():
 
 # --- the stock slot ---------------------------------------------------------------------------------------------------------
 
-def test_the_stock_slot_refuses_until_adoption():
+def test_the_stock_slot_refuses_until_adoption(tmp_path):
     from learn import product_stock as PS
 
     assert PB.STOCK_ADOPTED_KEY == PS.KEY_ADOPTED
@@ -210,12 +210,64 @@ def test_the_stock_slot_refuses_until_adoption():
     assert PB.stock_slot_refusal({PS.KEY_ADOPTED: {"sha256": "x"}}) is None
     with pytest.raises(SystemExit, match="not adopted"):
         PB.stock_members({})
-    with pytest.raises(SystemExit, match="code the stock asset"):
-        PB.stock_members({PS.KEY_ADOPTED: {"sha256": "x"}})
+    with pytest.raises(SystemExit, match="not on this Mac"):          # adopted, but S5's files are not there
+        PB.stock_members({PS.KEY_ADOPTED: {"sha256": "x"}}, tmp_path)
 
 
-def test_the_tracked_ledger_has_no_adoption_yet():
-    assert PB.stock_slot_refusal(PB.local_entry())
+def test_the_stock_members_are_read_at_their_paths_and_checked_against_the_pins(tmp_path, monkeypatch):
+    from learn import product_stock as PS
+
+    body = {m[0]: m[0].encode() for m in PB.STOCK_MEMBERS}
+    for p, b in body.items():
+        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / p).write_bytes(b)
+    with pytest.raises(SystemExit, match="stock pins"):
+        PB.stock_members({PS.KEY_ADOPTED: {"sha256": "x"}}, tmp_path)
+    monkeypatch.setattr(PB, "STOCK_PINS", {p: PB.sha(b) for p, b in body.items()})
+    assert PB.stock_members({PS.KEY_ADOPTED: {"sha256": "x"}}, tmp_path) == body
+    assert PB.stock_pin_problems({**body, "x": b""}) == ["x: not a stock member"]
+
+
+def test_the_stock_asset_is_open_rs_riffs_and_table_with_their_licences():
+    """open-r, the set the audited outcome adopts: the plugin's own samples/riffs/ files at their riffs.json hashes
+    (already public), each with its CC BY 4.0 source's line, and the set's s-table as our record."""
+    from learn import product_stock as PS
+
+    riffs = json.loads((REPO / "samples" / "riffs" / "riffs.json").read_text())["riffs"]
+    assert PB.STOCK_SET == "open-r" and set(PB.STOCK_PINS) == {m[0] for m in PB.STOCK_MEMBERS}
+    for path, _, kind, lic in PB.STOCK_MEMBERS:
+        if path.endswith(".flac"):
+            name = pathlib.PurePosixPath(path).stem
+            assert path.startswith(f"{PB.PF}/{PS.STOCK_DIR}/") and kind == "byte_equal"
+            assert PB.STOCK_PINS[path] == riffs[name]["sha256"]
+            assert PB.sha((REPO / "samples" / "riffs" / f"{name}.flac").read_bytes()) == PB.STOCK_PINS[path]
+            assert lic == {"egfxset": "cc-by-egfxset", "guitar-techs": "cc-by-guitar-techs"}[riffs[name]["source"]]
+            assert PB.LICENCES[lic].startswith("CC BY 4.0")
+        else:
+            assert path == f"{PB.PF}/ls/s-table.json" and kind == "record" and lic == "ours-record"
+    assert {f"{PB.PF}/{PS.STOCK_DIR}/{r}.flac" for rs in PS.OPEN_R.values() for r in rs} == {
+        m[0] for m in PB.STOCK_MEMBERS if m[0].endswith(".flac")}
+
+
+def test_the_stock_scan_lets_only_pinned_riffs_through():
+    sw = PB.ScanWords()
+    riff = (REPO / "samples" / "riffs" / "line.flac").read_bytes()
+    path = f"{PB.PF}/stock-open/line.flac"
+    assert PB.stock_scan_problems({path: riff}, sw) == []
+    assert PB.stock_scan_problems({path: riff[:-1]}, sw) == [f"{path}: audio not pinned"]
+
+
+def test_the_manifest_carries_the_stock_asset_once_adopted():
+    from learn import product_stock as PS
+
+    staged = {m[0]: b"x" for m in PB.MEMBERS}
+    stock = {m[0]: b"y" for m in PB.STOCK_MEMBERS}
+    tb, sb = PB.write_tar(staged), PB.write_tar(stock)
+    before = PB.manifest(staged, tb, {}, stock, sb)["stock_slot"]
+    assert before["state"].startswith("the stock DIs are not adopted") and "sha256" not in before
+    after = PB.manifest(staged, tb, {PS.KEY_ADOPTED: {"sha256": "x"}}, stock, sb)["stock_slot"]
+    assert after["state"] == "adopted" and after["file"] == PB.STOCK_ASSET + ".tar.gz"
+    assert after["sha256"] == PB.sha(sb) and sorted(r["path"] for r in after["members"]) == sorted(stock)
 
 
 # --- the training sources -------------------------------------------------------------------------------------------------
@@ -269,13 +321,25 @@ def test_the_public_summary_names_no_band():
 
 @real
 def test_on_this_mac_the_build_holds_every_pin_and_scans_clean(tmp_path):
-    out = PB.build(out=tmp_path / "b")
-    assert out["pinned"] == {"manifest": True, "asset": True}
+    """The adopted form, its stock from the set's sealed files (the bytes S5 writes): every pin holds. With the
+    tracked ledger as it stands, songfile-data-1 alone at its unchanged pin, and the manifest pinned only once the
+    adoption is sealed."""
+    from learn import product_stock as PS
+
+    out = PB.build(out=tmp_path / "b", entry={PS.KEY_ADOPTED: {"sha256": "x"}}, stock=PB.stock_from_set())
+    assert out["pinned"] == {"manifest": True, "asset": True, "stock_asset": True}
     assert out["scan"]["flagged"] == 0 and out["scan"]["tar"] == 0 and out["members"] == len(PB.MEMBERS)
     tb = (tmp_path / "b" / (PB.ASSET + ".tar.gz")).read_bytes()
     with tarfile.open(fileobj=io.BytesIO(tb), mode="r:gz") as tf:
         assert sorted(tf.getnames()) == sorted(PB.MEMBER_PATHS)
+    sb = (tmp_path / "b" / (PB.STOCK_ASSET + ".tar.gz")).read_bytes()
+    with tarfile.open(fileobj=io.BytesIO(sb), mode="r:gz") as tf:
+        assert sorted(tf.getnames()) == sorted(PB.STOCK_PINS)
     assert b"/Users/" not in (tmp_path / "b" / "manifest.json").read_bytes()
+    now = PB.build(out=tmp_path / "c")
+    adopted = PB.stock_slot_refusal(PB.local_entry()) is None
+    assert now["pinned"]["asset"] and now["pinned"]["manifest"] == adopted
+    assert (now["stock_asset_sha256"] is None) == (not adopted)
 
 
 @real
