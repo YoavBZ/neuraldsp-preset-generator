@@ -30560,6 +30560,103 @@
      "cards": 130,
      "total": 11273
     }
+   },
+   "phase_product_stock_outcome": {
+    "sealed": "2026-12-12, S3 on open-r at origin/main abd6bfd1 (one chained runner; every step exit 0); audited CONFIRMED WITH CORRECTIONS (wording only), zero renders; adopt at S5 on the orchestrator's go under the user's D2",
+    "set": "open-r",
+    "code": "SDS-level",
+    "sdl": "SDL-ok",
+    "sha256": "d20c63e39a8bb13cd516601fb9bf1de77c144e7cdbb9504fde4968cad04097df",
+    "audit_sha256": "86adaede7d206cb618ea7592229131dbd450fabd2eacfb797e1e2812030a6204",
+    "read": "not readable by the score on 26 songs; not shown worse (J0 is a distance: plus is worse)",
+    "pooled": {
+     "n": 26,
+     "mean": 0.006,
+     "lo90": -0.014,
+     "hi90": 0.026
+    },
+    "changed_read": {
+     "n": 8,
+     "mean": 0.019,
+     "lo90": -0.055,
+     "hi90": 0.093,
+     "read": "not readable by the score either"
+    },
+    "zeros_by_construction": {
+     "songs": 18,
+     "why": "same-amp 'gain' songs after B3 (a) and (b) held (14 routed) and the 4 same-amp fallbacks: the pooled interval is narrow because of them, so level means not shown worse"
+    },
+    "by_class_changed": {
+     "clean": {
+      "n": 3,
+      "mean": 0.075,
+      "lo90": -0.011,
+      "hi90": 0.161
+     },
+     "crunch": {
+      "n": 5,
+      "mean": -0.015,
+      "lo90": -0.136,
+      "hi90": 0.107
+     }
+    },
+    "clean_changed": "leans worse, not decided: all 3 are pr12 -> sw50r and all 3 read worse (3 songs, mean 0.075)",
+    "beyond_0_10": {
+     "worse": {
+      "b4e3699d0013": 0.183,
+      "95311fb9adb6": 0.115
+     },
+     "better": {
+      "9ebc6f5a2142": -0.169
+     },
+     "note": "all three changed amp; b4e3699d0013's old amp (ac20) was the true amp"
+    },
+    "sdl_read": {
+     "median_delta_db": -0.25,
+     "changed_amp_row": {
+      "songs": 8,
+      "median_db": 3.9,
+      "grows_on": 5,
+      "max_db": 11.8,
+      "max_song": "bdebd6ccb669",
+      "read": "beside, not a declared hold: on the changed-amp songs the gap to the factory start grows, the new preset further below it (the search moves level-affecting settings freely; J0 is level-free)"
+     }
+    },
+    "control": {
+     "card_path_songs": 2,
+     "max_rel": 0.0
+    },
+    "b3": {
+     "a_ok": true,
+     "a_songs": {
+      "clean": [
+       "be845a7cf64b",
+       "14561c71fa72"
+      ],
+      "crunch": [
+       "5979ba307dfb",
+       "997c6caddd4f"
+      ]
+     },
+     "b_failed": []
+    },
+    "ampfit_n3": {
+     "agree": 3,
+     "n": 7,
+     "read": "beside only; chance level"
+    },
+    "true_amp_crunch": {
+     "n": 18,
+     "old": 8,
+     "new": 9
+    },
+    "renders": {
+     "cards": 140,
+     "searches": 1841,
+     "b3a": 32,
+     "total": 2013
+    },
+    "next": "S5 adoption (its own PR and full review): live check, B6, the old files beside as *.cambridge.json, the restore line, two real model_preset runs on the Any-Mac songs, then phase_product_stock_adopted"
    }
   }
  ],

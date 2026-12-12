@@ -184,8 +184,10 @@ lives in the linked documents. Last updated 2026-12-09.
     open-r (the shipped riffs). The one with fewer amp changes is chosen, never by score.
   - The SDS table reads it by the score: worse if the pooled or the changed-amp interval lies wholly above 0; "not
     readable by the score" inside ±0.05, never "equal". A parity entry: at best it reads level.
-  - S0 (the code, zero renders) is done. The 26 sealed picks repick exactly from stored renders. Next: S1's
-    candidates and checks (zero renders), then S2's controls and answers.
+  - S0 to S3 are done. S2 chose open-r (8 amp changes on the 26, against open-m's 14). S3 (2026-12-12, 2,013
+    renders, audited): SDS-level / SDL-ok, not readable by the score on 26 songs (+0.006 [−0.014, +0.026]); not
+    shown worse. The 8 changed-amp songs: +0.019 [−0.055, +0.093], not readable either; clean leans worse (3/3, not
+    decided); on them the preset plays a median 3.9 dB further below the factory start. Next: S5, the adoption.
 - **brd-ampfit, declared 2026-12-09** ([plan section](board-plan.md#brd-ampfit-the-amp-picked-on-the-songs-own-rebuilt-guitar-declared-2026-12-09);
   ledger `phase_board_ampfit`; code `learn/board_ampfit.py`, `learn/board_ampfit_run.py`,
   `learn/board_ampfit_gridpage.py`). brd-ampfit is the product's preset except the amp: each amp is searched through
