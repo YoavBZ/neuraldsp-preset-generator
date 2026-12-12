@@ -2704,7 +2704,7 @@ published from this module; the release is the product session's, after U5's aud
   by setup: `menu-S.json` (`write_menu_s`, B3) and `a1/plan.json`. Replaced by U1's records: the hold's C2 sources,
   GOAT's mic-list sources, set3's tools. Made at run time: the render slots.
 - The stock slot (`songfile-stock-di-1`: the stock DI sections, the s-table, the stock list) refuses until the ledger
-  holds `phase_product_stock_adopted`. The stock swap (S1 done, S2 to S5 pending) decides the shipped DIs; no stock
+  holds `phase_product_stock_adopted`. The stock swap (S1 to S3 done, S5 pending) decides the shipped DIs; no stock
   audio is staged before that.
 - Coverage (U2's acceptance): every read in U0's two traces is a data-root path with a disposition (member, fetched,
   setup, stock slot, replaced, run time, a member's folder, an absent probe) or a class with a source on another Mac.
@@ -2866,9 +2866,17 @@ Code `learn/product_stock.py`; ledger `phase_product_stock` (later `_sets`, `_an
    - **B3 (b)** (zero renders): every evaluation of the sealed search keeps its usable status under the shifted peak bound.
    - **Cards:** old and new product presets through the true DI, as the parity cards render them. The old card renders fresh beside the new one. Each song's cards go to their own file (`cards/<tag>.json`), written only by the shard that holds the song; the outcome merges them (`load_cards`) and writes the merged `cards.json` beside. Fixed 2026-12-09 before S3 ran: one shared `cards.json` let parallel shards drop each other's rows.
    - **The card-path control:** the parity's own sealed preset is rendered again on the two Any-Mac songs (4 renders) against its sealed J0. brd-prod's presets have no sealed J0: A8's inert time-effect reset (every routed song) and the canonical gate (some songs) change their bytes. The 5 crunch fallbacks have none in either form.
+   - **The result (2026-12-12, open-r, 2,013 renders: searches 1,841, cards 140, B3 (a) 32; audited CONFIRMED WITH CORRECTIONS, wording only):** SDS-level, SDL-ok, so adopt at S5. J0 is a distance, so a plus is worse.
+     - B3 held: (a) on its 4 songs (J0 within 2e-8 relative, peaks with the gain to 0.001 dB), (b) on all 14 same-amp routed songs. The card-path control reproduced its sealed J0 exactly.
+     - Pooled over the 26: +0.006 [−0.014, +0.026] (90%), not readable by the score; not shown worse. 18 of the 26 are 0 by construction (14 same-amp routed songs after B3 and the 4 same-amp fallbacks), which is why the interval is narrow.
+     - The changed-amp read (B1), 8 songs: +0.019 [−0.055, +0.093], not readable by the score either. It leaves room for a loss of up to about 10% in J0 on the songs whose amp changed.
+     - Clean changed amps lean worse, not decided: all 3 are pr12 → sw50r and all 3 read worse (+0.075 [−0.011, +0.161]). Crunch changed: −0.015 [−0.136, +0.107] on 5.
+     - 2 songs worse by more than 0.10 (95311fb9adb6 +0.115, b4e3699d0013 +0.183, whose old amp was the true one), 1 better by more than 0.10 (9ebc6f5a2142 −0.169); all three changed amp.
+     - SDL: the paired median gap to S moves −0.25 dB over the 26. Beside: on the 8 changed-amp songs the gap grows by a median of +3.9 dB, on 5 of 8, each of those 5 further below the factory start (max +11.8 dB, bdebd6ccb669). Not a declared hold, but it is how loud the shipped preset plays.
+     - N3 beside: the carrier value and the true DI agree on the better amp on 3 of 7 changed-amp searched songs (chance level). The true amp on crunch: old 8 of 18, new 9 of 18.
 4. **S4:** page brdo-1, only on SDS-open with D-b = page.
 5. **S5:** adoption after the audit and the go.
-   - **S5 waits for brd-ampfit's grid outcome** (2026-12-09). An adoption mid-grid would stop the grid.
+   - S5 waited for brd-ampfit's grid outcome (2026-12-09); the grid is sealed and brd-ampfit parked (#711), so the wait is over. The orchestrator's go came on 2026-12-12, under the user's D2.
    - B4's live check, then B6: the new `a1/plan.json` equals the old except `stock`, and the s-table names match.
    - The old files move beside as `*.cambridge.json`; the restore line is tested.
    - Two real `model_preset` runs on the Any-Mac songs.
