@@ -54,12 +54,15 @@ for their own copy.
   size, sha256 and licence and getting the user's yes
   ([reference/songfile-setup.md](reference/songfile-setup.md)). What it downloads:
   - **This project's networks** (the guitar-rebuild network C′, fold 2, and the two seeds
-    of the settings model), in the `songfile-data-1` release asset. Their licence:
-    "Ours; trained for educational, non-commercial use on non-commercial sources; for
-    non-commercial use only; takedown on request". They were trained partly on renders
-    of a licensed copy of Neural DSP's plugin and partly on audio released for
-    educational, non-commercial use. They carry no plugin code, audio or impulse
-    responses. If you hold rights in any training audio and want the networks changed
+    of the settings model), in the `songfile-data-1` release asset. They are licensed
+    under Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0,
+    https://creativecommons.org/licenses/by-nc/4.0/), with credit to this project,
+    neuraldsp-preset-generator. The licence line each carries: "CC BY-NC 4.0
+    (https://creativecommons.org/licenses/by-nc/4.0/), neuraldsp-preset-generator; trained
+    for educational, non-commercial use on non-commercial sources; takedown on request".
+    They were trained partly on renders of a licensed copy of Neural DSP's plugin and
+    partly on audio released for educational, non-commercial use. They carry no plugin
+    code, audio or impulse responses. If you hold rights in any training audio and want the networks changed
     or withdrawn, open an issue: it will be honoured.
   - **This project's records** in the same asset (names, numbers and hashes; a smoothed
     average spectrum, not audio), MIT.

@@ -125,8 +125,9 @@ def test_the_stock_asset_is_u2s_stock_members_at_their_pins():
 
 
 def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
-    """D6 as revised (2026-12-09): each net and run record's line is learn/product_bundle's text for its member's tag
-    (the .pt files ours-net, the run .json files ours-record), never a slot and never reworded here."""
+    """D6, CC BY-NC 4.0 since the user's 2026-12-12 call: each net and run record's line is learn/product_bundle's
+    text for its member's tag (the .pt files ours-net, the run .json files ours-record), never a slot and never
+    reworded here."""
     from learn import product_bundle as PB
 
     by = {f["path"]: f for f in TRACKED["files"]}
@@ -135,8 +136,9 @@ def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
     assert sorted(tag[p] for p in ours) == ["ours-net"] * 3 + ["ours-record"] * 2
     for p in ours:
         assert by[p]["licence"] == PB.LICENCES[tag[p]], p
-    assert PB.LICENCES["ours-net"] == ("Ours; trained for educational, non-commercial use on non-commercial sources; "
-                                       "for non-commercial use only; takedown on request")
+    assert PB.LICENCES["ours-net"] == ("CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), "
+                                       "neuraldsp-preset-generator; trained for educational, non-commercial use on "
+                                       "non-commercial sources; takedown on request")       # the user, 2026-12-12
 
 
 def test_the_data_asset_matches_the_staged_bundle_where_it_is_on_disk():

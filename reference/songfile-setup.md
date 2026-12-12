@@ -89,7 +89,7 @@ render:
 
 | Files | Licence |
 |---|---|
-| C′ fold 2 and the settings model's two seeds | Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request |
+| C′ fold 2 and the settings model's two seeds | CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), neuraldsp-preset-generator; trained for educational, non-commercial use on non-commercial sources; takedown on request |
 | this project's records, the average spectrum, the per-amp numbers, the stock list | this repository's MIT licence |
 | X-LANCE's code (ModistAndrew/xlance-msr at 7f55df1f) | MIT, (c) 2025 Yongyi Zang |
 | `gtr_mss.pth` (fetched from upstream, not redistributed here) | MIT per its model card; fine-tuned from BS-RoFormer-SW, which states no licence; trained on MoisesDB and RawStems, per its system card |

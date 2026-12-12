@@ -167,6 +167,7 @@ lives in the linked documents. Last updated 2026-12-09.
     install (its marker, its python running, the shipped lock) without a builder CPython on PATH, as U5's `env -i`
     run needed. Still to do: the GitHub release itself (D9), and, as a separate follow-up on ML's runner side,
     `compare --input`, `--label` for reruns and a song sha256 check in the launcher.
+  - D9 yes 2026-12-12; nets relicensed CC BY-NC 4.0 (the sealed D6 ledger row keeps the earlier wording).
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in

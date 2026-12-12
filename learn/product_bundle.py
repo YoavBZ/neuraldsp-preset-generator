@@ -99,7 +99,7 @@ MEMBER_PATHS = tuple(m[0] for m in MEMBERS)
 
 # The bundle's own pins, beside U1's (`PRC.PINS`) and the board's (`board_rebuild.NETS`, `AVERAGE_SHA`).
 INPUT_LUFS_PORTABLE = "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4"
-MANIFEST_PIN = "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c"   # the adopted form (the stock asset staged)
+MANIFEST_PIN = "6bacc88a84e96f05250a9d6f86d23f820a95dc4a99c5d0576e293dc8f31e8a5a"   # the adopted form; the nets CC BY-NC 4.0 (2026-12-12)
 ASSET_PIN = "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f"
 STOCK_ASSET_PIN = "2b579b38a0ddc5277e4b9e7e4a5dece8d0b462212ef4d64b790ebd571b62485d"
 
@@ -167,8 +167,8 @@ LICENCES = {
                       "by setup, never re-hosted here (D10)",
     "ours-record": "this project's own records (MIT): names, numbers and hashes",
     "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
-    "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial "
-                "use only; takedown on request",          # D6 as revised (2026-12-09, ML's wording)
+    "ours-net": "CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), neuraldsp-preset-generator; trained "
+                "for educational, non-commercial use on non-commercial sources; takedown on request",   # the user, 2026-12-12
     "cc-by-guitar-techs": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record "
                           "14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/"
                           "riffs.json; NOTICE.md)",
@@ -176,6 +176,11 @@ LICENCES = {
                      "retuned, denoised above 3 kHz, faded and assembled into chords (samples/riffs/riffs.json; "
                      "NOTICE.md)",
 }
+# The ledger row `phase_product_anymac_bundle` was sealed with D6's earlier net wording and the manifest it gave; the
+# user relicensed the nets CC BY-NC 4.0 on 2026-12-12 (LICENCES above, MANIFEST_PIN). The sealed row keeps its own.
+LICENCES_SEALED = {**LICENCES, "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; "
+                                           "for non-commercial use only; takedown on request"}
+MANIFEST_PIN_SEALED = "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c"
 # The training sources' terms, as recorded on this Mac (catalogs, the docs' licence tables, the user's approvals).
 SOURCES = {
     "plugin": "Neural DSP Morgan Amps Suite, this project's licensed copy: renders only, no plugin audio or code",
@@ -865,7 +870,8 @@ def u0_coverage(data=None) -> dict:
 # --- the declaration --------------------------------------------------------------------------------------------------------
 
 RESULTS = {             # this Mac, 2026-12-09, zero renders (a test holds the ledger equal)
-    "build": {"members": 33, "asset_bytes": 44454854, "asset_sha256": ASSET_PIN, "manifest_sha256": MANIFEST_PIN,
+    "build": {"members": 33, "asset_bytes": 44454854, "asset_sha256": ASSET_PIN,
+              "manifest_sha256": MANIFEST_PIN_SEALED,
               "manifest_sha256_before_stock": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a",
               "deterministic": "two builds gave the same tar and manifest bytes",
               "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input "
@@ -888,7 +894,7 @@ RESULTS = {             # this Mac, 2026-12-09, zero renders (a test holds the l
                 "unresolved": ["C' fold 2: the cache's bands outside K3 are not on record since the 2026-11-23 "
                                "cleanup; Guitar-TECHS P1 is named from the plan's record only"]},
     "stock_asset": {"set": STOCK_SET, "members": 5, "bytes": 2802281, "sha256": STOCK_ASSET_PIN,
-                    "manifest_sha256": MANIFEST_PIN,
+                    "manifest_sha256": MANIFEST_PIN_SEALED,
                     "built": "2026-12-12, zero renders, from the set's sealed files (stock_from_set, the bytes S5 "
                              "writes): two builds gave the same tar and manifest bytes; songfile-data-1 unchanged "
                              "at ASSET_PIN; the s-table scans clean and the four riffs pass at their pins",
@@ -951,8 +957,8 @@ def declaration():
                            "replaced, run time, a member's folder, an absent probe), or a class with a source on "
                            "another Mac (NOT_BUNDLED); a read classed unclassed, plugin_untracked or not_portable stops "
                            "(the U0 code review's carry-forward)",
-               "licences": dict(LICENCES), "sources_terms": dict(SOURCES), "publish": PUBLISH,
-               "manifest_sha256": MANIFEST_PIN},
+               "licences": dict(LICENCES_SEALED), "sources_terms": dict(SOURCES), "publish": PUBLISH,
+               "manifest_sha256": MANIFEST_PIN_SEALED},
         "u3": PA.declaration_u3(),
         "results": dict(RESULTS),
         "renders": 0,
