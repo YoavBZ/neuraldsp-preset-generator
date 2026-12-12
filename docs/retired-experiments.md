@@ -23,6 +23,16 @@ Removed in the repository cleanup of 2026-12-12.
 | Listening validation | Trial construction, panel selection and scoring | [Validation](listening-validation-results.md) supported the judge for clear clean-to-crunch PR12 differences. The draw rules and trial hash stay tested. | Panel derivation, builder, scorer and study tests |
 | Song-only shortlist, library and hub checks | Shortlists against random lists and the template, library rankings and recognition fixes | [Shortlist](song-only-shortlist-results.md) showed no reliable improvement. The library used a superseded objective and [hub fixes](quick-checks-results.md) did not solve recognition. | Preparation, transcript audit, scoring, library analysis, K3 fixes and study tests. Playback and DI library tests stay. |
 | Amp identification and PR12 | Distinguishing amps, the reach permutation check and PR12 recognition | [Identification](amp-identifiability-results.md) was provisional. The [reach check](amp-reach-results.md) ruled out a joint rerun. [PR12](kill-tests-pr12-results.md) failed K1 and K3. | Identification, null and verdict scripts and their tests. The amp-reach measurement stays. |
+| Listening pages | Arm A, effects and heavy tones | The listener picked [Arm A](arm-a-listening-results.md) on all four audible differences. [Effects](knob-ceiling-2-results.md) required a clear improvement. [Heavy tones](heavy-listening-results.md) gave no winner in block 1 and no decision in block 2. | Three builders and dedicated tests. |
+| Heavy training data cleanup | Whether removing heavy examples helps | [H4, F68](heavy-cleanup-plan.md) showed no retrained variant beating FTm. | Phase driver and dedicated tests. The H4 reader and its tests stay. |
+| X-LANCE comparison and fine-tuning | Separator quality, cost and retraining | [Screen](xlance-screen-results.md) passed quality but exceeded the CPU budget. [Fine-tuning](trusted-data-t0-design.md) reduced level without improving separation. | Screen, fine-tuner, shell chain and study tests including Torch checks. Machine-wide process checks stay. |
+| Shrinkage by SNR | Whether to vary shrinkage with signal quality | [Judge v3](shrink-snr-judge-v3-results.md) kept the fixed 0.5 rule. | Analysis and dedicated tests |
+| Multiple sections | Whether searching more sections helps at equal cost | [Results](multi-section-results.md) showed a gain with extra renders but did not establish it at equal cost. | Study, runner and dedicated tests. The clean DI test now checks the original rule directly. |
+| Set 4 preparation | Prepare the rebuilt-DI chooser confirmation | [Confirmation](set4-confirmation-results.md) succeeded on fresh clean and crunch parts. | One-off preparation script. The manifest, runner and guards stay. |
+
+The set 6 [labelling](validation-set6.md) builder stays because the amendment test
+requires its declared file. The soundspace and bleed audits import `learn/song_soundspace.py`.
+The locator truth workflow still hands off pYIN jobs to `learn/locator_pyin.py`.
 
 The rules these studies set that still hold are elsewhere: the reserved set-3 split is spent
 and guarded (`learn/set3.py`, `learn/set3_confirmation.py`,

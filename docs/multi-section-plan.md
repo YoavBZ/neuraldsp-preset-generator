@@ -1,5 +1,7 @@
 # Many sections per track, not one crop: plan (2026-10-17)
 
+> **Historical procedure (2026-12-12).** The study, runner and dedicated tests were retired. See [retired experiments](retired-experiments.md) for the original code.
+
 Declared 2026-10-17. Step 1 (zero renders) has run; step 2 has not rendered anything except a
 6-setting smoke test (22 renders, to a scratch folder, not used). Development data only. Code:
 `learn/multi_section.py`, `learn/multi_section_run.zsh` (the runner), tests

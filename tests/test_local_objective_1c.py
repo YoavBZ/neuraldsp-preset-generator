@@ -114,6 +114,23 @@ def test_part_signals_loads_the_separator_crop_and_rebuild(tmp_path, monkeypatch
     assert "mega53" not in sig
 
 
+# Older worktrees can still run these jobs on the same machine.
+def test_xlance_render_and_separation_commands():
+    py = "/x/.venv/bin/python -u -m learn.xlance_finetune"
+    assert M.is_render_process(f"{py} vreal-render --shard 0/3")
+    for other in ("report", "r0", "train --fold 0", "vreal-predict", "separate --fold 0"):
+        assert not M.is_render_process(f"{py} {other}")
+    for sep in ("prep", "separate --fold 1 --device cpu", "vreal-stems"):
+        assert M.is_separation(f"{py} {sep}")
+
+
+def test_gate_train_and_train_d_count_as_mps_training():
+    for cmd in ("gate", "train --fold 0", "train-d --seed 20261042"):
+        assert C.is_training(f"/x/msst-venv/bin/python -u -m learn.xlance_finetune {cmd}")
+    for cmd in ("prep", "separate --fold 0 --device mps", "report", "probe"):
+        assert not C.is_training(f"/x/python -u -m learn.xlance_finetune {cmd}")
+
+
 def test_separation_patterns_hold_renders():
     py = "/x/.venv/bin/python"
     assert M.is_separation(f"{py} -m learn.local_objective_1c separate")

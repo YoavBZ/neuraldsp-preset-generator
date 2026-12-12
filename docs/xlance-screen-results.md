@@ -1,5 +1,7 @@
 # X-LANCE against Mega-53 fast: separator screen results (2026-10-21)
 
+> **Historical procedure.** The screen and its tests were retired. See [retired experiments](retired-experiments.md) for the original code.
+
 Run under the [plan](xlance-screen-plan.md) (cb04445, declared and reviewed before any download).
 Development data only. Ledger entry `xlance-screen`.
 - **Code:** `learn/xlance_screen.py`, tests `tests/test_xlance_screen.py`.
