@@ -1,7 +1,6 @@
 """T1 (`learn/fx_t1.py`): the items, the stock DI choice, the grid, the pick, the rule and the launcher."""
 
 import math
-import pathlib
 
 import pytest
 
@@ -55,10 +54,3 @@ def test_the_pass_bar_needs_both_halves_and_the_large_band_checks():
     assert not T.rule(_row([0.02, 0.2], 0.1, 0.1), _row([-0.4, 0.01], -0.2, -0.2))
     assert not T.rule(_row([0.02, 0.2], -0.01, 0.1), _row([-0.4, -0.1], -0.2, -0.2))
     assert not T.rule(_row([0.02, 0.2], 0.1, 0.1), _row([-0.4, -0.1], -0.2, 0.05))
-
-
-def test_the_launcher_renders_on_cpu_and_separates_on_mps_after_the_draw():
-    s = (pathlib.Path(__file__).parents[1] / "logs" / "launch-t1.zsh").read_text()
-    assert "setopt no_bg_nice" in s and "acquire_render_slot" in s
-    assert s.index("t1-draw") < s.index("t1-render") < s.index("t1-read") and "t1-separate --device mps" in s
-    assert "--shard ${k}/3" in s

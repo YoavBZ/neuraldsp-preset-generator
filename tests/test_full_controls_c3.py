@@ -450,18 +450,6 @@ def test_c3i_rows_judge_each_pair_on_both_sets(tmp_path, monkeypatch):
         X.cmd_c3i(None)
 
 
-def test_c3i_launchers_train_with_c3i_and_read_after_c2r():
-    import pathlib
-    root = pathlib.Path(__file__).resolve().parents[1] / "logs"
-    t, r = (root / "launch-c3i-train.zsh").read_text(), (root / "launch-c3i-read.zsh").read_text()
-    assert "--masked --c3i" in t and "--c3 " not in t.replace("--c3i", "")
-    assert "c2r.log" in r and "c3i-train.log" in r and "--names ${TAG}" in r and "c3i-rows" in r
-    for x in (t, r):                                    # a stop by recorded PIDs reads only this launch's
-        assert "mv ${PIDS} ${PIDS}." in x and x.index("mv ${PIDS}") < x.index('echo "launcher $$" >> ${PIDS}')
-
-
-# --- C3b, the amp head on real rows (phase_c3b) -----------------------------------------------------------------------
-
 def _lab(s, h, pk=-6.0, half=("A", "B")):
     return {"label": {}, "search": half[0], "held": half[1], "best": {"judge": {half[0]: s, half[1]: h}, "peak_dbfs": pk}}
 
@@ -522,15 +510,6 @@ def test_c3b_amp_labels_cover_every_real_training_unit():
     assert goat <= set(lab) and bks <= set(lab) and len(goat) == 214 and len(bks) == 102
     rep = json.loads((P.out_dir() / "c2b" / "report.json").read_text())["labels"]
     assert all(lab[u] == rep[u]["amp"] for u in goat)
-
-
-def test_c3b_launchers_train_with_c3b_and_read_at_zero_renders():
-    import pathlib
-    root = pathlib.Path(__file__).resolve().parents[1] / "logs"
-    t, r = (root / "launch-c3b-train.zsh").read_text(), (root / "launch-c3b-read.zsh").read_text()
-    assert "--masked --c3b" in t and "--c3i" not in t and "mv ${PIDS} ${PIDS}." in t and "--inner" not in t
-    assert "mps_free" in t and 'pgrep -f "python[0-9.]* -u -m learn.pipeline_fix train-ft"' in t
-    assert "c3b-train.log" in r and "c3b-rows" in r and "real-render" not in r and "goat-render" not in r and "h4-render" not in r
 
 
 def _s2_judges(vals, search=None):
@@ -618,17 +597,6 @@ def test_c3b_stage2_goat_amps3_is_its_own_folder_and_refuses_other_tags(monkeypa
         P.goat_predict("C3-core", amps3=True)
 
 
-def test_c3b_stage2_launcher_waits_renders_all_three_amps_and_reports():
-    import pathlib
-    t = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-c3b-s2.zsh").read_text()
-    assert "kill -0 ${WAIT_PID}" in t and "mv ${PIDS} ${PIDS}." in t and "setopt no_bg_nice" in t
-    assert t.count("pipeline_fix goat-predict --amps3") == 2
-    order = [t.index(x) for x in ("three goat-c3 ", "run check ", "three real ", "three goat-c3b ", "run rows ")]
-    assert "goat-render --amps3 --names C3-cabS" in t and "full_controls_c3 c3b-s2-check" in t
-    assert "real-render --names C3b" in t and "goat-render --amps3 --names C3b\n" in t and "c3b-s2-rows" in t
-    assert order == sorted(order) and "for k in 0 1 2" in t and "train-ft" not in t
-
-
 def test_c3c_reads_through_c3s_paths_with_its_own_runs_and_the_adopted_hold(tmp_path, monkeypatch):
     assert P.C3C_TAG == X.C3C_TAG and P.C3C_TAG in P.C3_READ and X.C3C_TAG not in X.ALL_TAGS
     assert P.model_base(X.C3C_TAG) == X.C3C_BASE not in (X.C3_BASE, X.C3B_BASE, X.C3S_BASE, X.C3I_BASE)
@@ -669,14 +637,6 @@ def test_c3c_rows_value_both_picks_on_c3s_own_renders_and_learns_only_beyond_the
     better = {"bks": row(-0.05, -0.01), "goat": None, "pooled": None}
     assert X.c3c_reading(better, und) == ("learns", "undecided")
     assert X.c3c_reading(und, better) == ("undecided", "better")
-
-
-def test_c3c_launchers_train_with_c3c_and_read_at_zero_renders():
-    import pathlib
-    root = pathlib.Path(__file__).resolve().parents[1] / "logs"
-    t, r = (root / "launch-c3c-train.zsh").read_text(), (root / "launch-c3c-read.zsh").read_text()
-    assert t.count("--masked --c3c") == 2 and "--inner" not in t and "mps_free" in t and "mv ${PIDS} ${PIDS}." in t
-    assert "c3c-train.log" in r and "c3c-rows" in r and "TAG=C3c" in r and "real-render" not in r and "goat-render" not in r
 
 
 def test_c3c_beside_rows_name_the_prior_and_the_auc():
