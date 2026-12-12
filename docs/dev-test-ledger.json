@@ -30782,6 +30782,47 @@
     "null_rule": "none: S5's cards (product_stock.card) kept no alone audio, so neither song has a residual; ln J0 on half B alone",
     "unchanged": "PCF_TABLE, compare, the trace's stops, the leak, the parity path before adoption",
     "renders": 0
+   },
+   "phase_product_anymac_plan": {
+    "sealed": "2026-12-12, at origin/main 3ecd07d2 (#716): U3's plan on S5's references, the stock adopted; zero renders",
+    "sha256": "b5434d1fadb3e75738cb4ce69124aa3632f5f16e18046ebbd33fecaf0e0dbd64",
+    "reference": "s5",
+    "runs_sha256": "2915bf35d95b616682f060bed2ed9caec0656232e4d906ab5520d68e8191fa41",
+    "songs": {
+     "63058735d1d4": {
+      "cls": "crunch",
+      "route": "rebuild",
+      "preset_sha256": "3d70fcbba193440277c3ed79925d7d3ee6f553aa8331d55a49a37fd3e92c50da",
+      "reference_xml_sha256": "903a95a54d8bdf92ddb2e4f74615a6e2d54fa1f1824fea28366ed02a94c90c90"
+     },
+     "635f78ef5f20": {
+      "cls": "clean",
+      "route": "rebuild",
+      "preset_sha256": "9a9bf9af30962fa544e5ee257e8047eb63b0a41f5bd30e87174964f0bc19f07a",
+      "reference_xml_sha256": "df90aec42331f242b47f56417e1ff5765e17377db8e807c199a587cedbb982f4"
+     }
+    },
+    "stages_s5_this_mac": {
+     "63058735d1d4": {
+      "first_differing": null,
+      "equal": {
+       "stem": true,
+       "answers": true,
+       "di": true,
+       "carrier": true
+      }
+     },
+     "635f78ef5f20": {
+      "first_differing": null,
+      "equal": {
+       "stem": true,
+       "answers": true,
+       "di": true,
+       "carrier": true
+      }
+     }
+    },
+    "next": "U5: setup under a scratch HOME (the product session), the two product runs with no --name, compare with --export-list, cards only where a preset differs, outcome"
    }
   }
  ],
