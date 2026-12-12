@@ -2,18 +2,17 @@
 `board` `phase_board_x_parity`). Sealed records stay `render_path` "original"; this is the evidence that they carry
 over to X, the plugin the user keeps (2026-12-05).
 
-    $MAIN -u -m learn.board_x_parity run --shard k/3 --data-dir D   # renders; k = 0, 1, 2
+The historical run phase requires both editions. It refuses before reading songs or rendering
+because new Morgan renders support only X. Existing records still support these commands:
+
     $MAIN -m learn.board_x_parity seal --data-dir D                 # zero renders: <board>/x-parity.json, once
     $MAIN -m learn.board_x_parity recipe --data-dir D               # no render: part C's recipe for X, once
 
-Each sealed entry's preset on each self-built song is rendered by the board's own render (`board.render_preset`:
-a fresh process, one priming render, isolate, 0.25 s trimmed, mono) on X, and judged as the board judges it
-(`board.judge_truth` against the song's stored truth). For brd-model the same preset is also rendered on the
-original, while it is installed, for the direct comparison (level, difference, third-octave bands, J0 between the
-two). Each song's true preset is rendered on X once, against the stored truth. A preset file whose sha256 is not the
-one the entry's score.json sealed is refused.
+The original run compared every sealed preset on X with the stored score. It also rendered the
+brd-model preset on the original Morgan for a direct comparison. That comparison cannot use X
+for both sides.
 
-Rows go to <board>/x-parity/rows-<k>.json (rewritten after each song); `seal` merges them with the side
+Stored rows live in <board>/x-parity/rows-<k>.json. `seal` merges them with the side
 measurements kept in <board>/x-parity/ (time effects, the change warmup, the preset folders) into x-parity.json.
 No title or path goes to git. No numpy at import.
 """
@@ -123,9 +122,20 @@ def render(doc, di, edition_name):
         CB.new_renderer = saved
 
 
+def require_original():
+    """The historical comparison needs a genuine original render, even on an X-only Mac."""
+    from learn import morgan_edition as ME
+
+    if ME.ORIGINAL not in ME.EDITIONS:
+        raise SystemExit("The parity run requires the retired original Morgan edition. "
+                         "Use the sealed x-parity.json for the historical comparison.")
+
+
 def song_row(entry, tag, root=None, truth_done=frozenset()):
     """One entry's preset on one song: X against the sealed score (and the original, for DIRECT); the song's true
     preset on X once per shard. -> the row."""
+    if entry == DIRECT:
+        require_original()
     score = json.loads((B.entry_dir(entry, root) / "score.json").read_text())["songs"][tag]
     path = B.preset_path(entry, tag, root)
     if file_sha(path) != json.loads((B.entry_dir(entry, root) / "entry.json").read_text())["presets"][tag]:
@@ -155,6 +165,8 @@ def song_row(entry, tag, root=None, truth_done=frozenset()):
 
 
 def cmd_run(args):
+    # All shards belong to one comparison. Refuse before accessing a single song.
+    require_original()
     k, n = (int(x) for x in args.shard.split("/"))
     root = args.data_dir
     todo = shard_of(jobs(root), k, n)
@@ -281,7 +293,7 @@ def cmd_recipe(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.board_x_parity", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run")
+    r = sub.add_parser("run", help="Historical only. Requires the retired original Morgan edition.")
     r.add_argument("--shard", default="0/1")
     s = sub.add_parser("seal")
     c = sub.add_parser("recipe")

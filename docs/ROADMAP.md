@@ -47,8 +47,9 @@ lives in the linked documents. Last updated 2026-12-09.
 - **The board renders on Morgan Amps Suite X** (2026-12-05; the user retires the original plugin): X rendered
   silence until its engine got one turn of the host's main run loop, which learn's render server now gives it
   ([measuring](measuring-against-the-plugin.md#the-x-editions-need-the-main-run-loop-to-turn-once)). Learn renders
-  X by default (`learn/morgan_edition.py`; `NDSP_MORGAN_EDITION=original` while the original is installed) and reads
-  presets from X's folder. Every sealed entry's presets re-rendered on X against their sealed scores
+  X only and reads presets from its folder. The original edition survives as a historical label.
+  The parity run now refuses before rendering because it required both editions.
+  The comparison of X with every sealed entry is preserved
   (`learn/board_x_parity.py`; ledger `phase_board_x_parity`); sealed records keep render path "original". Part C's
   recipe is re-sealed for X (`phase_board_x_recipe`). Time effects (reverb, doubler, delay) are not at parity; no
   board preset uses them.

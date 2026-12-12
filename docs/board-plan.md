@@ -1494,6 +1494,10 @@ board read.
 
 ## The board renders on Morgan Amps Suite X (2026-12-05)
 
+> **Status, 2026-12-13.** The edition switch below describes the original run.
+> New renders require X. The parity run now stops before accessing songs or rendering.
+> The sealed comparison and recipe remain available as historical evidence.
+
 The user retires the original Morgan Amps Suite, so every board render moves to Morgan Amps Suite X (MASX 1.0.0).
 X rendered exact silence through our host until its engine got one turn of the main run loop after its first render;
 learn's bounded server now gives it that turn (docs/measuring-against-the-plugin.md). Learn renders X by default

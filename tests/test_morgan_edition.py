@@ -1,5 +1,5 @@
-"""learn/morgan_edition.py: learn renders Morgan Amps Suite X by default, in the original's layout up to the plugin,
-and warms a render after a setting change on X (2026-12-05)."""
+"""learn/morgan_edition.py: learn renders Morgan Amps Suite X only. Change warm-up is opt-in.
+Historical records keep the original edition label."""
 
 import pytest
 
