@@ -96,7 +96,7 @@ MEMBER_PATHS = tuple(m[0] for m in MEMBERS)
 
 # The bundle's own pins, beside U1's (`PRC.PINS`) and the board's (`board_rebuild.NETS`, `AVERAGE_SHA`).
 INPUT_LUFS_PORTABLE = "17dd216bdff0c7bfc6ba14c324f6ad15cf965490cc6503a5ece6fd718eb304c4"
-MANIFEST_PIN = "ce41d36006f567c61a2105ae5aa33fe05605dc9653e631f1b87132673fd81f58"   # before the stock slot fills
+MANIFEST_PIN = "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a"   # before the stock slot fills
 ASSET_PIN = "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f"
 
 GTR_MSS = {"path": f"{XL}/weights/gtr_mss.pth", "hf_repo": "chenxie95/xlance-msr-ckpt",
@@ -143,8 +143,8 @@ LICENCES = {
                       "by setup, never re-hosted here (D10)",
     "ours-record": "this project's own records (MIT): names, numbers and hashes",
     "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
-    "ours-net": "this project's own network weights, shipped by the user's D6 (2026-12-09) with every training "
-                "source named (training-sources: SOURCES) and the takedown line",
+    "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial "
+                "use only; takedown on request",          # D6 as revised (2026-12-09, ML's wording)
 }
 # The training sources' terms, as recorded on this Mac (catalogs, the docs' licence tables, the user's approvals).
 SOURCES = {
