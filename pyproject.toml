@@ -50,7 +50,7 @@ packages = ["format", "packs", "analysis", "match", "scripts"]
 # FileNotFoundError and lacks `packs/*/manifest.json`, the project's contract.
 [tool.setuptools.package-data]
 analysis = ["loss_profiles.json", "loss_profiles-v2.json", "loss_profiles-v3.json"]
-packs = ["*/manifest.json", "*/recipes.json", "*/tone.md", "*/eq_basis.json", "*/drive_curve.json", "*/warm_start_benchmark_*.json"]
+packs = ["*/manifest.json", "*/recipes.json", "*/tone.md", "*/eq_basis.json", "*/drive_curve.json"]
 scripts = ["au_probe.swift", "au_render.swift", "au_render_server.swift", "au_silence_check.swift"]
 
 [tool.pytest.ini_options]

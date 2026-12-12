@@ -731,6 +731,8 @@ installed.
 
 ### M7 — Research, only after M5 lands
 
+> **Retired 2026-12-12.** The M7 tools below are no longer in the tree; their commands run at commit 8246a12a. See "M7-1 closed" and [retired-experiments.md](retired-experiments.md).
+
 > **Status:** M7-1's atlases were built, measured and then removed from the
 > repository — see "M7-1 closed" at the end of this section. M7-2 is a negative
 > result.
@@ -1354,22 +1356,23 @@ played guitar ("M7-1 on a played guitar"), and as training data for a warm-start
 model (M7-2, below). So they are no longer in the repository, `show.py` no longer
 reports atlases, and the skills say not to build one to start a match from.
 
-The tools stay: `build_response_atlas.py`, `query_response_atlas.py`,
-`compare_response_atlases.py`, `benchmark_warm_start.py` and
-`benchmark_match.py --atlas` all take explicit files, and every build command in
-this section still rebuilds its atlas — 3 to 40 minutes each on an idle machine.
-The M7 sections above describe files that are now in git history, and so does
-`packs/morgan/warm_start_benchmark_pr12.json`, which stays as M7-2's record and
-names the PR12 atlas it was measured on. To have the atlases back exactly as
-measured, without staging them:
+**The tools were retired too (2026-12-12).** `match/atlas.py`,
+`match/regressor.py`, `build_response_atlas.py`, `query_response_atlas.py`,
+`compare_response_atlases.py`, `benchmark_warm_start.py`,
+`benchmark_match.py --atlas` and M7-2's record
+`packs/morgan/warm_start_benchmark_pr12.json` were removed with the benchmark JSONs
+under `docs/data/matching/atlas-benchmark-*` (see
+[retired-experiments.md](retired-experiments.md)). The commands in the M7 sections
+run at commit 8246a12a; the atlases themselves are at 55490f9:
 
 ```bash
 git restore --source=55490f9 --worktree -- 'packs/*/response_atlas_*.json'
 ```
 
-`.gitignore` keeps them from being committed again. The three Morgan topologies
-they were built on are frozen in `tests/atlas_topologies.json` and checked against
-the templates, so the build commands above still rebuild the same atlases.
+The fixed tone topology those atlases sampled — amp selected, effects held off,
+both cabinets on — lives on in `match/topology.py`, which the signal and recording
+benchmarks use. The three Morgan topologies are frozen in
+`tests/tone_topologies.json` and checked against the templates.
 
 On the synthetic chain, building without `--template` works for PR12 and AC20,
 fails its own held-out step for SW50R ("held-out renderer exposes a different

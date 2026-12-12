@@ -92,19 +92,19 @@ def fixed_topology(space: Space, amp: str, template_values: Optional[Mapping],
     (every sampled control centred, in the benchmark's key spelling) and the
     `discrete` positions — switches and selectors — held after every inversion.
     """
-    from match import atlas, benchmark, invert
+    from match import benchmark, invert, topology as tone
 
     if template_values is None:
-        template_values = atlas.fixed_topology_seed(space, amp)
-    fixed = atlas.tone_topology(template_values, space, amp)
-    paths = {atlas._path(key): value for key, value in fixed.items()}
-    dimensions = atlas.sampling_dimensions(space, fixed, supported)
+        template_values = tone.fixed_topology_seed(space, amp)
+    fixed = tone.tone_topology(template_values, space, amp)
+    paths = {tone._path(key): value for key, value in fixed.items()}
+    dimensions = tone.sampling_dimensions(space, fixed, supported)
     if not dimensions:
         raise SignalBenchmarkError(
             f"the {amp} topology has no continuous control this renderer can drive")
     base = invert.apply_to(benchmark.centre_seed(space),
                            invert.signal_path_selection(space.pack_id, amp), space)
-    seed = invert.apply_to(base, atlas.neutral_settings(paths, dimensions), space)
+    seed = invert.apply_to(base, tone.neutral_settings(paths, dimensions), space)
     discrete = {dimension.path for dimension in space.dimensions
                 if not dimension.continuous}
     return {
@@ -178,7 +178,7 @@ def compare_search_signals(renderer, space: Space, target_di, signals: Mapping,
         stream = streams[index]
         if recordings is None:
             truth = dict(seed)
-            truth.update(benchmark.atlas_vector(dimensions, stream))
+            truth.update(benchmark.topology_vector(dimensions, stream))
             heard_through, arm_signals = target_di, signals
         else:
             truth = None
