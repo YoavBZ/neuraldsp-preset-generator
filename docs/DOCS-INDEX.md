@@ -182,7 +182,8 @@ was declared, what was measured, and the research behind it.
   ampfit-n3's read, the grid's outcome), `learn/board_ampfit_run.py` (ampfit-n3 and the grid: plan, search, feat,
   cards, outcome), `learn/board_ampfit_gridpage.py` (B4's changed-amp page brdg-1); ledger `phase_board_ampfit` and
   its later keys). The amp picked by searching each amp through the song's own rebuilt carrier. Zero renders at
-  declaration.
+  declaration. Parked on 2026-12-09 after the grid read AFG-open (the user's B4 pick;
+  `phase_board_ampfit_outcome`; no brdg-1 page).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan

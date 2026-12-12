@@ -195,8 +195,14 @@ lives in the linked documents. Last updated 2026-12-09.
   - U0 and U1 (zero renders) are done: the AFN, AFG, BRDN and BRDG tables with guards, the pickers (with the 50- and
     100-render checkpoints beside), B6's freeze, the grid runner and B4's changed-amp page brdg-1. At zero renders the
     forced start reproduces all 26 sealed picks and the 21 routed starts.
-  - Next: review, then the grid (42 searches on the 21 routed parity songs, about 11.3k renders) and its AFG cell.
-    AFG-candidate goes to the fresh page brdn-1; AFG-thin, AFG-lean and AFG-open go to the user with brdg-1 (B4).
+  - **Parked (2026-12-09, the user's B4 pick; `phase_board_ampfit_outcome`, AFG-open, audited CONFIRMED WITH
+    CORRECTIONS).** No board change: brd-prod keeps every slot, and the product's amp pick stays the stock-DI pick.
+    - The grid (11,273 renders) changed the amp on 4 built crunch songs only: by the score −0.035 [−0.151, +0.081]
+      (90%, df 3). Over all 21 songs −0.007 [−0.022, +0.009]: not readable by the score.
+    - Why parked: the rebuilt carrier ranks amps at chance (its best amp is the truth's best on 5 of 21 songs). Even
+      the best amp by the truth is worth −0.068, and own-value realises about a tenth of it.
+    - brdg-1 (4 songs, about 32 renders) was not drawn. The brd-open rows stay empty until the swap seals its amps.
+    - Reopen only with a carrier that ranks amps better than chance. ampfit-n3 stays as declared, a record only.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
