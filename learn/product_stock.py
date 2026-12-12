@@ -27,6 +27,12 @@ crunch) against brd-prod (0.7.133), never touching a sealed folder (B5) and neve
     $MAIN -m learn.product_stock write --data-dir ~/ndsp-presets            # model_preset --write-only on our copies
     $MAIN -u -m learn.product_stock cards [--shard k/3] --data-dir ~/ndsp-presets
     $MAIN -m learn.product_stock outcome --data-dir ~/ndsp-presets          # SDS, SDL, B1 rows, N3; seal _outcome
+    S5 (after the audited outcome and the orchestrator's go; nothing live; once each)
+    $MAIN -m learn.product_stock adopt-check --data-dir ~/ndsp-presets      # zero renders, no write: the checks and
+                                                                            # the restore line (adopt/check.json)
+    $MAIN -m learn.product_stock adopt --data-dir ~/ndsp-presets            # zero renders: the switch (adoption.json)
+    $MAIN -u -m learn.product_stock adopt-runs --data-dir ~/ndsp-presets    # two real model_preset runs and a card
+                                                                            # each; seal line for _adopted
     Any time (zero renders): `live-check` (B4: no product-path or board run live), `manifest-check` (B5), `table`,
     `declare`.
 
@@ -73,7 +79,7 @@ CONTROL_SONGS = tuple(ANYMAC_SONGS.values())   # S3's card-path control: the par
 LIVE_FILES = {"stock_dis": "a1/plan.json", "s_table": "ls/s-table.json"}   # under pipeline_fix.out_dir()
 SEALED_ROOTS = (PP.ROOT_DIR, PC.ROOT_DIR)                                   # B5: read only, a manifest before and after
 SCHEMA = {k: f"product-stock-{k}-1" for k in ("plan", "set", "checks", "table", "control", "answers", "b3a", "b3b",
-                                               "cards", "outcome", "manifest", "repick", "marker")}
+                                               "cards", "outcome", "manifest", "repick", "marker", "adopt")}
 
 # the reads (the house's)
 WITHIN_LN = PP.WITHIN_LN             # an interval inside +-0.05 is "not readable by the score"
@@ -731,18 +737,45 @@ def adoption_moves(set_name):
             for rel in LIVE_FILES.values()]
 
 
+def restore_moves(set_name, moves=None):
+    """(Pure.) The restore's four moves, in order: per live file, the set's file aside as `<name>.<set>.json`, then
+    the Cambridge copy back. -> [(source, target)]."""
+    out = []
+    for live, aside in moves or adoption_moves(set_name):
+        mine = str(pathlib.PurePosixPath(live).with_suffix(f".{set_name}{pathlib.PurePosixPath(live).suffix}"))
+        out += [(live, mine), (aside, live)]
+    return out
+
+
+def restore_checks(moves):
+    """(Pure.) The restore's existence checks, all run before any move (the S0 re-check's carry-forward: no
+    half-restore). Each move's source must exist and its target must not, as the chain will find them: a target that
+    an earlier move frees (the live file, moved aside just before its Cambridge copy comes back) is checked as that
+    earlier move's source instead. -> [(path, must_exist)], each path once."""
+    freed, made, out = set(), set(), []
+    for a, b in moves:
+        if a not in made and (a, True) not in out:
+            out.append((a, True))
+        if b not in freed and (b, False) not in out:
+            out.append((b, False))
+        freed.add(a)
+        made.add(b)
+    return out
+
+
 def restore_line(set_name, moves=None):
     """(Pure.) B6: the one-line restore for the ledger, relative to "$PF" (pipeline-fix/): the set's files moved aside
-    (never deleted), the Cambridge files moved back. Each move is guarded: its source must exist and its target must
-    not (`mv -n` alone skips an existing target with exit 0), so the chain stops, non-zero, before anything is
-    overwritten or half-restored."""
-    moves = moves or adoption_moves(set_name)
+    (never deleted), the Cambridge files moved back. Every existence check runs first (`restore_checks`: the four
+    sources exist, the two `.<set>` targets do not; the live targets are freed by the move before them), so a missing
+    or present file stops the chain, non-zero, before any move: nothing is overwritten and nothing is half-restored.
+    Each move keeps its own guard too (`mv -n` alone skips an existing target with exit 0)."""
+    moves = restore_moves(set_name, moves)
     parts = ['cd "$PF"']
-    for live, aside in moves:
-        mine = str(pathlib.PurePosixPath(live).with_suffix(f".{set_name}{pathlib.PurePosixPath(live).suffix}"))
-        for a, b in ((live, mine), (aside, live)):
-            qa, qb = shlex.quote(a), shlex.quote(b)
-            parts += [f"[ -e {qa} ]", f"[ ! -e {qb} ]", f"mv -n {qa} {qb}"]
+    parts += [f"[ -e {shlex.quote(p)} ]" if must else f"[ ! -e {shlex.quote(p)} ]"
+              for p, must in restore_checks(moves)]
+    for a, b in moves:
+        qa, qb = shlex.quote(a), shlex.quote(b)
+        parts += [f"[ -e {qa} ]", f"[ ! -e {qb} ]", f"mv -n {qa} {qb}"]
     return " && ".join(parts)
 
 
@@ -863,20 +896,22 @@ def stock_now(data=None):
     return {"model_data": md, "stock_audio": stock_audio(stock)}
 
 
-def old_stock_record(data=None):
+def old_stock_record(data=None, entry=None):
     """B4: the 0.7.133 (Cambridge) stock record, for runs that reuse sealed 0.7.133 presets without a product run
     (the delay page's 28 reused brd-prod presets): product-stock's plan.json `stock`, recorded by `plan` before any
     set exists and sealed in KEY_SETS before S5 can move the live files. Pass it as each reused song's record and as
-    `mixed_stock_refusal`'s declared base. Refuses when `plan` has not run."""
+    `mixed_stock_refusal`'s declared base. Refuses when `plan` has not run, and when plan.json is not the sealed one
+    (KEY_SETS' `plan_sha256` on origin/main, or in `entry` when given: the S0 re-check's carry-forward)."""
     doc = read(plan_path(data))
     if not doc or not (doc.get("stock") or {}).get("model_data"):
         raise SystemExit("no product-stock plan.json with a stock record: run `plan` first (B4's old-stock base)")
+    doc = sealed_doc(plan_path(data), KEY_SETS, entry, "plan_sha256")
     return json.loads(json.dumps(doc["stock"]))
 
 
-def reused_records(tags, data=None):
+def reused_records(tags, data=None, entry=None):
     """B4: {tag: the old-stock record} for songs whose sealed 0.7.133 presets are reused (`old_stock_record`)."""
-    rec = old_stock_record(data)
+    rec = old_stock_record(data, entry)
     return {t: json.loads(json.dumps(rec)) for t in tags}
 
 
@@ -1970,6 +2005,375 @@ def do_outcome(name, plan, answers, data=None):
     return body, file_sha(work_root(name, data) / "outcome.json")
 
 
+# --- S5: the adoption (after the audited outcome and the orchestrator's go) ---------------------------------------------------
+
+STOCK_DIR = "stock-open"         # under pipeline-fix/: the adopted set's sections, byte-equal copies (the plan's)
+ADOPT_DIR = "adopt"              # under <data>/product-stock/: S5's records and the two real runs
+ADOPT_RUNS = "runs"              # under ADOPT_DIR: one work folder and XML a song
+XML_DIRS = ("xml-before", "xml-after")   # under ADOPT_DIR: --write-only on copies of the two sealed folders
+
+
+def stock_rel(s):
+    """(Pure.) A stock entry's adopted file, relative to pipeline-fix/: `stock-open/<the di's file name>`."""
+    return f"{STOCK_DIR}/{pathlib.PurePosixPath(s['di']).name}"
+
+
+def adopted_stock(stock, pf):
+    """(Pure.) The set's stock block as the live `a1/plan.json` holds it: each `di_path` at its file under pf's
+    STOCK_DIR; unit, di, cls and start_s kept."""
+    return {c: [{**s, "di_path": str(pathlib.Path(pf) / stock_rel(s))} for s in ss] for c, ss in stock.items()}
+
+
+def adoption_targets(stock):
+    """(Pure.) Every path S5 creates or moves under pipeline-fix/, relative: the stock files, the two live files
+    (written after their move aside) and the two Cambridge copies. -> {"new": [...], "live": [...], "aside": [...]}."""
+    return {"new": [stock_rel(s) for c in CLASSES for s in stock[c]],
+            "live": [live for live, _ in adoption_moves("")], "aside": [aside for _, aside in adoption_moves("")]}
+
+
+def adoption_refusal(outcome, chosen, exists, live_why=None, problems=()):
+    """(Pure.) S5's preconditions -> [reasons] (empty: adopt). outcome: the sealed `_outcome` ({set, code, sdl});
+    chosen: `_answers`' chosen set; exists: {relative path under pipeline-fix/: exists now} over
+    `adoption_targets`; live_why: `live_refusal`'s answer; problems: B6's (`plan_equality_problems`,
+    `table_names_problems`) and the hash checks."""
+    out = []
+    if not isinstance(outcome, dict) or outcome.get("code") not in ADOPTING:
+        out.append(f"the sealed outcome is {(outcome or {}).get('code')}: not an adopting cell {ADOPTING}")
+    if (outcome or {}).get("sdl") != "SDL-ok":
+        out.append(f"the loudness row is {(outcome or {}).get('sdl')}: SDL-worse waits on the user (D-e)")
+    if (outcome or {}).get("set") != chosen:
+        out.append(f"the outcome's set {(outcome or {}).get('set')} is not the chosen {chosen}")
+    out += [f"{p}: missing" for p, e in sorted(exists.items()) if p in LIVE_FILES.values() and not e]
+    out += [f"{p}: exists (S5 writes it once)" for p, e in sorted(exists.items()) if p not in LIVE_FILES.values() and e]
+    if live_why:
+        out.append(live_why)
+    return out + list(problems)
+
+
+def runs_agree(row, pre, ln):
+    """(Pure.) A real `model_preset` run against the runner (the plan's adoption check): the same amp, the output
+    gain within one step (GAIN_STEP_DB) and the product preset within SONG_LN of the runner's by the score (|ln J0|
+    on half B). row: `_answers`' row on the adopted set; pre: the run's preset.json. -> [reasons] (empty: agrees)."""
+    out = []
+    if pre.get("amp") != row["amp_new"]:
+        out.append(f"amp {pre.get('amp')} is not the runner's {row['amp_new']}")
+    g = float((pre.get("output_gain") or {}).get("to", math.nan))
+    if not abs(g - float(row["gain_new"])) <= GAIN_STEP_DB + 1e-9:
+        out.append(f"output gain {g} is not within {GAIN_STEP_DB} dB of the runner's {row['gain_new']}")
+    if not abs(ln) <= SONG_LN:
+        out.append(f"the preset is {ln:+.3f} from the runner's by the score (beyond {SONG_LN})")
+    return out
+
+
+def adopt_root(data=None):
+    return root(data) / ADOPT_DIR
+
+
+def outcome_sealed(data=None, entry=None):
+    """The sealed outcome (`_outcome` on origin/main, or `entry`): its record and outcome.json, refused unless the
+    file is the seal's."""
+    entry = PP.main_entry() if entry is None else entry
+    rec = (entry or {}).get(KEY_OUTCOME) or {}
+    if not rec.get("set"):
+        raise SystemExit(f"origin/main's ledger has no {KEY_OUTCOME}: merge the outcome's seal first")
+    return rec, sealed_doc(work_root(rec["set"], data) / "outcome.json", KEY_OUTCOME, entry)
+
+
+def adoption_inputs(data=None, entry=None, pf=None):
+    """(Zero renders, no writes.) Everything S5 needs, read and checked: the sealed outcome and answers, the set's
+    sealed plan.json (KEY_SETS) and s-table (`_answers`' `s_tables_sha256`), the new plan (B6: the live one with
+    `stock` alone replaced) and the targets' state under pipeline-fix/. -> dict with `refusal` ([] to adopt)."""
+    entry = PP.main_entry() if entry is None else entry
+    pf = pathlib.Path(pf) if pf is not None else pf_dir()
+    rec, _ = outcome_sealed(data, entry)
+    answers = the_answers(data, entry)
+    name = rec["set"]
+    probs = []
+    seal = ((entry.get(KEY_SETS) or {}).get("sets") or {}).get(name) or {}
+    set_plan = set_dir(name, data) / "plan.json"
+    if seal.get("plan_sha256") != file_sha(set_plan):
+        probs.append(f"{name}'s plan.json is not {KEY_SETS}' seal")
+    stock = json.loads(set_plan.read_text())["stock"]
+    table_p = work_root(name, data) / "s-table.json"
+    if ((entry.get(KEY_ANSWERS) or {}).get("s_tables_sha256") or {}).get(name) != file_sha(table_p):
+        probs.append(f"{name}'s s-table.json is not {KEY_ANSWERS}' seal")
+    want = sorted(seal.get("sections_sha256") or [])
+    got = sorted(file_sha(s["di_path"]) for c in CLASSES for s in stock[c])
+    if want != got:
+        probs.append(f"{name}'s sections are not {KEY_SETS}' sections_sha256")
+    tg = adoption_targets(stock)
+    if len(set(tg["new"])) != len(tg["new"]):
+        probs.append(f"two of {name}'s sections share a file name under {STOCK_DIR}/")
+    b5 = manifest_refusal(read(manifest_path(data)), manifest_now(data))
+    if b5:
+        probs.append(b5)
+    exists = {p: (pf / p).exists() for p in tg["new"] + tg["live"] + tg["aside"]}
+    old = read(pf / LIVE_FILES["stock_dis"]) or {}
+    new = adopted_plan(old, adopted_stock(stock, pf)) if old else {}
+    if old:
+        probs += plan_equality_problems(old, new)
+        probs += table_names_problems(json.loads(table_p.read_text()), new)
+    return {"set": name, "outcome": rec, "answers": answers, "stock": stock, "old_plan": old, "new_plan": new,
+            "table_path": table_p, "pf": pf, "targets": tg, "exists": exists,
+            "refusal": adoption_refusal(rec, answers.get("chosen"), exists, None, probs)}
+
+
+def adopt_check(data=None, entry=None, pf=None, ps=None):
+    """`adopt-check` (zero renders, no write under pipeline-fix/): S5's preconditions and the restore line, as the
+    adoption would run them, into <data>/product-stock/adopt/check.json (rewritten). -> the doc."""
+    inp = adoption_inputs(data, entry, pf)
+    live_why = live_refusal(ps_now() if ps is None else ps, {os.getpid(), os.getppid()}, markers(data))
+    refusal = inp["refusal"] + ([live_why] if live_why else [])
+    doc = {"schema": SCHEMA["adopt"], "set": inp["set"], "outcome": {k: inp["outcome"].get(k) for k in
+                                                                     ("set", "code", "sdl", "sha256")},
+           "refusal": refusal, "targets": inp["targets"], "exists": inp["exists"],
+           "new_stock": {c: [stock_rel(s) for s in ss] for c, ss in inp["stock"].items()},
+           "restore_line": restore_line(inp["set"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    return save(adopt_root(data) / "check.json", doc, data)
+
+
+def _link_aside(src, dst):
+    """Move src to dst without ever replacing dst: a hard link (refused when dst exists), then src unlinked."""
+    os.link(src, dst)
+    os.unlink(src)
+
+
+def _place_new(p, b, done=None):
+    """Write bytes to a temp file beside p, then link it into place: p appears whole or not at all, and an existing p
+    is never replaced (the link refuses). The temp is recorded in `done` before it is written, so a failure leaves it
+    for the undo to move aside."""
+    p = pathlib.Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    if done is not None:
+        done.append(("tmp", str(tmp)))
+    with open(tmp, "xb") as f:
+        f.write(b)
+        f.flush()
+        os.fsync(f.fileno())
+    os.link(tmp, p)
+    os.unlink(tmp)
+
+
+def _aside_path(p, stamp):
+    return pathlib.Path(f"{p}.failed-{stamp}")
+
+
+def undo_switch(pf, data, done, stamp):
+    """Undo a switch stopped part-way, newest step first, deleting nothing: a new live file (whole or partial) moved
+    aside as `<file>.failed-<stamp>`, then the Cambridge copy linked back to the live path; the stock files and any
+    temp moved into `stock-open.failed-<stamp>/`; `adopt/xml-before` moved aside as `xml-before.failed-<stamp>` (so
+    a rerun can write it again). -> [(step, "done" or the error)]."""
+    pf = pathlib.Path(pf)
+    bin_ = pf / f"{STOCK_DIR}.failed-{stamp}"
+    out = []
+    for ev in reversed(done):
+        try:
+            if ev[0] in ("new", "tmp", "stock"):
+                q = pf / ev[1] if ev[0] != "tmp" else pathlib.Path(ev[1])
+                if q.exists():
+                    if ev[0] == "new":
+                        _link_aside(q, _aside_path(q, stamp))
+                    else:
+                        bin_.mkdir(parents=True, exist_ok=True)
+                        _link_aside(q, bin_ / q.name)
+            elif ev[0] == "aside":
+                live, aside = pf / ev[1], pf / ev[2]
+                if live.exists():
+                    _link_aside(live, _aside_path(live, stamp))
+                if aside.exists():
+                    _link_aside(aside, live)
+            elif ev[0] == "xml":
+                x = adopt_root(data) / ev[1]
+                if x.exists():
+                    os.rename(x, _aside_path(x, stamp))
+            out.append((list(ev), "done"))
+        except OSError as e:
+            out.append((list(ev), f"{type(e).__name__}: {e}"))
+    return out
+
+
+def recovery_commands(done, stamp):
+    """(Pure.) The shell commands that put this Mac back on the Cambridge files from the state a stopped switch
+    reached (`done`), for when the automatic undo itself fails: "$PF" is pipeline-fix/, "$PS" is product-stock/. Each
+    command is guarded and moves, never deletes. The restore line (adopt/check.json) serves only the complete
+    switched state."""
+    q = shlex.quote
+    out = []
+    for ev in reversed(done):
+        if ev[0] == "aside":
+            live, aside = ev[1], ev[2]
+            out.append(f'cd "$PF" && {{ [ ! -e {q(live)} ] || mv -n {q(live)} {q(live + ".failed-" + stamp)}; }} && '
+                       f'[ ! -e {q(live)} ] && [ -e {q(aside)} ] && mv -n {q(aside)} {q(live)}')
+        elif ev[0] == "stock":
+            out.append(f'cd "$PF" && mkdir -p {q(STOCK_DIR + ".failed-" + stamp)} && [ -e {q(ev[1])} ] && '
+                       f'mv -n {q(ev[1])} {q(STOCK_DIR + ".failed-" + stamp + "/")}')
+        elif ev[0] == "tmp":
+            out.append(f'[ -e {q(ev[1])} ] && mkdir -p "$PF"/{q(STOCK_DIR + ".failed-" + stamp)} && '
+                       f'mv -n {q(ev[1])} "$PF"/{q(STOCK_DIR + ".failed-" + stamp + "/")}')
+        elif ev[0] == "xml":
+            x = f"{ADOPT_DIR}/{ev[1]}"
+            out.append(f'cd "$PS" && [ -e {q(x)} ] && mv -n {q(x)} {q(x + ".failed-" + stamp)}')
+    return out
+
+
+def write_only_xmls(data, tag_dir, log=print):
+    """`model_preset.py --write-only` on copies of the two Any-Mac songs' sealed folders (zero renders) into
+    adopt/<tag_dir>/. -> {tag: XML sha256}. An existing 0.7.133 work folder must write the same bytes after S5."""
+    from learn import product_parity_anymac as PA
+
+    out = adopt_root(data) / tag_dir
+    if out.exists():
+        raise SystemExit(f"{out} exists: written once (after a stopped switch, move it aside: the recovery text)")
+    return {PA.SONGS[c]: PA.reference_xml(PA.sealed_work(c, data), c, out, log=log) for c in CLASSES}
+
+
+def do_adopt(data=None, entry=None, pf=None, ps=None, log=print, xmls=None):
+    """S5's switch (zero renders): with nothing live and every check passed, the 0.7.133 XMLs written from copies of
+    the two Any-Mac songs' sealed folders (before), the live check run again just before the first write under
+    pipeline-fix/, the set's four sections copied byte-equal under pf's STOCK_DIR, each live file moved aside as its
+    Cambridge copy (never replaced: a hard link, then the unlink) and the new one placed in its path (written beside
+    as a temp, then linked: `a1/plan.json`, the old with `stock` alone replaced, B6; `ls/s-table.json`, the set's
+    sealed table, byte-equal). Then read back: B6, the live stock's audio is the set's, the live s-table is the sealed
+    one. Any error from the first write to the read-back undoes the switch (`undo_switch`: nothing deleted) and stops
+    with the state reached and the exact recovery commands (`recovery_commands`). -> adoption.json (once)."""
+    chk = adopt_check(data, entry, pf, ps)
+    if chk["refusal"]:
+        raise SystemExit("S5 refuses: " + "; ".join(chk["refusal"]))
+    if (adopt_root(data) / "adoption.json").exists():
+        raise SystemExit("adoption.json exists: S5 switches once")
+    inp = adoption_inputs(data, entry, pf)
+    pf = inp["pf"]
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    done = [("xml", XML_DIRS[0])]
+    try:
+        xml_before = (xmls or write_only_xmls)(data, XML_DIRS[0], log)
+        why = live_refusal(ps_now() if ps is None else ps, {os.getpid(), os.getppid()}, markers(data))
+        if why:
+            raise RuntimeError(why)
+        old_sha = {rel: file_sha(pf / rel) for rel in LIVE_FILES.values()}
+        old_audio = stock_audio(inp["old_plan"]["stock"])
+        for c in CLASSES:
+            for st in inp["stock"][c]:
+                _place_new(pf / stock_rel(st), pathlib.Path(st["di_path"]).read_bytes(), done)
+                done.append(("stock", stock_rel(st)))
+        plan_b = (json.dumps(inp["new_plan"], indent=1) + "\n").encode()
+        table_b = inp["table_path"].read_bytes()
+        for (live, aside), body in zip(adoption_moves(inp["set"]), (plan_b, table_b)):
+            _link_aside(pf / live, pf / aside)
+            done.append(("aside", live, aside))
+            done.append(("new", live))
+            _place_new(pf / live, body, done)
+            log(f"{live}: the Cambridge copy aside as {aside}; the {inp['set']} file placed")
+        now_plan = json.loads((pf / LIVE_FILES["stock_dis"]).read_text())
+        bad = plan_equality_problems(json.loads((pf / adoption_moves('')[0][1]).read_text()), now_plan)
+        bad += table_names_problems(json.loads((pf / LIVE_FILES["s_table"]).read_text()), now_plan)
+        if stock_audio(now_plan["stock"]) != stock_audio(inp["stock"]):
+            bad.append("the live stock's audio is not the set's")
+        if file_sha(pf / LIVE_FILES["s_table"]) != file_sha(inp["table_path"]):
+            bad.append("the live s-table is not the set's sealed table")
+        if bad:
+            raise RuntimeError(f"the read-back after the switch: {bad}")
+    except BaseException as e:
+        undone = undo_switch(pf, data, done, stamp)
+        ok = all(r == "done" for _, r in undone)
+        cmds = recovery_commands(done, stamp)
+        save(adopt_root(data) / f"stopped-{stamp}.json",
+             {"schema": SCHEMA["adopt"], "error": f"{type(e).__name__}: {e}", "done": [list(d) for d in done],
+              "undo": undone, "recovery": cmds}, data)
+        state = ("undone: the live files are the Cambridge ones again; the set's files and xml-before moved aside "
+                 f"(*.failed-{stamp})" if ok else "the undo did not finish: run the recovery commands")
+        raise SystemExit(f"S5 stopped ({type(e).__name__}: {e}); {state}. Recovery, PF = pipeline-fix/, PS = "
+                         f"product-stock/ (adopt/stopped-{stamp}.json):\n  " + "\n  ".join(cmds)) from e
+    doc = {"schema": SCHEMA["adopt"], "set": inp["set"], "outcome_sha256": inp["outcome"].get("sha256"),
+           "old": {"files_sha256": old_sha, "stock_audio": old_audio},
+           "new": {"files_sha256": {rel: file_sha(pf / rel) for rel in LIVE_FILES.values()},
+                   "stock_files": {stock_rel(st): file_sha(pf / stock_rel(st)) for c in CLASSES
+                                   for st in inp["stock"][c]},
+                   "stock_audio": stock_audio(now_plan["stock"])},
+           "aside": {aside: file_sha(pf / aside) for _, aside in adoption_moves(inp["set"])},
+           "restore_line": restore_line(inp["set"]), "xml_before": xml_before,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    return save_once(adopt_root(data) / "adoption.json", doc, data)
+
+
+def runner_j0(name, t, kind, data=None):
+    """The runner's J0 on half B for song t (S3's cards): the new card, or for a "gain" song the old one (B3 (a):
+    the gain moves no J0)."""
+    c = (read(card_path(name, t, data)) or {}).get("cards") or {}
+    k = "old" if kind == "gain" else "new"
+    if k not in c:
+        raise SystemExit(f"{t}: no {k} card in S3's cards")
+    return float(c[k]["j0"]["B"])
+
+
+def real_run(cls, t, d, x, data=None, run=None):
+    """One real `scripts/model_preset.py` run on song t from its song file (`--cls`, `--start 0`, the default
+    route), as the product runs it."""
+    import subprocess
+
+    from learn import board as B
+    from learn import product_parity_anymac as PA
+
+    cmd = [sys.executable, str(B.REPO / "scripts" / "model_preset.py"), "--song", str(PA.song_file(cls, data)),
+           "--cls", cls, "--start", "0", "--work", str(d), "--out", str(x)]
+    r = (run or subprocess.run)(cmd, cwd=str(B.REPO))
+    if r.returncode != 0:
+        raise SystemExit(f"{t}: model_preset exit {r.returncode}")
+
+
+def do_adopt_runs(data=None, entry=None, log=print, run=None, cards=None, xmls=None):
+    """S5's check (renders: two real product runs and a card each): on the Any-Mac songs, the real `model_preset`
+    run on the adopted stock against the runner (`runs_agree`), and the 0.7.133 XMLs written again from copies of the
+    sealed folders, equal to the ones before. Their stage hashes, routes and XMLs become Any-Mac's references.
+    -> runs.json (once)."""
+    from learn import board_fx_set as FS
+    from learn import product_parity_anymac as PA
+    from learn import product_rebuild as PR
+
+    ad = read(adopt_root(data) / "adoption.json")
+    if ad is None:
+        raise SystemExit("no adoption.json: `adopt` first")
+    now = stock_now(data)
+    if now["stock_audio"] != ad["new"]["stock_audio"]:
+        raise SystemExit("the live stock is not the adopted one (B4)")
+    plan, answers = the_plan(data, entry), the_answers(data, entry)
+    name = ad["set"]
+    kinds = kinds_for(name, plan, answers, data)
+    songs, bad = {}, []
+    for cls, t in ANYMAC_SONGS.items():
+        d, x = adopt_root(data) / ADOPT_RUNS / t, adopt_root(data) / ADOPT_RUNS / f"{t}.xml"
+        _guard(d, data)
+        if not (d / "route.json").exists():
+            d.mkdir(parents=True, exist_ok=True)
+            real_run(cls, t, d, x, data, run)
+        pre, route = PR.model_preset(d), read(d / "route.json")
+        doc = FS.prod_doc(route, pre)
+        if stock_refusal(now, stock_now(data)):
+            raise SystemExit("the stock changed during the run (B4)")
+        cd = (cards or card)(t, cls, doc, plan["render_path"], data)
+        ln = math.log(cd["j0"]["B"] / runner_j0(name, t, kinds[t], data))
+        why = runs_agree(answers["rows"][name][t], pre, ln)
+        bad += [f"{t}: {w}" for w in why]
+        songs[t] = {"cls": cls, "agree": not why, "why": why, "ln_B": ln, "card": cd,
+                    "hashes": PA.sealed_hashes(d), "route": PA.route_summary(d), "preset_sha256": doc_sha(doc),
+                    "xml_sha256": file_sha(x) if x.exists() else None,
+                    "song_sha256": file_sha(PA.song_file(cls, data))}
+        log(f"{t} ({cls}): {'agrees' if not why else 'DIFFERS: ' + '; '.join(why)} (ln {ln:+.4f})")
+    after = (xmls or write_only_xmls)(data, XML_DIRS[1], log)
+    if after != ad["xml_before"]:
+        bad.append(f"--write-only on a 0.7.133 folder writes other bytes after S5: {after} vs {ad['xml_before']}")
+    b5 = manifest_refusal(read(manifest_path(data)), manifest_now(data))
+    if b5:
+        bad.append(b5)
+    doc = {"schema": SCHEMA["adopt"], "set": name, "ok": not bad, "why": bad, "songs": songs,
+           "b5": b5 or "the sealed parity folders unchanged",
+           "xml_after": after, "stock": now, "adoption_sha256": file_sha(adopt_root(data) / "adoption.json"),
+           "renders": sum(s["card"].get("renders", 0) for s in songs.values()),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    return save_once(adopt_root(data) / "runs.json", doc, data)
+
+
 # --- the declaration --------------------------------------------------------------------------------------------------------
 
 def declaration():
@@ -2103,7 +2507,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("plan", "candidates", "check-sets", "repick", "table", "render", "pick", "control", "answers",
                  "peak-check", "gain-check", "search", "write", "cards", "outcome", "live-check", "manifest-check",
-                 "tables", "declare"):
+                 "tables", "declare", "adopt-check", "adopt", "adopt-runs"):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=None)
         if name in ("candidates", "table", "render", "pick"):
@@ -2152,6 +2556,23 @@ def main(argv=None):
         doc = do_repick(a.data_dir, log)
         print(f"REPICK: {doc['equal']} of {doc['of']} sealed picks reproduced")
         return 0 if doc["equal"] == doc["of"] else 1
+    if a.cmd == "adopt-check":
+        doc = adopt_check(a.data_dir)
+        print(f"S5 CHECK {doc['set']}: " + ("ready" if not doc["refusal"] else "refuses: " + "; ".join(doc["refusal"])))
+        print(f"restore line (PF = pipeline-fix/): {doc['restore_line']}")
+        return 1 if doc["refusal"] else 0
+    if a.cmd == "adopt":
+        doc = do_adopt(a.data_dir, log=log)
+        print(f"S5 ADOPTED {doc['set']}: live files {json.dumps(doc['new']['files_sha256'])}")
+        print(f"restore line (PF = pipeline-fix/): {doc['restore_line']}")
+        return
+    if a.cmd == "adopt-runs":
+        with run_marker("product_stock adopt-runs", a.data_dir):
+            doc = do_adopt_runs(a.data_dir, log=log)
+        print(f"S5 RUNS {doc['set']}: {'agree' if doc['ok'] else 'DIFFER: ' + '; '.join(doc['why'])}")
+        sha = file_sha(adopt_root(a.data_dir) / "runs.json")
+        print(f"for the ledger's {KEY_ADOPTED}: {json.dumps({'set': doc['set'], 'ok': doc['ok'], 'runs_sha256': sha, 'adoption_sha256': doc['adoption_sha256']})}")
+        return 0 if doc["ok"] else 1
     plan = the_plan(a.data_dir)
     if a.cmd == "table":
         renders_ready(plan, a.set, a.data_dir)

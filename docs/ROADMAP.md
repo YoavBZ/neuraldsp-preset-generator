@@ -188,7 +188,10 @@ lives in the linked documents. Last updated 2026-12-09.
   - S0 to S3 are done. S2 chose open-r (8 amp changes on the 26, against open-m's 14). S3 (2026-12-12, 2,013
     renders, audited): SDS-level / SDL-ok, not readable by the score on 26 songs (+0.006 [−0.014, +0.026]); not
     shown worse. The 8 changed-amp songs: +0.019 [−0.055, +0.093], not readable either; clean leans worse (3/3, not
-    decided); on them the preset plays a median 3.9 dB further below the factory start. Next: S5, the adoption.
+    decided); on them the preset plays a median 3.9 dB further below the factory start. Next: S5, the adoption,
+    coded in 0.7.136 (`adopt-check`, `adopt`, `adopt-runs`; the restore line checks every file before any move) with
+    the song-file manifest's last slots filled (the stock asset songfile-stock-di-1: open-r's riffs and s-table);
+    the switch on this Mac runs after that PR's review and merge.
 - **brd-ampfit, declared 2026-12-09** ([plan section](board-plan.md#brd-ampfit-the-amp-picked-on-the-songs-own-rebuilt-guitar-declared-2026-12-09);
   ledger `phase_board_ampfit`; code `learn/board_ampfit.py`, `learn/board_ampfit_run.py`,
   `learn/board_ampfit_gridpage.py`). brd-ampfit is the product's preset except the amp: each amp is searched through

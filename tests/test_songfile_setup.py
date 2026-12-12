@@ -33,15 +33,12 @@ def sha(b: bytes) -> str:
 
 # --- the tracked manifest and lock ------------------------------------------------------------------------------------
 
-def test_the_tracked_manifest_is_well_formed_and_refuses_while_its_slots_remain():
+def test_the_tracked_manifest_is_well_formed_and_has_no_slot_left():
+    """U2's slots filled from #699, D6's from its licence lines (revised D6), the stock swap's from its adopted set
+    (open-r, the S5 PR): nothing left, so `plan` gives a hash to accept."""
     assert S.problems(TRACKED) == []
-    left = S.slots(TRACKED)
-    assert left, "the stock DIs and U2's asset hashes are not known yet: the manifest must say so"
-    owners = {re.match(r"SLOT:([\w-]+)", t).group(1) for _, t in left}
-    assert owners == {"stock-swap"}          # U2's are filled from #699, D6's from its licence lines (revised D6)
-    assert ("/stock/clean" in dict(left)) and ("/stock/crunch" in dict(left))
-    assert any(w.startswith("/assets[1]/sha256") for w, _ in left)                  # the stock asset
-    assert "unfilled slot" in S.refusal(TRACKED)
+    assert S.slots(TRACKED) == [] and S.refusal(TRACKED) is None
+    assert "SLOT:" not in json.dumps({k: v for k, v in TRACKED.items() if k != "slot_rule"})
 
 
 def test_the_tracked_manifest_covers_u0s_class_table():
@@ -50,8 +47,9 @@ def test_the_tracked_manifest_covers_u0s_class_table():
     paths = [f["path"] for f in TRACKED["files"]]
     gone = [n["prefix"] for n in TRACKED["not_needed"]]
     for prefix, row in T.DATA_ROWS:
-        if prefix.endswith("captures2/sections/"):
-            assert not S.filled(TRACKED["stock"]["clean"]), "the stock DIs are the stock swap's slot"
+        if prefix.endswith("captures2/sections/"):     # the Cambridge sections U0 traced: the swap's riffs instead
+            assert all(s["path"].startswith(prefix.replace("captures2/sections/", "stock-open/"))
+                       for c in ("clean", "crunch") for s in TRACKED["stock"][c])
             continue
         hit = [p for p in paths if p == prefix.rstrip("/") or p.startswith(prefix)] + [g for g in gone if g == prefix]
         assert hit, f"U0's row {prefix!r} ({row}) has no manifest row"
@@ -77,9 +75,15 @@ def test_the_tracked_records_are_u1s_pins():
 
 
 def test_the_tracked_manifest_holds_no_home_path_or_audio():
+    """No audio but the stock asset's four riffs: the plugin's own samples/riffs/ files, byte-equal (CC BY 4.0)."""
+    from learn import product_bundle as PB
+
     text = S.MANIFEST.read_text()
     assert "/Users/" not in text and "/home/" not in text and "Downloads" not in text     # "~/" only, generic
-    assert not any(f["path"].endswith((".wav", ".flac", ".mp3")) for f in TRACKED["files"])
+    audio = {f["path"]: f["sha256"] for f in TRACKED["files"] if f["path"].endswith((".wav", ".flac", ".mp3"))}
+    riffs = json.loads((REPO_ROOT / "samples" / "riffs" / "riffs.json").read_text())["riffs"]
+    assert audio and all(f["asset"] == PB.STOCK_ASSET + ".tar.gz" for f in TRACKED["files"] if f["path"] in audio)
+    assert {p: riffs[pathlib.PurePosixPath(p).stem]["sha256"] for p in audio} == audio
 
 
 def test_the_data_assets_members_are_u2s_bundle():
@@ -91,10 +95,33 @@ def test_the_data_assets_members_are_u2s_bundle():
     rows = S.asset_members(TRACKED, asset["name"])
     assert sorted(rows) == sorted(PB.MEMBER_PATHS)
     assert rows[PB.INPUT_LUFS]["sha256"] == PB.INPUT_LUFS_PORTABLE
-    stock = TRACKED["assets"][1]["name"]
     by = {f["path"]: f for f in TRACKED["files"]}
-    assert by[PB.PF + "/ls/s-table.json"]["asset"] == stock and not S.filled(stock)     # the stock slot (#699)
     assert by[PB.GTR_MSS["path"]]["sha256"] == PB.GTR_MSS["sha256"] and by[PB.GTR_MSS["path"]]["url"] == PB.GTR_MSS["url"]
+
+
+def test_the_stock_asset_is_u2s_stock_members_at_their_pins():
+    """The stock swap's slots, filled from learn/product_bundle's stock asset (open-r): the asset at STOCK_ASSET_PIN,
+    its rows the stock members at STOCK_PINS with their licence lines, and the stock list on those rows in
+    open-r's order (the set's units, di names and starts)."""
+    from learn import product_bundle as PB
+    from learn import product_stock as PS
+
+    asset = TRACKED["assets"][1]
+    assert asset["name"] == PB.STOCK_ASSET + ".tar.gz" and asset["sha256"] == PB.STOCK_ASSET_PIN
+    assert asset["url"].endswith(f"/releases/download/{PB.STOCK_ASSET}/{asset['name']}")
+    assert asset["bytes"] == PB.RESULTS["stock_asset"]["bytes"]
+    rows = S.asset_members(TRACKED, asset["name"])
+    assert {p: f["sha256"] for p, f in rows.items()} == PB.STOCK_PINS
+    lic = {m[0]: m[3] for m in PB.STOCK_MEMBERS}
+    for p, f in rows.items():
+        if p.endswith(".flac"):
+            assert f["class"] == "copy" and f["licence"] == PB.LICENCES[lic[p]]
+    names = {c: [pathlib.PurePosixPath(s["path"]).name for s in TRACKED["stock"][c]] for c in ("clean", "crunch")}
+    assert names == {c: [f"{r}.flac" for r in rs] for c, rs in PS.OPEN_R.items()}
+    for c in ("clean", "crunch"):
+        assert [s["unit"] for s in TRACKED["stock"][c]] == [f"open-r/{c}/{i}" for i in range(2)]
+        assert all(s["start_s"] == 0.0 and s["di"] == "riffs/" + pathlib.PurePosixPath(s["path"]).name
+                   for s in TRACKED["stock"][c])
 
 
 def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
@@ -198,7 +225,7 @@ def test_setup_runs_with_no_third_party_packages():
         try:
             runpy.run_path("scripts/songfile_setup.py", run_name="__main__")
         except SystemExit as e:
-            assert e.code == 1, e.code          # the slots: no hash to accept
+            assert e.code == 0, e.code          # no slot left: a hash to accept
     """, blocked=("numpy", "scipy", "soundfile", "pyloudnorm", "pedalboard", "torch"))
     assert done.returncode == 0, done.stderr
 
@@ -399,9 +426,10 @@ def test_a_manifest_with_slots_gives_no_hash_and_installs_nothing(b, mac, capsys
     assert b.placed() == []
 
 
-def test_the_tracked_manifest_installs_nothing(tmp_path, mac, capsys):
+def test_the_tracked_manifest_installs_nothing_without_its_plan_hash(tmp_path, mac, capsys):
+    """No slot is left (the stock swap filled the last), so only the plan's own hash installs anything."""
     code = S.main(["--data-dir", str(tmp_path), "install", "--accept", "0" * 16])
-    assert code == 1 and "unfilled slot" in capsys.readouterr().err
+    assert code == 1 and "is not this plan's hash" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 

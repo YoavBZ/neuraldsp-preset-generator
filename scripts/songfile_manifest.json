@@ -44,11 +44,12 @@
    "members": "every file row naming this asset; a member's name is its path under the data root (learn/product_bundle.MEMBER_PATHS)"
   },
   {
-   "name": "SLOT:stock-swap: the stock DIs' asset (its own, or inside songfile-data-1), from the swap's adopted set",
-   "url": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
-   "bytes": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
-   "sha256": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
-   "licence": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set"
+   "name": "songfile-stock-di-1.tar.gz",
+   "url": "https://github.com/YoavBZ/neuraldsp-preset-generator/releases/download/songfile-stock-di-1/songfile-stock-di-1.tar.gz",
+   "bytes": 2802281,
+   "sha256": "2b579b38a0ddc5277e4b9e7e4a5dece8d0b462212ef4d64b790ebd571b62485d",
+   "members": "every file row naming this asset: the stock swap's adopted set (open-r, ledger phase_product_stock_outcome): its four CC BY 4.0 riffs, byte-equal to the plugin's samples/riffs/, and its s-table (learn/product_bundle.STOCK_MEMBERS)",
+   "licence": "the riffs CC BY 4.0 (Guitar-TECHS, Zenodo 14963133; EGFxSet, Zenodo 7044411; NOTICE.md and samples/riffs/riffs.json carry the attribution); the s-table ours (this repository's MIT licence)"
   }
  ],
  "files": [
@@ -164,11 +165,47 @@
    "row": "rebuild: C' fold 2, our asset, byte-equal"
   },
   {
+   "path": "learn/trusted-data/pipeline-fix/stock-open/chords.flac",
+   "class": "copy",
+   "asset": "songfile-stock-di-1.tar.gz",
+   "bytes": 621033,
+   "sha256": "e51ba2a4b921558c4a0f70b2a1f10c4610af960a926567eac5ba6c5f1fd09f56",
+   "licence": "CC BY 4.0: EGFxSet (Pedroza, Meza and Roman; Zenodo record 7044411); Clean-set single notes retuned, denoised above 3 kHz, faded and assembled into chords (samples/riffs/riffs.json; NOTICE.md)",
+   "row": "render: the stock DIs (D2: a CC BY swap, its own plan)"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/stock-open/line-mid.flac",
+   "class": "copy",
+   "asset": "songfile-stock-di-1.tar.gz",
+   "bytes": 728622,
+   "sha256": "5bca695a5319c1c4fb487f34fde25ec4a489b27756b5669ec4dbef663f4879bf",
+   "licence": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record 14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/riffs.json; NOTICE.md)",
+   "row": "render: the stock DIs (D2: a CC BY swap, its own plan)"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/stock-open/line.flac",
+   "class": "copy",
+   "asset": "songfile-stock-di-1.tar.gz",
+   "bytes": 734948,
+   "sha256": "f010268002249e198e2eedc6d74b67b64ddc01548ccfecbcc6f2f88c63cf0e8a",
+   "licence": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record 14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/riffs.json; NOTICE.md)",
+   "row": "render: the stock DIs (D2: a CC BY swap, its own plan)"
+  },
+  {
+   "path": "learn/trusted-data/pipeline-fix/stock-open/chords-high.flac",
+   "class": "copy",
+   "asset": "songfile-stock-di-1.tar.gz",
+   "bytes": 715790,
+   "sha256": "29e03e216661dd9186e2852266fd9766056aa0b65c8673a5b133b843a1df9517",
+   "licence": "CC BY 4.0: Guitar-TECHS (Pedroza Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record 14963133); P1 direct-input excerpts cut, joined, faded and level-adjusted (samples/riffs/riffs.json; NOTICE.md)",
+   "row": "render: the stock DIs (D2: a CC BY swap, its own plan)"
+  },
+  {
    "path": "learn/trusted-data/pipeline-fix/ls/s-table.json",
    "class": "record",
-   "asset": "SLOT:stock-swap: the stock DIs' asset (its own, or inside songfile-data-1), from the swap's adopted set",
-   "bytes": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
-   "sha256": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+   "asset": "songfile-stock-di-1.tar.gz",
+   "bytes": 959,
+   "sha256": "9c2f09135cde652bf0184135b56cd61d2d805dbbaf2204634fcb306a4fe73e71",
    "licence": "ours (this repository's MIT licence): per-amp numbers measured through the stock DIs",
    "row": "pick: our asset, byte-equal"
   },
@@ -391,8 +428,34 @@
   }
  ],
  "stock": {
-  "clean": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
-  "crunch": "SLOT:stock-swap: the stock DIs are decided by the stock-DI swap (D2 (c), ledger phase_product_stock); filled from its adopted set",
+  "clean": [
+   {
+    "unit": "open-r/clean/0",
+    "di": "riffs/chords.flac",
+    "path": "learn/trusted-data/pipeline-fix/stock-open/chords.flac",
+    "start_s": 0.0
+   },
+   {
+    "unit": "open-r/clean/1",
+    "di": "riffs/line-mid.flac",
+    "path": "learn/trusted-data/pipeline-fix/stock-open/line-mid.flac",
+    "start_s": 0.0
+   }
+  ],
+  "crunch": [
+   {
+    "unit": "open-r/crunch/0",
+    "di": "riffs/line.flac",
+    "path": "learn/trusted-data/pipeline-fix/stock-open/line.flac",
+    "start_s": 0.0
+   },
+   {
+    "unit": "open-r/crunch/1",
+    "di": "riffs/chords-high.flac",
+    "path": "learn/trusted-data/pipeline-fix/stock-open/chords-high.flac",
+    "start_s": 0.0
+   }
+  ],
   "form": "per class, a list of {unit, di, path, start_s}: `path` under the data root, a file row of class copy; setup writes a1/plan.json's `stock` with each path made absolute"
  },
  "not_needed": [
