@@ -29975,7 +29975,7 @@
       "xlance-weights": "the model card's metadata says MIT; fine-tuned from BS-RoFormer-SW (no licence stated; accepted 2026-10-20); trained on MoisesDB and RawStems (its system card); fetched upstream by setup, never re-hosted here (D10)",
       "ours-record": "this project's own records (MIT): names, numbers and hashes",
       "ours-average": "this project's own: a smoothed average spectrum of C' fold 2's training DIs, not audio (MIT)",
-      "ours-net": "this project's own network weights, shipped by the user's D6 (2026-12-09) with every training source named (training-sources: SOURCES) and the takedown line"
+      "ours-net": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request"
      },
      "sources_terms": {
       "plugin": "Neural DSP Morgan Amps Suite, this project's licensed copy: renders only, no plugin audio or code",
@@ -29989,7 +29989,7 @@
       "tonetwist": "ToneTwist AFx (Zenodo), CC BY-NC 4.0"
      },
      "publish": false,
-     "manifest_sha256": "ce41d36006f567c61a2105ae5aa33fe05605dc9653e631f1b87132673fd81f58"
+     "manifest_sha256": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a"
     },
     "u3": {
      "code": "learn/product_parity_anymac.py",
@@ -30022,7 +30022,7 @@
       "members": 33,
       "asset_bytes": 44454854,
       "asset_sha256": "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f",
-      "manifest_sha256": "ce41d36006f567c61a2105ae5aa33fe05605dc9653e631f1b87132673fd81f58",
+      "manifest_sha256": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a",
       "deterministic": "two builds gave the same tar and manifest bytes",
       "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input level, X-LANCE's gtr_mss entry)",
       "scan": "clean: no member flagged, no tar header flagged; 14 private words, 38 band names outside the attribution list, 17 factory names whitelisted",

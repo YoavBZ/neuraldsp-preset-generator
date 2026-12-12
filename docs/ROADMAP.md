@@ -137,7 +137,8 @@ lives in the linked documents. Last updated 2026-12-09.
 - **Any Mac, declared 2026-12-09** ([plan section](board-plan.md#any-mac-the-song-file-path-off-this-mac-declared-2026-12-09);
   ledger `phase_product_anymac`; code `learn/product_trace.py`). No board change: it ships product 0.7.133's entries to
   any Apple Silicon Mac, as the user chose; the delay detector is the next entry. The user's D2: swap the stock DIs to
-  open-licence ones (its own plan); D6: our nets ship with every training source named.
+  open-licence ones (its own plan); D6 (revised 2026-12-09): our nets ship for educational, non-commercial use,
+  trained on non-commercial sources, with a takedown line; the sources need not each be named.
   - B1 (2 renders): Morgan Amps Suite X rendered under an empty scratch HOME, the canary the same as at release; no
     second account needed (D8).
   - U0: the traced runs on the two sealed parity songs list every file the chain reads, by class and by the plan's
