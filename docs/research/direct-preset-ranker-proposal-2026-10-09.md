@@ -16,8 +16,8 @@ This recommendation is conditional on a metadata admission check establishing th
 ### Why this question now
 
 - The requested [recovery plan](../di-recovery-plan.md) records development menu headroom from known-DI selection, but does not establish that further waveform training is the right intervention. The reserved confirmation failed on both amps and cannot supply another test.
-- The [tone encoder account](../tone-encoder-plan.md) reports strong preset identification on renders followed by failed real-recording selection and hub behavior. Thus another render-identification success would carry little information. This proposal learns the *real-development selection objective* directly.
-- The [rank-calibration declaration](../set3-rank-calibration-plan.md) tested a preset prior plus one mixing weight on recovered-DI scores. This proposal takes new information from the native stem's spectrum; it neither extends that grid nor adjusts that closed result. Its prior and recovered-DI comparators are essential to determine whether the new information helps.
+- The tone encoder account reports strong preset identification on renders followed by failed real-recording selection and hub behavior. Thus another render-identification success would carry little information. This proposal learns the *real-development selection objective* directly.
+- The rank-calibration declaration tested a preset prior plus one mixing weight on recovered-DI scores. This proposal takes new information from the native stem's spectrum; it neither extends that grid nor adjusts that closed result. Its prior and recovered-DI comparators are essential to determine whether the new information helps.
 - The literature inventories support investigating task-specific, content-resistant objectives and grouped validation. They do **not** demonstrate that the ranker proposed here works. This is a hypothesis, with a low-capacity implementation chosen to make a negative result affordable and interpretable.
 
 ## Why defer EGFxSet

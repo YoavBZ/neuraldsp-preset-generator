@@ -4,7 +4,7 @@ A rebuilt DI aligned with its recording is judged at lag −52. When the judge r
 the window because the rebuilt DI looks too quiet (too many pauses, or too few playing
 frames), the recording itself stands in as the activity mask. On set-3 development it
 rescued the one refused part and changed none of 11 control picks
-(`docs/set3-mask-diagnostic-results.md`, adopted in `docs/codex-continuation-review.md`).
+(the set-3 mask diagnostic, retired 2026-12-12; adopted in `docs/codex-continuation-review.md`).
 Untested on mixes, where the recording's activity includes other instruments.
 """
 

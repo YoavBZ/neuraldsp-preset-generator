@@ -1675,10 +1675,10 @@ heavy metal, so testing and perfecting stay clean/crunch-focused.
       are complete ([confirmation](set3-heldout-confirmation-results.md)). Neither
       tested amp passes confirmation; wider search is deferred pending a development
       positive control (step 0).
-    - **DI-free reranker, 2026-10-07** ([rerank-plan.md](rerank-plan.md)): ranking the menu
+    - **DI-free reranker, 2026-10-07** ([retired](retired-experiments.md)): ranking the menu
       by log-mel or PANNs CNN14 distance to renders through other folds' DIs did not pass.
       Neither beats `flatref` paired; `net` stays the best chooser.
-    - **Tone encoder, 2026-10-08** ([tone-encoder-plan.md](tone-encoder-plan.md)): a
+    - **Tone encoder, 2026-10-08** ([retired](retired-experiments.md)): a
       contrastive encoder trained on 16,800 crossed renders identifies presets across
       players (74.5% vs 14%), but as a reranker on real recordings it is worse than
       template+R. Not passed.
@@ -1700,10 +1700,10 @@ heavy metal, so testing and perfecting stay clean/crunch-focused.
 | 2026-10-07 | The average-guitar measure is confirmed by listening (23 of 24 disagreement trials, 6/6 repeats, 6/6 swap) | [listening results](avg-measure-listening-results.md) |
 | 2026-10-07 | Rebuilt-DI preset choice not passed on clean PR12 (8.5% vs 10%); continue to heavier tones and a search beyond the menu | [results](di-recovery-results.md) |
 | 2026-10-07 | Open source only: no cloud APIs, commercial tools, or unlicensed or gated weights; published methods are reimplemented | [round 5](research/round-5-guitar-models.md) |
-| 2026-10-07 | No hand-made DI-free distance reproduces the judge's choices; next are learned ones | [di-free-distance-results.md](di-free-distance-results.md) |
+| 2026-10-07 | No hand-made DI-free distance reproduces the judge's choices; next are learned ones | [retired](retired-experiments.md) |
 | 2026-10-08 | Rebuilding the DI works on heavier tones against the clean default and the stand-in. Against a constant driven preset: SW50R a conditional pass, PR12 not passed, AC20 failed. The constant's definition is to be declared before the held-out confirmation | [set-3 results](di-recovery-set3-results.md) |
 | 2026-10-08 | Reserved confirmation not passed on SW50R or PR12 under either declared timing. Independent numerical/audio checks agree. This learned method does not ship; diagnose on development data and use fresh reserved data for future confirmation | [confirmation results](set3-heldout-confirmation-results.md) |
-| 2026-10-08 | Known-DI development selection shows menu headroom on all three amps. Diagnose the rebuilt chooser's refusal on a fixed panel before more training; neither this diagnostic nor a proxy rescue is confirmation | [development diagnostic](set3-development-diagnostic-results.md), [proxy-check plan](set3-mask-diagnostic-plan.md) |
+| 2026-10-08 | Known-DI development selection shows menu headroom on all three amps. Diagnose the rebuilt chooser's refusal on a fixed panel before more training; neither this diagnostic nor a proxy rescue is confirmation | [retired](retired-experiments.md), [review](codex-continuation-review.md) |
 | 2026-10-09 | Codex continuation reviewed: held-out failure confirmed; ranking works with the true DI, the loss is in the rebuilt DI; native-pilot "failure" was a mis-specified test; research stays in the repo until the plugin is ready | [review](codex-continuation-review.md) |
 | 2026-10-12 | `generate` asks before building the listening page; the user can decline (user decision) | `skills/generate/SKILL.md` step 5b |
 | 2026-10-12 | A mix's top-end roll-off is a reason to check, not to darken (one song, mixed evidence) | `reference/reading-a-reference.md`, #167 |

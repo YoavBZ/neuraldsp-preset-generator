@@ -1,0 +1,27 @@
+# Retired experiments
+
+Code, tests and records of finished experiments that the decisions below closed. They were
+removed from the tree to keep it focused on the product and the active and parked research.
+Each is in git history: check out the named commit to read or rerun one
+(`git show 8246a12a:PATH`, or `git checkout 8246a12a -- PATH`). Parked work (it has a
+reopening condition in [ROADMAP.md](ROADMAP.md)) is kept in the tree, not here.
+
+Last commit with every file listed here: **8246a12a** (main, 0.7.136, 2026-12-12).
+Removed in the repository cleanup of 2026-12-12.
+
+| Group | What it tested | Verdict that closed it | Removed |
+|---|---|---|---|
+| DI-free reranking and our tone encoder (2026-10-07/08) | Ranking the menu without a DI: log-mel and PANNs CNN14 (`learn/rerank.py`), and a contrastive tone encoder trained on crossed renders (`learn/tone_encoder.py`, `learn/render_crossed.py`) | Not passed on clean PR12; the encoder identifies tones across players (74.5% vs 14%) but reranks real recordings worse than the judge ([ROADMAP.md](ROADMAP.md), "Earlier research steps") | code; `rerank-plan.md`, `tone-encoder-plan.md` |
+| Hand-made DI-free distances (2026-10-07) | Distances on the song alone against the judge's choices (`research/di_free_distance.py`) | No hand-made distance picks presets clearly better than a song-blind constant; they track tone only when the notes match | code, test; plan, results, `di-free-distance.json` |
+| Set-3 development diagnostics (2026-10-08/09) | Known-DI menu headroom, activity-mask proxies, prior/score rank calibration, cross-amp pooling (`learn/set3_diagnostic.py`, `set3_mask_diagnostic.py`, `set3_rank_calibration.py`, `set3_cross_amp_diagnostic.py`) | Corrected readings in [codex-continuation-review.md](codex-continuation-review.md): ranking works with the true DI, the loss is in the rebuilt DI; the reference-proxy fallback was adopted and lives on in `learn/rebuilt_judge.py` (kept, tested) | code, tests; plans, results, verification JSON |
+| October DI-recovery pilots and lab controls (2026-10-08/09, Codex) | Native-transfer pilot v1/v2 and its metric probe, Morgan clean-chain controls (control, flatref), timing, input-shift, phase and alignment controls, the broader processing control, the AU startup utility (`learn/di_*_control.py`, `di_domain_pilot.py`, `run_di_domain_pilot*.py`, `di_morgan_*.py`, `di_timing_sensitivity.py`) | [codex-continuation-review.md](codex-continuation-review.md): pilot v2's pairing calibration was mis-specified (native transfer untested); the controls were sound but uninformative; the processing control was void (it never ran); the startup utility duplicated the renderer | code, tests; plans, results, provenance, inputs and verification JSON, reviews, the training-domain audit |
+| Their independent verification scripts | Fresh re-derivations of each October study (`docs/research/*-independent*.py`, the processing study's saved first attempt) | Retired with the studies they verify; some checked one another's source hashes | scripts, archives, transcripts |
+
+The rules these studies set that still hold are elsewhere: the reserved set-3 split is spent
+and guarded (`learn/set3.py`, `learn/set3_confirmation.py`,
+[set3-heldout-confirmation-results.md](set3-heldout-confirmation-results.md)); reporting
+by mean log ratio and wins/losses/ties beside any median (codex-continuation-review.md,
+"What this changes"); AU work runs outside a sandbox that cannot list components.
+The frozen set-3 confirmation manifest (`docs/set3-confirmation-inputs.json`) still names
+some removed files by hash. It already refused before this cleanup (46 of its 159 pinned
+files had changed), which is its purpose now that the split is spent.

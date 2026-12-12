@@ -67,7 +67,7 @@ guitar is a second stage, not in this plan.
 |---|---|---|
 | Arm A, October ([ROADMAP](ROADMAP.md)) | A search through a rebuilt DI against the htdemucs stem: −0.028 and −0.046 against S; +0.012 with the true DI against that stem | X-LANCE's stem (SI-SDR median +17.2 dB with no other guitar, +0.75 dB on a full mix, ladder stage 2); every searched control; the bar is Cen and a blind pick at a heard size |
 | DI robustness, October ([results](di-robustness-results.md)) | 25 parts, 21 factory presets, against template+R | 122 held-out parts in three sets, a menu in today's full space, scored against Cen and against a blind pick |
-| DI-free distances and embeddings ([results](di-free-distance-results.md)) | Compared across different notes: regret 0.35 | The notes are matched (regret 0.04 there) |
+| DI-free distances and embeddings (results) | Compared across different notes: regret 0.35 | The notes are matched (regret 0.04 there) |
 | The reader (the six-step plan) | A learned map from audio to settings, about 290 chains | No map is learned |
 
 **Why it may fail, said plainly.**

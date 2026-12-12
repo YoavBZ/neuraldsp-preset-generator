@@ -4,7 +4,7 @@
 not the current execution plan. The separator upgrade and our own encoder have now
 been tested and did not pass their real-recording gates
 ([separator results](../separator-upgrade-results.md),
-[encoder results](../tone-encoder-plan.md)). The inherited X-LANCE weights were
+encoder results). The inherited X-LANCE weights were
 excluded under the license check recorded in the separator results. The subsequent
 DI-recovery reserved confirmation also failed
 ([results](../set3-heldout-confirmation-results.md)). Follow

@@ -3,7 +3,7 @@
 Declared 2026-10-10. It is committed before the set-4 catalogue, crops or declaration
 JSON exist. Until then the only things read from set 4 are file names, sizes, WAV header
 fields (sample rate, channels, length, subtype) and the readme and licence texts
-([tmp/set4-download.md](../tmp/set4-download.md), local).
+(tmp/set4-download.md, local).
 
 ## Purpose
 
@@ -163,7 +163,7 @@ audio listened to at any step. The building agent sees only the catalogue's fiel
 There are 5 bands now. Perhaps 9–12 later, if the four Internet Archive copies of
 Cambridge sessions (Umbriferous, The Bright Star Alliance, Sonnet & Alcohol, The Laminar
 Flow) and some doubtful-gain bands are added
-([tmp/fresh-bands-research.md](../tmp/fresh-bands-research.md)). Additions must come
+(tmp/fresh-bands-research.md). Additions must come
 before any confirmation reads set 4. Each needs a dated amendment and the same rules.
 
 The power table in [fixed-level-rescore-results.md](fixed-level-rescore-results.md)
@@ -205,7 +205,7 @@ zero, by resampling set 3's development bands:
 Committed before any of these four archives is downloaded, opened or measured. What was
 read about them before this amendment: their track names and file sizes (from the zips'
 central directories by HTTP range requests, in
-[tmp/fresh-bands-research.md](../tmp/fresh-bands-research.md)) and the HTTP headers below.
+tmp/fresh-bands-research.md) and the HTTP headers below.
 
 ### What is added, and why
 
@@ -243,7 +243,7 @@ The lengths, `Last-Modified` and `Memento-Datetime` are the archive's response h
 equals the archived length, `unzip -t` passes (every member's CRC) and its track list
 equals the one read by range requests. Its SHA-256, and the readme and licence lines
 verbatim, are recorded once downloaded, as for the first five
-([tmp/set4-download.md](../tmp/set4-download.md), local). They go to
+(tmp/set4-download.md, local). They go to
 `~/ndsp-presets/references/datasets-set4/<Band - Song>/` like the others.
 
 These are the publisher's own files obtained through a third party. If a readme states a

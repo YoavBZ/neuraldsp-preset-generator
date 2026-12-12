@@ -11,61 +11,61 @@ confirmation failed on both SW50R and PR12, independently verified
 ([results](set3-heldout-confirmation-results.md)). The existing learned method does
 not ship; Phase 3's requirement that Phase 2 pass has not been met.
 
-The [development-only diagnostic](set3-development-diagnostic-plan.md) is complete
-and independently verified ([results](set3-development-diagnostic-results.md)).
+The development-only diagnostic is complete
+and independently verified (results).
 Known-DI selection shows useful menu headroom on all three amps; one recording has
 no valid rebuilt-DI choice. SW50R's recording-band median gap to known-DI selection
 is zero, so the pipeline contrast does not justify more waveform training yet.
-The [fixed-panel activity-proxy diagnostic](set3-mask-diagnostic-results.md) is also
+The fixed-panel activity-proxy diagnostic is also
 complete and independently verified: it rescues one refusal, but none of 11 controls
 improves, so its declared expansion rule fails. The
-[rank-calibration study](set3-rank-calibration-results.md) is also complete and
+rank-calibration study is also complete and
 independently verified: it misses the declared improvement criteria versus the net
 chooser, so that fixed blend is closed. The
-[cross-amp choice diagnostic](set3-cross-amp-diagnostic-results.md) also missed its
+cross-amp choice diagnostic also missed its
 declared criteria, independently verified; no amp-selector or pooled-score tuning
-follows. The [training-domain audit](research/di-domain-transfer-audit-2026-10-08.md)
+follows. The training-domain audit
 has independently checked source claims: audited wet supervision is Morgan renders.
-A [small frozen-model pilot](di-domain-pilot-plan.md) was declared on existing
+A small frozen-model pilot was declared on existing
 licensed P2 pairs, with corrected timing, split caveats and recoverability controls.
 Code/design review and 105 synthetic checks passed; declaration committed `8e5a91b`.
 The mandatory CPU-Torch metric preflight then failed before audio access
-([result](di-domain-pilot-results.md)). Independent numerical-cause review preceded
-the separately declared correction; the [synthetic window-precision probe](di-domain-metric-probe-results.md)
+(result). Independent numerical-cause review preceded
+the separately declared correction; the synthetic window-precision probe
 passes with zero independent mismatches. A separately reviewed coefficient correction
-was [independently reviewed and declared for attempt 2](di-domain-pilot-v2-plan.md).
+was independently reviewed and declared for attempt 2.
 Both runtime preflights pass, but native calibration accepts only 3/12 pairs;
-[independent result verification](di-domain-pilot-v2-results.md) confirms the stop,
+independent result verification confirms the stop,
 with no rendering or neural inference. The subsequent known-DI Morgan
 control used all twelve dry recordings, without microphone alignment. Its
-[procedure](di-morgan-control-plan.md) is independently reviewed and declared,
+procedure is independently reviewed and declared,
 with 178 passing synthetic checks before commit/execution. Its
-[verified result](di-morgan-control-results.md) passes with 72.18% median improvement
+verified result passes with 72.18% median improvement
 versus processed audio directly on all twelve performances; all 767 independent
 checks pass, including byte-identical prediction replay. This does not establish
-benefit over the simple tone-corrected stand-in. The [fixed-render comparison](di-morgan-flatref-plan.md)
+benefit over the simple tone-corrected stand-in. The fixed-render comparison
 was independently reviewed and committed before computation. Its
-[verified result](di-morgan-flatref-results.md) improves all twelve performances
+verified result improves all twelve performances
 over the better simple baseline, median 57.83%; all 1,215 independent checks agree.
-The independently reviewed [known-offset/mismatched-performance control](di-alignment-control-plan.md)
+The independently reviewed known-offset/mismatched-performance control
 of the frozen timing-confidence method used saved dry arrays after declaration and commit. The
-[verified result](di-alignment-control-results.md) passes exact-delay/polarity and
+verified result passes exact-delay/polarity and
 mismatch controls but fails on seven accepted distorted cases with two/three-sample
 errors; all 856 independent checks agree. The reviewed and committed
-[fixed-render score-sensitivity control](di-timing-sensitivity-plan.md) has an
-[verified PASS](di-timing-sensitivity-results.md) at all thirteen offsets; all 23,734
-independent checks agree. The [known input-shift control](di-input-shift-control-plan.md)
+fixed-render score-sensitivity control has an
+verified PASS at all thirteen offsets; all 23,734
+independent checks agree. The known input-shift control
 was independently reviewed and committed before access. Both replay controls pass,
-including twelve exact original predictions. Its [verified PASS](di-input-shift-control-results.md)
+including twelve exact original predictions. Its verified PASS
 at all four shifts has 21,246 agreeing final checks and exact prediction bytes.
-The [fixed periodic phase challenge](di-phase-control-plan.md) was reviewed and
+The fixed periodic phase challenge was reviewed and
 committed before access. All replay/construction controls pass; its
-[verified PASS](di-phase-control-results.md) has twelve wins and 57.56% median
+verified PASS has twelve wins and 57.56% median
 improvement. All 15,976 independent checks agree; this study is closed. No changed thresholds,
 native data access or rescue of the stopped study. No native neural transfer result exists. A domain gap
-remains a hypothesis. The [broader processing attempt](di-morgan-processing-control-results.md)
+remains a hypothesis. The broader processing attempt
 is independently verified INCONCLUSIVE: startup failed before audio, with 235
-agreeing checks. It remains closed. A separately declared [startup check](morgan-au-startup-results.md)
+agreeing checks. It remains closed. A separately declared startup check
 now establishes instance/version/process exit only, with no audio or model access.
 Longer training, stem augmentation and expanding knobs are
 not justified by these results. No reserved audio
@@ -76,15 +76,15 @@ autonomous continuation on 2026-10-08, with consultation only for important deci
 ## Next development steps, 2026-10-09
 
 1. **Broader Morgan processing control — closed inconclusive.** The
-   [declared procedure](di-morgan-processing-control-plan.md) was reviewed and
+   declared procedure was reviewed and
    committed at `df68127` before execution. Original replay controls pass, but
-   startup failed before any new audio returned. [Independent verification](di-morgan-processing-control-results.md)
+   startup failed before any new audio returned. Independent verification
    agrees on all 235 checks; no changed-chain result exists. Preserve all failures;
    never repeat this attempt or compute its missing stages. The first and second
    blocked reviews and all repaired failure paths remain archived.
-   The separate [one-time startup/version/shutdown check](morgan-au-startup-plan.md)
+   The separate one-time startup/version/shutdown check
    was freshly reviewed and committed before host execution. Its
-   [READY result](morgan-au-startup-results.md) reports Morgan 1.1.1, clean logs
+   READY result reports Morgan 1.1.1, clean logs
    and process exit0. No audio/preset/model operation ran; this cannot establish
    renderability or reopen the closed processing test.
 2. **Different development recordings — source and license audit.** Identify
@@ -396,7 +396,7 @@ It runs once all four fold networks are trained, with the gates declared above.
    (it beat its shuffled control on 21–22 of 28 parts). Its predictions join the menu
    as candidates, and the judge chooses through the rebuilt DI.
 3. **A DI-free reranker (E2).** Ran 2026-10-07, not passed
-   ([rerank-plan.md](rerank-plan.md)): neither log-mel nor PANNs beats `flatref` paired.
+   (rerank-plan.md): neither log-mel nor PANNs beats `flatref` paired.
    Rank candidates by an embedding distance
    between the recording and the candidate's renders through *other* bands' DIs, which
    already exist for every K1 part and preset.

@@ -4,23 +4,24 @@ Codex continued the song-to-preset work from `poc/sound-model` (8d8a57a) to cc4f
 then the user stopped it. It had less context than the original session and was often
 interrupted by usage limits. On 2026-10-09 three independent, fresh-context reviews
 re-derived its results from the stored data, with their own code. This document
-records what holds, what doesn't, and the corrected readings. The individual results
-documents carry a short pointer to it.
+records what holds, what doesn't, and the corrected readings. The individual studies'
+code and records were retired on 2026-12-12 ([retired-experiments.md](retired-experiments.md));
+this review keeps their corrected readings.
 
 ## Verdicts
 
 | study | verdict | corrected reading |
 |---|---|---|
 | **Set-3 held-out confirmation** ([results](set3-heldout-confirmation-results.md)) | **valid: failure is real** | See "The held-out confirmation" below. |
-| Known-DI development diagnostic ([results](set3-development-diagnostic-results.md)) | **valid; conclusion corrected** | See "The development diagnostics" below. |
-| Activity-mask diagnostic ([results](set3-mask-diagnostic-results.md)) | **valid; outcome mislabelled** | See "The development diagnostics" below. |
-| Prior/score rank calibration ([results](set3-rank-calibration-results.md)) | **valid; keep the positive part** | See "The development diagnostics" below. |
-| Cross-amp pooling ([results](set3-cross-amp-diagnostic-results.md)) | **valid negative** | See "The development diagnostics" below. |
-| Native-transfer pilot v2 ([results](di-domain-pilot-v2-results.md)) | **wrong as a finding** | See "The native-transfer pilot" below. |
-| Morgan clean-chain controls ([control](di-morgan-control-results.md), [flatref](di-morgan-flatref-results.md)) | **sound, but uninformative** | See "The lab controls and proposals" below. |
+| Known-DI development diagnostic | **valid; conclusion corrected** | See "The development diagnostics" below. |
+| Activity-mask diagnostic | **valid; outcome mislabelled** | See "The development diagnostics" below. |
+| Prior/score rank calibration | **valid; keep the positive part** | See "The development diagnostics" below. |
+| Cross-amp pooling | **valid negative** | See "The development diagnostics" below. |
+| Native-transfer pilot v2 | **wrong as a finding** | See "The native-transfer pilot" below. |
+| Morgan clean-chain controls | **sound, but uninformative** | See "The lab controls and proposals" below. |
 | Timing, input-shift, phase and alignment controls | **uninformative** | See "The lab controls and proposals" below. |
-| Morgan processing control ([results](di-morgan-processing-control-results.md)) | **void, not inconclusive** | See "The lab controls and proposals" below. |
-| Morgan AU startup utility ([results](morgan-au-startup-results.md)) | **drop** | See "The lab controls and proposals" below. |
+| Morgan processing control | **void, not inconclusive** | See "The lab controls and proposals" below. |
+| Morgan AU startup utility | **drop** | See "The lab controls and proposals" below. |
 | Proposals: native data; a direct preset ranker | native data: defer; direct ranker: right direction, likely underpowered | See "The lab controls and proposals" below. |
 
 ## The held-out confirmation

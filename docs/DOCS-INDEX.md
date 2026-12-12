@@ -262,12 +262,6 @@ was declared, what was measured, and the research behind it.
   turned-down AC20 start was closer (9 of 12, weakly: 4 of 7 without bleed), SW50R's not (5 of
   11), PR12 mostly can't tell (blind trials, one listener).
 
-**Song-only distance** (current)
-- [di-free-distance-plan.md](di-free-distance-plan.md) →
-  [results](di-free-distance-results.md): no hand-made distance without a DI picks
-  presets clearly better than a song-blind constant; they track the tone only when the
-  notes match.
-
 **Song-to-preset research and amp choice** (active; individual methods noted below)
 - [supervised-model-plan.md](supervised-model-plan.md).
 - Kill tests: [kill-test-k3-plan.md](kill-test-k3-plan.md),
@@ -293,14 +287,6 @@ was declared, what was measured, and the research behind it.
 - [set3-heldout-confirmation-results.md](set3-heldout-confirmation-results.md): neither
   amp passes under either timing. Independent numerical/audio checks agree; this
   learned method does not ship. Full evidence is linked from the result.
-- [set3-development-diagnostic-plan.md](set3-development-diagnostic-plan.md) →
-  [results](set3-development-diagnostic-results.md): known-DI selection shows menu
-  headroom on all three amps; independently verified. *Review: ranking works with the true
-  DI; by mean the rebuilt DI loses about 0.16 (SW50R) to 0.24 (PR12).* No reserved-data reuse.
-- [set3-mask-diagnostic-plan.md](set3-mask-diagnostic-plan.md) →
-  [results](set3-mask-diagnostic-results.md): both alternative proxies rescue one
-  refusal but change none of 11 control choices. *Review: adopt the reference-proxy
-  fallback ([review](codex-continuation-review.md)).*
 - [driven-baseline-results.md](driven-baseline-results.md): a fixed driven factory preset
   per amp beats the clean template on every reserved crunch and high-gain part (SW50R,
   PR12), and loses on clean parts. `generate` now starts distorted Morgan parts from it.
@@ -319,60 +305,10 @@ was declared, what was measured, and the research behind it.
 - [sim-real-gap-plan.md](sim-real-gap-plan.md) → [results](sim-real-gap-results.md):
   real rooms and mics are not the lever. The rebuild is less coherent with the true DI
   than its own input, so the training loss is.
-- [set3-rank-calibration-plan.md](set3-rank-calibration-plan.md) →
-  [results](set3-rank-calibration-results.md): supervised prior/score blend misses
-  declared criteria versus the net chooser. *Review: rebuilt-DI scores carry about 0.2 of
-  song-specific information over the best song-blind prior; re-weighting adds nothing.*
-- [set3-cross-amp-diagnostic-plan.md](set3-cross-amp-diagnostic-plan.md) →
-  [results](set3-cross-amp-diagnostic-results.md): pooling the three existing amp menus
-  misses all declared routing conditions. Independently verified; no amp-selector or
-  pooled-score tuning follows.
-- [Training-domain audit](research/di-domain-transfer-audit-2026-10-08.md): native
-  paired recordings are absent from audited wet supervision; source claims independently
-  checked. [Frozen-model transfer pilot](di-domain-pilot-plan.md) →
-  [preflight result](di-domain-pilot-results.md): mandatory synthetic NumPy/Torch
-  agreement check failed before audio access. Independent numerical-cause review
-  led to the separately declared correction below. No neural transfer result or new training.
-- [Synthetic metric precision probe](di-domain-metric-probe-plan.md) →
-  [results](di-domain-metric-probe-results.md): shared-window interventions pass at
-  unchanged 1e-8, independently verified; the separate pilot correction is complete below.
-- [Native-chain pilot attempt 2](di-domain-pilot-v2-plan.md) →
-  [results](di-domain-pilot-v2-results.md): both runtime preflights pass; only 3/12
-  native pairs pass calibration, so no neural test followed. *Review: the calibration
-  was mis-specified and the pairs are fine. Native transfer is untested, not
-  inconclusive ([review](codex-continuation-review.md)).*
-- [Known-DI Morgan control](di-morgan-control-plan.md) → [results](di-morgan-control-results.md):
-  verified 72.18% median improvement over processed audio directly, all twelve wins;
-  767 independent checks pass. No native/product claim.
-- [Fixed-render net versus simple tone correction](di-morgan-flatref-plan.md) →
-  [verified result](di-morgan-flatref-results.md): 57.83% median improvement over
-  the better simple baseline, all twelve wins; 1,215 independent checks agree.
-- [Frozen timing-confidence control](di-alignment-control-plan.md) →
-  [verified result](di-alignment-control-results.md): exact-delay/polarity and mismatch
-  controls pass; seven accepted distorted cases miss timing by two/three samples.
-  All 856 independent checks agree.
-- [Fixed-render score sensitivity](di-timing-sensitivity-plan.md): independently
-  reviewed and committed before scoring. [Verified result](di-timing-sensitivity-results.md)
-  passes all tested offsets; 23,734 independent checks agree.
-  Tests common output offsets, not model-input timing.
-- [Known model-input shifts](di-input-shift-control-plan.md): independently reviewed
-  and committed before access. Both replay controls pass, including twelve exact
-  predictions. [Verified PASS](di-input-shift-control-results.md) at all four shifts;
-  21,246 final comparison checks agree, with exact prediction bytes.
-  Next: separately reviewed processing diversity; no native/product claim.
-- [Fixed periodic phase control](di-phase-control-plan.md): reviewed and committed
-  before access. All replay/construction controls pass; [verified PASS](di-phase-control-results.md)
-  has twelve wins and 57.56% median improvement. All 15,976 independent checks agree; this study is closed.
-- [Broader Morgan processing control](di-morgan-processing-control-plan.md): reviewed
-  and declared before execution. [result](di-morgan-processing-control-results.md): *review: void, because Codex's sandbox
-  cannot see AU components, so the study never ran;*
-  all 235 independent checks agree. Replay controls pass; startup failed before
-  audio, so no broader result exists. Closed with full failures and evidence.
-- [Next development steps](di-recovery-plan.md#next-development-steps-2026-10-09):
-  separate [startup/version/shutdown readiness](morgan-au-startup-plan.md) is
-  [READY](morgan-au-startup-results.md), Morgan 1.1.1 with clean logs/process exit0.
-  Reviewed and committed before execution; no audio/preset/model access. Cannot
-  establish rendering or reopen the processing attempt. Check new study feasibility next.
+- [Retired experiments](retired-experiments.md): the set-3 development diagnostics, the
+  October DI-recovery pilots and lab controls with their verification scripts, the
+  DI-free distances, the DI-free reranker and our tone encoder. Removed 2026-12-12;
+  their corrected readings are in [codex-continuation-review.md](codex-continuation-review.md).
 - [Direct preset-ranker proposal](research/direct-preset-ranker-proposal-2026-10-09.md):
   source-only alternative using real development stems and saved average-guitar
   labels. Not declared; metadata admission, complete guitar targets and target
@@ -385,10 +321,6 @@ was declared, what was measured, and the research behind it.
   published recovery/search and augmentation choices, with explicit synthetic-data
   limits. Research hypotheses only; no new model or training run selected.
   No audio or model-asset access.
-- [rerank-plan.md](rerank-plan.md): a DI-free reranker (log-mel, PANNs CNN14) on clean
-  PR12. Not passed.
-- [tone-encoder-plan.md](tone-encoder-plan.md): our own contrastive tone encoder. It
-  passes identification across players (74.5%) but not reranking on real recordings.
 - [separator-upgrade-plan.md](separator-upgrade-plan.md) →
   [results](separator-upgrade-results.md): open separators (Mega-53, X-LANCE) and pan
   isolation against htdemucs_6s. About +1 dB SNR; not passed.
