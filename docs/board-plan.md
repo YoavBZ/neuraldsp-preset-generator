@@ -2766,6 +2766,22 @@ from the plugin tree's tracked ledger.
 Next: U4 (setup, the product session) installs the bundle and the lock; the stock swap's adoption fills the slot; U5's
 starved run reads `PCF_TABLE`.
 
+**U3's reader of S5's references (2026-12-12, `phase_product_anymac_references`; zero renders).** Once the tracked
+ledger holds the stock swap's `_adopted` row, U3's references are S5's two real runs on the Any-Mac songs, as U3
+declared; before it, the sealed parity runs.
+- `plan` reads the stock swap's `adopt/runs.json` and `adoption.json`, each refused unless it is the `_adopted` seal's.
+  The runs must have agreed, the set must be the seal's, and each song's route, preset and XML must be the ones the
+  seal lists.
+- Per song, the run's folder is checked against `runs.json`: its stage hashes and answers' fields, its route and its
+  preset (`board_fx_set.prod_doc`, as S5 recorded it). Its XML must equal the recorded sha256 and `--write-only` on a
+  copy of the folder. The song file must be the run's. The live stock must be the runs' (B4).
+- The render path comes from the stock swap's sealed plan, read with the tracked ledger entry (no git).
+- `cards` renders through `product_stock.card`, as S5 rendered its cards, and reads ln J0 on half B against S5's card.
+  S5's cards kept no alone audio, so the null rule has no song on these references.
+- `stages` seeds from, and compares with, the reference run's folder.
+- On this Mac, against the `_adopted` seal: both songs' references hold, and `--write-only` reproduces both runs'
+  XMLs.
+
 ## brd-delay: a delay detector from the song (declared 2026-12-09)
 
 **The gate.**

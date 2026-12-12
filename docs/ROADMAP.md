@@ -152,6 +152,9 @@ lives in the linked documents. Last updated 2026-12-09.
     same bytes twice, no coverage stop), the training sources of both nets named (D6), the stock slot refusing until
     the stock swap's adoption; the starved run's runner with its cards coded, not run. The stages self-check equals
     the sealed runs on both songs. Next: U4 (setup, the product session).
+  - U3's reader of S5's references (zero renders, `phase_product_anymac_references`): once the stock swap is
+    adopted, U3's `plan` takes S5's two real runs as the references, every field checked against the `_adopted` seal;
+    its cards render as S5's did. Next: U5's starved run.
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in

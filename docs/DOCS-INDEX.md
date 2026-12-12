@@ -145,7 +145,7 @@ was declared, what was measured, and the research behind it.
   U2 and U3: the bundle, its manifest, scan and training sources (`learn/product_bundle.py`, tests
   `tests/test_product_bundle.py`) and the starved run's runner (`learn/product_parity_anymac.py`, tests
   `tests/test_product_parity_anymac.py`); ledger `phase_product_anymac_bundle`, later seals `phase_product_anymac_plan`
-  and `_outcome`.
+  and `_outcome`. U3's reader of S5's references (the stock adopted): ledger `phase_product_anymac_references`.
   **brd-stemfit-lufs** (declared 2026-12-07, its own section of the same plan; code `learn/board_stemfit.py`,
   `learn/board_stemfit_check.py`, `learn/board_stemfit_chain.zsh`; ledger `phase_board_stemfit_lufs`, `_plan`,
   `_stop`, `_outcome`, `_october_plan`): the retrained stemfit nets with LUFS-only carrier levelling on clean,

@@ -121,6 +121,7 @@ def test_trace_stops():
     assert out == sorted({"unclassed read", "plugin_untracked read", "not_portable read",
                           "a data-root read the bundle cannot place"})
     assert PA.trace_stops({"paths": rows[3:4]}, disp) == []
+    assert set(PA.STOP_CLASSES) == {"unclassed", "plugin_untracked", "not_portable"}
 
 
 def test_a_replaced_source_present_in_the_scratch_stops():
@@ -188,7 +189,6 @@ def test_the_tracked_list_never_probes_lzma(tmp_path, monkeypatch):
     txt = tmp_path / "list.txt"
     txt.write_text("learn/a.py\n")
     assert PA.tracked_list(t) == PA.tracked_list(txt) == ["learn/a.py"]
-    assert set(PA.STOP_CLASSES) == {"unclassed", "plugin_untracked", "not_portable"}
 
 
 # --- one song's state -------------------------------------------------------------------------------------------------------
@@ -261,7 +261,7 @@ def test_stages_run_each_stage_on_seeded_inputs(tmp_path, monkeypatch):
         for f in ("window.npz", "window.json", "rebuilt.npy"):
             (d / f).write_bytes(b"seed")
         sealed[cls] = d
-    monkeypatch.setattr(PA, "sealed_work", lambda cls, data=None: sealed[cls])
+    monkeypatch.setattr(PA, "reference_work", lambda cls, data=None, entry=None: sealed[cls])
     monkeypatch.setattr(PA, "song_file", lambda cls, data=None: tmp_path / "song.flac")
     monkeypatch.setattr(PA, "sealed_hashes", lambda d: {"stem": "s", "answers": {k: None for k in PA.ANSWER_FIELDS},
                                                         "di": "d1", "carrier": "c1"})
@@ -297,8 +297,8 @@ def test_stages_run_each_stage_on_seeded_inputs(tmp_path, monkeypatch):
 # --- the references' refusals ----------------------------------------------------------------------------------------------
 
 def test_refusals():
-    assert PA.stock_reference_refusal({}) is None
-    assert "S5" in PA.stock_reference_refusal({PA.STOCK_ADOPTED_KEY: {"sha256": "x"}})
+    assert PA.reference_kind({}) == PA.REF_PARITY and PA.reference_kind(None) == PA.REF_PARITY
+    assert PA.reference_kind({PA.STOCK_ADOPTED_KEY: {"sha256": "x"}}) == PA.REF_S5
     assert PA.seal_refusal({}, "k", "h")
     assert PA.seal_refusal({"k": {"sha256": "h"}}, "k", "h") is None
     assert PA.seal_refusal({"k": {"sha256": "g"}}, "k", "h")
@@ -310,10 +310,137 @@ def test_refusals():
     assert math.isnan(PA.card_ln(None, 2.0)) and math.isnan(PA.card_ln(0.0, 2.0))
 
 
-def test_plan_refuses_after_the_stock_adoption(tmp_path):
-    with pytest.raises(SystemExit, match="S5"):
+def test_after_the_adoption_the_plan_needs_s5s_records(tmp_path):
+    with pytest.raises(SystemExit, match="S5's records are missing"):
         PA.make_plan(tmp_path, entry={PA.STOCK_ADOPTED_KEY: {"sha256": "x"}})
     assert not (PA.run_root(tmp_path) / "plan.json").exists()
+
+
+# --- S5's references (the stock adopted) ------------------------------------------------------------------------------------
+
+def _s5_runs():
+    songs = {}
+    for cls, t in PA.SONGS.items():
+        songs[t] = {"cls": cls, "agree": True, "why": [], "ln_B": 0.0, "preset_sha256": f"p-{t}", "xml_sha256": f"x-{t}",
+                    "route": {"route": "rebuild", "select": 0, "fallback": None, "answer_sha256": f"a-{t}"},
+                    "card": {"j0": {"A": 3.0, "B": 3.1}, "renders": 2, "preset_sha256": f"p-{t}"},
+                    "hashes": {}, "song_sha256": f"s-{t}"}
+    rec = {"set": "open-r", "sha256": "R", "adoption_sha256": "A",
+           "runs": {t: {"cls": r["cls"], "route": "rebuild", "preset_sha256": r["preset_sha256"],
+                        "xml_sha256": r["xml_sha256"]} for t, r in songs.items()}}
+    return rec, {"set": "open-r", "ok": True, "songs": songs, "stock": {"model_data": {"k": "1"}, "stock_audio": {}}}
+
+
+def test_s5s_seal():
+    rec, runs = _s5_runs()
+    assert PA.s5_seal_refusal(rec, "R", "A", runs) == []
+    assert PA.s5_seal_refusal(None, "R", "A", runs) and PA.s5_seal_refusal({}, "R", "A", runs)
+    assert any("runs.json" in w for w in PA.s5_seal_refusal(rec, "Q", "A", runs))
+    assert any("adoption.json" in w for w in PA.s5_seal_refusal(rec, "R", "B", runs))
+    assert PA.s5_seal_refusal(rec, "R", "A", {**runs, "ok": False})
+    assert PA.s5_seal_refusal(rec, "R", "A", {**runs, "set": "open-m"})
+    t = TAGS[1]
+    for k, v in (("agree", False), ("cls", "clean"), ("xml_sha256", "other"), ("preset_sha256", "other"),
+                 ("route", {"route": "model"}), ("card", {"j0": {"A": 3.0}, "preset_sha256": f"p-{t}"})):
+        bad = json.loads(json.dumps(runs))
+        bad["songs"][t][k] = v
+        assert PA.s5_seal_refusal(rec, "R", "A", bad), k
+    gone = json.loads(json.dumps(runs))
+    del gone["songs"][t]
+    assert PA.s5_seal_refusal(rec, "R", "A", gone)
+
+
+def _s5_tree(tmp_path, monkeypatch):
+    """A data root holding S5's records for both songs, the heavy readers stubbed (zero renders)."""
+    from learn import product_stock as PS
+
+    rec, runs = _s5_runs()
+    root = PS.adopt_root(tmp_path)
+    for cls, t in PA.SONGS.items():
+        d = _work(root / PS.ADOPT_RUNS / t, answer=f"a-{t}", select=0)
+        runs["songs"][t]["hashes"] = PA.sealed_hashes(d)
+        runs["songs"][t]["route"] = PA.route_summary(d)
+        x = root / PS.ADOPT_RUNS / f"{t}.xml"
+        x.write_bytes(f"<x {t}/>".encode())
+        runs["songs"][t]["xml_sha256"] = rec["runs"][t]["xml_sha256"] = PA.file_sha(x)
+        (tmp_path / f"{t}.flac").write_bytes(t.encode())
+        runs["songs"][t]["song_sha256"] = PA.file_sha(tmp_path / f"{t}.flac")
+    (root / "runs.json").write_text(json.dumps(runs))
+    (root / "adoption.json").write_text("{}")
+    rec["sha256"], rec["adoption_sha256"] = PA.file_sha(root / "runs.json"), PA.file_sha(root / "adoption.json")
+    monkeypatch.setattr(PA, "song_file", lambda cls, data=None: tmp_path / f"{PA.SONGS[cls]}.flac")
+    monkeypatch.setattr(PA, "s5_doc", lambda d: ({"amp": "x"}, f"p-{pathlib.Path(d).name}"))
+    monkeypatch.setattr(PA, "reference_xml", lambda d, cls, tmp, main_py=None, log=print:
+                        PA.file_sha(PS.adopt_root(tmp_path) / PS.ADOPT_RUNS / f"{pathlib.Path(d).name}.xml"))
+    monkeypatch.setattr(PS, "stock_now", lambda data=None: {"model_data": {"k": "1"}, "stock_audio": {}})
+    monkeypatch.setattr(PS, "the_plan", lambda data=None, entry=None: {"render_path": "RP"})
+    return {PA.STOCK_ADOPTED_KEY: rec}, root
+
+
+def test_s5s_references_become_the_plan(tmp_path, monkeypatch):
+    entry, root = _s5_tree(tmp_path, monkeypatch)
+    plan = PA.make_plan(tmp_path, entry=entry, log=lambda *_: None)
+    assert plan["reference"] == PA.REF_S5 and plan["runs_sha256"] == PA.file_sha(root / "runs.json")
+    for cls, t in PA.SONGS.items():
+        row = plan["songs"][t]
+        assert row["reference"] == PA.REF_S5 and row["cls"] == cls and row["render_path"] == "RP"
+        assert row["card"] == {"j0_A": 3.0, "j0_B": 3.1, "preset_sha256": f"p-{t}", "alone_sha256": None,
+                               "renders": 2}
+        assert row["reference_xml_sha256"] == PA.file_sha(root / "runs" / f"{t}.xml")
+        assert "/Users/" not in row["work"] and row["work"].endswith(t)
+    with pytest.raises(SystemExit, match="written once"):
+        PA.make_plan(tmp_path, entry=entry, log=lambda *_: None)
+
+
+@pytest.mark.parametrize("break_it", ["hashes", "xml", "song", "write_only", "stock", "seal"])
+def test_s5s_references_refuse_a_wrong_field(tmp_path, monkeypatch, break_it):
+    from learn import product_stock as PS
+
+    entry, root = _s5_tree(tmp_path, monkeypatch)
+    t = TAGS[0]
+    if break_it == "hashes":
+        (root / "runs" / t / "carrier.json").write_text(json.dumps({"carrier_sha256": "other"}))
+    elif break_it == "xml":
+        (root / "runs" / f"{t}.xml").write_bytes(b"<other/>")
+    elif break_it == "song":
+        (tmp_path / f"{t}.flac").write_bytes(b"other")
+    elif break_it == "write_only":
+        monkeypatch.setattr(PA, "reference_xml", lambda *a, **k: "other")
+    elif break_it == "stock":
+        monkeypatch.setattr(PS, "stock_now", lambda data=None: {"model_data": {"k": "2"}, "stock_audio": {}})
+    else:
+        entry[PA.STOCK_ADOPTED_KEY]["sha256"] = "other"
+    with pytest.raises(SystemExit):
+        PA.make_plan(tmp_path, entry=entry, log=lambda *_: None)
+    assert not (PA.run_root(tmp_path) / "plan.json").exists()
+
+
+def test_s5s_cards_render_as_s5_did(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_card(t, cls, doc, want, data=None):
+        calls.append((t, cls, doc, want))
+        return {"j0": {"A": 3.0, "B": 3.3}, "renders": 2}
+
+    row = {"cls": "crunch", "reference": PA.REF_S5, "render_path": "RP", "card": {"j0_B": 3.0}}
+    assert PA.render_card("crunch", TAGS[1], {"amp": "y"}, row, tmp_path, card=fake_card) == {"j0_A": 3.0, "j0_B": 3.3}
+    assert calls == [(TAGS[1], "crunch", {"amp": "y"}, "RP")]
+    seen = []
+    monkeypatch.setattr(PA, "reference_doc", lambda d, kind: (seen.append(kind) or {"amp": "y"}, "sha"))
+    plan = {"reference": PA.REF_S5, "songs": {TAGS[1]: row}}
+    compare = {"songs": {TAGS[1]: {"equal": {"answer": False}}}}
+    have = PA.do_cards(plan, compare, {TAGS[1]: str(tmp_path / "w")}, tmp_path, log=lambda *_: None, card=fake_card)
+    assert seen == [PA.REF_S5] and abs(have[TAGS[1]]["ln_B"] - math.log(1.1)) < 1e-12
+
+
+def test_the_null_rule_follows_the_reference(tmp_path):
+    compare, cards = _compare(False, [], ("exact", "exact"))
+    r = PA.run_root(tmp_path)
+    r.mkdir(parents=True)
+    (r / "compare-u5.json").write_text(json.dumps(compare))
+    out = PA.do_outcome({"reference": PA.REF_S5}, tmp_path)
+    assert out["code"] == "PCF-exact" and out["reference"] == PA.REF_S5
+    assert out["null_rule"]["songs"].startswith("none") and "none" in out["wording"]
 
 
 def test_a_plan_needs_its_seal(tmp_path):
@@ -338,7 +465,7 @@ def test_cards_render_only_a_differing_preset_under_a_marker(tmp_path, monkeypat
     calls = []
     monkeypatch.setattr(PP, "product_doc", lambda w: ({"amp": "x"}, "preset-" + pathlib.Path(w).name))
 
-    def fake(cls, t, doc, row, data=None, make=None, render=None):
+    def fake(cls, t, doc, row, data=None, make=None, render=None, card=None):
         live = [m for m in PS.markers(data) if m["ended"] is None]
         calls.append((cls, t, len(live)))
         return {"j0_A": 2.0, "j0_B": 2.2}
@@ -440,16 +567,36 @@ def test_the_starved_answers_trace_by_default_on_the_cpu_and_keep_the_scratch():
     assert not hasattr(PRC, "starved_answers")              # out of the product path's import closure
 
 
+
+def test_the_references_row_is_the_declaration():
+    led = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    e = next(x for x in led["tests"] if x["test_id"] == "board")
+    assert json.loads(json.dumps(e[PA.KEY_REFS])) == json.loads(json.dumps(PA.declaration_references()))
+    assert set(e[PA.KEY_REFS]["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    ks = list(e)
+    assert ks.index(PA.KEY_REFS) > ks.index(PA.STOCK_ADOPTED_KEY) > ks.index("phase_product_anymac_bundle")
+    text = json.dumps(e[PA.KEY_REFS])
+    assert "/Users/" not in text and "~/" not in text
+
 # --- this Mac (zero renders) ------------------------------------------------------------------------------------------------
 
 @pytest.mark.skipif(not (DATA / "product-parity" / "cards.json").exists(), reason="this Mac's sealed runs are absent")
 def test_on_this_mac_the_references_hold(tmp_path):
     pytest.importorskip("numpy")                       # the stem's and the start's hashes
     entry = PA.local_entry()
-    if entry.get(PA.STOCK_ADOPTED_KEY):                 # as declared: S5's two runs are the references from here
-        assert "code their reader" in PA.stock_reference_refusal(entry)
-        pytest.skip("the stock is adopted: the references are S5's runs, whose reader is not coded yet")
-    assert PA.stock_reference_refusal(entry) is None
+    if PA.reference_kind(entry) == PA.REF_S5:          # the stock adopted: S5's two runs, every field checked
+        from learn import product_stock as PS
+
+        if not (PS.adopt_root() / "runs.json").exists():
+            pytest.skip("S5's records are absent on this Mac")
+        refs = PA.s5_references(entry=entry, tmp=tmp_path, log=lambda *_: None)
+        assert set(refs["songs"]) == set(TAGS)
+        for t, row in refs["songs"].items():
+            assert row["reference"] == PA.REF_S5 and isinstance(row["card"]["j0_B"], float)
+            assert all(row["hashes"][k] for k in ("stem", "start", "di", "carrier", "answer", "answers"))
+            assert row["route"]["route"] == entry[PA.STOCK_ADOPTED_KEY]["runs"][t]["route"]
+        assert PA.reference_work("clean", entry=entry) == PA.s5_work(PA.SONGS["clean"])
+        return
     for cls, t in PA.SONGS.items():
         w, pp = PA.sealed_work(cls), PA.parity_plan_path(cls)
         assert PA.seal_refusal(entry, PA.parity_key(cls), PA.file_sha(pp)) is None
@@ -459,3 +606,4 @@ def test_on_this_mac_the_references_hold(tmp_path):
         assert all(h[k] for k in ("stem", "start", "di", "carrier", "answer", "answers"))
         assert PA.reference_xml(w, cls, tmp_path, log=lambda *_: None) == \
             PA.reference_xml(w, cls, tmp_path / "again", log=lambda *_: None)
+        assert PA.reference_work(cls, entry=entry) == w
