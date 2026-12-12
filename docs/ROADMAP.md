@@ -155,6 +155,12 @@ lives in the linked documents. Last updated 2026-12-09.
   - U3's reader of S5's references (zero renders, `phase_product_anymac_references`): once the stock swap is
     adopted, U3's `plan` takes S5's two real runs as the references, every field checked against the `_adopted` seal;
     its cards render as S5's did. Next: U5's starved run.
+  - U5 (2026-12-12, `phase_product_anymac_outcome`, audited CONFIRMED WITH CORRECTIONS, wording only): **PCF-exact**
+    on S5's references. Under `env -i` with a scratch HOME set up from the staged bundle and a `git archive` export,
+    both songs give every stage hash and the written XML byte for byte equal to S5's real runs. There was no leak and
+    no trace stop, and only the product environment ran. No card was due. 552 renders and 2 separations; about 4.5
+    min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish). U6 also
+    carries `compare --input`, `--label` for reruns and a song sha256 check in the launcher.
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in
