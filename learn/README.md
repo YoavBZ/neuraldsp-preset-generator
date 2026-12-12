@@ -22,6 +22,30 @@ summary is `docs/ROADMAP.md`, and the current measure is the board (`docs/board-
 Finished experiments whose code was removed are listed in
 [docs/retired-experiments.md](../docs/retired-experiments.md), with the commit that has them.
 
+## Pinned bytes and duplicates (deliberate)
+
+- **Two render servers.** `scripts/au_render_server.swift` (the product's) and
+  `learn/au_render_server_bounded.swift` (four decoded files at most) differ on purpose;
+  the bounded source's hash is part of learn's render identity. Merging them needs cache
+  tests, deliberate identity handling and a parity check, not a text diff.
+- **Byte pins.** `match/renderer_au.py` is pinned by the calibration build identity
+  (`tests/test_calibration_schema.py`) and `learn/knob_ceiling.py` by brd-fx's freeze
+  (`learn/board_fx_set.py`'s frozen file list). Route 3's fresh-world pin (`learn/fresh_world.py`
+  `PINNED`) covers `clean_di.py`, `scratch_search.py` and others the same way. Editing
+  any, even a comment, moves the pin. That is why `knob_ceiling` and `morgan_edition`
+  each compile the bounded server, and why some stale comments stay (the retired
+  original edition; `clean_di.py`'s link to the retired October pilot plan).
+- **Names that look stale but are live.** `product_rebuild.py` imports `scratch_search`;
+  Morgan still uses `packs/calibration.py`'s "legacy" helper; the retired Tone King pack
+  identifies old presets; `verify_tracks.py` reads the audit data under the data root.
+
+## Retiring code
+
+Search module names, file names, shell and CLI references, declared hashes and fixtures
+first; move any test of shared behaviour before deleting; add a row to
+[retired-experiments.md](../docs/retired-experiments.md) with the closing decision and
+the last commit; never rerun a reserved evaluation as a check.
+
 ## Where things live (local only, never committed)
 
 Under `~/ndsp-presets/` (the data root): renders, caches, trained nets, stems, pages and
