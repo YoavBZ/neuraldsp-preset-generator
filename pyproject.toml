@@ -30,8 +30,8 @@ analysis = ["numpy>=1.24", "scipy>=1.10", "soundfile>=0.12", "pyloudnorm>=0.1"]
 # with Hansen's constants in about seventy lines of numpy, which is legible, pinned
 # by tests, and one fewer dependency to age.
 match = ["neuraldsp-preset-generator[analysis]"]
-# Hosting the plugin in-process, for research/spike_pedalboard.py. Local and
-# macOS-only, like every other plugin-dependent check — never used by CI.
+# pedalboard's open-source Delay and Reverb, for the parked brd-fx out-of-family
+# twins (learn/board_fx_build.py). Local only, never used by CI.
 host = ["pedalboard>=0.9"]
 # Rebuilding the audition riffs, research/build_riffs.py only: denoising the EGFxSet
 # notes `chords` and `chords-mid` are made from. The shipped riffs need nothing.
