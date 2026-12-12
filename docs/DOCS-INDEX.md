@@ -42,6 +42,9 @@ was declared, what was measured, and the research behind it.
   on ([validation-datasets.md](validation-datasets.md)). The product's own excerpt rule
   is in [reading-a-reference.md](../reference/reading-a-reference.md).
 
+[Retired experiments](retired-experiments.md) lists the finished studies whose scripts
+are now available through Git history. Commands in their plans describe the original runs.
+
 ## By workstream
 
 **The board: the one measure** (current, since 2026-11-29)
@@ -236,7 +239,7 @@ was declared, what was measured, and the research behind it.
     Reviewed (go, with changes); the user chose "the best approach"; implementation in progress.
     *Since 2026-10-23: its step 2 becomes the trusted-data plan's T2 SES arm.*
 
-**Song-only shortlist** (current)
+**Song-only shortlist** (measurement scripts retired, audition page retained)
 - [song-only-shortlist-plan.md](song-only-shortlist-plan.md) →
   [results](song-only-shortlist-results.md): research not shown to beat the template or
   a random list; choosing by ear (a perfect one) helps.
@@ -652,8 +655,7 @@ was declared, what was measured, and the research behind it.
   35 songs are marked as in MUSDB18 (train).
 
 **Listening tests**
-- [declared-listening-runner.md](declared-listening-runner.md): how declared blind tests
-  run.
+- [declared-listening-runner.md](declared-listening-runner.md): how the retired runner executed declared blind tests.
 - [listening-objective-scoring.md](listening-objective-scoring.md): predates the judge.
 - [heldout-listening-sw50r.md](heldout-listening-sw50r.md): done, inconclusive. Five
   parts ran, where six were needed.
