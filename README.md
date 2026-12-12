@@ -40,10 +40,12 @@ handled. Other plugins are supported by adding a pack — see [Packs](#packs).
 ## Song-file path on other Macs
 
 `generate`'s song-file path (the song itself sets a clean or crunch Morgan preset) needs its trained networks and one
-Python environment on your Mac. `scripts/songfile_setup.py` installs them: `status` says whether your Mac can run it,
-`plan` lists every file with its source, size and licence (about 472 MB in all), and `install` takes that list's hash,
-so nothing downloads before you have read it. It needs Apple Silicon, macOS 14 or later, Morgan Amps Suite X 1.0.0
-exactly, the Xcode Command Line Tools and CPython 3.14. The `generate` skill asks before the first download. See
+Python environment on your Mac. Its data is not in the plugin: it comes from a GitHub release of this repository,
+published separately, plus the upstream separator weights and PyPI packages. `scripts/songfile_setup.py` installs them:
+`status` says whether your Mac can run it, `plan` lists every file with its source, size and licence (about 472 MB in
+all), and `install` takes that list's hash, so nothing downloads before you have read it. It needs Apple Silicon, macOS
+14 or later, Morgan Amps Suite X 1.0.0 exactly, the Xcode Command Line Tools and CPython 3.14 (kept installed: the
+environment links to it). The `generate` skill asks before the first download. See
 [songfile-setup.md](reference/songfile-setup.md) for the full list, the measured sizes and times, and the licences.
 
 ## Install

@@ -27,8 +27,9 @@ bit-identical (not drift).
 
 `status` exits 0 when this Mac is supported and set up, 2 when supported and not set up, 1 when not supported (the
 reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, the Xcode Command Line
-Tools (a real `swiftc` in the developer directory `xcode-select -p` names, not the /usr/bin stand-in), and, until the
-environment is ready, a CPython 3.14 to build it from; a ready install needs no builder Python).
+Tools (a real `swiftc` in the developer directory `xcode-select -p` names, not the /usr/bin stand-in), and a CPython 3.14
+to build the environment from. The environment links to that CPython, so it must stay installed; once the environment
+is ready (its marker written, its python runs, made from the shipped lock) `status` no longer needs to find it on PATH).
 
 What is laid down is `scripts/songfile_manifest.json`, one row per file the song-file path reads (U0's traced class
 table). A value starting with "SLOT:" is not filled yet: `plan` gives no hash and `install` refuses while one remains.
@@ -412,9 +413,30 @@ def missing(m, data) -> list:
         elif isinstance(f.get("bytes"), int) and f.get("how") != "stock-plan" and not f.get("also_accepted") \
                 and p.stat().st_size != f["bytes"]:
             out.append(f"{f['path']} (another size)")
-    if not ready_path(m, data).exists():
-        out.append(f"{m['environment']['path']} (not made, or not finished)")
+    why = env_problem(m, data)
+    if why:
+        out.append(f"{m['environment']['path']} ({why})")
     return out
+
+
+def env_problem(m, data):
+    """Why the product environment is not ready (None when it is). Ready: the marker is written (model_preset.py's
+    own test, `product_python`), its `bin/python` resolves to an executable (the environment links to the CPython it
+    was built from, so removing that interpreter breaks it), and the marker's lock is the shipped lock."""
+    rp = ready_path(m, data)
+    if not rp.exists():
+        return "not made, or not finished"
+    vpy = venv_dir(m, data) / "bin" / "python"
+    if not (vpy.exists() and os.access(str(vpy), os.X_OK)):
+        return ("its python does not run: the CPython it was built from was removed or moved; run install again "
+                "(it rebuilds from a CPython 3.14)")
+    try:
+        lock = json.loads(rp.read_text()).get("lock_sha256")
+    except (OSError, ValueError, AttributeError):
+        lock = None
+    if lock != file_sha(lock_path(m)):
+        return "made from another lock; run install again"
+    return None
 
 
 # --- downloads (sha256-checked, resumable) ----------------------------------------------------------------------------
@@ -950,12 +972,15 @@ def requirements(m) -> str:
     """The one line `status` prints: what the song-file path needs on a Mac."""
     return (f"Needs: Apple Silicon, macOS {m['platform']['macos_min']} or later, {m['plugin']['name']} "
             f"{m['plugin']['version']} exactly, the Xcode Command Line Tools (`xcode-select --install`; swiftc builds "
-            f"the render server), and CPython {m['platform']['python']} to build the environment from (setup only)")
+            f"the render server), and CPython {m['platform']['python']}: setup builds the environment from it, and the "
+            f"environment links to it, so keep it installed (it need not be on PATH)")
 
 
 def status(m, data, python=None) -> dict:
-    """A ready install (every file in place, the environment's ready marker written) needs no builder Python: the
-    CPython 3.14 check is a reason only while the environment is missing or not ready (U5's status-after)."""
+    """A ready install (every file in place; the environment's marker written, its python running, its lock the
+    shipped one: `env_problem`) need not find the builder CPython on PATH (U5's status-after under env -i); the
+    environment still links to it, and a removed builder shows as a python that does not run, so not ready, and the
+    builder is a reason again."""
     miss = missing(m, data)
     left = slots(m)
     ready = not miss and not left

@@ -85,7 +85,7 @@ for their own copy.
     `scripts/songfile-requirements.txt`, under their own licences.
   - **Requirements:** Apple Silicon, macOS 14 or later, Morgan Amps Suite X 1.0.0
     exactly, the Xcode Command Line Tools (`swiftc` builds the render server), and
-    CPython 3.14 to build the environment from.
+    CPython 3.14, which setup builds the environment from and which must stay installed.
 - **One development tool is credited here, not included:** MuScriptor, by Kyutai and
   Mirelo (code MIT; weights CC BY-NC 4.0, gated), is used only as a development
   yardstick for the note rebuild's transcriber (`docs/note-transcriber-plan.md`).

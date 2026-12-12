@@ -349,6 +349,7 @@ def mac(monkeypatch):
         v = S.venv_dir(m, data)
         (v / "bin").mkdir(parents=True, exist_ok=True)
         (v / "bin" / "python").write_text("")
+        (v / "bin" / "python").chmod(0o755)                      # a venv's python runs (status reads it)
         S.ready_path(m, data).write_text(json.dumps({"lock_sha256": S.file_sha(S.lock_path(m))}))
         made.append(py)
     monkeypatch.setattr(S, "make_venv", venv)
@@ -905,6 +906,39 @@ def test_without_a_ready_environment_the_builder_is_still_a_reason(b, mac, monke
     monkeypatch.setattr(S, "find_python", lambda m, given=None: (None, "no CPython 3.14 found (install one)"))
     st = S.status(b.m, b.data)
     assert not st["installed"] and st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+
+
+NO_BUILDER = (None, "no CPython 3.14 found (install one)")
+
+
+def test_a_removed_builder_breaks_the_ready_install(b, mac, monkeypatch):
+    """The review's finding 1: the environment links to the CPython it was built from. With that interpreter gone its
+    python is a dangling link: not ready (model_preset.py's `product_python` refuses it too), and the builder is a
+    reason again."""
+    b.install()
+    vpy = S.venv_dir(b.m, b.data) / "bin" / "python"
+    vpy.rename(vpy.with_name("python.made"))
+    vpy.symlink_to(b.root / "gone" / "python3.14")                       # the builder removed
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: NO_BUILDER)
+    st = S.status(b.m, b.data)
+    assert not st["installed"] and any("its python does not run" in x for x in st["missing"])
+    assert not st["supported"] and st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+
+
+def test_a_changed_lock_is_not_a_ready_install(b, mac, monkeypatch):
+    """The review's finding 6: a plugin update that changes the lock leaves an environment made from another lock."""
+    b.install()
+    lock = pathlib.Path(b.m["environment"]["lock_file"])
+    lock.write_text(lock.read_text() + "# another lock\n")
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: NO_BUILDER)
+    st = S.status(b.m, b.data)
+    assert not st["installed"] and any("made from another lock" in x for x in st["missing"])
+    assert st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (given or PY, "3.14.6"))
+    assert S.status(b.m, b.data)["code"] == S.EXIT_NOT_SET_UP                  # with a builder: run install again
+    r = S.ready_path(b.m, b.data)
+    r.write_text("not json")
+    assert "made from another lock" in S.env_problem(b.m, b.data)
 
 
 def test_status_names_the_command_line_tools(b, mac, monkeypatch, capsys):

@@ -22,10 +22,10 @@ EQ, and the effects the song needs. A factory starting preset (step 4) is where 
 controls begin, not the answer: there may be no factory preset close to the song.
 **Given a song file and a clean or crunch Morgan part, the song sets the controls by default** where the model's data is ([model-path.md](../../reference/model-path.md)):
 both take the route heard best (clean on real-amp clean songs, crunch narrowly on built crunch songs): a guitar rebuilt from the song, then a search: about 5 min,
-so run it in the background, else with a 10-min Bash timeout and let it end before any rerun; tell the user; the same command resumes. Effects come from research.
-**If the script says the model's data is missing, ask the user before any download:** run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/songfile_setup.py" plan`, show its files, sources and sizes (about 472 MB; [songfile-setup.md](../../reference/songfile-setup.md)), and only on a yes run the `install --accept <hash>` line it prints; on a no, answer by research.
-If the script stops before writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2–5) and tell the user the song-file path did not run.
-Otherwise set each control from research, and say which you set, why, and which you kept from the start: research edits on the start were not shown to help ([routing check, part 2](../../docs/generate-routing-results.md)).
+so run it in the background, else with a 10-min Bash timeout and let it end before any rerun; tell the user; the same command resumes. Effects come from research. If the script stops before writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2–5) and tell the user the song-file path did not run.
+**If the script's message names `songfile_setup.py`, nothing downloads without the user's yes:** run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/songfile_setup.py" status` first. On exit 1 tell the user its reasons and answer by research; on exit 0 run the script once more. On exit 2 run its `plan` and show the user the files, sources and sizes (about 472 MB; [songfile-setup.md](../../reference/songfile-setup.md)).
+Only on a yes run the `install --accept <hash>` line `plan` prints, then the script again; on a no, answer by research. If `install` stops for any reason, tell the user why and answer by research: never retry it in a loop.
+Off the song-file path, set each control from research, and say which you set, why, and which you kept from the start: research edits on the start were not shown to help ([routing check, part 2](../../docs/generate-routing-results.md)).
 
 Read [preset-spec.md](../../reference/preset-spec.md) before writing anything — it
 covers the value convention, the spec format, and the scripts.

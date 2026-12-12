@@ -33,23 +33,34 @@ CPython 3.14 to build from.
 That is about 472 MB of downloads. Setup also writes two files on the Mac itself:
 - `menu-S.json`, built from the user's own Morgan Amps Suite X factory presets and the shipped override table, and
   checked against its sealed sha256;
-- the stock list (`a1/plan.json`), with this Mac's paths.
+- the stock list (`a1/plan.json`), with that Mac's paths.
+
+The two release assets are published separately from the plugin, as a GitHub release of this repository. If a
+download stops (the release is not reachable, a hash is wrong), `install` says why and puts nothing from that step in
+place.
 
 The environment is `tools/product-venv` under the data root. Once its marker `songfile-ready.json` is written,
 `model_preset.py` uses it for every stage.
 
-## Measured on this Mac
+## Measured on the development Mac
 
-These numbers come from one run of the whole sequence (`plan`, `install` and `verify`), from an empty home folder with
-only the tracked plugin files (2026-12-12):
-- **Download:** about 472 MB.
-- **Install:** 51 s on this Mac's network.
-- **Installed size:** 1.8 GB.
+These numbers come from one run of the whole sequence (`plan`, `install` and `verify`) on the development Mac, from an
+empty home folder with only the tracked plugin files (2026-12-12):
+- **Download:** about 472 MB in the list. In this run the two release assets (47 MB) were read from a local copy, as
+  there was no release yet; `gtr_mss.pth` (204 MB, Hugging Face) and the packages (221 MB, PyPI) came over the
+  network.
+- **Install:** 51 s.
+- **Disk:** 1.8 GB in all:
+  - the data root, 1.41 GB: the environment 1.12 GB, the separator weights 0.20 GB, the data 0.05 GB, and setup's kept
+    downloads 0.05 GB;
+  - pip's cache, 0.22 GB;
+  - the render server's build cache, 0.15 GB.
 - **Verify:** 56 s with the canary, peak memory 1.49 GB.
-- **Presets:** on one clean and one crunch song, the run wrote presets byte for byte equal to this Mac's own, and every
-  stage's hash was equal too.
+- **A song:** about 4.5 min (270 s clean, 256 s crunch), largest process 1.22 GB.
+- **Presets:** on one clean and one crunch song, the run wrote presets byte for byte equal to the development Mac's
+  own, and every stage's hash was equal too.
 
-A Mac on a slower network takes longer to download.
+A slower network makes the download longer.
 
 ## What a Mac needs
 
@@ -59,14 +70,16 @@ A Mac on a slower network takes longer to download.
   against the sealed presets.
 - **The Xcode Command Line Tools**, installed with Apple's `xcode-select` tool (`status` prints the command). Their
   `swiftc` builds the render server; `/usr/bin/swiftc` alone is a stand-in, and `status` does not count it.
-- **CPython 3.14 (arm64)**, from Homebrew, pyenv, uv or python.org, to build the environment from. It is needed only
-  for `plan` and `install`; a ready install does not need it.
+- **CPython 3.14 (arm64)**, from Homebrew, pyenv, uv or python.org. Setup builds the environment from it.
+  - The environment links to it, so keep it installed. If it is removed, the environment's python no longer runs:
+    `status` reports the install as not ready, and `install` must run again.
+  - It need not be on PATH once the install is ready.
 
 ## The canary: what "the same" means on another Mac
 
 `verify` renders the shipped example preset through the shipped chord riff and compares it with the release's
 render:
-- **Bit-identical to the release's:** this Mac renders exactly as the release's did, so the presets are expected to
+- **Bit-identical to the release's:** your Mac renders exactly as the release's did, so the presets are expected to
   be the same.
 - **No release pin for this renderer:** the method is the same, and the presets are equal by the score, not
   byte for byte. A renderer difference as small as 1e-8 moves the search's draw. This is not drift.
