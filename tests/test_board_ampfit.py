@@ -258,9 +258,12 @@ def _have_parity():
 def test_real_the_forced_start_reproduces_every_sealed_pick_and_start():
     """Zero renders: on all 26 sealed folders the forced start for the sealed amp is the sealed preset.json body, and
     on the 21 routed songs its board doc hashes to the sealed start_sha256."""
+    from learn import board_ampfit_run as RUN
     from learn import product_rebuild as PR
 
-    tab = json.loads((S.pf_dir() / "ls" / "s-table.json").read_text())["table"]
+    led = json.loads((REPO / B.LEDGER_PATH).read_text())
+    entry = next(t for t in led["tests"] if t["test_id"] == B.LEDGER_ID)
+    tab = json.loads(RUN.table_file(entry).read_text())["table"]    # the Cambridge copy once the swap adopted
     routed = 0
     for t, cls, _ in S.song_list():
         d = S.sealed_work(t, cls)

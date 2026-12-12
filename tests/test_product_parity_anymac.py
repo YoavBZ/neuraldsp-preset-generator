@@ -446,6 +446,9 @@ def test_the_starved_answers_trace_by_default_on_the_cpu_and_keep_the_scratch():
 def test_on_this_mac_the_references_hold(tmp_path):
     pytest.importorskip("numpy")                       # the stem's and the start's hashes
     entry = PA.local_entry()
+    if entry.get(PA.STOCK_ADOPTED_KEY):                 # as declared: S5's two runs are the references from here
+        assert "code their reader" in PA.stock_reference_refusal(entry)
+        pytest.skip("the stock is adopted: the references are S5's runs, whose reader is not coded yet")
     assert PA.stock_reference_refusal(entry) is None
     for cls, t in PA.SONGS.items():
         w, pp = PA.sealed_work(cls), PA.parity_plan_path(cls)

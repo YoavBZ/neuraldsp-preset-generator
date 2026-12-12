@@ -739,10 +739,20 @@ def test_real_the_sealed_folders_hold_what_the_plan_reads():
 
 @pytest.mark.skipif(not _have_parity(), reason="the sealed parity records are not on this machine")
 def test_real_b8_the_reference_is_the_worst_section_in_use():
-    """B8 decides on the measured balance: the worst stock section in use reads about 3.5 dB mean off the average (the
-    others 0.4-1.2); the bin share, beside, about 0.314."""
+    """B8 decides on the measured balance: the worst stock section in use at S1 (the Cambridge stock; its copy beside
+    the live file once S5 adopted) reads about 3.5 dB mean off the average (the others 0.4-1.2); the bin share,
+    beside, about 0.314."""
     pytest.importorskip("numpy")
-    ref = S.b8_ref()
+    aside = S.pf_dir() / dict(S.adoption_moves(""))[S.LIVE_FILES["stock_dis"]]
+    if aside.exists():
+        mp = pytest.MonkeyPatch()
+        mp.setattr(S, "live_stock", lambda: json.loads(aside.read_text())["stock"])
+        try:
+            ref = S.b8_ref()
+        finally:
+            mp.undo()
+    else:
+        ref = S.b8_ref()
     assert 3.3 < ref["balance_off_db"] < 3.7 and 0.30 < ref["share"] < 0.33
 
 
