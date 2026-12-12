@@ -191,6 +191,9 @@ was declared, what was measured, and the research behind it.
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
   any stop the model's preset with the route named. Current (0.7.133).
+- [songfile-setup.md](../reference/songfile-setup.md): setting the song-file path up on another Apple Silicon Mac
+  (`scripts/songfile_setup.py`: status, plan, install, verify): the downloads with their sources, sizes and licences,
+  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.137).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

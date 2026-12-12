@@ -860,12 +860,18 @@ def test_the_documented_examples_were_actually_found():
 # --- flags a skill mentions -----------------------------------------------
 
 
+def _hidden(call) -> bool:
+    """`help=argparse.SUPPRESS`: a flag kept out of the usage on purpose (a test hook), never documented."""
+    return any(kw.arg == "help" and getattr(kw.value, "attr", None) == "SUPPRESS" for kw in call.keywords)
+
+
 def _add_argument_flags(node) -> set:
     return {
         arg.value
         for call in ast.walk(node)
         if isinstance(call, ast.Call)
         and getattr(call.func, "attr", None) == "add_argument"
+        and not _hidden(call)
         for arg in call.args
         if isinstance(arg, ast.Constant)
         and isinstance(arg.value, str)
@@ -914,13 +920,22 @@ def test_flag_extraction_agrees_with_argparse(script):
     """Reading the flags out of the source is only useful if it sees what
     argparse assembles — `show.py` gets `--data-dir` from a helper in _cli.py,
     so a naive read of the file alone would miss it and pass anything."""
-    result = subprocess.run(
-        [sys.executable, str(SCRIPTS / script), "--help"],
-        capture_output=True, text=True, cwd=str(ROOT),
-    )
-    assert result.returncode == 0, result.stderr
-    usage = result.stdout.split("\n\n")[0]
-    assert set(FLAG.findall(usage)) == set(flags_of(script)), script
+    def usage(*command):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / script), *command, "--help"],
+            capture_output=True, text=True, cwd=str(ROOT),
+        )
+        assert result.returncode == 0, result.stderr
+        return result.stdout.split("\n\n")[0]
+
+    top = usage()
+    seen = set(FLAG.findall(top))
+    # A script with subcommands (`songfile_setup.py {status,plan,install,verify}`) shows each one's flags in its own
+    # usage, so those are read too.
+    for group in re.findall(r"\{([\w,-]+)\}", top):
+        for command in group.split(","):
+            seen |= set(FLAG.findall(usage(command)))
+    assert seen == set(flags_of(script)), script
 
 
 @pytest.mark.parametrize(

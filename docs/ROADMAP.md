@@ -159,8 +159,14 @@ lives in the linked documents. Last updated 2026-12-09.
     on S5's references. Under `env -i` with a scratch HOME set up from the staged bundle and a `git archive` export,
     both songs give every stage hash and the written XML byte for byte equal to S5's real runs. There was no leak and
     no trace stop, and only the product environment ran. No card was due. 552 renders and 2 separations; about 4.5
-    min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish). U6 also
-    carries `compare --input`, `--label` for reruns and a song sha256 check in the launcher.
+    min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish).
+  - U6, docs and the status fix (0.7.137, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
+    licence line, the riffs' CC BY credits, X-LANCE, no factory values), `reference/songfile-setup.md` (downloads,
+    sources and sizes, U5's measured numbers, the X 1.0.0 pin, the licence table), the generate skill's ask before the
+    first download (`status`, then `plan`, install only on a yes), and README's pointer. `status` now reads a ready
+    install (its marker, its python running, the shipped lock) without a builder CPython on PATH, as U5's `env -i`
+    run needed. Still to do: the GitHub release itself (D9), and, as a separate follow-up on ML's runner side,
+    `compare --input`, `--label` for reruns and a song sha256 check in the launcher.
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in
