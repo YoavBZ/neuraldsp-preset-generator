@@ -6,14 +6,38 @@ import pytest
 from learn import morgan_edition as ME
 
 
-def test_edition_defaults_to_x_and_reads_the_environment(monkeypatch):
+def test_edition_defaults_to_x_and_refuses_the_retired_original(monkeypatch):
     monkeypatch.delenv(ME.EDITION_ENV, raising=False)
     assert ME.edition() == "x" and ME.render_path() == ME.render_path("x") != "original"
-    monkeypatch.setenv(ME.EDITION_ENV, "original")
-    assert ME.edition() == "original" == ME.render_path()
     assert ME.edition("x") == "x"
     with pytest.raises(ValueError):
         ME.edition("X")
+    # the pack declares MASX: "original" would render X under the original's label (2026-12-12)
+    with pytest.raises(ValueError, match="retired"):
+        ME.edition("original")
+    monkeypatch.setenv(ME.EDITION_ENV, "original")
+    with pytest.raises(ValueError, match="retired"):
+        ME.edition()
+    with pytest.raises(ValueError, match="retired"):
+        ME.render_path()
+    # old records keep their label
+    assert ME.render_path("original") == "original"
+
+
+def test_a_renderer_asked_for_the_original_refuses_instead_of_mislabelling_x(monkeypatch, tmp_path):
+    monkeypatch.delenv(ME.EDITION_ENV, raising=False)
+    with pytest.raises(ValueError, match="retired"):
+        ME.EditionRenderer("morgan", edition_name="original", binary=tmp_path / "unused", workdir=tmp_path)
+    monkeypatch.setenv(ME.EDITION_ENV, "original")
+    with pytest.raises(ValueError, match="retired"):
+        ME.EditionRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path)
+    monkeypatch.delenv(ME.EDITION_ENV)
+    r = ME.EditionRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path)
+    try:
+        # the label a record gets names the plugin the renderer selects
+        assert r._au_triple()["subtype"] == "MASX" and r.render_path["bundle"] == ME.X_BUNDLE
+    finally:
+        r.close()
 
 
 def test_x_edits_fold_the_per_side_cab_stereo_into_one_switch_following_the_left():
@@ -44,11 +68,11 @@ def test_an_x_preset_file_reads_in_the_original_layout():
     assert ME.FACTORY.name == "Morgan Amps Suite X"
 
 
-def test_state_key_ignores_files_gain_and_timing():
-    a = {"out": "/a.wav", "input": "/d.wav", "amplitude": 1.0, "selectAmp": 1, "edits": [{"module": "m"}]}
-    b = dict(a, out="/b.wav", warmup=1.0, settle=0)
-    assert ME.state_key(a) == ME.state_key(b)
-    assert ME.state_key(a) != ME.state_key(dict(a, selectAmp=2))
+def test_xs_change_warmup_is_the_packs():
+    from packs.loader import load_pack
+
+    assert load_pack("morgan").calibration["change_warmup_s"] == ME.X_CHANGE_WARMUP_S
+    assert not hasattr(ME, "state_key") and not hasattr(ME, "base_applies_change_warmup")   # one owner: renderer_au
 
 
 class _Process:
@@ -60,47 +84,129 @@ def _bare(edition):
     """An EditionRenderer with no plugin behind it: the parent's `_exchange` records what would be sent."""
     cls = ME.EditionRenderer
     r = object.__new__(cls)
-    r.edition, r._last_state, r._last_process, r._edition_bin_dir = edition, None, None, None
+    r.edition, r._edition_bin_dir = edition, None
     r._pack_cache, r._plugin_version, r.pack_id = None, None, "morgan"
     r._process = _Process()
     return r
 
 
-def test_x_writes_x_edits_and_warms_only_after_a_state_change(monkeypatch):
+class _Stream:
+    """A server process whose stdin records each command line; the renderer's `_readline` is replaced."""
+
+    def __init__(self):
+        import io
+
+        self.stdin = io.StringIO()
+
+    def poll(self):
+        return None
+
+    def commands(self):
+        import json
+
+        return [json.loads(line) for line in self.stdin.getvalue().splitlines()]
+
+
+def _real_x_renderer(monkeypatch, tmp_path):
+    """The real EditionRenderer over the real AudioUnitRenderer: only the server process and its replies are fake."""
+    monkeypatch.delenv(ME.EDITION_ENV, raising=False)
+    r = ME.EditionRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path)
+    return r
+
+
+def _five_renders(r):
+    """Renders 1,1,2 in one process, then 2,2 in a new one -> (commands sent, reply timeouts)."""
+    cmd = {"out": "/o.wav", "input": "/d.wav", "amplitude": 1.0, "selectAmp": 1,
+           "edits": [{"module": "cabParameters", "key": "leftCabStereo", "value": "true"}]}
+    timeouts, sent = [], []
+    r._readline = lambda timeout: timeouts.append(timeout) or {"ok": True}
+    for amp, new_process in ((1, True), (1, False), (2, False), (2, True), (2, False)):
+        if new_process:
+            r._process = _Stream()
+        r._exchange(dict(cmd, selectAmp=amp), timeout=10.0)
+        sent.append(r._process.commands()[-1])
+    assert cmd["edits"][0]["key"] == "leftCabStereo"                      # the caller's command is not changed
+    return sent, timeouts
+
+
+def test_learns_x_renders_are_not_warmed_and_say_so(monkeypatch, tmp_path):
+    """The real child over the real parent (2026-12-12): the child once tracked the state too and overwrote it before
+    the parent looked, so nothing warmed while the identity claimed change_warmup_s=1. Now the parent alone owns the
+    rule, learn's X passes 0 (what shipped), and the identity no longer claims a warm-up."""
+    r = _real_x_renderer(monkeypatch, tmp_path)
+    try:
+        assert r.change_warmup_s == 0.0
+        sent, timeouts = _five_renders(r)
+        assert [c.get("warmup", 0.0) for c in sent] == [0.0] * 5
+        assert timeouts == [10.0] * 5
+        assert all(c["edits"] == [{"module": "cabParameters", "key": "cabStereo", "value": "true"}] for c in sent)
+        assert "change_warmup_s" not in r._quality_identity() and r._quality_identity().endswith(";edition=x")
+    finally:
+        r._process = None
+        r.close()
+
+
+def test_an_x_caller_can_ask_for_the_packs_warmup_and_the_parent_applies_it_once(monkeypatch, tmp_path):
+    monkeypatch.delenv(ME.EDITION_ENV, raising=False)
+    r = ME.EditionRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path,
+                           change_warmup_s=ME.X_CHANGE_WARMUP_S)
+    try:
+        sent, timeouts = _five_renders(r)
+        w = ME.X_CHANGE_WARMUP_S
+        assert [c.get("warmup", 0.0) for c in sent] == [w, 0.0, w, w, 0.0]
+        assert timeouts == [10.0 + 2 * w, 10.0, 10.0 + 2 * w, 10.0 + 2 * w, 10.0]
+        assert r._quality_identity().endswith(f"change_warmup_s={w:g};edition=x")
+    finally:
+        r._process = None
+        r.close()
+
+
+def test_the_x_renderer_matches_the_base_renderers_commands(monkeypatch, tmp_path):
+    """Same commands in, same warm-up and edits out as the shipped renderer on the same pack and warm-up."""
     from match.renderer_au import AudioUnitRenderer
 
-    sent = []
-    monkeypatch.setattr(AudioUnitRenderer, "_exchange", lambda self, command, timeout=None: sent.append(
-        (command, timeout)) or {"ok": True})
-    # this class's own warmup; since 0.7.131 the shipped renderer warms from the pack instead (the next tests)
-    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: False)
-    r = _bare("x")
-    a = {"out": "/o1.wav", "input": "/d.wav", "amplitude": 1.0, "selectAmp": 1,
-         "edits": [{"module": "cabParameters", "key": "leftCabStereo", "value": "true"}]}
-    r._exchange(a, timeout=10.0)
-    r._exchange(dict(a, out="/o2.wav"), timeout=10.0)                  # the same state again: not warmed
-    r._exchange(dict(a, out="/o3.wav", selectAmp=2), timeout=10.0)      # a change: warmed
-    r._process = _Process()                                             # a new process: warmed again
-    r._exchange(dict(a, out="/o4.wav", selectAmp=2), timeout=10.0)
-    assert [c.get("warmup") for c, _ in sent] == [ME.X_CHANGE_WARMUP_S, None, ME.X_CHANGE_WARMUP_S,
-                                                  ME.X_CHANGE_WARMUP_S]
-    assert sent[0][1] == 10.0 + 2 * ME.X_CHANGE_WARMUP_S and sent[1][1] == 10.0
-    assert sent[0][0]["edits"] == [{"module": "cabParameters", "key": "cabStereo", "value": "true"}]
-    assert a["edits"][0]["key"] == "leftCabStereo"                     # the caller's command is not changed
-    assert r._au_triple() == ME.X_AUDIO_UNIT
-    assert r._quality_identity  # defined
+    for warmup in (0.0, None):
+        x = _real_x_renderer(monkeypatch, tmp_path) if warmup == 0.0 else ME.EditionRenderer(
+            "morgan", binary=tmp_path / "unused", workdir=tmp_path, change_warmup_s=ME.X_CHANGE_WARMUP_S)
+        base = AudioUnitRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path)
+        if warmup is not None:
+            base.change_warmup_s = warmup
+        try:
+            assert x.change_warmup_s == base.change_warmup_s
+            assert _five_renders(x) == _five_renders(base)
+        finally:
+            for r in (x, base):
+                r._process = None
+                r.close()
 
 
-def test_the_original_edition_sends_the_commands_unchanged(monkeypatch):
+def test_x_refuses_a_right_cab_switch_alone_before_anything_is_sent(monkeypatch, tmp_path):
+    r = _real_x_renderer(monkeypatch, tmp_path)
+    try:
+        r._process = _Stream()
+        with pytest.raises(ValueError, match="rightCabStereo"):
+            r._exchange({"out": "/o.wav", "selectAmp": 1,
+                         "edits": [{"module": "cabParameters", "key": "rightCabStereo", "value": "true"}]})
+        assert r._process.commands() == []
+        r._readline = lambda timeout: {"ok": True}
+        r._exchange({"probe": True})                                       # a non-render command passes as is
+        assert r._process.commands() == [{"probe": True}]
+    finally:
+        r._process = None
+        r.close()
+
+
+def test_the_x_render_identity_follows_this_modules_source(monkeypatch, tmp_path):
     from match.renderer_au import AudioUnitRenderer
 
-    sent = []
-    monkeypatch.setattr(AudioUnitRenderer, "_exchange", lambda self, command, timeout=None: sent.append(command))
-    r = _bare("original")
-    a = {"out": "/o1.wav", "selectAmp": 1, "edits": [{"module": "cabParameters", "key": "leftCabStereo",
-                                                       "value": "true"}]}
-    r._exchange(a)
-    assert sent == [a] and sent[0] is a
+    x = _real_x_renderer(monkeypatch, tmp_path)
+    (tmp_path / "unused").write_bytes(b"binary")
+    base = AudioUnitRenderer("morgan", binary=tmp_path / "unused", workdir=tmp_path)
+    try:
+        assert x._renderer_build().startswith(base._renderer_build() + "+edition-")
+    finally:
+        x.close()
+        base.close()
 
 
 def test_tone_kings_learn_renderers_retire_with_the_original(tmp_path):
@@ -150,7 +256,7 @@ def test_knob_ceilings_guard_stops_a_silent_first_render_on_x_only():
     di = np.ones(64, np.float32)
     with pytest.raises(SystemExit, match="exact silence"):
         _k_renderer("x", np.zeros_like).render(di, 1, {})
-    assert not np.any(_k_renderer("original", np.zeros_like).render(di, 1, {}))      # the original: untouched
+    assert not np.any(_k_renderer(None, np.zeros_like).render(di, 1, {}))      # not X: untouched
     assert np.all(_k_renderer("x", lambda x: x * 0.5).render(di, 1, {}) == 0.5)       # sound on X: passes
     assert not np.any(_k_renderer("x", np.zeros_like).render(np.zeros(64, np.float32), 1, {}))   # silence in: no stop
 
@@ -182,38 +288,8 @@ def test_the_edition_renderer_stops_a_silent_first_render_per_x_process_before_t
         r._one_render(di, {}, 64)
     r = _edition_renderer(monkeypatch, "x", [zeros])
     assert r._one_render(zeros, {}, 64) is zeros              # silence in, silence out: not a fault
-    r = _edition_renderer(monkeypatch, "original", [zeros])
-    assert r._one_render(di, {}, 64) is zeros                 # the original keeps the parent's auto-isolate path
-
-
-def test_the_change_warmup_is_applied_once_when_the_shipped_renderer_applies_it(monkeypatch):
-    from match.renderer_au import AudioUnitRenderer
-
-    class Pack:
-        calibration = {"change_warmup_s": 1.0}
-
-    sent = []
-    monkeypatch.setattr(AudioUnitRenderer, "_exchange", lambda self, command, timeout=None: sent.append(command))
-    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: True)
-    r = _bare("x")
-    r._pack = lambda: Pack()
-    r._exchange({"out": "/o.wav", "selectAmp": 1, "edits": []})
-    assert "warmup" not in sent[0]                            # the parent warms, from the pack's calibration
-    monkeypatch.setattr(ME, "base_applies_change_warmup", lambda pack: False)
-    r._exchange({"out": "/o2.wav", "selectAmp": 2, "edits": []})
-    assert sent[1]["warmup"] == ME.X_CHANGE_WARMUP_S
-
-
-def test_base_applies_change_warmup_reads_the_pack_and_the_shipped_renderer():
-    class P:
-        def __init__(self, c):
-            self.calibration = c
-
-    assert ME.base_applies_change_warmup(P({})) is False
-    from match import renderer_au
-
-    shipped = "change_warmup_s" in open(renderer_au.__file__).read()
-    assert ME.base_applies_change_warmup(P({"change_warmup_s": 1.0})) is shipped
+    r = _edition_renderer(monkeypatch, None, [zeros])
+    assert r._one_render(di, {}, 64) is zeros                 # not X: the parent's auto-isolate path
 
 
 def test_the_x_render_path_record_names_the_bundle_version_and_server():

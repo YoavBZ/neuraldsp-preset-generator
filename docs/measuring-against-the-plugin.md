@@ -552,11 +552,11 @@ loop, so neither ever turns it. Evidence:
 only (its MAIN-LOOP-PRIME block): one block of silence, then the main run loop
 for 50 ms, before the first command. The original plugins skip the block, so
 their renders are unchanged (checked bit-identical on Morgan through the
-board's render path). Learn renders through X by default
+board's render path). Learn renders through X only
 (`learn/morgan_edition.py`: `knob_ceiling.Renderer` and every learn renderer
-built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` renders through the
-original while it is installed), and stops if X's first render is exact
-silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries the
+built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` is refused since
+2026-12-12, because the pack declares MASX and that choice rendered X under the
+original's label), and stops if X's first render is exact silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries the
 same block byte for byte, so the product's `AudioUnitRenderer` renders X too,
 and the product writes presets that load in X (docs/masx-only-plan.md).
 
@@ -635,8 +635,9 @@ J0 did not move either way: its halves start at 1.0 s.
 `match/renderer_au.py` warms every render whose state changed (or the first in a new
 process) with Morgan's `calibration.change_warmup_s`, 1 s: the server renders and
 discards that much of the render's **own input**, then starts the input again with
-**no reset**. Learn's `EditionRenderer` does the same; the product's renders matched
-it bit for bit (12 of 12; ledger `phase_masx_product_checks_outcome`). Two things
+**no reset**. At the time learn's `EditionRenderer` did the same, and the product's
+renders matched it bit for bit (12 of 12; ledger `phase_masx_product_checks_outcome`);
+since 2026-12-07 learn's renders are not warmed (next section). Two things
 follow, both measured in that phase:
 
 - **A same-state repeat after `reset()` is not a clean reference on X.** Rendered
@@ -660,6 +661,37 @@ Two more readings from the same phase: the original Morgan, unwarmed in a fresh
 process, starts with about 21 ms of exact zeros and reaches full level by 60 to
 100 ms (so X and the original are compared from 0.25 s on, as the board's parity
 was); and Tone King X, unwarmed, opens with about 27 ms of exact zeros.
+
+### Learn's X renders are not warmed (2026-12-12)
+
+From the board milestone that merged 0.7.131 into learn (#673, 2026-12-07) until
+2026-12-12, learn's `EditionRenderer` and `match/renderer_au.py` both tracked the
+last state. The child decided the parent would warm, then overwrote the shared
+state before the parent compared it, so **no learn render on X was warmed**,
+while the renderer's identity and the X recipe (`board_x_parity`) recorded
+`change_warmup_s=1`. That covers the shipped generate route's searches and the
+canary pinned at its release (`scripts/route_canary.py`). Records from that period
+are not wrong about their audio, only about that field; none is edited.
+
+The cleanup kept the audio and removed the duplicate: the parent alone owns the
+warm-up, and `EditionRenderer` sets the value it reads to 0 unless a caller asks
+for the pack's (`match/renderer_au.py` and `learn/knob_ceiling.py` keep their bytes:
+a calibration build and the parked effects freeze pin them). The canary reproduces its release pin (`b6e1edc42aaa`). Turning the
+warm-up on for learn would change the product's audited render path. Measured
+on the canary preset and riff (Morgan X, isolate=True, a fresh process; segments
+0-0.25, 0.25-0.5, 0.5-1, 1-2 and 2-10 s), a render after a knob change against:
+
+| Render after a change | The board's kept render (fresh, primed, unwarmed) | A warmed first render in a fresh process |
+|---|---|---|
+| Unwarmed (learn, as shipped) | -22.6, -48.3, -79.1, -78.8, -78.7 dB | -16.9, -24.6, -33.4, -46.9, -72.5 dB |
+| Warmed 1 s | -4.5, -32.0, -33.0, -41.4, -42.9 dB | -59.2, -64.5, -69.2, -74.9, -74.0 dB |
+
+So the warm-up makes a changed-state render repeat a warmed fresh render, but
+moves it away from the board's kept-render convention, which J0 and every sealed
+reference use; unwarmed, it is at that convention's floor from 0.5 s (J0's halves
+start at 1.0 s). After an amp change alone, with nothing else changed, the
+unwarmed render matched the kept render at -134 dB throughout. Whether learn
+should warm is a product change with its own parity read, not a cleanup.
 
 ## Method limits
 
