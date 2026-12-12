@@ -57,8 +57,8 @@ A Mac on a slower network takes longer to download.
 - **Morgan Amps Suite X 1.0.0, exactly.** The render recipe is sealed on 1.0.0. On another X version, `status` says
   so and `install` refuses before any download. A new X version needs a new release of this path, checked again
   against the sealed presets.
-- **The Xcode Command Line Tools** (`xcode-select --install`). Their `swiftc` builds the render server.
-  `/usr/bin/swiftc` alone is a stand-in, and `status` does not count it.
+- **The Xcode Command Line Tools**, installed with Apple's `xcode-select` tool (`status` prints the command). Their
+  `swiftc` builds the render server; `/usr/bin/swiftc` alone is a stand-in, and `status` does not count it.
 - **CPython 3.14 (arm64)**, from Homebrew, pyenv, uv or python.org, to build the environment from. It is needed only
   for `plan` and `install`; a ready install does not need it.
 
