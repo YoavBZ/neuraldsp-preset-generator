@@ -2,12 +2,13 @@
 
 Code, tests and records of finished experiments that the decisions below closed. They were
 removed from the tree to keep it focused on the product and the active and parked research.
-Each is in git history: check out the named commit to read or rerun one
-(`git show 8246a12a:PATH`, or `git checkout 8246a12a -- PATH`). Parked work (it has a
-reopening condition in [ROADMAP.md](ROADMAP.md)) is kept in the tree, not here.
+Read an original file with `git show 8246a12a:PATH`, substituting its repository path.
+This leaves the working tree and index unchanged. Reproducing a historical result may
+also require local artifacts and older plugin versions. Never replay a spent evaluation.
+Parked studies with reopening conditions remain in the tree and in [ROADMAP.md](ROADMAP.md).
 
-Last commit with every file listed here: **8246a12a** (main, 0.7.136, 2026-12-12).
-Removed in the repository cleanup of 2026-12-12.
+Both **8246a12a** and the cleanup branch's merge base **9ae3dbab** contain the same
+originals for the files removed on 2026-12-12.
 
 | Group | What it tested | Verdict that closed it | Removed |
 |---|---|---|---|
@@ -29,17 +30,20 @@ Removed in the repository cleanup of 2026-12-12.
 | Shrinkage by SNR | Whether to vary shrinkage with signal quality | [Judge v3](shrink-snr-judge-v3-results.md) kept the fixed 0.5 rule. | Analysis and dedicated tests |
 | Multiple sections | Whether searching more sections helps at equal cost | [Results](multi-section-results.md) showed a gain with extra renders but did not establish it at equal cost. | Study, runner and dedicated tests. The clean DI test now checks the original rule directly. |
 | Set 4 preparation | Prepare the rebuilt-DI chooser confirmation | [Confirmation](set4-confirmation-results.md) succeeded on fresh clean and crunch parts. | One-off preparation script. The manifest, runner and guards stay. |
+| Generated study evidence | Matching and set 2 comparisons, audits and completed listening and amp studies | Results stay in the study records. No remaining Python reader or guard requires these outputs. | [91 archived JSON files](EVIDENCE-OUTSIDE-GIT.md#archived-json), including the identification and PR12 verdict dumps |
 
 The set 6 [labelling](validation-set6.md) builder stays because the amendment test
 requires its declared file. The soundspace and bleed audits import `learn/song_soundspace.py`.
 The locator truth workflow still hands off pYIN jobs to `learn/locator_pyin.py`.
-| Generated study evidence | Matching and set 2 comparisons, audits and completed listening and amp studies | Results stay in the study records. No remaining Python reader or guard requires these outputs. | [91 archived JSON files](EVIDENCE-OUTSIDE-GIT.md#archived-json), including the identification and PR12 verdict dumps |
 
 The rules these studies set that still hold are elsewhere: the reserved set-3 split is spent
 and guarded (`learn/set3.py`, `learn/set3_confirmation.py`,
 [set3-heldout-confirmation-results.md](set3-heldout-confirmation-results.md)); reporting
 by mean log ratio and wins/losses/ties beside any median (codex-continuation-review.md,
 "What this changes"); AU work runs outside a sandbox that cannot list components.
-The frozen set-3 confirmation manifest (`docs/set3-confirmation-inputs.json`) still names
-some removed files by hash. It already refused before this cleanup (46 of its 159 pinned
-files had changed), which is its purpose now that the split is spent.
+
+The [frozen set 3 manifest](set3-confirmation-inputs.json) still blocks a rerun.
+Of its 159 pinned files, 43 differed at the merge base (`9ae3dbab`) and 46 differed
+at `f7d55718`, immediately before the first study deletion. After both cleanup passes
+(`53e47ccb`), 46 present files differed and 40 more were absent. The manifest stays
+unchanged as the record of the spent split.
