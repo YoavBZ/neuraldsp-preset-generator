@@ -264,7 +264,8 @@ def _base_runtime(base):
     import tarfile
 
     raw = subprocess.check_output(["git", "archive", "--format=tar", base, "--", "*.py"], cwd=ROOT, timeout=30)
-    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+    # Git emits a plain tar. Autodetection would probe optional compression modules.
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         return _reachable({pathlib.Path(m.name): archive.extractfile(m).read()
                            for m in archive if m.isfile() and m.name.split("/")[0] in PYTHON_ROOTS + RESEARCH_DIRS})
 
@@ -378,6 +379,27 @@ def test_the_guard_counts_the_research_code_the_product_runs():
     assert shipped_changes(["learn/product_rebuild.py"], runtime) == ["learn/product_rebuild.py"]
     assert shipped_changes(["scripts/model_preset.py", "docs/ROADMAP.md"], runtime) == ["scripts/model_preset.py"]
     assert shipped_changes(["learn/no_such_study.py", "tests/test_x.py"], runtime) == []
+
+
+def test_base_runtime_reads_plain_git_archive_without_compression_probes(monkeypatch):
+    import io
+    import sys
+    import tarfile
+    import types
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("lzma is not available in this Python build")
+
+    # The separator's optional LZMA fallback may already be loaded.
+    monkeypatch.setitem(sys.modules, "lzma", types.SimpleNamespace(LZMAFile=unavailable, LZMAError=RuntimeError))
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w:") as archive:
+        for path, source in [("scripts/entry.py", b"import learn.used"), ("learn/used.py", b"")]:
+            member = tarfile.TarInfo(path)
+            member.size = len(source)
+            archive.addfile(member, io.BytesIO(source))
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: raw.getvalue())
+    assert "learn/used.py" in _base_runtime("base")
 
 
 def test_version_guard_counts_removed_and_renamed_modules_and_package_imports():
