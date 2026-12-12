@@ -30060,6 +30060,7 @@
       "asset_bytes": 44454854,
       "asset_sha256": "618ab5fcb4191b0d27853a7dbcf606027d2ebe5fa97410c30239f58b7686079f",
       "manifest_sha256": "f03bc271f99ad0b91bc32a62c19ca1008bab037ddd424cd28d93ccc4fd49849c",
+      "manifest_sha256_before_stock": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a",
       "deterministic": "two builds gave the same tar and manifest bytes",
       "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input level, X-LANCE's gtr_mss entry)",
       "scan": "clean: no member flagged, no tar header flagged; 14 private words, 38 band names outside the attribution list, 17 factory names whitelisted",

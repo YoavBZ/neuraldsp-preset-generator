@@ -866,6 +866,7 @@ def u0_coverage(data=None) -> dict:
 
 RESULTS = {             # this Mac, 2026-12-09, zero renders (a test holds the ledger equal)
     "build": {"members": 33, "asset_bytes": 44454854, "asset_sha256": ASSET_PIN, "manifest_sha256": MANIFEST_PIN,
+              "manifest_sha256_before_stock": "4ab7c3d87f68a5b802dd7b7c026944d6199da2d1aec070dc877083cfb7cafa3a",
               "deterministic": "two builds gave the same tar and manifest bytes",
               "pins": "every pin holds (U1's records, C' fold 2, the average, both seeds' weights, the portable input "
                       "level, X-LANCE's gtr_mss entry)",

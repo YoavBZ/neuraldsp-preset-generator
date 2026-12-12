@@ -2102,6 +2102,11 @@ def adoption_inputs(data=None, entry=None, pf=None):
     if want != got:
         probs.append(f"{name}'s sections are not {KEY_SETS}' sections_sha256")
     tg = adoption_targets(stock)
+    if len(set(tg["new"])) != len(tg["new"]):
+        probs.append(f"two of {name}'s sections share a file name under {STOCK_DIR}/")
+    b5 = manifest_refusal(read(manifest_path(data)), manifest_now(data))
+    if b5:
+        probs.append(b5)
     exists = {p: (pf / p).exists() for p in tg["new"] + tg["live"] + tg["aside"]}
     old = read(pf / LIVE_FILES["stock_dis"]) or {}
     new = adopted_plan(old, adopted_stock(stock, pf)) if old else {}
@@ -2133,11 +2138,83 @@ def _link_aside(src, dst):
     os.unlink(src)
 
 
-def _write_new(p, b):
-    """Write bytes to a path that must not exist (`open(..., "xb")`)."""
+def _place_new(p, b, done=None):
+    """Write bytes to a temp file beside p, then link it into place: p appears whole or not at all, and an existing p
+    is never replaced (the link refuses). The temp is recorded in `done` before it is written, so a failure leaves it
+    for the undo to move aside."""
+    p = pathlib.Path(p)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "xb") as f:
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    if done is not None:
+        done.append(("tmp", str(tmp)))
+    with open(tmp, "xb") as f:
         f.write(b)
+        f.flush()
+        os.fsync(f.fileno())
+    os.link(tmp, p)
+    os.unlink(tmp)
+
+
+def _aside_path(p, stamp):
+    return pathlib.Path(f"{p}.failed-{stamp}")
+
+
+def undo_switch(pf, data, done, stamp):
+    """Undo a switch stopped part-way, newest step first, deleting nothing: a new live file (whole or partial) moved
+    aside as `<file>.failed-<stamp>`, then the Cambridge copy linked back to the live path; the stock files and any
+    temp moved into `stock-open.failed-<stamp>/`; `adopt/xml-before` moved aside as `xml-before.failed-<stamp>` (so
+    a rerun can write it again). -> [(step, "done" or the error)]."""
+    pf = pathlib.Path(pf)
+    bin_ = pf / f"{STOCK_DIR}.failed-{stamp}"
+    out = []
+    for ev in reversed(done):
+        try:
+            if ev[0] in ("new", "tmp", "stock"):
+                q = pf / ev[1] if ev[0] != "tmp" else pathlib.Path(ev[1])
+                if q.exists():
+                    if ev[0] == "new":
+                        _link_aside(q, _aside_path(q, stamp))
+                    else:
+                        bin_.mkdir(parents=True, exist_ok=True)
+                        _link_aside(q, bin_ / q.name)
+            elif ev[0] == "aside":
+                live, aside = pf / ev[1], pf / ev[2]
+                if live.exists():
+                    _link_aside(live, _aside_path(live, stamp))
+                if aside.exists():
+                    _link_aside(aside, live)
+            elif ev[0] == "xml":
+                x = adopt_root(data) / ev[1]
+                if x.exists():
+                    os.rename(x, _aside_path(x, stamp))
+            out.append((list(ev), "done"))
+        except OSError as e:
+            out.append((list(ev), f"{type(e).__name__}: {e}"))
+    return out
+
+
+def recovery_commands(done, stamp):
+    """(Pure.) The shell commands that put this Mac back on the Cambridge files from the state a stopped switch
+    reached (`done`), for when the automatic undo itself fails: "$PF" is pipeline-fix/, "$PS" is product-stock/. Each
+    command is guarded and moves, never deletes. The restore line (adopt/check.json) serves only the complete
+    switched state."""
+    q = shlex.quote
+    out = []
+    for ev in reversed(done):
+        if ev[0] == "aside":
+            live, aside = ev[1], ev[2]
+            out.append(f'cd "$PF" && {{ [ ! -e {q(live)} ] || mv -n {q(live)} {q(live + ".failed-" + stamp)}; }} && '
+                       f'[ ! -e {q(live)} ] && [ -e {q(aside)} ] && mv -n {q(aside)} {q(live)}')
+        elif ev[0] == "stock":
+            out.append(f'cd "$PF" && mkdir -p {q(STOCK_DIR + ".failed-" + stamp)} && [ -e {q(ev[1])} ] && '
+                       f'mv -n {q(ev[1])} {q(STOCK_DIR + ".failed-" + stamp + "/")}')
+        elif ev[0] == "tmp":
+            out.append(f'[ -e {q(ev[1])} ] && mkdir -p "$PF"/{q(STOCK_DIR + ".failed-" + stamp)} && '
+                       f'mv -n {q(ev[1])} "$PF"/{q(STOCK_DIR + ".failed-" + stamp + "/")}')
+        elif ev[0] == "xml":
+            x = f"{ADOPT_DIR}/{ev[1]}"
+            out.append(f'cd "$PS" && [ -e {q(x)} ] && mv -n {q(x)} {q(x + ".failed-" + stamp)}')
+    return out
 
 
 def write_only_xmls(data, tag_dir, log=print):
@@ -2147,16 +2224,19 @@ def write_only_xmls(data, tag_dir, log=print):
 
     out = adopt_root(data) / tag_dir
     if out.exists():
-        raise SystemExit(f"{out} exists: written once")
+        raise SystemExit(f"{out} exists: written once (after a stopped switch, move it aside: the recovery text)")
     return {PA.SONGS[c]: PA.reference_xml(PA.sealed_work(c, data), c, out, log=log) for c in CLASSES}
 
 
 def do_adopt(data=None, entry=None, pf=None, ps=None, log=print, xmls=None):
     """S5's switch (zero renders): with nothing live and every check passed, the 0.7.133 XMLs written from copies of
-    the two Any-Mac songs' sealed folders (before), the set's four sections copied byte-equal under pf's STOCK_DIR,
-    each live file moved aside as its Cambridge copy (never replaced: a hard link, then the unlink) and the new one
-    written in its place (`a1/plan.json`: the old with `stock` alone replaced, B6; `ls/s-table.json`: the set's sealed
-    table, byte-equal). Then read back: the live stock is the set's, B6 holds. -> adoption.json (once)."""
+    the two Any-Mac songs' sealed folders (before), the live check run again just before the first write under
+    pipeline-fix/, the set's four sections copied byte-equal under pf's STOCK_DIR, each live file moved aside as its
+    Cambridge copy (never replaced: a hard link, then the unlink) and the new one placed in its path (written beside
+    as a temp, then linked: `a1/plan.json`, the old with `stock` alone replaced, B6; `ls/s-table.json`, the set's
+    sealed table, byte-equal). Then read back: B6, the live stock's audio is the set's, the live s-table is the sealed
+    one. Any error from the first write to the read-back undoes the switch (`undo_switch`: nothing deleted) and stops
+    with the state reached and the exact recovery commands (`recovery_commands`). -> adoption.json (once)."""
     chk = adopt_check(data, entry, pf, ps)
     if chk["refusal"]:
         raise SystemExit("S5 refuses: " + "; ".join(chk["refusal"]))
@@ -2164,29 +2244,52 @@ def do_adopt(data=None, entry=None, pf=None, ps=None, log=print, xmls=None):
         raise SystemExit("adoption.json exists: S5 switches once")
     inp = adoption_inputs(data, entry, pf)
     pf = inp["pf"]
-    xml_before = (xmls or write_only_xmls)(data, XML_DIRS[0], log)
-    old_sha = {rel: file_sha(pf / rel) for rel in LIVE_FILES.values()}
-    old_audio = stock_audio(inp["old_plan"]["stock"])
-    for c in CLASSES:
-        for s in inp["stock"][c]:
-            _write_new(pf / stock_rel(s), pathlib.Path(s["di_path"]).read_bytes())
-    plan_b = (json.dumps(inp["new_plan"], indent=1) + "\n").encode()
-    table_b = inp["table_path"].read_bytes()
-    for (live, aside), body in zip(adoption_moves(inp["set"]), (plan_b, table_b)):
-        _link_aside(pf / live, pf / aside)
-        _write_new(pf / live, body)
-        log(f"{live}: the Cambridge copy aside as {aside}; the {inp['set']} file written")
-    now_plan = json.loads((pf / LIVE_FILES["stock_dis"]).read_text())
-    bad = plan_equality_problems(json.loads((pf / adoption_moves('')[0][1]).read_text()), now_plan)
-    bad += table_names_problems(json.loads((pf / LIVE_FILES["s_table"]).read_text()), now_plan)
-    if stock_audio(now_plan["stock"]) != stock_audio(inp["stock"]):
-        bad.append("the live stock's audio is not the set's")
-    if bad:
-        raise SystemExit(f"after the switch: {bad}: restore with the restore line (adopt/check.json)")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    done = [("xml", XML_DIRS[0])]
+    try:
+        xml_before = (xmls or write_only_xmls)(data, XML_DIRS[0], log)
+        why = live_refusal(ps_now() if ps is None else ps, {os.getpid(), os.getppid()}, markers(data))
+        if why:
+            raise RuntimeError(why)
+        old_sha = {rel: file_sha(pf / rel) for rel in LIVE_FILES.values()}
+        old_audio = stock_audio(inp["old_plan"]["stock"])
+        for c in CLASSES:
+            for st in inp["stock"][c]:
+                _place_new(pf / stock_rel(st), pathlib.Path(st["di_path"]).read_bytes(), done)
+                done.append(("stock", stock_rel(st)))
+        plan_b = (json.dumps(inp["new_plan"], indent=1) + "\n").encode()
+        table_b = inp["table_path"].read_bytes()
+        for (live, aside), body in zip(adoption_moves(inp["set"]), (plan_b, table_b)):
+            _link_aside(pf / live, pf / aside)
+            done.append(("aside", live, aside))
+            done.append(("new", live))
+            _place_new(pf / live, body, done)
+            log(f"{live}: the Cambridge copy aside as {aside}; the {inp['set']} file placed")
+        now_plan = json.loads((pf / LIVE_FILES["stock_dis"]).read_text())
+        bad = plan_equality_problems(json.loads((pf / adoption_moves('')[0][1]).read_text()), now_plan)
+        bad += table_names_problems(json.loads((pf / LIVE_FILES["s_table"]).read_text()), now_plan)
+        if stock_audio(now_plan["stock"]) != stock_audio(inp["stock"]):
+            bad.append("the live stock's audio is not the set's")
+        if file_sha(pf / LIVE_FILES["s_table"]) != file_sha(inp["table_path"]):
+            bad.append("the live s-table is not the set's sealed table")
+        if bad:
+            raise RuntimeError(f"the read-back after the switch: {bad}")
+    except BaseException as e:
+        undone = undo_switch(pf, data, done, stamp)
+        ok = all(r == "done" for _, r in undone)
+        cmds = recovery_commands(done, stamp)
+        save(adopt_root(data) / f"stopped-{stamp}.json",
+             {"schema": SCHEMA["adopt"], "error": f"{type(e).__name__}: {e}", "done": [list(d) for d in done],
+              "undo": undone, "recovery": cmds}, data)
+        state = ("undone: the live files are the Cambridge ones again; the set's files and xml-before moved aside "
+                 f"(*.failed-{stamp})" if ok else "the undo did not finish: run the recovery commands")
+        raise SystemExit(f"S5 stopped ({type(e).__name__}: {e}); {state}. Recovery, PF = pipeline-fix/, PS = "
+                         f"product-stock/ (adopt/stopped-{stamp}.json):\n  " + "\n  ".join(cmds)) from e
     doc = {"schema": SCHEMA["adopt"], "set": inp["set"], "outcome_sha256": inp["outcome"].get("sha256"),
            "old": {"files_sha256": old_sha, "stock_audio": old_audio},
            "new": {"files_sha256": {rel: file_sha(pf / rel) for rel in LIVE_FILES.values()},
-                   "stock_files": {stock_rel(s): file_sha(pf / stock_rel(s)) for c in CLASSES for s in inp["stock"][c]},
+                   "stock_files": {stock_rel(st): file_sha(pf / stock_rel(st)) for c in CLASSES
+                                   for st in inp["stock"][c]},
                    "stock_audio": stock_audio(now_plan["stock"])},
            "aside": {aside: file_sha(pf / aside) for _, aside in adoption_moves(inp["set"])},
            "restore_line": restore_line(inp["set"]), "xml_before": xml_before,
@@ -2260,7 +2363,11 @@ def do_adopt_runs(data=None, entry=None, log=print, run=None, cards=None, xmls=N
     after = (xmls or write_only_xmls)(data, XML_DIRS[1], log)
     if after != ad["xml_before"]:
         bad.append(f"--write-only on a 0.7.133 folder writes other bytes after S5: {after} vs {ad['xml_before']}")
+    b5 = manifest_refusal(read(manifest_path(data)), manifest_now(data))
+    if b5:
+        bad.append(b5)
     doc = {"schema": SCHEMA["adopt"], "set": name, "ok": not bad, "why": bad, "songs": songs,
+           "b5": b5 or "the sealed parity folders unchanged",
            "xml_after": after, "stock": now, "adoption_sha256": file_sha(adopt_root(data) / "adoption.json"),
            "renders": sum(s["card"].get("renders", 0) for s in songs.values()),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}

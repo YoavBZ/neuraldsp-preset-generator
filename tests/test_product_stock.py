@@ -883,6 +883,10 @@ def s5_world(tmp_path, monkeypatch):
     (pf / "ls").mkdir(parents=True)
     (pf / "a1/plan.json").write_text(json.dumps({"phase": "phase_a1", "stock": old, "units": [{"u": 1}], "time": "t"}))
     (pf / "ls/s-table.json").write_text(json.dumps({"phase": "phase_ls", "stock": {}, "table": {}}))
+    sealed = data / PP.ROOT_DIR / "work" / "t1"
+    sealed.mkdir(parents=True)
+    (sealed / "preset.json").write_text("{}")
+    S.save_once(S.manifest_path(data), S.manifest_now(data), data)          # B5's manifest of the sealed folders
     entry = {S.KEY_SETS: {"sets": {"open-r": {"plan_sha256": S.file_sha(sd / "plan.json"),
                                               "sections_sha256": sorted(S.file_sha(s_["di_path"]) for c in S.CLASSES
                                                                         for s_ in stock[c])}}},
@@ -907,6 +911,111 @@ def test_s5_the_check_writes_nothing_under_pipeline_fix(s5_world):
     bad = json.loads(json.dumps(w["entry"]))
     bad[S.KEY_ANSWERS]["s_tables_sha256"]["open-r"] = "0" * 64
     assert any("s-table" in r for r in S.adopt_check(w["data"], bad, w["pf"], ps=[])["refusal"])
+
+
+def test_s5_refuses_a_changed_sealed_folder_b5(s5_world):
+    w = s5_world
+    (w["data"] / PP.ROOT_DIR / "work" / "t1" / "preset.json").write_text('{"changed": 1}')
+    assert any("B5" in r for r in S.adopt_check(w["data"], w["entry"], w["pf"], ps=[])["refusal"])
+    with pytest.raises(SystemExit, match="B5"):
+        S.do_adopt(w["data"], w["entry"], w["pf"], ps=[], xmls=lambda *a: {"t": "x"})
+    assert not (w["pf"] / "a1/plan.cambridge.json").exists()
+
+
+def test_s5_two_riffs_sharing_a_file_name_are_refused(s5_world):
+    w = s5_world
+    stock = w["stock"]
+    assert len({S.stock_rel(x) for c in S.CLASSES for x in stock[c]}) == 4
+    sd = S.set_dir("open-r", w["data"])
+    doc = json.loads((sd / "plan.json").read_text())
+    doc["stock"]["crunch"][1]["di"] = "other/" + pathlib.PurePosixPath(doc["stock"]["clean"][0]["di"]).name
+    (sd / "plan.json").write_text(json.dumps(doc))
+    e = json.loads(json.dumps(w["entry"]))
+    e[S.KEY_SETS]["sets"]["open-r"]["plan_sha256"] = S.file_sha(sd / "plan.json")
+    assert any("share a file name" in r for r in S.adopt_check(w["data"], e, w["pf"], ps=[])["refusal"])
+
+
+@pytest.mark.parametrize("fail_at", [1, 4, 5, 6])
+def test_s5_a_failure_inside_the_switch_is_undone_and_the_recovery_said(s5_world, monkeypatch, fail_at):
+    """A write that fails part-way (the fail_at-th placed file: a stock file, the new plan, the new s-table) leaves
+    the live files as they were, the set's files and xml-before moved aside (nothing deleted), the recovery commands
+    in the message and adopt/stopped-*.json; a rerun is then ready again."""
+    w, pf = s5_world, s5_world["pf"]
+    old_plan, old_table = (pf / "a1/plan.json").read_bytes(), (pf / "ls/s-table.json").read_bytes()
+    real, n = S._place_new, {"k": 0}
+
+    def flaky(p, b, done=None):
+        n["k"] += 1
+        if n["k"] == fail_at:
+            tmp = pathlib.Path(p).with_name(f".{pathlib.Path(p).name}.{os.getpid()}.tmp")
+            tmp.parent.mkdir(parents=True, exist_ok=True)
+            if done is not None:
+                done.append(("tmp", str(tmp)))
+            tmp.write_bytes(b[: len(b) // 2])                   # a half-written temp, then the disk fails
+            raise OSError(28, "No space left on device")
+        return real(p, b, done)
+
+    monkeypatch.setattr(S, "_place_new", flaky)
+
+    def xmls(data, tag_dir, log=print):
+        (S.adopt_root(data) / tag_dir).mkdir(parents=True)
+        return {"t": "x"}
+
+    with pytest.raises(SystemExit, match="S5 stopped") as e:
+        S.do_adopt(w["data"], w["entry"], pf, ps=[], log=lambda *a: None, xmls=xmls)
+    msg = str(e.value)
+    assert "undone" in msg and "No space left" in msg
+    assert (pf / "a1/plan.json").read_bytes() == old_plan and (pf / "ls/s-table.json").read_bytes() == old_table
+    assert not (pf / "a1/plan.cambridge.json").exists() and not (pf / "ls/s-table.cambridge.json").exists()
+    assert not (pf / S.STOCK_DIR).exists() or not any((pf / S.STOCK_DIR).iterdir())
+    kept = list(pf.glob(f"{S.STOCK_DIR}.failed-*/*"))
+    assert kept and all(q.stat().st_size > 0 for q in kept)                 # moved aside, never deleted
+    stopped = list(S.adopt_root(w["data"]).glob("stopped-*.json"))
+    assert len(stopped) == 1 and json.loads(stopped[0].read_text())["recovery"]
+    assert not (S.adopt_root(w["data"]) / "xml-before").exists()
+    if fail_at >= 5:                                                         # a live file was moved: its command
+        assert 'mv -n a1/plan.cambridge.json a1/plan.json' in msg
+    monkeypatch.setattr(S, "_place_new", real)
+    assert S.adopt_check(w["data"], w["entry"], pf, ps=[])["refusal"] == []
+    S.do_adopt(w["data"], w["entry"], pf, ps=[], log=lambda *a: None, xmls=xmls)
+    assert json.loads((pf / "a1/plan.json").read_text())["stock"] == S.adopted_stock(w["stock"], pf)
+
+
+def test_s5_a_run_started_after_the_check_stops_the_switch_before_any_move(s5_world, monkeypatch):
+    w, pf = s5_world, s5_world["pf"]
+    seen = {"k": 0}
+
+    def ps_now():
+        seen["k"] += 1
+        return [] if seen["k"] == 1 else [(4242, "python scripts/model_preset.py --song x")]
+
+    monkeypatch.setattr(S, "ps_now", ps_now)
+    with pytest.raises(SystemExit, match="S5 waits"):
+        S.do_adopt(w["data"], w["entry"], pf, log=lambda *a: None, xmls=lambda *a: {"t": "x"})
+    assert not (pf / "a1/plan.cambridge.json").exists() and not (pf / S.STOCK_DIR).exists()
+
+
+def test_s5_the_recovery_commands_bring_a_half_switch_back():
+    """The undo's fallback: from a state with the plan moved aside and a partial new plan in its place, the printed
+    commands (run by sh) put the Cambridge plan back and keep the partial file aside."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        pf, ps_ = pathlib.Path(d) / "pf", pathlib.Path(d) / "ps"
+        (pf / "a1").mkdir(parents=True)
+        (pf / S.STOCK_DIR).mkdir()
+        (ps_ / S.ADOPT_DIR / "xml-before").mkdir(parents=True)
+        (pf / "a1/plan.cambridge.json").write_text("old")
+        (pf / "a1/plan.json").write_text("half")
+        (pf / S.STOCK_DIR / "x.flac").write_text("riff")
+        done = [("xml", "xml-before"), ("stock", f"{S.STOCK_DIR}/x.flac"), ("aside", "a1/plan.json",
+                                                                             "a1/plan.cambridge.json"),
+                ("new", "a1/plan.json")]
+        for c in S.recovery_commands(done, "T"):
+            subprocess.run(["sh", "-c", c], env={**os.environ, "PF": str(pf), "PS": str(ps_)}, check=True)
+        assert (pf / "a1/plan.json").read_text() == "old" and (pf / "a1/plan.json.failed-T").read_text() == "half"
+        assert (pf / f"{S.STOCK_DIR}.failed-T/x.flac").read_text() == "riff"
+        assert (ps_ / S.ADOPT_DIR / "xml-before.failed-T").is_dir()
 
 
 def test_s5_the_switch_then_the_restore_line_gives_the_old_files_back(s5_world):
@@ -978,3 +1087,9 @@ def test_s5_the_real_runs_are_read_against_the_runner(s5_world, monkeypatch):
     amp["x"] = "ac20"
     doc = S.do_adopt_runs(data, w["entry"], log=lambda *a: None, run=run, cards=card, xmls=lambda *a: {"t": "y"})
     assert not doc["ok"] and any("amp ac20" in r for r in doc["why"]) and any("--write-only" in r for r in doc["why"])
+    assert doc["b5"] == "the sealed parity folders unchanged"
+    (S.adopt_root(data) / "runs.json").rename(S.adopt_root(data) / "runs.json.second")
+    amp["x"] = "sw50r"
+    (data / PP.ROOT_DIR / "work" / "t1" / "preset.json").write_text('{"changed": 1}')     # B5 after S5
+    doc = S.do_adopt_runs(data, w["entry"], log=lambda *a: None, run=run, cards=card, xmls=lambda *a: {"t": "x"})
+    assert not doc["ok"] and "B5" in doc["b5"] and any("B5" in r for r in doc["why"])
