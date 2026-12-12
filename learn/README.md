@@ -1,7 +1,13 @@
 # learn/: research code for predicting a preset from a song
 
-Local research code. The product (`scripts/`, `skills/`) never imports it. The plans and
-results it produced are in `docs/`; the living summary is `docs/ROADMAP.md`, step 0.
+Research code, part of which the product runs. The song-file `generate` route
+(`scripts/model_preset.py`) launches `learn.product_path` and `learn.product_rebuild` and
+imports `learn.knob_ceiling`; `scripts/songfile_setup.py` and `scripts/route_canary.py`
+import learn modules too. Through their imports that is about 180 of learn's modules and
+a few of `research/`. `tests/test_plugin_manifest.py` (`runtime_research_files`) lists
+them, and a change to any of them needs a version bump like any shipped file. A module no
+shipped code reaches is research only. The plans and results are in `docs/`; the living
+summary is `docs/ROADMAP.md`.
 
 ## The experimental approach
 

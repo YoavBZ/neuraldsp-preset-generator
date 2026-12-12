@@ -164,6 +164,75 @@ SHIPPED = (
     ".claude-plugin/", "analysis/", "format/", "match/", "packs/", "pyproject.toml",
     "reference/", "samples/", "scripts/", "skills/",
 )
+# Shipped Python that imports research code at run time: the song-file `generate`
+# route runs `learn.product_path` and `learn.product_rebuild` (scripts/model_preset.py),
+# and those import much of learn/ and a few research/ modules. A change to any of them
+# can change a generated preset, so they are shipped too (2026-12-12; before that the
+# guard ignored learn/ and research/ entirely).
+PYTHON_ROOTS = ("analysis", "format", "match", "packs", "scripts")
+RESEARCH_DIRS = ("learn", "research")
+# Non-Python files the runtime modules read: learn's X render server is compiled per
+# process and its sha256 is part of every X render's identity.
+RUNTIME_DATA = ("learn/au_render_server_bounded.swift",)
+
+
+def _imported_names(path: pathlib.Path):
+    """(Pure.) Every module name `path` may import: `learn.x`/`research.x` dotted or
+    `from learn import x`, bare `import x` (learn and research put themselves and each
+    other on sys.path), and string literals naming `learn.x` (`python -m learn.x`)."""
+    import ast
+
+    try:
+        tree = ast.parse(path.read_text(), str(path))
+    except (SyntaxError, UnicodeDecodeError):
+        return set()
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level:      # `from . import x` in learn/
+            package = path.parent.name
+            names.update([f"{package}.{node.module.split('.')[0]}"] if node.module
+                         else [f"{package}.{a.name}" for a in node.names])
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+            names.update(f"{node.module}.{a.name}" for a in node.names)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            m = re.fullmatch(r"(learn|research)\.\w+", node.value.strip())
+            if m:
+                names.add(m.group(0))
+    return names
+
+
+def runtime_research_files(root: pathlib.Path = ROOT):
+    """Paths (relative, posix) under learn/ and research/ that shipped Python reaches by
+    import, transitively, plus RUNTIME_DATA. Static, so it over-approximates: a lazy
+    import inside a rarely used branch counts. That is the safe side for a release guard."""
+    modules = {}
+    for d in RESEARCH_DIRS:
+        for p in (root / d).glob("*.py"):
+            modules.setdefault(f"{d}.{p.stem}", p)
+    bare = {}
+    for name, p in modules.items():
+        bare.setdefault(p.stem, p)                          # learn first: learn/ wins a clash
+    todo = [p for d in PYTHON_ROOTS for p in (root / d).rglob("*.py")]
+    reached = set()
+    while todo:
+        for name in _imported_names(todo.pop()):
+            parts = name.split(".")
+            hit = modules.get(".".join(parts[:2])) if parts[0] in RESEARCH_DIRS else None
+            if hit is None and len(parts) == 1:
+                hit = bare.get(name)
+            if hit is not None and hit not in reached:
+                reached.add(hit)
+                todo.append(hit)
+    return sorted({p.relative_to(root).as_posix() for p in reached} | set(RUNTIME_DATA))
+
+
+def shipped_changes(changed, runtime):
+    """(Pure.) The changed paths a user receives: under SHIPPED, or a runtime research file."""
+    runtime = set(runtime)
+    return sorted(p for p in changed if p.startswith(SHIPPED) or p in runtime)
 
 
 def _git(*args):
@@ -225,7 +294,7 @@ def test_a_shipped_change_bumps_the_version():
     changed = _git("diff", "--name-only", f"{base}...HEAD")
     if changed is None:
         _unavailable("could not diff against the merge base")
-    touched = sorted(p for p in changed.splitlines() if p.startswith(SHIPPED))
+    touched = shipped_changes(changed.splitlines(), runtime_research_files())
     if not touched:
         return  # nothing a user would receive; no bump owed
 
@@ -242,6 +311,35 @@ def test_a_shipped_change_bumps_the_version():
         + f"\nBump it in .claude-plugin/plugin.json and pyproject.toml — they "
           f"must match, which test_manifest_version_matches_the_package checks."
     )
+
+
+def test_the_guard_counts_the_research_code_the_product_runs():
+    """learn/ and research/ hold both: the code `generate` runs and code no user runs."""
+    runtime = runtime_research_files()
+    for path in ("learn/product_path.py", "learn/product_rebuild.py", "learn/morgan_edition.py",
+                 "learn/scratch_search.py", "learn/au_render_server_bounded.swift"):
+        assert path in runtime, path
+    assert "learn/README.md" not in runtime
+    assert shipped_changes(["learn/product_rebuild.py"], runtime) == ["learn/product_rebuild.py"]
+    assert shipped_changes(["scripts/model_preset.py", "docs/ROADMAP.md"], runtime) == ["scripts/model_preset.py"]
+    assert shipped_changes(["learn/no_such_study.py", "tests/test_x.py"], runtime) == []
+
+
+def test_research_only_code_is_outside_the_guard(tmp_path):
+    for d in ("scripts", "learn", "research", "match"):
+        (tmp_path / d).mkdir()
+    (tmp_path / "scripts" / "entry.py").write_text(
+        "from learn import used\nimport subprocess\nsubprocess.run(['python', '-m', 'learn.launched'])\n")
+    (tmp_path / "learn" / "used.py").write_text("def f():\n    import helper\n    from learn.deep import x\n")
+    (tmp_path / "learn" / "deep.py").write_text("x = 1\n")
+    (tmp_path / "learn" / "launched.py").write_text("")
+    (tmp_path / "research" / "helper.py").write_text("")
+    (tmp_path / "learn" / "study.py").write_text("from learn import used\n")      # imports runtime; not imported
+    runtime = runtime_research_files(tmp_path)
+    assert set(runtime) - set(RUNTIME_DATA) == {"learn/used.py", "learn/deep.py", "learn/launched.py",
+                                                "research/helper.py"}
+    assert shipped_changes(["learn/study.py"], runtime) == []
+    assert shipped_changes(["learn/deep.py"], runtime) == ["learn/deep.py"]
 
 
 @pytest.mark.parametrize("env,outcome", [
