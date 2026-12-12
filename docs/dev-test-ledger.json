@@ -30513,6 +30513,53 @@
     "renders": 720,
     "note": "the change count is in-sample (the set is chosen on these 26 songs): a lower bound elsewhere (N1)",
     "next": "S3 on open-r: B3 (b) peak check, B3 (a) gain check, the searches, the cards, the outcome"
+   },
+   "phase_board_ampfit_outcome": {
+    "sealed": "2026-12-12, after the grid's audit (CONFIRMED WITH CORRECTIONS) and the user's B4 pick; zero renders since the grid",
+    "code": "AFG-open",
+    "live": "brd-prod",
+    "sha256": "aa3fe85e0303a59f1efa8ec3a3217322886e108577dc0c387b0a5a0a102554bc",
+    "plan_sha256": "fd8c4448326cf2027a785cd42feb930472cb34f79e3d25126c26e7eec0e06ec1",
+    "audit": {
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "sha256": "6d0888538692dd0b73edb9ec8039d55811d3e99c2233350c16043050ee78b534",
+     "note": "every deciding number reproduced from the raw route, start, search and card files; the 348 sealed files re-hashed unchanged; the corrections move no cell"
+    },
+    "deciding": {
+     "picker": "own-value",
+     "opponent": "brd-prod",
+     "n": 4,
+     "df": 3,
+     "mean": -0.0351,
+     "lo90": -0.151,
+     "hi90": 0.0808,
+     "beyond_minus": 1,
+     "beyond_plus": 0,
+     "classes": "all 4 changed songs are built crunch; no clean (leak-free) song changed"
+    },
+    "user_pick": {
+     "by": "the user",
+     "date": "2026-12-09",
+     "choice": "park",
+     "on": "B4 (D2-b): the grid page brdg-1 or park; no brdg-1 page is drawn"
+    },
+    "corrections": {
+     "all_songs": "over all 21 routed songs own-value reads -0.007 [-0.022, +0.009]: inside +-0.05, so at the product level the gain is not readable by the score",
+     "empty_rows": "the brd-open opponent rows, the N1 gain check and N4's level gap are empty because the swap had sealed neither its _answers nor S3; all three amps were searched on every song, so the brd-open read costs zero renders once the swap seals its amps",
+     "grid_page_cost": "brdg-1 would have cost about 32 renders (4 songs x (2 letters x 2 renders + a 4-render truth control)) and one short sitting, not about 100",
+     "power_line": "the plan expected 10 to 14 changed songs; the 0.05 band gave 4, with a per-song spread of 0.099 (not 0.25)"
+    },
+    "why_parked": "the rebuilt carrier ranks amps at chance: its best amp is the J0-best amp on 5 of 21 songs (chance 7) and pairwise order agrees on 32 of 63 pairs; the best amp by the truth (an oracle, in sample) is worth -0.068 [-0.098, -0.037] over all 21, and own-value realises about a tenth of it (-0.007); own-value-0 is decided worse on clean (+0.064 [+0.026, +0.101]) and own-feat on its changed songs (+0.079 [+0.004, +0.154])",
+    "reopen": "only with a carrier that ranks amps better than chance (its best-amp agreement with the true DI's J0 above chance on held-out songs)",
+    "ampfit_n3": "stays as declared: a zero-render record read inside the swap's S3 once its outcome is sealed, never deciding",
+    "board": "no board change: brd-prod keeps every slot; the product's amp pick stays the stock-DI pick",
+    "drift": "a milestone with no board change (named); the oracle and concordance rows are diagnostics only",
+    "renders": {
+     "searches": 11080,
+     "feat": 63,
+     "cards": 130,
+     "total": 11273
+    }
    }
   }
  ],

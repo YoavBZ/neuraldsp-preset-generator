@@ -2998,3 +2998,14 @@ An exact tie keeps the opponent's amp. An amp whose search refused is not a cand
 - N-a: `outcome` refuses to leave own-feat out unless `--no-feat` puts that on the record.
 - N-c: with the swap's entry live, the N1 gain check is a flagged control (a song beyond 0.01 in ln is named).
 - N-e: the grid page's draw records the opponent when it differs from the one the AFG cell was read against.
+
+**Parked (2026-12-09, the user's B4 pick; ledger `phase_board_ampfit_outcome`).** The grid read **AFG-open** against brd-prod. The audit is CONFIRMED WITH CORRECTIONS: every deciding number reproduces, and no correction moves the cell.
+- **The effect.** own-value changed the amp on 4 songs, all built crunch. By the score: −0.035 [−0.151, +0.081] (90%, df 3); one song better by 0.17, one worse by 0.06, two within ±0.04. No clean (leak-free) song changed.
+- **Over all 21 songs:** −0.007 [−0.022, +0.009], inside ±0.05, so at the product level the gain is not readable by the score.
+- **Why parked.** The rebuilt carrier ranks amps at chance: its best amp is the true DI's best on 5 of 21 songs (chance 7), and pairwise order agrees on 32 of 63 pairs. Even the best amp by the truth (an oracle, in sample) is worth only −0.068 [−0.098, −0.037], and own-value realises about a tenth of it. Without the band, own-value-0 is decided worse on clean (+0.064 [+0.026, +0.101]); own-feat is decided worse on its changed songs (+0.079 [+0.004, +0.154]).
+- **Not drawn.** brdg-1 would have been 4 songs and about 32 renders (not about 100), one short sitting. The user chose to park.
+- **Empty rows.** The brd-open opponent rows, the N1 gain check and N4's level gap are empty because the swap had sealed neither its answers nor S3. All three amps were searched on every song, so that read costs zero renders once the swap seals its amps.
+- **The plan's power line was off:** it expected 10 to 14 changed songs; the 0.05 band gave 4.
+- **Renders:** 11,273 (searches 11,080, own-feat 63, cards 130).
+- **Board:** no change. brd-prod keeps every slot; the product's amp pick stays the stock-DI pick. A milestone with no board change (named).
+- **Reopen** only with a carrier that ranks amps better than chance. ampfit-n3 stays as declared: a zero-render record inside the swap's S3, never deciding.
