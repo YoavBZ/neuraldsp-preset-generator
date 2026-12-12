@@ -38,7 +38,7 @@ def test_the_tracked_manifest_is_well_formed_and_refuses_while_its_slots_remain(
     left = S.slots(TRACKED)
     assert left, "the stock DIs and U2's asset hashes are not known yet: the manifest must say so"
     owners = {re.match(r"SLOT:([\w-]+)", t).group(1) for _, t in left}
-    assert owners == {"stock-swap", "D6"}          # U2's are filled from #699 (learn/product_bundle)
+    assert owners == {"stock-swap"}          # U2's are filled from #699, D6's from its licence lines (revised D6)
     assert ("/stock/clean" in dict(left)) and ("/stock/crunch" in dict(left))
     assert any(w.startswith("/assets[1]/sha256") for w, _ in left)                  # the stock asset
     assert "unfilled slot" in S.refusal(TRACKED)
@@ -97,6 +97,21 @@ def test_the_data_assets_members_are_u2s_bundle():
     assert by[PB.GTR_MSS["path"]]["sha256"] == PB.GTR_MSS["sha256"] and by[PB.GTR_MSS["path"]]["url"] == PB.GTR_MSS["url"]
 
 
+def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
+    """D6 as revised (2026-12-09): each net and run record's line is learn/product_bundle's text for its member's tag
+    (the .pt files ours-net, the run .json files ours-record), never a slot and never reworded here."""
+    from learn import product_bundle as PB
+
+    by = {f["path"]: f for f in TRACKED["files"]}
+    tag = {m[0]: m[3] for m in PB.MEMBERS}
+    ours = (*PB.RUN_FILES, PB.CPRIME)
+    assert sorted(tag[p] for p in ours) == ["ours-net"] * 3 + ["ours-record"] * 2
+    for p in ours:
+        assert by[p]["licence"] == PB.LICENCES[tag[p]], p
+    assert PB.LICENCES["ours-net"] == ("Ours; trained for educational, non-commercial use on non-commercial sources; "
+                                       "for non-commercial use only; takedown on request")
+
+
 def test_the_data_asset_matches_the_staged_bundle_where_it_is_on_disk():
     staged = S.DATA / "product-bundle" / "manifest.json"
     if not staged.exists():
@@ -140,6 +155,18 @@ def test_the_lock_is_hashed_and_built_on_the_main_venvs_numpy_and_scipy():
     assert reqs["numpy"] == "2.5.1" and reqs["scipy"] == "1.18.0" and reqs["torch"] == "2.14.0"     # review B6
     names = {"yaml": "pyyaml", "rotary_embedding_torch": "rotary-embedding-torch"}
     assert {names.get(i, i) for i in S.IMPORTS} <= set(reqs)
+
+
+def test_the_lock_keeps_the_parity_versions_and_dependabot_leaves_it_alone():
+    """Review B6: the lock is the sealed records' numpy, scipy and torch; a bot's bump would break parity with them
+    (#707-#709 bumped this file), so the pip entry excludes it."""
+    text, _ = lock_lines()
+    for name, ver in (("numpy", "2.5.1"), ("scipy", "1.18.0"), ("torch", "2.14.0")):
+        assert re.findall(rf"^{name}==(\S+) \\$", text, re.M) == [ver], name
+    bot = (REPO_ROOT / ".github" / "dependabot.yml").read_text()
+    pip = bot.split('package-ecosystem: "pip"', 1)[1].split("package-ecosystem:", 1)[0]
+    assert re.search(r"^ {4}exclude-paths:\n(?: {6}- .*\n)*? {6}- \"scripts/songfile-requirements\.txt\"$", pip, re.M)
+    assert TRACKED["environment"]["requirements"] == "scripts/songfile-requirements.txt"
 
 
 def test_setup_is_standard_library_only():

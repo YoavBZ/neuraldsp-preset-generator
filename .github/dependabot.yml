@@ -15,3 +15,9 @@ updates:
       interval: "monthly"
     commit-message:
       prefix: "deps"
+    # The song-file setup's lock is the any-Mac parity lock (review B6): hashed, and built on the versions the
+    # sealed product records were made with. A bump breaks parity with those records, so it is never bumped here;
+    # it changes only with a re-sealed parity run (tests/test_songfile_setup.py holds it).
+    exclude-paths:
+      - "scripts/songfile-requirements.txt"
+      - "**/songfile-requirements.txt"

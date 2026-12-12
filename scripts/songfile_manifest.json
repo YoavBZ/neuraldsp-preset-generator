@@ -67,7 +67,7 @@
    "asset": "songfile-data-1.tar.gz",
    "bytes": 626027,
    "sha256": "dc5d8313898e3414356d4ca6d50fa5f943571dc10c736beb1fe7330d7f8b9f74",
-   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "licence": "this project's own records (MIT): names, numbers and hashes",
    "row": "answers, pick: the settings model's runs, our asset, byte-equal"
   },
   {
@@ -76,7 +76,7 @@
    "asset": "songfile-data-1.tar.gz",
    "bytes": 4297389,
    "sha256": "142517a2dce41bcd81e9ca4b7b332aac455e6b0c0cb8e7bde9377128d03a7643",
-   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "licence": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request",
    "row": "answers, pick: the settings model's runs, our asset, byte-equal"
   },
   {
@@ -85,7 +85,7 @@
    "asset": "songfile-data-1.tar.gz",
    "bytes": 626258,
    "sha256": "113821fb5579f53561e16793b9753fd4e1ecaa5a0fa9d915b58b10b0f65a4da9",
-   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "licence": "this project's own records (MIT): names, numbers and hashes",
    "row": "answers, pick: the settings model's runs, our asset, byte-equal"
   },
   {
@@ -94,7 +94,7 @@
    "asset": "songfile-data-1.tar.gz",
    "bytes": 4297389,
    "sha256": "ad2fd3fbc8f292f8a67af46af87683e7b279088c0631f9de0e6316fa4c0de76d",
-   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "licence": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request",
    "row": "answers, pick: the settings model's runs, our asset, byte-equal"
   },
   {
@@ -160,7 +160,7 @@
    "asset": "songfile-data-1.tar.gz",
    "bytes": 39151541,
    "sha256": "7b8b83f2349f287dcbd987eb77c0b089f9f88acf8a713c6087d650b1f8f81a92",
-   "licence": "SLOT:D6: the user's decision on shipping our nets publicly (with U2's compiled training-source list); the licence line is written from it",
+   "licence": "Ours; trained for educational, non-commercial use on non-commercial sources; for non-commercial use only; takedown on request",
    "row": "rebuild: C' fold 2, our asset, byte-equal"
   },
   {
