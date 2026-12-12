@@ -16,6 +16,9 @@ packs/*/templates/
 # data root, which is the repo itself when nothing else is configured.
 packs/*/observed.json
 
+# Restored M7 benchmark atlases are local research data.
+packs/*/response_atlas_*.json
+
 # Notes the generate and edit skills append after a run: what was stacked, what
 # the user pushed back on, and which preset it applied to. Written to the same
 # data root, so in a clone it lands here — and it is the user's taste, not the

@@ -60,6 +60,25 @@ def test_manifest_version_matches_the_package():
     assert json.loads(MANIFEST.read_text())["version"] == declared
 
 
+def test_no_response_atlas_ships_with_the_plugin():
+    """Restoring historical benchmarks must not reintroduce them into Git or a wheel."""
+    from fnmatch import fnmatchcase
+
+    text = (ROOT / "pyproject.toml").read_text()
+    section = text.split("[tool.setuptools.package-data]", 1)[1].split("\n[", 1)[0]
+    assert "response_atlas" not in section
+    # Also catch a broader glob like */*.json. CI still includes Python 3.10.
+    patterns = json.loads(re.search(r"^packs = (\[.*\])$", section, re.M).group(1))
+    for manifest in (ROOT / "packs").glob("*/manifest.json"):
+        sample = f"{manifest.parent.name}/response_atlas_example.json"
+        assert not any(fnmatchcase(sample, pattern) for pattern in patterns)
+        path = "packs/" + sample
+        if (ROOT / ".git").exists():
+            assert _git("check-ignore", "--no-index", "--", path) == path
+    if (ROOT / ".git").exists():
+        assert _git("ls-files", "--", "packs/*/response_atlas_*.json") == ""
+
+
 def test_component_dirs_are_at_the_plugin_root_not_inside_claude_plugin():
     """The single most common plugin mistake per the docs."""
     for name in ("skills", "commands", "agents", "hooks"):
@@ -157,9 +176,8 @@ def test_plugin_internal_paths_are_root_relative(skill):
     )
 
 
-# What actually reaches a user's installed plugin. Deliberately not `tests/`,
-# `docs/`, `.github/` or the top-level prose files: those change without changing
-# what the plugin does.
+# Shipped directories and files. Below we also follow Python imports and
+# check only the two recipe hashes read from the research ledger.
 SHIPPED = (
     ".claude-plugin/", "analysis/", "format/", "match/", "packs/", "pyproject.toml",
     "reference/", "samples/", "scripts/", "skills/",
@@ -176,22 +194,20 @@ RESEARCH_DIRS = ("learn", "research")
 RUNTIME_DATA = ("learn/au_render_server_bounded.swift",)
 
 
-def _imported_names(path: pathlib.Path):
+def _imported_names(path: pathlib.Path, source: bytes):
     """(Pure.) Every module name `path` may import: `learn.x`/`research.x` dotted or
     `from learn import x`, bare `import x` (learn and research put themselves and each
     other on sys.path), and string literals naming `learn.x` (`python -m learn.x`)."""
     import ast
 
-    try:
-        tree = ast.parse(path.read_text(), str(path))
-    except (SyntaxError, UnicodeDecodeError):
-        return set()
+    # An unreadable source must fail the guard instead of hiding its dependencies.
+    tree = ast.parse(source, str(path))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level:      # `from . import x` in learn/
-            package = path.parent.name
+            package = ".".join(path.parent.parts[:len(path.parent.parts) - node.level + 1])
             names.update([f"{package}.{node.module.split('.')[0]}"] if node.module
                          else [f"{package}.{a.name}" for a in node.names])
         elif isinstance(node, ast.ImportFrom) and node.module:
@@ -205,34 +221,68 @@ def _imported_names(path: pathlib.Path):
 
 
 def runtime_research_files(root: pathlib.Path = ROOT):
-    """Paths (relative, posix) under learn/ and research/ that shipped Python reaches by
-    import, transitively, plus RUNTIME_DATA. Static, so it over-approximates: a lazy
-    import inside a rarely used branch counts. That is the safe side for a release guard."""
+    """Find the product's transitive dependencies in the working tree."""
+    paths = (p for d in PYTHON_ROOTS + RESEARCH_DIRS for p in (root / d).rglob("*.py"))
+    return _reachable({p.relative_to(root): p.read_bytes() for p in paths})
+
+
+def _reachable(sources):
+    """Walk imports from shipped scripts, including lazy imports and package initializers."""
     modules = {}
-    for d in RESEARCH_DIRS:
-        for p in (root / d).glob("*.py"):
-            modules.setdefault(f"{d}.{p.stem}", p)
     bare = {}
-    for name, p in modules.items():
-        bare.setdefault(p.stem, p)                          # learn first: learn/ wins a clash
-    todo = [p for d in PYTHON_ROOTS for p in (root / d).rglob("*.py")]
+    for d in RESEARCH_DIRS:
+        for p in sources:
+            if p.parts[0] != d:
+                continue
+            parts = p.with_suffix("").parts
+            if p.stem == "__init__":
+                parts = parts[:-1]
+            elif len(parts) == 2:
+                bare.setdefault(p.stem, p)  # Learn wins bare-name collisions.
+            modules[".".join(parts)] = p
+    todo = [p for p in sources if p.parts[0] in PYTHON_ROOTS]
     reached = set()
     while todo:
-        for name in _imported_names(todo.pop()):
+        path = todo.pop()
+        for name in _imported_names(path, sources[path]):
+            if name in bare:
+                name = ".".join(bare[name].with_suffix("").parts)
             parts = name.split(".")
-            hit = modules.get(".".join(parts[:2])) if parts[0] in RESEARCH_DIRS else None
-            if hit is None and len(parts) == 1:
-                hit = bare.get(name)
-            if hit is not None and hit not in reached:
-                reached.add(hit)
-                todo.append(hit)
-    return sorted({p.relative_to(root).as_posix() for p in reached} | set(RUNTIME_DATA))
+            if parts[0] not in RESEARCH_DIRS:
+                continue
+            for i in range(1, len(parts) + 1):
+                hit = modules.get(".".join(parts[:i]))
+                if hit is not None and hit not in reached:
+                    reached.add(hit)
+                    todo.append(hit)
+    return sorted({p.as_posix() for p in reached} | set(RUNTIME_DATA))
 
 
-def shipped_changes(changed, runtime):
-    """(Pure.) The changed paths a user receives: under SHIPPED, or a runtime research file."""
-    runtime = set(runtime)
-    return sorted(p for p in changed if p.startswith(SHIPPED) or p in runtime)
+def _base_runtime(base):
+    """Read the original sources from Git without checking them out or running them."""
+    import io
+    import tarfile
+
+    raw = subprocess.check_output(["git", "archive", "--format=tar", base, "--", "*.py"], cwd=ROOT, timeout=30)
+    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+        return _reachable({pathlib.Path(m.name): archive.extractfile(m).read()
+                           for m in archive if m.isfile() and m.name.split("/")[0] in PYTHON_ROOTS + RESEARCH_DIRS})
+
+
+LEDGER = "docs/dev-test-ledger.json"
+
+
+def _recipe_seals(text):
+    # Match the two hashes accepted by learn.direct_stems.recipe_x_refusal.
+    board = next(t for t in json.loads(text)["tests"] if t["test_id"] == "board")
+    return (board.get("phase_board_x_recipe", {}).get("recipe_sha256"),
+            board.get("phase_product_anymac_records", {}).get("recipe_portable_sha256"))
+
+
+def shipped_changes(changed, runtime, previous=()):
+    """Count both ends of the change so deleting an imported file can't evade the guard."""
+    paths = set(runtime).union(previous)
+    return sorted(p for p in changed if p.startswith(SHIPPED) or p in paths)
 
 
 def _git(*args):
@@ -291,10 +341,15 @@ def test_a_shipped_change_bumps_the_version():
     if base is None:
         _unavailable("no merge base with origin/main (shallow clone, or no remote)")
 
-    changed = _git("diff", "--name-only", f"{base}...HEAD")
+    changed = _git("diff", "--name-only", "--no-renames", f"{base}...HEAD")
     if changed is None:
         _unavailable("could not diff against the merge base")
-    touched = shipped_changes(changed.splitlines(), runtime_research_files())
+    paths = changed.splitlines()
+    touched = shipped_changes(paths, runtime_research_files(), _base_runtime(base))
+    if LEDGER in paths:
+        before = _git("show", f"{base}:{LEDGER}")
+        if before is None or _recipe_seals(before) != _recipe_seals((ROOT / LEDGER).read_text()):
+            touched.append(LEDGER)
     if not touched:
         return  # nothing a user would receive; no bump owed
 
@@ -323,6 +378,53 @@ def test_the_guard_counts_the_research_code_the_product_runs():
     assert shipped_changes(["learn/product_rebuild.py"], runtime) == ["learn/product_rebuild.py"]
     assert shipped_changes(["scripts/model_preset.py", "docs/ROADMAP.md"], runtime) == ["scripts/model_preset.py"]
     assert shipped_changes(["learn/no_such_study.py", "tests/test_x.py"], runtime) == []
+
+
+def test_version_guard_counts_removed_and_renamed_modules_and_package_imports():
+    entry = pathlib.Path("scripts/entry.py")
+    init = pathlib.Path("learn/__init__.py")
+    old = pathlib.Path("learn/old.py")
+    new = pathlib.Path("learn/new.py")
+    helper = pathlib.Path("research/helper.py")
+    common = {init: b"from research import helper", helper: b"", pathlib.Path("research/__init__.py"): b""}
+    before = _reachable({**common, entry: b"import learn.old", old: b""})
+    deleted = _reachable({**common, entry: b"import learn.old"})
+    after = _reachable({**common, entry: b"import learn.new", new: b""})
+    assert shipped_changes([old.as_posix()], deleted, before) == ["learn/old.py"]
+    paths = ["learn/old.py", "learn/new.py", "research/__init__.py", "learn/__init__.py", "research/helper.py"]
+    assert shipped_changes(paths + ["research/study.py"], after, before) == sorted(paths)
+    with pytest.raises(SyntaxError):
+        _reachable({entry: b"import learn.old", old: b"def broken("})
+
+
+@pytest.mark.parametrize("phase, field", [
+    ("phase_board_x_recipe", "recipe_sha256"),
+    ("phase_product_anymac_records", "recipe_portable_sha256"),
+])
+def test_only_live_recipe_seals_count_as_shipped_ledger_changes(monkeypatch, phase, field):
+    old = json.loads((ROOT / LEDGER).read_text())
+    board = next(t for t in old["tests"] if t["test_id"] == "board")
+    replies = {"base:.claude-plugin/plugin.json": MANIFEST.read_text()}
+
+    def git(command, *args):
+        if command == "merge-base":
+            return "base"
+        if command == "diff":
+            assert "--no-renames" in args
+            return LEDGER
+        assert command == "show"
+        return replies[args[0]]
+
+    monkeypatch.setitem(globals(), "_git", git)
+    monkeypatch.setitem(globals(), "_base_runtime", lambda base: [])
+    monkeypatch.setitem(globals(), "runtime_research_files", lambda: [])
+    board["notes"] = "Research update"
+    replies["base:" + LEDGER] = json.dumps(old)
+    test_a_shipped_change_bumps_the_version()
+    board[phase][field] = "0" * 64
+    replies["base:" + LEDGER] = json.dumps(old)
+    with pytest.raises(AssertionError, match=LEDGER):
+        test_a_shipped_change_bumps_the_version()
 
 
 def test_research_only_code_is_outside_the_guard(tmp_path):

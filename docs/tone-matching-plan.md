@@ -1358,7 +1358,7 @@ it was rendered on. Against that, every use the plan gave them failed its
 measurement — as a start for a search (above), as an achievability check on a
 played guitar ("M7-1 on a played guitar"), and as training data for a warm-start
 model (M7-2, below). So they are no longer in the repository, `show.py` no longer
-reports atlases, and the skills say not to build one to start a match from.
+reports atlases, and matching no longer uses them.
 
 **The tools were retired too (2026-12-12).** `match/atlas.py`,
 `match/regressor.py`, `build_response_atlas.py`, `query_response_atlas.py`,
