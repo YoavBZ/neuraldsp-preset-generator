@@ -31,8 +31,8 @@ was declared, what was measured, and the research behind it.
     (its Tone King sibling moved);
   - `toneking-control-grid.json`, cited by the Tone King manifest;
   - `validation-crop-rules.json` and the listening-validation results files.
-- **When an experiment closes** and nothing reads or cites its outputs, they move to
-  `data/<workstream>/`.
+- **Closed experiments.** See the [JSON archive](EVIDENCE-OUTSIDE-GIT.md#archived-json)
+  for generated outputs, checksums and how to recover them from git history.
 - **`docs/research/`** holds the literature research rounds, oldest first (the
   research *tooling* is the top-level `research/` folder).
 - **Status words in a record** ("running", "pending", "next") are as of its date. The
@@ -669,9 +669,9 @@ are now available through Git history. Commands in their plans describe the orig
   unconfirmed.
 - [ground-truth-audit-2026-10-03.md](ground-truth-audit-2026-10-03.md): the audit of
   every result to that date. The roadmap lists which of its defects are still open.
-- `data/matching/`: M-series, Tone King, atlas, search-signal, RT60 and harmonic
+- [Archived](EVIDENCE-OUTSIDE-GIT.md#archived-json) `data/matching/`: M-series, Tone King, atlas, search-signal, RT60 and harmonic
   outputs.
-- `data/set2/`: the second validation set's benchmark, pipeline, neutral-start and
+- [Archived](EVIDENCE-OUTSIDE-GIT.md#archived-json) `data/set2/`: the second validation set's benchmark, pipeline, neutral-start and
   library-arm outputs.
 
 **Research** (`docs/research/`)

@@ -4,7 +4,7 @@ Computed as declared in `docs/kill-tests-pr12-plan.md`.
 - **What ran:** the three kill-test scripts on the 21-preset clean PR12 panel, at the
   parts' recorded lags.
 - **The verdict:** `scripts/kill_tests_pr12_verdict.py` (now in `research/`), committed before any output
-  was read. Its output is `docs/kill-tests-pr12-verdict.json`.
+  was read. Its output is [`docs/kill-tests-pr12-verdict.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json).
 - **The commits:** the run used 69d34a2 and the verdict d82eddf. Those were local
   commits before this branch was rebased onto main, and the record names them.
   Their rebased equivalents, f5813d5 and 792ee72, have byte-identical scripts and

@@ -33,6 +33,7 @@ Removed in the repository cleanup of 2026-12-12.
 The set 6 [labelling](validation-set6.md) builder stays because the amendment test
 requires its declared file. The soundspace and bleed audits import `learn/song_soundspace.py`.
 The locator truth workflow still hands off pYIN jobs to `learn/locator_pyin.py`.
+| Generated study evidence | Matching and set 2 comparisons, audits and completed listening and amp studies | Results stay in the study records. No remaining Python reader or guard requires these outputs. | [91 archived JSON files](EVIDENCE-OUTSIDE-GIT.md#archived-json), including the identification and PR12 verdict dumps |
 
 The rules these studies set that still hold are elsewhere: the reserved set-3 split is spent
 and guarded (`learn/set3.py`, `learn/set3_confirmation.py`,

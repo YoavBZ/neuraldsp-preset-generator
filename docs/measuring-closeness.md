@@ -283,7 +283,7 @@ other players' DIs.
   - The no-DI rule was re-checked and came out void
     ([no-di-rule-under-the-judge-results.md](no-di-rule-under-the-judge-results.md)).
   - The kill tests were re-scored under the judge ([kill-test-results.md](kill-test-results.md)).
-  - The library-vs-template result (`docs/data/set2/library-arm-analysis-set2-*.json`)
+  - The library-vs-template result ([`docs/data/set2/library-arm-analysis-set2-*.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json))
     and the "search beats its start" counts remain unconfirmed.
 - **Stage 0b listening validation is done.** The judge is validated for clear
   differences between clean-to-crunch PR12 renders

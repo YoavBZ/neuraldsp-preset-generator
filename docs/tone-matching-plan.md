@@ -1,5 +1,9 @@
 # Reference-guided tone matching — implementation plan
 
+> **Archive, 2026-12-12.** The commands retain their historical paths. Find the
+> tracked outputs from `docs/data/matching/` and `docs/data/set2/` in the
+> [JSON archive](EVIDENCE-OUTSIDE-GIT.md#archived-json).
+
 > **Status, 2026-10-05.** A historical record of the matching engine (M0–M7) and the
 > song-only benchmarks up to 2026-10-03. It is no longer the plan: the current plan is
 > [ROADMAP.md](ROADMAP.md). Distances here are the v1–v3 search objectives, superseded
