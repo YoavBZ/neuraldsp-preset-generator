@@ -48,14 +48,44 @@ for their own copy.
   description needed to read and write presets for a licensed copy. It carries
   no Neural DSP code, audio, impulse responses, preset content, or values taken
   from factory presets.
-- **The song-file path's networks are not included.** `generate`'s song-file path
-  (`scripts/model_preset.py`) runs only on a machine that already holds them, under
-  `~/ndsp-presets`; none of their weights is in this repository. The guitar separator is
-  X-LANCE's published guitar model (`gtr_mss.pth` from chenxie95/xlance-msr-ckpt, MIT
-  model card; its code, ModistAndrew/xlance-msr, MIT), fine-tuned from BS-RoFormer-SW,
-  which states no licence. The settings model and the guitar-rebuild network (C′) are
-  this project's own, trained on renders of a licensed copy of the plugin; a table of
-  their training sources comes with any bundle that ships them.
+- **The song-file path's data is not in this repository.** `generate`'s song-file path
+  (`scripts/model_preset.py`) runs on a Mac that holds its data under `~/ndsp-presets`.
+  `scripts/songfile_setup.py` puts it there, only after showing every file, its source,
+  size, sha256 and licence and getting the user's yes
+  ([reference/songfile-setup.md](reference/songfile-setup.md)). What it downloads:
+  - **This project's networks** (the guitar-rebuild network C′, fold 2, and the two seeds
+    of the settings model), in the `songfile-data-1` release asset. Their licence:
+    "Ours; trained for educational, non-commercial use on non-commercial sources; for
+    non-commercial use only; takedown on request". They were trained partly on renders
+    of a licensed copy of Neural DSP's plugin and partly on audio released for
+    educational, non-commercial use. They carry no plugin code, audio or impulse
+    responses. If you hold rights in any training audio and want the networks changed
+    or withdrawn, open an issue: it will be honoured.
+  - **This project's records** in the same asset (names, numbers and hashes; a smoothed
+    average spectrum, not audio), MIT.
+  - **X-LANCE's separator code**, a subset of ModistAndrew/xlance-msr at 7f55df1f, MIT
+    (LICENSE, (c) 2025 Yongyi Zang), with its system card, in the same asset.
+  - **X-LANCE's guitar weights** (`gtr_mss.pth`), fetched from Hugging Face
+    (chenxie95/xlance-msr-ckpt at revision c275b1fd) and never redistributed by this
+    project: MIT per its model card; fine-tuned from BS-RoFormer-SW, which states no
+    licence; trained on MoisesDB and RawStems, per its system card.
+  - **Four stock guitar recordings** (`songfile-stock-di-1`), CC BY 4.0
+    (https://creativecommons.org/licenses/by/4.0/):
+    - `line.flac`, `line-mid.flac` and `chords-high.flac`: Guitar-TECHS (Pedroza
+      Villalobos, Taheri, Abreu, Corey and Roman; Zenodo record 14963133); P1
+      direct-input excerpts cut, joined, faded and level-adjusted.
+    - `chords.flac`: EGFxSet (Pedroza, Meza and Roman; Zenodo record 7044411); Clean-set
+      single notes retuned, denoised above 3 kHz, faded and assembled into chords.
+    - `samples/riffs/riffs.json` records their sources. Their per-amp numbers (`s-table.json`)
+      are this project's own (MIT).
+  - **No factory preset values.** `menu-S.json` is derived on the user's own Mac from
+    their own Morgan Amps Suite X factory presets; the shipped table it is built from
+    holds key order and switch or zero overrides only, no factory knob value.
+  - **Python packages** from PyPI, each pinned with its sha256 in
+    `scripts/songfile-requirements.txt`, under their own licences.
+  - **Requirements:** Apple Silicon, macOS 14 or later, Morgan Amps Suite X 1.0.0
+    exactly, the Xcode Command Line Tools (`swiftc` builds the render server), and
+    CPython 3.14 to build the environment from.
 - **One development tool is credited here, not included:** MuScriptor, by Kyutai and
   Mirelo (code MIT; weights CC BY-NC 4.0, gated), is used only as a development
   yardstick for the note rebuild's transcriber (`docs/note-transcriber-plan.md`).

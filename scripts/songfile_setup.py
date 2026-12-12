@@ -26,8 +26,9 @@ release's; with no release pin for this renderer the method is the same and pres
 bit-identical (not drift).
 
 `status` exits 0 when this Mac is supported and set up, 2 when supported and not set up, 1 when not supported (the
-reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, a real `swiftc` in the
-developer directory `xcode-select -p` names (not the /usr/bin stand-in), a CPython 3.14 to build the environment from).
+reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, the Xcode Command Line
+Tools (a real `swiftc` in the developer directory `xcode-select -p` names, not the /usr/bin stand-in), and, until the
+environment is ready, a CPython 3.14 to build it from; a ready install needs no builder Python).
 
 What is laid down is `scripts/songfile_manifest.json`, one row per file the song-file path reads (U0's traced class
 table). A value starting with "SLOT:" is not filled yet: `plan` gives no hash and `install` refuses while one remains.
@@ -332,8 +333,10 @@ def ver_tuple(v) -> tuple:
     return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3])
 
 
-def support(m: dict, python=None) -> list:
-    """Why this Mac cannot run the song-file path ([] when it can). Each check is a function here, stubbed in tests."""
+def support(m: dict, python=None, builder=True) -> list:
+    """Why this Mac cannot run the song-file path ([] when it can). Each check is a function here, stubbed in tests.
+    `builder`: whether a CPython 3.14 to build the environment from is needed (plan, install, and status before the
+    environment is ready); a ready install runs on its own environment and needs none."""
     reasons = []
     if system_name() != "Darwin":
         return [f"not macOS ({system_name()}): the song-file path runs on Apple Silicon Macs only"]
@@ -353,11 +356,12 @@ def support(m: dict, python=None) -> list:
     if comp is not None and not factory_present(m):
         reasons.append(f"{m['plugin']['name']}'s factory presets are missing ({m['plugin']['factory']})")
     if not has_swiftc():
-        reasons.append("no swiftc: install the Xcode command line tools (`xcode-select --install`; a large first "
+        reasons.append("no swiftc: install the Xcode Command Line Tools (`xcode-select --install`; a large first "
                        "download) to build the render server")
-    py, why = find_python(m, python)
-    if py is None:
-        reasons.append(why)
+    if builder:
+        py, why = find_python(m, python)
+        if py is None:
+            reasons.append(why)
     return reasons
 
 
@@ -942,13 +946,23 @@ def verify(m, data, canary=True, log=print) -> dict:
 
 # --- the command line -------------------------------------------------------------------------------------------------
 
+def requirements(m) -> str:
+    """The one line `status` prints: what the song-file path needs on a Mac."""
+    return (f"Needs: Apple Silicon, macOS {m['platform']['macos_min']} or later, {m['plugin']['name']} "
+            f"{m['plugin']['version']} exactly, the Xcode Command Line Tools (`xcode-select --install`; swiftc builds "
+            f"the render server), and CPython {m['platform']['python']} to build the environment from (setup only)")
+
+
 def status(m, data, python=None) -> dict:
-    reasons = support(m, python)
+    """A ready install (every file in place, the environment's ready marker written) needs no builder Python: the
+    CPython 3.14 check is a reason only while the environment is missing or not ready (U5's status-after)."""
     miss = missing(m, data)
     left = slots(m)
-    return {"supported": not reasons, "reasons": reasons, "installed": not miss and not left, "missing": miss,
+    ready = not miss and not left
+    reasons = support(m, python, builder=not ready)
+    return {"supported": not reasons, "reasons": reasons, "installed": ready, "missing": miss,
             "unfilled_slots": len(left), "data_root": str(data),
-            "code": EXIT_UNSUPPORTED if reasons else (EXIT_READY if not miss and not left else EXIT_NOT_SET_UP)}
+            "code": EXIT_UNSUPPORTED if reasons else (EXIT_READY if ready else EXIT_NOT_SET_UP)}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -981,6 +995,7 @@ def main(argv=None) -> int:
             if a.json:
                 print(json.dumps(st, indent=1))
             else:
+                print(requirements(m))
                 print("Supported: " + ("yes" if st["supported"] else "no"))
                 for r in st["reasons"]:
                     print(f"  - {r}")
