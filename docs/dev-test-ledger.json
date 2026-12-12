@@ -30823,6 +30823,76 @@
      }
     },
     "next": "U5: setup under a scratch HOME (the product session), the two product runs with no --name, compare with --export-list, cards only where a preset differs, outcome"
+   },
+   "phase_product_anymac_outcome": {
+    "sealed": "2026-12-12, at origin/main 8246a12a (#717): U5's starved run, audited CONFIRMED WITH CORRECTIONS (wording only); zero renders at sealing",
+    "code": "PCF-exact",
+    "reading": "on S5's references (the stock adopted): on both songs, under env -i with a scratch HOME and a git-archive export of 8246a12a, every stage hash (stem, start, answers, DI, carrier, answer) equals S5's real run and the written XML equals S5's real-run XML byte for byte (the plan's reference_xml_sha256; --write-only on S5's folder reproduces it, PR #716's review). PCF_TABLE's PCF-exact row names the 0.7.133 parity XML: on these references the reference is S5's XML. Every number by the score; no new quality claim",
+    "compare_sha256": "64e8020e7e702cbe585c7775c023a1e35da3d3b9581859a942ae84045b6dc955",
+    "outcome_sha256": "f13f1c1a16948ab574bf0f9f22eeb4185423199417d0053bce38bd9a6dc2927e",
+    "audit_sha256": "46606bee6ac94e91ffe0209b03fb0538759d8de82f221d46ec460a8e653e4a30",
+    "plan_sha256": "b5434d1fadb3e75738cb4ce69124aa3632f5f16e18046ebbd33fecaf0e0dbd64",
+    "export": {
+     "commit": "8246a12a",
+     "tar_sha256": "8ba8323b7e117fce234223166a2170f4920718cb1a9ba970f22851107a17f061"
+    },
+    "songs": {
+     "635f78ef5f20": {
+      "cls": "clean",
+      "first_differing": null,
+      "hashes_equal": true,
+      "xml_equal": true,
+      "xml_sha256": "df90aec42331f242b47f56417e1ff5765e17377db8e807c199a587cedbb982f4",
+      "route": "rebuild",
+      "same_amp": true,
+      "fallback_where_searched": false,
+      "seconds": 270.46,
+      "max_rss_bytes": 1220673536,
+      "renders": 283
+     },
+     "63058735d1d4": {
+      "cls": "crunch",
+      "first_differing": null,
+      "hashes_equal": true,
+      "xml_equal": true,
+      "xml_sha256": "903a95a54d8bdf92ddb2e4f74615a6e2d54fa1f1824fea28366ed02a94c90c90",
+      "route": "rebuild",
+      "same_amp": true,
+      "fallback_where_searched": false,
+      "seconds": 255.74,
+      "max_rss_bytes": 1218609152,
+      "renders": 269
+     }
+    },
+    "leak": {
+     "reads": 0,
+     "interpreters": 0,
+     "leak": false
+    },
+    "trace_stops": [],
+    "spawns_unseen": 0,
+    "temp_read_not_written": 596,
+    "cards": "none: no song's answer differed, so no card was due and no cards.json was written (correct); ln J0 B 0 by pcf_state on both",
+    "null_rule": "none on S5's references (S5's cards kept no alone audio)",
+    "renders": 552,
+    "separations": 2,
+    "measured": {
+     "peak_memory": "max_rss_bytes per song: /usr/bin/time -l over the product run's process tree (the largest single process, not a sum)",
+     "seconds": "wall time per song run, end to end"
+    },
+    "corrections": [
+     "the launcher copied each song with no sha256 check first; the audit checked afterwards: both copies equal the plan's song_sha256, and the stem hashes are equal",
+     "compare ran from a worktree with no .venv, so its check of this Mac's main .venv pointed at a missing folder; the audit checked it: no process prefix or spawn under the checkout, no read there (such a process would also trip the real-HOME read rule)",
+     "the PCF-exact row's reference is worded for S5's real-run XML, not the 0.7.133 --write-only XML",
+     "no cards.json, correctly: no song differed"
+    ],
+    "audit_notes": "native processes (the AU server, the plugin, swiftc, ps) are outside the trace, as declared; swiftc reads the Command Line Tools, so a fresh Mac needs them (for U6's status and NOTICE); one run of two songs, no interval declared",
+    "u6_todo": [
+     "compare --input: classify the song file as input (U5 put each song copy in its work folder)",
+     "--label for compare and outcome, so a rerun does not hit the write-once records",
+     "the launcher checks the song's sha256 before the copy"
+    ],
+    "next": "U6 (the product session): release and docs, after the user's D9 (publish); D9's open items: D6's sources list (complete: false) and the TONE3000 wording"
    }
   }
  ],

@@ -2782,6 +2782,39 @@ declared; before it, the sealed parity runs.
 - On this Mac, against the `_adopted` seal: both songs' references hold, and `--write-only` reproduces both runs'
   XMLs.
 
+**U5, the starved run (2026-12-12, `phase_product_anymac_outcome`; audited CONFIRMED WITH CORRECTIONS, wording
+only).** The code is **PCF-exact** on S5's references.
+- **How it ran.** The product session ran setup under a fresh scratch HOME from the staged bundle and a `git archive`
+  export of 8246a12a; `verify`'s canary was bit-identical. Then `scripts/model_preset.py --song … --cls … --start 0`
+  ran on both songs under `env -i` (HOME the scratch, `PATH=/usr/bin:/bin`, the trace on), with the product
+  environment's interpreter and no `--name`. Then `compare --export-list`, `cards` and `outcome` ran.
+- **The result.** On both songs every stage hash (stem, start, answers, DI, carrier, answer) equals S5's real run, and
+  the written XML equals S5's real-run XML byte for byte. The route is rebuild, the amp is the same and there is no
+  fallback. The leak cell is clean: no read under the real HOME outside its allowances, and only the product
+  environment's interpreter ran. There was no trace stop and every Python child had its header.
+- **PCF_TABLE's wording.** Its PCF-exact row names the 0.7.133 `--write-only` XML. On S5's references the reference is
+  S5's real-run XML, which `--write-only` on S5's folder reproduces (PR #716's review).
+- **No card.** No song's answer differed, so no card was due and no `cards.json` was written. That is correct.
+- **Cost and measures.** 552 renders (12 + 2 + the search, 269 clean and 255 crunch) and 2 separations. Each song took
+  270 s (clean) and 256 s (crunch) end to end. The largest single process in each run's tree used about 1.22 GB
+  resident, from `/usr/bin/time -l`.
+- **Corrections from the audit.**
+  - The launcher copied each song with no sha256 check first. The audit checked afterwards: both copies equal the
+    plan's song sha256.
+  - `compare` ran from a worktree with no `.venv`, so its check of this Mac's main `.venv` pointed at a missing folder.
+    The audit found no process, spawn or read under the checkout.
+- **Audit notes.**
+  - Native processes (the AU server, the plugin, `swiftc`, `ps`) are outside the trace, as declared.
+  - `swiftc` reads the Command Line Tools, so a fresh Mac needs them.
+  - This is one run of two songs, with no interval declared.
+- **U6 to-do from U5:**
+  - `compare --input`, so the song file is classed as input (U5 put each song copy in its work folder);
+  - `--label` for `compare` and `outcome`, so a rerun does not hit their write-once records;
+  - the launcher checks each song's sha256 before the copy;
+  - the Command Line Tools named in `status` and NOTICE if they are not already.
+- **Next:** U6 (the product session) after the user's D9 (publish). D9's open items are D6's sources list
+  (`complete: false`) and the TONE3000 wording.
+
 ## brd-delay: a delay detector from the song (declared 2026-12-09)
 
 **The gate.**
