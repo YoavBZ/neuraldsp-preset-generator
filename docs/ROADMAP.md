@@ -161,7 +161,7 @@ lives in the linked documents. Last updated 2026-12-09.
     both songs give every stage hash and the written XML byte for byte equal to S5's real runs. There was no leak and
     no trace stop, and only the product environment ran. No card was due. 552 renders and 2 separations; about 4.5
     min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish).
-  - U6, docs and the status fix (0.7.137, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
+  - U6, docs and the status fix (0.7.138, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
     licence line, the riffs' CC BY credits, X-LANCE, no factory values), `reference/songfile-setup.md` (downloads,
     sources and sizes, U5's measured numbers, the X 1.0.0 pin, the licence table), the generate skill's ask before the
     first download (`status`, then `plan`, install only on a yes), and README's pointer. `status` now reads a ready
