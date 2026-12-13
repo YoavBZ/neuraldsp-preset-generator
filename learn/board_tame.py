@@ -97,11 +97,18 @@ RELEASED = {"0aa35f8558e8": "Cut It Out", "259c124f27b8": "Long Road Out of Eden
 # same page and db, sealed in KEY_RELEASED_2. Titles and part names only; spans, files and settings stay out of git.
 
 RELEASED_2_DIR = "auditions/product-2026-12-13"
-RELEASED_2 = {"91a5b623c17e": "Back In Black", "164f3095d02f": "Sultans of Swing", "9ffda3cedbd3": "Wonderful Tonight",
-              "bd72bde8fbfb": "Gravity", "e387c6e0ae1e": "Autumn Leaves", "2f61d289fe40": "How Long"}
-RELEASED_2_PARTS = {"91a5b623c17e": "intro riff", "164f3095d02f": "middle solo", "9ffda3cedbd3": "intro lead",
-                    "bd72bde8fbfb": "intro", "e387c6e0ae1e": "outro lead", "2f61d289fe40": "solo"}
-RELEASED_2_NOTES = {"164f3095d02f": "the file is an edit (266.6 s against the album's 347 s); its middle solo is intact",
+RELEASED_2 = {"51ec2f53205c": "Back In Black", "164f3095d02f": "Sultans of Swing", "9ffda3cedbd3": "Wonderful Tonight",
+              "cfc165f7b89d": "Gravity", "e387c6e0ae1e": "Autumn Leaves", "2f61d289fe40": "How Long"}
+RELEASED_2_PARTS = {"51ec2f53205c": "solo", "164f3095d02f": "middle solo", "9ffda3cedbd3": "intro lead",
+                    "cfc165f7b89d": "solo", "e387c6e0ae1e": "outro lead", "2f61d289fe40": "solo"}
+RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (109.5-146 s, crunch) so that the card can differ: the first "
+                                     "run (the intro riff, 4.5-25.5 s, tag 91a5b623c17e, kept) found no steady window "
+                                     "('none steady') and fell back to brd-model, so brd-tame could only equal it"),
+                    "cfc165f7b89d": ("re-run on the solo (126-149 s, crunch) so that the card can differ: the first "
+                                     "run (the intro, 10.5-33 s, clean, tag bd72bde8fbfb, kept) found no steady window "
+                                     "('none steady') and fell back to brd-model, so brd-tame could only equal it"),
+                    "164f3095d02f": ("the file is an edit (266.6 s against the album's 347 s); its middle solo is "
+                                     "intact"),
                     "2f61d289fe40": ("the solo, not R1's main part: the main part's span holds singing (the user's "
                                      "scope note) and its intro is too short for a 10-s window clear of the start")}
 KEY_RELEASED_2 = KEY + "_released_2"

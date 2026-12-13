@@ -29,6 +29,10 @@ def test_the_sets_are_declared_and_disjoint_in_cards():
     assert not set(a["songs"]) & set(b["songs"]) and set(b["parts"]) == set(b["songs"])
     assert all(len(P.file_name(t, "B")) <= P.NAME_MAX for t in b["songs"].values())
     assert b["dir"] != a["dir"] and "164f3095d02f" in b["notes"] and "edit" in b["notes"]["164f3095d02f"]
+    for t in ("51ec2f53205c", "cfc165f7b89d"):                     # the two re-runs: first span, fallback, why
+        assert b["parts"][t] == "solo" and "none steady" in b["notes"][t]
+        assert "so that the card can differ" in b["notes"][t]
+    assert not {"91a5b623c17e", "bd72bde8fbfb"} & set(b["songs"])  # the first runs are kept, not on the cards
 
 
 def test_the_default_paths_are_the_sealed_ones(tmp_path):
