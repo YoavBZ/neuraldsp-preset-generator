@@ -113,6 +113,10 @@ def test_the_route_table_is_the_stages_own():
     assert M.ROUTES == {"clean": "rebuild", "crunch": "rebuild"}          # crunch-route plan U3: brd-dyn for crunch
     assert set(M.GATE_FROM) == set(M.ROUTES) and set(M.GATE_FROM.values()) <= {"model", "heard"}
     assert M.GATE_FROM == {"clean": "model", "crunch": "model"}           # crunch: ML's D3 by the score (PCG-acts)
+    assert M.GATE_FROM == PR.GATE_FROM and M.GATE_KEYS == PR.GATE_KEYS    # the level step renders the gate as written
+    for lv in (None, {"to": 8.5, "shortfall": 0.0}, {"to": 24.0, "shortfall": 21.34}, {"to": -24.0, "shortfall": -3.0}):
+        assert M.level_note(lv) == PR.level_note(lv)
+        assert M.route_line("rebuild", "clean", level=lv) == PR.route_line("rebuild", "clean", level=lv)
 
 
 def test_the_route_is_decided_before_any_stage_and_fails_closed():
@@ -368,6 +372,49 @@ def test_write_only_writes_route_jsons_preset_or_says_the_search_has_not_run(env
     M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "p.xml"), "--write-only"]))
     assert values(env / "p.xml")["pr12Amp/pr12Volume"] == "0.4"
     assert "fallback: the search has not run (--write-only)" in capsys.readouterr().out
+
+
+LEVEL = {"from": 7.3, "to": 13.1, "wanted": 5.8, "shortfall": 0.0, "renders": 4}
+CLAMPED = {"from": 7.3, "to": 24.0, "wanted": 38.0, "shortfall": 21.3, "renders": 4}
+
+
+@pytest.mark.parametrize("cls", ["clean", "crunch"])
+def test_the_rebuild_routes_level_is_written_and_said(env, monkeypatch, capsys, cls):
+    """B1 (0.7.139): route.json's levelled output gain is what the preset holds, and the Output gain line is its."""
+    rec = route_rec(cls=cls, settings=dict(ANSWER_SETTINGS, **{"parameters/outputGain": "13.1"}), output_gain=LEVEL,
+                    levelling=M.LEVELLING[cls])
+    work, song = work_dir(env, cls=cls, route=rec)
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    out = env / "o.xml"
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(out), "--write-only"]))
+    v = values(out)
+    assert v["parameters/outputGain"] == "13.1" and v["pr12Amp/pr12Volume"] == "0.61"
+    said = capsys.readouterr().out
+    assert f"Route: rebuild and search ({cls})\n" in said and "Output gain: +7.3 -> +13.1 dB\n" in said
+
+
+def test_a_clamped_level_names_its_shortfall_on_the_route_line(env, monkeypatch, capsys):
+    rec = route_rec(settings=dict(ANSWER_SETTINGS, **{"parameters/outputGain": "24.0"}), output_gain=CLAMPED)
+    work, song = work_dir(env, route=rec)
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "o.xml"), "--write-only"]))
+    assert values(env / "o.xml")["parameters/outputGain"] == "24.0"
+    said = capsys.readouterr().out
+    assert "Route: rebuild and search (clean); output gain clamped at +24.0 dB, +21.3 dB short\n" in said
+    assert "Output gain: +7.3 -> +24.0 dB (clamped, +21.3 dB short)" in said
+
+
+def test_a_route_record_made_before_the_level_step_says_brd_models_gain_as_before(env, monkeypatch, capsys):
+    """A 0.7.138-or-earlier route.json holds no output_gain: the preset and the lines are as that version wrote them."""
+    work, song = work_dir(env, route=route_rec())
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    pre = model_pre()
+    chosen = M.choose_preset(M.build_parser().parse_args(["--work", str(work), "--out", "x.xml", "--write-only"]), pre,
+                             {"version": "stem"}, False, {})
+    assert chosen["line"] == "Route: rebuild and search (clean)" and chosen["level"] is None
+    assert chosen["result"]["output_gain"] == pre["output_gain"]
+    assert chosen["result"]["settings"]["parameters/outputGain"] == "7.3"
 
 
 def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):

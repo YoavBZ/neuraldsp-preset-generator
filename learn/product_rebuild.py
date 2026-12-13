@@ -38,6 +38,16 @@ The searched answer is the board's preset; `route.json`'s `settings` are that an
 research spec that switches one on gets the model route's parameters. `answer_sha256` is the board preset's hash
 before that reset (the parity check's).
 
+The output level (0.7.139; the brd-tame plan review's B1, the user's decision 2026-12-13): the search never moves the
+output gain (no searched space holds it), so the answer kept brd-model's, matched for brd-model's sound, and played
+4.7-45.6 dB quieter on the released songs. `output_level` applies the adopted F84 rule brd-model already gets
+(`product_path.cmd_render`'s fresh primed trimmed renders on the class's two stock DIs, `cmd_pick`'s
+`loudness_step.matched_gain` against S's LUFS; `board_search_run.level_song`'s rule; 4 renders) to the preset as the
+product writes it (the gate by `GATE_FROM`, as `scripts/model_preset.canonical_gate` sets it). Only
+`parameters/outputGain` changes, clamped to the plugin's +-24 dB; route.json's `output_gain` records the gain before
+and after, the change wanted and the shortfall (0 unless clamped), and the printed line names a shortfall. No tone
+repair and no fallback on a shortfall (those belong to brd-tame). search.json and `answer_sha256` are unchanged.
+
 This module and the route never call git, read the ledger or read origin/board (review amendment A2): every pin is a
 code constant. Standard library at import; numpy, torch and the board's modules are imported where used.
 """
@@ -69,6 +79,11 @@ FOLD = 2                                              # the product's C′ fold 
 OMP_THREADS = "2"
 TIME_EFFECT_KEYS = {"reverb/reverbActive": ("reverb/",), "delay/delayActive": ("delay/",),
                     "tremolo/tremoloActive": ("tremolo/",), "parameters/doublerActive": ("parameters/doubler",)}
+OUTPUT = "parameters/outputGain"                      # loudness_step.OUTPUT (a test holds it)
+# The gate the product writes on the rebuild route's preset: scripts/model_preset.GATE_FROM and GATE_KEYS (a test holds
+# them equal). The level is measured on the preset as written, so its renders take the same gate.
+GATE_FROM = {"clean": "model", "crunch": "model"}
+GATE_KEYS = ("parameters/gateActive", "parameters/gateThreshold")
 
 # Why a song takes the model route without trying the rebuild (decided before any stage; not fallbacks).
 NOT_ROUTED = {
@@ -120,10 +135,20 @@ def reason_text(code):
     return NOT_ROUTED.get(code) or FALLBACKS.get(code) or code
 
 
-def route_line(route, cls, code=None):
-    """(Pure.) The line printed for the user: which route made the preset, and why."""
+def level_note(level):
+    """(Pure.) What the route line adds for the output level: nothing unless the clamp bound, else the gain it stopped
+    at and the shortfall in dB (`scripts/model_preset.level_note`'s words; a test holds them equal)."""
+    short = (level or {}).get("shortfall") or 0.0
+    if not short:
+        return ""
+    return f"; output gain clamped at {level['to']:+.1f} dB, {short:+.1f} dB short"
+
+
+def route_line(route, cls, code=None, level=None):
+    """(Pure.) The line printed for the user: which route made the preset, and why; on the rebuild route, a clamped
+    output gain's shortfall (`level_note`)."""
     if route == "rebuild":
-        return f"Route: rebuild and search ({cls})"
+        return f"Route: rebuild and search ({cls})" + level_note(level)
     if code is None or code == "class":
         return f"Route: the model ({cls})"
     if code in FALLBACKS:
@@ -173,17 +198,20 @@ def route_doc(route, cls, model_pre, code=None, answer=None, extra=None):
     lag_estimate, hashes}, plus the reason and the line). `model_pre`: brd-model's preset.json; `answer`: the search's
     product (settings, renders, lag_estimate, hashes) on the rebuild route."""
     extra = dict(extra or {})
+    level = None
     if route == "rebuild":
         body = {"amp": model_pre["amp"], "select": int(answer["select"]), "settings": answer["settings"],
                 "renders": answer["renders"], "lag_estimate": answer.get("lag_estimate"),
                 "hashes": answer.get("hashes") or {}}
+        if answer.get("output_gain") is not None:
+            level = body["output_gain"] = answer["output_gain"]
         fallback = None
     else:
         body = {"amp": model_pre["amp"], "select": int(model_pre["select"]), "settings": dict(model_pre["settings"]),
                 "renders": int(extra.pop("renders", 0) or 0), "lag_estimate": None, "hashes": extra.pop("hashes", {})}
         fallback = reason_text(code) if code in FALLBACKS else None
     return {"schema": SCHEMA, "route": route, "cls": cls, "fallback": fallback, "reason": code,
-            "line": route_line(route, cls, code), **body, **extra, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+            "line": route_line(route, cls, code, level), **body, **extra, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 # --- files --------------------------------------------------------------------------------------------------------------
@@ -481,6 +509,85 @@ def render_path_id():
     return B.render_path_id(B.RENDER_PATH)
 
 
+# --- the output level (4 renders; B1, 0.7.139) --------------------------------------------------------------------------
+
+def shipped_settings(settings, model, cls):
+    """(Pure.) route.json's settings as `scripts/model_preset.canonical_gate` writes them: every `GATE_KEYS` key
+    brd-model's where `GATE_FROM[cls]` is "model"; nothing else changes."""
+    out = dict(settings)
+    if GATE_FROM[cls] == "model":
+        for k in GATE_KEYS:
+            if k in model:
+                out[k] = model[k]
+    return out
+
+
+def level_record(g0, s_stock, ans_stock):
+    """(Pure but for loudness_step's import.) The F84 rule (`loudness_step.matched_gain`): the output gain that brings
+    the preset to S's LUFS on the stock DIs, clamped to the plugin's range on its 0.1 dB grid. -> {"from", "to",
+    "wanted", "shortfall" (dB the clamp left: 0 unless clamped; + means still too quiet), "range", "s_lufs", "lufs"}."""
+    from learn import loudness_step as L
+
+    gain, want, short = L.matched_gain(float(g0), list(s_stock), list(ans_stock))
+    return {"from": float(g0), "to": gain, "wanted": want, "shortfall": short, "range": list(L.RANGE),
+            "s_lufs": list(s_stock), "lufs": list(ans_stock)}
+
+
+def with_level(settings, level):
+    """(Pure but for loudness_step's import.) The settings with `OUTPUT` at the level's gain (`loudness_step.with_output`,
+    the stored 0.1 dB string), untouched when the gain does not move on the grid. Changes `OUTPUT` only."""
+    from learn import loudness_step as L
+
+    if L.on_grid(level["to"]) == L.on_grid(float(settings[OUTPUT])):
+        return dict(settings)
+    return L.with_output(settings, level["to"])
+
+
+def stock_dis(cls):
+    """The class's two stock DIs as `product_path.cmd_render` loads them (A1's plan; `song_bank.measure`d sections,
+    float32). -> ([names], [arrays])."""
+    import numpy as np
+
+    from learn import amp_di_compare as A1
+    from learn import pretrain_set as PS
+    from learn import song_bank as SB
+
+    stock = json.loads((A1.a1_dir() / "plan.json").read_text())["stock"][cls]
+    return [s["di"] for s in stock], [SB.measure(PS.section_audio(s["di_path"], s["start_s"])).astype(np.float32)
+                                      for s in stock]
+
+
+def s_table():
+    """S's LUFS per amp and class on the stock DIs (`product_path.cmd_pick`'s `ls/s-table.json`)."""
+    from learn import pipeline_fix as P
+
+    return json.loads((P.out_dir() / "ls" / "s-table.json").read_text())["table"]
+
+
+def stock_lufs(make, select, settings, dis):
+    """Each stock DI through the settings (`product_path.cmd_render`'s render: one fresh process, a priming render of
+    the same setting, trimmed to the section): its integrated LUFS. One render process at a time; 2 renders a DI."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+    from learn import song_aug as SA
+
+    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
+    st = LO.tdict(settings)
+    return [float(SA.lufs(np.asarray(AM.fresh_render(make, di, int(select), st, st), np.float64)[trim[0]:trim[1]]))
+            for di in dis]
+
+
+def output_level(make, select, settings, model_settings, amp, cls):
+    """B1: the rebuild route's output gain by F84's rule on the preset as written (`shipped_settings`), 4 renders.
+    -> `level_record`'s dict with the stock DIs' names and the renders."""
+    names, dis = stock_dis(cls)
+    lufs = stock_lufs(make, select, shipped_settings(settings, model_settings, cls), dis)
+    return {**level_record(settings[OUTPUT], s_table()[amp][cls], lufs), "stock": names, "renders": 2 * len(dis)}
+
+
 def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=None, log=print,
               carrier_checks=None, average_path=None):
     """The search stage, ending in DIR/route.json (written once; an existing one is returned). Decides the route (A5),
@@ -543,8 +650,10 @@ def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=N
             "hashes": hashes, "renders": renders, "render_path": rp, **model_route}))
     settings, changed = reset_inert_effects(ans["settings"], doc["settings"])
     hashes["answer"] = preset_sha(ans)
+    level = output_level(make, ans["select"], settings, pre["settings"], pre["amp"], cls)      # B1: 4 renders
+    settings = with_level(settings, level)
     answer = {"select": ans["select"], "settings": settings, "renders": renders,
-              "lag_estimate": rec.get("lag_estimate"), "hashes": hashes}
+              "lag_estimate": rec.get("lag_estimate"), "hashes": hashes, "output_gain": level}
     return _save_once(_p(d, "route"), route_doc("rebuild", cls, pre, answer=answer, extra={
         "answer_sha256": hashes["answer"], "start_sha256": hashes["start"], "start_form": form,
         "inert_reset": changed, "final_value": (rec.get("final_fresh") or {}).get("value"),

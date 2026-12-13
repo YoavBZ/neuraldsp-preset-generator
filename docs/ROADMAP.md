@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-09.
+lives in the linked documents. Last updated 2026-12-13.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -225,6 +225,13 @@ lives in the linked documents. Last updated 2026-12-09.
   - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
     several keys at once carry about none of the gain.
   - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
+- **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
+  The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
+  quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
+  gets (`learn/product_rebuild.output_level`: S's loudness on the class's two stock DIs, 4 renders), on the preset as
+  written. Output gain only, clamped at ±24 dB; a shortfall is printed on the `Route:` line and recorded in
+  route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
+  the sheets are level-matched. The brd-model fallback is untouched.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
