@@ -45,7 +45,7 @@ sys.path.insert(0, str(PLUGIN_ROOT))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from _cli import (add_excerpt_start_arg, die, enumerated as _enumerated, guarded,
-                  on_interrupt, nonnegative_float, positive_float, positive_int,
+                  on_interrupt, nonnegative_float, positive_int,
                   print_enumerable as _print_enumerable, probe_di as _probe,
                   reject_excerpt_start_without_window, renderer_paths,
                   resolved_excerpt)

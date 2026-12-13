@@ -3,7 +3,7 @@ presets against the record, on batch 3's 18 trusted units (L1c), which no model 
 The presets: the adopted model (R-all's all-labels pair, held as C3-cabS), FTm's all-labels pair (the model C3 replaced) and
 the class's S. Ranks 1 to 3, ties allowed.
 
-    zsh logs/launch-c4.zsh /path/to/worktree       # the lag pass, the inputs, then the commands below
+    (the run's launcher, logs/launch-c4.zsh: the lag pass, the inputs, then these; in git history before 2026-12-12)
     .venv/bin/python -m learn.c4_ear c4-draw                        # the items (zero renders)
     $TORCH_PY -m learn.c4_ear c4-answers                            # each preset's answer (zero renders, CPU)
     .venv/bin/python -m learn.c4_ear c4-render --shard 0/3          # the held-half clips (renders)

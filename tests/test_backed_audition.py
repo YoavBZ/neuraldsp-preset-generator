@@ -5,8 +5,6 @@ import json
 import pathlib
 import subprocess
 import sys
-import threading
-from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -16,13 +14,12 @@ pytest.importorskip("scipy")
 pytest.importorskip("pyloudnorm")
 
 from analysis import io
-from analysis.listening import sha256
+from analysis.listening import attach_verdict, sha256
+from scripts._listening_trials import consistency, primary_answer
 from tests import fixtures_audio as fx
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research" / "build_backed_audition.py"
-VERDICT_SCRIPT = ROOT / "research" / "log_backed_verdict.py"
-AUDIT_SCRIPT = ROOT / "research" / "audit_frozen_listening.py"
 
 
 def _fixture(tmp_path):
@@ -142,28 +139,11 @@ def test_hidden_repeat_and_identical_catch_report_consistency_separately(tmp_pat
     answers = ["indistinguishable" if trial["kind"] == "catch" else
                next(label for label, role in trial["blind_key"].items() if role == "first")
                for trial in trials]
-    args = [value for answer in answers for value in ("--trial-closer", answer)]
-    recorded = subprocess.run([sys.executable, str(VERDICT_SCRIPT), "--key", str(key_path),
-                               *args], cwd=ROOT, capture_output=True, text=True)
-    assert recorded.returncode == 0, recorded.stderr
-    verdict = json.loads((out / "verdict.json").read_text())
-    primary_index = next(i for i, trial in enumerate(trials) if trial["kind"] == "primary")
-    assert verdict["verdict"]["closer"] == answers[primary_index]
-    assert verdict["listener_consistency"]["repeat"]["consistent"] == 1
-    assert verdict["listener_consistency"]["catch"]["indistinguishable"] == 1
-    assert verdict["listener_trials"] == answers
-
-    audit_dir = tmp_path / "consistency-audit"
-    audited = subprocess.run([sys.executable, str(AUDIT_SCRIPT), "--record",
-                              str(out / "verdict.json"), "--out-dir", str(audit_dir)],
-                             cwd=ROOT, capture_output=True, text=True)
-    assert audited.returncode == 0, audited.stderr
-    report = json.loads((audit_dir / "report.json").read_text())
-    assert report["comparison_count_not_independent_n"] == 1
-    assert len(report["v2"]["target_groups"]["new-song"]["comparisons"]) == 1
-    assert len(report["v3"]["target_groups"]["new-song"]["comparisons"]) == 1
-    assert report["listener_consistency"]["repeat"]["fraction"] == 1.0
-    assert report["listener_consistency"]["catch"]["fraction"] == 1.0
+    chosen = primary_answer(trials, answers, key["blind_key"])
+    assert chosen == answers[next(i for i, trial in enumerate(trials) if trial["kind"] == "primary")]
+    stats = consistency(trials, answers, key["blind_key"])
+    assert stats["repeat"]["consistent"] == 1
+    assert stats["catch"]["indistinguishable"] == 1
 
 
 def test_refuses_unproven_ac20_and_changed_audio(tmp_path):
@@ -424,117 +404,14 @@ def test_listener_answers_bind_to_frozen_scores_without_rescoring(tmp_path):
     assert _run(manifest_path, out).returncode == 0
     key_path = out / "private-key.json"
     key = json.loads(key_path.read_text())
-    rejected_preference = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(key_path),
-         "--closer", "A", "--preferred", "B"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert rejected_preference.returncode != 0
-    assert "unrecognized arguments: --preferred" in rejected_preference.stderr
-    assert not (out / "verdict.json").exists()
-    submitted = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(key_path),
-         "--closer", "A", "--notes", "the low mids remain thick"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert submitted.returncode == 0, submitted.stderr
-    record = json.loads((out / "verdict.json").read_text())
-    assert record["audition_key"]["sha256"] == sha256(key_path)
-    assert record["verdict"] == {"closer": "A", "preferred": None}
-    assert record["frozen_scored_record"]["objective_scoring"] == key["objective_record"]["objective_scoring"]
+    record = attach_verdict(key["objective_record"], {"closer": "A", "preferred": None})
+    assert record["objective_scoring"] == key["objective_record"]["objective_scoring"]
     assert key["objective_record"]["objective_scoring"]["match_v2"]["profile"] == "unpaired-v2"
-    assert record["frozen_scored_record"]["agreement_match_v2"]["closer"]["status"] in (
+    assert record["agreement_match_v2"]["closer"]["status"] in (
         "agree", "disagree", "unequal_coverage", "objective_tie")
-    assert record["frozen_scored_record"]["agreement"]["closer"]["status"] in (
+    assert record["agreement"]["closer"]["status"] in (
         "agree", "disagree", "unequal_coverage", "objective_tie")
-    assert record["frozen_scored_record"]["agreement"]["preferred"]["status"] == "no_verdict"
-    again = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(key_path),
-         "--closer", "B"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert again.returncode != 0 and "never overwrite" in again.stderr
-    assert json.loads((out / "verdict.json").read_text())["verdict"]["closer"] == "A"
-
-
-def test_new_verdict_records_closeness_without_asking_for_preference(tmp_path):
-    manifest_path, _ = _fixture(tmp_path)
-    out = tmp_path / "audition"
-    built = _run(manifest_path, out)
-    assert built.returncode == 0, built.stderr
-    assert "closer" in built.stdout and "prefer" not in built.stdout
-    submitted = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(out / "private-key.json"),
-         "--closer", "B"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert submitted.returncode == 0, submitted.stderr
-    assert "closer=B" in submitted.stdout and "prefer" not in submitted.stdout
-    record = json.loads((out / "verdict.json").read_text())
-    assert record["verdict"] == {"closer": "B", "preferred": None}
-    assert record["frozen_scored_record"]["agreement"]["preferred"]["status"] == "no_verdict"
-
-
-@pytest.mark.parametrize("old_v1_only", (False, True))
-def test_backed_verdict_distinguishes_missing_v2_from_historical_key(tmp_path, old_v1_only):
-    manifest_path, _ = _fixture(tmp_path)
-    out = tmp_path / "audition"
-    built = _run(manifest_path, out)
-    assert built.returncode == 0, built.stderr
-    key_path = out / "private-key.json"
-    key = json.loads(key_path.read_text())
-    objective = key["objective_record"]
-    del objective["objective_scoring"]["match_v2"]
-    if old_v1_only:
-        del objective["objective_scoring"]["match_v3"]
-        del key["objective_profiles_frozen"]
-        del objective["objective_profiles_frozen"]
-        objective.pop("agreement_match_v2", None)
-        objective.pop("agreement_match_v3", None)
-    key_path.write_text(json.dumps(key))
-
-    submitted = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(key_path), "--closer", "B"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert submitted.returncode == 0, submitted.stderr
-    record = json.loads((out / "verdict.json").read_text())
-    scored = record["frozen_scored_record"]
-    assert record["verdict"] == {"closer": "B", "preferred": None}
-    if old_v1_only:
-        assert "scoring_error" not in scored
-        assert "objective_scoring" in scored
-        assert "agreement_match_v2" not in scored
-        assert "agreement_match_v3" not in scored
-    else:
-        assert "invalid" in scored["scoring_error"]
-        assert "objective_scoring" not in scored
-        assert "agreement" not in scored
-        assert "agreement_match_v2" not in scored
-        assert "agreement_match_v3" not in scored
-
-
-def test_simultaneous_verdict_publication_cannot_replace_the_first(tmp_path, monkeypatch):
-    from research import log_backed_verdict
-
-    destination = tmp_path / "verdict.json"
-    original_write = log_backed_verdict._write_text
-    both_staged = threading.Barrier(2)
-
-    def staged_write(path, content):
-        original_write(path, content)
-        both_staged.wait(timeout=5)
-
-    monkeypatch.setattr(log_backed_verdict, "_write_text", staged_write)
-
-    def publish(answer):
-        try:
-            log_backed_verdict._publish_verdict(destination, answer)
-            return answer
-        except ValueError as error:
-            assert "never overwrite" in str(error)
-            return None
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        outcomes = list(executor.map(publish, ("A", "B")))
-    assert sorted(outcomes, key=lambda value: value or "") in ([None, "A"], [None, "B"])
-    assert destination.read_text() in ("A", "B")
-    assert destination.read_text() in outcomes
+    assert record["agreement"]["preferred"]["status"] == "no_verdict"
 
 
 def test_full_original_cannot_masquerade_as_guitar_removed_backing(tmp_path):
@@ -553,7 +430,7 @@ def test_full_original_cannot_masquerade_as_guitar_removed_backing(tmp_path):
     assert not out.exists()
 
 
-def test_output_must_be_private_and_verdict_checks_the_heard_audio(tmp_path):
+def test_output_must_be_private(tmp_path):
     manifest_path, _ = _fixture(tmp_path)
     repository = tmp_path / "public-repo"
     repository.mkdir()
@@ -564,10 +441,4 @@ def test_output_must_be_private_and_verdict_checks_the_heard_audio(tmp_path):
 
     out = tmp_path / "private-audition"
     assert _run(manifest_path, out).returncode == 0
-    (out / "audition.flac").write_bytes(b"changed")
-    verdict = subprocess.run(
-        [sys.executable, str(VERDICT_SCRIPT), "--key", str(out / "private-key.json"),
-         "--closer", "A"],
-        cwd=ROOT, capture_output=True, text=True)
-    assert verdict.returncode != 0 and "changed" in verdict.stderr
-    assert not (out / "verdict.json").exists()
+    assert (out / "audition.flac").is_file()

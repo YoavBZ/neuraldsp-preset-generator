@@ -32,6 +32,32 @@ MODEL_SHAPES_SHA = "dddebff0dc82cf2fa339dacc1d213bd1d2e3803088b0a845cb1e16bcff7b
 LOSS_DEFAULT, LOSS_PHASE = 12.706986427307129, 53.5826416015625
 
 
+@pytest.mark.parametrize("shape", [(8193,), (2, 8193)])
+@pytest.mark.parametrize("dtype, tolerance", [(torch.float64, 1e-9), (torch.float32, 2e-5)])
+def test_mrstft_matches_numpy(shape, dtype, tolerance):
+    """Independent Fourier calculation for single clips and full-batch normalization."""
+    rng = np.random.default_rng(101)
+    a, b = (torch.tensor(rng.normal(0, 0.1, shape), dtype=dtype) for _ in range(2))
+
+    def magnitude(x, n, window):
+        padding = [(0, 0)] * (x.ndim - 1) + [(n // 2, n // 2)]
+        padded = np.pad(x.numpy().astype(np.float64), padding, mode="reflect")
+        frames = np.lib.stride_tricks.sliding_window_view(padded, n, axis=-1)
+        spectrum = np.fft.rfft(frames[..., ::n // 4, :] * window, axis=-1)
+        return np.sqrt(np.abs(spectrum) ** 2 + 1e-12) + 1e-6
+
+    terms = []
+    for n in (256, 512, 1024, 2048, 4096):
+        # Even for double inputs the loss uses Torch's default
+        # window precision. Verify the periodic Hann before using its rounded values.
+        window = torch.hann_window(n).numpy()
+        np.testing.assert_allclose(window, np.hanning(n + 1)[:-1], atol=5e-7, rtol=0)
+        x, y = magnitude(a, n, window), magnitude(b, n, window)
+        terms.append(np.linalg.norm(x - y) / (np.linalg.norm(y) + 1e-6)
+                     + np.abs(np.log(x) - np.log(y)).mean())
+    assert D.mrstft(a, b).item() == pytest.approx(np.mean(terms), abs=tolerance, rel=tolerance)
+
+
 @pytest.fixture(scope="module")
 def tiny(tmp_path_factory):
     """The four recorded runs, once per module (each is a couple of seconds)."""

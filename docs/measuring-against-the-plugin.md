@@ -397,73 +397,18 @@ use the server where hundreds of renders matter more than the last 0.2 dB.
 Anything reading a difference smaller than about 0.5 dB out of a reused instance
 is reading its own noise.
 
-## Hosting the plugin in-process
+## Hosting the plugin in-process (retired spike)
 
-`research/spike_pedalboard.py` renders through `pedalboard`, which embeds a JUCE
-host. It needs the `host` extra and, like everything else here, an installed and
-licensed plugin:
-
-```bash
-pip install -e '.[host]'
-python research/spike_pedalboard.py --plugin "Morgan Amps Suite" --bench 10
-```
-
-```
-loaded 'Morgan Amps Suite' in 1876 ms
-published parameters: 128   raw state: 5449 bytes
-render: 229 ms for 2.0 s of audio, peak 0.5653260
-bench: 10 renders, 232 ms each, 4.31 renders/s
-```
-
-Abridged: the script also prints the peak spread across the bench and whether
-every render was bit-identical, which is how the non-reproducibility below was
-found. The lines above are the throughput ones.
-
-232 ms against the Swift server's 291 ms, with no wav round-trip and no
-subprocess, and parameters arrive named, typed, and carrying their ranges and
-display units instead of as attributes to be edited by regular expression.
-
-### Driving it from a generated preset, and what has not been run yet
-
-Renders above use the plugin's default state, which proves throughput and not
-that the backend can be driven by a parameter vector. `--state` applies a file
-as raw state, reads it back, and reports which parameters the plugin kept:
-
-```bash
-python research/spike_pedalboard.py --plugin "Tone King Imperial MKII" \
-  --state /tmp/generated.xml
-```
-
-Two things make that less obvious than it sounds, and the script now enforces
-both.
-
-A preset file is a state blob **only for a record-state plugin**. Tone King keeps
-the same `PARAM` record format in its presets and in its `jucePluginState`, so a
-generated preset is a legal state document for it. Morgan does not: its state is
-an XML document and its presets are the `morgan\0` record format, and nothing
-converts between them — see the section below. Handing a Morgan preset to
-`raw_state` raises nothing and changes nothing, so the render would be of the
-default preset and reported as the generated one. The encoding is checked before
-the write and the mismatch is refused.
-
-And applying state without an error is not evidence that it was applied. The
-values are read back and compared, for the same reason the pan range needed
-writing past each end rather than reading the display: this repository has
-already been wrong once about a write it did not verify.
-
-**Not yet run against a plugin.** The comparison logic is tested without one
-(`tests/test_spike_pedalboard.py`), but the round trip itself needs macOS and a
-licence, and M5 depends on it. Until someone runs it, treat "the backend can be
-driven by a generated preset" as untested for Tone King and as *impossible by
-this path* for Morgan.
-
-The two hosts agree. Fed byte-identical noise — the spike reimplements the
-harness's seeded xorshift exactly — and the same default state, they differ by
-**0.12 dB at worst in any third-octave band**. The waveforms correlate at 0.991
-once a **57-sample (1.19 ms) offset** between them is removed, and what remains
-is −17.8 dB: the same per-render variation the plugin shows against itself. A
-render is portable between the two backends; a *sample-aligned* comparison
-between them is not free.
+A `pedalboard` (JUCE host) spike, `research/spike_pedalboard.py`, rendered the
+original plugins in-process: 232 ms per 2 s render against the Swift server's
+291 ms, with parameters named and typed. Fed the same noise and default state, the
+two hosts differed by **0.12 dB at worst in any third-octave band**; the waveforms
+correlated at 0.991 once a **57-sample (1.19 ms)** offset was removed, so a render
+is portable between backends but a sample-aligned comparison is not. It was never
+driven from a generated preset (Morgan's state is an XML document, its presets
+the `morgan\0` record format, and nothing converts between them) and never
+adopted. It targeted the retired original editions and was removed on 2026-12-12
+with the `host` extra; it is at commit 8246a12a.
 
 ## Tone King needs its render resources cycled before it makes sound
 
@@ -552,11 +497,11 @@ loop, so neither ever turns it. Evidence:
 only (its MAIN-LOOP-PRIME block): one block of silence, then the main run loop
 for 50 ms, before the first command. The original plugins skip the block, so
 their renders are unchanged (checked bit-identical on Morgan through the
-board's render path). Learn renders through X by default
+board's render path). Learn renders through X only
 (`learn/morgan_edition.py`: `knob_ceiling.Renderer` and every learn renderer
-built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` renders through the
-original while it is installed), and stops if X's first render is exact
-silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries the
+built on `EditionRenderer`; `NDSP_MORGAN_EDITION=original` is refused since
+2026-12-12, because the pack declares MASX and that choice rendered X under the
+original's label), and stops if X's first render is exact silence. Since 0.7.131 the shipped `scripts/au_render_server.swift` carries the
 same block byte for byte, so the product's `AudioUnitRenderer` renders X too,
 and the product writes presets that load in X (docs/masx-only-plan.md).
 
@@ -635,8 +580,9 @@ J0 did not move either way: its halves start at 1.0 s.
 `match/renderer_au.py` warms every render whose state changed (or the first in a new
 process) with Morgan's `calibration.change_warmup_s`, 1 s: the server renders and
 discards that much of the render's **own input**, then starts the input again with
-**no reset**. Learn's `EditionRenderer` does the same; the product's renders matched
-it bit for bit (12 of 12; ledger `phase_masx_product_checks_outcome`). Two things
+**no reset**. At the time learn's `EditionRenderer` did the same, and the product's
+renders matched it bit for bit (12 of 12; ledger `phase_masx_product_checks_outcome`);
+since 2026-12-07 learn's renders are not warmed (next section). Two things
 follow, both measured in that phase:
 
 - **A same-state repeat after `reset()` is not a clean reference on X.** Rendered
@@ -660,6 +606,37 @@ Two more readings from the same phase: the original Morgan, unwarmed in a fresh
 process, starts with about 21 ms of exact zeros and reaches full level by 60 to
 100 ms (so X and the original are compared from 0.25 s on, as the board's parity
 was); and Tone King X, unwarmed, opens with about 27 ms of exact zeros.
+
+### Learn's X renders are not warmed (2026-12-12)
+
+From the board milestone that merged 0.7.131 into learn (#673, 2026-12-07) until
+2026-12-12, learn's `EditionRenderer` and `match/renderer_au.py` both tracked the
+last state. The child decided the parent would warm, then overwrote the shared
+state before the parent compared it, so **no learn render on X was warmed**,
+while the renderer's identity and the X recipe (`board_x_parity`) recorded
+`change_warmup_s=1`. That covers the shipped generate route's searches and the
+canary pinned at its release (`scripts/route_canary.py`). Records from that period
+are not wrong about their audio, only about that field; none is edited.
+
+The cleanup kept the audio and removed the duplicate: the parent alone owns the
+warm-up, and `EditionRenderer` sets the value it reads to 0 unless a caller asks
+for the pack's (`match/renderer_au.py` and `learn/knob_ceiling.py` keep their bytes:
+a calibration build and the parked effects freeze pin them). The canary reproduces its release pin (`b6e1edc42aaa`). Turning the
+warm-up on for learn would change the product's audited render path. Measured
+on the canary preset and riff (Morgan X, isolate=True, a fresh process; segments
+0-0.25, 0.25-0.5, 0.5-1, 1-2 and 2-10 s), a render after a knob change against:
+
+| Render after a change | The board's kept render (fresh, primed, unwarmed) | A warmed first render in a fresh process |
+|---|---|---|
+| Unwarmed (learn, as shipped) | -22.6, -48.3, -79.1, -78.8, -78.7 dB | -16.9, -24.6, -33.4, -46.9, -72.5 dB |
+| Warmed 1 s | -4.5, -32.0, -33.0, -41.4, -42.9 dB | -59.2, -64.5, -69.2, -74.9, -74.0 dB |
+
+So the warm-up makes a changed-state render repeat a warmed fresh render, but
+moves it away from the board's kept-render convention, which J0 and every sealed
+reference use; unwarmed, it is at that convention's floor from 0.5 s (J0's halves
+start at 1.0 s). After an amp change alone, with nothing else changed, the
+unwarmed render matched the kept render at -134 dB throughout. Whether learn
+should warm is a product change with its own parity read, not a cleanup.
 
 ## Method limits
 

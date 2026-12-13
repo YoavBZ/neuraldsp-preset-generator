@@ -2227,7 +2227,7 @@ def census_power(counts, tie=CENSUS_TIE, shares=CENSUS_SHARES, draws=POWER_DRAWS
 # `knob_ceiling.Renderer`): every sealed record before 2026-12-05. Sealed files are never edited.
 RENDER_PATH_ORIGINAL = "original"
 # The path this code renders on: Morgan Amps Suite X's record since 2026-12-05 (`morgan_edition.render_path()`:
-# {bundle, version, server_sha256}; "original" with NDSP_MORGAN_EDITION=original while the original is installed).
+# {bundle, version, server_sha256}; "original" is a read-only label: no new render selects it, 2026-12-12).
 # Sealed records stay "original"; they carry over to X on phase_board_x_parity.
 from learn import morgan_edition as _ME  # noqa: E402  (stdlib at import)
 

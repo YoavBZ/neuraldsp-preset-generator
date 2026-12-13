@@ -3,7 +3,7 @@ ear check. On items where A1's stock-DI pick (frozen, on R-all's answers) and R-
 blind page plays R-all's preset on each of the three amps beside the record, ranked 1 to 3 (ties allowed). Read: the pick's
 amp over the head's (primary) and over always-sw50r.
 
-    zsh logs/launch-a3.zsh /path/to/worktree       # the commands below
+    (the run's launcher, logs/launch-a3.zsh, is in git history before 2026-12-12)
     .venv/bin/python -m learn.a3_ear a3-draw                        # the items (zero renders)
     .venv/bin/python -m learn.a3_ear a3-render --shard 0/3          # the held-half clips (renders)
     .venv/bin/python -m learn.a3_ear a3-page                        # the page (zero renders)

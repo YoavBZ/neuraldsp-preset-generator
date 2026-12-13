@@ -6,7 +6,7 @@ Taken 2026-10-10 by the user, in two phone sittings, as declared in
   sitting 2, and the answers-only sheet `heavy-listening-answers.sha256`).
 - **Amendment:** the plan was amended for unanswered trials, also before the key was
   read.
-- **Score:** `heavy-listening-score.json`.
+- **Score:** [`heavy-listening-score.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json).
 
 **Outcome: not void. Block 1 "neither", block 2 inconclusive.** 9 of 36 trials could
 not be answered.

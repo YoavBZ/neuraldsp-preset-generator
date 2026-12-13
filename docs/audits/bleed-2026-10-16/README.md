@@ -32,7 +32,7 @@ amp track, per judge half.
   harmonics, and the measure-DI EQ lifts that floor about 10 dB. PR12's crunch then makes it audible
   in every render.
 
-Files: `bleed4.py`, `aggregate.py`, `synth.py`, `bleed-table.json`, `crosscheck*.json` and the
+Files: `bleed4.py`, `aggregate.py`, `synth.py`, `bleed-table.json`, [`crosscheck*.json`](../../EVIDENCE-OUTSIDE-GIT.md#archived-json) and the
 Prodigal noise check.
 
 ## Robustness of the key results to bleed (zero renders)
@@ -43,7 +43,7 @@ Each result was recomputed:
 - (c) without moderate or high ones;
 - (d) on Cambridge only.
 
-The scripts are `r123.py` and `r4.py`, with outputs in `r123.json`. Subset (a) reproduces every
+The scripts are `r123.py` and `r4.py`, with outputs in [`r123.json`](../../EVIDENCE-OUTSIDE-GIT.md#archived-json). Subset (a) reproduces every
 headline exactly.
 
 | Result | (a) | (b) | (c) | (d) |

@@ -1,7 +1,6 @@
 """C4 by ear (`learn/c4_ear.py`): the draw's items, the page order and letters, the tie-aware unblinding, the pairwise
 shares and the declared rule, the cards, the player and the launcher."""
 
-import pathlib
 
 import pytest
 
@@ -66,12 +65,6 @@ def test_the_page_names_no_unit_di_or_preset():
     items = _items(2)
     assert C.leaks("Recording 1 A B C Record", items) == []
     assert "cap/u0#sw50r" in C.leaks("x cap/u0#sw50r y", items) and "FTm" in C.leaks("FTm", items)
-
-
-def test_the_launcher_runs_lags_inputs_items_answers_clips_page_on_slot_locks():
-    t = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-c4.zsh").read_text()
-    order = [t.index(x) for x in ("three lags", "run inputs", "run draw", "run answers", "three render", "run page")]
-    assert order == sorted(order) and "acquire_render_slot" in t and "--capture-batch 3" in t and "train-ft" not in t
 
 
 def test_the_draw_flags_units_whose_creator_or_di_trains_in_r_all_and_the_read_splits_by_it():

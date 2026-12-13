@@ -1,5 +1,7 @@
 # Objective predictions for listening comparisons
 
+> **Historical procedure.** The backed verdict logger, coverage inspector and frozen verdict audit have been retired. The product still logs blind match verdicts. See [retired experiments](retired-experiments.md) for the original code.
+
 > **Status, 2026-10-05.** Written before the judge ([measuring-closeness.md](measuring-closeness.md)); the frozen predictions here use the `unpaired-v1` and `-v2` objectives, since superseded by the judge as measures of closeness. The blind-comparison procedure itself still applies.
 
 Every comparison needs an explicit reference crop, the two **bare-guitar**

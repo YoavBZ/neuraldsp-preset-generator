@@ -1,5 +1,4 @@
-"""The quick checks' rules (`docs/quick-checks-plan.md`): acceptable amps, distinct
-answers, and the hub fixes' recognisers."""
+"""The quick checks for acceptable amps and distinct answers."""
 
 from __future__ import annotations
 
@@ -65,30 +64,3 @@ def test_shares_are_weighted_by_band():
     flags = {"p1": True, "p2": True, "p3": True, "p4": False}
     band_of = {"p1": "big", "p2": "big", "p3": "big", "p4": "small"}
     assert S.band_weighted_share(flags, band_of) == 0.5
-
-
-def test_the_unfixed_recogniser_is_plain_nearest_neighbour_and_csls_penalises_a_hub():
-    np = pytest.importorskip("numpy", reason="needs the analysis extra")
-    import k3_hub_fixes as H
-
-    rng = np.random.default_rng(0)
-    centres = rng.normal(size=(4, 6)) * 3
-    X = np.concatenate([centres + rng.normal(size=(4, 6)) * 0.1 for _ in range(8)])
-    y = np.tile(np.arange(4), 8)
-    fold = np.repeat(np.arange(4), 8)
-    factory = ["a", "b", "c", "d"]
-    real = centres[[0, 1, 2, 3]] + 0.05
-    real_fold = np.arange(4)
-    targets = {"t": (0, centres[2] + 0.01)}
-    base, every_fold = H.recognise(X, y, fold, real, real_fold, targets, factory, "baseline")
-    assert base["t"]["1nn"] == "c" and every_fold[0]["t"] == base["t"]
-    for v in H.VARIANTS:
-        assert set(H.recognise(X, y, fold, real, real_fold, targets, factory, v)[0]["t"]) \
-            == set(H.RECOGNISERS)
-
-
-def test_the_sign_flip_and_holm():
-    import k3_hub_fixes as H
-
-    assert H.sign_flip_p([-0.1, -0.2, -0.3]) == 1 / 8
-    assert H.holm({"a": 0.01, "b": 0.04}) == {"a": 0.02, "b": 0.04}

@@ -1,7 +1,6 @@
 """LS, the loudness step (`learn/loudness_step.py`): the matched gain and its clamp, the settings copy, the read, and the
 launcher."""
 
-import pathlib
 
 from learn import loudness_step as L
 
@@ -49,13 +48,6 @@ def test_a_broken_gain_shows_in_the_linearity_check():
     r = _rec(1, -20.0, -26.0, -20.0)
     r["gain"] = r["g0"] + 3.0                     # the control moved 3 dB but the level moved 6
     assert not L.report([r])["linearity"]["holds"]
-
-
-def test_the_launcher_runs_the_table_then_three_shards_then_the_report():
-    s = (pathlib.Path(__file__).parents[1] / "logs" / "launch-ls.zsh").read_text()
-    assert "setopt no_bg_nice" in s and "acquire_render_slot" in s
-    assert s.index("ls-draw") < s.index("ls-table") < s.index("ls-render") < s.index("ls-report")
-    assert "--shard ${k}/3" in s
 
 
 def test_the_single_note_sections_leave_by_di_section():

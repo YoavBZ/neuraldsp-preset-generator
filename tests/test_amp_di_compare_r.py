@@ -1,6 +1,5 @@
 """A2 (`learn/amp_di_compare_r.py`): the units, the deciding pool and the reading; the launcher."""
 
-import pathlib
 
 import pytest
 
@@ -25,12 +24,6 @@ def test_the_reading_decides_on_the_fresh_sets_and_refuses_worse_anywhere():
     assert A.reading({"cap1": und, "panel": und, "goat": better, "bks": und}, und) == "undecided"   # GOAT doesn't decide
     assert A.reading({"cap1": better, "panel": und, "goat": und, "bks": worse}, und) == "split"
     assert A.reading({"cap1": und, "panel": und, "goat": und, "bks": und}, worse) == "worse"
-
-
-def test_the_launcher_predicts_judges_renders_then_reads():
-    t = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-a2.zsh").read_text()
-    order = [t.index(x) for x in ("a2-predict", "a2-judge", "a2-render", "a2-embed", "a2-rows")]
-    assert order == sorted(order) and "acquire_render_slot" in t and "train-ft" not in t
 
 
 def test_the_stock_overlap_finds_a_unit_on_a_stock_file_or_its_multitrack():

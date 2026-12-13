@@ -333,23 +333,6 @@ def test_unequal_objective_coverage_is_not_decisive(record, monkeypatch, missing
     assert report["target_groups"]["song"]["closer"]["diagnostic_counts_not_independent_n"] == {"unequal_coverage": 1}
 
 
-def test_frozen_coverage_inspector_does_not_need_audio(record, tmp_path):
-    import pathlib
-    import subprocess
-    import sys
-
-    frozen = score_record(record)
-    key = tmp_path / "private-key.json"
-    key.write_text(json.dumps({"objective_record": frozen}))
-    for spec in (record["reference"], *record["alternatives"].values()):
-        pathlib.Path(spec["path"]).unlink()
-    script = pathlib.Path(__file__).resolve().parents[1] / "research" / "inspect_listening_coverage.py"
-    done = subprocess.run([sys.executable, str(script), "--record", str(key)],
-                          capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout) == frozen["objective_scoring"]["common_term_sensitivity"]
-
-
 def test_missing_reference_regime_is_not_inferred(record):
     del record["reference"]["regime"]
     with pytest.raises(KeyError):

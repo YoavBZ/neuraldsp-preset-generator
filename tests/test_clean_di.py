@@ -1,6 +1,5 @@
 """The clean DI library's pure parts (`learn/clean_di.py`, docs/clean-di-library-plan.md)."""
 
-import importlib.util
 import os
 import pathlib
 
@@ -34,24 +33,31 @@ def hum_series(seconds=10.0, f0=60.0, level=1e-3, ks=(1, 3, 5), sr=SR):
     return sum(level / k * np.sin(2 * np.pi * f0 * k * t + k) for k in ks)
 
 
-# --- sections: parity with multi_section ---------------------------------------------------------
-
-def test_sections_match_multi_section_when_importable():
-    if importlib.util.find_spec("learn.multi_section") is None:
-        pytest.skip("learn.multi_section is not on this branch")
-    from learn import multi_section as M
-
-    assert (C.SEC_S, C.HOP_S, C.FRAME, C.FHOP, C.PLAY_DB, C.MIN_ACTIVE, C.MIN_ACTIVE_HALF, C.HALVES) == \
-        (M.SEC_S, M.HOP_S, M.FRAME, M.FHOP, M.PLAY_DB, M.MIN_ACTIVE, M.MIN_ACTIVE_HALF, M.HALVES)
+def test_sections_follow_the_original_activity_rule():
+    assert (C.SEC_S, C.HOP_S, C.FRAME, C.FHOP, C.PLAY_DB, C.MIN_ACTIVE, C.MIN_ACTIVE_HALF, C.HALVES) == (
+        10.0, 5.0, 2048, 1024, 40.0, 0.8, 0.6, {"A": (1.0, 5.5), "B": (5.5, 10.0)}
+    )
     x = guitarish(30.0)
-    x[int(12 * SR):int(19 * SR)] = 0
-    a, b = C.frame_db(x), M.frame_db(x)
-    assert np.allclose(a, b)
-    assert (C.playing(a) == M.playing(b)).all()
-    assert C.grid(len(x)) == M.grid(len(x))
-    for s in C.grid(len(x)):
-        assert C.section_activity(C.playing(a), s) == M.section_activity(M.playing(b), s)
-    assert C.disjoint([0, 5 * SR, 10 * SR, 25 * SR]) == M.disjoint([0, 5 * SR, 10 * SR, 25 * SR])
+    x[12 * SR:19 * SR] = 0
+    starts = np.arange(0, len(x) - 2048 + 1, 1024)
+    frames = np.lib.stride_tricks.sliding_window_view(x, 2048)[::1024]
+    db = 10 * np.log10(np.mean(frames ** 2, axis=1) + 1e-30)
+    active = db >= db.max() - 40
+    actual = C.frame_db(x)
+    np.testing.assert_allclose(actual, db)
+    np.testing.assert_array_equal(C.playing(actual), active)
+
+    def fraction(begin, end):
+        # Only frames entirely inside the interval count.
+        return active[(starts >= begin) & (starts + 2048 <= end)].mean()
+
+    assert C.grid(len(x)) == [s * SR for s in (0, 5, 10, 15, 20)]
+    for start in C.grid(len(x)):
+        mid, end = start + int(5.5 * SR), start + 10 * SR
+        assert C.section_activity(active, start) == (
+            fraction(start, end), {"A": fraction(start + SR, mid), "B": fraction(mid, end)}
+        )
+    assert C.disjoint([0, 5 * SR, 10 * SR, 25 * SR]) == [0, 10 * SR, 25 * SR]
 
 
 def test_activity_rule():

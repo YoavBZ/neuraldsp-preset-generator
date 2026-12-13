@@ -16,6 +16,9 @@ packs/*/templates/
 # data root, which is the repo itself when nothing else is configured.
 packs/*/observed.json
 
+# Restored M7 benchmark atlases are local research data.
+packs/*/response_atlas_*.json
+
 # Notes the generate and edit skills append after a run: what was stacked, what
 # the user pushed back on, and which preset it applied to. Written to the same
 # data root, so in a clone it lands here — and it is the user's taste, not the
@@ -40,12 +43,16 @@ packs/*/.learned-tones.md.lock
 
 # --- Generated output -----------------------------------------------------
 out/
-# Local handovers and experiment scratch files.
+# Local handovers and experiment scratch files. Run logs and their launchers stay
+# local too: 196 of them were tracked until 2026-12-12 (copies under
+# ~/ndsp-presets/learn/codex-evidence/repo-logs-2026-12-12/, docs/EVIDENCE-OUTSIDE-GIT.md).
 /tmp/
+/logs/
+/handover.md
 
 # One match run's --out-dir: its render database, report, summary, and the
 # preset written from the winning spec. The README, the plan, and
-# benchmark_warm_start.py all document `runs/...` as the place to put these, so
+# benchmark scripts all document `runs/...` as the place to put these, so
 # in a clone they land here. Same reason as learned-tones.md above — they are
 # derived from the user's own reference audio and their own plugin, and the
 # match skill says outright never to commit them.
@@ -107,7 +114,3 @@ schema/
 
 # Agent worktrees created by the Agent tool; never part of the repo.
 .claude/worktrees/
-
-# Response atlases are research data, not plugin content: 8 MB each (see
-# docs/tone-matching-plan.md). Build or restore them locally; never commit them.
-packs/*/response_atlas_*.json

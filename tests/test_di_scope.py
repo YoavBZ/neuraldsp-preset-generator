@@ -157,33 +157,6 @@ def test_ready_says_complete_not_yet_or_never(tmp_path, monkeypatch):
     assert e.value.code == 2
 
 
-def test_the_training_launcher_stops_on_a_verdicts_file_that_will_never_be_ready(tmp_path):
-    import pathlib
-    import shutil
-    import subprocess
-    if shutil.which("zsh") is None:
-        pytest.skip("no zsh")
-    text = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-c3r-train.zsh").read_text()
-    fn = text[text.index("scope_ready() {"):text.index('note "waiting for C2r')]
-    fake = tmp_path / "py"
-    log = tmp_path / "train.log"
-    for rc, want_exit, want_log in ((2, 1, "FAILED: the DI scope's readiness check exited 2"),
-                                    (1, 1, "FAILED: the DI scope's readiness check exited 1"), (3, 7, None), (0, 0, None)):
-        fake.write_text(f"#!/bin/zsh\necho 'DI SCOPE STATE {rc}'\nexit {rc}\n")
-        fake.chmod(0o755)
-        log.write_text("")
-        script = (f"PY={fake}\nLOGS={tmp_path}\nnote() {{ echo \"$1\" >> {log}; }}\n{fn}\n"
-                  "scope_ready && exit 0\nexit 7\n")
-        r = subprocess.run(["zsh", "-c", script], capture_output=True, text=True)
-        assert r.returncode == want_exit, (rc, r.returncode, r.stderr)
-        if want_log:
-            assert want_log in log.read_text() and f"DI SCOPE STATE {rc}" in log.read_text()
-        else:
-            assert log.read_text() == ""
-
-
-# --- the amp-track page (2026-11-11, the user's ask) ------------------------------------------------------------------
-
 def test_the_amp_page_keeps_the_cards_and_adds_the_switch_and_the_processed_verdict():
     page = D.page_html_amp(["d1", "d2"], {"d1": "", "d1a": "", "d2": ""}, {"d1": "d1a"}, {"d2": D.NO_AMP_NOTE}, "b1")
     assert '"items": ["d1", "d2"], "amp": {"d1": "d1a"}' in page and D.NO_AMP_NOTE in page
@@ -249,4 +222,3 @@ def test_the_built_page_is_the_published_build_with_its_notes():
     assert {i for i, n in data["notes"].items() if n == D.UNALIGNED_NOTE} == unaligned and len(unaligned) == 4
     assert {i for i, n in data["notes"].items() if n == D.NO_AMP_NOTE} == none and not none & set(data["amp"])
     assert len(data["amp"]) == 23 and len(k["items"]) == 26 and D.leaks(page) == []
-

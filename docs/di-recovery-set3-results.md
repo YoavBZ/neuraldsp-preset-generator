@@ -8,7 +8,7 @@ ambiguous constant definition. The subsequent [reserved confirmation](set3-heldo
 fixed that definition before execution and failed on both SW50R and PR12. The
 development gains below do not override that decision. The old "What follows"
 section is superseded by [ROADMAP.md](ROADMAP.md) and the
-[development diagnostic](set3-development-diagnostic-plan.md); no constant preset
+development diagnostic; no constant preset
 has been validated for automatic shipping from song inputs.
 
 Run as declared in [di-recovery-plan.md](di-recovery-plan.md), "Phase 2 on set 3"

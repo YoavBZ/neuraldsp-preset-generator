@@ -153,7 +153,7 @@ def main() -> None:
                                            args.targets, np)
         for index in range(args.targets):
             truth = dict(seed)
-            truth.update(benchmark.atlas_vector(topology["dimensions"], streams[index]))
+            truth.update(benchmark.topology_vector(topology["dimensions"], streams[index]))
             # Target, neutral, target, neutral: each pair compared as a score would.
             printed = []
             for values in (truth, seed, truth, seed):
@@ -198,7 +198,7 @@ def main() -> None:
             # controls drawn as the benchmark draws a target, and the same
             # vector again with the rack reverb on.
             dry = dict(seed)
-            dry.update(benchmark.atlas_vector(topology["dimensions"], switch_rng))
+            dry.update(benchmark.topology_vector(topology["dimensions"], switch_rng))
             wet = dict(dry)
             wet[(active.module, active.key)] = True
             wet[(mix.module, mix.key)] = mix.quantise(float(switch_rng.uniform(20, 80)))

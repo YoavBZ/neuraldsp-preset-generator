@@ -27,7 +27,6 @@ from typing import List
 from .markers import (
     DOUBLE_WIDTH,
     NUL,
-    TYPED_VALUE_TAIL,
     VALUE_LEN_OFFSET,
     VALUE_PREFIX_TAIL,
     is_opaque_value_prefix,
