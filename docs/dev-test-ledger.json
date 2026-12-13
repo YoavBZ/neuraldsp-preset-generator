@@ -31394,6 +31394,204 @@
       "tame/trim.json": "4ae343923ca757aa20aaf35e77e52cdc4fd364566e121095bff397a4df975b49"
      }
     }
+   },
+   "phase_board_tame_released_2": {
+    "sealed": "brdu-1's key and level match for song set released-2, before its cards join the page",
+    "song_set": "released-2",
+    "cards": [
+     6,
+     11
+    ],
+    "key_sha256": "224706a0a923d58b3e2f04a43a3949f1e153f7cb775235545b329ee93a96ed4f",
+    "match_sha256": "2126a4e8b6bb3ae70a0c187245a65c34be65f4845838c66c3b3707060cd09096",
+    "survey3": "survey3 retired unread, 2026-12-13, user: one page",
+    "changes": [
+     "6 more released songs join brdu-1 as more cards on the same page and db (BRDU_TABLE's 'more released songs')",
+     "brd-tame only: brd-tame-lock is not made (dropped from brdu-1); Product off as before"
+    ],
+    "notes": {
+     "51ec2f53205c": "re-run on the solo (crunch) so that the card can differ: the first run (the intro riff, tag 91a5b623c17e, kept) found no steady window ('none steady') and fell back to brd-model, so brd-tame could only equal it",
+     "cfc165f7b89d": "re-run on the solo (crunch) so that the card can differ: the first run (the intro, clean, tag bd72bde8fbfb, kept) found no steady window ('none steady') and fell back to brd-model, so brd-tame could only equal it",
+     "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
+     "2f61d289fe40": "the solo, not R1's main part: the main part's span holds singing (the user's scope note) and its intro is too short for a 10-s window clear of the start"
+    },
+    "members": [
+     "brd-model",
+     "brd-tame"
+    ],
+    "deciding": [
+     "brd-tame",
+     "brd-model"
+    ],
+    "beside": [],
+    "page_db": "survey4",
+    "kept": [
+     "blind letters, each song's its own",
+     "F1: identical presets share a letter and read as a tie",
+     "level-matched by outputGain only, each final file nulled against its first render",
+     "the controls-seen checkbox (N6)",
+     "the regular layout, one card per song"
+    ],
+    "songs": {
+     "51ec2f53205c": {
+      "title": "Back In Black",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0549,
+      "worst_null_db": -133.71268163648568,
+      "card": 6,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "164f3095d02f": {
+      "title": "Sultans of Swing",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0231,
+      "worst_null_db": -134.44228734452668,
+      "card": 7,
+      "part": "middle solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "9ffda3cedbd3": {
+      "title": "Wonderful Tonight",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.077,
+      "worst_null_db": -125.65368346034377,
+      "card": 8,
+      "part": "intro lead",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "cfc165f7b89d": {
+      "title": "Gravity",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0272,
+      "worst_null_db": -125.8574942563083,
+      "card": 9,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "e387c6e0ae1e": {
+      "title": "Autumn Leaves",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0303,
+      "worst_null_db": -124.90339599154935,
+      "card": 10,
+      "part": "outro lead",
+      "product_level": {
+       "shortfall_db": 2.07,
+       "fits": false,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "2f61d289fe40": {
+      "title": "How Long",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0768,
+      "worst_null_db": -127.84384793715168,
+      "card": 11,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 40.04,
+       "fits": false,
+       "model_shortfall_db": 0.0
+      }
+     }
+    },
+    "renders": {
+     "match": 48,
+     "phase2": 389
+    },
+    "phase2_plan_sha256": "599462d0234a52bb86bc8854c74b65ea5033c316e39b8ea182892f795ff74408",
+    "phase2_records": {
+     "51ec2f53205c": {
+      "levels.json": "42ebf589406ede81d9a0781dd23ad72f6972087e7cdcd00efbaf61414e7f0b73",
+      "presets/brd-tame.json": "1d3862df7502f921a5695df6a087f35b6e04262b95143caddc857e9a2e1261f0",
+      "tame/trim.json": "7322ca0bb217c329c086cecb320f546b2367a8911e074f192be59156d6c8490a"
+     },
+     "164f3095d02f": {
+      "levels.json": "7231179828a9e0fcf00378f1c04f27b85d00f49eb35e7f666c5ca01faf2172ca",
+      "presets/brd-tame.json": "be0e9d13db7f6b788bd7d4facc482682c6e9c3f7c6efc0c16c37967f210f4a55",
+      "tame/trim.json": "0885872bb07fc10b6c86545b6d77bf6a5ce62c5af0f45077578913eba8946ac4"
+     },
+     "9ffda3cedbd3": {
+      "levels.json": "764d2fbe6ea51500130dcdb2bd259431974acf043b4c6b9f51a713b5f632effb",
+      "presets/brd-tame.json": "d25d65424ca7f075ff1592473c1ca5afaff688d8012306d8cfd93e8006262265",
+      "tame/trim.json": "b6a1f50f5c467914d6efe35f001881ec910c8cf57d1ffd100e0f0a3458ac91ca"
+     },
+     "cfc165f7b89d": {
+      "levels.json": "baac52388a91458a98b7533a7570338151183d12bb5849009bbb9fe7d40be854",
+      "presets/brd-tame.json": "491d18ff06ec7492bef1e71ac242ea4a9f56d40f94380f6cea47fa4df0b04e22",
+      "tame/trim.json": "9a9a0bb0e7b5dd7b44c53386a608c446e502680cba2061db189ed0ec9e35d420"
+     },
+     "e387c6e0ae1e": {
+      "levels.json": "c415c05d8f74c993fa41ed328b00155adfd50a1180ff5b9872e27f1b10774385",
+      "presets/brd-tame.json": "b39d36e33018a9076f665d2132fdaaa755456dd270014e6749903b0bbfbfe8c5",
+      "tame/trim.json": "86d2457149ac6c5d8b7f5e996fea6a56a1abba6c0c2bc0b2266d5c820aaf2fa8"
+     },
+     "2f61d289fe40": {
+      "levels.json": "3ee564449d6bca6407eb0484d11840d3d4fdbb1801f75b9f8b325fb1d717f6a0",
+      "presets/brd-tame.json": "20f4036c5e63961b15d98a7df80437c1d9dbed553f27b2de14ddc24fc6c558a8",
+      "tame/trim.json": "e198418d88e632af18aa1a255960d004dcd339dad214f984d073cfdbfeda273a"
+     }
+    },
+    "product_level_note": "Product's level condition per song (as for Long Road on the first 5): Product is off the page anyway; How Long's Product is 40.0 dB short and Autumn Leaves' 2.1 dB short on the stock DIs, so neither could be brought to the reference loudness by the output control"
    }
   }
  ],
