@@ -1,9 +1,10 @@
 """Which Morgan plugin learn renders through, and how a render reaches Morgan Amps Suite X.
 
-"x" is Morgan Amps Suite X (AU `aumf MASX NDSP`, 1.0.0), the plugin the user keeps; it is the default since
-2026-12-05. "original" is Morgan Amps Suite (`NMAS`, 1.1.1), which rendered every record sealed before then; it stays
-reachable with NDSP_MORGAN_EDITION=original while it is installed. A record's `render_path` is `render_path()`:
-"original", or X's {bundle, version, server_sha256} (board.RENDER_PATH_RULE).
+Learn renders Morgan Amps Suite X only (AU `aumf MASX NDSP`, 1.0.0; the user's X-only decision, 2026-12-05).
+"original" is Morgan Amps Suite (`NMAS`, 1.1.1), which rendered every record sealed before then. It is a label old
+records carry, read through `render_path("original")`; a new render can no longer select it, because the Morgan pack
+declares MASX and a render asked for "original" would run X under the original's label. A record's `render_path` is
+`render_path()`: X's {bundle, version, server_sha256} (board.RENDER_PATH_RULE).
 
 Three things differ on X, all measured 2026-12-05 (docs/measuring-against-the-plugin.md, "The X editions"):
 
@@ -11,16 +12,24 @@ Three things differ on X, all measured 2026-12-05 (docs/measuring-against-the-pl
   server does that turn (its MAIN-LOOP-PRIME block), so X always renders through that server.
 - X has one `cabStereo` switch where the original has `leftCabStereo` and `rightCabStereo`. Edits and preset files
   keep the original's layout everywhere in learn; the translation happens here, on the way to the plugin
-  (`x_edit_dicts`) and on the way out of an X preset file (`per_side_cab_stereo`).
+  (`x_edit_dicts`, which refuses a right switch alone) and on the way out of an X preset file (`per_side_cab_stereo`).
 - After a setting change, a reused X instance carries the previous setting audibly for about 1.5 s (-16.5 dB in
-  the first 0.5 s, -41 dB in the next, -71 dB in the next), where the original settles within 0.5 s. So a render
-  whose state differs from the one before it in the same process first renders and discards `X_CHANGE_WARMUP_S`
-  of its own input. A repeat of the same state (the board's kept render after its priming render) is not warmed.
+  the first 0.5 s, -41 dB in the next, -71 dB in the next), where the original settles within 0.5 s. The product's
+  `match/renderer_au.py` therefore warms a changed-state render with the pack's `calibration.change_warmup_s`
+  (`X_CHANGE_WARMUP_S`, 1 s of the render's own input, discarded). It alone owns that rule.
+
+Learn's X renders are NOT warmed: `EditionRenderer` sets the parent's `change_warmup_s` to 0. That is what every learn render has
+done since the board code met 0.7.131 (#673, 2026-12-07), including the shipped generate route's searches and the
+canary pinned at release: this class then also tracked the state and overwrote it before the parent looked, so
+neither warmed while records said 1 s (the duplicate was removed 2026-12-12). Starting the warm-up here would change the product's audited render path.
+Measured 2026-12-12 on the canary preset and riff, isolate=True, a knob change before the render: unwarmed, the
+render differs from the board's fresh-process kept render by -22.6 dB in the first 0.25 s, -48 dB to 0.5 s and the
+-79 dB floor after; warmed, it matches a warmed fresh first render (-59 to -75 dB) but sits -33 to -43 dB from
+the board's kept render throughout (docs/measuring-against-the-plugin.md, "Learn's X renders are not warmed").
 """
 
 from __future__ import annotations
 
-import json
 import os
 import pathlib
 import shutil
@@ -29,7 +38,8 @@ import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 EDITION_ENV = "NDSP_MORGAN_EDITION"
-EDITIONS = ("original", "x")
+EDITIONS = ("x",)                       # what a new render may select
+ORIGINAL = "original"                   # the label of records rendered before 2026-12-05; read-only
 DEFAULT_EDITION = "x"
 X_AUDIO_UNIT = {"type": "aumf", "subtype": "MASX", "manufacturer": "NDSP"}
 X_PLUGIN_VERSION = "1.0.0"
@@ -45,8 +55,13 @@ BOUNDED_SERVER_SOURCE = REPO / "learn" / "au_render_server_bounded.swift"
 
 
 def edition(name=None):
-    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else "x"."""
+    """The Morgan edition to render through: `name`, else $NDSP_MORGAN_EDITION, else "x". "original" is refused:
+    the Morgan pack declares MASX, so a render asked for it would run X under the original's label."""
     name = name if name is not None else (os.environ.get(EDITION_ENV) or DEFAULT_EDITION)
+    if name == ORIGINAL:
+        raise ValueError("the original Morgan Amps Suite is retired for new renders (X only since 2026-12-05): "
+                         f"unset {EDITION_ENV} or set it to 'x'. Old records keep their 'original' label "
+                         "(render_path('original'))")
     if name not in EDITIONS:
         raise ValueError(f"unknown Morgan edition {name!r}; expected one of {EDITIONS}")
     return name
@@ -64,10 +79,12 @@ def server_sha256():
 
 
 def render_path(name=None, version=None):
-    """The value a record's `render_path` carries (`board.RENDER_PATH_RULE`): "original" on the original edition, else
-    X's record {bundle, version, server_sha256}; `version` is the plugin's own when a renderer has read it."""
-    if edition(name) == "original":
-        return "original"
+    """The value a record's `render_path` carries (`board.RENDER_PATH_RULE`): X's record {bundle, version,
+    server_sha256}, `version` the plugin's own when a renderer has read it. `name` "original" gives the label old
+    records carry (read only: no renderer selects it)."""
+    if name == ORIGINAL:
+        return ORIGINAL
+    edition(name)
     return {"bundle": X_BUNDLE, "version": version or X_PLUGIN_VERSION, "server_sha256": server_sha256()}
 
 
@@ -150,26 +167,6 @@ def require_original_tone_king():
         raise SystemExit(why)
 
 
-def base_applies_change_warmup(pack):
-    """Whether `match.renderer_au.AudioUnitRenderer` applies a change warmup itself: the product's rule, read from the
-    pack's `calibration.change_warmup_s` (2026-12-05). -> bool."""
-    from match import renderer_au
-
-    try:
-        source = pathlib.Path(renderer_au.__file__).read_text()
-    except OSError:
-        return False
-    return "change_warmup_s" in source and float((pack.calibration or {}).get("change_warmup_s") or 0.0) > 0.0
-
-
-STATE_FIELDS_IGNORED = ("out", "input", "amplitude", "warmup", "settle")
-
-
-def state_key(command):
-    """(Pure.) What of a render command sets the plugin's state: everything but the files, gain and timing."""
-    return json.dumps({k: v for k, v in command.items() if k not in STATE_FIELDS_IGNORED}, sort_keys=True)
-
-
 _CLASS = None
 
 
@@ -180,17 +177,21 @@ def _edition_renderer_class():
     from match.renderer_au import AudioUnitRenderer
 
     class EditionRenderer(AudioUnitRenderer):
-        """`AudioUnitRenderer` for Morgan on learn's edition (`edition()`: X unless told). On X it loads MASX through
-        learn's bounded server (built into a directory it owns, unless a binary is given), writes edits in X's
-        layout and warms a render whose state differs from the last one in this process. Any other pack, and Morgan
-        on the original edition, is the plain `AudioUnitRenderer`, byte for byte the same commands."""
+        """`AudioUnitRenderer` for Morgan Amps Suite X: loads MASX through learn's bounded server (built into a
+        directory it owns, unless a binary is given), writes edits in X's layout (refusing a right cab stereo switch
+        alone) and stops a silent first render per process. The change warm-up is the parent's alone; this class
+        sets its value to 0 unless the caller passes `change_warmup_s` (the module docstring). Any other pack is the plain
+        `AudioUnitRenderer`, byte for byte the same commands."""
 
         def __init__(self, pack_id="morgan", *args, edition_name=None, **kw):
-            self.edition = edition(edition_name) if pack_id == "morgan" else "original"
+            self.edition = edition(edition_name) if pack_id == "morgan" else None
             self._edition_bin_dir = None
-            self._last_state = None
-            self._last_process = None
             self._guarded_process = None
+            # Learn's X renders are not warmed (the module docstring); a caller may ask for a warm-up. The
+            # parent applies it: this sets only the value it reads.
+            warmup = float(kw.pop("change_warmup_s", 0.0))
+            if not 0.0 <= warmup <= 10.0:
+                raise ValueError("change_warmup_s must be between 0 and 10 seconds")
             if self.edition == "x" and kw.get("binary") is None:
                 self._edition_bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-x-"))
                 try:
@@ -198,17 +199,19 @@ def _edition_renderer_class():
                 except BaseException:
                     shutil.rmtree(self._edition_bin_dir, ignore_errors=True)
                     raise
-            super().__init__(pack_id, *args, **kw)
+            try:
+                super().__init__(pack_id, *args, **kw)
+                if self.edition == "x":
+                    self.change_warmup_s = warmup
+            except BaseException:
+                if self._edition_bin_dir is not None:
+                    shutil.rmtree(self._edition_bin_dir, ignore_errors=True)
+                raise
 
         @property
         def render_path(self):
             """This renderer's `render_path` record (the plugin's own version once its server has started)."""
-            return render_path(self.edition, self._plugin_version)
-
-        def _warms_here(self):
-            """Whether this class applies X's change warmup. Not when `match/renderer_au.py` applies one itself from
-            the pack's `calibration.change_warmup_s` (the product's rule): then it is applied once, there."""
-            return self.edition == "x" and not base_applies_change_warmup(self._pack())
+            return render_path(self.edition, self._plugin_version) if self.edition else None
 
         def _one_render(self, di, settings, frames):
             import numpy as np
@@ -230,22 +233,22 @@ def _edition_renderer_class():
             return dict(X_AUDIO_UNIT) if self.edition == "x" else super()._au_triple()
 
         def _exchange(self, command, timeout=None):
-            if self.edition == "x" and "out" in command:
-                command = dict(command)
-                if command.get("edits") is not None:
-                    command["edits"] = x_edit_dicts(command["edits"])
-                key = state_key(command)
-                if self._warms_here() and (key != self._last_state or self._process is not self._last_process):
-                    command["warmup"] = max(float(command.get("warmup") or 0.0), X_CHANGE_WARMUP_S)
-                    timeout = None if timeout is None else timeout + 2.0 * X_CHANGE_WARMUP_S
-                self._last_state, self._last_process = key, self._process
+            if self.edition == "x" and "out" in command and command.get("edits") is not None:
+                command = dict(command, edits=x_edit_dicts(command["edits"]))
             return super()._exchange(command, timeout)
+
+        def _renderer_build(self):
+            base = super()._renderer_build()
+            if self.edition != "x":
+                return base
+            import hashlib
+
+            # This module translates X's edits: a change to it can change what reaches the plugin.
+            return base + "+edition-" + hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()[:12]
 
         def _quality_identity(self):
             base = super()._quality_identity()
-            if self.edition != "x":
-                return base
-            return base + ";edition=x" + (f";change_warmup_s={X_CHANGE_WARMUP_S:g}" if self._warms_here() else "")
+            return base + ";edition=x" if self.edition == "x" else base
 
         def close(self):
             try:

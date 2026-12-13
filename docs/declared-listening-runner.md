@@ -1,5 +1,7 @@
 # Running a declared listening test
 
+> **Historical procedure.** The declared listening runner and its summary tools were retired after the SW50R study. See [retired experiments](retired-experiments.md) for the original code.
+
 `research/run_declared_listening.py` executes a committed test from a clean
 worktree. It never reads answers or prints a step's output. Its console output
 contains only part/step names and exit codes; the full logs, command arrays,

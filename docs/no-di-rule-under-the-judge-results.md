@@ -5,7 +5,7 @@ Computed at b383ec3 as declared in `docs/no-di-rule-under-the-judge-plan.md`, by
 branch's rebase onto main. The rebase changed neither the plan nor the script, and
 no recorded lag or ambiguity flag: PR #112's last fix round only added evidence to
 `docs/validation-lags.json`. The result, with every row, is
-`docs/no-di-rule-under-the-judge.json`. A fresh-context reviewer re-derived the
+[`docs/no-di-rule-under-the-judge.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json). A fresh-context reviewer re-derived the
 statistics from the rows and re-computed several rows with `aligned_distance`. It found
 no computation bug.
 

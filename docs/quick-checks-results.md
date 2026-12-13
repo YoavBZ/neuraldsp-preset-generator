@@ -15,7 +15,7 @@ band medians against the stored distances. Everything matched.
   applied by hand to the committed output. It makes no difference here.
 - **Float ties:** a 1e-9 tolerance at the 1/3 class cut and the 0.5 one-amp threshold.
 - **Input hashes:** `k3_hub_fixes.py` now also hashes the K3 outputs and the panel
-  indexes. The committed `k3-hub-fixes.json` predates this and hashes only
+  indexes. The archived [`k3-hub-fixes.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json) predates this and hashes only
   `amp-reach.json`.
 
 A re-run of `reach_sets.py` with the fix reproduces `docs/reach-sets.json` exactly,

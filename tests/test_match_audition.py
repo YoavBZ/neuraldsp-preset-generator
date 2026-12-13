@@ -21,15 +21,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "samples" / "Example_Clean_PR12.xml"
 
 
-def _script(name: str):
-    """A product tool in scripts/, or a research one in research/."""
-    product = ROOT / "scripts" / name
-    return product if product.exists() else ROOT / "research" / name
-
-
 def run(script: str, *args):
     return subprocess.run(
-        [sys.executable, str(_script(script)), *map(str, args)],
+        [sys.executable, str(ROOT / "scripts" / script), *map(str, args)],
         cwd=ROOT, capture_output=True, text=True,
     )
 
@@ -239,7 +233,7 @@ def test_export_and_record_one_blind_match_verdict(completed_run, tmp_path):
     assert "missing or no longer matches the key" in refused.stderr
 
 
-def test_match_export_hidden_trials_bind_one_verdict_and_one_agreement_row(
+def test_match_export_hidden_trials_bind_one_verdict(
         completed_run, tmp_path):
     run_dir, probe_path = completed_run
     audition_dir = tmp_path / "reliability-audition"
@@ -273,15 +267,6 @@ def test_match_export_hidden_trials_bind_one_verdict_and_one_agreement_row(
     primary_index = next(i for i, row in enumerate(trials) if row["kind"] == "primary")
     assert verdict["verdict"]["closer"] == answers[primary_index]
     assert verdict["listener_trials"] == answers
-
-    audited = run("audit_frozen_listening.py", "--record", sidecar,
-                  "--out-dir", tmp_path / "private-audit")
-    assert audited.returncode == 0, audited.stderr
-    report = json.loads((tmp_path / "private-audit" / "report.json").read_text())
-    assert report["comparison_count_not_independent_n"] == 1
-    assert len(report["v2"]["target_groups"]["synthetic-song"]["comparisons"]) == 1
-    assert report["listener_consistency"]["repeat"]["consistent"] == 1
-    assert report["listener_consistency"]["catch"]["indistinguishable"] == 1
 
 
 def test_missing_raw_source_does_not_erase_a_valid_listening_verdict(completed_run, tmp_path):

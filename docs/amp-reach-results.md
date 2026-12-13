@@ -11,7 +11,7 @@ Computed as declared in `docs/amp-reach-plan.md`.
   - It also reworded the provenance note in the plan and the script's docstring.
   - With the earlier seeds, the null's 95th percentiles are the same.
 - **Outputs:** `docs/amp-reach.json` (the run's output without the per-pair distances)
-  and `docs/amp-reach-null.json`.
+  and [`docs/amp-reach-null.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json).
 - **Checked independently:** a fresh-context reviewer re-derived every figure from the
   stored distances without the scripts. It used its own menus, an exact
   expected-oracle computation and 4000 permutations of its own. Everything matched.

@@ -1,7 +1,6 @@
 """A3 by ear (`learn/a3_ear.py`): the candidates and the draw, the roles, the read and the declared rule, the page's
 leaks and the launcher."""
 
-import pathlib
 
 from learn import a3_ear as A
 
@@ -94,13 +93,6 @@ def test_the_page_names_no_amp():
     items = _page()
     assert A.leaks("a page with sw50r on it", items) == ["sw50r"]
     assert A.leaks("<h1>Which preset</h1>", items) == []
-
-
-def test_the_launcher_draws_renders_in_three_shards_then_builds_the_page():
-    s = (pathlib.Path(__file__).parents[1] / "logs" / "launch-a3.zsh").read_text()
-    assert "setopt no_bg_nice" in s and "acquire_render_slot" in s
-    assert s.index("a3-draw") < s.index("a3-render") < s.index("a3-page")
-    assert "--shard ${k}/3" in s
 
 
 def test_the_canary_refuses_a_clip_whose_judge_differs_from_the_stored_one():

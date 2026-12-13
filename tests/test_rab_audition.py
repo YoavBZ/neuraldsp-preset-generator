@@ -128,7 +128,7 @@ def test_hidden_repeats_and_catch_are_numbered_but_not_revealed(tmp_path):
                                   segment(primary["ordinal"], primary_label))
 
 
-def test_standalone_hidden_trials_can_be_logged_and_audited_once(tmp_path):
+def test_standalone_hidden_trials_can_be_logged(tmp_path):
     reference, first, second = _inputs(tmp_path)
     output = tmp_path / "blind.flac"
     built = _run("--reference", reference, "--a", first, "--b", second,
@@ -154,17 +154,6 @@ def test_standalone_hidden_trials_can_be_logged_and_audited_once(tmp_path):
     assert verdict["verdict"]["closer"] == answers[primary]
     assert verdict["listener_consistency"]["repeat"]["consistent"] == 1
     assert verdict["listener_consistency"]["catch"]["indistinguishable"] == 1
-
-    audit_dir = tmp_path / "audit"
-    audited = subprocess.run([
-        sys.executable, str(ROOT / "research" / "audit_frozen_listening.py"),
-        "--record", str(sidecar), "--out-dir", str(audit_dir),
-    ], cwd=ROOT, capture_output=True, text=True)
-    assert audited.returncode == 0, audited.stderr
-    report = json.loads((audit_dir / "report.json").read_text())
-    assert report["comparison_count_not_independent_n"] == 1
-    assert report["listener_consistency"]["repeat"]["trials_not_independent_n"] == 1
-    assert report["listener_consistency"]["catch"]["trials_not_independent_n"] == 1
 
 
 def test_peak_headroom_lowers_one_shared_target_instead_of_limiting(tmp_path):

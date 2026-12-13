@@ -100,7 +100,7 @@ Expect roughly 10–15 independent quantities per amp or channel to be measurabl
 - What survives: a coarse class probably. The split between guitar output and amp gain does not.
 - Evidence:
   - PR12's 5% distortion point moves from about 66% to about 28% of the knob when the input is tripled (`packs/morgan/tone.md`).
-  - Whole-excerpt features pick the right one of 7 drive steps 22–27% of the time across performances (chance 14.3%). The single-note harmonic row is at chance (14.9% SW50R, 13.5% Tone King; `docs/data/matching/harmonic-study-*.json`).
+  - Whole-excerpt features pick the right one of 7 drive steps 22–27% of the time across performances (chance 14.3%). The single-note harmonic row is at chance (14.9% SW50R, 13.5% Tone King; [`docs/data/matching/harmonic-study-*.json`](../EVIDENCE-OUTSIDE-GIT.md#archived-json)).
 - Measured by:
   - S1: whether Volume and input gain move in step with playing level (correlation of 0.9 or more means only the joint number is recoverable);
   - S4;

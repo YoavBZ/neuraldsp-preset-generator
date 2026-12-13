@@ -45,7 +45,7 @@
     "specials": "#%()~'-^_$!{}@&"
   },
   "calibration": {
-    "note": "change_warmup_s: a render whose state differs from the last one in its process (or the first in a new process) first renders and discards this many seconds of its own input (match/renderer_au.py). A reused Morgan Amps Suite X instance carries the previous setting audibly for about 1.5 s after a change (-16.5 dB in the first 0.5 s, -41 dB in the next, -71 dB in the next; the ML session, 2026-12-05, docs/measuring-against-the-plugin.md); the original settled within 0.5 s. Learn's value (learn/morgan_edition.py X_CHANGE_WARMUP_S).",
+    "note": "change_warmup_s: a render whose state differs from the last one in its process (or the first in a new process) first renders and discards this many seconds of its own input (match/renderer_au.py). A reused Morgan Amps Suite X instance carries the previous setting audibly for about 1.5 s after a change (-16.5 dB in the first 0.5 s, -41 dB in the next, -71 dB in the next; the ML session, 2026-12-05, docs/measuring-against-the-plugin.md); the original settled within 0.5 s. The product's match renders use it; learn's X renders use 0, as they have since 2026-12-07 (learn/morgan_edition.py, docs/measuring-against-the-plugin.md).",
     "change_warmup_s": 1.0
   },
   "x_layout": {

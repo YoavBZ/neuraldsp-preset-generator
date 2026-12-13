@@ -15,4 +15,4 @@ Today's_The_Day-ElecGtr10 672 and femme-elecgtr3 573, with +52 included. **They 
 - **No reported result changes.**
 
 Scripts: `gcc.py`, `gcc2.py`, `judge_lags.py` and `session.py`. Outputs: `out-*.txt` and
-`judge_lags_*.json`.
+[`judge_lags_*.json`](../../EVIDENCE-OUTSIDE-GIT.md#archived-json).

@@ -102,16 +102,6 @@ evidence says, and add `--process-policy fresh` whenever it is on (below). Don't
 try both with `--enumerate`: an enumerated variant's newly enabled controls are
 never searched, they keep the template's values (the ground-truth audit's D-M17).
 
-### No response atlas
-
-Do not build or start from a response atlas (one amp's stored responses at
-sampled settings). On SW50R, by the since-superseded `unpaired-v1` objective, a
-search started from the nearest atlas entry ended further from played-guitar targets
-than one started from neutral settings (0.548 against 0.447), and an atlas built from
-the user's own DI ended no closer (0.479 against 0.480) after costing 128 renders to
-build. The research tools are
-described in `docs/tone-matching-plan.md`.
-
 Do not enumerate switches or selectors casually. Enumeration divides the budget
 among complete inner searches, no accuracy benefit from it has been shown on the
 real backend, and the controls a variant switches on are never searched: they keep

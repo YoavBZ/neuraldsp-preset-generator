@@ -501,10 +501,9 @@ pip install -e ".[dev,analysis,match]"   # and the synthetic renderer
 python -m pytest
 ```
 
-Two more extras exist and neither is needed for the tests. `match` resolves to
-`analysis` today, so the second line is already enough to run everything. `host`
-adds `pedalboard` for `research/spike_pedalboard.py`, which needs macOS and a
-licensed plugin and is never run by CI.
+`match` resolves to `analysis` today, so the second line is already enough to run
+everything. `host` adds `pedalboard`, used only by the parked brd-fx
+research (`learn/board_fx_build.py`) and never by CI.
 
 Passes on a bare clone against the bundled example preset: the IR-stripping
 check synthesises the preset it needs rather than requiring one of yours. The

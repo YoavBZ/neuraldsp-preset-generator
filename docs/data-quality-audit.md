@@ -18,7 +18,7 @@ Held-out data (sets 4–6, Guitar-TECHS P3, `dev-test-ledger.json`) was not touc
   - `sections.json`: per section, stem contamination, guitar level and backing make-up.
   - `label-table-crop-match.jsonl`: per part and half, the DI-to-target checks.
   - `r-in-gate-vs-contamination.json.gz`: per-example sound-gate rows joined to contamination.
-  - `stage-f-impact.json`: stage F per-part D − S against the dirt measures.
+  - [`stage-f-impact.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json): stage F per-part D − S against the dirt measures.
 - **How to read it:** **Findings** are measured. **Inference** is marked as such. Intervals
   are 90%.
 
@@ -456,7 +456,7 @@ averaged over halves). Joined to each example's X-LANCE contamination:
     step 1 separates the two.
 
 **Stage F, per part** (21 parts; D − S per part from `step4/groups` and the stored S;
-`stage-f-impact.json`). Spearman correlations of D − S with:
+[`stage-f-impact.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json)). Spearman correlations of D − S with:
 
 | Measure | ρ | p |
 |---|---|---|

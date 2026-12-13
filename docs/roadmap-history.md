@@ -22,7 +22,7 @@ model, moved on 2026-10-19 ([below](#step-0-the-song-to-preset-model-as-it-stood
      should do the same from the song alone (classifying a separated guitar stem as
      chords or single notes), and may need more styles (arpeggios, power chords).
 2. **A distance without a DI: hand-made features fail**
-   ([plan](di-free-distance-plan.md), [results](di-free-distance-results.md)). None of
+   (plan, results). None of
    the eight DI-free distances tested beside the v3 baseline (v3c, log-mel and MFCC
    statistics, the lean fingerprint, masked spectra, an LDA) picks presets clearly
    better than a song-blind constant: regret 0.30 to 0.48 against 0.36 to 0.42,
@@ -30,7 +30,7 @@ model, moved on 2026-10-19 ([below](#step-0-the-song-to-preset-model-as-it-stood
    pick within the judge's near-tie range (0.04); through another player's notes they
    fall to the constant (0.36): the performance moves them more than the preset.
    *2026-10-07, from step 0: log-mel statistics and PANNs CNN14, used as rerankers over
-   renders through other players' DIs, also failed ([rerank-plan.md](rerank-plan.md)).
+   renders through other players' DIs, also failed (rerank-plan.md).
    Our own contrastive guitar encoder passed identification on renders but failed on
    real recordings (step 0).* Remaining candidate, deferred while the development
    chooser diagnostic runs:

@@ -1,7 +1,6 @@
 """A1 (`learn/amp_di_compare.py`): the stock-DI draw, the shape and distance, the pick, the rows and the reading."""
 
 import math
-import pathlib
 
 import pytest
 
@@ -48,12 +47,6 @@ def test_the_reading_learns_only_when_better_somewhere_and_worse_nowhere():
     assert A.reading({"bks": row(0.01, 0.05), "goat": row(-0.05, -0.01), "pooled": None}) == "split"
 
 
-def test_the_launcher_draws_renders_then_reads_on_slot_locks():
-    t = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-a1.zsh").read_text()
-    order = [t.index(x) for x in ("run draw", "three render")]
-    assert order == sorted(order) and "acquire_render_slot" in t and "train-ft" not in t and "run rows" not in t
-
-
 def test_the_band_mask_keeps_60_hz_to_8_khz():
     pytest.importorskip("numpy")
     m = A.band_mask()
@@ -64,8 +57,3 @@ def test_the_embedding_pick_takes_the_smallest_mean_cosine_distance():
     assert A.cosine_distance([1, 0], [1, 0]) == pytest.approx(0.0) and A.cosine_distance([1, 0], [0, 1]) == pytest.approx(1.0)
     renders = {"pr12": [[1, 0.1], [1, 0.2]], "sw50r": [[0, 1], [0.1, 1]], "ac20": [[-1, 0], [-1, 0.1]]}
     assert A.embed_pick([1, 0], renders) == "pr12" and A.embed_pick([0, 1], renders) == "sw50r"
-
-
-def test_the_read_launcher_embeds_then_reads():
-    t = (pathlib.Path(__file__).resolve().parents[1] / "logs" / "launch-a1-read.zsh").read_text()
-    assert t.index("a1-embed") < t.index("a1-rows") and "DS_DEVICE=cpu" in t and "a1-render" not in t

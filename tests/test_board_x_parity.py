@@ -9,6 +9,21 @@ from learn import board_x_parity as X
 from learn import direct_stems as DS
 
 
+def test_retired_comparison_stops_before_access_or_render(monkeypatch, tmp_path):
+    def unexpected(*args, **kwargs):
+        pytest.fail("the retired parity run must stop before reading data or rendering")
+
+    monkeypatch.setattr(X, "jobs", unexpected)
+    monkeypatch.setattr(X.B, "entry_dir", unexpected)
+    monkeypatch.setattr(DS, "wait_render_slot", unexpected)
+    monkeypatch.setattr(X, "render", unexpected)
+    with pytest.raises(SystemExit, match="retired original Morgan"):
+        X.main(["run", "--shard", "0/3", "--data-dir", str(tmp_path)])
+    with pytest.raises(SystemExit, match="retired original Morgan"):
+        X.song_row(X.DIRECT, "test", tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_shards_spread_the_jobs_and_cover_them_once():
     items = [("e", i) for i in range(10)]
     parts = [X.shard_of(items, k, 3) for k in range(3)]

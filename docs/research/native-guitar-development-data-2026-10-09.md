@@ -63,7 +63,7 @@ License layers must remain separate:
 
 ## Overlap and rejected alternatives
 
-The source context reviewed was [round 5](round-5-guitar-models.md), [round 4](round-4-audio-ml.md), the [DI-domain audit](di-domain-transfer-audit-2026-10-08.md), and the [method follow-up](di-transfer-method-followup-2026-10-08.md). The audit describes Morgan-rendered supervision from Cambridge/Telefunken DIs and Guitar-TECHS P1. That is documentary provenance, not a fresh inspection of actual training assets or checkpoint lineage.
+The source context reviewed was [round 5](round-5-guitar-models.md), [round 4](round-4-audio-ml.md), the DI-domain audit, and the [method follow-up](di-transfer-method-followup-2026-10-08.md). The audit describes Morgan-rendered supervision from Cambridge/Telefunken DIs and Guitar-TECHS P1. That is documentary provenance, not a fresh inspection of actual training assets or checkpoint lineage.
 
 | Source | Relationship to existing Guitar-TECHS / Cambridge / EGDB material | Consequence |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ This further limits the dataset's immediate value for the current model.
 
 ### Follow-up after the processing attempt closed
 
-The [broader Morgan attempt](../di-morgan-processing-control-results.md) stopped
+The broader Morgan attempt stopped
 at startup before audio and is independently verified INCONCLUSIVE. Its earlier
 baseline replays pass, but it supplies no broader processing or transfer result.
 It remains closed. A separate minimal infrastructure probe is under source review.

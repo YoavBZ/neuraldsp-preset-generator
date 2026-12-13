@@ -3,7 +3,6 @@ core's share of the loss restored. The split loss, its hook into training, the c
 reading and the launchers."""
 
 import math
-import pathlib
 
 import pytest
 
@@ -13,7 +12,6 @@ from learn import full_controls_c3 as X  # noqa: E402
 from learn import full_space as F  # noqa: E402
 from learn import pipeline_fix as P  # noqa: E402
 
-LOGS = pathlib.Path(__file__).resolve().parents[1] / "logs"
 
 
 def _out_and_y(torch, n=4, seed=0):
@@ -111,14 +109,6 @@ def test_c3s_is_adopted_for_later_steps_only_if_shown_better_and_worse_nowhere()
     assert X.c3s_reading(better, und, und)["adopt"] is True
     assert X.c3s_reading(und, better, better)["adopt"] is False
     assert X.c3s_reading(split, und, und)["adopt"] is False and X.c3s_reading(split, und, und)["cabS"] == "split"
-
-
-def test_c3s_launchers_wait_for_the_mps_and_the_render_slots():
-    t, r = (LOGS / "launch-c3s-train.zsh").read_text(), (LOGS / "launch-c3s-read.zsh").read_text()
-    assert t.count("--masked --c3s") == 2 and "--c3i" not in t and "--inner" in t and "mv ${PIDS} ${PIDS}." in t
-    assert "kill -0 ${WAIT_PID}" in t and 'pgrep -f "python[0-9.]* -u -m learn.pipeline_fix train-ft"' in t
-    assert "c3s-train.log" in r and "kill -0 ${p}" in r and "c3s-rows" in r and "--label c3s" in r
-    assert "TAGS=C3s-cabS,C3s-core" in r and "for k in 0 1 2" in r and "train-ft" not in r
 
 
 def test_only_one_of_the_c3_variants_trains():

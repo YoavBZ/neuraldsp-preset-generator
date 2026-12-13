@@ -22,7 +22,6 @@ EXEMPT_DIRS = ("packs/toneking/",)        # the retired original Tone King's rec
 EXEMPT = {
     "format/markers.py:7": "where the format was first read: the original edition's own samples",
     "reference/preset-spec.md:187": "the count of presets the format survey read, across both editions",
-    "packs/morgan/warm_start_benchmark_pr12.json:20": "the original's record: the plugin that benchmark rendered",
     "scripts/au_render_server.swift:198": "learn's MAIN-LOOP-PRIME block, kept byte for byte: the originals skip it",
 }
 

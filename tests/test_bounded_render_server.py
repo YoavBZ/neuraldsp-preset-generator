@@ -142,8 +142,10 @@ def test_knob_ceiling_renders_on_learns_edition_through_the_edition_renderer(mon
 
     monkeypatch.delenv(K.EDITION_ENV, raising=False)
     assert K.edition() == "x" and K.edition is ME.edition and K.x_edits is ME.x_edits
-    original, x = K.renderer_class("original"), K.renderer_class("x")
-    assert issubclass(x, ME.EditionRenderer) and issubclass(original, ME.EditionRenderer)
+    x = K.renderer_class("x")
+    assert issubclass(x, ME.EditionRenderer)
+    with pytest.raises(ValueError, match="retired"):                    # X only: no mislabelled "original"
+        K.renderer_class("original")
     settings = {"select": 1, "edits": [["cabParameters", "leftCabStereo", "false"]]}
     # the state command stays in the original's layout; the X translation is the edition renderer's, on the way out
     assert x._state_command(object.__new__(x), settings) == {

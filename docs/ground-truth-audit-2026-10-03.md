@@ -586,7 +586,7 @@ Three root causes explain most per-part anomalies:
 
 **Harness**
 - Every answer, inversion and neutral is scored through the part's own DI (traced: 0 exceptions).
-- Arms get the same RNG state, budget and settings. The neutral start is identical across arms and equals `docs/data/set2/neutral-*-spec.json`.
+- Arms get the same RNG state, budget and settings. The neutral start is identical across arms and equals [`docs/data/set2/neutral-*-spec.json`](EVIDENCE-OUTSIDE-GIT.md#archived-json).
 - `library_probe` behaves as documented. `other_di_index` and `pool_others` reproduce E1.
 - Summary and inversion-pair arithmetic recompute exactly for 6 recordings JSONs, both E1 JSONs and 10 pipeline JSONs.
 - Committed JSONs have 0 failed or unmeasurable outcomes; failures drop symmetrically.
