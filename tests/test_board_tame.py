@@ -240,7 +240,8 @@ def _search(monkeypatch, lock, budget=60):
     from learn import local_objective as LO
 
     ref = 1.0 + float(np.mean(np.abs(_Stub().render(x32, "0", LO.tdict(LO.sdict(start))))))
-    run = (lambda *a, **k: T.locked_stage(*a, amp=amp, **k)) if lock else R.stage
+    run = ((lambda *a, **k: T.locked_stage(*a, amp=amp, **k)) if lock is True
+           else (lambda *a, **k: R.stage(*a, space=T.LockSpace(), **k)) if lock == "step1" else R.stage)
     return run({"pkey": "made-up", "amp": amp, "select": "0"}, x32, R.j0_judge(x32, np.zeros(len(x32)), 0, "A"),
                _Stub, LISTS, start, ref, SS.START_TOL, log=lambda *a: None, budget=budget)
 
@@ -262,6 +263,20 @@ def test_no_locked_key_moves_in_either_step(monkeypatch):
     from learn import board_tame_run as TR
 
     assert TR.lock_problems(rec, "ac20") == [] and TR.lock_problems(free, "ac20")
+
+
+def test_step_2s_own_filter_has_teeth(monkeypatch):
+    """N1: with step 1 locked alone (LockSpace, no step-2 filter) the stub's step 2 moves an EQ band; through
+    locked_stage, at the same budget, it moves none and searches none."""
+    bands = T.eq_bands("ac20")
+    half = _search(monkeypatch, lock="step1", budget=40)
+    s, a = half["start_settings"], half["answer"]["settings"]
+    assert half["step2"]["start_kind"] == "canonical"
+    assert [k for k in bands if a.get(k) != s.get(k)], "the stub must move a band in step 2, or the test proves nothing"
+    full = _search(monkeypatch, lock=True, budget=40)
+    s, a = full["start_settings"], full["answer"]["settings"]
+    assert [k for k in bands if a.get(k) != s.get(k)] == []
+    assert not {f"{d['module']}/{d['key']}" for d in full["searched_dims"]} & set(bands)
 
 
 def test_the_lock_leaves_board_search_run_and_the_module_as_they_were(monkeypatch):

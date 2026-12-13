@@ -3083,7 +3083,7 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 **The gate.**
 - **Board entry:** brd-tame (the product's answer trimmed back within 0.05 in ln of its value) and brd-tame-lock (a fresh search with the amp's level knob and the nine EQ bands locked, then trimmed back), on the 5 released songs. The read brdu-1 sets brd-tame against brd-model; the product and brd-tame-lock sit beside.
 - **Product change:** the rebuild route's search gains the trim-back, or the lock.
-- **Cheapest:** Phases 0 and 2 only: about 0.55k renders for the trim, 1.3k for the lock, about 0.1k for the levels and the match.
+- **Cheapest:** Phases 0 and 2 only: about 2.5k renders (brd-tame's trim about 0.55k, the lock search about 1.32k, brd-tame-lock's trim about 0.55k, the levels and the match about 0.12k).
 - **Next:** the BRDU table below.
 - **End to end:** song file → one preset, judged by the user's ear on the released songs.
 
@@ -3101,7 +3101,7 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 
 **The lock (B4).** C1a's space less the amp's level knob and the nine EQ bands; step 2's rooms, mics and EQ less the same keys (`locked_stage` runs `board_search_run.stage` unchanged with step 2's dims filtered). The high-pass and low-pass stay searched. A test checks that no locked key moves in either step.
 
-**The read brdu-1 (later, B2).** Published only after survey3 is read, the gate re-run on its result. Each song a card with blind letters, all level-matched on the song's rebuilt DI. Product is on a card only where it meets the same level condition. B8: Morgan X shows the knobs, so the sitting asks the listener to switch letters without opening the EQ and amp pages, and each card records whether the controls were seen.
+**The read brdu-1 (later, B2).** Published only after survey3 is read, the gate re-run on its result. Each song a card with blind letters, all level-matched on the song's rebuilt DI. Product is on a card only where it meets the same level condition. Identical presets (but for the output gain) share one letter, the board's rule; a pair on one letter is coded a tie (F1). B8: Morgan X shows the knobs, so the sitting asks the listener to switch letters without opening the EQ and amp pages; a "controls seen" checkbox sits inside each card, and the read is reported with and without those cards (N6). The install moves survey3's files aside, so it refuses until the seal holds survey3's answers and their sha256 (N3).
 
 | Cell | When | Then |
 |---|---|---|
@@ -3110,4 +3110,4 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 | BRDU-not-known | anything else | more released songs; never a drop |
 | BRDU-below | heard below | drop, the user's call, shown beside brda-1 and brdd-1 |
 
-**Renders.** Declaration 0. Phase 2: trim about 550, lock about 1,300, levels 40, the match about 80.
+**Renders.** Declaration 0. Phase 2, about 2.5k (an expectation, not a limit): levels 40, brd-tame's trim about 550, the lock search about 1,320, brd-tame-lock's trim about 550, the match about 80; plus any reference reruns and second level passes.

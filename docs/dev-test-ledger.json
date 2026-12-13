@@ -30899,7 +30899,7 @@
     "gate": {
      "board_entry": "brd-tame (the product's rebuild route, its stored search, then the trim-back, the level condition and the loudness step) and brd-tame-lock beside (a search with the amp's level knob and the nine graphic EQ bands locked in steps 1 and 2, then the same steps), on the 5 released songs; the read brdu-1 against brd-model, Product beside",
      "product_change": "if heard above: the rebuild route gains the added step (U4, the user's call, after Phase 1's TMK); the output-level step alone is B1's product unit, offered now by the product session",
-     "cheapest": "Phase 0 cut to the reproduction checks and T-class (zero renders); Phase 2 about 0.55k (trim-back) plus 1.3k (lock search) renders on the 5 released songs; Phase 1 later",
+     "cheapest": "Phase 0 cut to the reproduction checks and T-class (zero renders); Phase 2 about 2.5k renders on the 5 released songs (levels 40, brd-tame's trim-back about 0.55k, the lock search about 1.32k, brd-tame-lock's trim-back about 0.55k, the match about 80; F2); Phase 1 later",
      "next": "BRDU_TABLE: above -> the user's switch call; not known -> more released songs; below -> drop, the user's call on brd-model shown beside brda-1 16/3/0 (clean, real-amp built), brdd-1 8/3/2 (crunch, built)",
      "end_to_end": "the user's ear on released songs, song to preset in Morgan X, level-matched, blind letters"
     },
@@ -30936,8 +30936,10 @@
      ],
      "page_db": "survey4",
      "gated": "published only after survey3 is read, the gate re-run on its result (B2)",
-     "bias": "Morgan X shows the knobs, and the user's prior is that extreme values are bad: the letters are not blind on the dimension under test (B8). The sitting asks the user to switch letters without viewing the EQ and amp pages where the host allows; each card records whether the controls were seen; the read reports both",
-     "level": "every preset on a card is level-matched, so brdu-1 cannot test level (B1)"
+     "bias": "Morgan X shows the knobs, and the user's prior is that extreme values are bad: the letters are not blind on the dimension under test (B8). The sitting asks the user to switch letters without viewing the EQ and amp pages where the host allows; each card records whether the controls were seen (a 'controls seen' checkbox inside each existing card, the regular layout, N6); the read is reported with all cards and without those where the controls were seen",
+     "level": "every preset on a card is level-matched, so brdu-1 cannot test level (B1)",
+     "identical": "members whose presets are the same but for the output gain share one letter (F1; the board's rule, board_page.clip_groups); a deciding or beside pair on one letter is coded a tie (no preference), whatever was answered (board_tame_page.pair_tied)",
+     "install": "the install moves survey3's files aside, so it refuses until phase_board_tame_released holds key.json's and match.json's sha256 and survey3's answers file and its sha256 (N3)"
     },
     "songs": {
      "0aa35f8558e8": "Cut It Out",
@@ -31235,10 +31237,14 @@
     ],
     "renders": {
      "expected": {
-      "phase2_trim": 550,
-      "phase2_lock": 1300,
-      "page_match": 80
+      "phase2_levels": 40,
+      "phase2_trim_tame": 550,
+      "phase2_lock": 1320,
+      "phase2_trim_lock": 550,
+      "page_match": 80,
+      "total_about": 2540
      },
+     "note": "an expectation, not a limit (F2); plus any reference reruns and second level passes",
      "declaration": 0
     },
     "names": "brd-tame, brd-tame-lock, brdu-1, BRDU-, TMK-, phase_board_tame*, board-tame/ grepped unused 2026-12-13 (docs, learn, tests, scripts, the ledger, the handover folder)"

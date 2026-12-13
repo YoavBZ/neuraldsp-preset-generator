@@ -1033,8 +1033,10 @@ def declaration(diag_sha=None, diag=None, power=None):
             "product_change": ("if heard above: the rebuild route gains the added step (U4, the user's call, after "
                                "Phase 1's TMK); the output-level step alone is B1's product unit, offered now by the "
                                "product session"),
-            "cheapest": ("Phase 0 cut to the reproduction checks and T-class (zero renders); Phase 2 about 0.55k "
-                         "(trim-back) plus 1.3k (lock search) renders on the 5 released songs; Phase 1 later"),
+            "cheapest": ("Phase 0 cut to the reproduction checks and T-class (zero renders); Phase 2 about 2.5k "
+                         "renders on the 5 released songs (levels 40, brd-tame's trim-back about 0.55k, the lock "
+                         "search about 1.32k, brd-tame-lock's trim-back about 0.55k, the match about 80; F2); "
+                         "Phase 1 later"),
             "next": "BRDU_TABLE: above -> the user's switch call; not known -> more released songs; below -> drop, "
                     "the user's call on brd-model shown beside " + UNDONE,
             "end_to_end": "the user's ear on released songs, song to preset in Morgan X, level-matched, blind letters"},
@@ -1047,8 +1049,16 @@ def declaration(diag_sha=None, diag=None, power=None):
                  "bias": ("Morgan X shows the knobs, and the user's prior is that extreme values are bad: the letters "
                           "are not blind on the dimension under test (B8). The sitting asks the user to switch letters "
                           "without viewing the EQ and amp pages where the host allows; each card records whether the "
-                          "controls were seen; the read reports both"),
-                 "level": "every preset on a card is level-matched, so brdu-1 cannot test level (B1)"},
+                          "controls were seen (a 'controls seen' checkbox inside each existing card, the regular "
+                          "layout, N6); the read is reported with all cards and without those where the controls "
+                          "were seen"),
+                 "level": "every preset on a card is level-matched, so brdu-1 cannot test level (B1)",
+                 "identical": ("members whose presets are the same but for the output gain share one letter (F1; "
+                               "the board's rule, board_page.clip_groups); a deciding or beside pair on one letter "
+                               "is coded a tie (no preference), whatever was answered (board_tame_page.pair_tied)"),
+                 "install": ("the install moves survey3's files aside, so it refuses until phase_board_tame_released "
+                             "holds key.json's and match.json's sha256 and survey3's answers file and its sha256 "
+                             "(N3)")},
         "songs": dict(RELEASED),
         "trim_back": {"eps": EPS, "loss": "ln(v / v_ref), J0 on half A, the carrier against the stem, v_ref the "
                                          "shipped answer's value; measured against the best, not step by step",
@@ -1082,7 +1092,10 @@ def declaration(diag_sha=None, diag=None, power=None):
         "code": ["learn/board_tame.py", "learn/board_tame_run.py", "learn/board_tame_page.py"],
         "unchanged": ["learn/product_rebuild.py", "learn/product_path.py", "scripts/model_preset.py",
                       "learn/board_search_run.py (brd-fx's freeze pins it)"],
-        "renders": {"expected": {"phase2_trim": 550, "phase2_lock": 1300, "page_match": 80}, "declaration": 0},
+        "renders": {"expected": {"phase2_levels": 40, "phase2_trim_tame": 550, "phase2_lock": 1320,
+                                 "phase2_trim_lock": 550, "page_match": 80, "total_about": 2540},
+                    "note": ("an expectation, not a limit (F2); plus any reference reruns and second level passes"),
+                    "declaration": 0},
         "names": "brd-tame, brd-tame-lock, brdu-1, BRDU-, TMK-, phase_board_tame*, board-tame/ grepped unused "
                  "2026-12-13 (docs, learn, tests, scripts, the ledger, the handover folder)",
     }

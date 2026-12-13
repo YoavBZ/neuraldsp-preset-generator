@@ -21,15 +21,25 @@ def test_the_card_keeps_product_only_when_it_meets_the_level_condition():
 def test_the_letters_are_seeded_per_song_and_name_nothing():
     on = [T.MODEL, T.PRODUCT, T.TAME, T.TAME_LOCK]
     a, b = P.letters_of("song-1", on), P.letters_of("song-1", list(reversed(on)))
-    assert a == b and sorted(a) == ["A", "B", "C", "D"] and sorted(a.values()) == sorted(on)
+    assert a == b and sorted(a) == ["A", "B", "C", "D"] and sorted(e for g in a.values() for e in g) == sorted(on)
     assert any(P.letters_of(f"song-{i}", on) != a for i in range(2, 12))         # the order differs between songs
     assert P.file_name("Hotel California Felder 1", "D") == "Hotel California Felder 1 - D"
     assert len(P.file_name("Hotel California Felder 1", "D")) <= P.NAME_MAX
 
 
-def test_same_preset_letters_are_named_in_the_key():
-    d = {"select": 1, "settings": {"a/b": "1"}}
-    assert P.same_preset({"A": d, "B": {"select": 1, "settings": {"a/b": "2"}}, "C": dict(d)}) == [["A", "C"]]
+def test_identical_presets_share_one_letter_and_read_as_a_tie():
+    """F1: a brd-tame fallback to brd-model's preset (the output gain apart) is one letter with brd-model."""
+    model = {"select": 1, "settings": {"a/b": "1", "parameters/outputGain": "10.0"}}
+    docs = {T.MODEL: model, T.TAME: {"select": 1, "settings": {"a/b": "1", "parameters/outputGain": "12.3"}},
+            T.TAME_LOCK: {"select": 1, "settings": {"a/b": "2", "parameters/outputGain": "10.0"}},
+            T.PRODUCT: {"select": 2, "settings": {"a/b": "1", "parameters/outputGain": "10.0"}}}
+    groups = P.groups_of(list(docs), docs)
+    assert sorted(groups) == sorted([(T.MODEL, T.TAME), (T.PRODUCT,), (T.TAME_LOCK,)])
+    lt = P.letters_of("song-1", groups)
+    assert sorted(lt) == ["A", "B", "C"] and [T.MODEL, T.TAME] in lt.values()
+    assert P.pair_tied(lt, T.TAME, T.MODEL) and not P.pair_tied(lt, T.TAME, T.PRODUCT)
+    assert P.letters_of("song-1", groups) == lt
+    assert len(P.groups_of([T.MODEL, T.TAME_LOCK], docs)) == 2
 
 
 def test_the_target_and_the_gain_solve():
@@ -46,10 +56,25 @@ def test_values_diff_compares_numbers_as_numbers():
     assert P.values_diff({"a": "1.0"}, {"a": "1.1"}, ["a"]) == ["a"]
 
 
-def test_the_install_waits_for_the_seal_and_moves_aside_only_this_pages_files(tmp_path):
-    assert P.install_refusal({}, "k", "m")
-    assert P.install_refusal({T.KEY_RELEASED: {"key_sha256": "k", "match_sha256": "x"}}, "k", "m")
-    assert P.install_refusal({T.KEY_RELEASED: {"key_sha256": "k", "match_sha256": "m"}}, "k", "m") is None
+def test_the_install_waits_for_the_seal_and_survey3s_answers(tmp_path):
+    assert P.install_refusal({}, "k", "m", tmp_path)
+    assert P.install_refusal({T.KEY_RELEASED: {"key_sha256": "k", "match_sha256": "x"}}, "k", "m", tmp_path)
+    seal = {"key_sha256": "k", "match_sha256": "m"}
+    assert "survey3" in P.install_refusal({T.KEY_RELEASED: seal}, "k", "m", tmp_path)          # N3
+    ans = tmp_path / "survey3" / "answers.json"
+    ans.parent.mkdir()
+    ans.write_text("{}")
+    seal = {**seal, "survey3_answers": "survey3/answers.json", "survey3_answers_sha256": T.file_sha(ans)}
+    assert P.install_refusal({T.KEY_RELEASED: seal}, "k", "m", tmp_path) is None
+    ans.write_text('{"x": 1}')
+    assert "not the sealed file" in P.install_refusal({T.KEY_RELEASED: seal}, "k", "m", tmp_path)
+
+
+def test_the_cards_carry_the_controls_seen_box_inside_each_card():
+    assert P.SEEN_BOX["kind"] == "checkbox" and P.SEEN_BOX["id"] == "controls_seen"     # N6
+
+
+def test_the_install_moves_aside_only_this_pages_files(tmp_path):
     for n in ("Cut It Out - Model.xml", "Cut It Out - Product.xml", "Cut It Out - B.xml",
               "Cut It Out - Gary Moore Lead.xml", "Cut It Out - Gary Moore crunch.xml", "Cut It Out Live - A.xml",
               "Hotel California Felder 1 - Model.xml"):

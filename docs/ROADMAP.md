@@ -224,7 +224,7 @@ lives in the linked documents. Last updated 2026-12-09.
   and the EQ bands locked. Both go on the 5 released songs and are read by ear in brdu-1 against brd-model.
   - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
     several keys at once carry about none of the gain.
-  - Next: Phase 2 (about 2k renders) after the code review; brdu-1 only after survey3 is read (B2).
+  - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

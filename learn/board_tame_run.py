@@ -445,6 +445,8 @@ def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, input
     rec, rec_file = search_record_of(t, which, data)
     if rec.get("refused") or "answer" not in rec:
         return _save_fallback(t, which, pre, "search_refused", {"record": rec_file.name}, data)
+    if which == "lock" and lock_problems(rec, amp):              # N5: the record on disk checked again (B4)
+        raise SystemExit(f"{t}: the lock record does not hold the lock: {lock_problems(rec, amp)}")
     part, x32, ref, doc, stem, why = PR.search_inputs(d) if inputs is None else inputs
     if why:
         raise SystemExit(f"{t}: {why}")
@@ -507,9 +509,10 @@ def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, input
         own = loudness(mk, sel, res, amp, cls)
         renders += own["renders"]
         ok, extra = level_ok(own, lv["model"])
+        lf = T.loss(vf, tb["v_ref"])
         passes.append({"trim": _public_trim(tb), "tidied": tidied, "final_fresh": {
-            "value": vf, "peak_dbfs": pkf, "render_sha256": shaf, "unusable": unusable,
-            "loss": T.loss(vf, tb["v_ref"])}, "kept": kept, "level": own, "level_ok": ok, "level_extra": level["extra"]})
+            "value": vf, "peak_dbfs": pkf, "render_sha256": shaf, "unusable": unusable, "loss": lf,
+            "over_eps": bool(lf > T.EPS + SS.START_TOL)}, "kept": kept, "level": own, "level_ok": ok, "level_extra": level["extra"]})
         if ok:
             result = L.with_output(res, own["to"])
             break
@@ -525,10 +528,12 @@ def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, input
             "record": {"file": rec_file.name, "sha256": file_sha(rec_file)}, "replay": {
                 "answer_matches": rp["answer_matches"], "path_states": len(rp["path"])},
             "reference": reference, "passes": passes, "kept": kept, "fallback": None,
+            "final_over_eps": bool(passes[-1]["final_fresh"]["over_eps"]),     # N2: reported, never a stop
             "preset_sha256": PR.preset_sha(doc), "renders": renders, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, body, data)
     log(f"TRIM {which} {t}: {len(passes[-1]['trim']['steps'])} steps kept of {len(passes[-1]['trim']['moved'])} moved; "
-        f"loss {passes[-1]['final_fresh']['loss']:+.4f}; level short {passes[-1]['level']['short']:+.1f} dB; "
+        f"loss {passes[-1]['final_fresh']['loss']:+.4f}{' OVER EPS (fresh)' if body['final_over_eps'] else ''}; "
+        f"level short {passes[-1]['level']['short']:+.1f} dB; "
         f"{renders} renders")
     return body
 

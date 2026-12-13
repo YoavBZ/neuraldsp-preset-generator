@@ -12,10 +12,14 @@ each song's card, the blind letters, the Morgan X files, the level match, the ca
 **The card** (`members`): brd-model, brd-tame and brd-tame-lock always (the level condition guarantees brd-tame reaches
 the level, N8); Product only when it passes the same level condition (its live-stock shortfall within brd-model's own
 plus `LEVEL_TOL_DB`; `board_tame_run.level_ok`), else it is left off and named. A brd-tame or brd-tame-lock that fell
-back to brd-model's preset is still a letter (two letters may then be one preset: the key says so).
+back to brd-model's preset is still on the card, on brd-model's letter.
+
+**Identical presets share one letter** (F1; the board's rule, `board_page.clip_groups`): members whose presets are the
+same apart from the output gain (the level match sets that, so they play alike) form one group and one letter. A pair
+on one letter is a tie in the read, whatever was answered. key.json's letters map each letter to its group.
 
 **The letters** (`letters_of`): a seeded order per song (`random.Random("<board.PAGE_SEED>|brdu-1|<tag>")` over the
-card's members in name order), letters A, B, ...; files `<Title> - <L>.xml` (the plugin's browser shows only that);
+groups, each named by its members, in name order), letters A, B, ...; files `<Title> - <L>.xml` (the plugin's browser shows only that);
 the preset's own name field is the same, so nothing in the file names the entry. A file equals its source on every
 settings key but X's followers (`followers`: the right cab's stereo switch, which X's one `cabStereo` takes from the
 left; recorded per letter as `x_followers`).
@@ -59,6 +63,7 @@ MATCH_DB = 0.5                 # the letters of a card within this of each other
 NULL_DB = -60.0                # a final render against its first, gain-compensated (the 2026-12-13 limit)
 GAIN_RANGE = (-24.0, 24.0)     # loudness_step.RANGE
 NAME_MAX = 35                  # the 2026-12-13 install's name length limit
+SEEN_BOX = {"id": "controls_seen", "label": "I looked at the knobs for this song", "kind": "checkbox"}   # N6
 SEEN_NOTE = ("Please switch letters without opening the EQ and amp pages where you can (B8). Tick 'controls seen' if "
              "you looked at the knobs for this song.")
 OWN_NAMES = ("Model", "Product")   # survey3's file names, moved aside at the install
@@ -116,25 +121,37 @@ def members(levels, presets):
     return sorted(on), off
 
 
-def letters_of(tag, on, seed=None):
-    """(Pure.) The song's letters: a seeded shuffle of the members in name order. -> {letter: entry}."""
+def preset_key(doc):
+    """(Pure.) What makes two presets one on the page: the amp and every setting but the output gain (the level match
+    sets that)."""
+    return json.dumps([int(doc["select"]), sorted((k, v) for k, v in doc["settings"].items() if k != T.OUTPUT)])
+
+
+def groups_of(on, docs):
+    """(Pure.) The card's letter groups (F1): members with identical presets share one (`board_page.clip_groups`,
+    names in name order). docs: {entry: {"select", "settings"}}. -> [tuple of entries]."""
+    from learn import board_page as BP
+
+    return BP.clip_groups(sorted(on), lambda a, b: preset_key(docs[a]) == preset_key(docs[b]))
+
+
+def letters_of(tag, groups, seed=None):
+    """(Pure.) The song's letters: a seeded shuffle of the groups (each a tuple of entries, or one entry) in name order.
+    -> {letter: [entries]}."""
     from learn import board as B
 
-    order = sorted(on)
+    order = sorted(tuple(sorted(g)) if isinstance(g, (tuple, list)) else (g,) for g in groups)
     random.Random(f"{B.PAGE_SEED if seed is None else seed}|{T.READ}|{tag}").shuffle(order)
-    return {chr(ord("A") + i): e for i, e in enumerate(order)}
+    return {chr(ord("A") + i): list(g) for i, g in enumerate(order)}
+
+
+def pair_tied(letters, a, b):
+    """(Pure.) True when entries a and b sit on one letter: the read codes that pair a tie (F1)."""
+    return any(a in g and b in g for g in letters.values())
 
 
 def file_name(title, letter):
     return f"{title} - {letter}"
-
-
-def same_preset(docs):
-    """(Pure.) Letters whose presets are one and the same (a fallback): [[letters]]."""
-    by = {}
-    for L, d in sorted(docs.items()):
-        by.setdefault(json.dumps([d["select"], sorted(d["settings"].items())]), []).append(L)
-    return [ls for ls in by.values() if len(ls) > 1]
 
 
 # --- the level match (pure parts) --------------------------------------------------------------------------------------------------
@@ -248,12 +265,12 @@ def do_letters(data=None):
         lv = read(TR.levels_path(t, data))
         pre, docs = source_docs(t, data)
         on, off = members(lv, {e: docs[e] for e in (T.TAME, T.TAME_LOCK) if e in docs})
-        lt = letters_of(t, on)
+        lt = letters_of(t, groups_of(on, docs))
         for L in lt:
             if len(file_name(title, L)) > NAME_MAX:
                 raise SystemExit(f"{file_name(title, L)!r} is longer than {NAME_MAX}")
         songs[t] = {"title": title, "cls": pre["cls"], "letters": lt, "left_off": off,
-                    "same_preset": same_preset({L: docs[e] for L, e in lt.items()}),
+                    "shared": {L: g for L, g in lt.items() if len(g) > 1},
                     "fallbacks": {e: docs[e].get("fallback") for e in (T.TAME, T.TAME_LOCK) if docs.get(e, {}).get(
                         "fallback")}}
     from learn import board as B
@@ -275,7 +292,8 @@ def do_stage(data=None, user_dir=USER_DIR):
     for t, s in key["songs"].items():
         pre, docs = source_docs(t, data)
         rec = {}
-        for L, e in s["letters"].items():
+        for L, g in s["letters"].items():
+            e = g[0]
             name = file_name(s["title"], L)
             dst = staged_dir(data) / f"{name}.xml"
             if TR.write_refusal(dst, data):
@@ -287,16 +305,16 @@ def do_stage(data=None, user_dir=USER_DIR):
             bad = values_diff(docs[e]["settings"], got, sorted(k for k in docs[e]["settings"] if k not in fol))
             if bad or file_select(got) != docs[e]["select"]:
                 raise SystemExit(f"{dst.name}: differs from its source in {bad[:6]}")
-            r = {"entry": e, "file_sha256": file_sha(dst),
+            r = {"entries": g, "file_sha256": file_sha(dst),
                  "x_followers": values_diff(docs[e]["settings"], got, sorted(k for k in fol if k in docs[e]["settings"]))}
-            if e in (T.MODEL, T.PRODUCT):
-                old = user_dir / f"{s['title']} - {OWN_NAMES[0] if e == T.MODEL else OWN_NAMES[1]}.xml"
+            for own in [x for x in g if x in (T.MODEL, T.PRODUCT)]:
+                old = user_dir / f"{s['title']} - {OWN_NAMES[0] if own == T.MODEL else OWN_NAMES[1]}.xml"
                 if old.exists():
                     d = values_diff(file_values(old), got, sorted(docs[e]["settings"]))
                     if [k for k in d if k != T.OUTPUT]:
                         raise SystemExit(f"{dst.name}: differs from the installed {old.name} beyond the output gain: "
                                          f"{[k for k in d if k != T.OUTPUT][:6]}")
-                    r["survey3_diff"] = d
+                    r.setdefault("survey3_diff", {})[own] = d
             rec[L] = r
         out[t] = rec
     return out
@@ -358,7 +376,8 @@ def do_match(data=None, make=None, log=print):
         _, docs = source_docs(t, data)
         x32 = np.load(TR.product_dir(t, data) / "rebuilt.npy").astype(np.float32)
         ys, lu, g0 = {}, {}, {}
-        for L, e in s["letters"].items():
+        for L, g in s["letters"].items():
+            e = g[0]
             keys = sorted(docs[e]["settings"])
             ys[L], _ = render_file(mk, staged_dir(data) / f"{file_name(s['title'], L)}.xml", x32, keys)
             renders += 2
@@ -367,7 +386,8 @@ def do_match(data=None, make=None, log=print):
         target, why = target_of(reach, td)
         rec = {"target_lufs": target, "why": why, "reach_lufs": reach, "letters": {}}
         finals = {}
-        for L, e in s["letters"].items():
+        for L, g in s["letters"].items():
+            e = g[0]
             d = gain_for(lambda dd, y=ys[L]: lufs_full(y * 10 ** (dd / 20)), target, target - lu[L])
             g = min(GAIN_RANGE[1], max(GAIN_RANGE[0], grid(g0[L] + d)))
             src = staged_dir(data) / f"{file_name(s['title'], L)}.xml"
@@ -384,7 +404,7 @@ def do_match(data=None, make=None, log=print):
             renders += 2
             applied = round(g - g0[L], 6)
             finals[L] = lufs_full(yf)
-            rec["letters"][L] = {"entry": e, "lufs_before": lu[L], "gain_before": g0[L], "gain_after": g,
+            rec["letters"][L] = {"entries": g, "lufs_before": lu[L], "gain_before": g0[L], "gain_after": g,
                                  "applied_db": applied, "lufs_after": finals[L], "null_db": null_db(yf, ys[L], applied),
                                  "peak_after_dbfs": float(20 * np.log10(max(float(np.max(np.abs(yf))), 1e-12))),
                                  "file_sha256": file_sha(dst)}
@@ -403,7 +423,9 @@ def do_match(data=None, make=None, log=print):
 
 def do_cards(data=None):
     """cards.json for the page (zero renders): one numbered card per song, its letters, those left off and why, the
-    db key, the B8 note. No entry names (the key holds them)."""
+    db key, the B8 note and the "controls seen" checkbox inside the card (N6: the regular layout, no new one; the read
+    is reported with all cards and without those where the controls were seen). No entry names (the key holds
+    them)."""
     key = read(key_path(data))
     m = read(match_path(data))
     if key is None or m is None:
@@ -414,7 +436,7 @@ def do_cards(data=None):
         cards.append({"card": i, "song_id": t, "title": s["title"], "letters": sorted(s["letters"]),
                       "files": [f"{file_name(s['title'], L)}.xml" for L in sorted(s["letters"])],
                       "left_off": len(s["left_off"]),
-                      "db": f"{T.PAGE_DB}/{t}", "note": SEEN_NOTE,
+                      "db": f"{T.PAGE_DB}/{t}", "note": SEEN_NOTE, "checkbox": dict(SEEN_BOX),
                       "monitor": "all letters of this song play at one level"})
     doc = {"schema": T.SCHEMA["cards"], "read": T.READ, "key_sha256": file_sha(key_path(data)),
            "match_sha256": file_sha(match_path(data)), "cards": cards, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -422,14 +444,21 @@ def do_cards(data=None):
     return doc
 
 
-def install_refusal(entry, key_sha, match_sha):
-    """(Pure.) The install waits for origin/main's `phase_board_tame_released` to hold key.json's and match.json's
-    sha256 (the key before any install; B2: the orchestrator merges it after survey3 is read)."""
+def install_refusal(entry, key_sha, match_sha, data=None):
+    """The install waits for origin/main's `phase_board_tame_released` to hold key.json's and match.json's sha256 and
+    survey3's answers (N3: `survey3_answers`, a file under the data root, and its `survey3_answers_sha256`, the file
+    on disk equal to it): the install moves survey3's files aside, so it never runs before survey3 is read (B2)."""
     rec = (entry or {}).get(T.KEY_RELEASED)
     if not isinstance(rec, dict):
         return f"origin/main's ledger has no {T.KEY_RELEASED}: seal the key first"
     if rec.get("key_sha256") != key_sha or rec.get("match_sha256") != match_sha:
         return f"{T.KEY_RELEASED} does not hold this key.json and match.json"
+    want, rel = rec.get("survey3_answers_sha256"), rec.get("survey3_answers")
+    if not (isinstance(want, str) and re.fullmatch(r"[0-9a-f]{64}", want) and isinstance(rel, str) and rel):
+        return f"{T.KEY_RELEASED} holds no survey3 answers (N3): survey3 must be read first"
+    p = T.data_root(data) / rel
+    if not p.is_file() or file_sha(p) != want:
+        return f"survey3's answers {rel} are missing or not the sealed file"
     return None
 
 
@@ -446,7 +475,7 @@ def do_install(data=None, entry=None, user_dir=USER_DIR, date=None):
     from learn import product_parity as PP
 
     entry = PP.main_entry() if entry is None else entry
-    why = install_refusal(entry, file_sha(key_path(data)), file_sha(match_path(data)))
+    why = install_refusal(entry, file_sha(key_path(data)), file_sha(match_path(data)), data)
     if why:
         raise SystemExit(why)
     key, m = read(key_path(data)), read(match_path(data))
