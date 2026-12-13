@@ -264,11 +264,11 @@ def test_on_this_mac_the_portable_recipe_is_sealed():
 UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     "learn/product_path.py": "235b67fec4382dae9a3b5cbb2a9992fefff2a9465e404578825f5f8e8a8d8f18",
     # moved by the output-level step (B1, 0.7.139; was f60957e5...): outputGain by F84's rule on the rebuild route only
-    "learn/product_rebuild.py": "e9f38d5ec7b933ecdf75e197bbacef8ee6a5eb12538132887dd4976ccdbf044b",
+    "learn/product_rebuild.py": "033603978487b0503e5997ca1eaa8bb4d1efbfa5c1c04def9a0e7bfc5b111db5",
     # moved by any-Mac U4 (the plan's interpreter choice; was 5e73a967... at 0.7.133, 861f819c): with no product-venv
     # the choice is 0.7.133's, pinned in tests/test_model_preset_route.py; then by B1 (0.7.139; was c1cf6b63...): the
     # rebuild route's output_gain record and its shortfall on the route line
-    "scripts/model_preset.py": "c6a756fd5fe645cfc8e02ba799a8f1c14bd991795ea009deedab396255368fb9",
+    "scripts/model_preset.py": "517a36915cb50276902199ad3f75516bdfef48901b547625cac0c6d0adbdb35b",
 }
 
 

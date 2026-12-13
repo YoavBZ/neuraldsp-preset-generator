@@ -137,10 +137,12 @@ def reason_text(code):
 
 def level_note(level):
     """(Pure.) What the route line adds for the output level: nothing unless the clamp bound, else the gain it stopped
-    at and the shortfall in dB (`scripts/model_preset.level_note`'s words; a test holds them equal)."""
+    at and the shortfall in dB ("+N dB short" at the top, still quieter; "N dB too loud" at the bottom) (`scripts/model_preset.level_note`'s words; a test holds them equal)."""
     short = (level or {}).get("shortfall") or 0.0
     if not short:
         return ""
+    if short < 0:                                   # clamped at the bottom: it plays louder than the rule wants
+        return f"; output gain clamped at {level['to']:+.1f} dB, {-short:.1f} dB too loud"
     return f"; output gain clamped at {level['to']:+.1f} dB, {short:+.1f} dB short"
 
 
@@ -580,11 +582,28 @@ def stock_lufs(make, select, settings, dis):
             for di in dis]
 
 
+SILENT_LUFS = -70.0                  # song_aug.lufs's floor: a silent or failed render reads at or under it
+
+
+def silent_refusal(lufs, floor=SILENT_LUFS):
+    """(Pure.) Why the stock renders cannot set a level (any LUFS not finite or at or under the floor: a silent or
+    failed render, which would push the gain to the clamp), or None (the review of #722, note 1)."""
+    bad = [i for i, v in enumerate(lufs) if not (isinstance(v, (int, float)) and math.isfinite(v) and v > floor)]
+    if bad:
+        return (f"the output level's stock render(s) {bad} read {[lufs[i] for i in bad]} LUFS (at or under {floor:.0f}: "
+                "silent or failed); the level step stops before route.json, rerun to try again")
+    return None
+
+
 def output_level(make, select, settings, model_settings, amp, cls):
     """B1: the rebuild route's output gain by F84's rule on the preset as written (`shipped_settings`), 4 renders.
-    -> `level_record`'s dict with the stock DIs' names and the renders."""
+    A silent or failed stock render (`silent_refusal`) stops the stage (SystemExit) before route.json is written; a
+    rerun reuses search.json. -> `level_record`'s dict with the stock DIs' names and the renders."""
     names, dis = stock_dis(cls)
     lufs = stock_lufs(make, select, shipped_settings(settings, model_settings, cls), dis)
+    why = silent_refusal(lufs)
+    if why:
+        raise SystemExit(why)
     return {**level_record(settings[OUTPUT], s_table()[amp][cls], lufs), "stock": names, "renders": 2 * len(dis)}
 
 

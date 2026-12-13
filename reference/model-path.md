@@ -101,9 +101,13 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      preset plays at the factory start's loudness on the class's two stock guitar recordings (4 renders after the
      search). Only the output gain changes. When the plugin's ±24 dB limit stops it short, the `Route:` line ends
      `; output gain clamped at +24.0 dB, +N dB short` and the `Output gain:` line says the same: tell the user the
-     preset plays N dB quieter than intended and to raise the monitor for that song. route.json's `output_gain`
-     records the gain before and after and the shortfall. A route record made before 0.7.139 holds none, and its
-     preset keeps the model's output gain; use a new `--work` to get the level.
+     preset plays N dB quieter than intended and to raise the monitor for that song. At the bottom (−24 dB) the line
+     ends `; output gain clamped at -24.0 dB, N dB too loud`: the preset plays N dB louder than intended, so tell the
+     user to lower the monitor. route.json's `output_gain` records the gain before and after and the shortfall. A
+     silent or failed level render stops the search stage (the preset is then the model's, "the search stopped");
+     rerunning the same command redoes only the 4 level renders. A route record made before 0.7.139 holds none: its
+     preset keeps the model's output gain, and the script prints a `Note:` line saying so; use a new `--work` to get
+     the level.
    - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
      model's preset was read from an almost empty stem too. Tell the user and suggest another part.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate

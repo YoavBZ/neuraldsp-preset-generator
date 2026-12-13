@@ -104,6 +104,8 @@ REBUILD_STAGES = (("rebuild", "torch", "rebuild.json"), ("search", "main", "rout
 REBUILD_THREADS = "2"                          # the rebuild runs on the CPU with 2 threads, as on the board
 ROUTE_SCHEMA = "product-route-1"
 GATE_KEYS = ("parameters/gateActive", "parameters/gateThreshold")   # every noise-gate key of the Morgan pack
+OLD_ROUTE_LEVEL = ("Note: the output gain is brd-model's: this route record predates 0.7.139's output-level step "
+                   "(use a new --work to get it)")
 REASONS = {                                     # why the preset is brd-model's, in the `Route:` line
     "forced": "asked for with --route model",
     "version": "version not heard (the rebuild route runs on --version stem only)",
@@ -243,6 +245,8 @@ def level_note(level) -> str:
     short = (level or {}).get("shortfall") or 0.0
     if not short:
         return ""
+    if short < 0:                                   # clamped at the bottom: it plays louder than the rule wants
+        return f"; output gain clamped at {level['to']:+.1f} dB, {-short:.1f} dB too loud"
     return f"; output gain clamped at {level['to']:+.1f} dB, {short:+.1f} dB short"
 
 
@@ -627,6 +631,8 @@ def run(args) -> None:
         print(f"Warning: {chosen['warning']}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
+    if chosen["route"] == "rebuild" and chosen.get("level") is None:
+        print(OLD_ROUTE_LEVEL)
     if delay is not None:
         print(delay_line(delay))
     if canary is not None:

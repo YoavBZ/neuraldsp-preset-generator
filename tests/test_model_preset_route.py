@@ -114,6 +114,8 @@ def test_the_route_table_is_the_stages_own():
     assert set(M.GATE_FROM) == set(M.ROUTES) and set(M.GATE_FROM.values()) <= {"model", "heard"}
     assert M.GATE_FROM == {"clean": "model", "crunch": "model"}           # crunch: ML's D3 by the score (PCG-acts)
     assert M.GATE_FROM == PR.GATE_FROM and M.GATE_KEYS == PR.GATE_KEYS    # the level step renders the gate as written
+    assert M.level_note({"to": -24.0, "shortfall": -3.0}) == "; output gain clamped at -24.0 dB, 3.0 dB too loud"
+    assert M.level_note({"to": 24.0, "shortfall": 3.0}) == "; output gain clamped at +24.0 dB, +3.0 dB short"
     for lv in (None, {"to": 8.5, "shortfall": 0.0}, {"to": 24.0, "shortfall": 21.34}, {"to": -24.0, "shortfall": -3.0}):
         assert M.level_note(lv) == PR.level_note(lv)
         assert M.route_line("rebuild", "clean", level=lv) == PR.route_line("rebuild", "clean", level=lv)
@@ -392,6 +394,7 @@ def test_the_rebuild_routes_level_is_written_and_said(env, monkeypatch, capsys, 
     assert v["parameters/outputGain"] == "13.1" and v["pr12Amp/pr12Volume"] == "0.61"
     said = capsys.readouterr().out
     assert f"Route: rebuild and search ({cls})\n" in said and "Output gain: +7.3 -> +13.1 dB\n" in said
+    assert M.OLD_ROUTE_LEVEL not in said
 
 
 def test_a_clamped_level_names_its_shortfall_on_the_route_line(env, monkeypatch, capsys):
@@ -402,7 +405,20 @@ def test_a_clamped_level_names_its_shortfall_on_the_route_line(env, monkeypatch,
     assert values(env / "o.xml")["parameters/outputGain"] == "24.0"
     said = capsys.readouterr().out
     assert "Route: rebuild and search (clean); output gain clamped at +24.0 dB, +21.3 dB short\n" in said
-    assert "Output gain: +7.3 -> +24.0 dB (clamped, +21.3 dB short)" in said
+    assert "Output gain: +7.3 -> +24.0 dB (clamped, +21.3 dB short)" in said and M.OLD_ROUTE_LEVEL not in said
+
+
+def test_a_resume_on_a_route_record_before_the_level_step_says_so(env, monkeypatch, capsys):
+    """Review of #722, note 3: a route.json without output_gain gets one line saying the gain is brd-model's."""
+    work, song = work_dir(env, route=route_rec())
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "o.xml"), "--write-only"]))
+    said = capsys.readouterr().out
+    assert "Route: rebuild and search (clean)\n" in said and "Output gain: +5.0 -> +7.3 dB\n" in said
+    assert said.count(M.OLD_ROUTE_LEVEL) == 1 and "predates 0.7.139" in M.OLD_ROUTE_LEVEL
+    (work / "route.json").unlink()
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "p.xml"), "--write-only"]))
+    assert M.OLD_ROUTE_LEVEL not in capsys.readouterr().out                    # the model route: no such line
 
 
 def test_a_route_record_made_before_the_level_step_says_brd_models_gain_as_before(env, monkeypatch, capsys):

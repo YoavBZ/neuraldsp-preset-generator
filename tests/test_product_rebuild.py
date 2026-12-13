@@ -738,3 +738,30 @@ def test_no_fallback_renders_a_level(tmp_path, monkeypatch):
     _is_model_fallback(_run(d, tmp_path, carrier=lambda x, g: (None, {"why": "off", "finite": True})), "carrier")
     r = PR.do_search(_dir(tmp_path, name="bbbbbbbbbbbb"), route="model")
     assert r["route"] == "model" and "output_gain" not in r and not s.calls["level"]
+
+
+def test_a_bottom_clamp_says_too_loud_not_short():
+    assert PR.level_note({"to": -24.0, "shortfall": -6.04}) == "; output gain clamped at -24.0 dB, 6.0 dB too loud"
+    assert PR.level_note({"to": 24.0, "shortfall": 6.04}) == "; output gain clamped at +24.0 dB, +6.0 dB short"
+    lo = PR.level_record(5.0, [-40.0, -40.0], [-5.0, -5.0])
+    assert PR.route_line("rebuild", "clean", level=lo) == \
+        "Route: rebuild and search (clean); output gain clamped at -24.0 dB, 6.0 dB too loud"
+
+
+def test_a_silent_stock_render_is_refused():
+    assert PR.silent_refusal([-15.0, -12.3]) is None and PR.silent_refusal([-69.9, -60.0]) is None
+    for bad in ([-70.0, -12.0], [-12.0, float("-inf")], [float("nan"), -12.0], [-12.0, None]):
+        assert "silent or failed" in PR.silent_refusal(bad)
+
+
+@pytest.mark.parametrize("lufs", [(-70.0, -20.0), (-20.0, float("-inf"))])
+def test_a_silent_level_render_stops_before_route_json(lufs, tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch, level_lufs=lufs)
+    with pytest.raises(SystemExit, match="silent or failed"):
+        _run(d, tmp_path)
+    assert (d / "search.json").exists() and not (d / "route.json").exists() and len(s.calls["level"]) == 1
+    s2 = _Stubs(monkeypatch)                                                     # the rerun: the level only
+    r = _run(d, tmp_path)
+    assert r["route"] == "rebuild" and r["output_gain"]["to"] == 5.0 and not s2.calls["stage"]
