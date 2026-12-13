@@ -9,6 +9,11 @@ brd-tame-lock on the 5 released songs' stored product runs (`auditions/product-2
     $MAIN -u -m learn.board_tame_run trim --which lock --shard k/3 --data-dir ~/ndsp-presets
     $MAIN -m learn.board_tame_run status --data-dir ~/ndsp-presets                    # zero renders: the records' hashes
 
+`--set released-2` (2026-12-13; `board_tame.SONG_SETS`): the same steps on the 6 more released songs, their product
+runs under `auditions/product-2026-12-13/`, their records under <data>/board-tame/released-2/ (plan.json its own);
+`lock` and `trim --which lock` refuse there (brd-tame-lock dropped from brdu-1). Without `--set`: the 5 sealed songs,
+every path and record as before.
+
 Every step refuses unless origin/main's ledger holds `phase_board_tame`, HEAD is on origin/main with no uncommitted
 change under learn/ or scripts/, the renderer reports the decided render path (`phase_product_render_path`, the
 released runs' own), and the stock and model data equal plan.json's (`product_stock.stock_refusal`). Before each song's
@@ -54,10 +59,38 @@ PRODUCT_FILES = ("search.json", "route.json", "preset.json", "start.json", "carr
 REFERENCE_RERUNS = 1                              # a reference miss is rerun once in a new process (TECHNICAL)
 
 
+# --- the song set (`board_tame.SONG_SETS`; `--set`, default `released`: the 5 sealed songs, unchanged) ----------------
+
+_SET = {"name": T.DEFAULT_SET}
+
+
+def use_set(name):
+    """Every path, the plan, the status and the page follow song set `name` from here on. -> its spec."""
+    if name not in T.SONG_SETS:
+        raise SystemExit(f"unknown song set {name!r} (one of {sorted(T.SONG_SETS)})")
+    _SET["name"] = name
+    return T.SONG_SETS[name]
+
+
+def set_name():
+    return _SET["name"]
+
+
+def song_set():
+    return T.SONG_SETS[_SET["name"]]
+
+
+def lock_refusal(spec=None):
+    """(Pure.) Why the locked search may not run on this song set (brd-tame-lock dropped from brdu-1 for later
+    sets), or None."""
+    spec = song_set() if spec is None else spec
+    return None if spec.get("lock") else f"song set {set_name()!r}: brd-tame-lock is not made (dropped from brdu-1)"
+
+
 # --- paths and guarded writes ----------------------------------------------------------------------------------------------
 
 def released_root(data=None):
-    return T.root(data) / "released"
+    return T.root(data) / set_name()
 
 
 def song_dir(t, data=None):
@@ -69,7 +102,7 @@ def entry_dir(t, which, data=None):
 
 
 def product_dir(t, data=None):
-    return T.data_root(data) / T.RELEASED_DIR / t
+    return T.data_root(data) / song_set()["dir"] / t
 
 
 def plan_path(data=None):
@@ -178,7 +211,7 @@ def plan_doc(data=None, entry=None, head=None, stock=None, path_id=None):
 
     want = PP.wanted_path(entry) if path_id is None else path_id
     songs = {}
-    for t, title in T.RELEASED.items():
+    for t, title in song_set()["songs"].items():
         d = product_dir(t, data)
         route, pre = read(d / "route.json"), read(d / "preset.json")
         if route is None or pre is None:
@@ -187,9 +220,12 @@ def plan_doc(data=None, entry=None, head=None, stock=None, path_id=None):
             raise SystemExit(f"{t}: the released run rendered on {route.get('render_path')!r}, not {want!r}")
         songs[t] = {"title": title, "cls": pre["cls"], "amp": pre["amp"], "route": route["route"],
                     "files": product_files(t, data), "start_form": route.get("start_form")}
-    return {"schema": SCHEMA_PLAN, "phase": T.KEY, "songs": songs, "order": list(T.RELEASED), "render_path": want,
-            "stock": S.stock_now(data) if stock is None else stock, "commit": head, "eps": T.EPS,
-            "level_tol_db": T.LEVEL_TOL_DB, "lock_knob": dict(T.LOCK_KNOB), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    doc = {"schema": SCHEMA_PLAN, "phase": T.KEY, "songs": songs, "order": list(song_set()["songs"]),
+           "render_path": want, "stock": S.stock_now(data) if stock is None else stock, "commit": head, "eps": T.EPS,
+           "level_tol_db": T.LEVEL_TOL_DB, "lock_knob": dict(T.LOCK_KNOB), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if set_name() != T.DEFAULT_SET:                    # the 5-song plan's form stays as sealed
+        doc.update({"song_set": set_name(), "product_dir": song_set()["dir"], "lock": bool(song_set()["lock"])})
+    return doc
 
 
 def do_plan(data=None, entry=None, code=None):
@@ -559,6 +595,8 @@ def _save_fallback(t, which, pre, reason, extra, data):
 
 
 def do_trim(plan, tags, which, data=None, make=None, log=print, checks=None):
+    if which == "lock" and lock_refusal():
+        raise SystemExit(lock_refusal())
     total = 0
     for t in tags:
         if trim_path(t, which, data).exists():
@@ -664,6 +702,9 @@ def lock_done(t, data=None):
 
 
 def do_lock(plan, tags, data=None, make=None, log=print, checks=None):
+    why = lock_refusal()
+    if why:
+        raise SystemExit(why)
     total = 0
     for t in tags:
         if lock_done(t, data):
@@ -681,7 +722,7 @@ def do_lock(plan, tags, data=None, make=None, log=print, checks=None):
 def status(data=None):
     """Every Phase-2 record's sha256 and the renders used (the seal's inputs). -> dict."""
     out, renders = {}, 0
-    for t in T.RELEASED:
+    for t in song_set()["songs"]:
         sd = song_dir(t, data)
         files = sorted(p for p in sd.rglob("*.json")) if sd.exists() else []
         out[t] = {str(p.relative_to(sd)): file_sha(p) for p in files}
@@ -707,6 +748,10 @@ def plan_commit_refusal(plan, head):
 
 
 def _run(a, fn):
+    if a.cmd == "lock" or (a.cmd == "trim" and a.which == "lock"):
+        why = lock_refusal()
+        if why:
+            raise SystemExit(why)
     _, head = guard()
     plan = the_plan(a.data_dir)
     why = plan_commit_refusal(plan, head)
@@ -726,9 +771,12 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=None)
         p.add_argument("--shard", type=shard, default=(0, 1))
+        p.add_argument("--set", choices=sorted(T.SONG_SETS), default=T.DEFAULT_SET,
+                       help="the song set (default: the 5 sealed released songs)")
         if name == "trim":
             p.add_argument("--which", choices=sorted(WHICH), required=True)
     a = ap.parse_args(argv)
+    use_set(a.set)
     log = (lambda m: print(m, flush=True))
     if a.cmd == "plan":
         doc, sha = do_plan(a.data_dir)

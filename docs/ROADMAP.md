@@ -228,6 +228,8 @@ lives in the linked documents. Last updated 2026-12-13.
     by 0.165 to 0.315; brd-tame-lock worse than Product on every song where it ran (Hotel California fell back).
   - Next: brdu-1, one page of brd-tame against brd-model on the 5 released songs (survey3 retired unread,
     2026-12-13); more songs join as more cards on the same page.
+  - More songs (song set `released-2`, 2026-12-13): 6 more released songs join brdu-1 as cards 6–11, brd-tame
+    against brd-model on today's product runs; code takes `--set released-2`; sealed in `phase_board_tame_released_2`.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
