@@ -3110,4 +3110,6 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 | BRDU-not-known | anything else | more released songs; never a drop |
 | BRDU-below | heard below | drop, the user's call, shown beside brda-1 and brdd-1 |
 
+**One page (2026-12-13, the coordinator's call on the user's "one page").** survey3 (Product against Model) is retired unread, so B2's order no longer applies; the release seal records `survey3 retired unread` in place of N3's answers. brdu-1 holds brd-model and brd-tame only. brd-tame-lock is dropped: by the score it is worse than Product on every song where it ran, and on Hotel California it fell back to brd-model. Product stays off. Blind letters, F1, the level match, the controls-seen checkbox, db survey4 and the regular layout are kept; more songs join later as more cards on the same page and db.
+
 **Renders.** Declaration 0. Phase 2, about 2.5k (an expectation, not a limit): levels 40, brd-tame's trim about 550, the lock search about 1,320, brd-tame-lock's trim about 550, the match about 80; plus any reference reruns and second level passes.
