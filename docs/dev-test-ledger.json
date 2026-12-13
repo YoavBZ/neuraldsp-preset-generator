@@ -31248,6 +31248,152 @@
      "declaration": 0
     },
     "names": "brd-tame, brd-tame-lock, brdu-1, BRDU-, TMK-, phase_board_tame*, board-tame/ grepped unused 2026-12-13 (docs, learn, tests, scripts, the ledger, the handover folder)"
+   },
+   "phase_board_tame_released": {
+    "sealed": "2026-12-13, brdu-1's key and level match, before the page is published",
+    "key_sha256": "b6aaf8e70e2ad87866aa673e3e7f11d20a36b4b9e0f43ef683883dfd6fe605b8",
+    "match_sha256": "c7117fb112b3f4caa8dfb19c7efe63ba846f019d8ebdacb9c4b35f0fb173a858",
+    "survey3": "survey3 retired unread, 2026-12-13, user: one page",
+    "changes": [
+     "survey3 retired unread; B2's order no longer applies; N3's answers replaced by this record (the coordinator's call on the user's 'one page', 2026-12-13)",
+     "the page holds brd-model and brd-tame only: brd-tame-lock dropped (by the score worse than Product on every song where it ran; Hotel California fell back to brd-model); Product off as before"
+    ],
+    "members": [
+     "brd-model",
+     "brd-tame"
+    ],
+    "deciding": [
+     "brd-tame",
+     "brd-model"
+    ],
+    "beside": [],
+    "page_db": "survey4",
+    "kept": [
+     "blind letters",
+     "F1: identical presets share a letter and read as a tie",
+     "level-matched by outputGain only, each final file nulled against its first render",
+     "the controls-seen checkbox (N6)",
+     "the regular layout, one card per song; more songs join as more cards on the same page and db"
+    ],
+    "songs": {
+     "0aa35f8558e8": {
+      "title": "Cut It Out",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0894,
+      "worst_null_db": -128.3025183132273
+     },
+     "259c124f27b8": {
+      "title": "Long Road Out of Eden",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0387,
+      "worst_null_db": -127.57418268067647
+     },
+     "8442bb1833b0": {
+      "title": "Still Got the Blues",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0335,
+      "worst_null_db": -132.13946303955817
+     },
+     "cd46415907dd": {
+      "title": "Hotel California Felder 1",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0888,
+      "worst_null_db": -130.26679121804594
+     },
+     "d33017144a46": {
+      "title": "Frail Grasp Big Picture",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0133,
+      "worst_null_db": -129.00221445458294
+     }
+    },
+    "renders": {
+     "match": 40,
+     "phase2": 1852
+    },
+    "phase2_plan_sha256": "92304efaf4cd6071177d11d6c92e96d3ab64f97522b82e0851b4c754f0bcc675",
+    "phase2_records": {
+     "0aa35f8558e8": {
+      "levels.json": "53995eb588b63deb5c0f524c8988e01976ccba730a57949978e9c88d8d26de8b",
+      "lock/search.json": "ff461ae4256c2404cfac4037a3328a863a51d96bb9c14f0ab585d621c58adc34",
+      "lock/start.json": "befe68c94368f7c052e6536ce7a92f12e888a0d241fa6daba0bfc219e94e0eeb",
+      "lock/trim.json": "c21919b91b0150cd3086b3f5798d0e8041ff27f49c12caaab9bb66e17fd820f7",
+      "presets/brd-tame-lock.json": "d83925ac98e9190e5917d5b182002ed728469ab269579067e38fb5c03cbf75ab",
+      "presets/brd-tame.json": "0119faa454fdbac3d890250050439e8069a2a34f1a5a5871f262f3bcab8856f0",
+      "tame/trim.json": "6ef7d64cf482527d94f6d532b5468111c80e33fa7ae695037618b22c6ec1d0ad"
+     },
+     "259c124f27b8": {
+      "levels.json": "0426017715d1e976e090cb48b835eb897d9b97b8158f12498a960787db31fc85",
+      "lock/search.json": "4cc4d7e5ce0f0f14a753b44a8031aaa2775e052b773aa67e0546b22ffd660772",
+      "lock/start.json": "566d50a341a675dd22e1cc755cb331e3136d9e19014386655a531217a87ebcd1",
+      "lock/trim.json": "bcc0acbaf679a3278a6241aa1a8c716d03139a0d9ec57f8a4bc44e07948ff537",
+      "presets/brd-tame-lock.json": "29c466bd88f8349a98b7eac7b95b3d57d755e6d57b3d5f92fd1f9409d8ede4b7",
+      "presets/brd-tame.json": "f3fa397b8cca98055bc6eb4e453ec9c1ecdbd98991cb907b9a4bef1ff38b4812",
+      "tame/trim.json": "c9f92b163316f4167fc562c445de5b7b862a179c9da6a4501efa98f1eec909ee"
+     },
+     "8442bb1833b0": {
+      "levels.json": "12ef00313d2d2c8c41f143d6c483c7cefe4313cf4fda58587f8bcbb0cbfde1f7",
+      "lock/search.json": "0feb9946c2302db0212a78c943da7b2afaf00c465640327e4a7002f338d6084d",
+      "lock/start.json": "524785f09f6284fbf3b546d4161f1726b5c5ed2be170a120b911282924df6781",
+      "lock/trim.json": "5fcec4021834f16c468bf8dd052907524cf73ff96e1ebc684684a5df5d588247",
+      "presets/brd-tame-lock.json": "e96cf28a1934512b33630394a570947ca4c0d48f8a922fa2da5aa332711f744e",
+      "presets/brd-tame.json": "afe33938de34370706fc6cfbe5d9a484dc142ce7d6ed5750e0f5d481cb30513b",
+      "tame/trim.json": "7d5c286c815ad9b7ae29678bb6b246079928d5d50da34f01abce5d9bbb0b633f"
+     },
+     "cd46415907dd": {
+      "levels.json": "15b0dfa697bbf0ee0079dfb1e7b345b75d84afc422869ee23cf1bf1be422c87a",
+      "lock/search.json": "36307eb01d1710116e2f7e8e95c9843c33cc7ff1be32bddea5b484aada33566d",
+      "lock/start.json": "4d92795518385d832f955ca071d23e733a6980bbf299f36772632760f7b8ea50",
+      "lock/trim.json": "e4a4f1dab7728a12415c70dc1da7a095485e19046ef6afb64b9fee7dfdc8d863",
+      "presets/brd-tame-lock.json": "2ecc224c7ebac20b837b20a38feb595c09f76ce57262483427d0aff9a7867ed1",
+      "presets/brd-tame.json": "37da9c0872d79a3c7f5fb9e99042bdcf56718c161a2d75472e99a370204b47b3",
+      "tame/trim.json": "b5d00b3ede79f333aef516685e60f1a5c675de8fccbaa768428f554279cc7426"
+     },
+     "d33017144a46": {
+      "levels.json": "fbdd7e9f57f2546f60858c9d1710cd19b10e726b63f373cd777717d537a8bdfa",
+      "lock/search.json": "3185f073daa605786845df264f8e84d2d435e65d09dd1246d3282471f53f1c5c",
+      "lock/start.json": "a4b0f219645c69ae20172eea94ba03dd60043a802d6871881870db7b7c8e8cbd",
+      "lock/trim.json": "68838cac644262aa0c34e1dbf500d15cae03e46b4bf98deb9701383724a620b9",
+      "presets/brd-tame-lock.json": "42745b5f3556055beab46a269f01196ec7fe055d001bb86ea1cb6e7e56dca9b2",
+      "presets/brd-tame.json": "3a3748ad51f89527f657a02fc3e9aac3038a8dfefdb9912015eb8945b90c4b8a",
+      "tame/trim.json": "4ae343923ca757aa20aaf35e77e52cdc4fd364566e121095bff397a4df975b49"
+     }
+    }
    }
   }
  ],
