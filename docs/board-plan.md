@@ -3073,3 +3073,41 @@ An exact tie keeps the opponent's amp. An amp whose search refused is not a cand
 - **Renders:** 11,273 (searches 11,080, own-feat 63, cards 130).
 - **Board:** no change. brd-prod keeps every slot; the product's amp pick stays the stock-DI pick. A milestone with no board change (named).
 - **Reopen** only with a carrier that ranks amps better than chance. ampfit-n3 stays as declared: a zero-render record inside the swap's S3, never deciding.
+
+## brd-tame: the product's search answer trimmed back, and a locked search, on the released songs (declared 2026-12-13)
+
+Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay, the reduced diagnosis, `BRDU_TABLE`), `learn/board_tame_run.py` (Phase 2: plan, levels, trim, lock, status), `learn/board_tame_page.py` (brdu-1's letters, X files, level match, cards and install). Ledger `phase_board_tame` and its later keys. The plan passed review with amendments: B1–B8 are binding and accepted; N1, N4 and N5 are taken. Zero renders at declaration. `learn/product_rebuild.py`, `learn/product_path.py`, `scripts/model_preset.py` and `learn/board_search_run.py` (brd-fx's freeze pins it) are not changed.
+
+**Why.** On the released songs the product's search answer moves many controls to the end of their range (on 4 of 5 songs an EQ band sits at ±12 dB) and often leaves the preset far quieter than the start. brd-tame asks whether the same fit with fewer and smaller moves is heard closer to the song.
+
+**The gate.**
+- **Board entry:** brd-tame (the product's answer trimmed back within 0.05 in ln of its value) and brd-tame-lock (a fresh search with the amp's level knob and the nine EQ bands locked, then trimmed back), on the 5 released songs. The read brdu-1 sets brd-tame against brd-model; the product and brd-tame-lock sit beside.
+- **Product change:** the rebuild route's search gains the trim-back, or the lock.
+- **Cheapest:** Phases 0 and 2 only: about 2.5k renders (brd-tame's trim about 0.55k, the lock search about 1.32k, brd-tame-lock's trim about 0.55k, the levels and the match about 0.12k).
+- **Next:** the BRDU table below.
+- **End to end:** song file → one preset, judged by the user's ear on the released songs.
+
+**Phase 0, reduced (B3), zero renders.** Every stored search of the released songs and of brda-1, brdd-1, brdr-1..3 and the four parity and retrain sets (145) replays exactly from its record. The checks the plan and the review cite all reproduce. B6: moves of several keys at once carry about none of the gain (the largest share on a released song 3.5%; set medians near 0), so the trim-back's one-key steps lose nothing to patterns. The lock's knob per amp is the amp-section knob with the largest median level change over the stored quarter-step trials (pr12 Volume, sw50r Volume, ac20 Power); the diagnosis refuses if that rule picks another knob.
+
+**Range end (N4, N5).** A value at either end of its range, except a filter's off end (the high-pass at its lowest, the low-pass at its highest).
+
+**The trim-back.**
+- The loss is ln(v / v_ref): J0 on half A, the carrier against the stem, v_ref the shipped answer's value. It is measured against the best, not step by step.
+- Candidates for a moved key: the start's value, then the key's values on the search's own replayed path that lie nearer the start, nearest first (B7; no midpoint).
+- Order: round 1's full-step loss, smallest first. A step is kept when the loss stays within 0.05, the render stays usable under the search's peak bound, and the level condition holds. Passes repeat until one keeps nothing.
+- Never trimmed: the gate, the time effects, the output gain.
+
+**The level condition (B1).** The loudness step on the class's two live stock DIs must bring the preset within brd-model's own shortfall plus 1 dB. A miss goes back to the repair once, then falls back to brd-model's preset. The output-level step itself is a separate product unit (B1, the product session's).
+
+**The lock (B4).** C1a's space less the amp's level knob and the nine EQ bands; step 2's rooms, mics and EQ less the same keys (`locked_stage` runs `board_search_run.stage` unchanged with step 2's dims filtered). The high-pass and low-pass stay searched. A test checks that no locked key moves in either step.
+
+**The read brdu-1 (later, B2).** Published only after survey3 is read, the gate re-run on its result. Each song a card with blind letters, all level-matched on the song's rebuilt DI. Product is on a card only where it meets the same level condition. Identical presets (but for the output gain) share one letter, the board's rule; a pair on one letter is coded a tie (F1). B8: Morgan X shows the knobs, so the sitting asks the listener to switch letters without opening the EQ and amp pages; a "controls seen" checkbox sits inside each card, and the read is reported with and without those cards (N6). The install moves survey3's files aside, so it refuses until the seal holds survey3's answers and their sha256 (N3).
+
+| Cell | When | Then |
+|---|---|---|
+| BRDU-void | a stop, or the page not answered | fix or re-sit |
+| BRDU-above | brd-tame heard above brd-model (5/0/0 or 4/0/1 at 5 cards) | brd-tame the best on released songs; the product change is the user's call |
+| BRDU-not-known | anything else | more released songs; never a drop |
+| BRDU-below | heard below | drop, the user's call, shown beside brda-1 and brdd-1 |
+
+**Renders.** Declaration 0. Phase 2, about 2.5k (an expectation, not a limit): levels 40, brd-tame's trim about 550, the lock search about 1,320, brd-tame-lock's trim about 550, the match about 80; plus any reference reruns and second level passes.

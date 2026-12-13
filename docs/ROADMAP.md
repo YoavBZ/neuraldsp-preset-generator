@@ -218,6 +218,13 @@ lives in the linked documents. Last updated 2026-12-09.
       the best amp by the truth is worth −0.068, and own-value realises about a tenth of it.
     - brdg-1 (4 songs, about 32 renders) was not drawn. The brd-open rows stay empty until the swap seals its amps.
     - Reopen only with a carrier that ranks amps better than chance. ampfit-n3 stays as declared, a record only.
+- **brd-tame, declared 2026-12-13** ([plan section](board-plan.md#brd-tame-the-products-search-answer-trimmed-back-and-a-locked-search-on-the-released-songs-declared-2026-12-13);
+  ledger `phase_board_tame`; code `learn/board_tame.py`, `learn/board_tame_run.py`, `learn/board_tame_page.py`).
+  brd-tame is the product's search answer trimmed back within 0.05 in ln; brd-tame-lock a search with the level knob
+  and the EQ bands locked. Both go on the 5 released songs and are read by ear in brdu-1 against brd-model.
+  - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
+    several keys at once carry about none of the gain.
+  - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
