@@ -224,7 +224,10 @@ lives in the linked documents. Last updated 2026-12-13.
   and the EQ bands locked. Both go on the 5 released songs and are read by ear in brdu-1 against brd-model.
   - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
     several keys at once carry about none of the gain.
-  - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
+  - Phase 2 is done (1,852 renders): brd-tame within 0.05 of Product by the score on all 5 songs, ahead of brd-model
+    by 0.165 to 0.315; brd-tame-lock worse than Product on every song where it ran (Hotel California fell back).
+  - Next: brdu-1, one page of brd-tame against brd-model on the 5 released songs (survey3 retired unread,
+    2026-12-13); more songs join as more cards on the same page.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
