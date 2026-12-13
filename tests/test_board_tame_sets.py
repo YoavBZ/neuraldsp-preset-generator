@@ -155,3 +155,37 @@ def test_the_command_lines_take_the_set():
     for mod in ("learn/board_tame_run.py", "learn/board_tame_page.py"):
         text = (pathlib.Path(__file__).resolve().parents[1] / mod).read_text()
         assert '"--set"' in text and "use_set(a.set)" in text
+
+
+def test_the_released_2_install_moves_aside_only_its_own_titles(tmp_path):
+    """The review's F2: set 2's install leaves set 1's files and the user's own presets alone, moves aside only an
+    earlier file of a set-2 title, installs its letters and writes install.json under released-2/page."""
+    TR.use_set("released-2")
+    user = tmp_path / "User"
+    user.mkdir()
+    keep = {"Cut It Out - A.xml": "set1-a", "Cut It Out - Model.xml": "set1-model", "Gravity Live.xml": "own-1",
+            "My Gravity - A.xml": "own-2", "How Long - Lead.xml": "own-3"}
+    for n, body in keep.items():
+        (user / n).write_text(body)
+    (user / "Gravity - A.xml").write_text("earlier")
+    key, match = _key_and_match(T.RELEASED_2)
+    P.final_dir(tmp_path).mkdir(parents=True)
+    for t, s in key["songs"].items():
+        for L in s["letters"]:
+            f = P.final_dir(tmp_path) / f"{P.file_name(s['title'], L)}.xml"
+            f.write_text(f"{t}-{L}")
+            match["songs"][t]["letters"][L]["file_sha256"] = T.file_sha(f)
+    P.key_path(tmp_path).write_text(json.dumps(key))
+    P.match_path(tmp_path).write_text(json.dumps(match))
+    seal = {"key_sha256": T.file_sha(P.key_path(tmp_path)), "match_sha256": T.file_sha(P.match_path(tmp_path)),
+            "survey3": P.SURVEY3_RETIRED}
+    doc = P.do_install(tmp_path, entry={T.KEY_RELEASED_2: seal}, user_dir=user, date="test")
+    assert [pathlib.Path(m["from"]).name for m in doc["moved_aside"]] == ["Gravity - A.xml"]
+    assert (tmp_path / "board-realread" / "replaced-test" / "Gravity - A.xml").read_text() == "earlier"
+    assert all((user / n).read_text() == body for n, body in keep.items())
+    assert len(doc["installed"]) == 2 * len(T.RELEASED_2)
+    assert (user / "Gravity - A.xml").read_text() == "cfc165f7b89d-A"
+    assert (tmp_path / "board-tame" / "released-2" / "page" / "install.json").is_file()
+    assert not (tmp_path / "board-tame" / "released").exists()
+    with pytest.raises(SystemExit):                                  # set 1's seal alone does not open set 2's install
+        P.do_install(tmp_path, entry={T.KEY_RELEASED: seal}, user_dir=user, date="test2")

@@ -39,7 +39,8 @@ target, fixed-point), on the plugin's 0.1 dB grid; the final files rendered agai
 `MATCH_DB` of each other and each a pure gain of its first render (null at most `NULL_DB`). A file differs from its
 source preset in `parameters/outputGain` and the name only (parsed).
 
-Writes go under <data>/board-tame/released/page/ (guarded), except `install`: the User folder (`cp -n` semantics) and
+Writes go under the song set's page folder (guarded): <data>/board-tame/released/page/ for the 5 sealed songs,
+<data>/board-tame/released-2/page/ for `--set released-2`; except `install`: the User folder (`cp -n` semantics) and
 the moved-aside earlier files (`<data>/board-realread/replaced-<date>/`, `mv -n` semantics). Nothing is deleted.
 Standard library at import.
 """

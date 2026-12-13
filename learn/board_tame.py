@@ -107,8 +107,7 @@ RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (109.5-146 s, crunch) s
                     "cfc165f7b89d": ("re-run on the solo (126-149 s, crunch) so that the card can differ: the first "
                                      "run (the intro, 10.5-33 s, clean, tag bd72bde8fbfb, kept) found no steady window "
                                      "('none steady') and fell back to brd-model, so brd-tame could only equal it"),
-                    "164f3095d02f": ("the file is an edit (266.6 s against the album's 347 s); its middle solo is "
-                                     "intact"),
+                    "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
                     "2f61d289fe40": ("the solo, not R1's main part: the main part's span holds singing (the user's "
                                      "scope note) and its intro is too short for a 10-s window clear of the start")}
 KEY_RELEASED_2 = KEY + "_released_2"
