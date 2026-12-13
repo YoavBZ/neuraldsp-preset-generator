@@ -107,6 +107,8 @@ def test_learn_product_path_is_byte_unchanged_since_brd_models_recipe():
 MODEL_SETTINGS = {"amp/bass": 0.2, "parameters/outputGain": -1.0, "delay/delayActive": "false", "delay/delayTime": 500,
                   "reverb/reverbActive": "false", "reverb/reverbDecay": 1, "tremolo/tremoloActive": "false",
                   "parameters/doublerActive": "false"}
+S_TABLE = {"ac20": {"clean": [-14.0, -16.0], "crunch": [-12.0, -14.0]}}   # S's LUFS on the two stock DIs (stub)
+LEVEL_LUFS = (-20.0, -22.0)        # the answer on the stock DIs (stub): clean wants +6 dB, -1.0 -> +5.0
 
 
 def _dir(tmp_path, cls="clean", version="stem", name="aaaaaaaaaaaa"):
@@ -139,11 +141,11 @@ def _carrier_ok(x, gin):
 class _Stubs:
     """The board's search calls, stubbed: what each was called with, and a record built from its inputs."""
 
-    def __init__(self, monkeypatch, stage_records=None, start_value=0.5, forms=True):
+    def __init__(self, monkeypatch, stage_records=None, start_value=0.5, forms=True, level_lufs=LEVEL_LUFS):
         from learn import board_rebuild_run as R
         from learn import board_search_run as BSR
 
-        self.calls = {"stage": [], "start": [], "judge": [], "choose": []}
+        self.calls = {"stage": [], "start": [], "judge": [], "choose": [], "level": []}
         self.stage_records = list(stage_records or [])
         start = {("amp", "bass"): 0.2}
 
@@ -169,10 +171,17 @@ class _Stubs:
                                                                                  350})},
                     "renders": 262, "final_fresh": {"value": 0.4}, "fallback": None}
 
+        def lufs(make, select, settings, dis):
+            self.calls["level"].append((make, select, dict(settings), list(dis)))
+            return list(level_lufs)
+
         monkeypatch.setattr(BSR, "choose_start", choose)
         monkeypatch.setattr(BSR, "j0_judge", judge)
         monkeypatch.setattr(R, "start_reference", start_ref)
         monkeypatch.setattr(BSR, "stage", stage)
+        monkeypatch.setattr(PR, "stock_dis", lambda cls: ([f"{cls}-di-1", f"{cls}-di-2"], ["DI1", "DI2"]))
+        monkeypatch.setattr(PR, "s_table", lambda: S_TABLE)
+        monkeypatch.setattr(PR, "stock_lufs", lufs)
 
 
 def _run(d, tmp_path, carrier=_carrier_ok, avg_ok=True, recipe=None, **kw):
@@ -198,6 +207,7 @@ def _is_model_fallback(r, code):
     assert r["route"] == "model" and r["reason"] == code and r["fallback"] == PR.FALLBACKS[code]
     assert r["settings"] == MODEL_SETTINGS and r["select"] == 0 and r["amp"] == "ac20"
     assert r["line"] == f"Route: the model (fallback: {PR.FALLBACKS[code]})"
+    assert "output_gain" not in r                                 # brd-model's preset keeps its own level (B1)
 
 
 def test_the_rebuild_route_writes_the_searched_answer_with_the_inert_reset(tmp_path, monkeypatch):
@@ -206,6 +216,7 @@ def test_the_rebuild_route_writes_the_searched_answer_with_the_inert_reset(tmp_p
     r = _run(d, tmp_path)
     assert r["route"] == "rebuild" and r["fallback"] is None and r["line"] == "Route: rebuild and search (clean)"
     assert r["settings"]["amp/bass"] == 0.9 and r["settings"]["delay/delayTime"] == 500
+    assert r["settings"]["parameters/outputGain"] == "5.0" and r["output_gain"]["shortfall"] == 0   # B1: +6 dB
     assert r["inert_reset"] == ["delay/delayTime"]
     ans = PR.board_doc(0, dict(MODEL_SETTINGS, **{"amp/bass": 0.9, "delay/delayTime": 350}))
     assert r["answer_sha256"] == PR.preset_sha(ans) == r["hashes"]["answer"]
@@ -550,10 +561,15 @@ def test_the_clean_route_json_equals_0_7_132s_on_the_same_stub(tmp_path, monkeyp
         outs.append(mod.do_search(folder, make="MAKE", lists="LISTS", log=lambda m: None, carrier_checks=_carrier_ok,
                                   average_path=p))
     new, was = outs
-    added = {"entry", "levelling", "stem_rms_db", "warning"}
+    added = {"entry", "levelling", "stem_rms_db", "warning", "output_gain"}         # output_gain: B1 (0.7.139)
     assert new["route"] == "rebuild" and new["entry"] == "brd-rebuild" and new["levelling"] == "rule"
     assert set(new) == set(was) | added
-    assert {k: v for k, v in new.items() if k not in added | {"time"}} == {k: v for k, v in was.items() if k != "time"}
+    out = "parameters/outputGain"
+    assert new["settings"][out] == "5.0" and was["settings"][out] == -1.0                  # the level step alone
+    assert {k: v for k, v in new["settings"].items() if k != out} == {k: v for k, v in was["settings"].items()
+                                                                      if k != out}
+    assert {k: v for k, v in new.items() if k not in added | {"time", "settings"}} == \
+        {k: v for k, v in was.items() if k not in ("time", "settings")}
     cn, co = (json.loads((f / "carrier.json").read_text()) for f in (d, d_old))
     assert cn.pop("levelling") == "rule" and cn == co
 
@@ -626,3 +642,126 @@ def test_the_crunch_route_calls_no_git_and_reads_no_ledger(tmp_path, monkeypatch
     monkeypatch.setattr(pathlib.Path, "read_text", read_text)
     r = _crunch_run(d, tmp_path, monkeypatch)
     assert r["route"] == "rebuild" and r["entry"] == "brd-dyn"
+
+
+# --- the output level (B1, 0.7.139): F84's rule on the rebuild route's preset; outputGain only ---------------------------
+
+def test_the_level_record_is_loudness_steps_rule_with_the_clamp_and_its_shortfall():
+    from learn import loudness_step as L
+
+    assert PR.OUTPUT == L.OUTPUT and L.RANGE == (-24.0, 24.0)
+    r = PR.level_record("5.0", [-10.0, -12.0], [-14.0, -15.0])                   # wants +3.5: inside the range
+    assert (r["from"], r["to"], r["shortfall"]) == (5.0, 8.5, 0.0) and r["wanted"] == pytest.approx(3.5)
+    assert r["range"] == [-24.0, 24.0] and r["s_lufs"] == [-10.0, -12.0] and r["lufs"] == [-14.0, -15.0]
+    hi = PR.level_record(11.8, [-10.0, -10.0], [-55.0, -55.0])                   # wants +45: clamped at +24
+    assert hi["to"] == 24.0 and hi["shortfall"] == pytest.approx(32.8) and hi["wanted"] == pytest.approx(45.0)
+    lo = PR.level_record(5.0, [-40.0, -40.0], [-5.0, -5.0])                      # wants -35: clamped at -24
+    assert lo["to"] == -24.0 and lo["shortfall"] == pytest.approx(-6.0)
+    assert PR.level_record(3.0, [-9.0], [-9.04])["to"] == 3.0                     # on the plugin's 0.1 dB grid
+    assert (r["to"], r["wanted"], r["shortfall"]) == L.matched_gain(5.0, [-10.0, -12.0], [-14.0, -15.0])
+
+
+def test_the_level_changes_the_output_gain_only():
+    s = dict(MODEL_SETTINGS, **{"parameters/outputGain": "11.8", "amp/bass": 0.9})
+    got = PR.with_level(s, {"to": 24.0})
+    assert got["parameters/outputGain"] == "24.0"
+    assert {k: v for k, v in got.items() if k != PR.OUTPUT} == {k: v for k, v in s.items() if k != PR.OUTPUT}
+    assert PR.with_level(s, {"to": 11.8}) == s                                   # no move on the grid: untouched
+    assert s["parameters/outputGain"] == "11.8"                                  # never in place
+
+
+def test_the_route_line_names_a_clamped_shortfall_only():
+    assert PR.level_note(None) == "" and PR.level_note({"to": 8.5, "shortfall": 0.0}) == ""
+    assert PR.route_line("rebuild", "clean", level={"to": 8.5, "shortfall": 0.0}) == "Route: rebuild and search (clean)"
+    assert PR.route_line("rebuild", "crunch", level={"to": 24.0, "shortfall": 21.34}) == \
+        "Route: rebuild and search (crunch); output gain clamped at +24.0 dB, +21.3 dB short"
+    assert PR.route_line("model", "clean", "carrier", level={"to": 24.0, "shortfall": 3.0}) == \
+        "Route: the model (fallback: the carrier failed its checks)"
+
+
+def test_the_level_is_measured_on_the_preset_as_written():
+    model = {"parameters/gateActive": "true", "parameters/gateThreshold": "-62.5", "amp/bass": 0.2}
+    ans = {"parameters/gateActive": "false", "parameters/gateThreshold": "-80", "amp/bass": 0.9}
+    got = PR.shipped_settings(ans, model, "clean")
+    assert got == {"parameters/gateActive": "true", "parameters/gateThreshold": "-62.5", "amp/bass": 0.9}
+    assert PR.shipped_settings(ans, model, "crunch") == got and ans["amp/bass"] == 0.9
+    assert PR.GATE_FROM == {"clean": "model", "crunch": "model"}
+
+
+@pytest.mark.parametrize("cls", ["clean", "crunch"])
+def test_both_rebuild_routes_record_the_level_and_search_json_is_untouched(cls, tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path, cls=cls)
+    s = _Stubs(monkeypatch)
+    monkeypatch.setattr(PR, "lufs_carrier_checks", _carrier_ok)
+    rec = {"answer": {"select": 0, "settings": dict(MODEL_SETTINGS, **{"amp/bass": 0.9, "parameters/gateActive":
+                                                                        "false"})},
+           "renders": 262, "final_fresh": {"value": 0.4}, "fallback": None}
+    s.stage_records = [dict(rec)]
+    model = dict(MODEL_SETTINGS, **{"parameters/gateActive": "true"})
+    pre = json.loads((d / "preset.json").read_text())
+    (d / "preset.json").write_text(json.dumps(dict(pre, settings=model)))
+    r = _run(d, tmp_path, carrier=None if cls == "crunch" else _carrier_ok)
+    lv = r["output_gain"]
+    want = {"clean": 6.0, "crunch": 8.0}[cls]                                    # S_TABLE less LEVEL_LUFS
+    assert r["route"] == "rebuild" and r["entry"] == PR.ENTRIES[cls]
+    assert lv["from"] == -1.0 and lv["to"] == -1.0 + want and lv["shortfall"] == 0.0 and lv["renders"] == 4
+    assert lv["stock"] == [f"{cls}-di-1", f"{cls}-di-2"] and lv["s_lufs"] == S_TABLE["ac20"][cls]
+    assert lv["lufs"] == list(LEVEL_LUFS) and lv["range"] == [-24.0, 24.0]
+    assert r["settings"][PR.OUTPUT] == f"{-1.0 + want:.1f}" and r["renders"] == 262 + 2     # the search's renders
+    (make, select, rendered, dis), = s.calls["level"]                             # one level step, one render set
+    assert make == "MAKE" and select == 0 and dis == ["DI1", "DI2"]
+    assert rendered["parameters/gateActive"] == "true" and rendered[PR.OUTPUT] == -1.0   # as written, at its gain
+    assert json.loads((d / "search.json").read_text())["answer"] == rec["answer"]       # the search's record as made
+    assert r["answer_sha256"] == PR.preset_sha(PR.board_doc(0, rec["answer"]["settings"]))
+    assert json.loads((d / "route.json").read_text())["output_gain"] == lv
+
+
+def test_a_clamped_level_is_kept_printed_and_recorded_with_no_fallback(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    _Stubs(monkeypatch, level_lufs=(-55.0, -57.0))                               # wants +41: 24 dB, 16 short
+    r = _run(d, tmp_path)
+    lv = r["output_gain"]
+    assert r["route"] == "rebuild" and r["fallback"] is None and r["settings"]["amp/bass"] == 0.9    # no tone repair
+    assert lv["to"] == 24.0 and lv["shortfall"] == pytest.approx(16.0) and lv["wanted"] == pytest.approx(41.0)
+    assert r["settings"][PR.OUTPUT] == "24.0"
+    assert r["line"] == "Route: rebuild and search (clean); output gain clamped at +24.0 dB, +16.0 dB short"
+    monkeypatch.setattr(PR, "do_search", lambda *a, **k: r)
+    PR.cmd_search(type("A", (), {"dir": d, "route": "auto", "delay_reader": False, "data_dir": None})())
+    assert "+16.0 dB short" in capsys.readouterr().out
+
+
+def test_no_fallback_renders_a_level(tmp_path, monkeypatch):
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch)
+    _is_model_fallback(_run(d, tmp_path, carrier=lambda x, g: (None, {"why": "off", "finite": True})), "carrier")
+    r = PR.do_search(_dir(tmp_path, name="bbbbbbbbbbbb"), route="model")
+    assert r["route"] == "model" and "output_gain" not in r and not s.calls["level"]
+
+
+def test_a_bottom_clamp_says_too_loud_not_short():
+    assert PR.level_note({"to": -24.0, "shortfall": -6.04}) == "; output gain clamped at -24.0 dB, 6.0 dB too loud"
+    assert PR.level_note({"to": 24.0, "shortfall": 6.04}) == "; output gain clamped at +24.0 dB, +6.0 dB short"
+    lo = PR.level_record(5.0, [-40.0, -40.0], [-5.0, -5.0])
+    assert PR.route_line("rebuild", "clean", level=lo) == \
+        "Route: rebuild and search (clean); output gain clamped at -24.0 dB, 6.0 dB too loud"
+
+
+def test_a_silent_stock_render_is_refused():
+    assert PR.silent_refusal([-15.0, -12.3]) is None and PR.silent_refusal([-69.9, -60.0]) is None
+    for bad in ([-70.0, -12.0], [-12.0, float("-inf")], [float("nan"), -12.0], [-12.0, None]):
+        assert "silent or failed" in PR.silent_refusal(bad)
+
+
+@pytest.mark.parametrize("lufs", [(-70.0, -20.0), (-20.0, float("-inf"))])
+def test_a_silent_level_render_stops_before_route_json(lufs, tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch, level_lufs=lufs)
+    with pytest.raises(SystemExit, match="silent or failed"):
+        _run(d, tmp_path)
+    assert (d / "search.json").exists() and not (d / "route.json").exists() and len(s.calls["level"]) == 1
+    s2 = _Stubs(monkeypatch)                                                     # the rerun: the level only
+    r = _run(d, tmp_path)
+    assert r["route"] == "rebuild" and r["output_gain"]["to"] == 5.0 and not s2.calls["stage"]

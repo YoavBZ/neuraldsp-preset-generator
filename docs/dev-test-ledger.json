@@ -30893,6 +30893,361 @@
      "the launcher checks the song's sha256 before the copy"
     ],
     "next": "U6 (the product session): release and docs, after the user's D9 (publish); D9's open items: D6's sources list (complete: false) and the TONE3000 wording"
+   },
+   "phase_board_tame": {
+    "declared": "2026-12-13, the brd-tame plan (Fable; sha256 78a377ed...) with its review PASS WITH AMENDMENTS (B1-B8 binding, all accepted; N1, N4 (range end in code) and N5 adopted); scope now: Phase 0 reduced (B3) and Phase 2's code; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-tame (the product's rebuild route, its stored search, then the trim-back, the level condition and the loudness step) and brd-tame-lock beside (a search with the amp's level knob and the nine graphic EQ bands locked in steps 1 and 2, then the same steps), on the 5 released songs; the read brdu-1 against brd-model, Product beside",
+     "product_change": "if heard above: the rebuild route gains the added step (U4, the user's call, after Phase 1's TMK); the output-level step alone is B1's product unit, offered now by the product session",
+     "cheapest": "Phase 0 cut to the reproduction checks and T-class (zero renders); Phase 2 about 2.5k renders on the 5 released songs (levels 40, brd-tame's trim-back about 0.55k, the lock search about 1.32k, brd-tame-lock's trim-back about 0.55k, the match about 80; F2); Phase 1 later",
+     "next": "BRDU_TABLE: above -> the user's switch call; not known -> more released songs; below -> drop, the user's call on brd-model shown beside brda-1 16/3/0 (clean, real-amp built), brdd-1 8/3/2 (crunch, built)",
+     "end_to_end": "the user's ear on released songs, song to preset in Morgan X, level-matched, blind letters"
+    },
+    "drift": "Phase 0 studies why the route falls short (named; bounded to the reproduction checks and the lock table, B3); the trim-back anchors on brd-model's preset as a prior, no step tunes the start; the move split and the range-end counts are diagnostics only",
+    "entries": {
+     "deciding": "brd-tame",
+     "beside": "brd-tame-lock",
+     "opponent": "brd-model",
+     "also": "brd-prod"
+    },
+    "read": {
+     "id": "brdu-1",
+     "deciding": [
+      "brd-tame",
+      "brd-model"
+     ],
+     "beside": [
+      [
+       "brd-tame",
+       "brd-prod"
+      ],
+      [
+       "brd-tame-lock",
+       "brd-model"
+      ],
+      [
+       "brd-tame-lock",
+       "brd-prod"
+      ],
+      [
+       "brd-prod",
+       "brd-model"
+      ]
+     ],
+     "page_db": "survey4",
+     "gated": "published only after survey3 is read, the gate re-run on its result (B2)",
+     "bias": "Morgan X shows the knobs, and the user's prior is that extreme values are bad: the letters are not blind on the dimension under test (B8). The sitting asks the user to switch letters without viewing the EQ and amp pages where the host allows; each card records whether the controls were seen (a 'controls seen' checkbox inside each existing card, the regular layout, N6); the read is reported with all cards and without those where the controls were seen",
+     "level": "every preset on a card is level-matched, so brdu-1 cannot test level (B1)",
+     "identical": "members whose presets are the same but for the output gain share one letter (F1; the board's rule, board_page.clip_groups); a deciding or beside pair on one letter is coded a tie (no preference), whatever was answered (board_tame_page.pair_tied)",
+     "install": "the install moves survey3's files aside, so it refuses until phase_board_tame_released holds key.json's and match.json's sha256 and survey3's answers file and its sha256 (N3)"
+    },
+    "songs": {
+     "0aa35f8558e8": "Cut It Out",
+     "259c124f27b8": "Long Road Out of Eden",
+     "8442bb1833b0": "Still Got the Blues",
+     "cd46415907dd": "Hotel California Felder 1",
+     "d33017144a46": "Frail Grasp Big Picture"
+    },
+    "trim_back": {
+     "eps": 0.05,
+     "loss": "ln(v / v_ref), J0 on half A, the carrier against the stem, v_ref the shipped answer's value; measured against the best, not step by step",
+     "candidates": "the start's value, then the key's values on the search's replayed path nearer the start, nearest first (B7; no fixed fraction)",
+     "order": "round 1's full-step loss, smallest first; ties: larger unit move, then name",
+     "accept": "loss <= eps, usable under the search's peak bound, the level condition holds",
+     "fixed": "the gate (brd-model's, GATE_FROM), the time effects, the output gain: never trimmed",
+     "repeat": "passes until one keeps nothing"
+    },
+    "level": {
+     "tol_db": 1.0,
+     "carrier": "w_model + (L(start) - L(x)); the shortfall past [-24, +24] within brd-model's own plus the tolerance",
+     "stock": "the loudness step on the class's two live stock DIs (product_stock.stock_now recorded and checked); brd-model's own wanted gain measured the same way (4 renders)",
+     "miss": "back to the repair once with the measured excess, then brd-model's preset ('level')"
+    },
+    "lock": {
+     "knobs": {
+      "pr12": "pr12Amp/pr12Volume",
+      "sw50r": "sw50rAmp/sw50rVolume",
+      "ac20": "ac20Amp/ac20Power"
+     },
+     "rule": "per amp, the amp-section knob (`<amp>Amp`, continuous) with the largest median level change (|peak dBFS|) over the stored step-1 trials that moved it alone by a quarter of its range from the accepted state (T-class); diag refuses if the rule picks another knob",
+     "bands": "the nine graphic EQ bands",
+     "kept": "the high-pass and low-pass stay searched",
+     "step2": "stage A's and stage B's dims less the locked keys (`locked_stage`; board_search_run.py unchanged, as brd-fx's freeze pins it)",
+     "test": "tests/test_board_tame.py: no locked key moves in either step (B4)"
+    },
+    "range_end": "N5: within 1e-6 of an end in unit space; the high-pass low end and the low-pass high end are 'off', not counted; moved-to-end counted apart from already-at-end",
+    "brdu_table": [
+     {
+      "code": "BRDU-void",
+      "when": "under 85% of the cards answered (`board.min_read`)",
+      "then": "the sheet is not read; finish it",
+      "best": "brd-model"
+     },
+     {
+      "code": "BRDU-above",
+      "when": "brd-tame heard above brd-model on the released songs (the board's share rule)",
+      "then": "the user's call on the product switch (U4: the rebuild route gains the added step), after Phase 1's TMK is read on the built songs (B2: TMK feeds U4, never the sitting)",
+      "best": "brd-tame"
+     },
+     {
+      "code": "BRDU-not-known",
+      "when": "brd-tame over brd-model not known by ear (the likeliest result at 5 cards)",
+      "then": "more released songs: the user downloads a few, each one product run and its separation; brd-tame and brd-tame-lock are made on them and read again. Never a drop or a product switch (B5; undecided is not failed)",
+      "best": "brd-model"
+     },
+     {
+      "code": "BRDU-below",
+      "when": "brd-tame heard below brd-model on the released songs",
+      "then": "brd-tame is dropped. Whether the product ships brd-model for every song file is the user's call, presented beside what it would undo on built songs: brda-1 16/3/0 (clean, real-amp built), brdd-1 8/3/2 (crunch, built)",
+      "best": "brd-model"
+     }
+    ],
+    "power": [
+     {
+      "cards": 5,
+      "share": 0.9,
+      "tie": 0.0,
+      "power": 0.5909
+     },
+     {
+      "cards": 5,
+      "share": 0.9,
+      "tie": 0.2,
+      "power": 0.942
+     },
+     {
+      "cards": 5,
+      "share": 0.8,
+      "tie": 0.0,
+      "power": 0.3282
+     },
+     {
+      "cards": 5,
+      "share": 0.8,
+      "tie": 0.2,
+      "power": 0.5459
+     },
+     {
+      "cards": 5,
+      "share": 0.75,
+      "tie": 0.0,
+      "power": 0.2378
+     },
+     {
+      "cards": 5,
+      "share": 0.75,
+      "tie": 0.2,
+      "power": 0.4052
+     },
+     {
+      "cards": 5,
+      "share": 0.5,
+      "tie": 0.0,
+      "power": 0.0308
+     },
+     {
+      "cards": 5,
+      "share": 0.5,
+      "tie": 0.2,
+      "power": 0.0616
+     },
+     {
+      "cards": 10,
+      "share": 0.9,
+      "tie": 0.0,
+      "power": 0.9295
+     },
+     {
+      "cards": 10,
+      "share": 0.9,
+      "tie": 0.2,
+      "power": 0.9999
+     },
+     {
+      "cards": 10,
+      "share": 0.8,
+      "tie": 0.0,
+      "power": 0.6775
+     },
+     {
+      "cards": 10,
+      "share": 0.8,
+      "tie": 0.2,
+      "power": 0.775
+     },
+     {
+      "cards": 10,
+      "share": 0.75,
+      "tie": 0.0,
+      "power": 0.5243
+     },
+     {
+      "cards": 10,
+      "share": 0.75,
+      "tie": 0.2,
+      "power": 0.6076
+     },
+     {
+      "cards": 10,
+      "share": 0.5,
+      "tie": 0.0,
+      "power": 0.0547
+     },
+     {
+      "cards": 10,
+      "share": 0.5,
+      "tie": 0.2,
+      "power": 0.0551
+     }
+    ],
+    "diag": {
+     "sha256": "b724db06945f3c799854b4c334449e050ebb2b54bd04573237121fb003da3b35",
+     "verdicts": {
+      "records": "reproduced",
+      "never_under_quarter": "reproduced",
+      "reach_eighth": "reproduced",
+      "quieter_12db": "reproduced",
+      "eq_band_at_12": "reproduced",
+      "brda1_audit": "reproduced",
+      "gains": "reproduced",
+      "lock_knob": "pinned"
+     },
+     "checks": {
+      "records": {
+       "got": 145,
+       "want": 145
+      },
+      "never_under_quarter": {
+       "got": 129,
+       "want": 129,
+       "of": 145
+      },
+      "reach_eighth": {
+       "got": 16,
+       "want": 16
+      },
+      "quieter_12db": {
+       "got": 32,
+       "want": 32,
+       "of": 145
+      },
+      "eq_band_at_12": {
+       "released": {
+        "got": 4,
+        "want": 4,
+        "of": 5
+       },
+       "brda-1": {
+        "got": 17,
+        "want": 17,
+        "of": 19
+       },
+       "brdr-1": {
+        "got": 14,
+        "want": 14,
+        "of": 15
+       },
+       "brdr-2": {
+        "got": 11,
+        "want": 11,
+        "of": 15
+       },
+       "brdr-3": {
+        "got": 10,
+        "want": 10,
+        "of": 11
+       },
+       "brdd-1": {
+        "got": 10,
+        "want": 10,
+        "of": 13
+       }
+      },
+      "brda1_audit": {
+       "got": {
+        "eq_band_at_12": 17,
+        "compressor_on": 12,
+        "input_moved_8db": 8
+       },
+       "want": {
+        "eq_band_at_12": 17,
+        "compressor_on": 12,
+        "input_moved_8db": 8
+       }
+      },
+      "gains": {
+       "brda-1": {
+        "cards": 19,
+        "recomputed": -0.17782792510279705,
+        "stored": -0.17782792510279705,
+        "abs_diff": 0.0,
+        "want": -0.17782792510279705
+       },
+       "brdd-1": {
+        "cards": 18,
+        "recomputed": -0.17877869900639165,
+        "stored": -0.17877869900639165,
+        "abs_diff": 0.0,
+        "want": -0.17877869900639165
+       }
+      },
+      "lock_knob": {
+       "got": {
+        "pr12": "pr12Amp/pr12Volume",
+        "sw50r": "sw50rAmp/sw50rVolume",
+        "ac20": "ac20Amp/ac20Power"
+       },
+       "want": {
+        "pr12": "pr12Amp/pr12Volume",
+        "sw50r": "sw50rAmp/sw50rVolume",
+        "ac20": "ac20Amp/ac20Power"
+       }
+      }
+     }
+    },
+    "phases": {
+     "now": [
+      "Phase 0 (reduced, B3)",
+      "Phase 2 (5 released songs)"
+     ],
+     "later": [
+      "Phase 1 (TMK on brda-1 and brdd-1; its own declaration)",
+      "Phase 3 (brdu-1's page, after survey3)",
+      "Phase 4 (lock on built songs, only if heard at least level)",
+      "U4 (product, the user's go)"
+     ]
+    },
+    "keys": {
+     "released": "phase_board_tame_released",
+     "trim_records": "phase_board_tame_trim_records",
+     "trim_outcome": "phase_board_tame_trim_outcome",
+     "read": "phase_board_read_brdu-1",
+     "read_outcome": "phase_board_read_brdu-1_outcome"
+    },
+    "code": [
+     "learn/board_tame.py",
+     "learn/board_tame_run.py",
+     "learn/board_tame_page.py"
+    ],
+    "unchanged": [
+     "learn/product_rebuild.py",
+     "learn/product_path.py",
+     "scripts/model_preset.py",
+     "learn/board_search_run.py (brd-fx's freeze pins it)"
+    ],
+    "renders": {
+     "expected": {
+      "phase2_levels": 40,
+      "phase2_trim_tame": 550,
+      "phase2_lock": 1320,
+      "phase2_trim_lock": 550,
+      "page_match": 80,
+      "total_about": 2540
+     },
+     "note": "an expectation, not a limit (F2); plus any reference reruns and second level passes",
+     "declaration": 0
+    },
+    "names": "brd-tame, brd-tame-lock, brdu-1, BRDU-, TMK-, phase_board_tame*, board-tame/ grepped unused 2026-12-13 (docs, learn, tests, scripts, the ledger, the handover folder)"
    }
   }
  ],

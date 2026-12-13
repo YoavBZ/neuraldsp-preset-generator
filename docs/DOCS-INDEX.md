@@ -190,13 +190,20 @@ are now available through Git history. Commands in their plans describe the orig
   declaration. Parked on 2026-12-09 after the grid read AFG-open (the user's B4 pick;
   `phase_board_ampfit_outcome`; no brdg-1 page).
 
+  **brd-tame** (declared 2026-12-13, its own section of the same plan; code `learn/board_tame.py` (the declaration,
+  the trim-back, the lock, the replay, the reduced diagnosis, `BRDU_TABLE`), `learn/board_tame_run.py` (Phase 2 on
+  the released songs), `learn/board_tame_page.py` (brdu-1's letters, level match, cards, install); ledger
+  `phase_board_tame` and its later keys). The product's answer trimmed back, and a search with the level knob and EQ
+  bands locked, read by ear on the released songs. Zero renders at declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
-  any stop the model's preset with the route named. Current (0.7.133).
+  any stop the model's preset with the route named; since 0.7.139 the rebuild route's output gain is set by the
+  model's loudness step too (B1), with any clamp's shortfall on the route line. Current (0.7.139).
 - [songfile-setup.md](../reference/songfile-setup.md): setting the song-file path up on another Apple Silicon Mac
   (`scripts/songfile_setup.py`: status, plan, install, verify): the downloads with their sources, sizes and licences,
-  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.138).
+  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.140).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

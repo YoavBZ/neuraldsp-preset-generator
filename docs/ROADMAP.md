@@ -1,7 +1,7 @@
 # Roadmap
 
 The one living plan. Update it when a result lands or a decision changes; the detail
-lives in the linked documents. Last updated 2026-12-09.
+lives in the linked documents. Last updated 2026-12-13.
 
 ## The goal and the board (reset 2026-11-29)
 
@@ -161,7 +161,7 @@ lives in the linked documents. Last updated 2026-12-09.
     both songs give every stage hash and the written XML byte for byte equal to S5's real runs. There was no leak and
     no trace stop, and only the product environment ran. No card was due. 552 renders and 2 separations; about 4.5
     min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish).
-  - U6, docs and the status fix (0.7.138, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
+  - U6, docs and the status fix (0.7.140, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
     licence line, the riffs' CC BY credits, X-LANCE, no factory values), `reference/songfile-setup.md` (downloads,
     sources and sizes, U5's measured numbers, the X 1.0.0 pin, the licence table), the generate skill's ask before the
     first download (`status`, then `plan`, install only on a yes), and README's pointer. `status` now reads a ready
@@ -225,6 +225,20 @@ lives in the linked documents. Last updated 2026-12-09.
       the best amp by the truth is worth −0.068, and own-value realises about a tenth of it.
     - brdg-1 (4 songs, about 32 renders) was not drawn. The brd-open rows stay empty until the swap seals its amps.
     - Reopen only with a carrier that ranks amps better than chance. ampfit-n3 stays as declared, a record only.
+- **brd-tame, declared 2026-12-13** ([plan section](board-plan.md#brd-tame-the-products-search-answer-trimmed-back-and-a-locked-search-on-the-released-songs-declared-2026-12-13);
+  ledger `phase_board_tame`; code `learn/board_tame.py`, `learn/board_tame_run.py`, `learn/board_tame_page.py`).
+  brd-tame is the product's search answer trimmed back within 0.05 in ln; brd-tame-lock a search with the level knob
+  and the EQ bands locked. Both go on the 5 released songs and are read by ear in brdu-1 against brd-model.
+  - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
+    several keys at once carry about none of the gain.
+  - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
+- **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
+  The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
+  quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
+  gets (`learn/product_rebuild.output_level`: S's loudness on the class's two stock DIs, 4 renders), on the preset as
+  written. Output gain only, clamped at ±24 dB; a shortfall is printed on the `Route:` line and recorded in
+  route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
+  the sheets are level-matched. The brd-model fallback is untouched.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
