@@ -101,12 +101,12 @@ RELEASED_2 = {"51ec2f53205c": "Back In Black", "164f3095d02f": "Sultans of Swing
               "cfc165f7b89d": "Gravity", "e387c6e0ae1e": "Autumn Leaves", "2f61d289fe40": "How Long"}
 RELEASED_2_PARTS = {"51ec2f53205c": "solo", "164f3095d02f": "middle solo", "9ffda3cedbd3": "intro lead",
                     "cfc165f7b89d": "solo", "e387c6e0ae1e": "outro lead", "2f61d289fe40": "solo"}
-RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (109.5-146 s, crunch) so that the card can differ: the first "
-                                     "run (the intro riff, 4.5-25.5 s, tag 91a5b623c17e, kept) found no steady window "
-                                     "('none steady') and fell back to brd-model, so brd-tame could only equal it"),
-                    "cfc165f7b89d": ("re-run on the solo (126-149 s, crunch) so that the card can differ: the first "
-                                     "run (the intro, 10.5-33 s, clean, tag bd72bde8fbfb, kept) found no steady window "
-                                     "('none steady') and fell back to brd-model, so brd-tame could only equal it"),
+RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro "
+                                     "riff, tag 91a5b623c17e, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
+                    "cfc165f7b89d": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro, "
+                                     "clean, tag bd72bde8fbfb, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
                     "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
                     "2f61d289fe40": ("the solo, not R1's main part: the main part's span holds singing (the user's "
                                      "scope note) and its intro is too short for a 10-s window clear of the start")}
