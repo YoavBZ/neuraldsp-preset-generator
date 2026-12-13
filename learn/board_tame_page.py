@@ -9,6 +9,8 @@ each song's card, the blind letters, the Morgan X files, the level match, the ca
                                                                           # body (key, match, the page's changes)
     $MAIN -m learn.board_tame_page install --data-dir ~/ndsp-presets      # after `phase_board_tame_released` holds
                                                                           # key.json's and match.json's sha256
+    # every step takes --set released-2 (2026-12-13): the 6 more released songs, under board-tame/released-2/page/,
+    # cards 6-11 (each with its part), sealed in `phase_board_tame_released_2`; without it, the 5 sealed songs as before
 
 **The card** (`members`): the page's members only, `PAGE_MEMBERS` = brd-model and brd-tame (2026-12-13, the
 coordinator's call on the user's "one page": brd-tame against brd-model, the deciding pair). Product and brd-tame-lock
@@ -37,7 +39,8 @@ target, fixed-point), on the plugin's 0.1 dB grid; the final files rendered agai
 `MATCH_DB` of each other and each a pure gain of its first render (null at most `NULL_DB`). A file differs from its
 source preset in `parameters/outputGain` and the name only (parsed).
 
-Writes go under <data>/board-tame/released/page/ (guarded), except `install`: the User folder (`cp -n` semantics) and
+Writes go under the song set's page folder (guarded): <data>/board-tame/released/page/ for the 5 sealed songs,
+<data>/board-tame/released-2/page/ for `--set released-2`; except `install`: the User folder (`cp -n` semantics) and
 the moved-aside earlier files (`<data>/board-realread/replaced-<date>/`, `mv -n` semantics). Nothing is deleted.
 Standard library at import.
 """
@@ -279,7 +282,7 @@ def source_docs(t, data=None):
 def do_letters(data=None):
     """key.json, once (zero renders): per song the members, those left off and why, and the letters."""
     songs = {}
-    for t, title in T.RELEASED.items():
+    for t, title in TR.song_set()["songs"].items():
         lv = read(TR.levels_path(t, data))
         pre, docs = source_docs(t, data)
         on, off = members(lv, {e: docs[e] for e in (T.TAME, T.TAME_LOCK) if e in docs})
@@ -294,7 +297,9 @@ def do_letters(data=None):
     from learn import board as B
 
     doc = {"schema": T.SCHEMA["key"], "read": T.READ, "seed": f"{B.PAGE_SEED}|{T.READ}|<tag>", "songs": songs,
-           "order": list(T.RELEASED), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "order": list(TR.song_set()["songs"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if TR.set_name() != T.DEFAULT_SET:
+        doc["song_set"] = TR.set_name()
     save_once(key_path(data), doc, data)
     return doc, file_sha(key_path(data))
 
@@ -449,41 +454,46 @@ def do_cards(data=None):
     if key is None or m is None:
         raise SystemExit("key.json and match.json first")
     cards = []
-    for i, t in enumerate(key["order"], 1):
+    spec = TR.song_set()
+    for i, t in enumerate(key["order"], spec["first_card"]):
         s = key["songs"][t]
-        cards.append({"card": i, "song_id": t, "title": s["title"], "letters": sorted(s["letters"]),
-                      "files": [f"{file_name(s['title'], L)}.xml" for L in sorted(s["letters"])],
-                      "left_off": len(s["left_off"]),
-                      "db": f"{T.PAGE_DB}/{t}", "note": SEEN_NOTE, "checkbox": dict(SEEN_BOX),
-                      "monitor": "all letters of this song play at one level"})
+        card = {"card": i, "song_id": t, "title": s["title"], "letters": sorted(s["letters"]),
+                "files": [f"{file_name(s['title'], L)}.xml" for L in sorted(s["letters"])],
+                "left_off": len(s["left_off"]),
+                "db": f"{T.PAGE_DB}/{t}", "note": SEEN_NOTE, "checkbox": dict(SEEN_BOX),
+                "monitor": "all letters of this song play at one level"}
+        if spec["parts"].get(t):
+            card["part"] = spec["parts"][t]
+        cards.append(card)
     doc = {"schema": T.SCHEMA["cards"], "read": T.READ, "key_sha256": file_sha(key_path(data)),
            "match_sha256": file_sha(match_path(data)), "cards": cards, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(cards_path(data), doc, data)
     return doc
 
 
-def install_refusal(entry, key_sha, match_sha, data=None):
+def install_refusal(entry, key_sha, match_sha, data=None, key_name=None):
     """The install waits for origin/main's `phase_board_tame_released` to hold key.json's and match.json's sha256 and
     survey3's state: either its answers (N3: `survey3_answers`, a file under the data root, and its
     `survey3_answers_sha256`, the file on disk equal to it) or `survey3` == SURVEY3_RETIRED (2026-12-13: retired
     unread, so moving its files aside loses no read)."""
-    rec = (entry or {}).get(T.KEY_RELEASED)
+    key_name = key_name or TR.song_set()["key"]
+    rec = (entry or {}).get(key_name)
     if not isinstance(rec, dict):
-        return f"origin/main's ledger has no {T.KEY_RELEASED}: seal the key first"
+        return f"origin/main's ledger has no {key_name}: seal the key first"
     if rec.get("key_sha256") != key_sha or rec.get("match_sha256") != match_sha:
-        return f"{T.KEY_RELEASED} does not hold this key.json and match.json"
+        return f"{key_name} does not hold this key.json and match.json"
     if rec.get("survey3") == SURVEY3_RETIRED:
         return None
     want, rel = rec.get("survey3_answers_sha256"), rec.get("survey3_answers")
     if not (isinstance(want, str) and re.fullmatch(r"[0-9a-f]{64}", want) and isinstance(rel, str) and rel):
-        return f"{T.KEY_RELEASED} holds no survey3 answers (N3): survey3 must be read first"
+        return f"{key_name} holds no survey3 answers (N3): survey3 must be read first"
     p = T.data_root(data) / rel
     if not p.is_file() or file_sha(p) != want:
         return f"survey3's answers {rel} are missing or not the sealed file"
     return None
 
 
-def seal_doc(key, key_sha, match, match_sha, status=None):
+def seal_doc(key, key_sha, match, match_sha, status=None, spec=None, name=None):
     """(Pure.) `phase_board_tame_released`'s body: the key's and the match's sha256, survey3 retired, the page's
     members and what was left off, per song its letter and shared-letter counts and the match (target, spread, worst
     null), the Phase-2 records' state (`board_tame_run.status`), the renders. No settings values, and not the key
@@ -495,6 +505,8 @@ def seal_doc(key, key_sha, match, match_sha, status=None):
                     "left_off": sorted(s["left_off"]), "target_lufs": round(m["target_lufs"], 3),
                     "target_why": m["why"], "spread_db": round(m["spread_db"], 4),
                     "worst_null_db": max(r["null_db"] for r in m["letters"].values())}
+    if name is not None and name != T.DEFAULT_SET:
+        return seal_doc_more(songs, key_sha, match_sha, match, status, spec or T.SONG_SETS[name], name)
     return {"sealed": "2026-12-13, brdu-1's key and level match, before the page is published",
             "key_sha256": key_sha, "match_sha256": match_sha, "survey3": SURVEY3_RETIRED,
             "changes": ["survey3 retired unread; B2's order no longer applies; N3's answers replaced by this record "
@@ -513,13 +525,39 @@ def seal_doc(key, key_sha, match, match_sha, status=None):
             "phase2_records": (status or {}).get("files")}
 
 
+def seal_doc_more(songs, key_sha, match_sha, match, status, spec, name):
+    """(Pure.) A later song set's seal (`board_tame.SONG_SETS`): the same hashes and counts as the first, plus the
+    cards' numbers, each song's part and the set's notes. No settings values and not the key."""
+    order = list(spec["songs"])
+    for t, s in songs.items():
+        s["card"] = spec["first_card"] + order.index(t)
+        if spec["parts"].get(t):
+            s["part"] = spec["parts"][t]
+    return {"sealed": f"brdu-1's key and level match for song set {name}, before its cards join the page",
+            "song_set": name, "cards": [spec["first_card"], spec["first_card"] + len(order) - 1],
+            "key_sha256": key_sha, "match_sha256": match_sha, "survey3": SURVEY3_RETIRED,
+            "changes": [f"{len(order)} more released songs join brdu-1 as more cards on the same page and db "
+                        "(BRDU_TABLE's 'more released songs')",
+                        "brd-tame only: brd-tame-lock is not made (dropped from brdu-1); Product off as before"],
+            "notes": dict(spec["notes"]),
+            "members": list(PAGE_MEMBERS), "deciding": list(T.DECIDING), "beside": [], "page_db": T.PAGE_DB,
+            "kept": ["blind letters, each song's its own", "F1: identical presets share a letter and read as a tie",
+                     "level-matched by outputGain only, each final file nulled against its first render",
+                     "the controls-seen checkbox (N6)", "the regular layout, one card per song"],
+            "songs": songs, "renders": {"match": match["renders"], "phase2": (status or {}).get("renders")},
+            "phase2_plan_sha256": (status or {}).get("plan_sha256"),
+            "phase2_records": (status or {}).get("files")}
+
+
 def do_seal(data=None):
     key, m = read(key_path(data)), read(match_path(data))
     if key is None or m is None:
         raise SystemExit("key.json and match.json first")
     if m.get("key_sha256") != file_sha(key_path(data)):
         raise SystemExit("match.json was made from another key.json")
-    return {T.KEY_RELEASED: seal_doc(key, file_sha(key_path(data)), m, file_sha(match_path(data)), TR.status(data))}
+    body = seal_doc(key, file_sha(key_path(data)), m, file_sha(match_path(data)), TR.status(data),
+                    spec=TR.song_set(), name=TR.set_name())
+    return {TR.song_set()["key"]: body}
 
 
 def moved_aside(user_dir, title):
@@ -569,7 +607,10 @@ def main(argv=None):
     for name in ("letters", "stage", "match", "cards", "seal", "install"):
         p = sub.add_parser(name)
         p.add_argument("--data-dir", default=None)
+        p.add_argument("--set", choices=sorted(T.SONG_SETS), default=T.DEFAULT_SET,
+                       help="the song set (default: the 5 sealed released songs)")
     a = ap.parse_args(argv)
+    TR.use_set(a.set)
     if a.cmd in ("match",):
         TR.guard()
     if a.cmd == "letters":

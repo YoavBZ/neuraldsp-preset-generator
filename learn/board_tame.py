@@ -90,6 +90,35 @@ RELEASED_DIR = "auditions/product-2026-12-08"
 RELEASED = {"0aa35f8558e8": "Cut It Out", "259c124f27b8": "Long Road Out of Eden", "8442bb1833b0": "Still Got the Blues",
             "cd46415907dd": "Hotel California Felder 1", "d33017144a46": "Frail Grasp Big Picture"}
 
+# --- the song sets (2026-12-13: brdu-1 not known at 5 cards is BRDU_TABLE's "more released songs") ---------------------
+# `released` is the 5 songs above, as sealed in `phase_board_tame_released` (its paths and outputs unchanged).
+# `released-2` is 6 more released songs (the user's downloads and two R1 songs, 2026-12-13): today's product runs
+# (main 5c8789a6, 0.7.139) under RELEASED_2_DIR, brd-tame only (brd-tame-lock dropped from brdu-1), cards 6-11 on the
+# same page and db, sealed in KEY_RELEASED_2. Titles and part names only; spans, files and settings stay out of git.
+
+RELEASED_2_DIR = "auditions/product-2026-12-13"
+RELEASED_2 = {"51ec2f53205c": "Back In Black", "164f3095d02f": "Sultans of Swing", "9ffda3cedbd3": "Wonderful Tonight",
+              "cfc165f7b89d": "Gravity", "e387c6e0ae1e": "Autumn Leaves", "2f61d289fe40": "How Long"}
+RELEASED_2_PARTS = {"51ec2f53205c": "solo", "164f3095d02f": "middle solo", "9ffda3cedbd3": "intro lead",
+                    "cfc165f7b89d": "solo", "e387c6e0ae1e": "outro lead", "2f61d289fe40": "solo"}
+RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro "
+                                     "riff, tag 91a5b623c17e, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
+                    "cfc165f7b89d": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro, "
+                                     "clean, tag bd72bde8fbfb, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
+                    "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
+                    "2f61d289fe40": ("the solo, not R1's main part: the main part's span holds singing (the user's "
+                                     "scope note) and its intro is too short for a 10-s window clear of the start")}
+KEY_RELEASED_2 = KEY + "_released_2"
+DEFAULT_SET = "released"
+SONG_SETS = {
+    "released": {"dir": RELEASED_DIR, "songs": RELEASED, "key": KEY_RELEASED, "first_card": 1, "lock": True,
+                 "parts": {}, "notes": {}},
+    "released-2": {"dir": RELEASED_2_DIR, "songs": RELEASED_2, "key": KEY_RELEASED_2,
+                   "first_card": len(RELEASED) + 1, "lock": False, "parts": RELEASED_2_PARTS, "notes": RELEASED_2_NOTES},
+}
+
 # --- the lock (B4) --------------------------------------------------------------------------------------------------------
 
 LOCK_KNOB = {"pr12": "pr12Amp/pr12Volume", "sw50r": "sw50rAmp/sw50rVolume", "ac20": "ac20Amp/ac20Power"}

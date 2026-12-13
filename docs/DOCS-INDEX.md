@@ -194,7 +194,7 @@ are now available through Git history. Commands in their plans describe the orig
   the trim-back, the lock, the replay, the reduced diagnosis, `BRDU_TABLE`), `learn/board_tame_run.py` (Phase 2 on
   the released songs), `learn/board_tame_page.py` (brdu-1's letters, level match, cards, install); ledger
   `phase_board_tame` and its later keys). The product's answer trimmed back, and a search with the level knob and EQ
-  bands locked, read by ear on the released songs. Zero renders at declaration.
+  bands locked, read by ear on the released songs. Zero renders at declaration. Song sets (`--set`): the 5 sealed songs (default) and `released-2`, 6 more (cards 6–11).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
