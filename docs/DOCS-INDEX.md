@@ -190,6 +190,12 @@ are now available through Git history. Commands in their plans describe the orig
   declaration. Parked on 2026-12-09 after the grid read AFG-open (the user's B4 pick;
   `phase_board_ampfit_outcome`; no brdg-1 page).
 
+  **brd-tame** (declared 2026-12-13, its own section of the same plan; code `learn/board_tame.py` (the declaration,
+  the trim-back, the lock, the replay, the reduced diagnosis, `BRDU_TABLE`), `learn/board_tame_run.py` (Phase 2 on
+  the released songs), `learn/board_tame_page.py` (brdu-1's letters, level match, cards, install); ledger
+  `phase_board_tame` and its later keys). The product's answer trimmed back, and a search with the level knob and EQ
+  bands locked, read by ear on the released songs. Zero renders at declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
