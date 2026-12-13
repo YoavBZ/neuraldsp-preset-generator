@@ -3097,7 +3097,7 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 - Order: round 1's full-step loss, smallest first. A step is kept when the loss stays within 0.05, the render stays usable under the search's peak bound, and the level condition holds. Passes repeat until one keeps nothing.
 - Never trimmed: the gate, the time effects, the output gain.
 
-**The level condition (B1).** The loudness step on the class's two live stock DIs must bring the preset within brd-model's own shortfall plus 1 dB. A miss goes back to the repair once, then falls back to brd-model's preset. The output-level step itself is a separate product unit (B1, the product session's).
+**The level condition (B1).** The loudness step on the class's two live stock DIs must bring the preset within brd-model's own shortfall plus 1 dB. A miss goes back to the repair once, then falls back to brd-model's preset. The output-level step itself is a separate product unit (B1, the product session's): since 0.7.139 the rebuild route's preset gets it (`learn/product_rebuild.output_level`; output gain only, clamped at ±24 dB, the shortfall on the route line and in route.json, no repair and no fallback).
 
 **The lock (B4).** C1a's space less the amp's level knob and the nine EQ bands; step 2's rooms, mics and EQ less the same keys (`locked_stage` runs `board_search_run.stage` unchanged with step 2's dims filtered). The high-pass and low-pass stay searched. A test checks that no locked key moves in either step.
 

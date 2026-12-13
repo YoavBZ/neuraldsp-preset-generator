@@ -104,6 +104,8 @@ REBUILD_STAGES = (("rebuild", "torch", "rebuild.json"), ("search", "main", "rout
 REBUILD_THREADS = "2"                          # the rebuild runs on the CPU with 2 threads, as on the board
 ROUTE_SCHEMA = "product-route-1"
 GATE_KEYS = ("parameters/gateActive", "parameters/gateThreshold")   # every noise-gate key of the Morgan pack
+OLD_ROUTE_LEVEL = ("Note: the output gain is brd-model's: this route record predates 0.7.139's output-level step "
+                   "(use a new --work to get it)")
 REASONS = {                                     # why the preset is brd-model's, in the `Route:` line
     "forced": "asked for with --route model",
     "version": "version not heard (the rebuild route runs on --version stem only)",
@@ -237,13 +239,24 @@ def decide_route(cls: str, asked: str, window: dict, delay: bool) -> tuple:
     return "rebuild", None
 
 
-def route_line(route: str, cls: str, reason=None, text=None) -> str:
+def level_note(level) -> str:
+    """(Pure.) The rebuild route's output level on the route line (0.7.139, B1): nothing unless the clamp bound, else
+    the gain it stopped at and the shortfall (`learn/product_rebuild.level_note`'s words; a test holds them equal)."""
+    short = (level or {}).get("shortfall") or 0.0
+    if not short:
+        return ""
+    if short < 0:                                   # clamped at the bottom: it plays louder than the rule wants
+        return f"; output gain clamped at {level['to']:+.1f} dB, {-short:.1f} dB too loud"
+    return f"; output gain clamped at {level['to']:+.1f} dB, {short:+.1f} dB short"
+
+
+def route_line(route: str, cls: str, reason=None, text=None, level=None) -> str:
     """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (<class>)` or `Route:
     the model (fallback: <reason>)` (a forced `--route model` reads "asked for with --route model" on both classes);
     `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the stage's own words for a
-    declared fallback (route.json's `fallback`)."""
+    declared fallback (route.json's `fallback`). `level`: the rebuild route's `output_gain` record (`level_note`)."""
     if route == "rebuild":
-        return f"Route: rebuild and search ({cls})"
+        return f"Route: rebuild and search ({cls})" + level_note(level)
     if reason in (None, "class"):                 # "class": a class whose table entry is the model (none since 0.7.133)
         return f"Route: the model ({cls})"
     return f"Route: the model (fallback: {text or REASONS.get(reason, reason)})"
@@ -381,8 +394,10 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
         else:
             settings, changed = canonical_gate(r["settings"], pre["settings"], pre["cls"])
             out.update(route="rebuild", reason=None, gate_changed=changed, renders=int(r.get("renders") or 0),
-                       result={**pre, "select": int(r["select"]), "settings": settings})
-    out["line"] = route_line(out["route"], pre["cls"], out["reason"], out["text"])
+                       level=r.get("output_gain"),     # B1 (0.7.139); a record made before holds none
+                       result={**pre, "select": int(r["select"]), "settings": settings,
+                               "output_gain": r.get("output_gain") or pre["output_gain"]})
+    out["line"] = route_line(out["route"], pre["cls"], out["reason"], out["text"], out.get("level"))
     return out
 
 
@@ -616,6 +631,8 @@ def run(args) -> None:
         print(f"Warning: {chosen['warning']}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
+    if chosen["route"] == "rebuild" and chosen.get("level") is None:
+        print(OLD_ROUTE_LEVEL)
     if delay is not None:
         print(delay_line(delay))
     if canary is not None:

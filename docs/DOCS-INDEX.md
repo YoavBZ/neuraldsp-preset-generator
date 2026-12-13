@@ -199,7 +199,8 @@ are now available through Git history. Commands in their plans describe the orig
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
-  any stop the model's preset with the route named. Current (0.7.133).
+  any stop the model's preset with the route named; since 0.7.139 the rebuild route's output gain is set by the
+  model's loudness step too (B1), with any clamp's shortfall on the route line. Current (0.7.139).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,
