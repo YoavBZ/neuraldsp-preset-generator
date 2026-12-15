@@ -723,8 +723,8 @@ def main(argv=None):
         return
     if a.cmd == "plan":
         doc, sha = do_plan(a.data_dir)
-        print(f"PLAN DONE: {len(doc['order'])} songs ({', '.join(f'{s} {len(v['songs'])}' for s, v in doc['sets'].items())}"
-              f"); plan.json sha256 {sha}")
+        per_set = ", ".join(f"{s} {len(v['songs'])}" for s, v in doc["sets"].items())
+        print(f"PLAN DONE: {len(doc['order'])} songs ({per_set}); plan.json sha256 {sha}")
     elif a.cmd == "run":
         entry, head = guard()
         plan = the_plan(a.data_dir)
