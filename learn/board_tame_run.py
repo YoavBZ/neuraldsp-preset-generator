@@ -460,12 +460,9 @@ def search_record_of(t, which, data=None):
 def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, inputs=None):
     """One song's entry (`which`: tame or lock): the trim-back, the final, the loudness step, the preset. Written once.
     -> trim.json's body."""
-    from learn import audibility_measure as AM
     from learn import board as B
     from learn import board_rebuild as RB
     from learn import board_search_run as BSR
-    from learn import local_objective as LO
-    from learn import loudness_step as L
     from learn import product_rebuild as PR
     from learn import scratch_search as SS
 
@@ -515,46 +512,10 @@ def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, input
             break
     else:
         return _save_fallback(t, which, pre, "reference", {"reference": reference, "renders": renders}, data)
-    level = level_dict(lv["model"])
-    passes = []
-    result, kept, reason = None, None, None
-    for attempt in range(2):                      # the second only after a stock-DI level miss (step 8, once)
-        ev = Evaluator(mk, x32, sel, judge, canon, answer, cache=cache)
-        try:
-            tb = T.trim_back(shipped, start, specs, rp["path_values"], ev, T.EPS, bound, level, canon)
-            fb = None
-        except T.Fallback as f:
-            tb, fb = f.record, f.reason
-        finally:
-            renders += ev.renders
-            ev.close()
-        if fb:
-            passes.append({"trim": _public_trim(tb), "fallback": fb, "level_extra": level["extra"]})
-            result, kept, reason = None, "fallback", fb
-            break
-        res, tidied = T.tidy_inert(tb["result"], start, specs, canon)
-        xs = LO.tdict(res)
-        y = AM.fresh_render(mk, x32, int(sel), xs, xs)
-        renders += 2
-        vf, pkf, shaf = judge(y, xs)
-        unusable = SS.usable(vf, pkf, bound)
-        if unusable:
-            res, kept = shipped, "search_answer"
-        else:
-            kept = "trim"
-        own = loudness(mk, sel, res, amp, cls)
-        renders += own["renders"]
-        ok, extra = level_ok(own, lv["model"])
-        lf = T.loss(vf, tb["v_ref"])
-        passes.append({"trim": _public_trim(tb), "tidied": tidied, "final_fresh": {
-            "value": vf, "peak_dbfs": pkf, "render_sha256": shaf, "unusable": unusable, "loss": lf,
-            "over_eps": bool(lf > T.EPS + SS.START_TOL)}, "kept": kept, "level": own, "level_ok": ok, "level_extra": level["extra"]})
-        if ok:
-            result = L.with_output(res, own["to"])
-            break
-        level = {**level, "extra": level["extra"] + extra}
-    else:
-        kept, reason, result = "fallback", "level", None
+    r = trim_rung(mk, x32, sel, judge, canon, answer, cache, shipped, start, specs, rp["path_values"], T.EPS, bound,
+                  lv["model"], amp, cls)
+    renders += r["renders"]
+    passes, kept, reason, result = r["passes"], r["kept"], r["reason"], r["result"]
     if result is None:
         return _save_fallback(t, which, pre, reason or "level", {"passes": passes, "renders": renders,
                                                                   "reference": reference}, data)
@@ -572,6 +533,76 @@ def trim_song(t, which, plan, data=None, make=None, lists=None, log=print, input
         f"level short {passes[-1]['level']['short']:+.1f} dB; "
         f"{renders} renders")
     return body
+
+
+def trim_rung(mk, x32, sel, judge, canon, prime, cache, shipped, start, specs, path_vals, eps, bound, model_level, amp,
+              cls, finals=None, louds=None):
+    """One rung of the trim-back after the reference (steps 2 to 8): the trim-back at `eps` in one renderer process
+    primed with `prime` (the evaluations cached in `cache` by the canonical setting), the inert tidy, the result rendered
+    fresh (unusable: the shipped answer stands), the loudness step on the 2 live stock DIs; a level miss goes back once
+    with the measured excess, then falls back ("level"). `finals` and `louds` (Phase 1: dicts shared by a song's
+    rungs) keep a setting's fresh render and loudness step so a setting is measured once; None measures every pass.
+    -> {"result": the settings with the loudness step's output gain, or None on a fallback; "kept", "reason",
+    "passes", "renders"}."""
+    from learn import audibility_measure as AM
+    from learn import local_objective as LO
+    from learn import loudness_step as L
+    from learn import scratch_search as SS
+
+    level = level_dict(model_level)
+    passes, renders = [], 0
+    result, kept, reason = None, None, None
+    for attempt in range(2):                      # the second only after a stock-DI level miss (step 8, once)
+        ev = Evaluator(mk, x32, sel, judge, canon, prime, cache=cache)
+        try:
+            tb = T.trim_back(shipped, start, specs, path_vals, ev, eps, bound, level, canon)
+            fb = None
+        except T.Fallback as f:
+            tb, fb = f.record, f.reason
+        finally:
+            renders += ev.renders
+            ev.close()
+        if fb:
+            passes.append({"trim": _public_trim(tb), "fallback": fb, "level_extra": level["extra"]})
+            result, kept, reason = None, "fallback", fb
+            break
+        res, tidied = T.tidy_inert(tb["result"], start, specs, canon)
+        k = setting_key(res)
+        if finals is not None and k in finals:
+            vf, pkf, shaf = finals[k]
+        else:
+            xs = LO.tdict(res)
+            y = AM.fresh_render(mk, x32, int(sel), xs, xs)
+            renders += 2
+            vf, pkf, shaf = judge(y, xs)
+            if finals is not None:
+                finals[k] = (vf, pkf, shaf)
+        unusable = SS.usable(vf, pkf, bound)
+        if unusable:
+            res, kept = shipped, "search_answer"
+        else:
+            kept = "trim"
+        k = setting_key(res)
+        if louds is not None and k in louds:
+            own = louds[k]
+        else:
+            own = loudness(mk, sel, res, amp, cls)
+            renders += own["renders"]
+            if louds is not None:
+                louds[k] = own
+        ok, extra = level_ok(own, model_level)
+        lf = T.loss(vf, tb["v_ref"])
+        passes.append({"trim": _public_trim(tb), "tidied": tidied, "final_fresh": {
+            "value": vf, "peak_dbfs": pkf, "render_sha256": shaf, "unusable": unusable, "loss": lf,
+            "over_eps": bool(lf > eps + SS.START_TOL)}, "kept": kept, "level": own, "level_ok": ok,
+            "level_extra": level["extra"]})
+        if ok:
+            result = L.with_output(res, own["to"])
+            break
+        level = {**level, "extra": level["extra"] + extra}
+    else:
+        kept, reason, result = "fallback", "level", None
+    return {"result": result, "kept": kept, "reason": reason, "passes": passes, "renders": renders}
 
 
 def _public_trim(tb):

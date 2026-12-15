@@ -230,6 +230,12 @@ lives in the linked documents. Last updated 2026-12-13.
     2026-12-13); more songs join as more cards on the same page.
   - More songs (song set `released-2`, 2026-12-13): 6 more released songs join brdu-1 as cards 6–11, brd-tame
     against brd-model on today's product runs; code takes `--set released-2`; sealed in `phase_board_tame_released_2`.
+  - brdu-1 read level: 6/5/0 on 11 released songs (BRDU-not-known, audited 2026-12-15).
+  - Phase 1, the built-song check (declared 2026-12-15, the user's yes; ledger `phase_board_tame_trim`; code
+    `learn/board_tame_built.py`): brd-tame on brda-1's 19 clean and brdd-1's 13 crunch songs from their stored
+    searches, against the stored answer through the true DI on half B (read TMK, per class). Keeps → the product's
+    search route ships tamed (Phase 5); costs → the 0.025 rung, else the product stays as shipped; open → stop and
+    report. About 4.0k renders.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
