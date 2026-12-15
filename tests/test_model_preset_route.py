@@ -433,6 +433,23 @@ def test_a_route_record_made_before_the_level_step_says_brd_models_gain_as_befor
     assert chosen["result"]["settings"]["parameters/outputGain"] == "7.3"
 
 
+def test_a_route_record_made_before_brd_tame_says_it_is_not_trimmed(env, monkeypatch, capsys):
+    """brd-tame (0.7.140): a rebuild route.json without `tame` (0.7.139 or earlier) gets one Note line; a record with
+    it, and the model route, get none."""
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    level = {"from": 7.3, "to": 13.1, "wanted": 5.8, "shortfall": 0.0, "renders": 4}
+    for name, rec, notes in (("a", route_rec(output_gain=level), 1),
+                             ("b", route_rec(output_gain=level, tame={"eps": 0.05, "kept": "trim"}), 0),
+                             ("c", route_rec(route="model", reason="tame_level", fallback="x"), 0)):
+        d = env / name
+        d.mkdir()
+        work, song = work_dir(d, route=rec)
+        M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(d / "o.xml"), "--write-only"]))
+        said = capsys.readouterr().out
+        assert said.count(M.OLD_ROUTE_TAME) == notes, name
+    assert "predates 0.7.140" in M.OLD_ROUTE_TAME
+
+
 def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):
     work, song = work_dir(env, cls="crunch")
     (work / "answers.json").write_text(json.dumps({"cls": "clean"}))     # past run_stages' own check

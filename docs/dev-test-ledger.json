@@ -31248,6 +31248,769 @@
      "declaration": 0
     },
     "names": "brd-tame, brd-tame-lock, brdu-1, BRDU-, TMK-, phase_board_tame*, board-tame/ grepped unused 2026-12-13 (docs, learn, tests, scripts, the ledger, the handover folder)"
+   },
+   "phase_board_tame_released": {
+    "sealed": "2026-12-13, brdu-1's key and level match, before the page is published",
+    "key_sha256": "b6aaf8e70e2ad87866aa673e3e7f11d20a36b4b9e0f43ef683883dfd6fe605b8",
+    "match_sha256": "c7117fb112b3f4caa8dfb19c7efe63ba846f019d8ebdacb9c4b35f0fb173a858",
+    "survey3": "survey3 retired unread, 2026-12-13, user: one page",
+    "changes": [
+     "survey3 retired unread; B2's order no longer applies; N3's answers replaced by this record (the coordinator's call on the user's 'one page', 2026-12-13)",
+     "the page holds brd-model and brd-tame only: brd-tame-lock dropped (by the score worse than Product on every song where it ran; Hotel California fell back to brd-model); Product off as before"
+    ],
+    "members": [
+     "brd-model",
+     "brd-tame"
+    ],
+    "deciding": [
+     "brd-tame",
+     "brd-model"
+    ],
+    "beside": [],
+    "page_db": "survey4",
+    "kept": [
+     "blind letters",
+     "F1: identical presets share a letter and read as a tie",
+     "level-matched by outputGain only, each final file nulled against its first render",
+     "the controls-seen checkbox (N6)",
+     "the regular layout, one card per song; more songs join as more cards on the same page and db"
+    ],
+    "songs": {
+     "0aa35f8558e8": {
+      "title": "Cut It Out",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0894,
+      "worst_null_db": -128.3025183132273
+     },
+     "259c124f27b8": {
+      "title": "Long Road Out of Eden",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0387,
+      "worst_null_db": -127.57418268067647
+     },
+     "8442bb1833b0": {
+      "title": "Still Got the Blues",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0335,
+      "worst_null_db": -132.13946303955817
+     },
+     "cd46415907dd": {
+      "title": "Hotel California Felder 1",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0888,
+      "worst_null_db": -130.26679121804594
+     },
+     "d33017144a46": {
+      "title": "Frail Grasp Big Picture",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0133,
+      "worst_null_db": -129.00221445458294
+     }
+    },
+    "renders": {
+     "match": 40,
+     "phase2": 1852
+    },
+    "phase2_plan_sha256": "92304efaf4cd6071177d11d6c92e96d3ab64f97522b82e0851b4c754f0bcc675",
+    "phase2_records": {
+     "0aa35f8558e8": {
+      "levels.json": "53995eb588b63deb5c0f524c8988e01976ccba730a57949978e9c88d8d26de8b",
+      "lock/search.json": "ff461ae4256c2404cfac4037a3328a863a51d96bb9c14f0ab585d621c58adc34",
+      "lock/start.json": "befe68c94368f7c052e6536ce7a92f12e888a0d241fa6daba0bfc219e94e0eeb",
+      "lock/trim.json": "c21919b91b0150cd3086b3f5798d0e8041ff27f49c12caaab9bb66e17fd820f7",
+      "presets/brd-tame-lock.json": "d83925ac98e9190e5917d5b182002ed728469ab269579067e38fb5c03cbf75ab",
+      "presets/brd-tame.json": "0119faa454fdbac3d890250050439e8069a2a34f1a5a5871f262f3bcab8856f0",
+      "tame/trim.json": "6ef7d64cf482527d94f6d532b5468111c80e33fa7ae695037618b22c6ec1d0ad"
+     },
+     "259c124f27b8": {
+      "levels.json": "0426017715d1e976e090cb48b835eb897d9b97b8158f12498a960787db31fc85",
+      "lock/search.json": "4cc4d7e5ce0f0f14a753b44a8031aaa2775e052b773aa67e0546b22ffd660772",
+      "lock/start.json": "566d50a341a675dd22e1cc755cb331e3136d9e19014386655a531217a87ebcd1",
+      "lock/trim.json": "bcc0acbaf679a3278a6241aa1a8c716d03139a0d9ec57f8a4bc44e07948ff537",
+      "presets/brd-tame-lock.json": "29c466bd88f8349a98b7eac7b95b3d57d755e6d57b3d5f92fd1f9409d8ede4b7",
+      "presets/brd-tame.json": "f3fa397b8cca98055bc6eb4e453ec9c1ecdbd98991cb907b9a4bef1ff38b4812",
+      "tame/trim.json": "c9f92b163316f4167fc562c445de5b7b862a179c9da6a4501efa98f1eec909ee"
+     },
+     "8442bb1833b0": {
+      "levels.json": "12ef00313d2d2c8c41f143d6c483c7cefe4313cf4fda58587f8bcbb0cbfde1f7",
+      "lock/search.json": "0feb9946c2302db0212a78c943da7b2afaf00c465640327e4a7002f338d6084d",
+      "lock/start.json": "524785f09f6284fbf3b546d4161f1726b5c5ed2be170a120b911282924df6781",
+      "lock/trim.json": "5fcec4021834f16c468bf8dd052907524cf73ff96e1ebc684684a5df5d588247",
+      "presets/brd-tame-lock.json": "e96cf28a1934512b33630394a570947ca4c0d48f8a922fa2da5aa332711f744e",
+      "presets/brd-tame.json": "afe33938de34370706fc6cfbe5d9a484dc142ce7d6ed5750e0f5d481cb30513b",
+      "tame/trim.json": "7d5c286c815ad9b7ae29678bb6b246079928d5d50da34f01abce5d9bbb0b633f"
+     },
+     "cd46415907dd": {
+      "levels.json": "15b0dfa697bbf0ee0079dfb1e7b345b75d84afc422869ee23cf1bf1be422c87a",
+      "lock/search.json": "36307eb01d1710116e2f7e8e95c9843c33cc7ff1be32bddea5b484aada33566d",
+      "lock/start.json": "4d92795518385d832f955ca071d23e733a6980bbf299f36772632760f7b8ea50",
+      "lock/trim.json": "e4a4f1dab7728a12415c70dc1da7a095485e19046ef6afb64b9fee7dfdc8d863",
+      "presets/brd-tame-lock.json": "2ecc224c7ebac20b837b20a38feb595c09f76ce57262483427d0aff9a7867ed1",
+      "presets/brd-tame.json": "37da9c0872d79a3c7f5fb9e99042bdcf56718c161a2d75472e99a370204b47b3",
+      "tame/trim.json": "b5d00b3ede79f333aef516685e60f1a5c675de8fccbaa768428f554279cc7426"
+     },
+     "d33017144a46": {
+      "levels.json": "fbdd7e9f57f2546f60858c9d1710cd19b10e726b63f373cd777717d537a8bdfa",
+      "lock/search.json": "3185f073daa605786845df264f8e84d2d435e65d09dd1246d3282471f53f1c5c",
+      "lock/start.json": "a4b0f219645c69ae20172eea94ba03dd60043a802d6871881870db7b7c8e8cbd",
+      "lock/trim.json": "68838cac644262aa0c34e1dbf500d15cae03e46b4bf98deb9701383724a620b9",
+      "presets/brd-tame-lock.json": "42745b5f3556055beab46a269f01196ec7fe055d001bb86ea1cb6e7e56dca9b2",
+      "presets/brd-tame.json": "3a3748ad51f89527f657a02fc3e9aac3038a8dfefdb9912015eb8945b90c4b8a",
+      "tame/trim.json": "4ae343923ca757aa20aaf35e77e52cdc4fd364566e121095bff397a4df975b49"
+     }
+    }
+   },
+   "phase_board_tame_released_2": {
+    "sealed": "brdu-1's key and level match for song set released-2, before its cards join the page",
+    "song_set": "released-2",
+    "cards": [
+     6,
+     11
+    ],
+    "key_sha256": "224706a0a923d58b3e2f04a43a3949f1e153f7cb775235545b329ee93a96ed4f",
+    "match_sha256": "2126a4e8b6bb3ae70a0c187245a65c34be65f4845838c66c3b3707060cd09096",
+    "survey3": "survey3 retired unread, 2026-12-13, user: one page",
+    "changes": [
+     "6 more released songs join brdu-1 as more cards on the same page and db (BRDU_TABLE's 'more released songs')",
+     "brd-tame only: brd-tame-lock is not made (dropped from brdu-1); Product off as before"
+    ],
+    "notes": {
+     "51ec2f53205c": "re-run on the solo (crunch) so that the card can differ: the first run (the intro riff, tag 91a5b623c17e, kept) found no steady window ('none steady') and fell back to brd-model, so brd-tame could only equal it",
+     "cfc165f7b89d": "re-run on the solo (crunch) so that the card can differ: the first run (the intro, clean, tag bd72bde8fbfb, kept) found no steady window ('none steady') and fell back to brd-model, so brd-tame could only equal it",
+     "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
+     "2f61d289fe40": "the solo, not R1's main part: the main part's span holds singing (the user's scope note) and its intro is too short for a 10-s window clear of the start"
+    },
+    "members": [
+     "brd-model",
+     "brd-tame"
+    ],
+    "deciding": [
+     "brd-tame",
+     "brd-model"
+    ],
+    "beside": [],
+    "page_db": "survey4",
+    "kept": [
+     "blind letters, each song's its own",
+     "F1: identical presets share a letter and read as a tie",
+     "level-matched by outputGain only, each final file nulled against its first render",
+     "the controls-seen checkbox (N6)",
+     "the regular layout, one card per song"
+    ],
+    "songs": {
+     "51ec2f53205c": {
+      "title": "Back In Black",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0549,
+      "worst_null_db": -133.71268163648568,
+      "card": 6,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "164f3095d02f": {
+      "title": "Sultans of Swing",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0231,
+      "worst_null_db": -134.44228734452668,
+      "card": 7,
+      "part": "middle solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "9ffda3cedbd3": {
+      "title": "Wonderful Tonight",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.077,
+      "worst_null_db": -125.65368346034377,
+      "card": 8,
+      "part": "intro lead",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "cfc165f7b89d": {
+      "title": "Gravity",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0272,
+      "worst_null_db": -125.8574942563083,
+      "card": 9,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 0.0,
+       "fits": true,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "e387c6e0ae1e": {
+      "title": "Autumn Leaves",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0303,
+      "worst_null_db": -124.90339599154935,
+      "card": 10,
+      "part": "outro lead",
+      "product_level": {
+       "shortfall_db": 2.07,
+       "fits": false,
+       "model_shortfall_db": 0.0
+      }
+     },
+     "2f61d289fe40": {
+      "title": "How Long",
+      "letters": 2,
+      "shared_letters": 0,
+      "left_off": [
+       "brd-prod",
+       "brd-tame-lock"
+      ],
+      "target_lufs": -8.53,
+      "target_why": "the 2026-12-13 page's Model median",
+      "spread_db": 0.0768,
+      "worst_null_db": -127.84384793715168,
+      "card": 11,
+      "part": "solo",
+      "product_level": {
+       "shortfall_db": 40.04,
+       "fits": false,
+       "model_shortfall_db": 0.0
+      }
+     }
+    },
+    "renders": {
+     "match": 48,
+     "phase2": 389
+    },
+    "phase2_plan_sha256": "599462d0234a52bb86bc8854c74b65ea5033c316e39b8ea182892f795ff74408",
+    "phase2_records": {
+     "51ec2f53205c": {
+      "levels.json": "42ebf589406ede81d9a0781dd23ad72f6972087e7cdcd00efbaf61414e7f0b73",
+      "presets/brd-tame.json": "1d3862df7502f921a5695df6a087f35b6e04262b95143caddc857e9a2e1261f0",
+      "tame/trim.json": "7322ca0bb217c329c086cecb320f546b2367a8911e074f192be59156d6c8490a"
+     },
+     "164f3095d02f": {
+      "levels.json": "7231179828a9e0fcf00378f1c04f27b85d00f49eb35e7f666c5ca01faf2172ca",
+      "presets/brd-tame.json": "be0e9d13db7f6b788bd7d4facc482682c6e9c3f7c6efc0c16c37967f210f4a55",
+      "tame/trim.json": "0885872bb07fc10b6c86545b6d77bf6a5ce62c5af0f45077578913eba8946ac4"
+     },
+     "9ffda3cedbd3": {
+      "levels.json": "764d2fbe6ea51500130dcdb2bd259431974acf043b4c6b9f51a713b5f632effb",
+      "presets/brd-tame.json": "d25d65424ca7f075ff1592473c1ca5afaff688d8012306d8cfd93e8006262265",
+      "tame/trim.json": "b6a1f50f5c467914d6efe35f001881ec910c8cf57d1ffd100e0f0a3458ac91ca"
+     },
+     "cfc165f7b89d": {
+      "levels.json": "baac52388a91458a98b7533a7570338151183d12bb5849009bbb9fe7d40be854",
+      "presets/brd-tame.json": "491d18ff06ec7492bef1e71ac242ea4a9f56d40f94380f6cea47fa4df0b04e22",
+      "tame/trim.json": "9a9a0bb0e7b5dd7b44c53386a608c446e502680cba2061db189ed0ec9e35d420"
+     },
+     "e387c6e0ae1e": {
+      "levels.json": "c415c05d8f74c993fa41ed328b00155adfd50a1180ff5b9872e27f1b10774385",
+      "presets/brd-tame.json": "b39d36e33018a9076f665d2132fdaaa755456dd270014e6749903b0bbfbfe8c5",
+      "tame/trim.json": "86d2457149ac6c5d8b7f5e996fea6a56a1abba6c0c2bc0b2266d5c820aaf2fa8"
+     },
+     "2f61d289fe40": {
+      "levels.json": "3ee564449d6bca6407eb0484d11840d3d4fdbb1801f75b9f8b325fb1d717f6a0",
+      "presets/brd-tame.json": "20f4036c5e63961b15d98a7df80437c1d9dbed553f27b2de14ddc24fc6c558a8",
+      "tame/trim.json": "e198418d88e632af18aa1a255960d004dcd339dad214f984d073cfdbfeda273a"
+     }
+    },
+    "product_level_note": "Product's level condition per song (as for Long Road on the first 5): Product is off the page anyway; How Long's Product is 40.0 dB short and Autumn Leaves' 2.1 dB short on the stock DIs, so neither could be brought to the reference loudness by the output control"
+   },
+   "phase_board_tame_trim": {
+    "declared": "2026-12-15, Phase 1 of the brd-tame plan (78a377ed...), the review's N1 cut (rows: the stored answer, the trim-back at 0.05, 0.025 and 0.10, the EQ put back, the level knob put back) plus the Phase 1 review's B1 (the shipped row, the deciding base) and B2 (a reference miss dropped and counted); the user's yes 2026-12-15; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-tame (the product's search, then the trim-back at 0.05, the level condition and the loudness step) against what the product ships today, on the built songs where the current route won: brda-1: brd-rebuild heard above brd-model 16/3/0 (real-amp clean); brdd-1: brd-dyn heard above brd-model 8/3/2 (built crunch)",
+     "product_change": "TMK keeps on a class: the product's search route ships tamed on that class in the any-Mac release (Phase 5); costs: the 0.025 rung read the same way, then the product stays as shipped; open: stop and report",
+     "cheapest": "the stored searches replayed (zero renders), the trim-back at three rungs sharing one cache, seven rows through the true DI; about 4.0k renders; no reserve songs unless TMK reads open, and then only after a report",
+     "next": "TMK_ACTIONS",
+     "end_to_end": "by the score through the true DI on the held half B, beside the ear wins brda-1 16/3/0 and brdd-1 8/3/2; brdu-1 was level, 6/5/0"
+    },
+    "sets": {
+     "brda-1": {
+      "cls": "clean",
+      "entry": "brd-rebuild",
+      "work": "board-realamp/work",
+      "scorer": "realamp"
+     },
+     "brdd-1": {
+      "cls": "crunch",
+      "entry": "brd-dyn",
+      "work": "board-dyn/crunch/rebuild",
+      "scorer": "built"
+     }
+    },
+    "songs": "each set's stored plan.json order, the songs with a carrier and a stored search (brda-1 19, brdd-1 13); fallbacks to brd-model are not part of the set",
+    "rows": {
+     "control": "the stored answer (the entry's preset as heard), re-rendered: within SCORE_TOL of its stored J0 on half B, else the song is dropped and counted (the reproduction control)",
+     "shipped": "the stored answer as the product ships it today (board_tame_run.ship: the inert time effects reset, brd-model's gate by GATE_FROM), output gain as stored (J0 normalises loudness, so the output-level step cannot move it): the deciding base (B1); a song whose shipped form equals the stored answer reuses its render",
+     "trim-0.025": "the trim-back at 0.025, the level condition, the loudness step (beside); a fallback is brd-model's preset",
+     "trim-0.05": "the trim-back at 0.05, the level condition, the loudness step (the entry); a fallback is brd-model's preset",
+     "trim-0.1": "the trim-back at 0.1, the level condition, the loudness step (beside); a fallback is brd-model's preset",
+     "eq-back": "the stored answer with the nine graphic EQ bands at the search's start (beside)",
+     "level-back": "the stored answer with the amp's level knob (LOCK_KNOB) at the search's start (beside)"
+    },
+    "scorer": {
+     "brda-1": "board_realamp_run.render_card + judge_amp: J0 against the amp track through the true DI at the song's measured lag",
+     "brdd-1": "board_realamp_run.render_card + board.judge_truth: J0 against the true guitar, lag 0",
+     "half": "B (held); A beside",
+     "renders": "2 a distinct preset; a row equal to another reuses it"
+    },
+    "by_the_score": "TMK is a read by the score, never a heard result; a keeps reads 'no cost shown by the score on the built songs', with the session-clustered hi90 and the jackknife beside",
+    "trim_back": "as phase_board_tame declares it (board_tame_run.trim_rung): the reference within START_TOL of the record's final_fresh (one rerun, else every rung falls back 'reference'); brd-model's live-stock level measured once a song (4 renders); the three rungs share the evaluations, the fresh finals and the loudness steps by the canonical setting; a level fallback is brd-model's preset and stays in the read (what the tamed product would ship)",
+    "read": {
+     "code": "TMK",
+     "deciding": "ln(J0_B trim-0.05 / J0_B shipped) per song, per class",
+     "songs": "a song enters the deciding interval when its control reproduces and no rung fell back for 'reference' (B2: a reference miss is a failed measurement, dropped and counted; beside, the read with those songs scored as brd-model's preset)",
+     "interval": "the 90% t interval over songs (df n - 1; product_stock.interval)",
+     "table": [
+      {
+       "code": "TMK-keeps",
+       "when": "the mean at or under +0.05 and the 90% interval's upper end under +0.10",
+       "reads": "the trim-back keeps the gain"
+      },
+      {
+       "code": "TMK-costs",
+       "when": "the mean above +0.05 and the 90% interval wholly above 0",
+       "reads": "the trim-back costs"
+      },
+      {
+       "code": "TMK-open",
+       "when": "anything else: neither of the above, or no interval (under 2 readable songs, or a non-finite score)",
+       "reads": "open"
+      }
+     ],
+     "actions": [
+      {
+       "entry": "TMK-keeps",
+       "low": null,
+       "action": "ship-0.05",
+       "then": "a product unit ships the tamed step at 0.05 on this class's route (Phase 5)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-keeps",
+       "action": "ship-0.025",
+       "then": "a product unit ships the tamed step at 0.025 on this class's route (Phase 5)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-costs",
+       "action": "as-shipped",
+       "then": "the product stays as shipped on this class (the output-level step only)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-open",
+       "action": "stop",
+       "then": "stop and report; the 41 reserve songs (brdr-1, brdr-2, brdr-3; about 5.1k renders) only after the report"
+      },
+      {
+       "entry": "TMK-open",
+       "low": null,
+       "action": "stop",
+       "then": "stop and report; the 41 reserve songs (brdr-1, brdr-2, brdr-3; about 5.1k renders) only after the report"
+      }
+     ],
+     "low_rung": "trim-0.025, read the same way only when the entry costs",
+     "beside": [
+      "the 0.10 rung against shipped",
+      "the rungs against the stored answer",
+      "shipped against the stored answer (the gate's own share)",
+      "the two group rows against the stored answer",
+      "the read with the reference misses scored as brd-model's preset (B2)",
+      "the session-clustered interval (product_stock.sessions_of)",
+      "the delete-one-song jackknife (codes; 'same' or not)",
+      "N3: each song's carrier trim loss beside its true-DI change"
+     ],
+     "pooled": "none: per class only",
+     "score_tol": 0.005,
+     "thresholds": {
+      "keep_mean": 0.05,
+      "keep_hi90": 0.1,
+      "cost_mean": 0.05
+     },
+     "refusal": "read refuses before phase_board_tame_trim_records holds records.json's sha256 on origin/main, and refuses a second read"
+    },
+    "reported": [
+     "range-end controls before and after (N5)",
+     "EQ bands at +-12 dB before and after",
+     "level lost on the carrier before and after; the live-stock shortfalls",
+     "level repairs",
+     "fallbacks by reason",
+     "the drop counts per class (control, reference), leading the hand-back",
+     "renders"
+    ],
+    "keys": {
+     "declaration": "phase_board_tame_trim",
+     "records": "phase_board_tame_trim_records",
+     "outcome": "phase_board_tame_trim_outcome"
+    },
+    "code": [
+     "learn/board_tame.py",
+     "learn/board_tame_run.py (trim_rung)",
+     "learn/board_tame_built.py"
+    ],
+    "renders": {
+     "expected_about": 4000,
+     "shipped_row_at_most": 64,
+     "note": "an expectation, not a limit (F2)",
+     "declaration": 0
+    },
+    "names": "phase_board_tame_trim, TMK-keeps/-costs/-open, eq-back, level-back, board-tame/trim/ grepped unused 2026-12-15 (learn, tests, docs, scripts, the ledger)"
+   },
+   "phase_board_tame_trim_records": {
+    "sealed": "brd-tame Phase 1's records (trim.json, score.json and presets of the 32 built songs), before the read TMK; the audit (2026-12-15, CONFIRMED WITH CORRECTIONS, wording only) came first",
+    "sha256": "e9442f75ed292fb0efddf44d9211587304ab3929a99c38fb4cb553faf482ccc7",
+    "plan_sha256": "c8a725da19334b73e8a2a93c39660e9ca96c6f0ac7a696e54ccbd1a223b26fa4",
+    "code": "466e552747d1f459d9e88de333f175280841da87",
+    "songs": 32,
+    "files": 256,
+    "renders": 3519,
+    "drops": {
+     "clean": {
+      "control": 0,
+      "reference": 0,
+      "deciding_songs": 19
+     },
+     "crunch": {
+      "control": 0,
+      "reference": 0,
+      "deciding_songs": 13
+     }
+    },
+    "next": "read (TMK, once), then phase_board_tame_trim_outcome with read.json's sha256"
+   },
+   "phase_board_tame_trim_outcome": {
+    "sealed": "2026-12-16, at origin/main c0b67a53 (#728): `learn.board_tame_built read` run once on 2026-12-15 from a worktree pinned and clean at c0b67a53; its codes equal the audit's (brd-tame-p1-audit, CONFIRMED WITH CORRECTIONS, wording only), computed before the read; zero renders",
+    "read_sha256": "987295d524845c20e1f11efe0d57aab17cfd83bcc9a15f22dc0f0f8f35912ffc",
+    "records_sha256": "e9442f75ed292fb0efddf44d9211587304ab3929a99c38fb4cb553faf482ccc7",
+    "audit_sha256": "7070d92c40e9494c1fbd43c37d90d38d13a88f177cfb643adf5574ed376ac974",
+    "code": "466e552747d1f459d9e88de333f175280841da87",
+    "read_at": "c0b67a532580202f597aa980b7fe155a37e2f294",
+    "classes": {
+     "clean": {
+      "songs": 19,
+      "deciding_songs": 19,
+      "dropped": {
+       "control": 0,
+       "reference": 0
+      },
+      "entry_code": "TMK-keeps",
+      "low_code": null,
+      "action": "ship-0.05",
+      "deciding": {
+       "code": "TMK-keeps",
+       "n": 19,
+       "mean": 0.0197,
+       "ci90": [
+        -0.0058,
+        0.0452
+       ],
+       "by_session": {
+        "n": 13,
+        "mean": 0.017,
+        "ci90": [
+         -0.0141,
+         0.0481
+        ]
+       },
+       "jackknife_same": true
+      },
+      "beside": {
+       "shipped": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.0001,
+        "ci90": [
+         -0.0,
+         0.0002
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0001,
+         "ci90": [
+          -0.0001,
+          0.0002
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.025": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.007,
+        "ci90": [
+         -0.0206,
+         0.0345
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0091,
+         "ci90": [
+          -0.0226,
+          0.0408
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.1": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.02,
+        "ci90": [
+         -0.0214,
+         0.0614
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.013,
+         "ci90": [
+          -0.0329,
+          0.0589
+         ]
+        },
+        "jackknife_same": true
+       },
+       "eq-back": {
+        "code": "TMK-open",
+        "n": 19,
+        "mean": 0.036,
+        "ci90": [
+         -0.0308,
+         0.1029
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.023,
+         "ci90": [
+          -0.0555,
+          0.1015
+         ]
+        },
+        "jackknife_same": false
+       },
+       "level-back": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.0012,
+        "ci90": [
+         -0.0039,
+         0.0062
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0034,
+         "ci90": [
+          -0.0033,
+          0.0101
+         ]
+        },
+        "jackknife_same": true
+       }
+      }
+     },
+     "crunch": {
+      "songs": 13,
+      "deciding_songs": 13,
+      "dropped": {
+       "control": 0,
+       "reference": 0
+      },
+      "entry_code": "TMK-keeps",
+      "low_code": null,
+      "action": "ship-0.05",
+      "deciding": {
+       "code": "TMK-keeps",
+       "n": 13,
+       "mean": 0.0011,
+       "ci90": [
+        -0.0857,
+        0.0879
+       ],
+       "by_session": {
+        "n": 3,
+        "mean": -0.0105,
+        "ci90": [
+         -0.1029,
+         0.0819
+        ]
+       },
+       "jackknife_same": false
+      },
+      "beside": {
+       "shipped": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": -0.0288,
+        "ci90": [
+         -0.0642,
+         0.0066
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": -0.0363,
+         "ci90": [
+          -0.09,
+          0.0175
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.025": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": 0.0124,
+        "ci90": [
+         -0.06,
+         0.0849
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": -0.0056,
+         "ci90": [
+          -0.1351,
+          0.1238
+         ]
+        },
+        "jackknife_same": false
+       },
+       "trim-0.1": {
+        "code": "TMK-open",
+        "n": 13,
+        "mean": 0.01,
+        "ci90": [
+         -0.1202,
+         0.1402
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.0067,
+         "ci90": [
+          -0.0554,
+          0.0688
+         ]
+        },
+        "jackknife_same": false
+       },
+       "eq-back": {
+        "code": "TMK-costs",
+        "n": 13,
+        "mean": 0.1541,
+        "ci90": [
+         0.0456,
+         0.2625
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.1283,
+         "ci90": [
+          -0.0568,
+          0.3134
+         ]
+        },
+        "jackknife_same": true
+       },
+       "level-back": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": 0.0083,
+        "ci90": [
+         -0.0142,
+         0.0308
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.0044,
+         "ci90": [
+          -0.0322,
+          0.0409
+         ]
+        },
+        "jackknife_same": true
+       }
+      }
+     }
+    },
+    "reading": "TMK (J0 through the true DI on held half B, ln trim-0.05 against the shipped answer, per song): clean TMK-keeps, crunch TMK-keeps; both actions ship-0.05. No cost shown by the score on the built songs (never \"sounds the same\"; nothing here is heard). Clean keeps with margin (hi90 +0.045; the session read and the jackknife agree). Crunch keeps, narrowly: hi90 +0.088 against 0.10, shown by session on df 2, the jackknife not the same (6 of 13 deletions give TMK-open); about +0.024 of the crunch mean (+0.0011 against -0.0244 without it) comes from one level fallback to brd-model (eeade83fcc02, +0.307); the trim moves 7 of 13 crunch songs by more than 0.1 by the score, both ways, so the tamed crunch preset will sound different from today's on about half the songs. Clean 498a84f37e7f's stored answer is -49.6 LUFS on the carrier (38.2 dB under brd-model's preset): the product's output-level step must act after the trim, and does (0.7.140); clean's 'level lost +0.57 dB' mean is carried by that song (about -1.5 dB without it). Released songs: this says nothing (brdu-1 6/5/0, not known); the built-song ear wins (brda-1 16/3/0, brdd-1 8/3/2) were won by the untamed presets and are not re-heard",
+    "board": "no board change: brd-rebuild (clean) and brd-dyn (crunch) stay the current best; brd-tame is their tamed form, shipped as the product's step after the search (0.7.140) on this not-worse check by the score",
+    "next": "Phase 5: the product unit (both rebuild routes, the trim-back at 0.05, the level condition, then the output level), parity against Phase 2's and Phase 1's presets, then the user's call on a heard re-read"
    }
   }
  ],

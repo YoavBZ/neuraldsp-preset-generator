@@ -1,7 +1,8 @@
 """brd-tame: the search route without free level and without cheap extremes (the brd-tame plan, 2026-12-13, with its
 review's binding amendments B1-B8; ledger `board` `phase_board_tame`). The pure core, the declaration and the reduced
-diagnosis (Phase 0, B3). The runners are `learn/board_tame_run.py` (Phase 2's renders) and `learn/board_tame_page.py`
-(the released presets' level match, letters, install and cards).
+diagnosis (Phase 0, B3); Phase 1's read TMK (`TMK_TABLE`, `TMK_ACTIONS`, `tmk_read`, ledger `phase_board_tame_trim`).
+The runners are `learn/board_tame_run.py` (Phase 2's renders), `learn/board_tame_built.py` (Phase 1's built-song
+check) and `learn/board_tame_page.py` (the released presets' level match, letters, install and cards).
 
     $MAIN -m learn.board_tame table | power | declare                     # zero renders
     $MAIN -m learn.board_tame diag --data-dir ~/ndsp-presets             # zero renders: diag.json, once
@@ -89,6 +90,35 @@ DB_TOL = 1e-3               # dB read through fmt's 6 significant digits (-16.22
 RELEASED_DIR = "auditions/product-2026-12-08"
 RELEASED = {"0aa35f8558e8": "Cut It Out", "259c124f27b8": "Long Road Out of Eden", "8442bb1833b0": "Still Got the Blues",
             "cd46415907dd": "Hotel California Felder 1", "d33017144a46": "Frail Grasp Big Picture"}
+
+# --- the song sets (2026-12-13: brdu-1 not known at 5 cards is BRDU_TABLE's "more released songs") ---------------------
+# `released` is the 5 songs above, as sealed in `phase_board_tame_released` (its paths and outputs unchanged).
+# `released-2` is 6 more released songs (the user's downloads and two R1 songs, 2026-12-13): today's product runs
+# (main 5c8789a6, 0.7.139) under RELEASED_2_DIR, brd-tame only (brd-tame-lock dropped from brdu-1), cards 6-11 on the
+# same page and db, sealed in KEY_RELEASED_2. Titles and part names only; spans, files and settings stay out of git.
+
+RELEASED_2_DIR = "auditions/product-2026-12-13"
+RELEASED_2 = {"51ec2f53205c": "Back In Black", "164f3095d02f": "Sultans of Swing", "9ffda3cedbd3": "Wonderful Tonight",
+              "cfc165f7b89d": "Gravity", "e387c6e0ae1e": "Autumn Leaves", "2f61d289fe40": "How Long"}
+RELEASED_2_PARTS = {"51ec2f53205c": "solo", "164f3095d02f": "middle solo", "9ffda3cedbd3": "intro lead",
+                    "cfc165f7b89d": "solo", "e387c6e0ae1e": "outro lead", "2f61d289fe40": "solo"}
+RELEASED_2_NOTES = {"51ec2f53205c": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro "
+                                     "riff, tag 91a5b623c17e, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
+                    "cfc165f7b89d": ("re-run on the solo (crunch) so that the card can differ: the first run (the intro, "
+                                     "clean, tag bd72bde8fbfb, kept) found no steady window ('none steady') and fell "
+                                     "back to brd-model, so brd-tame could only equal it"),
+                    "164f3095d02f": "the file is an edit of the album cut; its middle solo is intact",
+                    "2f61d289fe40": ("the solo, not R1's main part: the main part's span holds singing (the user's "
+                                     "scope note) and its intro is too short for a 10-s window clear of the start")}
+KEY_RELEASED_2 = KEY + "_released_2"
+DEFAULT_SET = "released"
+SONG_SETS = {
+    "released": {"dir": RELEASED_DIR, "songs": RELEASED, "key": KEY_RELEASED, "first_card": 1, "lock": True,
+                 "parts": {}, "notes": {}},
+    "released-2": {"dir": RELEASED_2_DIR, "songs": RELEASED_2, "key": KEY_RELEASED_2,
+                   "first_card": len(RELEASED) + 1, "lock": False, "parts": RELEASED_2_PARTS, "notes": RELEASED_2_NOTES},
+}
 
 # --- the lock (B4) --------------------------------------------------------------------------------------------------------
 
@@ -803,6 +833,298 @@ def power_rows(draws=None):
     draws = draws or B.POWER_DRAWS
     return [{"cards": n, "share": s, "tie": t, "power": round(B.power(n, s, t, draws), 4)}
             for n in POWER_CARDS for s in POWER_SHARES for t in POWER_TIES]
+
+
+# --- Phase 1: the built-song check and its read TMK (zero renders; ledger phase_board_tame_trim) ---------------------------
+
+KEY_TRIM = KEY + "_trim"                          # Phase 1's declaration; records and outcome: KEY_TRIM_RECORDS, _OUTCOME
+TRIM_DIR = "trim"                                 # <data>/board-tame/trim/
+BUILT_SETS = {                                    # the built songs where the current route won, each set's stored run
+    "brda-1": {"cls": "clean", "entry": "brd-rebuild", "root": "board-realamp", "work": "board-realamp/work",
+               "scorer": "realamp", "won": "brda-1: brd-rebuild heard above brd-model 16/3/0 (real-amp clean)"},
+    "brdd-1": {"cls": "crunch", "entry": "brd-dyn", "root": "board-dyn/crunch", "work": "board-dyn/crunch/rebuild",
+               "scorer": "built", "won": "brdd-1: brd-dyn heard above brd-model 8/3/2 (built crunch)"},
+}
+CLASSES = ("clean", "crunch")
+ENTRY_RUNG, LOW_RUNG = EPS, RUNGS[0]              # the entry's rung (0.05) and the rung read after a cost (0.025)
+
+
+def rung_row(eps):
+    return f"trim-{eps:g}"
+
+
+CONTROL = "control"                               # the stored answer again: the reproduction control (drops a song)
+SHIPPED = "shipped"                               # B1: the stored answer as the product ships it today: the base
+GROUP_ROWS = ("eq-back", "level-back")            # N1: the graphic EQ put back; the amp level knob put back
+RUNG_ROWS = tuple(rung_row(e) for e in (ENTRY_RUNG, *(e for e in RUNGS if e != ENTRY_RUNG)))
+ROWS = (CONTROL, SHIPPED, *RUNG_ROWS, *GROUP_ROWS)
+BASE = {**{r: SHIPPED for r in RUNG_ROWS}, **{r: CONTROL for r in GROUP_ROWS}, SHIPPED: CONTROL}   # each row's read
+SCORE_TOL = 0.005                                 # the control row: |ln(J0 fresh / J0 stored)| on half B
+TMK_KEEP_MEAN, TMK_KEEP_HI, TMK_COST_MEAN = 0.05, 0.10, 0.05
+TMK_KEEPS, TMK_COSTS, TMK_OPEN = "TMK-keeps", "TMK-costs", "TMK-open"
+TMK_TABLE = (
+    {"code": TMK_KEEPS, "when": "the mean at or under +0.05 and the 90% interval's upper end under +0.10",
+     "reads": "the trim-back keeps the gain"},
+    {"code": TMK_COSTS, "when": "the mean above +0.05 and the 90% interval wholly above 0",
+     "reads": "the trim-back costs"},
+    {"code": TMK_OPEN, "when": ("anything else: neither of the above, or no interval (under 2 readable songs, or a "
+                                "non-finite score)"), "reads": "open"},
+)
+_TMK_WHEN = {
+    TMK_KEEPS: lambda s: s["finite"] and s["mean_le"] and s["hi_lt"],
+    TMK_COSTS: lambda s: s["finite"] and not s["mean_le"] and s["lo_gt"],
+    TMK_OPEN: lambda s: not s["finite"] or (s["mean_le"] and not s["hi_lt"]) or (not s["mean_le"] and not s["lo_gt"]),
+}
+
+
+def tmk_state(read):
+    """(Pure.) The features TMK reads off a 90% interval ({"mean", "lo90", "hi90"}, `product_stock.interval`)."""
+    m, lo, hi = (read or {}).get("mean"), (read or {}).get("lo90"), (read or {}).get("hi90")
+    fin = all(isinstance(v, (int, float)) and math.isfinite(v) for v in (m, lo, hi))
+    return {"finite": fin, "mean_le": fin and m <= TMK_KEEP_MEAN, "hi_lt": fin and hi < TMK_KEEP_HI,
+            "lo_gt": fin and lo > 0}
+
+
+def tmk_states():
+    return [{"finite": f, "mean_le": m, "hi_lt": h, "lo_gt": lo} for f in (False, True) for m in (False, True)
+            for h in (False, True) for lo in (False, True) if f or not (m or h or lo)]
+
+
+def tmk_cells(state):
+    return [c["code"] for c in TMK_TABLE if _TMK_WHEN[c["code"]](state)]
+
+
+def tmk_table_problems():
+    """(Pure.) The guard: every state hits exactly one cell, every cell is reached, the codes are unique."""
+    out, hit = [], set()
+    codes = [c["code"] for c in TMK_TABLE]
+    if len(set(codes)) != len(codes) or set(codes) != set(_TMK_WHEN):
+        out.append("the codes are not unique or not the predicates'")
+    for s in tmk_states():
+        got = tmk_cells(s)
+        if len(got) != 1:
+            out.append(f"{s} hits {got or 'no cell'}")
+        hit.update(got)
+    return out + [f"{c} is never reached" for c in codes if c not in hit]
+
+
+def tmk_code(read):
+    got = tmk_cells(tmk_state(read))
+    if len(got) != 1:
+        raise SystemExit(f"TMK_TABLE: {read} hits {got}")
+    return got[0]
+
+
+STOP_REPORT = "stop and report; the 41 reserve songs (brdr-1, brdr-2, brdr-3; about 5.1k renders) only after the report"
+TMK_ACTIONS = (                                    # per class: the entry's code, then the low rung's when it costs
+    {"entry": TMK_KEEPS, "low": None, "action": "ship-0.05",
+     "then": "a product unit ships the tamed step at 0.05 on this class's route (Phase 5)"},
+    {"entry": TMK_COSTS, "low": TMK_KEEPS, "action": "ship-0.025",
+     "then": "a product unit ships the tamed step at 0.025 on this class's route (Phase 5)"},
+    {"entry": TMK_COSTS, "low": TMK_COSTS, "action": "as-shipped",
+     "then": "the product stays as shipped on this class (the output-level step only)"},
+    {"entry": TMK_COSTS, "low": TMK_OPEN, "action": "stop", "then": STOP_REPORT},
+    {"entry": TMK_OPEN, "low": None, "action": "stop", "then": STOP_REPORT},
+)
+
+
+def tmk_action(entry_code, low_code):
+    """(Pure.) The class's action: the entry rung's code; the low rung is read only when the entry costs."""
+    low = low_code if entry_code == TMK_COSTS else None
+    got = [a for a in TMK_ACTIONS if a["entry"] == entry_code and a["low"] == low]
+    if len(got) != 1:
+        raise SystemExit(f"TMK_ACTIONS: ({entry_code}, {low}) hits {len(got)} rows")
+    return got[0]
+
+
+def tmk_action_problems():
+    """(Pure.) The guard: every (entry, low) pair the read can give reaches exactly one row; every row is reached."""
+    out, hit = [], set()
+    codes = [c["code"] for c in TMK_TABLE]
+    for e in codes:
+        for lo in codes:
+            low = lo if e == TMK_COSTS else None
+            got = [i for i, a in enumerate(TMK_ACTIONS) if a["entry"] == e and a["low"] == low]
+            if len(got) != 1:
+                out.append(f"({e}, {lo}) reaches {len(got)} rows")
+            hit.update(got)
+    return out + [f"row {i} is never reached" for i in range(len(TMK_ACTIONS)) if i not in hit]
+
+
+def group_row(answer, start, amp, row):
+    """(Pure.) A group row's settings: the stored answer with the group put back at the search's start ("eq-back": the
+    nine graphic EQ bands; "level-back": the amp's level knob, `LOCK_KNOB`). -> (settings, [keys changed])."""
+    keys = eq_bands(amp) if row == "eq-back" else (LOCK_KNOB[amp],) if row == "level-back" else None
+    if keys is None:
+        raise SystemExit(f"no group row {row!r}")
+    out, changed = dict(answer), []
+    for k in keys:
+        if k in start and k in answer and str(answer[k]) != str(start[k]):
+            out[k] = start[k]
+            changed.append(k)
+    return out, sorted(changed)
+
+
+def ln_of(v, ref):
+    """(Pure.) ln(v / ref), +inf when either is not a finite positive number."""
+    ok = all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in (v, ref))
+    return math.log(v / ref) if ok else math.inf
+
+
+def eq_at_12(settings, amp):
+    """(Pure.) The graphic EQ bands at +-12 dB (within DB_TOL)."""
+    return sum(abs(abs(float(settings[b])) - 12.0) <= DB_TOL for b in eq_bands(amp) if b in settings)
+
+
+def deciding(s):
+    """(Pure.) A song enters the deciding interval: its control reproduced (within SCORE_TOL) and no reference miss
+    (B2: a miss is a failed measurement, dropped and counted; a level fallback stays in as brd-model's preset)."""
+    return bool(s["control_ok"]) and not s.get("reference_miss")
+
+
+def tmk_rows(songs, row, base=None, keep=deciding):
+    """(Pure.) {tag: ln(J0_B row / J0_B base)} over the songs `keep` admits; base defaults to the row's `BASE`."""
+    b = base or BASE[row]
+    return {t: ln_of(s["j0"][row]["B"], s["j0"][b]["B"]) for t, s in sorted(songs.items()) if keep(s)}
+
+
+def jackknife(d, tq=None):
+    """(Pure, beside.) Delete one song at a time: each remainder's interval and TMK code. -> {"codes", "same",
+    "max_mean", "max_hi90"}."""
+    from learn import product_stock as S
+
+    full = tmk_code(S.interval(list(d.values()), tq))
+    codes, means, his = {}, [], []
+    for t in d:
+        r = S.interval([v for k, v in d.items() if k != t], tq)
+        codes[t] = tmk_code(r)
+        if r["mean"] is not None:
+            means.append(r["mean"])
+            his.append(r["hi90"])
+    return {"codes": codes, "same": all(c == full for c in codes.values()),
+            "max_mean": max(means) if means else None, "max_hi90": max(his) if his else None}
+
+
+def _one_read(d, sessions, tq):
+    from learn import product_stock as S
+
+    r = S.interval(list(d.values()), tq)
+    return {"d": d, "read": r, "code": tmk_code(r),
+            "by_session": S.cluster_interval(d, sessions or {}, tq) if sessions is not None else None,
+            "jackknife": jackknife(d, tq)}
+
+
+def tmk_read(songs, sessions=None, tq=None):
+    """(Pure.) TMK per class. songs: {tag: {"set", "cls", "control_ok", "reference_miss", "j0": {row: {"A", "B"}},
+    "carrier_loss": {row: ln}}}; sessions: {tag: session} (beside).
+    Deciding (B1): the per-song 90% t interval (df n - 1) of ln(J0_B entry / J0_B shipped) over the class's deciding
+    songs (`deciding`: the control reproduced, no reference miss), `tmk_code`; the low rung read the same way when the
+    entry costs; `tmk_action`. Beside: each row against its `BASE` (the other rung; the group rows and shipped against
+    the stored answer), the rungs against the stored answer, the read with the reference misses scored as brd-model's
+    preset (B2), the session-clustered interval, the delete-one-song jackknife, N3's carrier loss beside the true-DI
+    change. -> {"classes": {cls: ...}}."""
+    out = {}
+    for cls in CLASSES:
+        mine = {t: s for t, s in songs.items() if s["cls"] == cls}
+        if not mine:
+            continue
+        reads = {row: _one_read(tmk_rows(mine, row), sessions, tq) for row in ROWS[1:]}
+        ctl_ok = (lambda s: bool(s["control_ok"]))
+        beside = {"against_stored": {row: _one_read(tmk_rows(mine, row, CONTROL), sessions, tq) for row in RUNG_ROWS},
+                  "with_reference_misses": {row: _one_read(tmk_rows(mine, row, keep=ctl_ok), sessions, tq)
+                                            for row in RUNG_ROWS}}
+        e, lo = rung_row(ENTRY_RUNG), rung_row(LOW_RUNG)
+        ent, low = reads[e]["code"], reads[lo]["code"]
+        act = tmk_action(ent, low)
+        out[cls] = {"songs": len(mine), "deciding_songs": sum(deciding(s) for s in mine.values()),
+                    "dropped": {"control": sorted(t for t, s in mine.items() if not s["control_ok"]),
+                                "reference": sorted(t for t, s in mine.items()
+                                                    if s["control_ok"] and s.get("reference_miss"))},
+                    "entry_code": ent, "low_code": low if ent == TMK_COSTS else None, "action": act["action"],
+                    "then": act["then"], "reads": reads, "beside": beside,
+                    "n3": {t: {"carrier_loss": (mine[t].get("carrier_loss") or {}).get(e), "true_di_ln": v}
+                           for t, v in reads[e]["d"].items()}}
+    return {"classes": out}
+
+
+def trim_declaration():
+    """`phase_board_tame_trim`'s body (zero renders; deterministic: the run refuses unless origin/main's ledger holds
+    exactly this)."""
+    return {
+        "declared": ("2026-12-15, Phase 1 of the brd-tame plan (78a377ed...), the review's N1 cut (rows: the stored "
+                     "answer, the trim-back at 0.05, 0.025 and 0.10, the EQ put back, the level knob put back) plus "
+                     "the Phase 1 review's B1 (the shipped row, the deciding base) and B2 (a reference miss dropped "
+                     "and counted); the user's yes 2026-12-15; zero renders at declaration"),
+        "gate": {
+            "board_entry": ("brd-tame (the product's search, then the trim-back at 0.05, the level condition and the "
+                            "loudness step) against what the product ships today, on the built songs where the "
+                            "current route won: " +
+                            "; ".join(s["won"] for s in BUILT_SETS.values())),
+            "product_change": ("TMK keeps on a class: the product's search route ships tamed on that class in the "
+                               "any-Mac release (Phase 5); costs: the 0.025 rung read the same way, then the product "
+                               "stays as shipped; open: stop and report"),
+            "cheapest": ("the stored searches replayed (zero renders), the trim-back at three rungs sharing one "
+                         "cache, seven rows through the true DI; about 4.0k renders; no reserve songs unless TMK reads "
+                         "open, and then only after a report"),
+            "next": "TMK_ACTIONS",
+            "end_to_end": ("by the score through the true DI on the held half B, beside the ear wins brda-1 16/3/0 "
+                           "and brdd-1 8/3/2; brdu-1 was level, 6/5/0")},
+        "sets": {k: {f: v[f] for f in ("cls", "entry", "work", "scorer")} for k, v in BUILT_SETS.items()},
+        "songs": ("each set's stored plan.json order, the songs with a carrier and a stored search (brda-1 19, "
+                  "brdd-1 13); fallbacks to brd-model are not part of the set"),
+        "rows": {CONTROL: "the stored answer (the entry's preset as heard), re-rendered: within SCORE_TOL of its "
+                          "stored J0 on half B, else the song is dropped and counted (the reproduction control)",
+                 SHIPPED: ("the stored answer as the product ships it today (board_tame_run.ship: the inert time "
+                           "effects reset, brd-model's gate by GATE_FROM), output gain as stored (J0 normalises "
+                           "loudness, so the output-level step cannot move it): the deciding base (B1); a song whose "
+                           "shipped form equals the stored answer reuses its render"),
+                 **{rung_row(e): f"the trim-back at {e:g}, the level condition, the loudness step "
+                                 f"({'the entry' if e == ENTRY_RUNG else 'beside'}); a fallback is brd-model's preset"
+                    for e in RUNGS},
+                 "eq-back": "the stored answer with the nine graphic EQ bands at the search's start (beside)",
+                 "level-back": "the stored answer with the amp's level knob (LOCK_KNOB) at the search's start (beside)"},
+        "scorer": {"brda-1": ("board_realamp_run.render_card + judge_amp: J0 against the amp track through the true "
+                              "DI at the song's measured lag"),
+                   "brdd-1": "board_realamp_run.render_card + board.judge_truth: J0 against the true guitar, lag 0",
+                   "half": "B (held); A beside", "renders": "2 a distinct preset; a row equal to another reuses it"},
+        "by_the_score": ("TMK is a read by the score, never a heard result; a keeps reads 'no cost shown by the score "
+                         "on the built songs', with the session-clustered hi90 and the jackknife beside"),
+        "trim_back": ("as phase_board_tame declares it (board_tame_run.trim_rung): the reference within START_TOL "
+                      "of the record's final_fresh (one rerun, else every rung falls back 'reference'); brd-model's "
+                      "live-stock level measured once a song (4 renders); the three rungs share the evaluations, the "
+                      "fresh finals and the loudness steps by the canonical setting; a level fallback is "
+                      "brd-model's preset and stays in the read (what the tamed product would ship)"),
+        "read": {"code": "TMK", "deciding": f"ln(J0_B {rung_row(ENTRY_RUNG)} / J0_B {SHIPPED}) per song, per class",
+                 "songs": ("a song enters the deciding interval when its control reproduces and no rung fell back "
+                           "for 'reference' (B2: a reference miss is a failed measurement, dropped and counted; "
+                           "beside, the read with those songs scored as brd-model's preset)"),
+                 "interval": "the 90% t interval over songs (df n - 1; product_stock.interval)",
+                 "table": [{k: c[k] for k in ("code", "when", "reads")} for c in TMK_TABLE],
+                 "actions": [dict(a) for a in TMK_ACTIONS],
+                 "low_rung": f"{rung_row(LOW_RUNG)}, read the same way only when the entry costs",
+                 "beside": ["the 0.10 rung against shipped", "the rungs against the stored answer",
+                            "shipped against the stored answer (the gate's own share)",
+                            "the two group rows against the stored answer",
+                            "the read with the reference misses scored as brd-model's preset (B2)",
+                            "the session-clustered interval "
+                            "(product_stock.sessions_of)", "the delete-one-song jackknife (codes; 'same' or not)",
+                            "N3: each song's carrier trim loss beside its true-DI change"],
+                 "pooled": "none: per class only",
+                 "score_tol": SCORE_TOL, "thresholds": {"keep_mean": TMK_KEEP_MEAN, "keep_hi90": TMK_KEEP_HI,
+                                                        "cost_mean": TMK_COST_MEAN},
+                 "refusal": ("read refuses before phase_board_tame_trim_records holds records.json's sha256 on "
+                             "origin/main, and refuses a second read")},
+        "reported": ["range-end controls before and after (N5)", "EQ bands at +-12 dB before and after",
+                     "level lost on the carrier before and after; the live-stock shortfalls", "level repairs",
+                     "fallbacks by reason", "the drop counts per class (control, reference), leading the hand-back",
+                     "renders"],
+        "keys": {"declaration": KEY_TRIM, "records": KEY_TRIM_RECORDS, "outcome": KEY_TRIM_OUTCOME},
+        "code": ["learn/board_tame.py", "learn/board_tame_run.py (trim_rung)", "learn/board_tame_built.py"],
+        "renders": {"expected_about": 4000, "shipped_row_at_most": 64, "note": "an expectation, not a limit (F2)",
+                    "declaration": 0},
+        "names": "phase_board_tame_trim, TMK-keeps/-costs/-open, eq-back, level-back, board-tame/trim/ grepped "
+                 "unused 2026-12-15 (learn, tests, docs, scripts, the ledger)",
+    }
 
 
 # --- the diagnosis (zero renders; B3's reduced Phase 0) --------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 level match's pure parts, the install's refusal and what it moves aside (never the user's own presets). Test keys are
 plainly made up."""
 
+import json
 import math
 
 import pytest
@@ -10,12 +11,44 @@ from learn import board_tame as T
 from learn import board_tame_page as P
 
 
-def test_the_card_keeps_product_only_when_it_meets_the_level_condition():
-    lv = {"model": {"short": 0.9}, "product": {"short": 5.6, "fits": False}}
+def test_the_one_page_holds_brd_model_and_brd_tame_only():
+    """2026-12-13: brdu-1 is one page, brd-tame against brd-model; Product and brd-tame-lock are left off and named."""
+    lv = {"model": {"short": 0.0}, "product": {"short": 0.0, "fits": True}}
     on, off = P.members(lv, {T.TAME: {}, T.TAME_LOCK: {}})
+    assert on == sorted([T.MODEL, T.TAME]) and sorted(off) == sorted([T.PRODUCT, T.TAME_LOCK])
+    assert "one page" in off[T.PRODUCT] and "fits True" in off[T.PRODUCT] and "dropped" in off[T.TAME_LOCK]
+    on, off = P.members(lv, {})
+    assert on == [T.MODEL] and off[T.TAME] == "not made"
+    assert P.PAGE_MEMBERS == (T.MODEL, T.TAME) and tuple(sorted(T.DECIDING)) == tuple(sorted(P.PAGE_MEMBERS))
+
+
+def test_the_full_card_rule_still_holds_when_asked_for():
+    lv = {"model": {"short": 0.9}, "product": {"short": 5.6, "fits": False}}
+    on, off = P.members(lv, {T.TAME: {}, T.TAME_LOCK: {}}, page=P.MEMBERS)
     assert on == sorted([T.MODEL, T.TAME, T.TAME_LOCK]) and list(off) == [T.PRODUCT] and "+5.6" in off[T.PRODUCT]
-    on, off = P.members({**lv, "product": {"short": 1.0, "fits": True}}, {T.TAME: {}})
+    on, off = P.members({**lv, "product": {"short": 1.0, "fits": True}}, {T.TAME: {}}, page=P.MEMBERS)
     assert on == sorted([T.MODEL, T.PRODUCT, T.TAME]) and off == {T.TAME_LOCK: "not made"}
+
+
+def test_survey3_retired_lets_the_install_run_without_its_answers(tmp_path):
+    seal = {"key_sha256": "k", "match_sha256": "m", "survey3": P.SURVEY3_RETIRED}
+    assert P.install_refusal({T.KEY_RELEASED: seal}, "k", "m", tmp_path) is None
+    assert P.install_refusal({T.KEY_RELEASED: {**seal, "survey3": "retired"}}, "k", "m", tmp_path)
+    assert P.install_refusal({T.KEY_RELEASED: {**seal, "key_sha256": "x"}}, "k", "m", tmp_path)
+
+
+def test_the_seal_holds_hashes_and_counts_but_not_the_key():
+    key = {"songs": {"s1": {"title": "Song", "letters": {"A": [T.TAME], "B": [T.MODEL]}, "shared": {},
+                            "left_off": {T.PRODUCT: "x", T.TAME_LOCK: "y"}}}}
+    match = {"renders": 8, "songs": {"s1": {"target_lufs": -8.53, "why": "w", "spread_db": 0.01,
+                                            "letters": {"A": {"null_db": -120.0, "gain_after": 3.1},
+                                                        "B": {"null_db": -130.0, "gain_after": 7.7}}}}}
+    d = P.seal_doc(key, "k" * 64, match, "m" * 64, {"renders": 1852, "plan_sha256": "p", "files": {}})
+    text = json.dumps(d)
+    assert d["survey3"] == P.SURVEY3_RETIRED and d["members"] == [T.MODEL, T.TAME] and d["beside"] == []
+    assert d["songs"]["s1"]["letters"] == 2 and d["songs"]["s1"]["worst_null_db"] == -120.0
+    assert '"A"' not in json.dumps(d["songs"]) and "3.1" not in text and "7.7" not in text   # no key, no gains
+    assert d["renders"] == {"match": 8, "phase2": 1852}
 
 
 def test_the_letters_are_seeded_per_song_and_name_nothing():

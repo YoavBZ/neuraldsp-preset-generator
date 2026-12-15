@@ -17,6 +17,9 @@ board's current best per class: clean 2026-12-06, crunch 2026-12-07): a dry guit
 the stem through it, starting from brd-model's preset (the main venv, about 255 renders, about 4 min):
   clean     brd-rebuild: the carrier levelled by the average-guitar rule;
   crunch    brd-dyn: the carrier levelled by LUFS only (no average-guitar re-EQ).
+On both, brd-tame's steps follow the search (0.7.140; Phase 1's TMK-keeps): the trim-back at 0.05 (each searched
+setting put back toward brd-model's while the score stays within 0.05), the level condition, then the output level
+(F84's rule on the stock DIs); a preset that cannot reach brd-model's level gives brd-model's (about 60 more renders).
 The rebuild route runs only on the separation that was heard (`--version stem`, recorded in the window) and
 without the delay reader; else, and whenever the rebuild or the search stops or falls back (a declared reason in
 its route.json, a non-zero exit, no route.json), the preset is brd-model's, and the printed `Route:` line says
@@ -106,6 +109,8 @@ ROUTE_SCHEMA = "product-route-1"
 GATE_KEYS = ("parameters/gateActive", "parameters/gateThreshold")   # every noise-gate key of the Morgan pack
 OLD_ROUTE_LEVEL = ("Note: the output gain is brd-model's: this route record predates 0.7.139's output-level step "
                    "(use a new --work to get it)")
+OLD_ROUTE_TAME = ("Note: not trimmed back: this route record predates 0.7.140's brd-tame steps (use a new --work to get "
+                  "them)")
 REASONS = {                                     # why the preset is brd-model's, in the `Route:` line
     "forced": "asked for with --route model",
     "version": "version not heard (the rebuild route runs on --version stem only)",
@@ -395,6 +400,7 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
             settings, changed = canonical_gate(r["settings"], pre["settings"], pre["cls"])
             out.update(route="rebuild", reason=None, gate_changed=changed, renders=int(r.get("renders") or 0),
                        level=r.get("output_gain"),     # B1 (0.7.139); a record made before holds none
+                       tame=r.get("tame") is not None,  # brd-tame (0.7.140); a record made before holds none
                        result={**pre, "select": int(r["select"]), "settings": settings,
                                "output_gain": r.get("output_gain") or pre["output_gain"]})
     out["line"] = route_line(out["route"], pre["cls"], out["reason"], out["text"], out.get("level"))
@@ -633,6 +639,8 @@ def run(args) -> None:
                                                                    if g["shortfall"] else ""))
     if chosen["route"] == "rebuild" and chosen.get("level") is None:
         print(OLD_ROUTE_LEVEL)
+    if chosen["route"] == "rebuild" and not chosen.get("tame"):
+        print(OLD_ROUTE_TAME)
     if delay is not None:
         print(delay_line(delay))
     if canary is not None:

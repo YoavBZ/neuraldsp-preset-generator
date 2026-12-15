@@ -194,16 +194,22 @@ are now available through Git history. Commands in their plans describe the orig
   the trim-back, the lock, the replay, the reduced diagnosis, `BRDU_TABLE`), `learn/board_tame_run.py` (Phase 2 on
   the released songs), `learn/board_tame_page.py` (brdu-1's letters, level match, cards, install); ledger
   `phase_board_tame` and its later keys). The product's answer trimmed back, and a search with the level knob and EQ
-  bands locked, read by ear on the released songs. Zero renders at declaration.
+  bands locked, read by ear on the released songs. Zero renders at declaration. Song sets (`--set`): the 5 sealed songs (default) and `released-2`, 6 more (cards 6–11).
+  Phase 1 (declared 2026-12-15, ledger `phase_board_tame_trim`; code `learn/board_tame_built.py`, TMK in
+  `learn/board_tame.py`): the built-song check on brda-1 and brdd-1, read TMK per class through the true DI. Read
+  2026-12-15 (`phase_board_tame_trim_outcome`): TMK-keeps on both classes, no cost shown by the score on the built
+  songs; crunch keeps, narrowly. Phase 5 (0.7.140): the product runs brd-tame's steps on both rebuild routes
+  (`learn/product_rebuild.tame`).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
   any stop the model's preset with the route named; since 0.7.139 the rebuild route's output gain is set by the
-  model's loudness step too (B1), with any clamp's shortfall on the route line. Current (0.7.139).
+  model's loudness step too (B1), with any clamp's shortfall on the route line; since 0.7.140 brd-tame's trim-back and
+  level condition run before it. Current (0.7.141).
 - [songfile-setup.md](../reference/songfile-setup.md): setting the song-file path up on another Apple Silicon Mac
   (`scripts/songfile_setup.py`: status, plan, install, verify): the downloads with their sources, sizes and licences,
-  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.140).
+  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.141).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

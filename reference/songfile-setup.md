@@ -45,7 +45,7 @@ The environment is `tools/product-venv` under the data root. Once its marker `so
 ## Measured on the development Mac
 
 These numbers come from one run of the whole sequence (`plan`, `install` and `verify`) on the development Mac, from an
-empty home folder with only the tracked plugin files (2026-12-12):
+empty home folder with only the tracked plugin files (2026-12-12, at 0.7.136, commit 8246a12a; U5):
 - **Download:** about 472 MB in the list. In this run the two release assets (47 MB) were read from a local copy, as
   there was no release yet; `gtr_mss.pth` (204 MB, Hugging Face) and the packages (221 MB, PyPI) came over the
   network.
@@ -56,9 +56,13 @@ empty home folder with only the tracked plugin files (2026-12-12):
   - pip's cache, 0.22 GB;
   - the render server's build cache, 0.15 GB.
 - **Verify:** 56 s with the canary, peak memory 1.49 GB.
-- **A song:** about 4.5 min (270 s clean, 256 s crunch), largest process 1.22 GB.
-- **Presets:** on one clean and one crunch song, the run wrote presets byte for byte equal to the development Mac's
-  own, and every stage's hash was equal too.
+- **A song, at 0.7.136:** about 4.5 min (270 s clean, 256 s crunch), largest process 1.22 GB. Since then the route
+  has two more steps after the search: the output level (0.7.139) and brd-tame's trim-back (0.7.140), 34–74 more
+  renders and 42–99 s measured on the development Mac, so a song now takes about 6 to 7 minutes.
+- **Presets, at 0.7.136:** on one clean and one crunch song, the run wrote presets byte for byte equal to the
+  development Mac's own, and every stage's hash was equal too. That check ran on the route before the output level and
+  the trim-back, so its presets are not what a run writes today. At 0.7.141 one clean song was checked again the same
+  way, from a fresh home folder against a run on the development Mac (PR #719 records the result).
 
 A slower network makes the download longer.
 

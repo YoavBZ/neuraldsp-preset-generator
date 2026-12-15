@@ -161,13 +161,17 @@ lives in the linked documents. Last updated 2026-12-13.
     both songs give every stage hash and the written XML byte for byte equal to S5's real runs. There was no leak and
     no trace stop, and only the product environment ran. No card was due. 552 renders and 2 separations; about 4.5
     min a song, largest process about 1.2 GB. Next: U6 (release and docs) after the user's D9 (publish).
-  - U6, docs and the status fix (0.7.140, zero renders; PR #719, its merge held for the user's D9): NOTICE (the nets'
+  - U6, docs and the status fix (0.7.141, after brd-tame; PR #719, its merge held for the user's D9): NOTICE (the nets'
     licence line, the riffs' CC BY credits, X-LANCE, no factory values), `reference/songfile-setup.md` (downloads,
     sources and sizes, U5's measured numbers, the X 1.0.0 pin, the licence table), the generate skill's ask before the
     first download (`status`, then `plan`, install only on a yes), and README's pointer. `status` now reads a ready
     install (its marker, its python running, the shipped lock) without a builder CPython on PATH, as U5's `env -i`
-    run needed. Still to do: the GitHub release itself (D9), and, as a separate follow-up on ML's runner side,
-    `compare --input`, `--label` for reruns and a song sha256 check in the launcher.
+    run needed. U5's equivalence was shown at 0.7.136 (commit 8246a12a), before 0.7.139's output level and 0.7.140's
+    trim-back; so before the merge one song (the clean U5 song) is set up from the 0.7.141 export under `env -i` and a
+    fresh HOME and run once, against one normal local run at the same head (preset XML, route.json, search.json byte
+    for byte; scratch only, no ledger row; the result is on PR #719). Still to do: the GitHub release itself (D9),
+    and, as a separate follow-up on ML's runner side, `compare --input`, `--label` for reruns and a song sha256 check
+    in the launcher.
   - D9 yes 2026-12-12; nets relicensed CC BY-NC 4.0 (the sealed D6 ledger row keeps the earlier wording).
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
@@ -231,14 +235,38 @@ lives in the linked documents. Last updated 2026-12-13.
   and the EQ bands locked. Both go on the 5 released songs and are read by ear in brdu-1 against brd-model.
   - Phase 0 (zero renders) is done: all 145 stored searches replay exactly and every cited check reproduces. Moves of
     several keys at once carry about none of the gain.
-  - Next: Phase 2 (about 2.5k renders) after the code review; brdu-1 only after survey3 is read (B2).
+  - Phase 2 is done (1,852 renders): brd-tame within 0.05 of Product by the score on all 5 songs, ahead of brd-model
+    by 0.165 to 0.315; brd-tame-lock worse than Product on every song where it ran (Hotel California fell back).
+  - Next: brdu-1, one page of brd-tame against brd-model on the 5 released songs (survey3 retired unread,
+    2026-12-13); more songs join as more cards on the same page.
+  - More songs (song set `released-2`, 2026-12-13): 6 more released songs join brdu-1 as cards 6–11, brd-tame
+    against brd-model on today's product runs; code takes `--set released-2`; sealed in `phase_board_tame_released_2`.
+  - brdu-1 read level: 6/5/0 on 11 released songs (BRDU-not-known, audited 2026-12-15).
+  - Phase 1, the built-song check (declared 2026-12-15, the user's yes; ledger `phase_board_tame_trim`; code
+    `learn/board_tame_built.py`): brd-tame on brda-1's 19 clean and brdd-1's 13 crunch songs from their stored
+    searches, against what the product ships today (the shipped form of the stored answer), through the true DI on
+    half B, by the score (read TMK, per class; the stored answer is the reproduction control; a reference miss is
+    dropped and counted). Keeps → the product's search route ships tamed (Phase 5); costs → the 0.025 rung, else the
+    product stays as shipped; open → stop and report. About 4.0k renders.
+  - Phase 1 read (2026-12-15, `phase_board_tame_trim_outcome`; audited CONFIRMED WITH CORRECTIONS, wording only;
+    3,519 renders, no drops): TMK-keeps on both classes, so both ship at 0.05. No cost shown by the score on the built
+    songs (nothing here is heard). Clean keeps: +0.020 [−0.006, +0.045] on 19 songs; by session and by the jackknife
+    the same. Crunch keeps, narrowly: +0.001 [−0.086, +0.088] on 13 songs (by session on df 2; the jackknife not the
+    same; about +0.024 of the mean is one level fallback to brd-model). The trim moves 7 of 13 crunch songs by more
+    than 0.1 by the score, both ways, so the tamed crunch preset will sound different from today's on about half the
+    songs. The released-song read is unchanged (brdu-1 6/5/0, not known).
+  - Phase 5, the product (0.7.140): both rebuild routes run brd-tame's steps after the search: the trim-back at 0.05,
+    the level condition, then the output-level step (always last). A preset that cannot reach brd-model's level gives
+    brd-model's preset. No new route or flag; every fallback is brd-model's. See the plan section for the parity.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
-  gets (`learn/product_rebuild.output_level`: S's loudness on the class's two stock DIs, 4 renders), on the preset as
+  gets (S's loudness on the class's two stock DIs, 4 renders; since 0.7.140 the level step of
+  `board_tame_run.trim_rung`, recorded by `learn/product_rebuild.output_record`), on the preset as
   written. Output gain only, clamped at ±24 dB; a shortfall is printed on the `Route:` line and recorded in
   route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
-  the sheets are level-matched. The brd-model fallback is untouched.
+  the sheets are level-matched. The brd-model fallback is untouched. Since 0.7.140 the same step runs last in
+  brd-tame's steps (above), which add the level condition and its fallback.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
