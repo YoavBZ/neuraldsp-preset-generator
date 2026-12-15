@@ -40,13 +40,31 @@ before that reset (the parity check's).
 
 The output level (0.7.139; the brd-tame plan review's B1, the user's decision 2026-12-13): the search never moves the
 output gain (no searched space holds it), so the answer kept brd-model's, matched for brd-model's sound, and played
-4.7-45.6 dB quieter on the released songs. `output_level` applies the adopted F84 rule brd-model already gets
-(`product_path.cmd_render`'s fresh primed trimmed renders on the class's two stock DIs, `cmd_pick`'s
-`loudness_step.matched_gain` against S's LUFS; `board_search_run.level_song`'s rule; 4 renders) to the preset as the
-product writes it (the gate by `GATE_FROM`, as `scripts/model_preset.canonical_gate` sets it). Only
-`parameters/outputGain` changes, clamped to the plugin's +-24 dB; route.json's `output_gain` records the gain before
-and after, the change wanted and the shortfall (0 unless clamped), and the printed line names a shortfall. No tone
-repair and no fallback on a shortfall (those belong to brd-tame). search.json and `answer_sha256` are unchanged.
+4.7-45.6 dB quieter on the released songs. The adopted F84 rule brd-model already gets (`product_path.cmd_render`'s
+fresh primed trimmed renders on the class's two stock DIs, `cmd_pick`'s `loudness_step.matched_gain` against S's LUFS;
+`board_search_run.level_song`'s rule; 4 renders) sets it on the preset as the product writes it (the gate by
+`GATE_FROM`, as `scripts/model_preset.canonical_gate` sets it). Only `parameters/outputGain` changes, clamped to the
+plugin's +-24 dB; route.json's `output_gain` records the gain before and after, the change wanted and the shortfall (0
+unless clamped), and the printed line names a shortfall. A silent or failed stock render stops the stage
+(`silent_refusal`).
+
+brd-tame's steps (0.7.140; ledger `board` `phase_board_tame_trim_outcome`: TMK-keeps on both classes, "no cost shown by
+the score on the built songs", crunch "keeps, narrowly"): `tame` runs, on both rebuild routes, after the search and
+before route.json, exactly `learn/board_tame_run.py`'s steps for the brd-tame entry the user heard (brdu-1) and Phase
+1 scored:
+- brd-model's level on the class's two stock DIs (`board_tame_run.loudness`, 4 renders): the level condition's base.
+- The reference: the stored answer rendered in one process primed with it must score within `scratch_search.START_TOL`
+  of the search's fresh final (one rerun in a new process); else brd-model's preset ("tame_reference").
+- The trim-back at `board_tame.EPS` (0.05) on the answer as shipped (`shipped`: the inert reset, then brd-model's
+  gate), along the replayed search's own path (`board_tame.replay`, zero renders; a record that does not replay gives
+  brd-model's preset, "tame_replay"), with the carrier's level condition; the inert tidy; the result rendered fresh
+  (unusable: the shipped answer stands) (`board_tame_run.trim_rung`).
+- The output level, always last: the F84 rule above on the trimmed preset (4 renders), and the level condition checked
+  on it (the shortfall within brd-model's own plus 1 dB); a miss goes back to the trim-back once with the measured
+  excess, then gives brd-model's preset ("tame_level"). So a preset left far below level is repaired (by the output
+  gain or by the trim-back's level repair) or refused, never shipped silent.
+route.json's `tame` records the reference, the passes, brd-model's level and the renders; search.json and
+`answer_sha256` are unchanged.
 
 This module and the route never call git, read the ledger or read origin/board (review amendment A2): every pin is a
 code constant. Standard library at import; numpy, torch and the board's modules are imported where used.
@@ -103,6 +121,9 @@ FALLBACKS = {
     "start_score": "the start's score is not finite",
     "start_miss": "the start check missed",                           # board_rebuild.FALLBACK_REASONS[2], after a rerun
     "time_effects": "time effects are on in the answer",
+    "tame_replay": "the search's record does not replay for the trim-back",                      # brd-tame (0.7.140)
+    "tame_reference": "the answer did not render back within the start tolerance (twice)",
+    "tame_level": "the trimmed preset cannot reach brd-model's level with the output gain",
 }
 
 FILES = {"window": "window.npz", "window_json": "window.json", "preset": "preset.json", "rebuilt": "rebuilt.npy",
@@ -511,7 +532,7 @@ def render_path_id():
     return B.render_path_id(B.RENDER_PATH)
 
 
-# --- the output level (4 renders; B1, 0.7.139) --------------------------------------------------------------------------
+# --- the output level (B1, 0.7.139) and brd-tame's steps (0.7.140) -------------------------------------------------------
 
 def shipped_settings(settings, model, cls):
     """(Pure.) route.json's settings as `scripts/model_preset.canonical_gate` writes them: every `GATE_KEYS` key
@@ -524,6 +545,14 @@ def shipped_settings(settings, model, cls):
     return out
 
 
+def shipped(answer, pre):
+    """(Pure.) The searched answer as the product ships it: `reset_inert_effects` against brd-model's settings, then
+    brd-model's gate (`shipped_settings`); `board_tame_run.ship`'s form (a test holds them equal). -> (settings, [keys
+    the inert reset changed])."""
+    settings, changed = reset_inert_effects(answer, pre["settings"])
+    return shipped_settings(settings, pre["settings"], pre["cls"]), changed
+
+
 def level_record(g0, s_stock, ans_stock):
     """(Pure but for loudness_step's import.) The F84 rule (`loudness_step.matched_gain`): the output gain that brings
     the preset to S's LUFS on the stock DIs, clamped to the plugin's range on its 0.1 dB grid. -> {"from", "to",
@@ -533,53 +562,6 @@ def level_record(g0, s_stock, ans_stock):
     gain, want, short = L.matched_gain(float(g0), list(s_stock), list(ans_stock))
     return {"from": float(g0), "to": gain, "wanted": want, "shortfall": short, "range": list(L.RANGE),
             "s_lufs": list(s_stock), "lufs": list(ans_stock)}
-
-
-def with_level(settings, level):
-    """(Pure but for loudness_step's import.) The settings with `OUTPUT` at the level's gain (`loudness_step.with_output`,
-    the stored 0.1 dB string), untouched when the gain does not move on the grid. Changes `OUTPUT` only."""
-    from learn import loudness_step as L
-
-    if L.on_grid(level["to"]) == L.on_grid(float(settings[OUTPUT])):
-        return dict(settings)
-    return L.with_output(settings, level["to"])
-
-
-def stock_dis(cls):
-    """The class's two stock DIs as `product_path.cmd_render` loads them (A1's plan; `song_bank.measure`d sections,
-    float32). -> ([names], [arrays])."""
-    import numpy as np
-
-    from learn import amp_di_compare as A1
-    from learn import pretrain_set as PS
-    from learn import song_bank as SB
-
-    stock = json.loads((A1.a1_dir() / "plan.json").read_text())["stock"][cls]
-    return [s["di"] for s in stock], [SB.measure(PS.section_audio(s["di_path"], s["start_s"])).astype(np.float32)
-                                      for s in stock]
-
-
-def s_table():
-    """S's LUFS per amp and class on the stock DIs (`product_path.cmd_pick`'s `ls/s-table.json`)."""
-    from learn import pipeline_fix as P
-
-    return json.loads((P.out_dir() / "ls" / "s-table.json").read_text())["table"]
-
-
-def stock_lufs(make, select, settings, dis):
-    """Each stock DI through the settings (`product_path.cmd_render`'s render: one fresh process, a priming render of
-    the same setting, trimmed to the section): its integrated LUFS. One render process at a time; 2 renders a DI."""
-    import numpy as np
-
-    from learn import audibility_measure as AM
-    from learn import local_objective as LO
-    from learn import pretrain_set as PS
-    from learn import song_aug as SA
-
-    trim = (int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR))
-    st = LO.tdict(settings)
-    return [float(SA.lufs(np.asarray(AM.fresh_render(make, di, int(select), st, st), np.float64)[trim[0]:trim[1]]))
-            for di in dis]
 
 
 SILENT_LUFS = -70.0                  # song_aug.lufs's floor: a silent or failed render reads at or under it
@@ -595,16 +577,84 @@ def silent_refusal(lufs, floor=SILENT_LUFS):
     return None
 
 
-def output_level(make, select, settings, model_settings, amp, cls):
-    """B1: the rebuild route's output gain by F84's rule on the preset as written (`shipped_settings`), 4 renders.
-    A silent or failed stock render (`silent_refusal`) stops the stage (SystemExit) before route.json is written; a
-    rerun reuses search.json. -> `level_record`'s dict with the stock DIs' names and the renders."""
-    names, dis = stock_dis(cls)
-    lufs = stock_lufs(make, select, shipped_settings(settings, model_settings, cls), dis)
-    why = silent_refusal(lufs)
+def output_record(own, s_stock):
+    """(Pure but for loudness_step's import.) The output level's record from the last stock-DI measurement of the
+    trimmed preset (`board_tame_run.loudness`'s dict): `level_record` on its gain and LUFS, the stock DIs' names and
+    the renders. Refuses (SystemExit) when the measurement and the rule disagree on the gain."""
+    rec = {**level_record(own["from"], s_stock, own["lufs"]), "stock": list(own["stock"]), "renders": own["renders"]}
+    if rec["to"] != own["to"]:
+        raise SystemExit(f"the output level's gain {rec['to']} is not the trim's {own['to']}")
+    return rec
+
+
+def tame(rec, pre, x32, ref, make, lists, log=print):
+    """brd-tame's steps on a search record (`board_tame_run.trim_song`'s, at `board_tame.EPS`): brd-model's level,
+    the reference, the trim-back with the level condition, the inert tidy, the fresh final, then the output level.
+    -> {"settings": the preset with its output gain, or None; "fallback": a `FALLBACKS` code or None; "level": the
+    output level's record (`output_record`) or None; "record": route.json's `tame`; "renders"}. A silent or failed
+    stock render stops the stage (SystemExit, `silent_refusal`)."""
+    from learn import board as B
+    from learn import board_rebuild as RB
+    from learn import board_search_run as BSR
+    from learn import board_tame as T
+    from learn import board_tame_run as TR
+    from learn import scratch_search as SS
+
+    amp, cls = pre["amp"], pre["cls"]
+    answer = rec["answer"]["settings"]
+    sel = rec["answer"]["select"]
+    ship, _ = shipped(answer, pre)
+    start, specs, bound = rec["start_settings"], rec["searched_dims"], rec["step1"]["bound"]
+    body = {"eps": T.EPS, "reference": None, "model_level": None, "passes": [], "kept": None, "renders": 0}
+
+    def out(settings=None, fallback=None, level=None):
+        return {"settings": settings, "fallback": fallback, "level": level, "record": body, "renders": body["renders"]}
+    try:
+        rp = T.replay(rec, lists)
+    except T.ReplayMismatch as e:
+        body.update(kept="fallback", replay_error=str(e))
+        return out(fallback="tame_replay")
+    body["replay"] = {"answer_matches": rp["answer_matches"], "path_states": len(rp["path"])}
+    judge = BSR.j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF)
+    canon = TR.canon_of(amp)
+    model_level = TR.loudness(make, pre["select"], pre["settings"], amp, cls)
+    body["renders"] += model_level["renders"]
+    body["model_level"] = model_level
+    why = silent_refusal(model_level["lufs"])
     if why:
-        raise SystemExit(why)
-    return {**level_record(settings[OUTPUT], s_table()[amp][cls], lufs), "stock": names, "renders": 2 * len(dis)}
+        raise SystemExit(f"brd-model's level: {why}")
+    cache = None
+    for attempt in range(1 + TR.REFERENCE_RERUNS):
+        ev = TR.Evaluator(make, x32, sel, judge, canon, answer, cache={})
+        try:
+            e = ev(answer)
+        finally:
+            body["renders"] += ev.renders
+            ev.close()
+        miss = abs(T.loss(e["value"], rec["final_fresh"]["value"]))
+        body["reference"] = {"value": e["value"], "stored": rec["final_fresh"]["value"], "ln": miss, "attempt": attempt}
+        if miss <= SS.START_TOL:
+            cache = ev.cache
+            break
+    if cache is None:
+        body["kept"] = "fallback"
+        return out(fallback="tame_reference")
+    r = TR.trim_rung(make, x32, sel, judge, canon, answer, cache, ship, start, specs, rp["path_values"], T.EPS, bound,
+                     model_level, amp, cls)
+    body["renders"] += r["renders"]
+    body.update(passes=r["passes"], kept=r["kept"])
+    for p in r["passes"]:
+        why = silent_refusal((p.get("level") or {}).get("lufs") or [])
+        if p.get("level") is not None and why:
+            raise SystemExit(why)
+    if r["result"] is None:
+        return out(fallback="tame_level")
+    own = r["passes"][-1]["level"]
+    level = output_record(own, TR.s_table()[amp][cls])
+    body["preset_sha256"] = preset_sha(board_doc(sel, r["result"]))
+    log(f"TAME: {len(r['passes'][-1]['trim']['steps'])} step(s) back of {len(r['passes'][-1]['trim']['moved'])} moved; "
+        f"kept {r['kept']}; output gain {level['from']:+.1f} -> {level['to']:+.1f} dB; {body['renders']} renders")
+    return out(settings=r["result"], level=level)
 
 
 def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=None, log=print,
@@ -667,17 +717,19 @@ def do_search(d, route="auto", delay_reader=False, data=None, make=None, lists=N
     if B.time_effects_on(ans["settings"]):
         return _save_once(_p(d, "route"), route_doc("model", cls, pre, "time_effects", extra={
             "hashes": hashes, "renders": renders, "render_path": rp, **model_route}))
-    settings, changed = reset_inert_effects(ans["settings"], doc["settings"])
+    _, changed = reset_inert_effects(ans["settings"], doc["settings"])
     hashes["answer"] = preset_sha(ans)
-    level = output_level(make, ans["select"], settings, pre["settings"], pre["amp"], cls)      # B1: 4 renders
-    settings = with_level(settings, level)
-    answer = {"select": ans["select"], "settings": settings, "renders": renders,
-              "lag_estimate": rec.get("lag_estimate"), "hashes": hashes, "output_gain": level}
+    tm = tame(rec, pre, x32, ref, make, lists, log)        # brd-tame (0.7.140): the trim-back, then the output level
+    if tm["fallback"]:
+        return _save_once(_p(d, "route"), route_doc("model", cls, pre, tm["fallback"], extra={
+            "hashes": hashes, "renders": renders, "render_path": rp, "tame": tm["record"], **model_route}))
+    answer = {"select": ans["select"], "settings": tm["settings"], "renders": renders,
+              "lag_estimate": rec.get("lag_estimate"), "hashes": hashes, "output_gain": tm["level"]}
     return _save_once(_p(d, "route"), route_doc("rebuild", cls, pre, answer=answer, extra={
         "answer_sha256": hashes["answer"], "start_sha256": hashes["start"], "start_form": form,
         "inert_reset": changed, "final_value": (rec.get("final_fresh") or {}).get("value"),
         "search_fallback": rec.get("fallback"), "render_path": rp, "entry": ENTRIES[cls], "levelling": levelling,
-        **seen}))
+        "tame": tm["record"], **seen}))
 
 
 # --- the command line ---------------------------------------------------------------------------------------------------
