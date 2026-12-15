@@ -118,8 +118,11 @@ You don't have to use the slash commands — just describing what you want
     rebuild route since 0.7.133), the song itself sets the controls, on the machine that
     holds the trained model's data and its environments; elsewhere research does, as
     above. The part gets a guitar rebuilt from the song's separated guitar and a search
-    of every dry setting against the song through it, starting from the trained model's preset (about 5 minutes); only the
-    rebuilt guitar's levelling differs by class. On clean, one listener heard that closer
+    of every dry setting against the song through it, starting from the trained model's preset (about 6 to 7 minutes); only the
+    rebuilt guitar's levelling differs by class. Since 0.7.140 the search's settings are then put back toward the
+    model's preset wherever that costs under 0.05 by the score, and the output gain is set last (no cost shown by the
+    score on the built songs, not heard; clean keeps, crunch keeps narrowly; on crunch about half the presets are likely
+    to sound different from before: by the score, 7 of 13 built crunch songs moved by more than 0.1). On clean, one listener heard that closer
     to the song than the model's own preset on 16 of 19 real-amp clean songs, level on the
     other 3, never the other way (self-mixed real sessions, not released mixes; the
     rebuild net the product runs was heard on 8 of them: 5 closer, 3 level). On crunch,

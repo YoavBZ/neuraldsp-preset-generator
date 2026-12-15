@@ -3097,7 +3097,7 @@ Code `learn/board_tame.py` (the declaration, the trim-back, the lock, the replay
 - Order: round 1's full-step loss, smallest first. A step is kept when the loss stays within 0.05, the render stays usable under the search's peak bound, and the level condition holds. Passes repeat until one keeps nothing.
 - Never trimmed: the gate, the time effects, the output gain.
 
-**The level condition (B1).** The loudness step on the class's two live stock DIs must bring the preset within brd-model's own shortfall plus 1 dB. A miss goes back to the repair once, then falls back to brd-model's preset. The output-level step itself is a separate product unit (B1, the product session's): since 0.7.139 the rebuild route's preset gets it (`learn/product_rebuild.output_level`; output gain only, clamped at ±24 dB, the shortfall on the route line and in route.json, no repair and no fallback).
+**The level condition (B1).** The loudness step on the class's two live stock DIs must bring the preset within brd-model's own shortfall plus 1 dB. A miss goes back to the repair once, then falls back to brd-model's preset. The output-level step itself is a separate product unit (B1, the product session's): since 0.7.139 the rebuild route's preset gets it (0.7.139's `learn/product_rebuild.output_level`; since 0.7.140 the level step of `board_tame_run.trim_rung`, recorded by `learn/product_rebuild.output_record`, inside `tame`; output gain only, clamped at ±24 dB, the shortfall on the route line and in route.json; 0.7.139 had no repair and no fallback, and 0.7.140 adds this level condition with its repair and fallback).
 
 **The lock (B4).** C1a's space less the amp's level knob and the nine EQ bands; step 2's rooms, mics and EQ less the same keys (`locked_stage` runs `board_search_run.stage` unchanged with step 2's dims filtered). The high-pass and low-pass stay searched. A test checks that no locked key moves in either step.
 
@@ -3146,3 +3146,64 @@ Actions per class: keeps → ship at 0.05. Costs → read `trim-0.025` the same 
 **Order.** The declaration merges; `plan` (zero renders, pinned to the merged commit); `run` in 3 shards; `records`; `summary` (it refuses before `records`); the records' seal merges; `read` (once); the outcome's seal.
 
 **Sealed match records.** The `"entries"` field of the two sealed brdu-1 `match.json` files holds each letter's output gain, not its entries: the bug this phase's code fixes in `do_match`. The seals stand; `key.json` carries the mapping.
+
+### brd-tame Phase 1's outcome: TMK-keeps on both classes (2026-12-15, `phase_board_tame_trim_outcome`; audited: CONFIRMED WITH CORRECTIONS, wording only)
+
+`read` ran once on 2026-12-15 from a worktree pinned and clean at c0b67a53 (#728, the records' seal); its codes equal the audit's, computed before it. Records: 32 songs, 3,519 renders, no drops on either class (control 0, reference 0). read.json sha256 `987295d5…2ffc`.
+
+| Class | Songs (sessions) | trim-0.05 against shipped, by the score | By session | Jackknife | Code → action |
+|---|---|---|---|---|---|
+| clean (brda-1) | 19 (13) | +0.020 [−0.006, +0.045] | [−0.014, +0.048] | the same | TMK-keeps → ship-0.05 |
+| crunch (brdd-1) | 13 (3) | +0.001 [−0.086, +0.088] | [−0.103, +0.082], df 2 | not the same: 6 of 13 deletions give TMK-open | TMK-keeps → ship-0.05 |
+
+- **What it says:** no cost shown by the score on the built songs. Nothing here is heard, so never "sounds the same". Clean keeps with margin. Crunch keeps, narrowly.
+- **Crunch, the caveats:** about +0.024 of the crunch mean (+0.0011 against −0.0244 without it) comes from one level fallback to brd-model (+0.307). The trim moves 7 of 13 crunch songs by more than 0.1 by the score, in both directions. That is a size the ear can usually hear, so the tamed crunch preset will sound different from today's on about half the songs. It is no worse on average by the score; that is not the same as no change.
+- **Beside:**
+  - clean: trim-0.025 and trim-0.1 keep; eq-back is open (+0.036); level-back keeps; shipped against stored +0.0001.
+  - crunch: trim-0.025 keeps; trim-0.1 is open; eq-back costs (+0.154); level-back keeps; shipped against stored −0.029.
+- **The quiet clean song:** clean 498a84f37e7f's stored answer plays at −49.6 LUFS on the carrier, 38.2 dB under brd-model's preset. J0 removes level, so the score cannot see it. The product's output-level step must act after the trim. The clean "level lost +0.57 dB" mean is carried by this one song: without it, about −1.5 dB.
+- **Released songs:** this says nothing about them; brdu-1 stays level, 6/5/0, not known. The ear wins that put these routes on the board (brda-1 16/3/0, brdd-1 8/3/2) were won by the untamed presets, and TMK is not a heard re-read.
+- **Board:** no change. brd-rebuild (clean) and brd-dyn (crunch) stay the current best. Both actions are ship-0.05, so Phase 5 follows.
+
+### brd-tame Phase 5: the product ships the tamed step (0.7.140)
+
+**Gate.**
+- **Board entry:** brd-tame, as the product's output on both search routes: clean brd-rebuild and crunch brd-dyn, tamed. It is the entry Phase 2 made on the 11 released songs (heard level with brd-model in brdu-1) and that Phase 1 read as TMK-keeps on the built songs.
+- **Product change:** after the search, the product's preset is trimmed back at 0.05. The level condition is checked, then the output-level step runs last. A preset that cannot reach brd-model's level gives brd-model's preset.
+- **Cheapest:** no new search and no page. Parity on the stored runs: the search reused, about 60 renders a song for the trim.
+- **Next:** the user's call on a heard re-read. Without one, the tamed step stays as the product's form of the current best entries.
+- **End to end:** the same song → preset path; this phase only moves the product onto what Phase 1 read.
+
+**Code.** `learn/product_rebuild.tame`, called from `do_search` after the search record and before route.json, on both rebuild routes. It runs `learn/board_tame_run.py`'s own steps, the ones that made the heard and scored presets:
+- `loudness` for brd-model's level on the class's two stock DIs (4 renders);
+- the reference, with one rerun (`Evaluator`);
+- `trim_rung` at `board_tame.EPS` on the answer as shipped (`shipped`: the inert reset, then brd-model's gate; equal to `board_tame_run.ship`). It walks the replayed search's path (`board_tame.replay`) with the carrier's level condition, then the inert tidy and the fresh final, then the output-level step on the stock DIs (F84's rule, the same as 0.7.139's), and one more pass on a level miss.
+
+**What route.json holds.**
+- `output_gain` is that last measurement's record, in 0.7.139's form.
+- `tame` holds the reference, the passes, brd-model's level and the renders.
+- search.json and `answer_sha256` are unchanged.
+
+**Fallbacks to brd-model's preset,** with their reasons:
+- `tame_replay`: the record does not replay;
+- `tame_reference`: the answer did not render back within START_TOL, twice;
+- `tame_level`: the level condition missed on both passes.
+
+A silent or failed stock render stops the stage before route.json, as in 0.7.139; the script then writes brd-model's preset. No new route and no flag. `scripts/model_preset.py` prints a `Note:` line for a route record made before 0.7.140, which holds no `tame`.
+
+**The quiet preset (the audit's 498a84f37e7f).** The output-level step always runs after the trim, on the trimmed preset. A preset far below level ends one of three ways:
+- the output gain repairs it;
+- the trim-back's level repair puts back what made it quiet;
+- the level condition refuses it, and brd-model's preset ships.
+
+It is never shipped silent. Tests in `tests/test_product_rebuild.py` cover each case and the order.
+
+**Parity.** 871 renders, on 2026-12-16, at fb76622d. Each check runs the branch's code on the stored runs.
+- **The 11 released songs** (Phase 2: 5 sealed and released-2's 6). Each stored product folder is copied without its route.json, and `do_search` reruns it. The search reuses the stored search.json (zero search renders), and brd-tame's steps run. 673 renders.
+  - All 11 route presets are byte-equal to Phase 2's brd-tame presets: preset sha256, settings, the steps taken.
+  - Every search.json is byte-equal to the stored one, and every `answer_sha256` is the stored route's.
+- **4 built songs** (Phase 1: brda-1 498a84f37e7f, the audit's quiet song, and 14561c71fa72; brdd-1 eeade83fcc02 and 210bf663dd50). `tame` runs on the stored search through Phase 1's own loader. 198 renders.
+  - All 4 equal Phase 1's trim-0.05 preset.
+  - That includes eeade83fcc02's level fallback to brd-model, which the product codes `tame_level`.
+- **Renders are deterministic here.** Every reference re-rendered at ln 0 on the 11 released songs, and within 1.4e-8 on the 4 built ones. The tamed step costs 34–74 renders a song (42–99 s each, three songs at a time).
+- **No new data reads.** brd-tame's steps open nothing under the data root that 0.7.139's route did not already read: the mic lists, the stock DIs' plan and average, and the S table. The replay and the canonical form read no file.

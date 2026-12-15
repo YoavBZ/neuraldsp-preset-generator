@@ -138,15 +138,78 @@ def _carrier_ok(x, gin):
                                              "placement_ms": 0.0}
 
 
-class _Stubs:
-    """The board's search calls, stubbed: what each was called with, and a record built from its inputs."""
+class _Tok:
+    """A stub render: where it was made (the carrier or a stock DI's name) and the settings it was made with."""
 
-    def __init__(self, monkeypatch, stage_records=None, start_value=0.5, forms=True, level_lufs=LEVEL_LUFS):
+    def __init__(self, src, settings):
+        self.src, self.settings = src, settings
+
+
+class _Renderer:
+    def render(self, x, select, xs):
+        from learn import local_objective as LO
+
+        return _Tok(x if isinstance(x, str) else "carrier", LO.sdict(xs))
+
+    def close(self):
+        pass
+
+
+class _Make(str):
+    """The stub renderer factory: equal to "MAKE" (the calls' records) and callable (brd-tame's evaluator opens it)."""
+
+    def __call__(self):
+        return _Renderer()
+
+
+class _Judge(str):
+    """The stub J0 judge: equal to "JUDGE" (the calls' records) and callable on a stub render (brd-tame's steps)."""
+
+    def __call__(self, y, xs):
+        return self.world.value(y.settings), -10.0, "sha-" + str(len(y.settings))
+
+
+MAKE = _Make("MAKE")
+
+
+class _World:
+    """What the stub renders read (brd-tame's steps). J0 value: `value(settings)`, 0.4 (the stub record's fresh final)
+    unless set. Stock-DI LUFS: brd-model's preset (amp/bass at 0.2) at S's (`S_TABLE`, so its shortfall is 0), any
+    other at `level_lufs`, each moved by the output gain from brd-model's -1.0. Carrier LUFS: `carrier(settings)`, -20."""
+
+    def __init__(self, cls_of, level_lufs, value=None, carrier=None, stock=None):
+        self.cls_of, self.level_lufs = cls_of, level_lufs
+        self.value = value or (lambda st: 0.4)
+        self.carrier = carrier or (lambda st: -20.0)
+        self.base = stock                    # (settings, DI index) -> LUFS at brd-model's gain, or None to choose here
+
+    def stock(self, st, di):
+        i = ("DI1", "DI2").index(di)
+        g = float(st[PR.OUTPUT]) + 1.0
+        if self.base is not None:
+            return self.base(st, i) + g
+        if str(st.get("amp/bass")) == "0.2":
+            return S_TABLE["ac20"][self.cls_of()][i] + g
+        return self.level_lufs[i] + g
+
+
+class _Stubs:
+    """The board's search calls, stubbed: what each was called with, and a record built from its inputs. brd-tame's
+    steps run for real on stub renders (`_World`); only the replay (no path) and the canonical form (identity) are
+    stubbed. `calls["level"]`: each stock-DI render (make, select, settings, di)."""
+
+    def __init__(self, monkeypatch, stage_records=None, start_value=0.5, forms=True, level_lufs=LEVEL_LUFS,
+                 value=None, carrier=None, specs=None, stock=None):
+        from learn import audibility_measure as AM
         from learn import board_rebuild_run as R
         from learn import board_search_run as BSR
+        from learn import board_tame as T
+        from learn import board_tame_run as TR
 
         self.calls = {"stage": [], "start": [], "judge": [], "choose": [], "level": []}
         self.stage_records = list(stage_records or [])
+        self.cls = "clean"
+        self.world = _World(lambda: self.cls, level_lufs, value, carrier, stock)
         start = {("amp", "bass"): 0.2}
 
         def choose(settings, amp):
@@ -155,7 +218,9 @@ class _Stubs:
 
         def judge(x32, ref, lag, half):
             self.calls["judge"].append((hashlib.sha256(x32.tobytes()).hexdigest(), lag, half))
-            return "JUDGE"
+            j = _Judge("JUDGE")
+            j.world = self.world
+            return j
 
         def start_ref(ctx, t, plan, part, x32, judge, start, stem, path=None):
             self.calls["start"].append((dict(part), judge, dict(start)))
@@ -166,22 +231,47 @@ class _Stubs:
                                         "judge": judge, "renderer": new_renderer, "lists": lists, "start": dict(start),
                                         "sref": sref, "tol": tol, "budget": budget, "kw": kw})
             if self.stage_records:
-                return self.stage_records.pop(0)
-            return {"answer": {"select": 0, "settings": dict(MODEL_SETTINGS, **{"amp/bass": 0.9, "delay/delayTime":
-                                                                                 350})},
-                    "renders": 262, "final_fresh": {"value": 0.4}, "fallback": None}
+                return _searched(self.stage_records.pop(0), specs)
+            return _searched({"answer": {"select": 0, "settings": dict(MODEL_SETTINGS, **{"amp/bass": 0.9,
+                                                                                         "delay/delayTime": 350})},
+                              "renders": 262, "final_fresh": {"value": 0.4}, "fallback": None}, specs)
 
-        def lufs(make, select, settings, dis):
-            self.calls["level"].append((make, select, dict(settings), list(dis)))
-            return list(level_lufs)
+        def fresh(make, di, select, xp, x):
+            from learn import local_objective as LO
+
+            if isinstance(di, str):
+                self.calls["level"].append((make, select, LO.sdict(x), di))
+            return _Tok(di if isinstance(di, str) else "carrier", LO.sdict(x))
+
+        def lufs(y):
+            return self.world.carrier(y.settings) if y.src == "carrier" else self.world.stock(y.settings, y.src)
+
+        def read_cls(make, select, settings, amp, cls, dis=None, table=None, real=TR.loudness):
+            self.cls = cls
+            return real(make, select, settings, amp, cls, dis, table)
 
         monkeypatch.setattr(BSR, "choose_start", choose)
         monkeypatch.setattr(BSR, "j0_judge", judge)
         monkeypatch.setattr(R, "start_reference", start_ref)
         monkeypatch.setattr(BSR, "stage", stage)
-        monkeypatch.setattr(PR, "stock_dis", lambda cls: ([f"{cls}-di-1", f"{cls}-di-2"], ["DI1", "DI2"]))
-        monkeypatch.setattr(PR, "s_table", lambda: S_TABLE)
-        monkeypatch.setattr(PR, "stock_lufs", lufs)
+        monkeypatch.setattr(AM, "fresh_render", fresh)
+        monkeypatch.setattr(TR, "trim_lufs", lufs)
+        monkeypatch.setattr(TR, "loudness", read_cls)
+        monkeypatch.setattr(TR, "stock_dis", lambda cls: ([f"{cls}-di-1", f"{cls}-di-2"], ["DI1", "DI2"]))
+        monkeypatch.setattr(TR, "s_table", lambda: S_TABLE)
+        monkeypatch.setattr(TR, "canon_of", lambda amp: (lambda st: dict(st)))
+        monkeypatch.setattr(T, "replay", lambda rec, lists, **kw: {"path_values": {}, "answer_matches": True,
+                                                                    "path": []})
+
+
+def _searched(rec, specs=None):
+    """A stub search record with what brd-tame reads of it: the start (brd-model's settings), the searched dims (none
+    unless given), step 1's peak bound (none) and a fresh final of 0.4 when the record holds none (as
+    `board_search_run.stage` always writes one)."""
+    if "answer" not in rec:
+        return rec
+    return {"start_settings": dict(MODEL_SETTINGS), "searched_dims": list(specs or []), "step1": {"bound": None},
+            "final_fresh": {"value": 0.4}, **rec}
 
 
 def _run(d, tmp_path, carrier=_carrier_ok, avg_ok=True, recipe=None, **kw):
@@ -197,7 +287,7 @@ def _run(d, tmp_path, carrier=_carrier_ok, avg_ok=True, recipe=None, **kw):
         return sha(q) if pathlib.Path(q) == p else real(q)
     P.file_sha = fsha
     try:
-        return PR.do_search(d, make="MAKE", lists="LISTS", log=lambda m: None, carrier_checks=carrier,
+        return PR.do_search(d, make=MAKE, lists="LISTS", log=lambda m: None, carrier_checks=carrier,
                             average_path=p, **kw)
     finally:
         P.file_sha = real
@@ -558,10 +648,11 @@ def test_the_clean_route_json_equals_0_7_132s_on_the_same_stub(tmp_path, monkeyp
         _Stubs(monkeypatch)
         real = mod.file_sha
         monkeypatch.setattr(mod, "file_sha", lambda q, real=real: sha(q) if pathlib.Path(q) == p else real(q))
-        outs.append(mod.do_search(folder, make="MAKE", lists="LISTS", log=lambda m: None, carrier_checks=_carrier_ok,
+        outs.append(mod.do_search(folder, make=MAKE, lists="LISTS", log=lambda m: None, carrier_checks=_carrier_ok,
                                   average_path=p))
     new, was = outs
-    added = {"entry", "levelling", "stem_rms_db", "warning", "output_gain"}         # output_gain: B1 (0.7.139)
+    added = {"entry", "levelling", "stem_rms_db", "warning", "output_gain", "tame"}  # output_gain: B1 (0.7.139);
+    #                                                                                  tame: brd-tame (0.7.140)
     assert new["route"] == "rebuild" and new["entry"] == "brd-rebuild" and new["levelling"] == "rule"
     assert set(new) == set(was) | added
     out = "parameters/outputGain"
@@ -661,13 +752,28 @@ def test_the_level_record_is_loudness_steps_rule_with_the_clamp_and_its_shortfal
     assert (r["to"], r["wanted"], r["shortfall"]) == L.matched_gain(5.0, [-10.0, -12.0], [-14.0, -15.0])
 
 
-def test_the_level_changes_the_output_gain_only():
-    s = dict(MODEL_SETTINGS, **{"parameters/outputGain": "11.8", "amp/bass": 0.9})
-    got = PR.with_level(s, {"to": 24.0})
-    assert got["parameters/outputGain"] == "24.0"
-    assert {k: v for k, v in got.items() if k != PR.OUTPUT} == {k: v for k, v in s.items() if k != PR.OUTPUT}
-    assert PR.with_level(s, {"to": 11.8}) == s                                   # no move on the grid: untouched
-    assert s["parameters/outputGain"] == "11.8"                                  # never in place
+def test_the_output_record_is_the_rule_on_the_trims_last_measurement():
+    own = {"from": -1.0, "to": 5.0, "wanted": 6.0, "short": 0.0, "lufs": [-20.0, -22.0], "stock": ["a", "b"],
+           "renders": 4}
+    r = PR.output_record(own, [-14.0, -16.0])
+    assert r == {**PR.level_record(-1.0, [-14.0, -16.0], [-20.0, -22.0]), "stock": ["a", "b"], "renders": 4}
+    with pytest.raises(SystemExit, match="not the trim's"):
+        PR.output_record({**own, "to": 4.0}, [-14.0, -16.0])
+
+
+def test_the_shipped_form_is_board_tame_runs_and_brd_tames_rung_is_0_05():
+    from learn import board_tame as T
+    from learn import board_tame_run as TR
+
+    model = dict(MODEL_SETTINGS, **{"parameters/gateActive": "true", "parameters/gateThreshold": "-62.5"})
+    ans = dict(MODEL_SETTINGS, **{"amp/bass": 0.9, "delay/delayTime": 350, "parameters/gateActive": "false",
+                                  "parameters/gateThreshold": "-80"})
+    for cls in ("clean", "crunch"):
+        pre = {"cls": cls, "settings": model}
+        got, changed = PR.shipped(ans, pre)
+        assert got == TR.ship(ans, pre) and changed == ["delay/delayTime"]
+        assert got["parameters/gateActive"] == "true" and got["amp/bass"] == 0.9 and got["delay/delayTime"] == 500
+    assert T.EPS == 0.05 and T.LEVEL_TOL_DB == 1.0 and TR.REFERENCE_RERUNS == 1
 
 
 def test_the_route_line_names_a_clamped_shortfall_only():
@@ -688,48 +794,145 @@ def test_the_level_is_measured_on_the_preset_as_written():
     assert PR.GATE_FROM == {"clean": "model", "crunch": "model"}
 
 
+BASS = {"module": "amp", "key": "bass", "kind": "cont", "lo": 0.0, "hi": 1.0}
+MID = {"module": "amp", "key": "mid", "kind": "cont", "lo": 0.0, "hi": 1.0}
+
+
+def _two_keys(d):
+    """brd-model's preset with amp/mid at 0.5; the search's answer moves bass to 0.9 and mid to 0.7."""
+    pre = json.loads((d / "preset.json").read_text())
+    model = dict(MODEL_SETTINGS, **{"amp/mid": 0.5})
+    (d / "preset.json").write_text(json.dumps(dict(pre, settings=model)))
+    return {"answer": {"select": 0, "settings": dict(model, **{"amp/bass": 0.9, "amp/mid": 0.7})}, "renders": 262,
+            "final_fresh": {"value": 0.4}, "fallback": None, "start_settings": model}
+
+
+def _cheap_mid(st):
+    """J0: mid back at 0.5 costs ln 1.03 (inside 0.05: trimmed); bass back at 0.2 costs ln 1.5 (kept)."""
+    return 0.4 * (1.03 if str(st.get("amp/mid")) == "0.5" else 1.0) * (1.5 if str(st.get("amp/bass")) == "0.2" else 1.0)
+
+
 @pytest.mark.parametrize("cls", ["clean", "crunch"])
-def test_both_rebuild_routes_record_the_level_and_search_json_is_untouched(cls, tmp_path, monkeypatch):
+def test_both_rebuild_routes_trim_back_then_set_the_output_level_last(cls, tmp_path, monkeypatch):
+    """brd-tame (0.7.140) on both routes: the trim-back puts mid back (inside 0.05) and keeps bass; the output level
+    is measured on the trimmed preset, after the trim, and is the shipped gain; search.json is the search's."""
     pytest.importorskip("numpy")
     d = _dir(tmp_path, cls=cls)
-    s = _Stubs(monkeypatch)
+    rec = _two_keys(d)
+    s = _Stubs(monkeypatch, stage_records=[dict(rec)], specs=[BASS, MID], value=_cheap_mid)
     monkeypatch.setattr(PR, "lufs_carrier_checks", _carrier_ok)
-    rec = {"answer": {"select": 0, "settings": dict(MODEL_SETTINGS, **{"amp/bass": 0.9, "parameters/gateActive":
-                                                                        "false"})},
-           "renders": 262, "final_fresh": {"value": 0.4}, "fallback": None}
-    s.stage_records = [dict(rec)]
-    model = dict(MODEL_SETTINGS, **{"parameters/gateActive": "true"})
-    pre = json.loads((d / "preset.json").read_text())
-    (d / "preset.json").write_text(json.dumps(dict(pre, settings=model)))
     r = _run(d, tmp_path, carrier=None if cls == "crunch" else _carrier_ok)
-    lv = r["output_gain"]
     want = {"clean": 6.0, "crunch": 8.0}[cls]                                    # S_TABLE less LEVEL_LUFS
-    assert r["route"] == "rebuild" and r["entry"] == PR.ENTRIES[cls]
+    assert r["route"] == "rebuild" and r["entry"] == PR.ENTRIES[cls] and r["fallback"] is None
+    assert r["settings"]["amp/mid"] == 0.5 and r["settings"]["amp/bass"] == 0.9          # mid trimmed, bass kept
+    tm = r["tame"]
+    assert tm["eps"] == 0.05 and tm["kept"] == "trim" and len(tm["passes"]) == 1
+    assert [st["key"] for st in tm["passes"][0]["trim"]["steps"]] == ["amp/mid"]
+    assert tm["reference"]["ln"] == 0.0 and tm["model_level"]["short"] == 0.0
+    model_renders, *rest = [s.calls["level"][i:i + 2] for i in range(0, len(s.calls["level"]), 2)]
+    assert [c[2] for c in model_renders] == [json.loads((d / "preset.json").read_text())["settings"]] * 2
+    last = rest[-1]                                                               # the output level: the last renders
+    assert [c[3] for c in last] == ["DI1", "DI2"] and all(c[0] == "MAKE" and c[1] == 0 for c in last)
+    assert [c[2] for c in last] == [dict(r["settings"], **{PR.OUTPUT: -1.0})] * 2          # the trimmed preset
+    lv = r["output_gain"]
     assert lv["from"] == -1.0 and lv["to"] == -1.0 + want and lv["shortfall"] == 0.0 and lv["renders"] == 4
     assert lv["stock"] == [f"{cls}-di-1", f"{cls}-di-2"] and lv["s_lufs"] == S_TABLE["ac20"][cls]
-    assert lv["lufs"] == list(LEVEL_LUFS) and lv["range"] == [-24.0, 24.0]
+    own = tm["passes"][-1]["level"]                                              # the trim's last measurement
+    assert lv["lufs"] == own["lufs"] == list(LEVEL_LUFS) and lv["to"] == own["to"] and own["short"] == 0.0
     assert r["settings"][PR.OUTPUT] == f"{-1.0 + want:.1f}" and r["renders"] == 262 + 2     # the search's renders
-    (make, select, rendered, dis), = s.calls["level"]                             # one level step, one render set
-    assert make == "MAKE" and select == 0 and dis == ["DI1", "DI2"]
-    assert rendered["parameters/gateActive"] == "true" and rendered[PR.OUTPUT] == -1.0   # as written, at its gain
+    assert tm["preset_sha256"] == PR.preset_sha(PR.board_doc(0, r["settings"]))
     assert json.loads((d / "search.json").read_text())["answer"] == rec["answer"]       # the search's record as made
     assert r["answer_sha256"] == PR.preset_sha(PR.board_doc(0, rec["answer"]["settings"]))
     assert json.loads((d / "route.json").read_text())["output_gain"] == lv
 
 
-def test_a_clamped_level_is_kept_printed_and_recorded_with_no_fallback(tmp_path, monkeypatch, capsys):
+def test_a_preset_far_below_level_is_repaired_by_the_output_gain(tmp_path, monkeypatch):
     pytest.importorskip("numpy")
     d = _dir(tmp_path)
-    _Stubs(monkeypatch, level_lufs=(-55.0, -57.0))                               # wants +41: 24 dB, 16 short
+    _Stubs(monkeypatch, level_lufs=(-35.0, -37.0))                               # wants +21: inside the range
+    r = _run(d, tmp_path)
+    assert r["route"] == "rebuild" and r["settings"][PR.OUTPUT] == "20.0" and r["output_gain"]["shortfall"] == 0.0
+
+
+def test_a_preset_the_carrier_hears_far_below_level_is_repaired_by_the_trim_back(tmp_path, monkeypatch):
+    """The audit's case (a clean answer -49.6 LUFS on the carrier, 38 dB under brd-model): bass at 0.9 plays 30 dB
+    quieter on the carrier and 40 dB on the stock DIs. Putting it back costs ln 1.5, past 0.05, so the walk alone would
+    keep it; the level repair puts it back whatever the rung, and the output level then plays it at S's loudness."""
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+
+    def quiet(st):
+        return str(st.get("amp/bass")) == "0.9"
+    s = _Stubs(monkeypatch, specs=[BASS], value=_cheap_mid, carrier=lambda st: -50.0 if quiet(st) else -20.0,
+               stock=lambda st, i: (-60.0, -62.0)[i] if quiet(st) else (-14.0, -16.0)[i])
+    r = _run(d, tmp_path)
+    tm = r["tame"]
+    assert r["route"] == "rebuild" and r["settings"]["amp/bass"] == 0.2
+    assert tm["passes"][0]["trim"]["level"]["repaired"] is True
+    assert [st["kind"] for st in tm["passes"][0]["trim"]["steps"]] == ["repair"]
+    assert r["output_gain"]["shortfall"] == 0.0 and r["output_gain"]["lufs"] == [-14.0, -16.0]
+    assert len(s.calls["level"]) == 4                                             # brd-model's, then the preset's
+
+
+def test_a_clamp_within_brd_models_shortfall_plus_1_db_ships_and_is_printed(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    _Stubs(monkeypatch, level_lufs=(-39.5, -41.5))                               # wants +25.5: +24, 0.5 dB short
     r = _run(d, tmp_path)
     lv = r["output_gain"]
-    assert r["route"] == "rebuild" and r["fallback"] is None and r["settings"]["amp/bass"] == 0.9    # no tone repair
-    assert lv["to"] == 24.0 and lv["shortfall"] == pytest.approx(16.0) and lv["wanted"] == pytest.approx(41.0)
-    assert r["settings"][PR.OUTPUT] == "24.0"
-    assert r["line"] == "Route: rebuild and search (clean); output gain clamped at +24.0 dB, +16.0 dB short"
+    assert r["route"] == "rebuild" and r["fallback"] is None and r["settings"][PR.OUTPUT] == "24.0"
+    assert lv["to"] == 24.0 and lv["shortfall"] == pytest.approx(0.5) and r["tame"]["passes"][-1]["level_ok"]
+    assert r["line"] == "Route: rebuild and search (clean); output gain clamped at +24.0 dB, +0.5 dB short"
     monkeypatch.setattr(PR, "do_search", lambda *a, **k: r)
     PR.cmd_search(type("A", (), {"dir": d, "route": "auto", "delay_reader": False, "data_dir": None})())
-    assert "+16.0 dB short" in capsys.readouterr().out
+    assert "+0.5 dB short" in capsys.readouterr().out
+
+
+def test_a_preset_left_far_below_level_is_refused_never_shipped(tmp_path, monkeypatch):
+    """The stock DIs hear the answer 45 dB under S and nothing searched can be put back: the output gain stops at +24
+    dB, 22 dB short (brd-model's own is 0), so the level condition fails twice and the preset is brd-model's."""
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch, level_lufs=(-60.0, -62.0))
+    r = _run(d, tmp_path)
+    _is_model_fallback(r, "tame_level")
+    tm = r["tame"]
+    assert tm["kept"] == "fallback" and len(tm["passes"]) == 2
+    assert all(not p["level_ok"] for p in tm["passes"]) and tm["passes"][-1]["level"]["to"] == 24.0
+    assert len(s.calls["level"]) == 6 and r["renders"] == 262 + 2
+
+
+def test_a_reference_miss_is_rerun_once_then_gives_brd_models_preset(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch, value=lambda st: 0.5)                                # the fresh final was 0.4
+    r = _run(d, tmp_path)
+    _is_model_fallback(r, "tame_reference")
+    assert r["tame"]["reference"]["attempt"] == 1 and r["tame"]["reference"]["ln"] == pytest.approx(math.log(1.25))
+    assert len(s.calls["level"]) == 2                                             # brd-model's level only
+
+
+def test_a_search_record_that_does_not_replay_gives_brd_models_preset(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    from learn import board_tame as T
+
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch)
+
+    def no(rec, lists, **kw):
+        raise T.ReplayMismatch("trial 3 differs")
+    monkeypatch.setattr(T, "replay", no)
+    r = _run(d, tmp_path)
+    _is_model_fallback(r, "tame_replay")
+    assert r["tame"]["replay_error"] == "trial 3 differs" and not s.calls["level"]
+
+
+def test_every_tame_fallback_has_words_and_none_is_a_route_reason():
+    assert PR.TAME_FALLBACKS == ("tame_replay", "tame_reference", "tame_level")
+    for code in PR.TAME_FALLBACKS:
+        assert PR.FALLBACKS[code] and PR.route_line("model", "clean", code) == \
+            f"Route: the model (fallback: {PR.FALLBACKS[code]})"
+    assert not set(PR.FALLBACKS) & set(PR.NOT_ROUTED)
 
 
 def test_no_fallback_renders_a_level(tmp_path, monkeypatch):
@@ -754,14 +957,24 @@ def test_a_silent_stock_render_is_refused():
         assert "silent or failed" in PR.silent_refusal(bad)
 
 
-@pytest.mark.parametrize("lufs", [(-70.0, -20.0), (-20.0, float("-inf"))])
+@pytest.mark.parametrize("lufs", [(-70.0, -20.0), (-20.0, -75.0)])
 def test_a_silent_level_render_stops_before_route_json(lufs, tmp_path, monkeypatch):
     pytest.importorskip("numpy")
     d = _dir(tmp_path)
     s = _Stubs(monkeypatch, level_lufs=lufs)
     with pytest.raises(SystemExit, match="silent or failed"):
         _run(d, tmp_path)
-    assert (d / "search.json").exists() and not (d / "route.json").exists() and len(s.calls["level"]) == 1
-    s2 = _Stubs(monkeypatch)                                                     # the rerun: the level only
+    assert (d / "search.json").exists() and not (d / "route.json").exists()
+    assert len(s.calls["level"]) == 6                                             # brd-model's, then two passes
+    s2 = _Stubs(monkeypatch)                                                     # the rerun: brd-tame's steps only
     r = _run(d, tmp_path)
     assert r["route"] == "rebuild" and r["output_gain"]["to"] == 5.0 and not s2.calls["stage"]
+
+
+def test_a_silent_brd_model_level_stops_before_route_json(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    d = _dir(tmp_path)
+    s = _Stubs(monkeypatch, stock=lambda st, i: -80.0)
+    with pytest.raises(SystemExit, match="brd-model's level: .*silent or failed"):
+        _run(d, tmp_path)
+    assert not (d / "route.json").exists() and len(s.calls["level"]) == 2
