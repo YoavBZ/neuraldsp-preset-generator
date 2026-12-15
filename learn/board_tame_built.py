@@ -470,6 +470,7 @@ def row_docs(s, t, trim, data=None):
     from the stored answer and written once. -> ({row: doc}, {row: changed})."""
     from learn import board as B
 
+    ensure_presets(s, t, trim, data)              # N2: a crash after trim.json, before its presets, resumes here
     rec = read(record_path(s, t, data))
     ep = read(entry_preset_path(s, t, data))
     pre = read(model_preset_path(s, t, data))

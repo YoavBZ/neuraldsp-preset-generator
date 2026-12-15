@@ -328,3 +328,17 @@ def test_the_summary_waits_for_the_records(tmp_path, monkeypatch):
     TB.do_records(tmp_path)
     s = TB.do_summary(tmp_path)["crunch"]
     assert s["drops"] == {"control": 0, "reference": 0, "deciding_songs": 1}
+
+
+def test_do_run_resumes_a_song_whose_presets_were_not_written(tmp_path, monkeypatch):
+    """N2 through the runner: trim.json exists, so `do_run` skips the trim; the score still finds every rung's preset."""
+    rec, pre, inputs, plan, parts = _world(tmp_path, monkeypatch)
+    body = TB.trim_built(SET, TAG, plan, tmp_path, make=_Stub, lists=LISTS, inputs=inputs, log=lambda *a: None)
+    for row in body["rungs"]:
+        TB.preset_path(SET, TAG, row, tmp_path).rename(tmp_path / f"aside-{row}.json")   # the crash came first
+    monkeypatch.setattr(TB, "scorer", lambda s, t, data=None: parts)
+    n = TB.do_run(plan, (0, 1), tmp_path, make=_Stub, log=lambda *a: None, checks=lambda *a: None)
+    sc = TB.read(TB.score_path(SET, TAG, tmp_path))
+    assert n == sc["renders"] > 0 and set(sc["rows"]) == set(T.ROWS)
+    for row, r in body["rungs"].items():
+        assert TB.preset_sha(json.loads(TB.preset_path(SET, TAG, row, tmp_path).read_text())) == r["preset_sha256"]
