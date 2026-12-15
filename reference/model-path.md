@@ -31,11 +31,14 @@ user the song-file path did not run. Either way the user gets one preset.
   song's structure, kept a second or two inside the section's edges).
 - **Morgan only (Morgan Amps Suite X), not Tone King.** It writes onto X's own factory starts, in X's layout, and
   renders on X.
-- The machine the model lives on: `~/ndsp-presets` with the model's data and its environments (msst-venv, the torch
-  venv and the main `.venv`). Elsewhere the script refuses, and the research path is the answer. So does research if a
-  model-path stage itself stops and the same command does not fix it: tell the user the song-file path did not run.
-  - From the installed plugin, set `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no
-    `.venv`); the other two are found under `~/ndsp-presets/tools`.
+- The model's data and its environment under `~/ndsp-presets`: on another Apple Silicon Mac, setup puts them there
+  ([songfile-setup.md](songfile-setup.md): about 472 MB, only after the user's yes to the list `plan` shows); on the
+  machine the model was built on, its own environments (msst-venv, the torch venv and the main `.venv`). Without
+  them the script refuses and names setup, and the research path is the answer. So does research if a model-path stage
+  itself stops and the same command does not fix it: tell the user the song-file path did not run.
+  - Once setup's environment is ready, the script uses it for every stage. Otherwise, from the installed plugin, set
+    `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no `.venv`); the other two are found
+    under `~/ndsp-presets/tools`.
   - The model's input level comes from its training inputs when they are on the machine, else from the sealed record
     `model-input-lufs.json` beside the adopted model (written once with `learn.product_path record-input-lufs` from
     stored answers that computed it; since 0.7.130). With neither, the script stops at the answers step and says so.

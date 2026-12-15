@@ -206,7 +206,10 @@ are now available through Git history. Commands in their plans describe the orig
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
   any stop the model's preset with the route named; since 0.7.139 the rebuild route's output gain is set by the
   model's loudness step too (B1), with any clamp's shortfall on the route line; since 0.7.140 brd-tame's trim-back and
-  level condition run before it. Current (0.7.140).
+  level condition run before it. Current (0.7.141).
+- [songfile-setup.md](../reference/songfile-setup.md): setting the song-file path up on another Apple Silicon Mac
+  (`scripts/songfile_setup.py`: status, plan, install, verify): the downloads with their sources, sizes and licences,
+  U5's measured numbers, the platform limits and the X 1.0.0 pin. Current (0.7.141).
 - [measuring-against-the-plugin.md](measuring-against-the-plugin.md): what the plugin
   does, measured. Current, and the reference the packs cite.
 - [masx-only-plan.md](masx-only-plan.md): the product on the X editions only (0.7.131, 2026-12-05): Morgan renders,

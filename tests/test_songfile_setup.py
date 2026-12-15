@@ -125,8 +125,9 @@ def test_the_stock_asset_is_u2s_stock_members_at_their_pins():
 
 
 def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
-    """D6 as revised (2026-12-09): each net and run record's line is learn/product_bundle's text for its member's tag
-    (the .pt files ours-net, the run .json files ours-record), never a slot and never reworded here."""
+    """D6, CC BY-NC 4.0 since the user's 2026-12-12 call: each net and run record's line is learn/product_bundle's
+    text for its member's tag (the .pt files ours-net, the run .json files ours-record), never a slot and never
+    reworded here."""
     from learn import product_bundle as PB
 
     by = {f["path"]: f for f in TRACKED["files"]}
@@ -135,8 +136,9 @@ def test_our_nets_and_their_run_records_carry_the_bundles_licence_lines():
     assert sorted(tag[p] for p in ours) == ["ours-net"] * 3 + ["ours-record"] * 2
     for p in ours:
         assert by[p]["licence"] == PB.LICENCES[tag[p]], p
-    assert PB.LICENCES["ours-net"] == ("Ours; trained for educational, non-commercial use on non-commercial sources; "
-                                       "for non-commercial use only; takedown on request")
+    assert PB.LICENCES["ours-net"] == ("CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), "
+                                       "neuraldsp-preset-generator; trained for educational, non-commercial use on "
+                                       "non-commercial sources; takedown on request")       # the user, 2026-12-12
 
 
 def test_the_data_asset_matches_the_staged_bundle_where_it_is_on_disk():
@@ -349,6 +351,7 @@ def mac(monkeypatch):
         v = S.venv_dir(m, data)
         (v / "bin").mkdir(parents=True, exist_ok=True)
         (v / "bin" / "python").write_text("")
+        (v / "bin" / "python").chmod(0o755)                      # a venv's python runs (status reads it)
         S.ready_path(m, data).write_text(json.dumps({"lock_sha256": S.file_sha(S.lock_path(m))}))
         made.append(py)
     monkeypatch.setattr(S, "make_venv", venv)
@@ -876,6 +879,80 @@ def test_status_on_a_supported_mac_before_and_after_install(b, mac, capsys):
     b.install()
     st = S.status(b.m, b.data)
     assert st["installed"] and st["code"] == S.EXIT_READY and st["missing"] == []
+
+
+def test_a_ready_install_needs_no_builder_python(b, mac, monkeypatch, capsys):
+    """U5's status-after: under env -i a bare `status` after a good install said "no CPython 3.14 found" and exited 1.
+    A ready install runs on its own environment; the builder is a reason only before it is ready, and for install."""
+    b.install()
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (None, "no CPython 3.14 found (install one)"))
+    st = S.status(b.m, b.data)
+    assert st["supported"] and st["installed"] and st["reasons"] == [] and st["code"] == S.EXIT_READY
+    mp = b.root / "manifest.json"
+    mp.write_text(json.dumps(b.m))
+    assert S.main(["--data-dir", str(b.data), "--manifest", str(mp), "status", "--json"]) == S.EXIT_READY
+    assert json.loads(capsys.readouterr().out)["code"] == 0
+    monkeypatch.setattr(S, "has_swiftc", lambda: False)                    # the render server is still built here
+    assert S.status(b.m, b.data)["code"] == S.EXIT_UNSUPPORTED
+
+
+def test_without_a_ready_environment_the_builder_is_still_a_reason(b, mac, monkeypatch):
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (None, "no CPython 3.14 found (install one)"))
+    st = S.status(b.m, b.data)                                             # nothing installed
+    assert not st["supported"] and st["code"] == S.EXIT_UNSUPPORTED
+    assert [r for r in st["reasons"] if "no CPython 3.14" in r] == st["reasons"]
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (given or PY, "3.14.6"))
+    b.install()
+    r = S.ready_path(b.m, b.data)
+    r.rename(r.with_name(r.name + ".aside"))                               # the environment not finished
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (None, "no CPython 3.14 found (install one)"))
+    st = S.status(b.m, b.data)
+    assert not st["installed"] and st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+
+
+NO_BUILDER = (None, "no CPython 3.14 found (install one)")
+
+
+def test_a_removed_builder_breaks_the_ready_install(b, mac, monkeypatch):
+    """The review's finding 1: the environment links to the CPython it was built from. With that interpreter gone its
+    python is a dangling link: not ready (model_preset.py's `product_python` refuses it too), and the builder is a
+    reason again."""
+    b.install()
+    vpy = S.venv_dir(b.m, b.data) / "bin" / "python"
+    vpy.rename(vpy.with_name("python.made"))
+    vpy.symlink_to(b.root / "gone" / "python3.14")                       # the builder removed
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: NO_BUILDER)
+    st = S.status(b.m, b.data)
+    assert not st["installed"] and any("its python does not run" in x for x in st["missing"])
+    assert not st["supported"] and st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+
+
+def test_a_changed_lock_is_not_a_ready_install(b, mac, monkeypatch):
+    """The review's finding 6: a plugin update that changes the lock leaves an environment made from another lock."""
+    b.install()
+    lock = pathlib.Path(b.m["environment"]["lock_file"])
+    lock.write_text(lock.read_text() + "# another lock\n")
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: NO_BUILDER)
+    st = S.status(b.m, b.data)
+    assert not st["installed"] and any("made from another lock" in x for x in st["missing"])
+    assert st["code"] == S.EXIT_UNSUPPORTED and "no CPython 3.14" in st["reasons"][0]
+    monkeypatch.setattr(S, "find_python", lambda m, given=None: (given or PY, "3.14.6"))
+    assert S.status(b.m, b.data)["code"] == S.EXIT_NOT_SET_UP                  # with a builder: run install again
+    r = S.ready_path(b.m, b.data)
+    r.write_text("not json")
+    assert "made from another lock" in S.env_problem(b.m, b.data)
+
+
+def test_status_names_the_command_line_tools(b, mac, monkeypatch, capsys):
+    """The U5 audit's note: swiftc reads the Command Line Tools to build the render server; a fresh Mac needs them."""
+    mp = b.root / "manifest.json"
+    mp.write_text(json.dumps(b.m))
+    S.main(["--data-dir", str(b.data), "--manifest", str(mp), "status"])
+    out = capsys.readouterr().out
+    assert "Xcode Command Line Tools" in out and "xcode-select --install" in out and "1.0.0 exactly" in out
+    monkeypatch.setattr(S, "has_swiftc", lambda: False)
+    why = S.status(b.m, b.data)["reasons"]
+    assert len(why) == 1 and "Xcode Command Line Tools" in why[0] and "`xcode-select --install`" in why[0]
 
 
 def test_status_reads_the_component_version_from_its_info_plist(tmp_path):
