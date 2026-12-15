@@ -237,13 +237,24 @@ lives in the linked documents. Last updated 2026-12-13.
     half B, by the score (read TMK, per class; the stored answer is the reproduction control; a reference miss is
     dropped and counted). Keeps → the product's search route ships tamed (Phase 5); costs → the 0.025 rung, else the
     product stays as shipped; open → stop and report. About 4.0k renders.
+  - Phase 1 read (2026-12-15, `phase_board_tame_trim_outcome`; audited CONFIRMED WITH CORRECTIONS, wording only;
+    3,519 renders, no drops): TMK-keeps on both classes, so both ship at 0.05. No cost shown by the score on the built
+    songs (nothing here is heard). Clean keeps: +0.020 [−0.006, +0.045] on 19 songs; by session and by the jackknife
+    the same. Crunch keeps, narrowly: +0.001 [−0.086, +0.088] on 13 songs (by session on df 2; the jackknife not the
+    same; about +0.024 of the mean is one level fallback to brd-model). The trim moves 7 of 13 crunch songs by more
+    than 0.1 by the score, both ways, so the tamed crunch preset will sound different from today's on about half the
+    songs. The released-song read is unchanged (brdu-1 6/5/0, not known).
+  - Phase 5, the product (0.7.140): both rebuild routes run brd-tame's steps after the search: the trim-back at 0.05,
+    the level condition, then the output-level step (always last). A preset that cannot reach brd-model's level gives
+    brd-model's preset. No new route or flag; every fallback is brd-model's. See the plan section for the parity.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
   gets (`learn/product_rebuild.output_level`: S's loudness on the class's two stock DIs, 4 renders), on the preset as
   written. Output gain only, clamped at ±24 dB; a shortfall is printed on the `Route:` line and recorded in
   route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
-  the sheets are level-matched. The brd-model fallback is untouched.
+  the sheets are level-matched. The brd-model fallback is untouched. Since 0.7.140 the same step runs last in
+  brd-tame's steps (above), which add the level condition and its fallback.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

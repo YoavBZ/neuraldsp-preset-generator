@@ -325,7 +325,8 @@ def declaration():
                          "stage is found and fixed",
                  "end_to_end": "the product's output must reproduce the sealed presets that were heard"},
         "routes": dict(DECLARED_ROUTES), "heard_version": PR.HEARD_VERSION, "fold": PR.FOLD,
-        "not_routed": dict(PR.NOT_ROUTED), "fallbacks": dict(PR.FALLBACKS),
+        "not_routed": dict(PR.NOT_ROUTED), "fallbacks": {k: v for k, v in PR.FALLBACKS.items()
+                                                       if k not in PR.TAME_FALLBACKS},   # as sealed (0.7.140's later)
         "inert_effects": "A8, the smaller option: route.json's settings take brd-model's values for every parameter "
                          "of each time effect that is off in the answer (reverb, delay, tremolo, the doubler), never "
                          "a switch (the code review's U1-1); answer_sha256 is the board preset before it",

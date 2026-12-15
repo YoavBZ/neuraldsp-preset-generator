@@ -43,9 +43,10 @@ user the song-file path did not run. Either way the user gets one preset.
 ## The steps
 
 1. Research the part as in steps 1 and 2, for the class and the effects.
-2. Run the script. **It takes about 5 minutes** (the search renders about 255 times; measured end to end on clean, the
-   crunch search alone about 4 min): run it in the background (preferred), else with the Bash tool's timeout at 10
-   minutes, and tell the user it may take about 5 minutes. A timeout stops the script but can leave its search
+2. Run the script. **It takes about 5 to 6 minutes** (the search renders about 255 times; measured end to end on
+   clean, the crunch search alone about 4 min; since 0.7.140 the trim-back adds 34–74 renders, about 1 to 1.5 min,
+   measured three songs at a time): run it in the background (preferred), else with the Bash tool's timeout at 10
+   minutes, and tell the user it may take about 6 minutes. A timeout stops the script but can leave its search
    running; wait for that to end before any rerun, or the rerun's own search fails and falls back to the model's
    preset.
 
@@ -108,6 +109,17 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      rerunning the same command redoes only the 4 level renders. A route record made before 0.7.139 holds none: its
      preset keeps the model's output gain, and the script prints a `Note:` line saying so; use a new `--work` to get
      the level.
+   - **The trim-back on the rebuild route** (since 0.7.140, both classes; brd-tame): after the search, each setting
+     it moved is put back toward the model's preset (to the model's value, or to a value the search passed on its
+     way) as long as the match to the song stays within 0.05 by the score. The output gain is then set as above, always
+     last, on the trimmed preset. The preset must reach the stock recordings' loudness within 1 dB of the model's own
+     shortfall. If it does not, the trim-back gets one more pass that puts back what made it quiet. If it still does
+     not, the preset is the model's: `Route: the model (fallback: the trimmed preset cannot reach brd-model's level
+     with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset: the search's record
+     does not replay, or the answer does not render back the same. On the built songs the trim-back showed no cost by
+     the score (not heard). On crunch the trimmed preset sounds different from the untrimmed one on about half the
+     songs, and no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
+     prints a `Note:` line saying so. Use a new `--work` to get it.
    - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
      model's preset was read from an almost empty stem too. Tell the user and suggest another part.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate

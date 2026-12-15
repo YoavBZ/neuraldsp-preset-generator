@@ -928,7 +928,8 @@ def test_a_search_record_that_does_not_replay_gives_brd_models_preset(tmp_path, 
 
 
 def test_every_tame_fallback_has_words_and_none_is_a_route_reason():
-    for code in ("tame_replay", "tame_reference", "tame_level"):
+    assert PR.TAME_FALLBACKS == ("tame_replay", "tame_reference", "tame_level")
+    for code in PR.TAME_FALLBACKS:
         assert PR.FALLBACKS[code] and PR.route_line("model", "clean", code) == \
             f"Route: the model (fallback: {PR.FALLBACKS[code]})"
     assert not set(PR.FALLBACKS) & set(PR.NOT_ROUTED)

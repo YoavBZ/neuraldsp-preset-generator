@@ -263,12 +263,14 @@ def test_on_this_mac_the_portable_recipe_is_sealed():
 
 UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     "learn/product_path.py": "235b67fec4382dae9a3b5cbb2a9992fefff2a9465e404578825f5f8e8a8d8f18",
-    # moved by the output-level step (B1, 0.7.139; was f60957e5...): outputGain by F84's rule on the rebuild route only
-    "learn/product_rebuild.py": "033603978487b0503e5997ca1eaa8bb4d1efbfa5c1c04def9a0e7bfc5b111db5",
+    # moved by the output-level step (B1, 0.7.139; was f60957e5...): outputGain by F84's rule on the rebuild route only;
+    # then by brd-tame (0.7.140, Phase 5; was 03360397...): the trim-back and the level condition before it
+    "learn/product_rebuild.py": "08cd72620d9b81ff47cb22b1b7ec4b10e898439e35cd2d0e34e314402225db19",
     # moved by any-Mac U4 (the plan's interpreter choice; was 5e73a967... at 0.7.133, 861f819c): with no product-venv
     # the choice is 0.7.133's, pinned in tests/test_model_preset_route.py; then by B1 (0.7.139; was c1cf6b63...): the
-    # rebuild route's output_gain record and its shortfall on the route line
-    "scripts/model_preset.py": "517a36915cb50276902199ad3f75516bdfef48901b547625cac0c6d0adbdb35b",
+    # rebuild route's output_gain record and its shortfall on the route line; then by brd-tame (0.7.140; was
+    # 517a3691...): the docstring and the Note line for a route record made before the trim-back
+    "scripts/model_preset.py": "4a4f3a9dea470b6e0dad0625506d3098ed86a636e5092da428f66a0d55dd7217",
 }
 
 

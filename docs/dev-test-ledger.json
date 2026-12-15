@@ -31756,6 +31756,261 @@
      }
     },
     "next": "read (TMK, once), then phase_board_tame_trim_outcome with read.json's sha256"
+   },
+   "phase_board_tame_trim_outcome": {
+    "sealed": "2026-12-16, at origin/main c0b67a53 (#728): `learn.board_tame_built read` run once on 2026-12-15 from a worktree pinned and clean at c0b67a53; its codes equal the audit's (brd-tame-p1-audit, CONFIRMED WITH CORRECTIONS, wording only), computed before the read; zero renders",
+    "read_sha256": "987295d524845c20e1f11efe0d57aab17cfd83bcc9a15f22dc0f0f8f35912ffc",
+    "records_sha256": "e9442f75ed292fb0efddf44d9211587304ab3929a99c38fb4cb553faf482ccc7",
+    "audit_sha256": "7070d92c40e9494c1fbd43c37d90d38d13a88f177cfb643adf5574ed376ac974",
+    "code": "466e552747d1f459d9e88de333f175280841da87",
+    "read_at": "c0b67a532580202f597aa980b7fe155a37e2f294",
+    "classes": {
+     "clean": {
+      "songs": 19,
+      "deciding_songs": 19,
+      "dropped": {
+       "control": 0,
+       "reference": 0
+      },
+      "entry_code": "TMK-keeps",
+      "low_code": null,
+      "action": "ship-0.05",
+      "deciding": {
+       "code": "TMK-keeps",
+       "n": 19,
+       "mean": 0.0197,
+       "ci90": [
+        -0.0058,
+        0.0452
+       ],
+       "by_session": {
+        "n": 13,
+        "mean": 0.017,
+        "ci90": [
+         -0.0141,
+         0.0481
+        ]
+       },
+       "jackknife_same": true
+      },
+      "beside": {
+       "shipped": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.0001,
+        "ci90": [
+         -0.0,
+         0.0002
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0001,
+         "ci90": [
+          -0.0001,
+          0.0002
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.025": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.007,
+        "ci90": [
+         -0.0206,
+         0.0345
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0091,
+         "ci90": [
+          -0.0226,
+          0.0408
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.1": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.02,
+        "ci90": [
+         -0.0214,
+         0.0614
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.013,
+         "ci90": [
+          -0.0329,
+          0.0589
+         ]
+        },
+        "jackknife_same": true
+       },
+       "eq-back": {
+        "code": "TMK-open",
+        "n": 19,
+        "mean": 0.036,
+        "ci90": [
+         -0.0308,
+         0.1029
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.023,
+         "ci90": [
+          -0.0555,
+          0.1015
+         ]
+        },
+        "jackknife_same": false
+       },
+       "level-back": {
+        "code": "TMK-keeps",
+        "n": 19,
+        "mean": 0.0012,
+        "ci90": [
+         -0.0039,
+         0.0062
+        ],
+        "by_session": {
+         "n": 13,
+         "mean": 0.0034,
+         "ci90": [
+          -0.0033,
+          0.0101
+         ]
+        },
+        "jackknife_same": true
+       }
+      }
+     },
+     "crunch": {
+      "songs": 13,
+      "deciding_songs": 13,
+      "dropped": {
+       "control": 0,
+       "reference": 0
+      },
+      "entry_code": "TMK-keeps",
+      "low_code": null,
+      "action": "ship-0.05",
+      "deciding": {
+       "code": "TMK-keeps",
+       "n": 13,
+       "mean": 0.0011,
+       "ci90": [
+        -0.0857,
+        0.0879
+       ],
+       "by_session": {
+        "n": 3,
+        "mean": -0.0105,
+        "ci90": [
+         -0.1029,
+         0.0819
+        ]
+       },
+       "jackknife_same": false
+      },
+      "beside": {
+       "shipped": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": -0.0288,
+        "ci90": [
+         -0.0642,
+         0.0066
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": -0.0363,
+         "ci90": [
+          -0.09,
+          0.0175
+         ]
+        },
+        "jackknife_same": true
+       },
+       "trim-0.025": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": 0.0124,
+        "ci90": [
+         -0.06,
+         0.0849
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": -0.0056,
+         "ci90": [
+          -0.1351,
+          0.1238
+         ]
+        },
+        "jackknife_same": false
+       },
+       "trim-0.1": {
+        "code": "TMK-open",
+        "n": 13,
+        "mean": 0.01,
+        "ci90": [
+         -0.1202,
+         0.1402
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.0067,
+         "ci90": [
+          -0.0554,
+          0.0688
+         ]
+        },
+        "jackknife_same": false
+       },
+       "eq-back": {
+        "code": "TMK-costs",
+        "n": 13,
+        "mean": 0.1541,
+        "ci90": [
+         0.0456,
+         0.2625
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.1283,
+         "ci90": [
+          -0.0568,
+          0.3134
+         ]
+        },
+        "jackknife_same": true
+       },
+       "level-back": {
+        "code": "TMK-keeps",
+        "n": 13,
+        "mean": 0.0083,
+        "ci90": [
+         -0.0142,
+         0.0308
+        ],
+        "by_session": {
+         "n": 3,
+         "mean": 0.0044,
+         "ci90": [
+          -0.0322,
+          0.0409
+         ]
+        },
+        "jackknife_same": true
+       }
+      }
+     }
+    },
+    "reading": "TMK (J0 through the true DI on held half B, ln trim-0.05 against the shipped answer, per song): clean TMK-keeps, crunch TMK-keeps; both actions ship-0.05. No cost shown by the score on the built songs (never \"sounds the same\"; nothing here is heard). Clean keeps with margin (hi90 +0.045; the session read and the jackknife agree). Crunch keeps, narrowly: hi90 +0.088 against 0.10, shown by session on df 2, the jackknife not the same (6 of 13 deletions give TMK-open); about +0.024 of the crunch mean (+0.0011 against -0.0244 without it) comes from one level fallback to brd-model (eeade83fcc02, +0.307); the trim moves 7 of 13 crunch songs by more than 0.1 by the score, both ways, so the tamed crunch preset will sound different from today's on about half the songs. Clean 498a84f37e7f's stored answer is -49.6 LUFS on the carrier (38.2 dB under brd-model's preset): the product's output-level step must act after the trim, and does (0.7.140); clean's 'level lost +0.57 dB' mean is carried by that song (about -1.5 dB without it). Released songs: this says nothing (brdu-1 6/5/0, not known); the built-song ear wins (brda-1 16/3/0, brdd-1 8/3/2) were won by the untamed presets and are not re-heard",
+    "board": "no board change: brd-rebuild (clean) and brd-dyn (crunch) stay the current best; brd-tame is their tamed form, shipped as the product's step after the search (0.7.140) on this not-worse check by the score",
+    "next": "Phase 5: the product unit (both rebuild routes, the trim-back at 0.05, the level condition, then the output level), parity against Phase 2's and Phase 1's presets, then the user's call on a heard re-read"
    }
   }
  ],

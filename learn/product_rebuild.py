@@ -125,6 +125,7 @@ FALLBACKS = {
     "tame_reference": "the answer did not render back within the start tolerance (twice)",
     "tame_level": "the trimmed preset cannot reach brd-model's level with the output gain",
 }
+TAME_FALLBACKS = ("tame_replay", "tame_reference", "tame_level")   # added at 0.7.140, after the sealed declarations
 
 FILES = {"window": "window.npz", "window_json": "window.json", "preset": "preset.json", "rebuilt": "rebuilt.npy",
          "rebuild": "rebuild.json", "carrier": "carrier.npy", "carrier_json": "carrier.json", "start": "start.json",
