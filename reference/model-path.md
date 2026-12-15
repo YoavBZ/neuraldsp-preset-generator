@@ -43,10 +43,10 @@ user the song-file path did not run. Either way the user gets one preset.
 ## The steps
 
 1. Research the part as in steps 1 and 2, for the class and the effects.
-2. Run the script. **It takes about 5 to 6 minutes** (the search renders about 255 times; measured end to end on
-   clean, the crunch search alone about 4 min; since 0.7.140 the trim-back adds 34–74 renders, about 1 to 1.5 min,
-   measured three songs at a time): run it in the background (preferred), else with the Bash tool's timeout at 10
-   minutes, and tell the user it may take about 6 minutes. A timeout stops the script but can leave its search
+2. Run the script. **It takes about 6 to 7 minutes** (the search renders about 255 times; measured end to end on
+   clean, the crunch search alone about 4 min; since 0.7.140 the trim-back adds 34–74 renders, 42–99 s measured,
+   about 40 s to 1.5 min): run it in the background (preferred), else with the Bash tool's timeout at 10
+   minutes, and tell the user it may take about 6 to 7 minutes. A timeout stops the script but can leave its search
    running; wait for that to end before any rerun, or the rerun's own search fails and falls back to the model's
    preset.
 
@@ -98,15 +98,18 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      stage or the search stopped, the carrier failed its checks, the version not heard, and so on). Always tell the
      user this line. On built crunch songs 5 of 18 fell back to the model's preset (28%), and 7 of the 13 that passed
      sat at the carrier's placement limit, so expect at least as many fallbacks on real songs.
-   - **The output gain on the rebuild route** (since 0.7.139) is set the same way as the model's preset: so the
-     preset plays at the factory start's loudness on the class's two stock guitar recordings (4 renders after the
-     search). Only the output gain changes. When the plugin's ±24 dB limit stops it short, the `Route:` line ends
-     `; output gain clamped at +24.0 dB, +N dB short` and the `Output gain:` line says the same: tell the user the
-     preset plays N dB quieter than intended and to raise the monitor for that song. At the bottom (−24 dB) the line
-     ends `; output gain clamped at -24.0 dB, N dB too loud`: the preset plays N dB louder than intended, so tell the
-     user to lower the monitor. route.json's `output_gain` records the gain before and after and the shortfall. A
-     silent or failed level render stops the search stage (the preset is then the model's, "the search stopped");
-     rerunning the same command redoes only the 4 level renders. A route record made before 0.7.139 holds none: its
+   - **The output gain on the rebuild route** (since 0.7.139; since 0.7.140 the last of the trim-back's steps, below)
+     is set the same way as the model's preset: so the preset plays at the factory start's loudness on the class's
+     two stock guitar recordings (4 renders, on the trimmed preset). Only the output gain changes. The plugin's ±24 dB
+     limit can stop it short. A clamp within the model's own shortfall plus 1 dB ships, and is printed: the `Route:`
+     line ends `; output gain clamped at +24.0 dB, +N dB short` and the `Output gain:` line says the same. Tell the
+     user the preset plays N dB quieter than intended and to raise the monitor for that song. At the bottom (−24 dB)
+     the line ends `; output gain clamped at -24.0 dB, N dB too loud`: the preset plays N dB louder than intended, so
+     tell the user to lower the monitor. A clamp beyond that allowance never ships: it goes back to the trim-back's
+     level repair, then, if still short, to the model's preset (the `tame_level` fallback, below). route.json's
+     `output_gain` records the gain before and after and the shortfall. A silent or failed level render stops the
+     search stage (the preset is then the model's, "the search stopped"). Rerunning the same command reuses the
+     search and redoes all the trim-back's steps (34–74 renders). A route record made before 0.7.139 holds none: its
      preset keeps the model's output gain, and the script prints a `Note:` line saying so; use a new `--work` to get
      the level.
    - **The trim-back on the rebuild route** (since 0.7.140, both classes; brd-tame): after the search, each setting
@@ -117,8 +120,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      not, the preset is the model's: `Route: the model (fallback: the trimmed preset cannot reach brd-model's level
      with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset: the search's record
      does not replay, or the answer does not render back the same. On the built songs the trim-back showed no cost by
-     the score (not heard). On crunch the trimmed preset sounds different from the untrimmed one on about half the
-     songs, and no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
+     the score (not heard): clean keeps; crunch keeps, narrowly. On crunch the trimmed preset is likely to sound
+     different from the untrimmed one on about half the songs (by the score, 7 of 13 built crunch songs moved by more
+     than 0.1), and is no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
      prints a `Note:` line saying so. Use a new `--work` to get it.
    - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
      model's preset was read from an almost empty stem too. Tell the user and suggest another part.

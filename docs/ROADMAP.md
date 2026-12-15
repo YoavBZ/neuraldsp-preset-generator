@@ -250,7 +250,8 @@ lives in the linked documents. Last updated 2026-12-13.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
-  gets (`learn/product_rebuild.output_level`: S's loudness on the class's two stock DIs, 4 renders), on the preset as
+  gets (S's loudness on the class's two stock DIs, 4 renders; since 0.7.140 the level step of
+  `board_tame_run.trim_rung`, recorded by `learn/product_rebuild.output_record`), on the preset as
   written. Output gain only, clamped at ±24 dB; a shortfall is printed on the `Route:` line and recorded in
   route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
   the sheets are level-matched. The brd-model fallback is untouched. Since 0.7.140 the same step runs last in
