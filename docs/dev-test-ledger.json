@@ -31592,6 +31592,148 @@
      }
     },
     "product_level_note": "Product's level condition per song (as for Long Road on the first 5): Product is off the page anyway; How Long's Product is 40.0 dB short and Autumn Leaves' 2.1 dB short on the stock DIs, so neither could be brought to the reference loudness by the output control"
+   },
+   "phase_board_tame_trim": {
+    "declared": "2026-12-15, Phase 1 of the brd-tame plan (78a377ed...), the review's N1 cut (rows: the stored answer, the trim-back at 0.05, 0.025 and 0.10, the EQ put back, the level knob put back) plus the Phase 1 review's B1 (the shipped row, the deciding base) and B2 (a reference miss dropped and counted); the user's yes 2026-12-15; zero renders at declaration",
+    "gate": {
+     "board_entry": "brd-tame (the product's search, then the trim-back at 0.05, the level condition and the loudness step) against what the product ships today, on the built songs where the current route won: brda-1: brd-rebuild heard above brd-model 16/3/0 (real-amp clean); brdd-1: brd-dyn heard above brd-model 8/3/2 (built crunch)",
+     "product_change": "TMK keeps on a class: the product's search route ships tamed on that class in the any-Mac release (Phase 5); costs: the 0.025 rung read the same way, then the product stays as shipped; open: stop and report",
+     "cheapest": "the stored searches replayed (zero renders), the trim-back at three rungs sharing one cache, seven rows through the true DI; about 4.0k renders; no reserve songs unless TMK reads open, and then only after a report",
+     "next": "TMK_ACTIONS",
+     "end_to_end": "by the score through the true DI on the held half B, beside the ear wins brda-1 16/3/0 and brdd-1 8/3/2; brdu-1 was level, 6/5/0"
+    },
+    "sets": {
+     "brda-1": {
+      "cls": "clean",
+      "entry": "brd-rebuild",
+      "work": "board-realamp/work",
+      "scorer": "realamp"
+     },
+     "brdd-1": {
+      "cls": "crunch",
+      "entry": "brd-dyn",
+      "work": "board-dyn/crunch/rebuild",
+      "scorer": "built"
+     }
+    },
+    "songs": "each set's stored plan.json order, the songs with a carrier and a stored search (brda-1 19, brdd-1 13); fallbacks to brd-model are not part of the set",
+    "rows": {
+     "control": "the stored answer (the entry's preset as heard), re-rendered: within SCORE_TOL of its stored J0 on half B, else the song is dropped and counted (the reproduction control)",
+     "shipped": "the stored answer as the product ships it today (board_tame_run.ship: the inert time effects reset, brd-model's gate by GATE_FROM), output gain as stored (J0 normalises loudness, so the output-level step cannot move it): the deciding base (B1); a song whose shipped form equals the stored answer reuses its render",
+     "trim-0.025": "the trim-back at 0.025, the level condition, the loudness step (beside); a fallback is brd-model's preset",
+     "trim-0.05": "the trim-back at 0.05, the level condition, the loudness step (the entry); a fallback is brd-model's preset",
+     "trim-0.1": "the trim-back at 0.1, the level condition, the loudness step (beside); a fallback is brd-model's preset",
+     "eq-back": "the stored answer with the nine graphic EQ bands at the search's start (beside)",
+     "level-back": "the stored answer with the amp's level knob (LOCK_KNOB) at the search's start (beside)"
+    },
+    "scorer": {
+     "brda-1": "board_realamp_run.render_card + judge_amp: J0 against the amp track through the true DI at the song's measured lag",
+     "brdd-1": "board_realamp_run.render_card + board.judge_truth: J0 against the true guitar, lag 0",
+     "half": "B (held); A beside",
+     "renders": "2 a distinct preset; a row equal to another reuses it"
+    },
+    "by_the_score": "TMK is a read by the score, never a heard result; a keeps reads 'no cost shown by the score on the built songs', with the session-clustered hi90 and the jackknife beside",
+    "trim_back": "as phase_board_tame declares it (board_tame_run.trim_rung): the reference within START_TOL of the record's final_fresh (one rerun, else every rung falls back 'reference'); brd-model's live-stock level measured once a song (4 renders); the three rungs share the evaluations, the fresh finals and the loudness steps by the canonical setting; a level fallback is brd-model's preset and stays in the read (what the tamed product would ship)",
+    "read": {
+     "code": "TMK",
+     "deciding": "ln(J0_B trim-0.05 / J0_B shipped) per song, per class",
+     "songs": "a song enters the deciding interval when its control reproduces and no rung fell back for 'reference' (B2: a reference miss is a failed measurement, dropped and counted; beside, the read with those songs scored as brd-model's preset)",
+     "interval": "the 90% t interval over songs (df n - 1; product_stock.interval)",
+     "table": [
+      {
+       "code": "TMK-keeps",
+       "when": "the mean at or under +0.05 and the 90% interval's upper end under +0.10",
+       "reads": "the trim-back keeps the gain"
+      },
+      {
+       "code": "TMK-costs",
+       "when": "the mean above +0.05 and the 90% interval wholly above 0",
+       "reads": "the trim-back costs"
+      },
+      {
+       "code": "TMK-open",
+       "when": "anything else: neither of the above, or no interval (under 2 readable songs, or a non-finite score)",
+       "reads": "open"
+      }
+     ],
+     "actions": [
+      {
+       "entry": "TMK-keeps",
+       "low": null,
+       "action": "ship-0.05",
+       "then": "a product unit ships the tamed step at 0.05 on this class's route (Phase 5)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-keeps",
+       "action": "ship-0.025",
+       "then": "a product unit ships the tamed step at 0.025 on this class's route (Phase 5)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-costs",
+       "action": "as-shipped",
+       "then": "the product stays as shipped on this class (the output-level step only)"
+      },
+      {
+       "entry": "TMK-costs",
+       "low": "TMK-open",
+       "action": "stop",
+       "then": "stop and report; the 41 reserve songs (brdr-1, brdr-2, brdr-3; about 5.1k renders) only after the report"
+      },
+      {
+       "entry": "TMK-open",
+       "low": null,
+       "action": "stop",
+       "then": "stop and report; the 41 reserve songs (brdr-1, brdr-2, brdr-3; about 5.1k renders) only after the report"
+      }
+     ],
+     "low_rung": "trim-0.025, read the same way only when the entry costs",
+     "beside": [
+      "the 0.10 rung against shipped",
+      "the rungs against the stored answer",
+      "shipped against the stored answer (the gate's own share)",
+      "the two group rows against the stored answer",
+      "the read with the reference misses scored as brd-model's preset (B2)",
+      "the session-clustered interval (product_stock.sessions_of)",
+      "the delete-one-song jackknife (codes; 'same' or not)",
+      "N3: each song's carrier trim loss beside its true-DI change"
+     ],
+     "pooled": "none: per class only",
+     "score_tol": 0.005,
+     "thresholds": {
+      "keep_mean": 0.05,
+      "keep_hi90": 0.1,
+      "cost_mean": 0.05
+     },
+     "refusal": "read refuses before phase_board_tame_trim_records holds records.json's sha256 on origin/main, and refuses a second read"
+    },
+    "reported": [
+     "range-end controls before and after (N5)",
+     "EQ bands at +-12 dB before and after",
+     "level lost on the carrier before and after; the live-stock shortfalls",
+     "level repairs",
+     "fallbacks by reason",
+     "the drop counts per class (control, reference), leading the hand-back",
+     "renders"
+    ],
+    "keys": {
+     "declaration": "phase_board_tame_trim",
+     "records": "phase_board_tame_trim_records",
+     "outcome": "phase_board_tame_trim_outcome"
+    },
+    "code": [
+     "learn/board_tame.py",
+     "learn/board_tame_run.py (trim_rung)",
+     "learn/board_tame_built.py"
+    ],
+    "renders": {
+     "expected_about": 4000,
+     "shipped_row_at_most": 64,
+     "note": "an expectation, not a limit (F2)",
+     "declaration": 0
+    },
+    "names": "phase_board_tame_trim, TMK-keeps/-costs/-open, eq-back, level-back, board-tame/trim/ grepped unused 2026-12-15 (learn, tests, docs, scripts, the ledger)"
    }
   }
  ],

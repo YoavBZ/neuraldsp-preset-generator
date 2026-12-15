@@ -412,12 +412,12 @@ def do_match(data=None, make=None, log=print):
         for L, g in s["letters"].items():
             e = g[0]
             d = gain_for(lambda dd, y=ys[L]: lufs_full(y * 10 ** (dd / 20)), target, target - lu[L])
-            g = min(GAIN_RANGE[1], max(GAIN_RANGE[0], grid(g0[L] + d)))
+            gain = min(GAIN_RANGE[1], max(GAIN_RANGE[0], grid(g0[L] + d)))   # g stays the letter's entries
             src = staged_dir(data) / f"{file_name(s['title'], L)}.xml"
             dst = final_dir(data) / src.name
             if TR.write_refusal(dst, data):
                 raise SystemExit(TR.write_refusal(dst, data))
-            set_output(src, dst, g)
+            set_output(src, dst, gain)
             va, vb = file_values(src), file_values(dst)
             diff = values_diff(va, vb, sorted(set(va) | set(vb)))
             if [k for k in diff if k != T.OUTPUT]:
@@ -425,9 +425,9 @@ def do_match(data=None, make=None, log=print):
             keys = sorted(docs[e]["settings"])
             yf, _ = render_file(mk, dst, x32, keys)
             renders += 2
-            applied = round(g - g0[L], 6)
+            applied = round(gain - g0[L], 6)
             finals[L] = lufs_full(yf)
-            rec["letters"][L] = {"entries": g, "lufs_before": lu[L], "gain_before": g0[L], "gain_after": g,
+            rec["letters"][L] = {"entries": g, "lufs_before": lu[L], "gain_before": g0[L], "gain_after": gain,
                                  "applied_db": applied, "lufs_after": finals[L], "null_db": null_db(yf, ys[L], applied),
                                  "peak_after_dbfs": float(20 * np.log10(max(float(np.max(np.abs(yf))), 1e-12))),
                                  "file_sha256": file_sha(dst)}
