@@ -28,7 +28,8 @@ def _iv(ds):
 def test_the_tmk_table_and_its_actions_pass_their_guards():
     assert T.tmk_table_problems() == [] and T.tmk_action_problems() == []
     assert [c["code"] for c in T.TMK_TABLE] == [T.TMK_KEEPS, T.TMK_COSTS, T.TMK_OPEN]
-    assert T.ROWS == ("control", "trim-0.05", "trim-0.025", "trim-0.1", "eq-back", "level-back")
+    assert T.ROWS == ("control", "shipped", "trim-0.05", "trim-0.025", "trim-0.1", "eq-back", "level-back")
+    assert {T.BASE[r] for r in T.RUNG_ROWS} == {"shipped"} and T.BASE["eq-back"] == T.BASE["shipped"] == "control"
 
 
 @pytest.mark.parametrize("read,code", [
@@ -56,31 +57,86 @@ def test_tmk_actions():
     assert a(T.TMK_OPEN, T.TMK_KEEPS)["action"] == "stop" and "reserve" in a(T.TMK_OPEN, None)["then"]
 
 
-def _song(cls, entry_b, low_b=None, ok=True, ctl=2.0):
+def _song(cls, entry_ln, low_ln=0.0, ok=True, ctl=2.0, ship_ln=0.0, ref_miss=False):
+    """A made-up song: the control at ctl, shipped at ship_ln from it, the entry and the low rung at entry_ln and low_ln
+    from shipped (half B)."""
+    sh = ctl * math.exp(ship_ln)
     j = {r: {"A": ctl, "B": ctl} for r in T.ROWS}
-    j[T.rung_row(0.05)] = {"A": ctl, "B": entry_b}
-    j[T.rung_row(0.025)] = {"A": ctl, "B": ctl if low_b is None else low_b}
-    return {"set": "x", "cls": cls, "control_ok": ok, "j0": j, "carrier_loss": {T.rung_row(0.05): 0.04}}
+    j[T.SHIPPED] = {"A": ctl, "B": sh}
+    j[T.rung_row(0.05)] = {"A": ctl, "B": sh * math.exp(entry_ln)}
+    j[T.rung_row(0.025)] = {"A": ctl, "B": sh * math.exp(low_ln)}
+    j[T.rung_row(0.1)] = {"A": ctl, "B": sh * math.exp(entry_ln)}
+    return {"set": "x", "cls": cls, "control_ok": ok, "reference_miss": ref_miss, "j0": j,
+            "carrier_loss": {T.rung_row(0.05): 0.04}}
+
+
+def _cls_read(songs, sessions=None):
+    return T.tmk_read(songs, sessions, TQ)["classes"]
 
 
 def test_the_read_per_class_drops_a_failed_control_and_keeps_the_rest():
-    songs = {f"c{i}": _song("clean", 2.0 * math.exp(0.01 * (i % 3 - 1))) for i in range(6)}
-    songs["c-bad"] = _song("clean", 9.0, ok=False)                          # dropped: would cost alone
-    songs.update({f"k{i}": _song("crunch", 2.0 * math.exp(0.3 + 0.02 * (i % 2)), 2.0 * math.exp(0.2 + 0.01 * i))
-                  for i in range(5)})
-    out = T.tmk_read(songs, {"c0": "s1", "c1": "s1"}, TQ)["classes"]
+    songs = {f"c{i}": _song("clean", 0.01 * (i % 3 - 1)) for i in range(6)}
+    songs["c-bad"] = _song("clean", 2.0, ok=False)                          # dropped: would cost alone
+    songs.update({f"k{i}": _song("crunch", 0.3 + 0.02 * (i % 2), 0.2 + 0.01 * i) for i in range(5)})
+    out = _cls_read(songs, {"c0": "s1", "c1": "s1"})
     c, k = out["clean"], out["crunch"]
-    assert c["entry_code"] == T.TMK_KEEPS and c["action"] == "ship-0.05" and c["dropped"] == ["c-bad"]
-    assert c["readable"] == 6 and "c-bad" not in c["reads"]["trim-0.05"]["d"]
+    assert c["entry_code"] == T.TMK_KEEPS and c["action"] == "ship-0.05"
+    assert c["dropped"] == {"control": ["c-bad"], "reference": []} and c["deciding_songs"] == 6
+    assert "c-bad" not in c["reads"]["trim-0.05"]["d"]
     assert c["reads"]["trim-0.05"]["by_session"]["clusters"] == 5 and c["reads"]["trim-0.05"]["jackknife"]["same"]
     assert c["n3"]["c0"]["carrier_loss"] == 0.04 and c["low_code"] is None
     assert k["entry_code"] == T.TMK_COSTS and k["low_code"] == T.TMK_COSTS and k["action"] == "as-shipped"
 
 
+def test_the_deciding_base_is_the_shipped_form_not_the_stored_answer():
+    """B1: the product's gate costs 0.3 against the stored answer on every song; the trim-back costs nothing against
+    shipped. The read keeps; the rungs against the stored answer (beside) would cost."""
+    songs = {f"c{i}": _song("clean", 0.01 * (i % 3 - 1), ship_ln=0.3 + 0.01 * (i % 2)) for i in range(6)}
+    c = _cls_read(songs)["clean"]
+    assert c["entry_code"] == T.TMK_KEEPS and abs(c["reads"]["trim-0.05"]["read"]["mean"]) < 0.01
+    assert c["beside"]["against_stored"]["trim-0.05"]["code"] == T.TMK_COSTS
+    assert c["reads"]["shipped"]["read"]["mean"] > 0.29                        # the gate's own share, beside
+
+
+def test_a_reference_miss_leaves_the_deciding_read_and_a_level_fallback_stays():
+    """B2: a reference miss (scored as brd-model's preset, far worse) is dropped and counted; beside, the read with it
+    in. A level fallback (also brd-model's preset) stays in the deciding read."""
+    songs = {f"c{i}": _song("clean", 0.01 * (i % 3 - 1)) for i in range(6)}
+    songs["c-ref"] = _song("clean", 0.6, ref_miss=True)
+    songs["c-level"] = _song("clean", 0.02)                                   # a level fallback: an ordinary song
+    c = _cls_read(songs)["clean"]
+    assert c["dropped"] == {"control": [], "reference": ["c-ref"]} and c["deciding_songs"] == 7
+    assert "c-ref" not in c["reads"]["trim-0.05"]["d"] and "c-level" in c["reads"]["trim-0.05"]["d"]
+    assert c["entry_code"] == T.TMK_KEEPS
+    assert "c-ref" in c["beside"]["with_reference_misses"]["trim-0.05"]["d"]
+    assert c["beside"]["with_reference_misses"]["trim-0.05"]["code"] != T.TMK_KEEPS
+
+
+def test_a_cost_then_a_low_rung_that_keeps_ships_at_0_025():
+    songs = {f"c{i}": _song("clean", 0.3 + 0.01 * (i % 2), 0.01 * (i % 3 - 1)) for i in range(6)}
+    c = _cls_read(songs)["clean"]
+    assert (c["entry_code"], c["low_code"], c["action"]) == (T.TMK_COSTS, T.TMK_KEEPS, "ship-0.025")
+
+
+def test_a_cost_then_an_open_low_rung_stops():
+    songs = {f"c{i}": _song("clean", 0.3 + 0.01 * (i % 2), 0.08 + (0.2 if i % 2 else -0.2)) for i in range(6)}
+    c = _cls_read(songs)["clean"]
+    assert (c["entry_code"], c["low_code"], c["action"]) == (T.TMK_COSTS, T.TMK_OPEN, "stop")
+    assert "reserve" in c["then"]
+
+
+def test_a_jackknife_that_one_song_flips():
+    songs = {f"c{i}": _song("clean", 0.0) for i in range(5)}
+    songs["c-out"] = _song("clean", 0.5)                                      # one song carries the cost
+    c = _cls_read(songs)["clean"]
+    jk = c["reads"]["trim-0.05"]["jackknife"]
+    assert not jk["same"] and jk["codes"]["c-out"] != c["entry_code"]
+
+
 def test_a_non_finite_score_reads_open():
-    songs = {f"c{i}": _song("clean", 2.0) for i in range(4)}
+    songs = {f"c{i}": _song("clean", 0.0) for i in range(4)}
     songs["c0"]["j0"][T.rung_row(0.05)]["B"] = math.inf
-    assert T.tmk_read(songs, None, TQ)["classes"]["clean"]["entry_code"] == T.TMK_OPEN
+    assert _cls_read(songs)["clean"]["entry_code"] == T.TMK_OPEN
 
 
 def test_the_group_rows_put_back_only_their_group():
@@ -186,6 +242,8 @@ def test_one_song_trims_at_three_rungs_and_scores_six_rows(tmp_path, monkeypatch
     assert TB.trim_built(SET, TAG, plan, tmp_path) == body                   # written once
     sc = TB.score_built(SET, TAG, plan, tmp_path, make=_Stub, log=lambda *a: None, score_parts=parts)
     assert set(sc["rows"]) == set(T.ROWS) and sc["control"]["ok"] and abs(sc["control"]["ln"]["B"]) < 1e-12
+    shipped = json.loads(TB.preset_path(SET, TAG, "shipped", tmp_path).read_text())
+    assert shipped["settings"] == TR.ship(rec["answer"]["settings"], pre)    # B1: the product's form today
     shas = {r["preset_sha256"] for r in sc["rows"].values()}
     assert sc["renders"] == 2 * len(shas)                                    # one render pair a distinct preset
     assert sc["rows"]["eq-back"]["changed"] == sorted(
@@ -209,6 +267,7 @@ def test_a_reference_miss_gives_brd_models_preset_on_every_rung(tmp_path, monkey
     p.write_text(json.dumps(bad))
     body = TB.trim_built(SET, TAG, plan, tmp_path, make=_Stub, lists=LISTS, inputs=inputs, log=lambda *a: None)
     assert body["reference"]["attempt"] == 1
+    assert TB.reference_miss(body)                                           # B2: dropped from the deciding read
     for row, r in body["rungs"].items():
         assert r["fallback"] == "reference"
         assert json.loads(TB.preset_path(SET, TAG, row, tmp_path).read_text())["settings"] == pre["settings"]
@@ -231,3 +290,41 @@ def test_the_records_and_the_summary(tmp_path, monkeypatch):
     assert out["classes"]["crunch"]["entry_code"] == T.TMK_OPEN               # one song: no interval
     with pytest.raises(SystemExit):
         TB.do_read(tmp_path, entry={T.KEY_TRIM_RECORDS: {"sha256": sha}})   # read once
+
+
+def test_a_shipped_form_equal_to_the_stored_answer_reuses_its_render(tmp_path, monkeypatch):
+    rec, pre, inputs, plan, parts = _world(tmp_path, monkeypatch)
+    TB.trim_built(SET, TAG, plan, tmp_path, make=_Stub, lists=LISTS, inputs=inputs, log=lambda *a: None)
+    monkeypatch.setattr(TR, "ship", lambda answer, pre: dict(answer))
+    sc = TB.score_built(SET, TAG, plan, tmp_path, make=_Stub, log=lambda *a: None, score_parts=parts)
+    assert sc["rows"]["shipped"]["same_as"] == "control" and sc["rows"]["shipped"]["changed"] == []
+    assert sc["renders"] == 2 * len({r["preset_sha256"] for r in sc["rows"].values()})
+
+
+def test_a_crash_between_trim_json_and_the_presets_resumes(tmp_path, monkeypatch):
+    """N2: trim.json carries the presets; a missing preset file is written again, an equal one is accepted."""
+    rec, pre, inputs, plan, parts = _world(tmp_path, monkeypatch)
+    body = TB.trim_built(SET, TAG, plan, tmp_path, make=_Stub, lists=LISTS, inputs=inputs, log=lambda *a: None)
+    p = TB.preset_path(SET, TAG, "trim-0.05", tmp_path)
+    p.rename(tmp_path / "aside.json")                                         # as if the crash came before it
+    assert TB.trim_built(SET, TAG, plan, tmp_path) == body and p.exists()
+    assert TB.preset_sha(json.loads(p.read_text())) == body["rungs"]["trim-0.05"]["preset_sha256"]
+    other = json.loads(p.read_text())
+    other["settings"] = {**other["settings"], "parameters/outputGain": "0.0"}
+    p.write_text(json.dumps(other))
+    with pytest.raises(SystemExit):                                           # another preset there refuses
+        TB.trim_built(SET, TAG, plan, tmp_path)
+
+
+def test_the_summary_waits_for_the_records(tmp_path, monkeypatch):
+    rec, pre, inputs, plan, parts = _world(tmp_path, monkeypatch)
+    TB.trim_built(SET, TAG, plan, tmp_path, make=_Stub, lists=LISTS, inputs=inputs, log=lambda *a: None)
+    lines = []
+    TB.score_built(SET, TAG, plan, tmp_path, make=_Stub, log=lines.append, score_parts=parts)
+    assert len(lines) == 1 and "entry" not in lines[0]                        # N1: no entry figure before the records
+    TB.save_once(TB.plan_path(tmp_path), plan, tmp_path)
+    with pytest.raises(SystemExit):
+        TB.do_summary(tmp_path)
+    TB.do_records(tmp_path)
+    s = TB.do_summary(tmp_path)["crunch"]
+    assert s["drops"] == {"control": 0, "reference": 0, "deciding_songs": 1}

@@ -5,8 +5,9 @@ songs and brdd-1's 13 crunch songs, from their stored searches (read only), scor
     $MAIN -m learn.board_tame_built declare                                         # zero renders: the ledger body
     $MAIN -m learn.board_tame_built plan --data-dir ~/ndsp-presets                  # zero renders: plan.json, once
     $MAIN -u -m learn.board_tame_built run --shard k/3 --data-dir ~/ndsp-presets    # renders: trim, then score
-    $MAIN -m learn.board_tame_built summary --data-dir ~/ndsp-presets               # zero renders: the raw numbers
     $MAIN -m learn.board_tame_built records --data-dir ~/ndsp-presets               # zero renders: records.json, once
+    $MAIN -m learn.board_tame_built summary --data-dir ~/ndsp-presets               # zero renders: the raw numbers,
+                                                                                    # only after records (N1)
     ... records.json's sha256 sealed under phase_board_tame_trim_records on origin/main, then:
     $MAIN -m learn.board_tame_built read --data-dir ~/ndsp-presets                  # zero renders: read.json, once
 
@@ -24,10 +25,12 @@ START_TOL of the record's fresh final, one rerun, else every rung falls back "re
 on the 2 live stock DIs, the level miss once, the fallback), the rungs sharing the evaluations, the fresh finals and
 the loudness steps by the canonical setting. Each rung's preset, or brd-model's on a fallback, goes to presets/.
 
-**score** (per song, written once to score.json): the six rows (`board_tame.ROWS`) through the song's true DI with the
-set's own scorer (brda-1: J0 against the amp track at the measured lag; brdd-1: J0 against the true guitar, lag 0),
+**score** (per song, written once to score.json): the seven rows (`board_tame.ROWS`) through the song's true DI with
+the set's own scorer (brda-1: J0 against the amp track at the measured lag; brdd-1: J0 against the true guitar, lag 0),
 fresh and primed (`board_realamp_run.render_card`), 2 renders a distinct preset. The control (the stored answer) must
 reproduce its stored J0 on half B within `board_tame.SCORE_TOL`, else the song is dropped from the read and counted.
+The shipped row (`board_tame_run.ship` of the stored answer: what the product ships today) is the deciding base (B1).
+A song whose rungs fell back for "reference" is dropped from the deciding interval and counted (B2).
 
 Standard library at import.
 """
@@ -108,6 +111,24 @@ def save_once(p, obj, data=None):
     tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False, default=float) + "\n")
     tmp.replace(p)
     return p
+
+
+def save_same(p, doc, data=None):
+    """A preset file written once, or left as it is when it already holds the same preset (by `preset_sha`): a run
+    resumed after a crash finds its own files. A different preset there refuses."""
+    p = pathlib.Path(p)
+    if p.exists():
+        if preset_sha(read(p)) != preset_sha(doc):
+            raise SystemExit(f"{p} holds another preset: refused")
+        return p
+    return save_once(p, doc, data)
+
+
+def ensure_presets(s, t, body, data=None):
+    """(N2.) trim.json carries each rung's preset (written first, atomically); the preset files follow it and are
+    written, or found equal, on every call, so a crash between the two resumes."""
+    for row, r in body["rungs"].items():
+        save_same(preset_path(s, t, row, data), r["preset"], data)
 
 
 # --- the stored runs (read only) ----------------------------------------------------------------------------------------------
@@ -381,7 +402,9 @@ def trim_built(s, t, plan, data=None, make=None, lists=None, log=print, inputs=N
 
     out = trim_path(s, t, data)
     if out.exists():
-        return read(out)
+        body = read(out)
+        ensure_presets(s, t, body, data)
+        return body
     rec, pre = read(record_path(s, t, data)), read(model_preset_path(s, t, data))
     amp, cls = pre["amp"], pre["cls"]
     part, x32, ref, doc, stem = song_inputs(s, t, data) if inputs is None else inputs
@@ -421,9 +444,8 @@ def trim_built(s, t, plan, data=None, make=None, lists=None, log=print, inputs=N
         renders += r["renders"]
         pdoc, summ = rung_summary(r, start, answer, specs, amp, pre, sel)
         row = T.rung_row(eps)
-        save_once(preset_path(s, t, row, data), {**pdoc, "amp": amp, "cls": cls, "row": row,
-                                                  "fallback": summ["fallback"]}, data)
-        rungs[row] = {"eps": eps, **summ}
+        rungs[row] = {"eps": eps, **summ, "preset": {**pdoc, "amp": amp, "cls": cls, "row": row,
+                                                     "fallback": summ["fallback"]}}
     shipped_moves = sorted(k for k in set(answer) | set(shipped) if answer.get(k) != shipped.get(k))
     body = {"schema": SCHEMA["trim"], "set": s, "tag": t, "cls": cls, "amp": amp,
             "record": {"file": record_path(s, t, data).name, "sha256": file_sha(record_path(s, t, data))},
@@ -432,6 +454,7 @@ def trim_built(s, t, plan, data=None, make=None, lists=None, log=print, inputs=N
             "before": counts(start, answer, specs, amp), "start_counts": counts(start, start, specs, amp),
             "rungs": rungs, "renders": renders, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, body, data)
+    ensure_presets(s, t, body, data)
     e = rungs[T.rung_row(T.ENTRY_RUNG)]
     log(f"TRIM {s} {t}: entry {e['kept']}{' (' + e['fallback'] + ')' if e['fallback'] else ''}, carrier loss "
         f"{e['carrier_loss'] if e['carrier_loss'] is None else round(e['carrier_loss'], 4)}, stock short "
@@ -442,13 +465,20 @@ def trim_built(s, t, plan, data=None, make=None, lists=None, log=print, inputs=N
 # --- one song: the score (renders) ---------------------------------------------------------------------------------------------
 
 def row_docs(s, t, trim, data=None):
-    """(Zero renders.) The six rows' preset docs, each checked: the control against the plan's stored sha256, each rung
-    against trim.json; the group rows built from the stored answer and written once. -> ({row: doc}, {row: changed})."""
+    """(Zero renders.) The seven rows' preset docs, each checked: the control against the plan's stored sha256, each
+    rung against trim.json; the shipped row (`board_tame_run.ship` of the stored answer, B1) and the group rows built
+    from the stored answer and written once. -> ({row: doc}, {row: changed})."""
     from learn import board as B
 
     rec = read(record_path(s, t, data))
     ep = read(entry_preset_path(s, t, data))
+    pre = read(model_preset_path(s, t, data))
     docs = {T.CONTROL: B.preset_doc(int(ep["select"]), ep["settings"])}
+    ans = rec["answer"]["settings"]
+    shipped = TR.ship(ans, pre)
+    docs[T.SHIPPED] = B.preset_doc(int(rec["answer"]["select"]), shipped)
+    save_same(preset_path(s, t, T.SHIPPED, data), {**docs[T.SHIPPED], "amp": trim["amp"], "cls": trim["cls"],
+                                                   "row": T.SHIPPED}, data)
     for eps in T.RUNGS:
         row = T.rung_row(eps)
         p = read(preset_path(s, t, row, data))
@@ -460,18 +490,15 @@ def row_docs(s, t, trim, data=None):
     for g in T.GROUP_ROWS:
         st, ch = T.group_row(rec["answer"]["settings"], rec["start_settings"], trim["amp"], g)
         d = B.preset_doc(int(rec["answer"]["select"]), st)
-        p = preset_path(s, t, g, data)
-        if p.exists():
-            if preset_sha(read(p)) != preset_sha(d):
-                raise SystemExit(f"{s} {t}: the stored {g} preset is not the code's")
-        else:
-            save_once(p, {**d, "amp": trim["amp"], "cls": trim["cls"], "row": g, "changed": ch}, data)
+        save_same(preset_path(s, t, g, data), {**d, "amp": trim["amp"], "cls": trim["cls"], "row": g, "changed": ch},
+                  data)
         docs[g], changed[g] = d, ch
+    changed[T.SHIPPED] = sorted(k for k in set(ans) | set(shipped) if ans.get(k) != shipped.get(k))
     return docs, changed
 
 
 def score_built(s, t, plan, data=None, make=None, log=print, score_parts=None):
-    """One song's six rows through the true DI (2 renders a distinct preset), written once. -> score.json's body."""
+    """One song's seven rows through the true DI (2 renders a distinct preset), written once. -> score.json's body."""
     from learn import audibility_measure as AM
     from learn import board_realamp_run as RAR
 
@@ -505,9 +532,7 @@ def score_built(s, t, plan, data=None, make=None, log=print, score_parts=None):
             "control": {"stored": stored, "ln": ln, "ok": ok}, "renders": renders,
             "render_path": mk.path() if hasattr(mk, "path") else None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, body, data)
-    d = T.ln_of(rows[T.rung_row(T.ENTRY_RUNG)]["j0"]["B"], rows[T.CONTROL]["j0"]["B"])
-    log(f"SCORE {s} {t}: control ln {ln['B']:+.4f} ({'ok' if ok else 'DROPPED'}); entry against control {d:+.4f}; "
-        f"{renders} renders")
+    log(f"SCORE {s} {t}: control ln {ln['B']:+.4f} ({'ok' if ok else 'DROPPED'}); {renders} renders")
     return body
 
 
@@ -561,11 +586,17 @@ def do_records(data=None):
     return doc, file_sha(records_path(data))
 
 
+def reference_miss(tr):
+    """(Pure.) A song whose rungs fell back for "reference" (B2: dropped from the deciding interval and counted)."""
+    return any(r["fallback"] == "reference" for r in tr["rungs"].values())
+
+
 def read_songs(plan, recs):
     """(Pure.) `board_tame.tmk_read`'s input from the records."""
     out = {}
     for (s, t), (tr, sc) in recs.items():
         out[t] = {"set": s, "cls": tr["cls"], "control_ok": bool(sc["control"]["ok"]),
+                  "reference_miss": reference_miss(tr),
                   "j0": {row: sc["rows"][row]["j0"] for row in T.ROWS},
                   "carrier_loss": {row: r.get("carrier_loss") for row, r in tr["rungs"].items()}}
     return out
@@ -574,16 +605,19 @@ def read_songs(plan, recs):
 def summary(plan, recs):
     """(Pure.) The reported counts per class (no code): range ends and EQ bands at +-12 dB before and after, level lost
     on the carrier before and after, the live-stock shortfalls, repairs, fallbacks, kept, dropped songs, the controls,
-    the renders; and per song the rows' ln against the control on half B."""
+    the renders; the drop counts first (N3: control, reference); and per song each row's ln on half B against its
+    read's base (`board_tame.BASE`: the rungs against shipped, shipped and the group rows against the stored answer)
+    and every row against the stored answer."""
     out = {}
     for cls in T.CLASSES:
         mine = {k: v for k, v in recs.items() if v[0]["cls"] == cls}
         if not mine:
             continue
-        c = {"songs": len(mine), "dropped": sorted(t for (s, t), (tr, sc) in mine.items() if not sc["control"]["ok"]),
+        ctl = sorted(t for (s, t), (tr, sc) in mine.items() if not sc["control"]["ok"])
+        ref = sorted(t for (s, t), (tr, sc) in mine.items() if sc["control"]["ok"] and reference_miss(tr))
+        c = {"drops": {"control": len(ctl), "reference": len(ref), "deciding_songs": len(mine) - len(ctl) - len(ref)},
+             "songs": len(mine), "dropped": ctl, "reference_misses": ref,
              "control_ln_B": {t: sc["control"]["ln"]["B"] for (s, t), (tr, sc) in mine.items()},
-             "reference_misses": sorted(t for (s, t), (tr, sc) in mine.items()
-                                        if any(r["fallback"] == "reference" for r in tr["rungs"].values())),
              "reference_ln": {t: tr["reference"]["ln"] for (s, t), (tr, _) in mine.items()},
              "before": {"at_end": sum(tr["before"]["at_end"] for tr, _ in mine.values()),
                         "moved_to_end": sum(tr["before"]["moved_to_end"] for tr, _ in mine.values()),
@@ -592,7 +626,7 @@ def summary(plan, recs):
              "model_stock_short_db": {t: tr["model_level"]["short"] for (s, t), (tr, _) in mine.items()},
              "renders": {"trim": sum(int(tr["renders"]) for tr, _ in mine.values()),
                          "score": sum(int(sc["renders"]) for _, sc in mine.values())},
-             "rungs": {}, "ln_B": {}}
+             "rungs": {}, "ln_B": {}, "ln_B_against_stored": {}}
         for eps in T.RUNGS:
             row = T.rung_row(eps)
             rs = {t: tr["rungs"][row] for (s, t), (tr, _) in mine.items()}
@@ -614,8 +648,10 @@ def summary(plan, recs):
                 "stock_short_db": {t: r["stock_short_db"] for t, r in rs.items()},
                 "carrier_loss": {t: r["carrier_loss"] for t, r in rs.items()}}
         for row in T.ROWS[1:]:
-            c["ln_B"][row] = {t: T.ln_of(sc["rows"][row]["j0"]["B"], sc["rows"][T.CONTROL]["j0"]["B"])
+            c["ln_B"][row] = {t: T.ln_of(sc["rows"][row]["j0"]["B"], sc["rows"][T.BASE[row]]["j0"]["B"])
                               for (s, t), (_, sc) in mine.items()}
+            c["ln_B_against_stored"][row] = {t: T.ln_of(sc["rows"][row]["j0"]["B"], sc["rows"][T.CONTROL]["j0"]["B"])
+                                             for (s, t), (_, sc) in mine.items()}
         out[cls] = c
     return out
 
@@ -626,7 +662,13 @@ def _mean(xs):
 
 
 def do_summary(data=None):
+    """(N1.) The raw numbers, only once records.json has fixed the record set (and every file still matches it)."""
+    if not records_path(data).exists():
+        raise SystemExit(f"{records_path(data)}: no records (`records` first): the numbers wait for a fixed record set")
     plan = the_plan(data)
+    rd = read(records_path(data))
+    if rd["files"] != record_files(plan, data):
+        raise SystemExit("the records changed since records.json")
     return summary(plan, song_records(plan, data))
 
 

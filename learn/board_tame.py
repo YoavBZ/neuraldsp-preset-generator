@@ -853,9 +853,12 @@ def rung_row(eps):
     return f"trim-{eps:g}"
 
 
-CONTROL = "control"                               # the stored answer again (the entry preset the read heard)
+CONTROL = "control"                               # the stored answer again: the reproduction control (drops a song)
+SHIPPED = "shipped"                               # B1: the stored answer as the product ships it today: the base
 GROUP_ROWS = ("eq-back", "level-back")            # N1: the graphic EQ put back; the amp level knob put back
-ROWS = (CONTROL, rung_row(ENTRY_RUNG), *(rung_row(e) for e in RUNGS if e != ENTRY_RUNG), *GROUP_ROWS)
+RUNG_ROWS = tuple(rung_row(e) for e in (ENTRY_RUNG, *(e for e in RUNGS if e != ENTRY_RUNG)))
+ROWS = (CONTROL, SHIPPED, *RUNG_ROWS, *GROUP_ROWS)
+BASE = {**{r: SHIPPED for r in RUNG_ROWS}, **{r: CONTROL for r in GROUP_ROWS}, SHIPPED: CONTROL}   # each row's read
 SCORE_TOL = 0.005                                 # the control row: |ln(J0 fresh / J0 stored)| on half B
 TMK_KEEP_MEAN, TMK_KEEP_HI, TMK_COST_MEAN = 0.05, 0.10, 0.05
 TMK_KEEPS, TMK_COSTS, TMK_OPEN = "TMK-keeps", "TMK-costs", "TMK-open"
@@ -973,9 +976,16 @@ def eq_at_12(settings, amp):
     return sum(abs(abs(float(settings[b])) - 12.0) <= DB_TOL for b in eq_bands(amp) if b in settings)
 
 
-def tmk_rows(songs, row):
-    """(Pure.) {tag: ln(J0_B row / J0_B control)} over readable songs (the control within SCORE_TOL)."""
-    return {t: ln_of(s["j0"][row]["B"], s["j0"][CONTROL]["B"]) for t, s in sorted(songs.items()) if s["control_ok"]}
+def deciding(s):
+    """(Pure.) A song enters the deciding interval: its control reproduced (within SCORE_TOL) and no reference miss
+    (B2: a miss is a failed measurement, dropped and counted; a level fallback stays in as brd-model's preset)."""
+    return bool(s["control_ok"]) and not s.get("reference_miss")
+
+
+def tmk_rows(songs, row, base=None, keep=deciding):
+    """(Pure.) {tag: ln(J0_B row / J0_B base)} over the songs `keep` admits; base defaults to the row's `BASE`."""
+    b = base or BASE[row]
+    return {t: ln_of(s["j0"][row]["B"], s["j0"][b]["B"]) for t, s in sorted(songs.items()) if keep(s)}
 
 
 def jackknife(d, tq=None):
@@ -995,33 +1005,43 @@ def jackknife(d, tq=None):
             "max_mean": max(means) if means else None, "max_hi90": max(his) if his else None}
 
 
-def tmk_read(songs, sessions=None, tq=None):
-    """(Pure.) TMK per class. songs: {tag: {"set", "cls", "control_ok", "j0": {row: {"A", "B"}}, "carrier_loss":
-    {row: ln}, ...}}; sessions: {tag: session} (beside). Deciding: the per-song 90% t interval (df n - 1) of
-    ln(J0_B entry / J0_B control) over the class's readable songs, `tmk_code`; the low rung read the same way when the
-    entry costs; `tmk_action`. Beside: the other rows, the session-clustered interval, the delete-one-song jackknife,
-    N3's carrier loss beside the true-DI change. -> {"classes": {cls: ...}}."""
+def _one_read(d, sessions, tq):
     from learn import product_stock as S
 
+    r = S.interval(list(d.values()), tq)
+    return {"d": d, "read": r, "code": tmk_code(r),
+            "by_session": S.cluster_interval(d, sessions or {}, tq) if sessions is not None else None,
+            "jackknife": jackknife(d, tq)}
+
+
+def tmk_read(songs, sessions=None, tq=None):
+    """(Pure.) TMK per class. songs: {tag: {"set", "cls", "control_ok", "reference_miss", "j0": {row: {"A", "B"}},
+    "carrier_loss": {row: ln}}}; sessions: {tag: session} (beside).
+    Deciding (B1): the per-song 90% t interval (df n - 1) of ln(J0_B entry / J0_B shipped) over the class's deciding
+    songs (`deciding`: the control reproduced, no reference miss), `tmk_code`; the low rung read the same way when the
+    entry costs; `tmk_action`. Beside: each row against its `BASE` (the other rung; the group rows and shipped against
+    the stored answer), the rungs against the stored answer, the read with the reference misses scored as brd-model's
+    preset (B2), the session-clustered interval, the delete-one-song jackknife, N3's carrier loss beside the true-DI
+    change. -> {"classes": {cls: ...}}."""
     out = {}
     for cls in CLASSES:
         mine = {t: s for t, s in songs.items() if s["cls"] == cls}
         if not mine:
             continue
-        reads = {}
-        for row in ROWS[1:]:
-            d = tmk_rows(mine, row)
-            r = S.interval(list(d.values()), tq)
-            reads[row] = {"d": d, "read": r, "code": tmk_code(r),
-                          "by_session": S.cluster_interval(d, sessions or {}, tq) if sessions is not None else None,
-                          "jackknife": jackknife(d, tq)}
-        ent, low = reads[rung_row(ENTRY_RUNG)]["code"], reads[rung_row(LOW_RUNG)]["code"]
+        reads = {row: _one_read(tmk_rows(mine, row), sessions, tq) for row in ROWS[1:]}
+        ctl_ok = (lambda s: bool(s["control_ok"]))
+        beside = {"against_stored": {row: _one_read(tmk_rows(mine, row, CONTROL), sessions, tq) for row in RUNG_ROWS},
+                  "with_reference_misses": {row: _one_read(tmk_rows(mine, row, keep=ctl_ok), sessions, tq)
+                                            for row in RUNG_ROWS}}
+        e, lo = rung_row(ENTRY_RUNG), rung_row(LOW_RUNG)
+        ent, low = reads[e]["code"], reads[lo]["code"]
         act = tmk_action(ent, low)
-        e = rung_row(ENTRY_RUNG)
-        out[cls] = {"songs": len(mine), "readable": sum(s["control_ok"] for s in mine.values()),
-                    "dropped": sorted(t for t, s in mine.items() if not s["control_ok"]),
+        out[cls] = {"songs": len(mine), "deciding_songs": sum(deciding(s) for s in mine.values()),
+                    "dropped": {"control": sorted(t for t, s in mine.items() if not s["control_ok"]),
+                                "reference": sorted(t for t, s in mine.items()
+                                                    if s["control_ok"] and s.get("reference_miss"))},
                     "entry_code": ent, "low_code": low if ent == TMK_COSTS else None, "action": act["action"],
-                    "then": act["then"], "reads": reads,
+                    "then": act["then"], "reads": reads, "beside": beside,
                     "n3": {t: {"carrier_loss": (mine[t].get("carrier_loss") or {}).get(e), "true_di_ln": v}
                            for t, v in reads[e]["d"].items()}}
     return {"classes": out}
@@ -1032,17 +1052,19 @@ def trim_declaration():
     exactly this)."""
     return {
         "declared": ("2026-12-15, Phase 1 of the brd-tame plan (78a377ed...), the review's N1 cut (rows: the stored "
-                     "answer, the trim-back at 0.05, 0.025 and 0.10, the EQ put back, the level knob put back); the "
-                     "user's yes 2026-12-15; zero renders at declaration"),
+                     "answer, the trim-back at 0.05, 0.025 and 0.10, the EQ put back, the level knob put back) plus "
+                     "the Phase 1 review's B1 (the shipped row, the deciding base) and B2 (a reference miss dropped "
+                     "and counted); the user's yes 2026-12-15; zero renders at declaration"),
         "gate": {
             "board_entry": ("brd-tame (the product's search, then the trim-back at 0.05, the level condition and the "
-                            "loudness step) on the built songs where the current route won: " +
+                            "loudness step) against what the product ships today, on the built songs where the "
+                            "current route won: " +
                             "; ".join(s["won"] for s in BUILT_SETS.values())),
             "product_change": ("TMK keeps on a class: the product's search route ships tamed on that class in the "
                                "any-Mac release (Phase 5); costs: the 0.025 rung read the same way, then the product "
                                "stays as shipped; open: stop and report"),
             "cheapest": ("the stored searches replayed (zero renders), the trim-back at three rungs sharing one "
-                         "cache, six rows through the true DI; about 4.0k renders; no reserve songs unless TMK reads "
+                         "cache, seven rows through the true DI; about 4.0k renders; no reserve songs unless TMK reads "
                          "open, and then only after a report"),
             "next": "TMK_ACTIONS",
             "end_to_end": ("by the score through the true DI on the held half B, beside the ear wins brda-1 16/3/0 "
@@ -1051,7 +1073,11 @@ def trim_declaration():
         "songs": ("each set's stored plan.json order, the songs with a carrier and a stored search (brda-1 19, "
                   "brdd-1 13); fallbacks to brd-model are not part of the set"),
         "rows": {CONTROL: "the stored answer (the entry's preset as heard), re-rendered: within SCORE_TOL of its "
-                          "stored J0 on half B, else the song is dropped and counted",
+                          "stored J0 on half B, else the song is dropped and counted (the reproduction control)",
+                 SHIPPED: ("the stored answer as the product ships it today (board_tame_run.ship: the inert time "
+                           "effects reset, brd-model's gate by GATE_FROM), output gain as stored (J0 normalises "
+                           "loudness, so the output-level step cannot move it): the deciding base (B1); a song whose "
+                           "shipped form equals the stored answer reuses its render"),
                  **{rung_row(e): f"the trim-back at {e:g}, the level condition, the loudness step "
                                  f"({'the entry' if e == ENTRY_RUNG else 'beside'}); a fallback is brd-model's preset"
                     for e in RUNGS},
@@ -1061,16 +1087,26 @@ def trim_declaration():
                               "DI at the song's measured lag"),
                    "brdd-1": "board_realamp_run.render_card + board.judge_truth: J0 against the true guitar, lag 0",
                    "half": "B (held); A beside", "renders": "2 a distinct preset; a row equal to another reuses it"},
+        "by_the_score": ("TMK is a read by the score, never a heard result; a keeps reads 'no cost shown by the score "
+                         "on the built songs', with the session-clustered hi90 and the jackknife beside"),
         "trim_back": ("as phase_board_tame declares it (board_tame_run.trim_rung): the reference within START_TOL "
                       "of the record's final_fresh (one rerun, else every rung falls back 'reference'); brd-model's "
                       "live-stock level measured once a song (4 renders); the three rungs share the evaluations, the "
-                      "fresh finals and the loudness steps by the canonical setting"),
-        "read": {"code": "TMK", "deciding": f"ln(J0_B {rung_row(ENTRY_RUNG)} / J0_B {CONTROL}) per song, per class",
+                      "fresh finals and the loudness steps by the canonical setting; a level fallback is "
+                      "brd-model's preset and stays in the read (what the tamed product would ship)"),
+        "read": {"code": "TMK", "deciding": f"ln(J0_B {rung_row(ENTRY_RUNG)} / J0_B {SHIPPED}) per song, per class",
+                 "songs": ("a song enters the deciding interval when its control reproduces and no rung fell back "
+                           "for 'reference' (B2: a reference miss is a failed measurement, dropped and counted; "
+                           "beside, the read with those songs scored as brd-model's preset)"),
                  "interval": "the 90% t interval over songs (df n - 1; product_stock.interval)",
                  "table": [{k: c[k] for k in ("code", "when", "reads")} for c in TMK_TABLE],
                  "actions": [dict(a) for a in TMK_ACTIONS],
                  "low_rung": f"{rung_row(LOW_RUNG)}, read the same way only when the entry costs",
-                 "beside": ["the 0.10 rung and the two group rows", "the session-clustered interval "
+                 "beside": ["the 0.10 rung against shipped", "the rungs against the stored answer",
+                            "shipped against the stored answer (the gate's own share)",
+                            "the two group rows against the stored answer",
+                            "the read with the reference misses scored as brd-model's preset (B2)",
+                            "the session-clustered interval "
                             "(product_stock.sessions_of)", "the delete-one-song jackknife (codes; 'same' or not)",
                             "N3: each song's carrier trim loss beside its true-DI change"],
                  "pooled": "none: per class only",
@@ -1080,10 +1116,12 @@ def trim_declaration():
                              "origin/main, and refuses a second read")},
         "reported": ["range-end controls before and after (N5)", "EQ bands at +-12 dB before and after",
                      "level lost on the carrier before and after; the live-stock shortfalls", "level repairs",
-                     "fallbacks by reason", "dropped songs (control)", "renders"],
+                     "fallbacks by reason", "the drop counts per class (control, reference), leading the hand-back",
+                     "renders"],
         "keys": {"declaration": KEY_TRIM, "records": KEY_TRIM_RECORDS, "outcome": KEY_TRIM_OUTCOME},
         "code": ["learn/board_tame.py", "learn/board_tame_run.py (trim_rung)", "learn/board_tame_built.py"],
-        "renders": {"expected_about": 4000, "note": "an expectation, not a limit (F2)", "declaration": 0},
+        "renders": {"expected_about": 4000, "shipped_row_at_most": 64, "note": "an expectation, not a limit (F2)",
+                    "declaration": 0},
         "names": "phase_board_tame_trim, TMK-keeps/-costs/-open, eq-back, level-back, board-tame/trim/ grepped "
                  "unused 2026-12-15 (learn, tests, docs, scripts, the ledger)",
     }
