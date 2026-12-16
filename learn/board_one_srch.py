@@ -42,6 +42,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import pathlib
 import sys
 import time
@@ -70,6 +71,20 @@ STOPS = {"drv": ("the plan's stored files or replay are not the stored run's", "
                  "a silent render"),
          "scut": ("the plan's stored files, replay or checkpoint are not the stored run's",
                   "a score that is not finite", "a silent render")}
+RULES = {                                          # declared in plan.json before any render (the PR #731 review, F4)
+    "reference_miss": ("a reference miss (the stored state, DRV's stored answer or SCUT's state at evaluation 100, not "
+                       "within START_TOL of its stored search-half value after one rerun) is dropped from the deciding "
+                       "interval and counted, its rows the stored answer (B2's and TMK's failed-measurement rule)"),
+    "control_first": ("the control (the entry preset through the true DI, 2 renders) is rendered first, before any "
+                      "search render; a control off its stored J0 by more than SCORE_TOL drops the song (the declared "
+                      "rule) and its stage, trims and reference are not run, its rows the stored answer (DRV) or "
+                      "TMK's shipped preset (SCUT); nothing from the true DI enters the search's choices"),
+    "drops_reported": "drops are reported by cause (control, reference) and by set",
+    "unsealed": ("brdr-1's entries/brd-rebuild/score.json (the control's stored J0) has no ledger seal of its own: its "
+                 "sha256 is pinned in plan.json only; the brdr-1 plan and the brd-rebuild entry are checked against "
+                 "phase_board_rebuild_plan and the entry's seal"),
+    "beside_phase0": "drive and cut refuse while any PID in <data>/board-one/check/pids.txt is alive",
+}
 RENDERS_EXPECTED = {"drv": "about 200 to 400 a song (reference 2, stage about 40, level 4, one or two trims of 53 to "
                            "172, the score 2 a distinct preset): about 4k to 8k on 21 songs, above the declared 1.0k "
                            "because the trim-back beside row (the PR #730 review's finding 5) was added",
@@ -120,6 +135,10 @@ def run_path(check, s, t, data=None):
     return song_dir(check, s, t, data) / ("drive.json" if check == "drv" else "cut.json")
 
 
+def control_path(check, s, t, data=None):
+    return song_dir(check, s, t, data) / "control.json"
+
+
 def score_path(check, s, t, data=None):
     return song_dir(check, s, t, data) / "score.json"
 
@@ -167,13 +186,56 @@ def save_same(p, doc, data=None):
     return save_once(p, doc, data)
 
 
-def stop(check, reason, detail=None, data=None):
-    """A coded stop of one check (`STOPS`): stop-<check>.json, once, then SystemExit."""
+class PlanProblem(Exception):
+    """A plan-time problem of one check: the check is marked stopped in plan.json; the other goes on (F7)."""
+
+    def __init__(self, reason, detail):
+        super().__init__(f"{reason}: {detail}")
+        self.reason, self.detail = reason, detail
+
+
+def mark_stop(check, reason, detail=None, data=None):
+    """stop-<check>.json, once (no exit)."""
     p = stop_path(check, data)
     if not p.exists():
         save_once(p, {"schema": SCHEMA["stop"], "check": check, "reason": reason, "detail": detail,
                       "time": time.strftime("%Y-%m-%d %H:%M:%S")}, data)
+
+
+def stop(check, reason, detail=None, data=None):
+    """A coded stop of one check (`STOPS`): stop-<check>.json, once, then SystemExit."""
+    mark_stop(check, reason, detail, data)
     raise SystemExit(f"STOPPED ({check}): {reason}: {detail}")
+
+
+# --- never beside Phase 0 (F8) -------------------------------------------------------------------------------------------------
+
+def phase0_pids_path(data=None):
+    return O.data_root(data) / O.ROOT_DIR / O.CHECK_DIR / "pids.txt"
+
+
+def pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def phase0_refusal(data=None, alive=None):
+    """Why drive and cut may not render now: a PID listed in Phase 0's pids.txt (the first number of a line) is alive.
+    A reused PID refuses too (the safe side)."""
+    p = phase0_pids_path(data)
+    if not p.exists():
+        return None
+    live = []
+    for line in p.read_text().splitlines():
+        tok = (line.split() or [""])[0]
+        if tok.isdigit() and (alive or pid_alive)(int(tok)):
+            live.append(int(tok))
+    return f"Phase 0 is running (PIDs {sorted(set(live))} in {p}): not beside it" if live else None
 
 
 def halt_if_stopped(check, data=None):
@@ -226,14 +288,18 @@ def retune(evaluate, x, dims, steps, bound, log):
     for step in steps:
         for d in dims:
             u = d.to_unit(cur.get(d.name, d.lo))
-            cands = sorted({K.fmt(d.from_unit(u + s)) for s in (step, -step)} - {cur.get(d.name)})
+            cands = []
+            for sgn in (step, -step):                    # +step first: the declared order, and the tie-break (F5)
+                v = K.fmt(d.from_unit(u + sgn))
+                if v != cur.get(d.name) and v not in cands:
+                    cands.append(v)
             got = []
             for v in cands:
                 y = dict(cur)
                 y[d.name] = v
                 got.append((ev(y), v))
             if got:
-                v_best, v = min(got)
+                v_best, v = min(got, key=lambda p: p[0])  # the first of equal values: +step
                 if v_best < best:
                     best, cur = v_best, {**cur, d.name: v}
     return cur, best
@@ -303,6 +369,17 @@ def lns(songs, row, base, keep=deciding, half="B"):
     return {t: T.ln_of(s["j0"][row][half], s["j0"][base][half]) for t, s in sorted(songs.items()) if keep(s)}
 
 
+def dropped(songs):
+    """(Pure.) The drops by cause: a failed control first, then a reference miss."""
+    return {"control": sorted(t for t, s in songs.items() if not s["control_ok"]),
+            "reference": sorted(t for t, s in songs.items() if s["control_ok"] and s.get("reference_miss"))}
+
+
+def dropped_by_set(songs):
+    return {st: dropped({t: s for t, s in songs.items() if s["set"] == st})
+            for st in sorted({s["set"] for s in songs.values()})}
+
+
 def drv_read(songs, tq=None, stopped=False):
     """(Pure.) DRV. songs: {tag: {"set", "control_ok", "reference_miss", "flip", "j0": {row: {"A", "B"}}}}.
     Deciding: ln(J0_B srch-drive / J0_B stored-form) over the deciding songs, the 90% t interval, DRV_TABLE.
@@ -320,8 +397,7 @@ def drv_read(songs, tq=None, stopped=False):
         return {"d": dd, "read": x, "code": O.B_code(O.drv_state(x), O.DRV_TABLE)}
     jk = {t: O.B_code(O.drv_state(S.interval([v for k, v in d.items() if k != t], tq)), O.DRV_TABLE) for t in d}
     return {"code": code, "read": r, "d": d,
-            "dropped": {"control": sorted(t for t, s in songs.items() if not s["control_ok"]),
-                        "reference": sorted(t for t, s in songs.items() if s["control_ok"] and s.get("reference_miss"))},
+            "dropped": dropped(songs), "dropped_by_set": dropped_by_set(songs),
             "beside": {"trimmed": one(lns(songs, O.ROW_DRIVE_TRIM, O.ROW_STORED_TRIM)),
                        "fine": one(lns(songs, O.ROW_DRIVE_FINE, O.ROW_STORED_FORM)),
                        "half_A": one(lns(songs, O.ROW_DRIVE, O.ROW_STORED_FORM, half="A")),
@@ -346,10 +422,8 @@ def scut_read(songs, tq=None, stopped=False):
         d = lns(mine, O.ROW_CUT, SHIPPED)
         r = S.interval(list(d.values()), tq)
         classes[cls] = {"songs": len(mine), "d": d, "read": r, "code": T.tmk_code(r),
-                        "against_stored": lns(mine, O.ROW_CUT, CONTROL),
-                        "dropped": {"control": sorted(t for t, s in mine.items() if not s["control_ok"]),
-                                    "reference": sorted(t for t, s in mine.items()
-                                                        if s["control_ok"] and s.get("reference_miss"))}}
+                        "against_stored": lns(mine, O.ROW_CUT, CONTROL), "dropped": dropped(mine),
+                        "dropped_by_set": dropped_by_set(mine)}
     state = {"stopped": False, **{c: classes[c]["code"] for c in O.CLASSES}}
     return {"code": O.B_code(state, O.SCUT_TABLE), "classes": classes}
 
@@ -470,6 +544,9 @@ def run_guard(check=None, data=None, entry=None, code=None):
 
     if check:
         halt_if_stopped(check, data)
+        why = phase0_refusal(data)
+        if why:
+            raise SystemExit(why)
     _, head = guard(entry, code)
     plan = the_plan(data)
     why = TR.plan_commit_refusal(plan, head)
@@ -498,12 +575,12 @@ def plan_song(check, s, t, data=None, lists=None, tmk=None, replay=None):
     pre = read(paths["model_preset"]) if "model_preset" in paths else None
     bad = song_problems(s, t, rec, ep, (sc or {}).get("songs", {}).get(t), pre)
     if bad:
-        stop(check, STOPS[check][0], f"{s} {t}: {bad}", data)
+        raise PlanProblem(STOPS[check][0], f"{s} {t}: {bad}")
     try:
         rp = (replay or T.replay)(rec, lists)
         cut = cut_state(rec, rp) if check == "scut" else None
     except (T.ReplayMismatch, ValueError) as e:
-        stop(check, STOPS[check][0], f"{s} {t}: {e}", data)
+        raise PlanProblem(STOPS[check][0], f"{s} {t}: {e}")
     out = {"files": stored_files(s, t, data), "amp": rec["amp"], "select": int(rec["answer"]["select"]),
            "control_stored": dict(sc["songs"][t]["j0_by_half"]), "control_sha256": sc["songs"][t]["preset_sha256"],
            "stored_score_render_path": sc.get("render_path")}
@@ -511,7 +588,7 @@ def plan_song(check, s, t, data=None, lists=None, tmk=None, replay=None):
         key = f"{s}/{t}/presets/{C.SHIPPED_RUNG}.json"
         p = C.tmk_root(data) / s / t / "presets" / f"{C.SHIPPED_RUNG}.json"
         if (tmk or {}).get(key) != (file_sha(p) if p.exists() else None):
-            stop(check, STOPS[check][0], f"{s} {t}: TMK's shipped preset is not phase_board_tame_trim_records'", data)
+            raise PlanProblem(STOPS[check][0], f"{s} {t}: TMK's shipped preset is not phase_board_tame_trim_records'")
         out["files"]["tmk_shipped"] = file_sha(p)
     if cut is not None:
         out["cut"] = {"index": cut["index"], "value": cut["value"], "path_states": len(cut["path"]),
@@ -519,7 +596,48 @@ def plan_song(check, s, t, data=None, lists=None, tmk=None, replay=None):
     return out
 
 
+def brdr1_seals(entry, data=None):
+    """(Zero renders; F2.) brdr-1's stored plan against phase_board_rebuild_plan and the brd-rebuild entry against its
+    ledger seal, on origin/main's ledger. -> the record for plan.json; raises PlanProblem."""
+    from learn import board as B
+
+    want = ((entry or {}).get("phase_board_rebuild_plan") or {}).get("sha256")
+    got = file_sha(brdr1_plan_path(data)) if brdr1_plan_path(data).exists() else None
+    if not want or got != want:
+        raise PlanProblem(STOPS["drv"][0], f"brdr-1's plan.json {str(got)[:12]} is not phase_board_rebuild_plan's "
+                                           f"{str(want)[:12]}")
+    e, sha, _ = B.load_entry("brd-rebuild", B.board_root(data))
+    why = B.entry_seal_refusal(entry, e, sha)
+    if why:
+        raise PlanProblem(STOPS["drv"][0], f"brd-rebuild's entry: {why}")
+    return {"plan_sha256": got, "plan_seal": "phase_board_rebuild_plan", "entry_sha256": sha,
+            "entry_presets_sha256": e["presets_sha256"], "entry_seal": B.entry_key("brd-rebuild"),
+            "score_sha256": file_sha(brdr1_entry_dir(data) / "score.json"), "score_seal": None}
+
+
+def check_doc(check, sets, data, entry, lists, tmk, replay):
+    """One check's plan part. -> {"order", "songs"[, "brdr1_seals"]}; raises PlanProblem."""
+    order, songs, out = [], {}, {}
+    if check == "drv":
+        out["brdr1_seals"] = brdr1_seals(entry, data)
+    for s in sets:
+        try:
+            tags = set_order(s, data)
+        except SystemExit as e:
+            raise PlanProblem(STOPS[check][0], str(e))
+        for t in tags:
+            songs.setdefault(s, {})[t] = plan_song(check, s, t, data, lists, tmk, replay)
+            order.append([s, t])
+    n = {st: len(songs.get(st, {})) for st in sets}
+    want = ({st: v["songs"] for st, v in O.DRIVE_SONGS.items()} if check == "drv"
+            else dict(O.declaration()["search_checks"]["cut"]["songs"]))
+    if n != want:
+        raise PlanProblem(STOPS[check][0], f"songs {n}, declared {want}")
+    return {"order": order, "songs": songs, **out}
+
+
 def plan_doc(data=None, entry=None, head=None, stock=None, path_id=None, lists=None, tmk=None, replay=None):
+    """plan.json's body. A plan-time problem of one check marks that check stopped (`stopped`); the other goes on."""
     from learn import board_one_check as C
     from learn import product_parity as PP
     from learn import product_rebuild as PR
@@ -530,23 +648,14 @@ def plan_doc(data=None, entry=None, head=None, stock=None, path_id=None, lists=N
     tmk = C.tmk_presets(data) if tmk is None else tmk
     checks = {}
     for check, sets in (("drv", DRV_SETS), ("scut", SCUT_SETS)):
-        order, songs = [], {}
-        for s in sets:
-            for t in set_order(s, data):
-                songs.setdefault(s, {})[t] = plan_song(check, s, t, data, lists, tmk, replay)
-                order.append([s, t])
-        checks[check] = {"order": order, "songs": songs}
-    n_drv = {s: len(checks["drv"]["songs"].get(s, {})) for s in DRV_SETS}
-    n_cut = {s: len(checks["scut"]["songs"].get(s, {})) for s in SCUT_SETS}
-    want_drv = {s: v["songs"] for s, v in O.DRIVE_SONGS.items()}
-    if n_drv != want_drv:
-        stop("drv", STOPS["drv"][0], f"songs {n_drv}, declared {want_drv}", data)
-    if n_cut != {"brda-1": 19, "brdd-1": 13}:
-        stop("scut", STOPS["scut"][0], f"songs {n_cut}, declared 19 and 13", data)
+        try:
+            checks[check] = check_doc(check, sets, data, entry, lists, tmk, replay)
+        except PlanProblem as p:
+            checks[check] = {"order": [], "songs": {}, "stopped": {"reason": p.reason, "detail": p.detail}}
     return {"schema": SCHEMA["plan"], "phase": O.KEY, "keys": {"records": O.KEY_SRCH, "outcome": O.KEY_SRCH_OUT},
             "commit": head, "render_path": want, "stock": S.stock_now(data) if stock is None else stock,
-            "drv": checks["drv"], "scut": checks["scut"], "steps": list(STEPS), "fine_steps": list(FINE_STEPS),
-            "checkpoint": CUT_CHECKPOINT, "eps": _eps(), "score_tol": O.SCORE_TOL,
+            "drv": checks["drv"], "scut": checks["scut"], "rules": RULES, "steps": list(STEPS),
+            "fine_steps": list(FINE_STEPS), "checkpoint": CUT_CHECKPOINT, "eps": _eps(), "score_tol": O.SCORE_TOL,
             "tmk_records_sha256": C.TMK_RECORDS_SHA, "renders_expected": RENDERS_EXPECTED,
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 
@@ -563,6 +672,9 @@ def do_plan(data=None, entry=None, code=None):
         raise SystemExit(f"{plan_path(data)} exists: written once")
     doc = plan_doc(data, entry, head)
     save_once(plan_path(data), doc, data)
+    for check in CHECKS:                                 # F7: only the failing check is stopped
+        if doc[check].get("stopped"):
+            mark_stop(check, doc[check]["stopped"]["reason"], doc[check]["stopped"]["detail"], data)
     return doc, file_sha(plan_path(data))
 
 
@@ -634,8 +746,9 @@ def trim(mk, x32, sel, judge, canon, prime, cache, answer, pre, start, specs, pa
 
 # --- DRV: one song (renders) ---------------------------------------------------------------------------------------------------
 
-def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inputs=None, stage=None):
-    """One song's drive stage and trims, written once to drive.json with its presets. -> drive.json's body."""
+def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inputs=None, stage=None, control_ok=True):
+    """One song's drive stage and trims, written once to drive.json with its presets; a failed control (F1) or a
+    reference miss runs no stage and no trim, every row the stored answer. -> drive.json's body."""
     from learn import board as B
     from learn import board_one_check as C
     from learn import board_rebuild as RB
@@ -658,9 +771,12 @@ def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inp
     canon = TR.canon_of(amp)
     mk = make or TR.path_gate(plan)
     bound = rec["step1"]["bound"]
-    cache, refrec, renders = reference(mk, x32, sel, judge, canon, answer, rec["final_fresh"]["value"])
+    if control_ok:
+        cache, refrec, renders = reference(mk, x32, sel, judge, canon, answer, rec["final_fresh"]["value"])
+    else:
+        cache, refrec, renders = None, None, 0
     rows, body = {}, {"schema": SCHEMA["drive"], "set": s, "tag": t, "amp": amp, "reference": refrec,
-                      "reference_miss": cache is None}
+                      "control_drop": not control_ok, "reference_miss": bool(control_ok and cache is None)}
     rows[O.ROW_STORED_FORM] = B.preset_doc(sel, TR.ship(answer, pre))
     if cache is None:
         for row in (O.ROW_DRIVE, O.ROW_DRIVE_FINE, O.ROW_DRIVE_TRIM, O.ROW_STORED_TRIM):
@@ -680,11 +796,6 @@ def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inp
         model_level = TR.loudness(mk, pre["select"], pre["settings"], amp, pre["cls"])
         renders += model_level["renders"]
         finals, louds, trims = {}, {}, {}
-        pv = T.path_values(rp["path"] + [st["answer"]])          # the stored path, then the drive answer
-        d_doc, trims[O.ROW_DRIVE_TRIM], n = trim(mk, x32, sel, judge, canon, st["answer"], cache, st["answer"], pre,
-                                                 start, specs, pv, bound, model_level, amp, finals, louds)
-        renders += n
-        rows[O.ROW_DRIVE_TRIM] = d_doc
         if s == "brdd-1":
             p = read(C.tmk_root(data) / s / t / "presets" / f"{C.SHIPPED_RUNG}.json")
             rows[O.ROW_STORED_TRIM] = B.preset_doc(int(p["select"]), p["settings"])
@@ -694,6 +805,15 @@ def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inp
                                                       specs, rp["path_values"], bound, model_level, amp, finals, louds)
             renders += n
             rows[O.ROW_STORED_TRIM] = s_doc
+        if st["answer"] == answer:                         # F3: the stage kept the answer: the same trim, no renders
+            rows[O.ROW_DRIVE_TRIM] = rows[O.ROW_STORED_TRIM]
+            trims[O.ROW_DRIVE_TRIM] = {"from": "stored-trim: the stage kept the answer", "renders": 0}
+        else:
+            pv = T.path_values(rp["path"] + [st["answer"]])      # the stored path, then the drive answer
+            rows[O.ROW_DRIVE_TRIM], trims[O.ROW_DRIVE_TRIM], n = trim(
+                mk, x32, sel, judge, canon, st["answer"], cache, st["answer"], pre, start, specs, pv, bound,
+                model_level, amp, finals, louds)
+            renders += n
         body.update(stage={k: st[k] for k in ("flip", "states")} | {"evaluations": len(st["evals"]),
                                                                      "answer": LO.sdict(LO.tdict(st["answer"])),
                                                                      "fine": st["fine"]},
@@ -703,16 +823,19 @@ def drive_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inp
     for row, d in rows.items():
         save_same(preset_path("drv", s, t, row, data), {**d, "amp": amp, "row": row}, data)
     save_once(out, body, data)
-    log(f"DRIVE {s} {t}: flip {body['stage'] and body['stage']['flip']}, reference "
-        f"{'miss' if body['reference_miss'] else 'ok'}; {renders} renders")
+    log(f"DRIVE {s} {t}: flip {body['stage'] and body['stage']['flip']}, control "
+        f"{'DROPPED' if body['control_drop'] else 'ok'}, reference {'miss' if body['reference_miss'] else 'ok'}; "
+        f"{renders} renders")
     return body
 
 
 # --- SCUT: one song (renders) --------------------------------------------------------------------------------------------------
 
-def cut_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inputs=None):
-    """One song's cut: the state at evaluation 100, its reference and brd-tame's steps at 0.05. -> cut.json's body."""
+def cut_song(s, t, plan, data=None, make=None, lists=None, log=print, song_inputs=None, control_ok=True):
+    """One song's cut: the state at evaluation 100, its reference and brd-tame's steps at 0.05; a failed control (F1)
+    runs no reference and no trim, the row TMK's shipped preset. -> cut.json's body."""
     from learn import board as B
+    from learn import board_one_check as C
     from learn import board_rebuild as RB
     from learn import board_search_run as BSR
     from learn import board_tame as T
@@ -733,11 +856,20 @@ def cut_song(s, t, plan, data=None, make=None, lists=None, log=print, song_input
     judge = BSR.j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF)
     canon = TR.canon_of(amp)
     mk = make or TR.path_gate(plan)
-    cache, refrec, renders = reference(mk, x32, sel, judge, canon, cs["settings"], cs["value"])
+    if control_ok:
+        cache, refrec, renders = reference(mk, x32, sel, judge, canon, cs["settings"], cs["value"])
+    else:
+        cache, refrec, renders = None, None, 0
     body = {"schema": SCHEMA["cut"], "set": s, "tag": t, "cls": pre["cls"], "amp": amp,
             "state": {"index": cs["index"], "value": cs["value"], "path_states": len(cs["path"]),
-                      "specs": len(cs["specs"])}, "reference": refrec, "reference_miss": cache is None}
-    if cache is None:
+                      "specs": len(cs["specs"])}, "reference": refrec, "control_drop": not control_ok,
+            "reference_miss": bool(control_ok and cache is None)}
+    if not control_ok:
+        p = read(C.tmk_root(data) / s / t / "presets" / f"{C.SHIPPED_RUNG}.json")
+        doc_cut = B.preset_doc(int(p["select"]), p["settings"])
+        body["trim"] = {"from": "the control dropped: TMK's shipped preset", "renders": 0,
+                        "preset_sha256": preset_sha(doc_cut)}
+    elif cache is None:
         doc_cut = B.preset_doc(int(pre["select"]), pre["settings"])
         body["trim"] = {"fallback": "reference", "renders": 0, "preset_sha256": preset_sha(doc_cut)}
     else:
@@ -775,52 +907,87 @@ def row_docs(check, s, t, data=None):
     return docs
 
 
-def score(check, s, t, plan, data=None, make=None, log=print, score_parts=None):
-    """The check's rows through the true DI (2 renders a distinct preset), written once. -> score.json's body."""
+def render_row(check, s, t, row, d, di, judge, mk, data=None):
+    """One row through the true DI (2 renders), the silent and non-finite stops. -> {"j0", "render_sha256"}."""
     import numpy as np
 
     from learn import audibility_measure as AM
     from learn import board_realamp_run as RAR
+
+    y, _ = RAR.render_card(di, d, mk)
+    if not np.any(np.asarray(y)):
+        stop(check, STOPS[check][2], f"{s} {t} {row}", data)
+    j = dict(judge(y))
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in j.values()):
+        stop(check, STOPS[check][1], f"{s} {t} {row}: {j}", data)
+    return {"j0": j, "render_sha256": AM.audio_sha(y)}
+
+
+def control(check, s, t, plan, data=None, make=None, log=print, score_parts=None):
+    """The control first (F1): the entry preset through the true DI, 2 renders, against its stored J0, written once to
+    control.json before any search render. Nothing of it reaches the search but the binary drop. -> its body."""
+    from learn import board as B
     from learn import board_tame as T
+    from learn import board_tame_run as TR
+
+    out = control_path(check, s, t, data)
+    if out.exists():
+        return read(out)
+    sp = plan[check]["songs"][s][t]
+    ep = read(stored(s, t, data)["entry_preset"])
+    d = B.preset_doc(int(ep["select"]), ep["settings"])
+    if preset_sha(d) != sp["control_sha256"]:
+        raise SystemExit(f"{s} {t}: the control is not the preset the stored score scored")
+    di, judge = scorer(s, t, data) if score_parts is None else score_parts
+    got = render_row(check, s, t, CONTROL, d, di, judge, make or TR.path_gate(plan), data)
+    stored_j = sp["control_stored"]
+    ln = {h: T.ln_of(got["j0"][h], stored_j[h]) for h in ("A", "B")}
+    body = {"schema": SCHEMA["score"], "check": check, "set": s, "tag": t, "preset_sha256": preset_sha(d), **got,
+            "stored": stored_j, "ln": ln, "ok": abs(ln["B"]) <= O.SCORE_TOL, "renders": 2,
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_once(out, body, data)
+    log(f"CONTROL {check} {s} {t}: ln {ln['B']:+.4f} ({'ok' if body['ok'] else 'DROPPED'})")
+    return body
+
+
+def score(check, s, t, plan, data=None, make=None, log=print, score_parts=None):
+    """The check's rows through the true DI (2 renders a distinct preset; the control taken from control.json),
+    written once. -> score.json's body."""
     from learn import board_tame_run as TR
 
     out = score_path(check, s, t, data)
     if out.exists():
         return read(out)
-    sp = plan[check]["songs"][s][t]
+    ctl = read(control_path(check, s, t, data))
+    if ctl is None:
+        raise SystemExit(f"{s} {t}: no control.json (the control runs first)")
     docs = row_docs(check, s, t, data)
-    if preset_sha(docs[CONTROL]) != sp["control_sha256"]:
-        raise SystemExit(f"{s} {t}: the control is not the preset the stored score scored")
-    di, judge = scorer(s, t, data) if score_parts is None else score_parts
-    mk = make or TR.path_gate(plan)
-    by_sha, rows, renders = {}, {}, 0
+    if preset_sha(docs[CONTROL]) != ctl["preset_sha256"]:
+        raise SystemExit(f"{s} {t}: the control is not control.json's")
+    by_sha = {ctl["preset_sha256"]: {"j0": ctl["j0"], "render_sha256": ctl["render_sha256"], "row": CONTROL}}
+    rows, renders, parts, mk = {}, 0, score_parts, None
     for row, d in docs.items():
         sha = preset_sha(d)
         if sha not in by_sha:
-            y, pre_s = RAR.render_card(di, d, mk)
+            if parts is None:
+                parts = scorer(s, t, data)
+            mk = mk or make or TR.path_gate(plan)
+            by_sha[sha] = {**render_row(check, s, t, row, d, parts[0], parts[1], mk, data), "row": row}
             renders += 2
-            if not np.any(np.asarray(y)):
-                stop(check, STOPS[check][2], f"{s} {t} {row}", data)
-            j = dict(judge(y))
-            if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in j.values()):
-                stop(check, STOPS[check][1], f"{s} {t} {row}: {j}", data)
-            by_sha[sha] = {"j0": j, "render_sha256": AM.audio_sha(y), "row": row}
         g = by_sha[sha]
         rows[row] = {"preset_sha256": sha, "j0": g["j0"], "render_sha256": g["render_sha256"],
                      "same_as": None if g["row"] == row else g["row"]}
-    stored_j = sp["control_stored"]
-    ln = {h: T.ln_of(rows[CONTROL]["j0"][h], stored_j[h]) for h in ("A", "B")}
     body = {"schema": SCHEMA["score"], "check": check, "set": s, "tag": t, "rows": rows,
-            "control": {"stored": stored_j, "ln": ln, "ok": abs(ln["B"]) <= O.SCORE_TOL}, "renders": renders,
+            "control": {"stored": ctl["stored"], "ln": ctl["ln"], "ok": ctl["ok"]}, "renders": renders,
             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(out, body, data)
-    log(f"SCORE {check} {s} {t}: control ln {ln['B']:+.4f} ({'ok' if body['control']['ok'] else 'DROPPED'}); "
-        f"{renders} renders")
+    log(f"SCORE {check} {s} {t}: control {'ok' if ctl['ok'] else 'DROPPED'}; {renders} renders")
     return body
 
 
-def do_check(check, plan, shard, data=None, make=None, log=print, checks=None, **kw):
-    """One shard of one check's songs: the run, then the score. -> renders."""
+def do_check(check, plan, shard, data=None, make=None, log=print, checks=None, score_parts=None, alive=None, **kw):
+    """One shard of one check's songs: the control first (F1), the run, then the score. Refuses beside Phase 0 (F8).
+    -> renders."""
     from learn import board_tame_run as TR
 
     total, t0 = 0, time.time()
@@ -828,11 +995,17 @@ def do_check(check, plan, shard, data=None, make=None, log=print, checks=None, *
         if score_path(check, s, t, data).exists():
             continue
         halt_if_stopped(check, data)
+        why = phase0_refusal(data, alive)
+        if why:
+            raise SystemExit(why)
         (checks or (lambda: song_checks(check, s, t, plan, data)))()
+        new = not control_path(check, s, t, data).exists()
+        ctl = control(check, s, t, plan, data, make=make, log=log, score_parts=score_parts)
+        total += 2 if new else 0
         if not run_path(check, s, t, data).exists():
             fn = drive_song if check == "drv" else cut_song
-            total += int(fn(s, t, plan, data, make=make, log=log, **kw)["renders"])
-        total += int(score(check, s, t, plan, data, make=make, log=log)["renders"])
+            total += int(fn(s, t, plan, data, make=make, log=log, control_ok=ctl["ok"], **kw)["renders"])
+        total += int(score(check, s, t, plan, data, make=make, log=log, score_parts=score_parts)["renders"])
         log(f"  {check} shard {shard[0]}/{shard[1]}: {total} renders in {time.time() - t0:.0f} s")
     return total
 
@@ -846,7 +1019,7 @@ def record_files(plan, data=None):
             out[stop_path(check, data).name] = file_sha(stop_path(check, data))
             continue
         for s, t in plan[check]["order"]:
-            for p in (run_path(check, s, t, data), score_path(check, s, t, data)):
+            for p in (control_path(check, s, t, data), run_path(check, s, t, data), score_path(check, s, t, data)):
                 if not p.exists():
                     miss.append(str(p.relative_to(sroot(data))))
                     continue
@@ -907,10 +1080,11 @@ def summary(plan, data=None):
             out[check] = {"stopped": read(stop_path(check, data))}
             continue
         rows = song_rows(check, plan, data)
-        out[check] = {t: {"set": r["set"], "cls": r["cls"], "control_ok": r["control_ok"],
-                          "reference_miss": r["reference_miss"], "flip": r["flip"],
-                          "ln_B": T.ln_of(r["j0"][row]["B"], r["j0"][base]["B"]),
-                          "ln_A": T.ln_of(r["j0"][row]["A"], r["j0"][base]["A"])} for t, r in rows.items()}
+        out[check] = {"songs": {t: {"set": r["set"], "cls": r["cls"], "control_ok": r["control_ok"],
+                                    "reference_miss": r["reference_miss"], "flip": r["flip"],
+                                    "ln_B": T.ln_of(r["j0"][row]["B"], r["j0"][base]["B"]),
+                                    "ln_A": T.ln_of(r["j0"][row]["A"], r["j0"][base]["A"])} for t, r in rows.items()},
+                      "dropped": dropped(rows), "dropped_by_set": dropped_by_set(rows)}
     return {**out, "renders": read(records_path(data))["renders"]}
 
 

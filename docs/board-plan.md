@@ -3260,11 +3260,14 @@ Both come from the search review (handover, sha256 `a46da6629f7a`…, proposals 
 - **The seam.** SEARCH_TABLE's cells (`ONESRCH-*`; `SEARCH-` is taken) name brd-one's search from the two codes: `product` (default), `drive`, `cut` or `cut+drive`. A check sets the search only if its sealed read is on main before Phase 1 runs. A check that is unread then, or read later, enters as `DRV-unread` or `SCUT-unread`, and both keep the product's search. `board_one.cut_search` is the cut's candidate for the seam.
 - **The runner (`learn/board_one_srch.py`, code PR after #730; zero renders until its own review and merge).**
   - Commands: `plan`, then `drive` and `cut` in shards, then `records` and `summary`. `outcome` runs only after the records seal (`phase_board_one_srch`).
-  - Writes go only under `<data>/board-one/srch/`, each file once. A coded stop of one check halts only that check.
+  - Writes go only under `<data>/board-one/srch/`, each file once. A coded stop of one check halts only that check, including a problem found when the plan is built.
+  - `drive` and `cut` refuse while any PID in Phase 0's `pids.txt` is alive.
+  - plan.json declares the rules before any render: the control runs first, and a failed control runs no search; a reference miss is dropped and counted. It also records brdr-1's seals: the plan against `phase_board_rebuild_plan` and the brd-rebuild entry against its seal. brdr-1's stored score has no seal of its own; plan.json pins it.
+  - Drops are reported by cause and by set.
   - DRV runs on each song's stored carrier with the search's judge.
     - The reference is the stored answer: within the start tolerance, with one rerun; a miss drops the song and counts it.
     - The drive stage (`drive_stage`) runs from the incumbent and from each drive pedal flipped. It re-tunes input gain, the level knob and the on pedals' gains at a quarter of the range, then an eighth, in a fixed order. Evaluations below the peak bound never win, and a tie keeps the incumbent.
-    - Then brd-tame's steps at 0.05 run on the drive answer, and on the stored answer for brdr-1. brdd-1's stored-trim is TMK's sealed trim-0.05 preset.
+    - Then brd-tame's steps at 0.05 run on the drive answer, and on the stored answer for brdr-1. brdd-1's stored-trim is TMK's sealed trim-0.05 preset. When the stage keeps the answer, the drive trim is the stored trim, at no renders.
     - All six rows are scored through the true DI on half B.
   - SCUT replays each stored search and takes step 1's best among its first 100 evaluations. That state is checked against the stored checkpoint (all 32 reproduce at zero renders). brd-model's gate is set, then brd-tame's steps at 0.05 run along the path up to that state, over step 1's dims less the gate. Scored against TMK's trim-0.05 preset.
   - Expected renders (not limits): DRV about 4k to 8k, above the declared 1.0k because the trim beside row was added; SCUT about 2.2k to 5.8k.

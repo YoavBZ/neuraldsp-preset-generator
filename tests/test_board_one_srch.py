@@ -31,7 +31,8 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
             mods |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             mods.add(node.module.split(".")[0])
-    assert mods <= {"__future__", "argparse", "hashlib", "json", "math", "pathlib", "sys", "time", "learn"}
+    assert mods <= {"__future__", "argparse", "hashlib", "json", "math", "os", "pathlib", "sys", "time",
+                    "learn"}
 
 
 # --- the drive stage --------------------------------------------------------------------------------------------------------
@@ -287,7 +288,7 @@ def test_a_brdr1_song_trims_both_answers(tmp_path, monkeypatch):
     rec, trims = _drive_world(tmp_path, monkeypatch, s="brdr-1")
     R.drive_song("brdr-1", "t1", {}, tmp_path, make="MK", lists=[], log=lambda m: None,
                  song_inputs=lambda s, t, d: ({}, None, None, {"select": 1, "settings": {GAIN: "1"}}, None))
-    assert len(trims) == 2 and trims[1] == ANSWER
+    assert len(trims) == 2 and trims[0] == ANSWER and trims[1][D1] == "true"     # the stored trim, then the drive
 
 
 def test_a_reference_miss_keeps_the_stored_answer_in_every_drive_row(tmp_path, monkeypatch):
@@ -312,6 +313,7 @@ def _done(tmp_path, drv_lns, cut_lns):
             rows[row] = {"j0": {"A": 2.0, "B": 2.0 * math.exp(ln)}}
             run = {"reference_miss": False, "renders": 100, "cls": "crunch" if s == "brdd-1" else "clean",
                    "stage": {"flip": None}}
+            R.save_once(R.control_path(check, s, t, tmp_path), {"ok": True, "renders": 2}, tmp_path)
             R.save_once(R.run_path(check, s, t, tmp_path), run, tmp_path)
             R.save_once(R.score_path(check, s, t, tmp_path), {"rows": rows, "control": {"ok": True}, "renders": 6},
                         tmp_path)
@@ -322,7 +324,7 @@ def _done(tmp_path, drv_lns, cut_lns):
 def test_records_and_the_outcome_once_after_the_seal(tmp_path):
     _done(tmp_path, [-0.2 + 0.01 * (i % 3) for i in range(8)], [0.001 * (i % 3 - 1) for i in range(8)])
     doc, sha = R.do_records(tmp_path)
-    assert doc["renders"]["drv"] == 8 * 106 and doc["renders"]["scut"] == 8 * 106
+    assert doc["renders"]["drv"] == 8 * 108 and doc["renders"]["scut"] == 8 * 108     # control, run, score
     with pytest.raises(SystemExit):
         R.do_outcome(tmp_path, entry={})
     out, _ = R.do_outcome(tmp_path, entry={O.KEY_SRCH: {"sha256": sha}})
@@ -367,3 +369,189 @@ def test_the_cut_state_reproduces_a_stored_checkpoint():
     rec = json.loads(TB.record_path("brdd-1", tags[0]).read_text())
     cs = R.cut_state(rec, T.replay(rec, lists))
     assert cs["index"] == rec["checkpoints"]["100"]["index"] and cs["settings"] == rec["checkpoints"]["100"]["settings"]
+
+
+# --- the PR #731 review's fixes ------------------------------------------------------------------------------------------------
+
+def test_f5_a_tie_between_plus_and_minus_takes_plus_step():
+    got, _ = R.retune(lambda x: {"value": 1.0 if x[LEVEL] == "0.5" else 0.5, "peak_dbfs": 0.0}, dict(ANSWER),
+                      R.drive_dims(AMP, [])[1:], (0.25,), None, [])
+    assert got[LEVEL] == "0.75"                                         # +step first on equal values
+
+
+def _world_scut(tmp_path, monkeypatch, s="brdd-1", miss=False):
+    from learn import board_one_check as C
+    from learn import board_tame as T
+    from learn import board_tame_run as TR
+
+    rec, rp = _cut_rec()
+    rec.update(amp=AMP, answer={"select": 1, "settings": dict(ANSWER)}, start_settings=dict(ANSWER))
+    paths = R.stored(s, "t1", tmp_path)
+    for k, p in paths.items():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(rec if k == "search.json" else {"cls": "crunch", "amp": AMP, "select": 1,
+                                                                "settings": {GAIN: "1"}}))
+    tp = C.tmk_root(tmp_path) / s / "t1" / "presets" / f"{C.SHIPPED_RUNG}.json"
+    tp.parent.mkdir(parents=True)
+    tp.write_text(json.dumps({"select": 1, "settings": dict(ANSWER, **{LEVEL: "0.45"})}))
+    monkeypatch.setattr(T, "replay", lambda rec, lists: rp)
+    monkeypatch.setattr(R, "reference", lambda *a: (None if miss else {}, {"ln": 0.0}, 2))
+    monkeypatch.setattr(TR, "canon_of", lambda amp: (lambda x: x))
+    monkeypatch.setattr(TR, "loudness", lambda *a: {"renders": 4})
+    trims = []
+
+    def trim(mk, x32, sel, judge, canon, prime, cache, answer, pre, *a):
+        from learn import board as B
+
+        trims.append(dict(answer))
+        return B.preset_doc(sel, dict(answer)), {"kept": "trim", "renders": 55}, 55
+    monkeypatch.setattr(R, "trim", trim)
+    from learn import board_search_run as BSR
+
+    monkeypatch.setattr(BSR, "j0_judge", lambda *a: "J")
+    plan = {"scut": {"songs": {s: {"t1": {"cut": {"index": 90}}}}}}
+    return plan, trims
+
+
+def _no_truth(monkeypatch):
+    from learn import board as B
+    from learn import board_tame_built as TB
+
+    def boom(*a, **k):
+        raise AssertionError("the true DI was read inside the search")
+    monkeypatch.setattr(R, "scorer", boom)
+    monkeypatch.setattr(TB, "scorer", boom)
+    monkeypatch.setattr(B, "song_parts", boom)
+
+
+def test_f6_the_search_reads_no_truth(tmp_path, monkeypatch):
+    _drive_world(tmp_path, monkeypatch)
+    _no_truth(monkeypatch)
+    inp = (lambda s, t, d: ({}, None, None, {"select": 1, "settings": {}}, None))
+    assert R.drive_song("brdd-1", "t1", {}, tmp_path, make="MK", lists=[], log=lambda m: None, song_inputs=inp)
+    plan, _ = _world_scut(tmp_path / "c", monkeypatch)
+    assert R.cut_song("brdd-1", "t1", plan, tmp_path / "c", make="MK", lists=[], log=lambda m: None, song_inputs=inp)
+
+
+def test_f1_a_failed_control_spends_nothing_on_the_stage(tmp_path, monkeypatch):
+    _, trims = _drive_world(tmp_path, monkeypatch)
+    monkeypatch.setattr(R, "reference", lambda *a: pytest.fail("no reference after a failed control"))
+    body = R.drive_song("brdd-1", "t1", {}, tmp_path, make="MK", lists=[], log=lambda m: None, control_ok=False,
+                        song_inputs=lambda s, t, d: ({}, None, None, {"select": 1, "settings": {}}, None))
+    assert body["renders"] == 0 and body["control_drop"] and not body["reference_miss"] and not trims
+    assert len(set(body["presets"].values())) == 1
+    plan, ctrims = _world_scut(tmp_path / "c", monkeypatch)
+    monkeypatch.setattr(R, "reference", lambda *a: pytest.fail("no reference after a failed control"))
+    cb = R.cut_song("brdd-1", "t1", plan, tmp_path / "c", make="MK", lists=[], log=lambda m: None, control_ok=False,
+                    song_inputs=lambda s, t, d: ({}, None, None, {"select": 1, "settings": {}}, None))
+    assert cb["renders"] == 0 and cb["control_drop"] and not ctrims
+
+
+def test_f1_the_control_runs_first_and_the_score_reuses_it(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    from learn import board as B
+    from learn import board_realamp_run as RAR
+
+    order = []
+    monkeypatch.setattr(R, "song_checks", lambda *a: None)
+    monkeypatch.setattr(RAR, "render_card", lambda di, d, mk: (order.append(("render", d["settings"].get(LEVEL)))
+                                                              or np.ones(8), 0.0))
+
+    def judge(y):
+        return {"A": 2.0, "B": 2.0}
+    ep = {"select": 1, "settings": dict(ANSWER)}
+    paths = R.stored("brdd-1", "t1", tmp_path)
+    paths["entry_preset"].parent.mkdir(parents=True)
+    paths["entry_preset"].write_text(json.dumps(ep))
+    plan = {"drv": {"order": [["brdd-1", "t1"]], "songs": {"brdd-1": {"t1": {
+        "control_sha256": R.preset_sha(B.preset_doc(1, ANSWER)), "control_stored": {"A": 2.5, "B": 2.5}}}}}}
+
+    def run(s, t, plan, data, make=None, log=None, control_ok=True):
+        order.append(("run", control_ok))
+        for row in R.ROWS_DRV[1:]:
+            R.save_same(R.preset_path("drv", s, t, row, data), {"select": 1, "settings": dict(ANSWER)}, data)
+        R.save_once(R.run_path("drv", s, t, data), {"renders": 0, "reference_miss": False}, data)
+        return {"renders": 0}
+    monkeypatch.setattr(R, "drive_song", run)
+    n = R.do_check("drv", plan, (0, 1), tmp_path, make="MK", log=lambda m: None, score_parts=("DI", judge),
+                   alive=lambda p: False)
+    assert order == [("render", "0.5"), ("run", False)] and n == 2      # control first; failed; the rows reuse it
+    sc = json.loads(R.score_path("drv", "brdd-1", "t1", tmp_path).read_text())
+    assert not sc["control"]["ok"] and sc["renders"] == 0
+
+
+def test_f3_a_kept_answer_takes_the_stored_trim_with_no_renders(tmp_path, monkeypatch):
+    _, trims = _drive_world(tmp_path, monkeypatch, s="brdr-1")
+    from learn import board_tame_run as TR
+
+    class Flat(TR.Evaluator):
+        def __call__(self, x):
+            return {"value": 3.0, "peak_dbfs": 0.0}
+    monkeypatch.setattr(TR, "Evaluator", Flat)
+    body = R.drive_song("brdr-1", "t1", {}, tmp_path, make="MK", lists=[], log=lambda m: None,
+                        song_inputs=lambda s, t, d: ({}, None, None, {"select": 1, "settings": {GAIN: "1"}}, None))
+    assert body["stage"]["flip"] is None and len(trims) == 1 and trims[0] == ANSWER
+    assert body["trims"][O.ROW_DRIVE_TRIM]["renders"] == 0
+    assert body["presets"][O.ROW_DRIVE_TRIM] == body["presets"][O.ROW_STORED_TRIM]
+
+
+def test_f4_and_f2_the_plan_declares_its_rules_and_checks_brdr1s_seals(tmp_path, monkeypatch):
+    from learn import board as B
+
+    monkeypatch.setattr(R, "set_order", lambda s, data=None: [])
+    doc = R.plan_doc(tmp_path, {}, "h", stock={}, path_id="P", lists=[], tmk={})
+    assert "reference_miss" in doc["rules"] and "control_first" in doc["rules"]
+    assert doc["drv"]["stopped"]["reason"] == R.STOPS["drv"][0] and "phase_board_rebuild_plan" in doc["drv"][
+        "stopped"]["detail"]
+    p = R.brdr1_plan_path(tmp_path)
+    p.parent.mkdir(parents=True)
+    p.write_text("{}")
+    entry = {"phase_board_rebuild_plan": {"sha256": R.file_sha(p)}}
+    monkeypatch.setattr(B, "load_entry", lambda name, root=None: ({"name": name, "presets_sha256": "x"}, "y", {}))
+    with pytest.raises(R.PlanProblem, match="brd-rebuild's entry"):
+        R.brdr1_seals(entry, tmp_path)
+    monkeypatch.setattr(B, "entry_seal_refusal", lambda led, e, sha: None)
+    (R.brdr1_entry_dir(tmp_path)).mkdir(parents=True)
+    (R.brdr1_entry_dir(tmp_path) / "score.json").write_text("{}")
+    got = R.brdr1_seals(entry, tmp_path)
+    assert got["plan_sha256"] == R.file_sha(p) and got["score_seal"] is None
+
+
+def test_f7_the_other_check_goes_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "check_doc", lambda check, *a: (_ for _ in ()).throw(R.PlanProblem("r", "d"))
+                        if check == "drv" else {"order": [["brda-1", "x"]], "songs": {"brda-1": {"x": {}}}})
+    monkeypatch.setattr(R, "guard", lambda entry=None, code=None: ({}, "h"))
+    real = R.plan_doc
+    monkeypatch.setattr(R, "plan_doc", lambda data, entry, head: real(data, entry, head, stock={}, path_id="P",
+                                                                      lists=[], tmk={}))
+    doc, _ = R.do_plan(tmp_path)
+    assert doc["drv"]["stopped"] and not doc["scut"].get("stopped")
+    assert R.stop_path("drv", tmp_path).exists() and not R.stop_path("scut", tmp_path).exists()
+    R.halt_if_stopped("scut", tmp_path)
+    with pytest.raises(SystemExit):
+        R.halt_if_stopped("drv", tmp_path)
+
+
+def test_f8_drive_and_cut_refuse_while_a_phase0_pid_is_alive(tmp_path):
+    p = R.phase0_pids_path(tmp_path)
+    p.parent.mkdir(parents=True)
+    p.write_text("111 render-0/3 log\n222 answers: exited\nnot a pid line\n")
+    live = {111}
+    assert "111" in R.phase0_refusal(tmp_path, alive=lambda q: q in live)
+    with pytest.raises(SystemExit, match="Phase 0 is running"):
+        R.do_check("drv", {"drv": {"order": [["brdd-1", "t1"]]}}, (0, 1), tmp_path, alive=lambda q: q in live)
+    live.clear()
+    assert R.phase0_refusal(tmp_path, alive=lambda q: q in live) is None
+    import os
+
+    p.write_text(f"{os.getpid()} this test\n")
+    assert R.phase0_refusal(tmp_path) is not None                       # the real liveness check
+
+
+def test_drops_are_reported_by_cause_and_by_set():
+    s = _songs([-0.15, -0.14, -0.16, 0.5], sets=["brdd-1", "brdr-1"])
+    s["t01"]["control_ok"] = False
+    s["t03"]["reference_miss"] = True
+    r = R.drv_read(s)
+    assert r["dropped_by_set"] == {"brdd-1": {"control": [], "reference": []},
+                                   "brdr-1": {"control": ["t01"], "reference": ["t03"]}}
