@@ -3207,3 +3207,51 @@ It is never shipped silent. Tests in `tests/test_product_rebuild.py` cover each 
   - That includes eeade83fcc02's level fallback to brd-model, which the product codes `tame_level`.
 - **Renders are deterministic here.** Every reference re-rendered at ln 0 on the 11 released songs, and within 1.4e-8 on the 4 built ones. The tamed step costs 34–74 renders a song (42–99 s each, three songs at a time).
 - **No new data reads.** brd-tame's steps open nothing under the data root that 0.7.139's route did not already read: the mic lists, the stock DIs' plan and average, and the S table. The replay and the canonical form read no file.
+
+## brd-one: one route for every song, the class picked from the song (declared 2026-12-16)
+
+**Gate.**
+- **Board entry:** brd-one, one route for every song with the class picked from the song, read as brdu-2 against brd-model on the released songs.
+- **Product change:** if it works, the clean/crunch split goes. The class comes from the song and every song gets one levelling (the LUFS step).
+- **Cheapest:** Phase 0 runs before any sitting. It holds the class pick (about 2.1k renders on stored windows) and the levelling check sfl-october (about 6k to 8.5k renders on brda-1's 19 clean songs).
+- **Next:** CLP-open → brd-one keeps research's class. If sfl-october shows a cost, a decision agent picks between one levelling and an internal clean switch (the user delegated it, 2026-12-16). Then Phase 1, the released songs.
+- **End to end:** the deciding read is brdu-2, the user's ear on released songs against brd-model. Built songs are scored beside.
+
+**Plan and review.** The planner's released-next plan (handover, sha256 `f77d18c1d55e`…) and its independent review (handover, sha256 `2ceafd876239`…, PASS WITH AMENDMENTS; A1–A7 binding). Ledger `phase_board_one` (the declaration, zero renders); code `learn/board_one.py` (rules, tables, the chain and its search seam) and `learn/board_one_check.py` (Phase 0's runner). Data under `<data>/board-one/check/`; the page database is survey5.
+
+**The user's answers (2026-12-16).** Go on brd-one. No level recording: LVL is cut (no `level` command, no host trim). The How Long anchor and any own-preset rule are dropped (the file's origin is unknown). Up to 9 more songs later: the `released-3` slot is empty and declared. If the levelling check shows a cost, a decision agent decides.
+
+**Cut.** LVL; the drive table and RPC (A4); the How Long anchor; the centre-stem separations.
+
+### Phase 0, part 1: the class pick (CLP)
+
+- **What runs.** On every stored window (brda-1's 19, brdd-1's 13, the released 5 and released-2's 6: 43 songs), the model's answers for both classes. A1: all six candidates (two classes, three amps) go through the same four stock DIs, two per class. The class whose renders sit nearest the stem wins; ties go to the class order and are marked. The amp within the picked class is chosen on that class's own two DIs, as the product does today. 24 fresh renders a song, 48 counted with priming.
+- **Read (A2).** Per known class, the share of built songs picked right, with its exact 90% interval. CLP-reads needs the lower end above one half within each class (at least 14 of 19 clean and 10 of 13 crunch). Anything less is CLP-open: brd-one keeps research's class. The known class is read only after every pick is written.
+- **Stops.** Stem features that change with the class, or a silent stock render.
+
+### Phase 0, part 2: one levelling (OCL, the sfl-october row)
+
+- **What runs.** On each of brda-1's 19 clean songs, brd-one's chain on the song's stored October C′ DI, levelled by the LUFS step only, from brd-model's stored preset. Then the product's search, the shipped steps and the output level.
+- **Read (A3).** Per song ln(J0_B sfl-october / J0_B shipped), through the true DI on half B, both rendered in this run. "Shipped" is brd-tame Phase 1's trim-0.05 preset (product 0.7.140). 90% t interval by song. A song is dropped and counted if its control does not render back within 0.005, or if the chain fell back for `tame_reference`. Every other fallback stays in, scored as brd-model's preset.
+- **Cells.** OCL-cost: the interval wholly above 0 → the decision agent picks `one` or `switch`. OCL-none: brd-one levels every song by the LUFS step. OCL-open: stop and report.
+- **Tilt, named.** The true DIs are rule-balanced, so the cell leans toward the rule.
+- **Preview (zero renders, unaudited).** The rule carrier reproduces bit for bit on 19 of 19 songs. The LUFS carrier passes on 17 of 19; 537d2c324fa2 and f6524a629b7e fail the activity check, fall back to brd-model and stay in the read.
+
+**The parts.** PARTS_TABLE sets brd-one's class and levelling from CLP, OCL and the decision. One case stops: research's class with the internal switch would be brd-tame itself, so brd-one would carry nothing new.
+
+### The two search checks (beside, 2026-12-16)
+
+Both come from the search review (handover, sha256 `a46da6629f7a`…, proposals 1 and 2). Each is a built-song check by the score through the true DI on half B with a 90% interval. Neither gates the sitting. Both are declared here with zero renders; their runner is a separate unit with its own review.
+
+- **srch-drive (DRV), the drive stage.**
+  - What runs: after step 1, each drive pedal is flipped on or off and three drive controls (input gain, the amp's level knob, the pedal's gain) are re-tuned at a quarter, then an eighth, of the range.
+  - Where: on the 21 built crunch songs, brdd-1's 13 and the first board's 8, from their stored answers. About 1.0k renders.
+  - DRV-folds only if decided better: the interval wholly under 0, with its lower end at −0.05 or beyond. Anything else drops it, including "not readable by the score".
+- **srch-cut (SCUT), the cost cut.**
+  - What runs: no step 2, the gate out of the searched keys, step 1 stopped at 100.
+  - Where: on TMK's 32 built songs, from the stored path at evaluation 100, then the shipped steps. About 1.8k renders.
+  - SCUT-folds only on TMK-keeps for both classes; anything else drops it.
+  - Named limit: a search with the gate out of its keys may walk another path. The check reads the stored path's state, not that search.
+- **The seam.** SEARCH_TABLE names brd-one's search from the two codes: `product` (default), `drive`, `cut` or `cut+drive`. A check sets the search only if its sealed read is on main before Phase 1 runs. `board_one.cut_search` is the cut's candidate for the seam.
+
+**Renders.** Zero at this declaration. Expected: CLP about 2.1k, OCL about 6k to 8.5k, the search checks about 2.8k. These are expectations, not limits.
