@@ -600,7 +600,8 @@ def test_the_missing_data_message_names_setup(tmp_path, monkeypatch, capsys):
         M.run(M.build_parser().parse_args(["--song", "s.wav", "--cls", "clean", "--work", str(tmp_path / "w"),
                                            "--out", str(tmp_path / "o.xml")]))
     err = capsys.readouterr().err
-    assert "songfile_setup.py" in err and "status" in err and "research path" in err
+    assert "songfile_setup.py" in err and "status" in err and "answer by research" in err
+    assert err.startswith("error: Audio matching needs")   # the user-facing name (0.7.142)
 
 
 def test_a_missing_interpreter_names_setup(tmp_path, monkeypatch, capsys):

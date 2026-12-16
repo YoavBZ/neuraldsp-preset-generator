@@ -389,6 +389,16 @@ def test_the_plan_lists_every_file_with_source_size_hash_and_licence(b, mac):
     assert S.plan_hash(text) == S.plan_hash(b.plan())                                     # deterministic
 
 
+def test_the_user_reads_audio_matching_not_song_file(b, mac, monkeypatch):
+    """The user-facing name of generate's audio-file mode is "audio matching" (0.7.142); file names stay songfile_*."""
+    assert b.plan().startswith("Audio matching setup plan (")
+    assert S.requirements(b.m).startswith("Audio matching needs: Apple Silicon")
+    sub = next(a for a in S.build_parser()._actions if a.dest == "cmd")
+    assert "audio matching" in next(c.help for c in sub._choices_actions if c.dest == "status")
+    monkeypatch.setattr(S, "system_name", lambda: "Linux")
+    assert S.support(b.m) == ["not macOS (Linux): audio matching runs on Apple Silicon Macs only"]
+
+
 @pytest.mark.parametrize("change", ["source", "python", "manifest", "lock"])
 def test_the_plan_hash_changes_with_what_it_shows(b, mac, change, tmp_path):
     before = S.plan_hash(b.plan())

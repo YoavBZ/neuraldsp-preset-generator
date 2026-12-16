@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set up generate's song-file path on this Mac: the model's data and one Python environment (any-Mac plan, U4).
+"""Set up generate's audio matching on this Mac: the model's data and one Python environment (any-Mac plan, U4).
 
     python3 scripts/songfile_setup.py status [--json]            # can this Mac run it, and is it set up?
     python3 scripts/songfile_setup.py plan [--source S] [--upstream-source S] [--python PY]
@@ -31,7 +31,7 @@ Tools (a real `swiftc` in the developer directory `xcode-select -p` names, not t
 to build the environment from. The environment links to that CPython, so it must stay installed; once the environment
 is ready (its marker written, its python runs, made from the shipped lock) `status` no longer needs to find it on PATH).
 
-What is laid down is `scripts/songfile_manifest.json`, one row per file the song-file path reads (U0's traced class
+What is laid down is `scripts/songfile_manifest.json`, one row per file audio matching reads (U0's traced class
 table). A value starting with "SLOT:" is not filled yet: `plan` gives no hash and `install` refuses while one remains.
 Standard library only (Python 3.9 or later, the macOS command line tools' own python3 included).
 """
@@ -335,14 +335,14 @@ def ver_tuple(v) -> tuple:
 
 
 def support(m: dict, python=None, builder=True) -> list:
-    """Why this Mac cannot run the song-file path ([] when it can). Each check is a function here, stubbed in tests.
+    """Why this Mac cannot run audio matching ([] when it can). Each check is a function here, stubbed in tests.
     `builder`: whether a CPython 3.14 to build the environment from is needed (plan, install, and status before the
     environment is ready); a ready install runs on its own environment and needs none."""
     reasons = []
     if system_name() != "Darwin":
-        return [f"not macOS ({system_name()}): the song-file path runs on Apple Silicon Macs only"]
+        return [f"not macOS ({system_name()}): audio matching runs on Apple Silicon Macs only"]
     if not apple_silicon():
-        reasons.append("an Intel Mac: torch 2.14 has no Intel macOS wheel; the song-file path runs on Apple Silicon "
+        reasons.append("an Intel Mac: torch 2.14 has no Intel macOS wheel; audio matching runs on Apple Silicon "
                        "only")
     mv = macos_version()
     if mv and ver_tuple(mv) < ver_tuple(m["platform"]["macos_min"]):
@@ -352,7 +352,7 @@ def support(m: dict, python=None, builder=True) -> list:
         reasons.append(f"{m['plugin']['name']} is not installed (looked for {m['plugin']['bundle']} in "
                        f"{' and '.join(m['plugin']['component_dirs'])})")
     elif ver != m["plugin"]["version"]:
-        reasons.append(f"{m['plugin']['name']} {ver} is installed; the song-file path is sealed on "
+        reasons.append(f"{m['plugin']['name']} {ver} is installed; audio matching is sealed on "
                        f"{m['plugin']['version']} (the render recipe refuses another version)")
     if comp is not None and not factory_present(m):
         reasons.append(f"{m['plugin']['name']}'s factory presets are missing ({m['plugin']['factory']})")
@@ -674,7 +674,7 @@ def plan_text(m, data, source=None, upstream_source=None, python=None) -> str:
     """The list `install --accept` binds to: every file, its source, revision, size, sha256 and licence; the packages;
     the interpreter. Deterministic (no time, no free space)."""
     mbytes = json.dumps(m, sort_keys=True).encode()
-    lines = [f"Song-file setup plan ({m['schema']}, manifest sha256 {hashlib.sha256(mbytes).hexdigest()})",
+    lines = [f"Audio matching setup plan ({m['schema']}, manifest sha256 {hashlib.sha256(mbytes).hexdigest()})",
              f"Data root: {data}",
              f"For: {m['plugin']['name']} {m['plugin']['version']}, Apple Silicon, macOS {m['platform']['macos_min']} "
              f"or later", ""]
@@ -843,7 +843,7 @@ def install(m, data, accept, source=None, upstream_source=None, python=None, ope
                          f"then pass its hash (a changed list, source or interpreter gives a new one)")
     reasons = support(m, python)
     if reasons:
-        raise SetupError("this Mac cannot run the song-file path:\n  " + "\n  ".join(reasons))
+        raise SetupError("this Mac cannot run audio matching:\n  " + "\n  ".join(reasons))
     py, _ = find_python(m, python)
     planned = {f["path"]: expected_sha(m, f, data) for f in m["files"]}
     bad = conflicts(m, data, planned)
@@ -969,8 +969,8 @@ def verify(m, data, canary=True, log=print) -> dict:
 # --- the command line -------------------------------------------------------------------------------------------------
 
 def requirements(m) -> str:
-    """The one line `status` prints: what the song-file path needs on a Mac."""
-    return (f"Needs: Apple Silicon, macOS {m['platform']['macos_min']} or later, {m['plugin']['name']} "
+    """The one line `status` prints: what audio matching needs on a Mac."""
+    return (f"Audio matching needs: Apple Silicon, macOS {m['platform']['macos_min']} or later, {m['plugin']['name']} "
             f"{m['plugin']['version']} exactly, the Xcode Command Line Tools (`xcode-select --install`; swiftc builds "
             f"the render server), and CPython {m['platform']['python']}: setup builds the environment from it, and the "
             f"environment links to it, so keep it installed (it need not be on PATH)")
@@ -995,7 +995,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--data-dir", type=pathlib.Path, default=DATA, help="the data root (default ~/ndsp-presets)")
     ap.add_argument("--manifest", type=pathlib.Path, default=MANIFEST, help=argparse.SUPPRESS)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("status", help="can this Mac run the song-file path, and is it set up?")
+    s = sub.add_parser("status", help="can this Mac run audio matching, and is it set up?")
     s.add_argument("--json", action="store_true")
     s.add_argument("--python", help="the CPython 3.14 to build the environment from")
     for name in ("plan", "install"):
