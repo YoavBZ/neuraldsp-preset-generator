@@ -35,6 +35,28 @@ def test_the_guard_needs_the_declaration_on_main():
     assert R.census_refusal({D.KEY_CENSUS: {"sha256": "a" * 64}}, "a" * 64) is None
 
 
+def test_the_machine_check_skips_its_own_tree_but_not_another_job(monkeypatch):
+    """The first Phase 0 launch (2026-12-16) refused itself: `caffeinate -i <msst python> -m learn.dial_read fit` ran as
+    the fit's child and named the same command."""
+    me, parent, launcher = 500, 400, 300
+    cmd = "/x/tools/msst-venv/bin/python -u -m learn.dial_read fit --data-dir /d"
+    ps = [(launcher, "/bin/zsh fit.sh"), (parent, "/bin/zsh -c wrapper"), (me, cmd), (501, "caffeinate -i " + cmd),
+          (900, "/x/tools/msst-venv/bin/python -m msst separate")]
+    parents = {launcher: 1, parent: launcher, me: parent, 501: me, 900: 1}
+    assert R.own_tree(me, parents) == {me, parent, launcher, 1, 501}
+    from learn import board_model as BM
+    from learn import ks_extend as KS
+
+    monkeypatch.setattr(KS, "_ps", lambda: ps)
+    monkeypatch.setattr(BM, "held_slots", lambda: [])
+    monkeypatch.setattr(R, "parent_map", lambda: parents)
+    monkeypatch.setattr(R.os, "getpid", lambda: me)
+    monkeypatch.setattr(R.os, "getppid", lambda: parent)
+    assert [p for p, _ in R.blockers()] == [900]                                       # the separation still refuses
+    ps.pop()
+    assert R.blockers() == []                                                          # the own caffeinate does not
+
+
 # --- the folds ---------------------------------------------------------------------------------------------------------------
 
 def _pairs(n_labels=24, per_label=5, seed=0):

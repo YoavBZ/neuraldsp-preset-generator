@@ -121,15 +121,47 @@ def disk_guard():
         raise SystemExit(f"DISK GUARD: free disk {PS.free_gb():.1f} GB, under {B.DISK_GUARD_GB:.0f} GB; nothing deleted")
 
 
+def own_tree(pid, parent_of):
+    """(Pure.) This process's own tree: itself, its parent chain and every descendant (a wrapper such as
+    `caffeinate -i <python ...>` runs as the python's child and names the same command: it is not another job).
+    parent_of: {pid: ppid}."""
+    out, p = {pid}, parent_of.get(pid)
+    while p and p not in out:
+        out.add(p)
+        p = parent_of.get(p)
+    kids = {}
+    for c, q in parent_of.items():
+        kids.setdefault(q, []).append(c)
+    todo = [pid]
+    while todo:
+        for c in kids.get(todo.pop(), ()):
+            if c not in out:
+                out.add(c)
+                todo.append(c)
+    return out
+
+
+def parent_map():
+    import subprocess
+
+    s = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
+    out = {}
+    for line in s.splitlines():
+        a = line.split()
+        if len(a) == 2 and a[0].isdigit() and a[1].isdigit():
+            out[int(a[0])] = int(a[1])
+    return out
+
+
 def blockers(own=None):
     """Renders (slot holders, render servers, render commands) and other MPS jobs (a separation: any msst-venv python
-    other than this one). -> [(pid, why)]."""
+    outside this process's own tree, `own_tree`). -> [(pid, why)]."""
     from learn import board_model as BM
     from learn import ks_extend as KS
     from learn import local_objective as LO
     from learn import real_song_exam as RSE
 
-    own = set(own or ()) | {os.getpid(), os.getppid()}
+    own = set(own or ()) | {os.getpid(), os.getppid()} | own_tree(os.getpid(), parent_map())
     ps = KS._ps()
     return (BM.render_blockers(ps, BM.held_slots(), own, tuple(LO.RENDERS) + BM.BOARD_RENDERS)
             + RSE.mps_jobs(ps, own))
