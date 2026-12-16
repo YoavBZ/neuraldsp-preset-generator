@@ -33979,6 +33979,35 @@
      "learn/dial_net.py",
      "learn/dial_read.py"
     ]
+   },
+   "phase_board_dial_census": {
+    "sealed": "brd-dial's census (U1, census.json), before Phase 0: the kept stem-pairs pool, the leak table on 71 protected songs (brda-1 19, brdd-1 13, the 28 effect songs, brdi-1 11; bands from the data-side table), the Phase 0 pairs",
+    "sha256": "76db456958d384ac9c9e265b899953321a2d6b78c259eeeab9c07b7088a44139",
+    "code": "8161cd55bf4f440c44d2c41a2befc30ad8708f62",
+    "leak": {
+     "hits_dropped": 23,
+     "by_kind": {
+      "label_di": 23
+     },
+     "dropped": {
+      "windows": 0,
+      "backings": 0,
+      "labels": 21
+     },
+     "hits_after": 0
+    },
+    "counts": {
+     "windows": 643,
+     "backing_sessions": 7,
+     "labels": 142,
+     "phase0_pairs": 2542,
+     "phase0_by_group": {
+      "one": 793,
+      "two": 1749
+     }
+    },
+    "renders": 0,
+    "separations": 0
    }
   }
  ],
