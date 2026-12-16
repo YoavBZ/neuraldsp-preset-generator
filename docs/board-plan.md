@@ -3245,13 +3245,20 @@ Both come from the search review (handover, sha256 `a46da6629f7a`…, proposals 
 
 - **srch-drive (DRV), the drive stage.**
   - What runs: after step 1, each drive pedal is flipped on or off and three drive controls (input gain, the amp's level knob, the pedal's gain) are re-tuned at a quarter, then an eighth, of the range.
-  - Where: on the 21 built crunch songs, brdd-1's 13 and the first board's 8, from their stored answers. About 1.0k renders.
-  - DRV-folds only if decided better: the interval wholly under 0, with its lower end at −0.05 or beyond. Anything else drops it, including "not readable by the score".
+  - Where: on the 21 built crunch songs, from their stored answers. About 1.0k renders.
+    - brdd-1's 13 are on the LUFS-only carrier brd-one ships.
+    - The first board's 8 are pinned by tag from its sealed plan: 1c2732ed5ed9, 729e143f973d, 949f85185c68, aa9a472edb97, dbcd9f4ce887, f36202a18908, 4292aaf3e98d and 81b3cc94b58f. They are on the rule carrier.
+    - The read is also reported by set.
+  - Deciding read: srch-drive against `stored-form`, the stored answer in the shipped form, untrimmed. It is named apart from OCL's and SCUT's "shipped", which is TMK's trim-0.05 preset.
+  - Beside: the same pair with brd-tame's trim at 0.05 applied (`srch-drive-trim` against `stored-trim`). This row shows whether the drive moves survive the trim.
+  - DRV-folds only on the house's pass: the 90% interval wholly under 0 and the mean at −0.10 or beyond. Anything else drops it, including "not readable by the score".
 - **srch-cut (SCUT), the cost cut.**
   - What runs: no step 2, the gate out of the searched keys, step 1 stopped at 100.
   - Where: on TMK's 32 built songs, from the stored path at evaluation 100, then the shipped steps. About 1.8k renders.
   - SCUT-folds only on TMK-keeps for both classes; anything else drops it.
   - Named limit: a search with the gate out of its keys may walk another path. The check reads the stored path's state, not that search.
-- **The seam.** SEARCH_TABLE names brd-one's search from the two codes: `product` (default), `drive`, `cut` or `cut+drive`. A check sets the search only if its sealed read is on main before Phase 1 runs. `board_one.cut_search` is the cut's candidate for the seam.
+- **The seam.** SEARCH_TABLE's cells (`ONESRCH-*`; `SEARCH-` is taken) name brd-one's search from the two codes: `product` (default), `drive`, `cut` or `cut+drive`. A check sets the search only if its sealed read is on main before Phase 1 runs. A check that is unread then, or read later, enters as `DRV-unread` or `SCUT-unread`, and both keep the product's search. `board_one.cut_search` is the cut's candidate for the seam.
+- **Phase 0's stops.** A coded stop halts every step and every shard: `run_guard` refuses, and each per-song loop re-checks stop.json.
+- **U2's acceptance.** `chain` skips `route_decision`'s non-class refusals (a window whose version is not `stem`, or the delay reader on). U2 either calls `route_decision` inside the chain or shows the case cannot reach it. This has no effect on Phase 0: all 19 brda-1 windows are `stem`.
 
 **Renders.** Zero at this declaration. Expected: CLP about 2.1k, OCL about 6k to 8.5k, the search checks about 2.8k. These are expectations, not limits.

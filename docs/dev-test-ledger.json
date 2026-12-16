@@ -32044,7 +32044,7 @@
      "A2": "CLP reads within each known class (CLP_TABLE): 14 of 19 clean and 10 of 13 crunch at the least",
      "A3": "sfl-october on brda-1's 19 clean songs moves into Phase 0, before Phase 1; it never gates the sitting",
      "A4": "the drive table and the pairs check (RPC) are cut: October C′ and the default stem stay; the retrained nets (stemfit-no1, stemfit-no24) are not checked in this entry: their carrier rows score both letters on halves that hold the search's own half A (the in-sample artefact), 9 rows on 11 cards pass by luck about 1 in 4, a row chosen on the old cards would then decide on them, and no score can pick a carrier on these songs",
-     "A5": "A5, declared before the page: an old song (released, released-2) is carried when brd-one's preset equals brdu-1's brd-tame letter key for key (board_tame_page.preset_key) and the opponent is brdu-1's brd-model letter (always, A7); else re-heard. A6's level condition is moot: LVL is cut (the user, 2026-12-16: 'not needed'), so the pair is the whole condition. A carried answer keeps its tie, its tags and its note as given. Expected, not declared per song (titles and classes stay out of git): an old song research ran crunch whose class does not flip carries, its stored search and the shipped steps being brd-tame's letter; an old song research ran clean is re-heard under the LUFS step (a new search); a song whose class flips is re-heard. New songs (released-3) are always heard",
+     "A5": "A5, declared before the page: an old song (released, released-2) is carried when brd-one's preset equals brdu-1's brd-tame letter key for key (board_tame_page.preset_key) and the opponent is brdu-1's brd-model letter (always, A7); else re-heard. A6's level condition is moot: LVL is cut (the user, 2026-12-16: 'not needed'), so the pair is the whole condition. A carried answer keeps its tie, its tags and its note as given. Expected, not declared per song (titles and classes stay out of git): an old song research ran crunch whose class does not flip carries, its stored search and the shipped steps being brd-tame's letter; an old song research ran clean is re-heard under the LUFS step (a new search); a song whose class flips is re-heard. New songs (released-3) are always heard. A card left off is counted in a tally only, never on the deciding row",
      "A6": "moot: LVL is cut (the user, 2026-12-16)",
      "A7": "the opponent is brd-model's stored preset for research's class (brdu-1's letter); the picked class is passed to every class-keyed step (GATE_FROM, the shipped form, the output level's s-table and stock DIs, the fallback): chain reads the class from the folder's preset.json, which U2 writes for the picked class"
     },
@@ -32053,7 +32053,8 @@
      "N3": "the deciding row without How Long and Long Road Out of Eden, and the new songs alone, beside",
      "N4": "render figures corrected (GATE cheapest, RENDERS)",
      "N6": "the key-for-key carry test runs after TMK's sealed read (done: TMK-keeps, 0.7.140)",
-     "N7": "brdu-1's regular page layout (U3)"
+     "N7": "brdu-1's regular page layout (U3)",
+     "U2-route-decision": "U2's acceptance (the PR #730 review, finding 9): `chain` skips product_rebuild.route_decision's non-class refusals (a window whose version is not 'stem', the delay reader on), which give brd-model's preset in the product; U2 either calls route_decision inside chain and falls back with its reason, or shows the case cannot reach chain. No effect on Phase 0: all 19 brda-1 windows are 'stem'"
     },
     "drift_signals": [
      "Phase 0 studies two parts of brd-one: bounded, two declared cells, no follow-up tables; both set the entry",
@@ -32093,13 +32094,15 @@
       "srch-cut",
       "DRV-",
       "SCUT-",
-      "SEARCH-"
+      "ONESRCH-",
+      "stored-form"
      ],
      "taken": {
       "brdo-1, brdg-1, brdl-1, brdn-1": "taken (the plan's grep)",
       "sfl-october": "declared by phase_board_stemfit_lufs on brd-rebuild-2's clean songs and never run (SFL-none); this key runs the same recipe on brda-1's 19 real-amp clean songs, under OCL_TABLE, as the plan and its review name it",
       "SFO": "taken (other uses in learn and docs): the A3 cell is OCL",
-      "CUT_": "taken (other uses): the cost cut's cell is SCUT"
+      "CUT_": "taken (other uses): the cost cut's cell is SCUT",
+      "SEARCH-": "taken (SEARCH-CHECK result labels in learn/scratch_notes.py and learn/scratch_exact.py; the PR #730 review): the seam's cells are ONESRCH-"
      }
     },
     "keys": {
@@ -32414,7 +32417,7 @@
       ]
      },
      "CARRY": {
-      "rule": "A5, declared before the page: an old song (released, released-2) is carried when brd-one's preset equals brdu-1's brd-tame letter key for key (board_tame_page.preset_key) and the opponent is brdu-1's brd-model letter (always, A7); else re-heard. A6's level condition is moot: LVL is cut (the user, 2026-12-16: 'not needed'), so the pair is the whole condition. A carried answer keeps its tie, its tags and its note as given. Expected, not declared per song (titles and classes stay out of git): an old song research ran crunch whose class does not flip carries, its stored search and the shipped steps being brd-tame's letter; an old song research ran clean is re-heard under the LUFS step (a new search); a song whose class flips is re-heard. New songs (released-3) are always heard",
+      "rule": "A5, declared before the page: an old song (released, released-2) is carried when brd-one's preset equals brdu-1's brd-tame letter key for key (board_tame_page.preset_key) and the opponent is brdu-1's brd-model letter (always, A7); else re-heard. A6's level condition is moot: LVL is cut (the user, 2026-12-16: 'not needed'), so the pair is the whole condition. A carried answer keeps its tie, its tags and its note as given. Expected, not declared per song (titles and classes stay out of git): an old song research ran crunch whose class does not flip carries, its stored search and the shipped steps being brd-tame's letter; an old song research ran clean is re-heard under the LUFS step (a new search); a song whose class flips is re-heard. New songs (released-3) are always heard. A card left off is counted in a tally only, never on the deciding row",
       "cells": [
        {
         "code": "left-off",
@@ -32514,26 +32517,44 @@
      },
      "runner": "a separate unit (its own code PR and independent review) runs both checks: zero renders are declared here, and no render of either runs before that unit's merge; it reads these rules and tables unchanged",
      "never_gates_the_sitting": true,
-     "when": "the two checks set brd-one's search through chain's seam only if their sealed read is on main before Phase 1's run; read later, they inform the product unit (U5) only and the sitting stays as made. Neither check gates the sitting; an unread check leaves the product's search",
+     "when": "a check sets brd-one's search through chain's seam only if its read is sealed on main before Phase 1's run starts; a check unread then, or read later (late), enters SEARCH_TABLE as DRV-unread or SCUT-unread, which keep the product's search; a late read informs the product unit (U5) only and the sitting stays as made. Neither check gates the sitting",
      "drive": {
-      "rule": "search check 1, the drive stage (review proposal 1): from each of the 21 built crunch songs' stored answers (brdd-1's 13, the first board's 8: board/rebuild's searched crunch songs), on the song's stored carrier and stem, with the search's own judge (J0, half A): for the incumbent and for each drive pedal flipped (drive1, drive2: the switch set), re-tune the three drive controls (input gain, the amp's level knob board_tame.LOCK_KNOB, the pedal's gain) at a quarter of the range, then an eighth (drive keys only), and keep the best (knob_search's set-then-re-tune device for mic types). About 45 renders a song",
-      "read": "per song ln(J0_B srch-drive / J0_B shipped) through the song's true DI, both in this run: srch-drive is the stage's answer in the shipped form (board_tame_run.ship: the inert reset, brd-model's gate), shipped is the stored answer in the same form (TMK's 'shipped' row form: the trim-back is not in either row, so the stage alone is read; TMK read the trim-back as no cost). Beside: srch-drive-fine (the eighth steps only, no flip), the flips taken, by set. A song whose stored answer does not render back within SCORE_TOL of its stored J0 (the control) is dropped and counted",
+      "rule": "search check 1, the drive stage (review proposal 1): from each of the 21 built crunch songs' stored answers (brdd-1's 13; the first board's 8, pinned by tag in BRDR1_CRUNCH from board/rebuild's sealed plan), on the song's stored carrier (the mix named in DRIVE_CARRIERS) and stem, with the search's own judge (J0, half A): for the incumbent and for each drive pedal flipped (drive1, drive2: the switch set), re-tune the three drive controls (input gain, the amp's level knob board_tame.LOCK_KNOB, the pedal's gain) at a quarter of the range, then an eighth (drive keys only), and keep the best (knob_search's set-then-re-tune device for mic types). About 45 renders a song",
+      "read": "per song ln(J0_B srch-drive / J0_B stored-form) through the song's true DI, both in this run: srch-drive is the stage's answer in the shipped form (board_tame_run.ship: the inert reset, brd-model's gate); stored-form is the stored answer in the same form, untrimmed (named apart from OCL's and SCUT's 'shipped', which is TMK's trim-0.05 preset). The deciding rows hold no trim-back, so the stage alone is read. Beside (never deciding): srch-drive-trim against stored-trim, each row with brd-tame's steps at 0.05 (board_tame_run.trim_rung, the level condition, the output level), as brd-one would ship it, so the fold's survival through the trim is shown; srch-drive-fine (the eighth steps only, no flip); the flips taken; by set (DRIVE_CARRIERS). A song whose stored answer does not render back within SCORE_TOL of its stored J0 (the control) is dropped and counted",
       "songs": {
        "brdd-1": {
         "songs": 13,
+        "tags": "brdd-1's sealed plan order (board-dyn/crunch/rebuild), every song its route ran",
         "runs": "board-dyn/crunch/rebuild/runs",
-        "carrier": "lufs (brd-dyn)",
+        "carrier": "lufs: brd-dyn's LUFS-only levelling, brd-one's own",
         "scorer": "board.judge_truth, lag 0"
        },
        "brdr-1": {
         "songs": 8,
+        "tags": [
+         "1c2732ed5ed9",
+         "729e143f973d",
+         "949f85185c68",
+         "aa9a472edb97",
+         "dbcd9f4ce887",
+         "f36202a18908",
+         "4292aaf3e98d",
+         "81b3cc94b58f"
+        ],
         "runs": "board/rebuild/runs",
-        "carrier": "rule (brd-rebuild on crunch, 2026-12)",
+        "carrier": "rule: brd-rebuild's average-guitar levelling (2026-12-01), not brd-one's; the stage is searched on the stored carrier as it is",
         "scorer": "board.judge_truth, lag 0"
        }
       },
-      "rows": [
+      "carriers": "the carrier mix, named: 13 of 21 songs (brdd-1) are on the LUFS-only carrier brd-one ships, 8 of 21 (brdr-1) on the rule carrier; the read is reported by set beside, and the mix is a caveat on the fold, not a reason to refuse it",
+      "pass_mean": -0.1,
+      "deciding_rows": [
        "srch-drive",
+       "stored-form"
+      ],
+      "beside_rows": [
+       "srch-drive-trim",
+       "stored-trim",
        "srch-drive-fine"
       ],
       "renders_about": 1000,
@@ -32562,7 +32583,7 @@
          "finite": true,
          "better": true
         },
-        "when": "decided better by the score: the 90% interval wholly under 0 and not inside +-0.05 (its lower end at -0.05 or beyond)",
+        "when": "passes by the score (the house rule): the 90% interval wholly under 0 and the mean at -0.10 or beyond (DRIVE_PASS)",
         "then": "the drive stage folds into brd-one's search (SEARCH_TABLE); it is heard inside brd-one, never on its own letter"
        },
        {
@@ -32572,7 +32593,7 @@
          "finite": true,
          "better": false
         },
-        "when": "anything else: not decided better, or not readable by the score (inside +-0.05: it adds renders)",
+        "when": "anything else: not decided better, decided better with the mean above -0.10, or not readable by the score (inside +-0.05: it adds renders)",
         "then": "dropped; the search is unchanged"
        }
       ]
@@ -32639,52 +32660,60 @@
       },
       "cells": [
        {
-        "code": "SEARCH-product",
+        "code": "ONESRCH-product",
         "match": {
          "drv": [
           "DRV-drops",
           "DRV-open",
-          "DRV-stopped"
+          "DRV-stopped",
+          "DRV-unread"
          ],
          "scut": [
           "SCUT-drops",
-          "SCUT-stopped"
+          "SCUT-stopped",
+          "SCUT-unread"
          ]
         },
         "search": "product"
        },
        {
-        "code": "SEARCH-drive",
+        "code": "ONESRCH-drive",
         "match": {
          "drv": "DRV-folds",
          "scut": [
           "SCUT-drops",
-          "SCUT-stopped"
+          "SCUT-stopped",
+          "SCUT-unread"
          ]
         },
         "search": "drive"
        },
        {
-        "code": "SEARCH-cut",
+        "code": "ONESRCH-cut",
         "match": {
          "drv": [
           "DRV-drops",
           "DRV-open",
-          "DRV-stopped"
+          "DRV-stopped",
+          "DRV-unread"
          ],
          "scut": "SCUT-folds"
         },
         "search": "cut"
        },
        {
-        "code": "SEARCH-cut-drive",
+        "code": "ONESRCH-cut-drive",
         "match": {
          "drv": "DRV-folds",
          "scut": "SCUT-folds"
         },
         "search": "cut+drive"
        }
-      ]
+      ],
+      "unread": {
+       "drv": "DRV-unread",
+       "scut": "SCUT-unread"
+      }
      },
      "source": "the search review (handover, sha256 a46da6629f7a...), proposals 1 and 2; added by the orchestrator, 2026-12-16",
      "not_declared": "proposal 3 (record half B beside every evaluation): no read, a record only; not in this key"

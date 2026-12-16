@@ -255,10 +255,24 @@ def guard(entry=None, code=None):
     return entry, head
 
 
+def stop_refusal(data=None):
+    """A coded stop (stop.json) halts every step that does work: no shard or later step starts or goes on after it."""
+    if stop_path(data).exists():
+        return f"{stop_path(data)} exists: Phase 0 is stopped ({read(stop_path(data)).get('reason')}); no new work"
+    return None
+
+
+def halt_if_stopped(data=None):
+    why = stop_refusal(data)
+    if why:
+        raise SystemExit(why)
+
+
 def run_guard(data=None, entry=None, code=None):
-    """Every step after `plan`: the guard, then HEAD is plan.json's commit. -> plan."""
+    """Every step after `plan`: no coded stop, the guard, then HEAD is plan.json's commit. -> plan."""
     from learn import board_tame_run as TR
 
+    halt_if_stopped(data)
     _, head = guard(entry, code)
     plan = the_plan(data)
     why = TR.plan_commit_refusal(plan, head)
@@ -440,6 +454,7 @@ def do_answers(plan, data=None, log=print, run_answers=None):
     for s, t in plan["clp"]["order"]:
         if all(answers_path(s, t, c, data).exists() for c in O.CLASSES):
             continue
+        halt_if_stopped(data)
         song_checks(stored_now(s, t, data), plan["clp"]["songs"][s][t]["files"], plan, data, renders=False)
         answers_song(s, t, plan, data, run_answers)
         n += 1
@@ -528,6 +543,7 @@ def do_render(plan, shard, data=None, make=None, log=print, checks=None, dis=Non
     for s, t in mine(plan["clp"]["order"], shard):
         if (clp_dir(s, t, data) / "renders.json").exists():
             continue
+        halt_if_stopped(data)
         (checks or (lambda: song_checks(stored_now(s, t, data), plan["clp"]["songs"][s][t]["files"], plan, data)))()
         total += int(clp_render(s, t, plan, data, make, log, dis)["renders"])
         log(f"  shard {shard[0]}/{shard[1]}: {total} renders in {time.time() - t0:.0f} s")
@@ -605,6 +621,7 @@ def do_pick(plan, data=None, feats=None, log=print):
     for s, t in plan["clp"]["order"]:
         if (clp_dir(s, t, data) / "pick.json").exists():
             continue
+        halt_if_stopped(data)
         feats = feats or model_feats()
         p = clp_pick(s, t, plan, data, feats)
         n += 1
@@ -747,6 +764,7 @@ def do_search(plan, shard, data=None, make=None, lists=None, log=print, checks=N
     for t in mine(plan["ocl"]["order"], shard):
         if score_path(t, data).exists():
             continue
+        halt_if_stopped(data)
         f = ocl_inputs(t, data)
         now = {k: file_sha(p) for k, p in f.items() if p.exists()}
         (checks or (lambda: song_checks(now, plan["ocl"]["songs"][t]["files"], plan, data)))()
@@ -888,6 +906,8 @@ def outcome_doc(plan, data=None, sessions=None, tq=None):
     out = {"schema": SCHEMA["outcome"], "phase": O.KEY_CHECK_OUT, "stop": st}
     if st and st["part"] == "clp":
         out["clp"] = {"code": O.CLP_STOPPED}
+    elif st and not all((clp_dir(s, t, data) / "pick.json").exists() for s, t in plan["clp"]["order"]):
+        out["clp"] = {"code": None, "why": "picks incomplete"}                    # a stop while picks were running
     else:
         rows = clp_rows(plan, data)
         r = O.clp_read({t: v["pick"] for t, v in rows.items()},
@@ -899,7 +919,7 @@ def outcome_doc(plan, data=None, sessions=None, tq=None):
         out["ocl"] = {"code": None, "why": "not read: CLP stopped"}
     else:
         out["ocl"] = O.ocl_read(ocl_songs(plan, data), sessions, tq)
-    clp_c = out["clp"]["code"]
+    clp_c = out["clp"]["code"] or O.CLP_STOPPED
     ocl_c = out["ocl"]["code"] or O.OCL_STOPPED
     code = O.B_code({"clp": clp_c, "ocl": ocl_c}, O.PARTS_TABLE)
     cell = next(c for c in O.PARTS_TABLE if c["code"] == code)

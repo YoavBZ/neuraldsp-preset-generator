@@ -351,6 +351,30 @@ def test_the_chain_equals_the_products_search_at_the_products_levelling(cls, tmp
     assert O.chain(b, PR.LEVELLING[cls]) == r2                                      # written once; a rerun reads it
 
 
+@pytest.mark.parametrize("cls", ["clean", "crunch"])
+@pytest.mark.parametrize("mode", ["carrier", "start_forms", "start_score"])
+def test_the_chain_equals_the_products_search_on_its_fallbacks(mode, cls, tmp_path, monkeypatch):
+    """The failing paths too (the PR #730 review, finding 8): a failed carrier check, both start forms different, a
+    non-finite start score give the same route.json (but its entry and time) and the same reason on both sides."""
+    np = pytest.importorskip("numpy")
+    import math as _m
+
+    from learn import product_rebuild as PR
+    from tests.test_product_rebuild import _carrier_ok, _dir, _run, _Stubs
+
+    _Stubs(monkeypatch, forms=(mode != "start_forms"), start_value=(_m.inf if mode == "start_score" else 0.5))
+    bad = (lambda x, g: (None, {"why": "half B under 0.8 active"}))
+    carrier = bad if mode == "carrier" else _carrier_ok
+    monkeypatch.setattr(PR, "lufs_carrier_checks", carrier)
+    rule = carrier if cls == "clean" else None
+    a, b = _dir(tmp_path, cls=cls, name="a" * 12), _dir(tmp_path, cls=cls, name="b" * 12)
+    r1 = _run(a, tmp_path, carrier=rule)
+    PR.do_rebuild(b, recipe=lambda f, s: np.asarray(s, np.float64) * 2.0)
+    r2 = _chain(b, tmp_path, PR.LEVELLING[cls], rule)
+    assert r1["route"] == r2["route"] == "model" and r1["reason"] == r2["reason"] == mode
+    assert _same(r1, r2) and r2["levelling"] == PR.LEVELLING[cls]
+
+
 def test_the_chain_levels_a_clean_song_by_the_lufs_step(tmp_path, monkeypatch):
     np = pytest.importorskip("numpy")
     from learn import board_build as BB
@@ -418,7 +442,10 @@ def test_the_search_is_one_seam(tmp_path, monkeypatch):
 @pytest.mark.parametrize("read,code", [
     ({"mean": -0.12, "lo90": -0.2, "hi90": -0.04}, O.DRV_FOLDS),
     ({"mean": -0.03, "lo90": -0.04, "hi90": -0.01}, O.DRV_DROPS),                 # decided better, not readable
-    ({"mean": -0.06, "lo90": -0.05, "hi90": -0.01}, O.DRV_FOLDS),                 # the lower end at -0.05
+    ({"mean": -0.06, "lo90": -0.10, "hi90": -0.02}, O.DRV_DROPS),                 # decided better, mean above -0.10
+    ({"mean": -0.03, "lo90": -0.055, "hi90": -0.005}, O.DRV_DROPS),               # the review's example
+    ({"mean": -0.10, "lo90": -0.15, "hi90": -0.05}, O.DRV_FOLDS),                 # the mean at -0.10 passes
+    ({"mean": -0.2, "lo90": -0.45, "hi90": 0.01}, O.DRV_DROPS),                   # not wholly under 0
     ({"mean": -0.1, "lo90": -0.3, "hi90": 0.1}, O.DRV_DROPS),
     ({"mean": 0.1, "lo90": 0.05, "hi90": 0.15}, O.DRV_DROPS),
     ({"mean": None, "lo90": None, "hi90": None}, O.DRV_OPEN),
@@ -442,6 +469,9 @@ def test_scut_folds_only_on_no_cost_by_tmks_rule_on_both_classes():
 
 
 def test_the_search_table_names_the_seams_candidate():
+    assert O.search_of(None, None) == "product"                                     # both unread
+    assert O.search_of(O.DRV_FOLDS, O.SCUT_FOLDS, {"drv": False, "scut": False}) == "product"   # both late
+    assert O.search_of(O.DRV_FOLDS, None) == "drive" and O.search_of(None, O.SCUT_FOLDS) == "cut"
     assert O.search_of(O.DRV_DROPS, O.SCUT_DROPS) == "product"
     assert O.search_of(O.DRV_FOLDS, O.SCUT_STOPPED) == "drive"
     assert O.search_of(O.DRV_OPEN, O.SCUT_FOLDS) == "cut"
@@ -483,3 +513,21 @@ def test_cut_search_runs_step_one_only_at_100_without_the_gate(tmp_path, monkeyp
     assert seen["budget"] == 100 and seen["step1_only"] and seen["step1_answer"]
     assert isinstance(seen["space"], O.NoGateSpace) and code is None and renders == 103 and rec["search"] == "cut"
     assert O.cut_search(tmp_path, {}, None, None, None, None, None, None, None)[0] == rec     # written once
+
+
+def test_a_late_drv_fold_gives_the_products_search():
+    """Ruling (a), coded (the PR #730 review, finding 4): DRV-folds sealed after Phase 1 started is DRV-unread."""
+    assert O.search_input(O.DRV_FOLDS, False, O.DRV_UNREAD) == O.DRV_UNREAD
+    assert O.search_of(O.DRV_FOLDS, O.SCUT_DROPS, {"drv": False, "scut": True}) == "product"
+    assert O.search_of(O.DRV_FOLDS, O.SCUT_FOLDS, {"drv": False, "scut": True}) == "cut"
+    assert O.B_code({"drv": O.DRV_UNREAD, "scut": O.SCUT_UNREAD}, O.SEARCH_TABLE) == "ONESRCH-product"
+    assert all(c["code"].startswith("ONESRCH-") for c in O.SEARCH_TABLE) and "SEARCH-" in O.NAMES_TAKEN
+
+
+def test_the_drive_check_pins_its_songs_and_names_its_rows():
+    s = O.declaration()["search_checks"]["drive"]
+    assert s["songs"]["brdr-1"]["tags"] == list(O.BRDR1_CRUNCH) and len(set(O.BRDR1_CRUNCH)) == 8
+    assert s["deciding_rows"] == [O.ROW_DRIVE, "stored-form"] and O.ROW_DRIVE_TRIM in s["beside_rows"]
+    assert s["pass_mean"] == -0.10 and "rule" in s["songs"]["brdr-1"]["carrier"] and "lufs" in s["songs"]["brdd-1"][
+        "carrier"]
+    assert "U2-route-decision" in O.declaration()["notes"]

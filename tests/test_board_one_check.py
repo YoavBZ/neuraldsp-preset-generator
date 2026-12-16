@@ -557,3 +557,40 @@ def argparse_ns(**kw):
     import argparse
 
     return argparse.Namespace(**kw)
+
+
+def test_a_coded_stop_halts_every_shard_and_later_step(tmp_path, monkeypatch):
+    """The PR #730 review, finding 1: after a stop no step starts and no shard takes another song."""
+    plan = _clp_plan(tmp_path, [(*SONG, "clean"), ("brdd-1", "made-up-k1", "crunch")])
+    C.answers_song(*SONG, plan, tmp_path, _fake_answers())
+    calls = _fake_render(monkeypatch)
+    with pytest.raises(SystemExit):
+        C.stop("clp", O.CLP_STOPS[1], "made up", tmp_path)
+    assert C.stop_refusal(tmp_path)
+    with pytest.raises(SystemExit, match="stopped"):
+        C.do_render(plan, (0, 1), tmp_path, make="MAKE", log=lambda m: None, checks=lambda: None,
+                    dis=(DIS, DIS, OWN))
+    plan["ocl"] = {"order": ["o1"], "songs": {"o1": {"files": {}}}}
+    with pytest.raises(SystemExit, match="stopped"):
+        C.do_search(plan, (0, 1), tmp_path, checks=lambda: None)
+    with pytest.raises(SystemExit, match="stopped"):
+        C.do_answers(plan, tmp_path, run_answers=_fake_answers())
+    with pytest.raises(SystemExit, match="stopped"):
+        C.do_pick(plan, tmp_path, feats=lambda *a: [1.0])
+    with pytest.raises(SystemExit, match="stopped"):
+        C.run_guard(tmp_path, {O.KEY: O.declaration()}, (True, "", "c"))
+    assert not calls
+
+
+def test_an_ocl_stop_with_picks_incomplete_reads_stopped(tmp_path, monkeypatch):
+    """The PR #730 review, finding 2: an OCL stop while picks were running gives a stopped outcome, not a crash."""
+    picks = {"clean": ["clean"] * 3, "crunch": ["crunch"] * 3}
+    plan = _done_world(tmp_path, monkeypatch, picks, [0.0, 0.01, -0.01])
+    import os
+
+    os.remove(C.clp_dir("brda-1", "c01", tmp_path) / "pick.json")
+    with pytest.raises(SystemExit):
+        C.stop("ocl", O.OCL_STOPS[1], "made up", tmp_path)
+    out = C.outcome_doc(plan, tmp_path, sessions={})
+    assert out["clp"] == {"code": None, "why": "picks incomplete"} and out["ocl"]["code"] == O.OCL_STOPPED
+    assert out["parts"]["code"] == "PARTS-stopped"

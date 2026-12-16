@@ -61,13 +61,16 @@ KEY_READ_OUT = KEY_READ + "_outcome"
 KEYS = (KEY, KEY_CHECK, KEY_CHECK_OUT, KEY_DECISION, KEY + "_srch", KEY + "_srch_outcome", KEY_RELEASED, KEY_BUILT,
         KEY_READ, KEY_READ_OUT)
 NAMES_GREPPED = ("brd-one", "brdu-2", "BRDU2", "CLP-", "OCL-", "PARTS-", "CARRY_TABLE", "phase_board_one",
-                 "board_one", "board-one", "survey5", "srch-drive", "srch-cut", "DRV-", "SCUT-", "SEARCH-")
+                 "board_one", "board-one", "survey5", "srch-drive", "srch-cut", "DRV-", "SCUT-", "ONESRCH-",
+                 "stored-form")
 NAMES_TAKEN = {"brdo-1, brdg-1, brdl-1, brdn-1": "taken (the plan's grep)",
                "sfl-october": ("declared by phase_board_stemfit_lufs on brd-rebuild-2's clean songs and never run "
                                "(SFL-none); this key runs the same recipe on brda-1's 19 real-amp clean songs, under "
                                "OCL_TABLE, as the plan and its review name it"),
                "SFO": "taken (other uses in learn and docs): the A3 cell is OCL",
-               "CUT_": "taken (other uses): the cost cut's cell is SCUT"}
+               "CUT_": "taken (other uses): the cost cut's cell is SCUT",
+               "SEARCH-": ("taken (SEARCH-CHECK result labels in learn/scratch_notes.py and learn/scratch_exact.py; "
+                           "the PR #730 review): the seam's cells are ONESRCH-")}
 ROOT_DIR = "board-one"                             # <data>/board-one/
 CHECK_DIR = "check"                                # Phase 0: <data>/board-one/check/
 PAGE_DB = "survey5"                                # brdu-2's page db prefix (survey5/<song-id>), U3's
@@ -478,7 +481,7 @@ CARRY_RULE = ("A5, declared before the page: an old song (released, released-2) 
               "and its note as given. Expected, not declared per song (titles and classes stay out of git): an old "
               "song research ran crunch whose class does not flip carries, its stored search and the shipped steps "
               "being brd-tame's letter; an old song research ran clean is re-heard under the LUFS step (a new search); "
-              "a song whose class flips is re-heard. New songs (released-3) are always heard")
+              "a song whose class flips is re-heard. New songs (released-3) are always heard. A card left off is counted in a tally only, never on the deciding row")
 
 
 def carry_states():
@@ -663,22 +666,40 @@ KEY_SRCH_OUT = KEY_SRCH + "_outcome"               # their read, after the audit
 ROW_DRIVE, ROW_DRIVE_FINE, ROW_CUT = "srch-drive", "srch-drive-fine", "srch-cut"
 SRCH_RUNNER = ("a separate unit (its own code PR and independent review) runs both checks: zero renders are declared "
                "here, and no render of either runs before that unit's merge; it reads these rules and tables unchanged")
-DRIVE_SONGS = {"brdd-1": {"songs": 13, "runs": "board-dyn/crunch/rebuild/runs", "carrier": "lufs (brd-dyn)",
+BRDR1_CRUNCH = ("1c2732ed5ed9", "729e143f973d", "949f85185c68", "aa9a472edb97", "dbcd9f4ce887", "f36202a18908",
+                "4292aaf3e98d", "81b3cc94b58f")   # the first board's crunch songs: board/rebuild/plan.json's songs with
+                                                  # cls 'crunch', in its order (plan sha256 c390868bc22c..., sealed in
+                                                  # phase_board_rebuild_plan); each has a stored search.json (read
+                                                  # 2026-12-16, zero renders)
+DRIVE_SONGS = {"brdd-1": {"songs": 13, "tags": "brdd-1's sealed plan order (board-dyn/crunch/rebuild), every song "
+                                                "its route ran", "runs": "board-dyn/crunch/rebuild/runs",
+                          "carrier": "lufs: brd-dyn's LUFS-only levelling, brd-one's own",
                           "scorer": "board.judge_truth, lag 0"},
-               "brdr-1": {"songs": 8, "runs": "board/rebuild/runs", "carrier": "rule (brd-rebuild on crunch, 2026-12)",
+               "brdr-1": {"songs": len(BRDR1_CRUNCH), "tags": list(BRDR1_CRUNCH), "runs": "board/rebuild/runs",
+                          "carrier": ("rule: brd-rebuild's average-guitar levelling (2026-12-01), not brd-one's; "
+                                      "the stage is searched on the stored carrier as it is"),
                           "scorer": "board.judge_truth, lag 0"}}
+DRIVE_CARRIERS = ("the carrier mix, named: 13 of 21 songs (brdd-1) are on the LUFS-only carrier brd-one ships, 8 of 21 "
+                  "(brdr-1) on the rule carrier; the read is reported by set beside, and the mix is a caveat on the "
+                  "fold, not a reason to refuse it")
+DRIVE_PASS = -0.10                                  # the house's 'passes': decided better with the mean at -0.10 or beyond
 DRIVE_RULE = ("search check 1, the drive stage (review proposal 1): from each of the 21 built crunch songs' stored "
-              "answers (brdd-1's 13, the first board's 8: board/rebuild's searched crunch songs), on the song's stored "
-              "carrier and stem, with the search's own judge (J0, half A): for the incumbent and for each drive pedal "
+              "answers (brdd-1's 13; the first board's 8, pinned by tag in BRDR1_CRUNCH from board/rebuild's sealed "
+              "plan), on the song's stored carrier (the mix named in DRIVE_CARRIERS) and stem, with the search's own judge (J0, half A): for the incumbent and for each drive pedal "
               "flipped (drive1, drive2: the switch set), re-tune the three drive controls (input gain, the amp's level "
               "knob board_tame.LOCK_KNOB, the pedal's gain) at a quarter of the range, then an eighth (drive keys only), "
               "and keep the best (knob_search's set-then-re-tune device for mic types). About 45 renders a song")
-DRIVE_READ = ("per song ln(J0_B srch-drive / J0_B shipped) through the song's true DI, both in this run: srch-drive is "
-              "the stage's answer in the shipped form (board_tame_run.ship: the inert reset, brd-model's gate), shipped "
-              "is the stored answer in the same form (TMK's 'shipped' row form: the trim-back is not in either row, "
-              "so the stage alone is read; TMK read the trim-back as no cost). Beside: srch-drive-fine (the eighth "
-              "steps only, no flip), the flips taken, by set. A song whose stored answer does not render back within "
-              "SCORE_TOL of its stored J0 (the control) is dropped and counted")
+ROW_STORED_FORM = "stored-form"                       # the stored answer in the shipped form, untrimmed (not 'shipped')
+ROW_DRIVE_TRIM, ROW_STORED_TRIM = "srch-drive-trim", "stored-trim"
+DRIVE_READ = ("per song ln(J0_B srch-drive / J0_B stored-form) through the song's true DI, both in this run: srch-drive "
+              "is the stage's answer in the shipped form (board_tame_run.ship: the inert reset, brd-model's gate); "
+              "stored-form is the stored answer in the same form, untrimmed (named apart from OCL's and SCUT's "
+              "'shipped', which is TMK's trim-0.05 preset). The deciding rows hold no trim-back, so the stage alone is "
+              "read. Beside (never deciding): srch-drive-trim against stored-trim, each row with brd-tame's steps at "
+              "0.05 (board_tame_run.trim_rung, the level condition, the output level), as brd-one would ship it, so the "
+              "fold's survival through the trim is shown; srch-drive-fine (the eighth steps only, no flip); the flips "
+              "taken; by set (DRIVE_CARRIERS). A song whose stored answer does not render back within SCORE_TOL of its "
+              "stored J0 (the control) is dropped and counted")
 DRV_FOLDS, DRV_DROPS, DRV_OPEN, DRV_STOPPED = "DRV-folds", "DRV-drops", "DRV-open", "DRV-stopped"
 DRV_TABLE = (
     {"code": DRV_STOPPED, "match": {"stopped": True}, "when": "a coded stop of the runner",
@@ -687,12 +708,13 @@ DRV_TABLE = (
      "when": "no interval (under 2 deciding songs, or a number that is not finite)",
      "then": "dropped and reported; the search is unchanged", "best": OPPONENT},
     {"code": DRV_FOLDS, "match": {"stopped": False, "finite": True, "better": True},
-     "when": ("decided better by the score: the 90% interval wholly under 0 and not inside +-0.05 (its lower end at "
-              "-0.05 or beyond)"),
+     "when": ("passes by the score (the house rule): the 90% interval wholly under 0 and the mean at -0.10 or beyond "
+              "(DRIVE_PASS)"),
      "then": "the drive stage folds into brd-one's search (SEARCH_TABLE); it is heard inside brd-one, never on its own "
              "letter", "best": OPPONENT},
     {"code": DRV_DROPS, "match": {"stopped": False, "finite": True, "better": False},
-     "when": "anything else: not decided better, or not readable by the score (inside +-0.05: it adds renders)",
+     "when": ("anything else: not decided better, decided better with the mean above -0.10, or not readable by the "
+              "score (inside +-0.05: it adds renders)"),
      "then": "dropped; the search is unchanged", "best": OPPONENT},
 )
 
@@ -702,7 +724,7 @@ def drv_state(read, stopped=False):
         return {"stopped": True}
     m, lo, hi = (read or {}).get("mean"), (read or {}).get("lo90"), (read or {}).get("hi90")
     fin = all(isinstance(v, (int, float)) and math.isfinite(v) for v in (m, lo, hi))
-    return {"stopped": False, "finite": fin, "better": bool(fin and hi < 0 and lo <= -0.05)}
+    return {"stopped": False, "finite": fin, "better": bool(fin and hi < 0 and m <= DRIVE_PASS)}
 
 
 def drv_states():
@@ -754,21 +776,30 @@ SEARCHES = {"product": "product_search: the product's search, unchanged (the def
             "drive": "the product's search, then the drive stage (DRIVE_RULE) on step 1's answer",
             "cut": "cut_search: step 1 only, stopped at 100 evaluations, the gate out of its keys (CUT_RULE)",
             "cut+drive": "cut_search, then the drive stage"}
+DRV_UNREAD, SCUT_UNREAD = "DRV-unread", "SCUT-unread"   # a check not sealed before Phase 1's run: unread or late
 SEARCH_TABLE = (
-    {"code": "SEARCH-product", "match": {"drv": (DRV_DROPS, DRV_OPEN, DRV_STOPPED),
-                                         "scut": (SCUT_DROPS, SCUT_STOPPED)}, "search": "product"},
-    {"code": "SEARCH-drive", "match": {"drv": DRV_FOLDS, "scut": (SCUT_DROPS, SCUT_STOPPED)}, "search": "drive"},
-    {"code": "SEARCH-cut", "match": {"drv": (DRV_DROPS, DRV_OPEN, DRV_STOPPED), "scut": SCUT_FOLDS}, "search": "cut"},
-    {"code": "SEARCH-cut-drive", "match": {"drv": DRV_FOLDS, "scut": SCUT_FOLDS}, "search": "cut+drive"},
+    {"code": "ONESRCH-product", "match": {"drv": (DRV_DROPS, DRV_OPEN, DRV_STOPPED, DRV_UNREAD),
+                                          "scut": (SCUT_DROPS, SCUT_STOPPED, SCUT_UNREAD)}, "search": "product"},
+    {"code": "ONESRCH-drive", "match": {"drv": DRV_FOLDS, "scut": (SCUT_DROPS, SCUT_STOPPED, SCUT_UNREAD)},
+     "search": "drive"},
+    {"code": "ONESRCH-cut", "match": {"drv": (DRV_DROPS, DRV_OPEN, DRV_STOPPED, DRV_UNREAD), "scut": SCUT_FOLDS},
+     "search": "cut"},
+    {"code": "ONESRCH-cut-drive", "match": {"drv": DRV_FOLDS, "scut": SCUT_FOLDS}, "search": "cut+drive"},
 )
-SEARCH_WHEN = ("the two checks set brd-one's search through chain's seam only if their sealed read is on main before "
-               "Phase 1's run; read later, they inform the product unit (U5) only and the sitting stays as made. "
-               "Neither check gates the sitting; an unread check leaves the product's search")
+SEARCH_WHEN = ("a check sets brd-one's search through chain's seam only if its read is sealed on main before Phase 1's "
+               "run starts; a check unread then, or read later (late), enters SEARCH_TABLE as DRV-unread or "
+               "SCUT-unread, which keep the product's search; a late read informs the product unit (U5) only and the "
+               "sitting stays as made. Neither check gates the sitting")
 
 
 def search_states():
-    return [{"drv": d, "scut": c} for d in (DRV_FOLDS, DRV_DROPS, DRV_OPEN, DRV_STOPPED)
-            for c in (SCUT_FOLDS, SCUT_DROPS, SCUT_STOPPED)]
+    return [{"drv": d, "scut": c} for d in (DRV_FOLDS, DRV_DROPS, DRV_OPEN, DRV_STOPPED, DRV_UNREAD)
+            for c in (SCUT_FOLDS, SCUT_DROPS, SCUT_STOPPED, SCUT_UNREAD)]
+
+
+def search_input(code, sealed_before_phase1, unread):
+    """(Pure.) One check's SEARCH_TABLE input: its sealed code if sealed before Phase 1's run, else its unread state."""
+    return code if (code is not None and sealed_before_phase1) else unread
 
 
 def _guard(table, states, bests=None):
@@ -801,9 +832,12 @@ def search_table_problems():
     return _guard(SEARCH_TABLE, search_states())
 
 
-def search_of(drv_code, scut_code):
-    """(Pure.) brd-one's search variant from the two checks' codes (`SEARCHES` names)."""
-    code = B_code({"drv": drv_code, "scut": scut_code}, SEARCH_TABLE)
+def search_of(drv_code, scut_code, sealed_before_phase1=None):
+    """(Pure.) brd-one's search variant (`SEARCHES` names) from the two checks' codes (None: unread) and whether each
+    was sealed before Phase 1's run ({"drv": bool, "scut": bool}; None: both were)."""
+    sb = {"drv": True, "scut": True} if sealed_before_phase1 is None else sealed_before_phase1
+    code = B_code({"drv": search_input(drv_code, sb.get("drv"), DRV_UNREAD),
+                   "scut": search_input(scut_code, sb.get("scut"), SCUT_UNREAD)}, SEARCH_TABLE)
     return next(c["search"] for c in SEARCH_TABLE if c["code"] == code)
 
 
@@ -878,14 +912,17 @@ def srch_rules():
     return {
         "keys": {"records": KEY_SRCH, "outcome": KEY_SRCH_OUT},
         "runner": SRCH_RUNNER, "never_gates_the_sitting": True, "when": SEARCH_WHEN,
-        "drive": {"rule": DRIVE_RULE, "read": DRIVE_READ, "songs": DRIVE_SONGS, "rows": [ROW_DRIVE, ROW_DRIVE_FINE],
+        "drive": {"rule": DRIVE_RULE, "read": DRIVE_READ, "songs": DRIVE_SONGS, "carriers": DRIVE_CARRIERS,
+                  "pass_mean": DRIVE_PASS, "deciding_rows": [ROW_DRIVE, ROW_STORED_FORM],
+                  "beside_rows": [ROW_DRIVE_TRIM, ROW_STORED_TRIM, ROW_DRIVE_FINE],
                   "renders_about": 1000,
                   "table": [{k: c[k] for k in ("code", "match", "when", "then")} for c in DRV_TABLE]},
         "cut": {"rule": CUT_RULE, "read": CUT_READ, "songs": {"brda-1": 19, "brdd-1": 13}, "row": ROW_CUT,
                 "budget": CUT_BUDGET, "space": NoGateSpace.name, "renders_about": 1800,
                 "table": [{k: c[k] for k in ("code", "match", "when", "then")} for c in SCUT_TABLE]},
         "search_table": {"searches": SEARCHES,
-                         "cells": [{k: c[k] for k in ("code", "match", "search")} for c in SEARCH_TABLE]},
+                         "cells": [{k: c[k] for k in ("code", "match", "search")} for c in SEARCH_TABLE],
+                         "unread": {"drv": DRV_UNREAD, "scut": SCUT_UNREAD}},
         "source": "the search review (handover, sha256 a46da6629f7a...), proposals 1 and 2; added by the orchestrator, 2026-12-16",
         "not_declared": "proposal 3 (record half B beside every evaluation): no read, a record only; not in this key"}
 
@@ -938,7 +975,13 @@ NOTES_TAKEN = {"N2": ("a fallback card whose preset differs from the opponent st
                "N3": "the deciding row without How Long and Long Road Out of Eden, and the new songs alone, beside",
                "N4": "render figures corrected (GATE cheapest, RENDERS)",
                "N6": "the key-for-key carry test runs after TMK's sealed read (done: TMK-keeps, 0.7.140)",
-               "N7": "brdu-1's regular page layout (U3)"}
+               "N7": "brdu-1's regular page layout (U3)",
+               "U2-route-decision": ("U2's acceptance (the PR #730 review, finding 9): `chain` skips "
+                                     "product_rebuild.route_decision's non-class refusals (a window whose version is "
+                                     "not 'stem', the delay reader on), which give brd-model's preset in the product; "
+                                     "U2 either calls route_decision inside chain and falls back with its reason, or "
+                                     "shows the case cannot reach chain. No effect on Phase 0: all 19 brda-1 windows "
+                                     "are 'stem'")}
 DRIFT_SIGNALS = (
     "Phase 0 studies two parts of brd-one: bounded, two declared cells, no follow-up tables; both set the entry",
     ("the class step is a choice of start vector (which brd-model answer the search starts from); defended: the class "
