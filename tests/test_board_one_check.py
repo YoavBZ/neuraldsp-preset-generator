@@ -611,6 +611,7 @@ def test_the_rebuild_record_names_the_folds_pinned_net(tmp_path, fold):
     d = C.ocl_prepare(TAG, plan, tmp_path)
     rb = json.loads((d / "rebuild.json").read_text())
     assert rb["fold"] == fold and rb["net_sha256"] == RB.pinned_net(fold) is not None
+    assert ("re_eq_folds_0_1_3" in rb) == (fold in (1, 3))                 # brda-1's record's wording for 1 and 3
 
 
 def test_a_fold_with_no_pinned_net_stops(tmp_path):
@@ -630,3 +631,42 @@ def test_an_amendment_on_main_lets_the_fixed_commit_run_the_plan(tmp_path):
     assert C.run_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "bbb"))["commit"] == "aaa"
     with pytest.raises(SystemExit):                                       # only the named commit
         C.run_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "ccc"))
+
+
+def test_a1_once_amended_the_plans_own_commit_runs_nothing(tmp_path):
+    C.save_once(C.plan_path(tmp_path), {"commit": "aaa"}, tmp_path)
+    d = O.declaration()
+    assert C.run_guard(tmp_path, {O.KEY: d}, (True, "", "aaa"))["commit"] == "aaa"          # before any amendment
+    amend = [{"from": "aaa", "to": "bbb", "written_before": {"x": "y"}}]
+    with pytest.raises(SystemExit, match="amended: run from"):
+        C.run_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "aaa"))
+    assert C.commit_refusal({C.KEY_AMEND: amend}, {"commit": "aaa"}, "bbb") is None
+
+
+def test_a2_records_take_the_ledger_through_the_guard(tmp_path):
+    C.save_once(C.plan_path(tmp_path), {"commit": "aaa"}, tmp_path)
+    d = O.declaration()
+    with pytest.raises(SystemExit):
+        C.records_guard(tmp_path, {}, (True, "", "aaa"))                       # no declaration: refused
+    amend = [{"from": "aaa", "to": "bbb", "written_before": {"x": "y"}}]
+    with pytest.raises(SystemExit):
+        C.records_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "ccc"))   # neither plan nor amended
+    with pytest.raises(SystemExit):
+        C.records_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "aaa"))   # amended: not the plan's
+    assert C.records_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "bbb"))[C.KEY_AMEND] == amend
+
+
+def test_records_list_the_amendments_and_verify_written_before(tmp_path, monkeypatch):
+    picks = {"clean": ["clean"] * 3, "crunch": ["crunch"] * 3}
+    _done_world(tmp_path, monkeypatch, picks, [0.0, 0.01, -0.01])
+    plan = C.the_plan(tmp_path)
+    f = "ocl/o0/score.json"
+    good = [{"from": plan.get("commit"), "to": "bbb", "fix": "pinned_net",
+             "written_before": {f: C.file_sha(C.croot(tmp_path) / f)}}]
+    bad = [{**good[0], "written_before": {f: "0" * 64}}]
+    with pytest.raises(SystemExit, match="written_before differs"):
+        C.do_records(tmp_path, {C.KEY_AMEND: bad})
+    with pytest.raises(SystemExit, match="no written_before"):
+        C.do_records(tmp_path, {C.KEY_AMEND: [{"from": plan.get("commit"), "to": "bbb"}]})
+    doc, _ = C.do_records(tmp_path, {C.KEY_AMEND: good + [{"from": "other", "to": "x"}]})
+    assert doc["commits"] == {"plan": plan.get("commit"), "amendments": good}

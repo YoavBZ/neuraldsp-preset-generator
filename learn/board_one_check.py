@@ -271,13 +271,29 @@ def halt_if_stopped(data=None):
 KEY_AMEND = O.KEY_CHECK + "_amend"                 # a code fix during the run: plan commit -> the fixed commit
 
 
+def amendments(entry, plan):
+    """(Pure.) The amendments on origin/main's ledger from plan.json's commit: [{"from", "to", "fix",
+    "written_before": {relpath under board-one/check/: sha256}}]."""
+    return [a for a in (entry or {}).get(KEY_AMEND) or []
+            if isinstance(a, dict) and a.get("from") == plan.get("commit")]
+
+
 def amended(entry, plan, head):
-    """(Pure.) origin/main's ledger holds an amendment from plan.json's commit to HEAD (a reviewed fix merged during
-    the run, sealed with the files written before it), or None. -> the amendment or None."""
-    for a in (entry or {}).get(KEY_AMEND) or []:
-        if isinstance(a, dict) and a.get("from") == plan.get("commit") and a.get("to") == head:
-            return a
-    return None
+    """(Pure.) The amendment from plan.json's commit to HEAD (a reviewed fix merged during the run), or None."""
+    return next((a for a in amendments(entry, plan) if a.get("to") == head), None)
+
+
+def commit_refusal(entry, plan, head):
+    """(Pure.) Why HEAD may not work on this plan: it must be plan.json's commit while no amendment from it is on main,
+    or an amendment's `to` (A1: once amended, the plan's own commit writes nothing more, so the files written before
+    the amendment came from the plan's commit and every later one from the fixed commit)."""
+    am = amendments(entry, plan)
+    if head == plan.get("commit"):
+        return (f"plan.json's commit {str(head)[:12]} is amended: run from {[str(a.get('to'))[:12] for a in am]}"
+                if am else None)
+    if amended(entry, plan, head):
+        return None
+    return f"HEAD {str(head)[:12]} is not plan.json's commit {str(plan.get('commit'))[:12]} nor an amendment's"
 
 
 def run_guard(data=None, entry=None, code=None):
@@ -288,10 +304,29 @@ def run_guard(data=None, entry=None, code=None):
     halt_if_stopped(data)
     entry, head = guard(entry, code)
     plan = the_plan(data)
-    why = TR.plan_commit_refusal(plan, head)
-    if why and not amended(entry, plan, head):
+    why = commit_refusal(entry, plan, head)
+    if why:
         raise SystemExit(why)
     return plan
+
+
+def records_guard(data=None, entry=None, code=None):
+    """`records`' guard (A2): the ledger through `guard` (a missing or changed declaration refuses), then HEAD as
+    `commit_refusal` admits. -> origin/main's ledger entry."""
+    entry, head = guard(entry, code)
+    why = commit_refusal(entry, the_plan(data), head)
+    if why:
+        raise SystemExit(why)
+    return entry
+
+
+def written_before_refusal(am, data=None):
+    """Why an amendment's `written_before` ({relpath: sha256}) is not what is on disk now, or None."""
+    wb = am.get("written_before")
+    if not isinstance(wb, dict) or not wb:
+        return f"the amendment to {str(am.get('to'))[:12]} has no written_before {{relpath: sha256}}"
+    bad = sorted(f for f, sha in wb.items() if not (croot(data) / f).exists() or file_sha(croot(data) / f) != sha)
+    return f"written_before differs on disk: {bad[:4]}" if bad else None
 
 
 def records_refusal(entry, sha):
@@ -667,7 +702,8 @@ def ocl_prepare(t, plan, data=None):
         if net is None:
             stop("ocl", O.OCL_STOPS[2], f"{t}: fold {fold} has no pinned C′ net", data)
         stem = np.asarray(np.load(d / "window.npz")["stem"], np.float64)
-        save_once(rb, {"schema": PR.SCHEMA_REBUILD, "fold": fold, "net_sha256": net,
+        reeq = {"re_eq_folds_0_1_3": RB.NETS_REAL_REEQ} if fold in RB.NETS_REAL else {}   # brda-1's record's wording
+        save_once(rb, {"schema": PR.SCHEMA_REBUILD, "fold": fold, "net_sha256": net, **reeq,
                        "average_sha256": RB.AVERAGE_SHA, "stem_sha256": SS.npy_sha(stem), "recipe": RB.RECIPE_RULE,
                        "fallback": None, "di_sha256": file_sha(d / "rebuilt.npy"),
                        "source": "brda-1's stored October C′ rebuild (board-realamp/work/di/), its fold the stored "
@@ -818,8 +854,14 @@ def record_files(plan, data=None):
 
 
 def do_records(data=None, entry=None):
-    """records.json, once; `entry` (origin/main's ledger) adds the amendments from the plan's commit (KEY_AMEND)."""
+    """records.json, once. `entry` is origin/main's ledger (`records_guard`'s): the amendments from the plan's commit
+    are listed, each one's written_before verified on disk first."""
     plan = the_plan(data)
+    am = amendments(entry, plan)
+    for a in am:
+        why = written_before_refusal(a, data)
+        if why:
+            raise SystemExit(why)
     files, miss = record_files(plan, data)
     if miss and not stop_path(data).exists():
         raise SystemExit(f"{len(miss)} records missing: {miss[:4]}")
@@ -834,9 +876,7 @@ def do_records(data=None, entry=None):
            "missing": miss, "stopped": stop_path(data).exists(),
            "renders": {"clp": clp_r, "ocl": ocl_r, "all": clp_r + ocl_r},
            "songs": {"clp": len(plan["clp"]["order"]), "ocl": len(plan["ocl"]["order"])},
-           "commits": {"plan": plan.get("commit"), "amendments": [
-               a for a in (entry or {}).get(KEY_AMEND) or [] if isinstance(a, dict) and a.get("from") == plan.get(
-                   "commit")]},
+           "commits": {"plan": plan.get("commit"), "amendments": am},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(records_path(data), doc, data)
     return doc, file_sha(records_path(data))
@@ -1003,9 +1043,7 @@ def main(argv=None):
             n = fn(plan, a.shard, a.data_dir, log=log)
             print(f"{a.cmd.upper()} DONE {a.shard[0]}/{a.shard[1]}: {n} renders, {time.time() - t0:.0f} s")
     elif a.cmd == "records":
-        from learn import product_parity as PP
-
-        doc, sha = do_records(a.data_dir, PP.main_entry())
+        doc, sha = do_records(a.data_dir, records_guard(a.data_dir))
         print(f"RECORDS DONE: {len(doc['files'])} files, {doc['renders']['all']} renders, stopped {doc['stopped']}; "
               f"for {O.KEY_CHECK}: sha256 {sha}")
     elif a.cmd == "summary":

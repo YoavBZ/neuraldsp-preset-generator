@@ -3238,7 +3238,10 @@ It is never shipped silent. Tests in `tests/test_product_rebuild.py` cover each 
 - **Preview (zero renders, unaudited).** The rule carrier reproduces bit for bit on 19 of 19 songs. The LUFS carrier passes on 17 of 19; 537d2c324fa2 and f6524a629b7e fail the activity check, fall back to brd-model and stay in the read.
 
 - **Fault and fix (2026-12-16).** The first search launch stopped before any OCL record was wrong. `ocl_prepare` looked up the song's net in `board_rebuild.NETS`, which holds folds 0 and 2 only. brda-1 rebuilt each song with its held-out fold, and folds 1 and 3 are pinned in `NETS_REAL`. The lookup is now `board_rebuild.pinned_net(fold)`, which equals brda-1's own rebuild record on all 19 songs; a fold with no pinned net is a coded stop. The DI is never rebuilt here: rebuild.json only names the stored DI's net. Two fold-2 songs finished correctly before the fault.
-  - Because the fix lands after plan.json's commit, the plan's steps also run from a commit that an amendment on main names (`phase_board_one_check_amend`: `from` the plan's commit, `to` the fixed commit, with the files written before it). records.json lists those amendments.
+  - Because the fix lands after plan.json's commit, the plan's steps also run from a commit that an amendment on main names (`phase_board_one_check_amend`: `from` the plan's commit, `to` the fixed commit, `written_before` as `{relpath under board-one/check/: sha256}`).
+  - Once an amendment from the plan's commit is on main, that commit runs nothing more. So every file in `written_before` came from the plan's commit, and every later one from the fixed commit.
+  - `records` reads the ledger through the same guard (a missing or changed declaration refuses) and the same commit rule. It checks each `written_before` file on disk before it lists the amendments in records.json.
+  - For fold-1 and fold-3 songs, rebuild.json also carries brda-1's re-EQ wording (`re_eq_folds_0_1_3`), as brda-1's own record does.
 
 **The parts.** PARTS_TABLE sets brd-one's class and levelling from CLP, OCL and the decision. One case stops: research's class with the internal switch would be brd-tame itself, so brd-one would carry nothing new.
 
