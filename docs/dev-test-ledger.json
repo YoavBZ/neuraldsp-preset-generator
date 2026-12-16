@@ -33115,7 +33115,84 @@
       "plan.json": "94fa8742201b5496747443536f8eaee95e073cec744f48a0f9beef7219e82abc"
      }
     }
-   ]
+   ],
+   "phase_board_one_check": {
+    "sealed": "brd-one Phase 0's records (CLP: 43 songs' answers, renders and picks; OCL: brda-1's 19 clean songs' inputs, routes, presets and scores), before the outcome; the audit (2026-12-16, CONFIRMED WITH CORRECTIONS, wording only, codes CLP-open, OCL-cost, PARTS-research-decide) came first",
+    "sha256": "d7b51574f4e88e6430d075b96f1cee3d8e867a6a58fb9d22b807889462c64a92",
+    "plan_sha256": "94fa8742201b5496747443536f8eaee95e073cec744f48a0f9beef7219e82abc",
+    "code": {
+     "plan": "f4facb4f4f2d2e51c0ac4faa43c163f58ecd943c",
+     "amended_to": "2195b8e169837620212b98350f97b3241c105def",
+     "amendment": "phase_board_one_check_amend (fix pinned_net; 356 files written before it, unchanged on disk at records)"
+    },
+    "songs": {
+     "clp": 43,
+     "ocl": 19
+    },
+    "files": 418,
+    "renders": {
+     "clp": 2064,
+     "ocl": 5495,
+     "all": 7559
+    },
+    "stopped": false,
+    "drops": {
+     "clp": 0,
+     "ocl": {
+      "control": 0,
+      "reference": 0,
+      "deciding_songs": 19
+     },
+     "ocl_fallbacks_kept_as_brd_model": {
+      "537d2c324fa2": "carrier",
+      "f6524a629b7e": "carrier"
+     }
+    },
+    "next": "outcome (once), then phase_board_one_check_outcome with outcome.json's sha256"
+   },
+   "phase_board_one_check_decision": {
+    "option": "switch",
+    "decided": "decided by a delegated decision agent under the user's standing instruction (Q5, 2026-12-16: 'Investigate and recommend yourself'); not the user's go",
+    "date": "2026-12-16",
+    "record": "brd-one-levelling-decision.md (handover, sha256 d0844615493a...)",
+    "inputs": "OCL-cost (+0.0948 [+0.0182, +0.1714] by the score, 19 songs), the Phase 0 audit's corrections, brdu-1, brda-1's heard 16/3/0 with the rule",
+    "why": "accuracy first: LUFS-only levelling is decided worse on clean by the score, while 'one' saves no renders and removes only one step inside the route; brda-1's heard clean win used the rule",
+    "parts": "PARTS-research-decide with 'switch': research's class and LEVEL_SWITCH, which is brd-tame itself (today's product); parts_of(...).go is False, so brd-one carries nothing new: stop and report, no new board entry. Phase 1 (brdu-2) does not run",
+    "scut_product_note": "under 'switch' the search checks feed no brd-one entry; the product keeps the full search (the user's accuracy-first rule, measurements-lead), whatever SCUT's code: on crunch the cut is a cost decided by the score within TMK's tolerance. decided by a delegated decision agent under the user's standing instruction (Q5, 2026-12-16: 'Investigate and recommend yourself'); not the user's go",
+    "next": "a planner declares the more-songs read: brd-tame (0.7.141) against brd-model on the user's new songs (a new name, grepped)"
+   },
+   "phase_board_one_srch": {
+    "sealed": "the two search checks' records (DRV: 21 built crunch songs; SCUT: TMK's 32 built songs; controls, runs, presets and scores), before their read; the audit (2026-12-16, CONFIRMED WITH CORRECTIONS, wording only, codes DRV-drops, SCUT-folds) came first",
+    "sha256": "318614ff4a084642b8ea846bffd129f18c4684c8660643b7d16fa74be8aee32b",
+    "plan_sha256": "65d072aec7dc304e8c9815395b39de7f8787065fd8a4dc75d14ed6c509c37505",
+    "code": "d927e16bb1a63fd27baf5f06aa2f134bae56a0f8",
+    "songs": {
+     "drv": 21,
+     "scut": 32
+    },
+    "files": 296,
+    "renders": {
+     "drv": 1764,
+     "scut": 1669,
+     "all": 3433
+    },
+    "stopped": {
+     "drv": false,
+     "scut": false
+    },
+    "drops": {
+     "drv": {
+      "control": 0,
+      "reference": 0
+     },
+     "scut": {
+      "control": 0,
+      "reference": 0
+     }
+    },
+    "product_note": "brd-one's levelling went 'switch' (phase_board_one_check_decision), so these checks set no brd-one search; the product keeps the full search (accuracy first). decided by a delegated decision agent under the user's standing instruction (Q5, 2026-12-16: 'Investigate and recommend yourself'); not the user's go",
+    "next": "outcome (once), then phase_board_one_srch_outcome with outcome.json's sha256"
+   }
   }
  ],
  "phase_fx_reader_e1a_outcome": "2026-11-03, F49. Wide draws (770), strong-third on/off AUC: stem reverb 0.614 [0.591, 0.648], delay 0.614 [0.584, 0.640]; mix 0.552, 0.609; target 0.767, 0.801; draw comparator 0.44-0.51. Stem vs mix undecided (mix's Forkupines fold, 306 of 770 wide, kept epoch index 1; without it mix delay strong 0.659 vs stem 0.616). Knobs vs the declared all-draw median prior: stem delay mix -0.044 [-0.052, -0.033], time -0.202 [-0.250, -0.125] log2, so the rule's letter passes for delay. Audit (post hoc): against draw-aware priors (training songs' wide-draw median; amp x draw x class cell median) no stem knob's error is better (rmix +0.019 [+0.006, +0.032], time +0.103 [+0.029, +0.249]); mixes rank weakly (Spearman 0.22, 0.16), time not (0.04). The target reads mixes and feedback but not decay or time. Corrected by the results review (first version took the argmax across both halves): a training-free picker (argmax of the summed prominence, lags 6-80) finds the set time within 10% on 43.5% of target wide delay-ons (strong third 65.7%; wide median 7.2%), stem 13.7%, mix 6.7%; prominence-at-set-lag AUC on vs off 0.79, 0.58, 0.55. E1b not declared; reader is the bottleneck for time; E1c declared. Product measures on clean targets: delay hit 2.2% of ons, fires 8.7% offs / 6.0% ons; reverb rule 38% ons / 42% offs. Files: fx-reader/e1a/score.json, audit/ (as-run versions kept). Results review (one review of F49 and E1c): 8 required changes, 4 on F49, all made.",

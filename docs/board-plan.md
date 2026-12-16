@@ -3282,3 +3282,29 @@ Both come from the search review (handover, sha256 `a46da6629f7a`…, proposals 
 - **U2's acceptance.** `chain` skips `route_decision`'s non-class refusals (a window whose version is not `stem`, or the delay reader on). U2 either calls `route_decision` inside the chain or shows the case cannot reach it. This has no effect on Phase 0: all 19 brda-1 windows are `stem`.
 
 **Renders.** Zero at this declaration. Expected: CLP about 2.1k, OCL about 6k to 8.5k, the search checks about 2.8k. These are expectations, not limits.
+
+### Results (2026-12-16; by the score, nothing heard; both audits CONFIRMED WITH CORRECTIONS)
+
+**Phase 0** (records `phase_board_one_check`, 418 files, 7,559 renders: CLP 2,064, OCL 5,495; no drops, no stop).
+- **CLP-open.** Built songs picked right: clean 8 of 19, exact 90% interval [0.230, 0.632]; crunch 4 of 13, [0.113, 0.573].
+  - The declared pick is no better than a coin, leaning against the known class: 12 of 32 right, one-sided P 0.11 against a coin, Fisher p 0.17. It is not decided below a coin, so not "inverted".
+  - Beside: the distances under the pick lean against the known class on every stock DI alone. The mean over amps gives AUC 0.21 (Fisher p 0.02). Class and set are the same thing here (clean songs are brda-1's real-amp sessions, crunch songs brdd-1's self-built mixes), so the cause is untested. The audit found no bug: every pick and distance reproduces from the stored renders.
+  - Released songs: 9 of 11 flip from research's class (all 7 research-crunch songs are picked clean). No song is a tie; the class margins are small (median about 1.3% of the best distance).
+  - Today's amp re-picked on the own DI differs from the stored amp on 10 of 43. That is the stock-DI swap of 2026-12-09 (the stored runs used the old stock), not a reproduction fault: with the same stock, renders and amps reproduce exactly.
+- **OCL-cost.** LUFS-only levelling against shipped on brda-1's 19 clean songs: +0.0948 [+0.0182, +0.1714].
+  - Leave one song out: OCL-cost on all 19. By backing session (13 clusters): +0.102 [+0.011, +0.193].
+  - **The cost rests largely on one backing session:** leaving its 2 songs out (2c38c7058032 +0.372, 930e10fee400 +0.405) moves the lower end to −0.013, not decided. Five songs sit at +0.29 or more. Read beside OCL_TILT.
+  - The two carrier fallbacks (537d2c324fa2, f6524a629b7e) stay in as brd-model's preset, as declared.
+- **PARTS-research-decide → 'switch'.** The levelling was decided as 'switch' by a delegated decision agent under the user's standing instruction (Q5, 2026-12-16), not by the user's go (`phase_board_one_check_decision`).
+  - Accuracy first: LUFS-only costs clean by the score, and 'one' saves no renders.
+  - With research's class, 'switch' is brd-tame itself (today's product): brd-one carries nothing new. So **brd-one is not a new board entry**: stop and report, and Phase 1 (brdu-2) does not run.
+  - Next: the more-songs read of brd-tame against brd-model on the user's new songs, under a new name.
+
+**The search checks** (records `phase_board_one_srch`, 296 files, 3,433 renders: DRV 1,764, SCUT 1,669; no drops).
+- **DRV-drops.** srch-drive against stored-form on 21 crunch songs: +0.0139 [+0.0009, +0.0269]. Not readable by the score (inside ±0.05), leaning worse. 3 better, 5 worse, 13 unchanged; the one flip (bdebd6ccb669) is worse at +0.116.
+- **SCUT-folds** (TMK-keeps on both classes, by the sealed rule).
+  - Clean: +0.0089 [−0.0158, +0.0335], not readable by the score; stable with any one song left out.
+  - Crunch: +0.0447 [+0.0102, +0.0792]: **a cost decided by the score, within TMK's tolerance** (mean at or under +0.05, upper end under +0.10). It is not "no cost". Half A codes TMK-costs (+0.0627 [+0.024, +0.102]).
+  - **The crunch fold is not stable with one song left out:** without 5979ba307dfb the read is +0.0518 [+0.0167, +0.0870], TMK-costs, which would give SCUT-drops. Five crunch songs sit at +0.09 to +0.17.
+  - The saving, about 150 renders a song, is the declared figure from the search review, not measured in this run.
+- **Product note.** Under 'switch' these checks set no brd-one search. The product keeps the full search, by the user's accuracy-first rule, whatever SCUT's code. This note was decided by a delegated decision agent under the user's standing instruction, not by the user's go.

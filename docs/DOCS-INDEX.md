@@ -206,7 +206,10 @@ are now available through Git history. Commands in their plans describe the orig
   `learn/board_one_check.py` (Phase 0's runner: the class pick and the sfl-october levelling check),
   `learn/board_one_srch.py` (the two search checks' runner, DRV and SCUT); ledger
   `phase_board_one` and its later keys). One route for every song, the class picked from the song, one levelling;
-  read as brdu-2 against brd-model on the released songs. Zero renders at declaration.
+  read as brdu-2 against brd-model on the released songs. Zero renders at declaration. Result 2026-12-16 (by the
+  score, audited): CLP-open, OCL-cost, levelling 'switch' (a delegated decision agent), so brd-one equals brd-tame and
+  is no new board entry; the search checks (DRV-drops, SCUT-folds) set nothing (ledger `phase_board_one_check`,
+  `phase_board_one_check_decision`, `phase_board_one_srch`).
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
