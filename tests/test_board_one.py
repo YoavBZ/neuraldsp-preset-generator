@@ -286,8 +286,11 @@ def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[O.KEY] == O.declaration()
-    for k in O.KEYS[1:]:
-        assert k not in board                                                         # declared for later only
+    later = set(O.KEYS[1:]) | {O.KEY_CHECK + "_amend"}                              # sealed later, each by its own PR
+    assert {k for k in board if k.startswith(O.KEY)} - {O.KEY} <= later
+    for k in (O.KEY_CHECK, O.KEY_SRCH):                                              # a records seal holds a sha256
+        assert k not in board or len(board[k]["sha256"]) == 64
+    assert O.KEY_DECISION not in board or board[O.KEY_DECISION]["option"] in O.OPTIONS
 
 
 def test_the_released_sets_and_the_empty_slot():

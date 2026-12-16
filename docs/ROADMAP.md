@@ -271,6 +271,12 @@ lives in the linked documents. Last updated 2026-12-13.
     TMK's 32 built songs (SCUT). Each folds into brd-one's search only on its declared read; neither gates the sitting.
   - LVL is cut (the user: not needed).
   - The search checks' runner (`learn/board_one_srch.py`) is in its own code PR. Its renders run only after its review and merge, and never beside Phase 0's.
+  - **Result (2026-12-16, by the score, audited): no new board entry.** Phase 0 read CLP-open (the class pick is no
+    better than a coin, leaning against the known class) and OCL-cost (LUFS-only levelling costs clean, +0.095
+    [+0.018, +0.171], resting largely on one backing session). A delegated decision agent, under the user's standing
+    instruction, picked 'switch', so brd-one equals brd-tame (today's product): stop and report. The search checks read
+    DRV-drops and SCUT-folds (crunch at a cost within TMK's tolerance, not stable with one song out); under 'switch'
+    they set nothing, and the product keeps the full search. Next: brd-tame against brd-model on the user's new songs.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
