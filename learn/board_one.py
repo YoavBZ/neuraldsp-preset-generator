@@ -63,7 +63,7 @@ KEYS = (KEY, KEY_CHECK, KEY_CHECK_OUT, KEY_DECISION, KEY + "_srch", KEY + "_srch
 NAMES_GREPPED = ("brd-one", "brdu-2", "BRDU2", "CLP-", "OCL-", "PARTS-", "CARRY_TABLE", "phase_board_one",
                  "board_one", "board-one", "survey5", "srch-drive", "srch-cut", "DRV-", "SCUT-", "ONESRCH-",
                  "stored-form")
-NAMES_TAKEN = {"brdo-1, brdg-1, brdl-1, brdn-1": "taken (the plan's grep)",
+NAMES_TAKEN = {"the brdo, brdg, brdl and brdn page ids": "taken, each with its first page (the plan's grep)",
                "sfl-october": ("declared by phase_board_stemfit_lufs on brd-rebuild-2's clean songs and never run "
                                "(SFL-none); this key runs the same recipe on brda-1's 19 real-amp clean songs, under "
                                "OCL_TABLE, as the plan and its review name it"),

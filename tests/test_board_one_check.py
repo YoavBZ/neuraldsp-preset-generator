@@ -407,7 +407,11 @@ def test_the_rule_reproduction_on_arrays():
     pytest.importorskip("pyloudnorm")
     from learn import board_dyn as D
     from learn import board_rebuild_run as R
+    from learn import confirm_run as CR
     from learn import scratch_search as SS
+
+    if not CR.AVERAGE.exists():
+        pytest.skip("the rule's fold-2 average is local data (absent on CI)")
 
     rng = np.random.default_rng(3)
     stem = 0.1 * rng.standard_normal(480000)
