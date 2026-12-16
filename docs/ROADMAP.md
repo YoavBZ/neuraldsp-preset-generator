@@ -258,6 +258,18 @@ lives in the linked documents. Last updated 2026-12-13.
   - Phase 5, the product (0.7.140): both rebuild routes run brd-tame's steps after the search: the trim-back at 0.05,
     the level condition, then the output-level step (always last). A preset that cannot reach brd-model's level gives
     brd-model's preset. No new route or flag; every fallback is brd-model's. See the plan section for the parity.
+- **brd-one, declared 2026-12-16** ([plan section](board-plan.md#brd-one-one-route-for-every-song-the-class-picked-from-the-song-declared-2026-12-16);
+  ledger `phase_board_one`; code `learn/board_one.py`, `learn/board_one_check.py`). One route for every song: the
+  class is picked from the song and every song is levelled by the LUFS step. It is read as brdu-2, the user's ear on
+  released songs against brd-model.
+  - Phase 0 comes before any sitting:
+    - the class pick on 43 stored windows, read per known class on the built songs (CLP, at least 14 of 19 clean and
+      10 of 13 crunch);
+    - the LUFS-only levelling on brda-1's 19 clean songs, through the true DI against the shipped preset (OCL; a cost
+      goes to a decision agent, the user's delegation).
+  - Beside, two search checks from the search review: a drive stage on 21 built crunch songs (DRV) and a cost cut on
+    TMK's 32 built songs (SCUT). Each folds into brd-one's search only on its declared read; neither gates the sitting.
+  - LVL is cut (the user: not needed). Zero renders so far.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already

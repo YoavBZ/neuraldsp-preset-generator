@@ -201,6 +201,12 @@ are now available through Git history. Commands in their plans describe the orig
   songs; crunch keeps, narrowly. Phase 5 (0.7.140): the product runs brd-tame's steps on both rebuild routes
   (`learn/product_rebuild.tame`).
 
+  **brd-one** (declared 2026-12-16, its own section of the same plan; code `learn/board_one.py` (the declaration, the
+  tables CLP, OCL, PARTS, CARRY, BRDU2, DRV, SCUT and SEARCH, the class pick, brd-one's chain and its search seam) and
+  `learn/board_one_check.py` (Phase 0's runner: the class pick and the sfl-october levelling check); ledger
+  `phase_board_one` and its later keys). One route for every song, the class picked from the song, one levelling;
+  read as brdu-2 against brd-model on the released songs. Zero renders at declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
