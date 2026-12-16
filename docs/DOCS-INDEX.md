@@ -211,6 +211,13 @@ are now available through Git history. Commands in their plans describe the orig
   is no new board entry; the search checks (DRV-drops, SCUT-folds) set nothing (ledger `phase_board_one_check`,
   `phase_board_one_check_decision`, `phase_board_one_srch`).
 
+  **brd-dial** (declared 2026-12-16, its own section of the same plan; code `learn/board_dial.py` (the declaration,
+  the ship gate, Cen, the effect merge, the leak rule and the tables DBK, DHR, DRT, DCL, DFX, DKS and BRDI),
+  `learn/dial_fans.py` (the census and its leak table), `learn/dial_net.py` (dial-p and dial-t, the gradient check)
+  and `learn/dial_read.py` (Phase 0's runner: the bank read with its positive control); ledger `phase_board_dial` and
+  its later keys). One network sets every control from the separated guitar; read as brdi-1 against the product on
+  the released songs. Zero renders at declaration.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s song-file path, the default for a clean or crunch Morgan
   part with a song file: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),

@@ -1,0 +1,371 @@
+"""brd-dial's core (`learn/board_dial.py`, unit U0): every table and its guard (each cell hit exactly once below), A1's
+ship gate against Cen, the centre written for a head that does not ship, the effect merge, the leak rule, A3's class
+gate, A6's effect gate, A7's DKS per class and BRDI under the tie rule, the declaration and its ledger row. Tags are
+made up. Standard library only (CI has no numpy)."""
+
+import ast
+import json
+import pathlib
+import random
+
+import pytest
+
+from learn import board_dial as D
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_the_module_imports_only_the_standard_library_at_module_level():
+    tree = ast.parse((REPO / "learn" / "board_dial.py").read_text())
+    mods = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            mods |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            mods.add(node.module.split(".")[0])
+    assert mods <= {"__future__", "argparse", "json", "math", "pathlib", "sys"}
+
+
+# --- the tables: guards, and each cell hit exactly once --------------------------------------------------------------------
+
+def test_every_table_passes_its_guard():
+    assert D.table_report() == {k: [] for k in D.TABLES}
+
+
+def test_a_broken_table_is_caught():
+    assert D.guard(D.DBK_TABLE[:2], D.dbk_states(), D.BRDI_BESTS)                     # DBK-none dropped
+    twice = D.DHR_TABLE + (dict(D.DHR_TABLE[0], code="DHR-again"),)
+    assert D.guard(twice, D.dhr_states(), D.BRDI_BESTS)
+
+
+def _gate(better):
+    return {"decided_better": better}
+
+
+DBK_CASES = [
+    (D.dbk_state(True, True, {D.INPUT_GAIN: _gate(True)}), D.DBK_READS),
+    (D.dbk_state(True, True, {h: _gate(False) for h in D.DRIVE_HEADS}), D.DBK_NONE),
+    (D.dbk_state(True, False, {D.INPUT_GAIN: _gate(True)}), D.DBK_FAULT),
+]
+
+
+@pytest.mark.parametrize("state,code", DBK_CASES)
+def test_dbk_cells(state, code):
+    assert D.B_code(state, D.DBK_TABLE) == code
+
+
+def test_dbk_each_cell_once_and_a2_class_alone_never_reads():
+    assert sorted(c for _, c in DBK_CASES) == sorted(c["code"] for c in D.DBK_TABLE)
+    s = D.dbk_state(True, True, {"class": _gate(True), "reverb/reverbActive": _gate(True)})   # no drive head reads
+    assert D.B_code(s, D.DBK_TABLE) == D.DBK_NONE
+    assert D.B_code(D.dbk_state(False, True, {}), D.DBK_TABLE) == D.DBK_FAULT
+
+
+DHR_CASES = [({"cd": True, "fx": True, "fx_rising": False}, "DHR-wide"),
+             ({"cd": True, "fx": False, "fx_rising": True}, "DHR-drive-grow"),
+             ({"cd": True, "fx": False, "fx_rising": False}, "DHR-drive-freeze"),
+             ({"cd": False, "fx": True, "fx_rising": True}, "DHR-fx"),
+             ({"cd": False, "fx": False, "fx_rising": True}, "DHR-none")]
+DRT_CASES = [({"applicable": False}, "DRT-na"),
+             ({"applicable": True, "transfers": True, "after_2b": False}, "DRT-transfers"),
+             ({"applicable": True, "transfers": False, "after_2b": False}, "DRT-plugin-first"),
+             ({"applicable": True, "transfers": False, "after_2b": True}, "DRT-plugin-after")]
+DFX_CASES = [({"plugin_ships": False}, "DFX-off-plugin"),
+             ({"plugin_ships": True, "bar_met": False, "released_most": False}, "DFX-off-bar"),
+             ({"plugin_ships": True, "bar_met": True, "released_most": True}, "DFX-held"),
+             ({"plugin_ships": True, "bar_met": True, "released_most": False}, "DFX-ships")]
+
+
+@pytest.mark.parametrize("table,cases", [(D.DHR_TABLE, DHR_CASES), (D.DRT_TABLE, DRT_CASES),
+                                         (D.DFX_TABLE, DFX_CASES)])
+def test_dhr_drt_dfx_each_cell_once(table, cases):
+    assert [D.B_code(s, table) for s, _ in cases] == [c for _, c in cases]
+    assert sorted(c for _, c in cases) == sorted(c["code"] for c in table)
+
+
+# --- A3: DCL on CLP's bar ----------------------------------------------------------------------------------------------------
+
+def _known():
+    k = {f"c{i:02d}": "clean" for i in range(19)}
+    k.update({f"k{i:02d}": "crunch" for i in range(13)})
+    return k
+
+
+def _calls(clean_right, crunch_right):
+    k = _known()
+    p = {}
+    for i, t in enumerate(sorted(t for t in k if k[t] == "clean")):
+        p[t] = "clean" if i < clean_right else "crunch"
+    for i, t in enumerate(sorted(t for t in k if k[t] == "crunch")):
+        p[t] = "crunch" if i < crunch_right else "clean"
+    return p, k
+
+
+DCL_CASES = [((14, 10), "DCL-ships"), ((13, 13), "DCL-research")]
+
+
+@pytest.mark.parametrize("right,code", DCL_CASES)
+def test_dcl_cells_on_clps_bar(right, code):
+    r = D.dcl_read(*_calls(*right))
+    assert D.B_code(r["state"], D.DCL_TABLE) == code
+
+
+def test_dcl_each_cell_once_and_within_each_class():
+    assert sorted(c for _, c in DCL_CASES) == sorted(c["code"] for c in D.DCL_TABLE)
+    assert D.B_code(D.dcl_read(*_calls(19, 9))["state"], D.DCL_TABLE) == "DCL-research"
+    assert (D.fewest_above_half(19), D.fewest_above_half(13)) == (14, 10)
+
+
+# --- A7: DKS per class --------------------------------------------------------------------------------------------------------
+
+DKS_CASES = [
+    ({"mean": None, "lo90": None, "hi90": None}, D.DKS_OPEN),
+    ({"mean": 0.02, "lo90": 0.01, "hi90": 0.04}, D.DKS_NR),             # above 0 but inside +-0.05: not readable
+    ({"mean": -0.12, "lo90": -0.2, "hi90": -0.04}, D.DKS_GAINS),
+    ({"mean": 0.06, "lo90": 0.01, "hi90": 0.11}, D.DKS_COSTS_SMALL),
+    ({"mean": 0.12, "lo90": 0.03, "hi90": 0.21}, D.DKS_COSTS_HEARD),
+    ({"mean": 0.0, "lo90": -0.08, "hi90": 0.07}, D.DKS_UNDECIDED),
+]
+
+
+@pytest.mark.parametrize("read,code", DKS_CASES)
+def test_dks_cells(read, code):
+    assert D.dks_code(read) == code
+
+
+def test_dks_each_cell_once_and_its_edges():
+    assert sorted(c for _, c in DKS_CASES) == sorted(c["code"] for c in D.DKS_TABLE)
+    assert D.dks_code({"mean": -0.02, "lo90": -0.04, "hi90": -0.001}) == D.DKS_NR   # below 0 but inside: not a gain
+    assert D.dks_code({"mean": 0.1, "lo90": 0.001, "hi90": 0.2}) == D.DKS_COSTS_HEARD
+    assert D.dks_code({"mean": 0.0, "lo90": -float("inf"), "hi90": 0.1}) == D.DKS_OPEN
+    assert D.dks_summary({"clean": D.DKS_GAINS, "crunch": D.DKS_COSTS_SMALL}) == "costs"
+    assert D.dks_summary({"clean": D.DKS_GAINS, "crunch": D.DKS_UNDECIDED}) == "gains"
+    assert D.dks_summary({"clean": D.DKS_NR, "crunch": D.DKS_UNDECIDED}) == "neither"
+    assert D.dks_next({"clean": D.DKS_NR, "crunch": D.DKS_COSTS_HEARD}) == "2b"
+    assert D.dks_next({"clean": D.DKS_OPEN, "crunch": D.DKS_GAINS}) == "stop"
+    assert D.dks_next({"clean": D.DKS_COSTS_SMALL, "crunch": D.DKS_GAINS}) == "page"
+
+
+# --- A7: BRDI under the tie rule ------------------------------------------------------------------------------------------------
+
+LEVEL = {"clean": D.DKS_NR, "crunch": D.DKS_UNDECIDED}
+GAIN = {"clean": D.DKS_GAINS, "crunch": D.DKS_UNDECIDED}
+COST = {"clean": D.DKS_NR, "crunch": D.DKS_COSTS_SMALL}
+BRDI_CASES = [
+    ((False, D.NOT_KNOWN, None, LEVEL, 0), "BRDI-void"),
+    ((True, D.HEARD_ABOVE, 0.8, COST, 12), "BRDI-above"),
+    ((True, D.NOT_KNOWN, 0.55, LEVEL, 8), "BRDI-level-switch"),
+    ((True, D.NOT_KNOWN, 0.5, LEVEL, 0), "BRDI-level-thin"),          # every song a tie: no evidence, no switch
+    ((True, D.NOT_KNOWN, 0.6, COST, 10), "BRDI-level-cost"),
+    ((True, D.NOT_KNOWN, 0.45, LEVEL, 10), "BRDI-lean-keep"),
+    ((True, D.NOT_KNOWN, 0.45, GAIN, 10), "BRDI-lean-gains"),
+    ((True, D.HEARD_BELOW, 0.2, GAIN, 10), "BRDI-below"),
+]
+
+
+@pytest.mark.parametrize("args,code", BRDI_CASES)
+def test_brdi_cells(args, code):
+    assert D.brdi_code(*args) == code
+
+
+def test_brdi_each_cell_once_and_the_tie_rule():
+    assert sorted(c for _, c in BRDI_CASES) == sorted(c["code"] for c in D.BRDI_TABLE)
+    best = {c["code"]: c["best"] for c in D.BRDI_TABLE}
+    assert best["BRDI-level-switch"] == D.DIAL                                      # tie goes to newer
+    for keep in ("BRDI-level-thin", "BRDI-level-cost", "BRDI-lean-keep"):            # every keep has a stated reason
+        assert best[keep] == D.PRODUCT and "Stated reason" in next(c for c in D.BRDI_TABLE if c["code"] == keep)["then"]
+    assert D.brdi_reason("BRDI-level-cost", COST) == "decided worse by the score on crunch"
+    assert D.brdi_code(True, D.NOT_KNOWN, 0.55, GAIN, D.MIN_DIFF_CARDS) == "BRDI-level-switch"
+    assert D.brdi_code(True, D.NOT_KNOWN, 0.55, GAIN, D.MIN_DIFF_CARDS - 1) == "BRDI-level-thin"
+    assert D.brdi_code(True, D.NOT_KNOWN, 0.55, {"clean": D.DKS_COSTS_HEARD, "crunch": D.DKS_GAINS}, 20) == \
+        "BRDI-level-cost"
+
+
+# --- A1: the ship gate -----------------------------------------------------------------------------------------------------------
+
+def test_a_head_that_beats_the_class_blind_constant_but_not_cen_does_not_ship():
+    rng = random.Random(1)
+    rows_cen, rows_blind = [], []
+    for i in range(120):
+        y = rng.uniform(0.3, 0.7)
+        model = y + rng.choice((-1, 1)) * 0.10                                       # error 0.10
+        cen = y + rng.choice((-1, 1)) * 0.05                                         # Cen is closer: error 0.05
+        blind = y + rng.choice((-1, 1)) * 0.30                                       # the class-blind constant: 0.30
+        rows_cen.append({"cluster": f"di{i % 12}", "y": y, "model": model, "base": cen})
+        rows_blind.append({"cluster": f"di{i % 12}", "y": y, "model": model, "base": blind})
+    assert D.ship_gate(D.INPUT_GAIN, rows_blind, n=200)["ships"]
+    g = D.ship_gate(D.INPUT_GAIN, rows_cen, n=200)
+    assert not g["ships"] and g["mean"] > 0
+
+
+def test_a_switch_ships_on_its_call_never_on_its_auc():
+    rows = []
+    for i in range(80):
+        y = i % 2
+        rows.append({"cluster": f"di{i % 10}", "y": y, "p": 0.3 + 0.1 * y, "base_call": 0})   # ranks perfectly, calls off
+    g = D.ship_gate("drive1/drive1Active", rows, n=200)
+    assert g["ba_model"] == 0.5 and g["ba_base"] == 0.5 and not g["ships"]
+    assert D.auc([r["p"] for r in rows], [r["y"] for r in rows]) == 1.0
+    good = [dict(r, p=0.4 + 0.2 * r["y"]) for r in rows]                                   # now the call is right
+    assert D.ship_gate("drive1/drive1Active", good, n=200)["ships"]
+
+
+def test_the_class_head_reads_by_its_auc_interval():
+    rng = random.Random(2)
+    rows = [{"cluster": f"d{i % 15}", "y": i % 2, "p": rng.random() * 0.5 + 0.5 * (i % 2)} for i in range(150)]
+    assert D.ship_gate(D.CLASS_HEAD, rows, n=200)["ships"]
+    flat = [dict(r, p=rng.random()) for r in rows]
+    assert not D.ship_gate(D.CLASS_HEAD, flat, n=200)["ships"]
+
+
+def test_the_rank_auc_equals_pipeline_fix_auc():
+    from learn import pipeline_fix as P
+
+    rng = random.Random(3)
+    s = [rng.choice((0.1, 0.2, 0.3, 0.5, 0.9)) for _ in range(60)]                  # many ties
+    y = [rng.random() < 0.4 for _ in range(60)]
+    assert abs(D.auc(s, y) - P.auc(s, y)) < 1e-12
+    assert D.auc([1, 2], [1, 1]) is None
+
+
+# --- Cen and the written answer ---------------------------------------------------------------------------------------------------
+
+def test_centre_of_and_the_fallback_cell():
+    rows = [{"amp": "pr12", "cls": "clean", "cont": {"a": 0.2, "b": None}, "sw": {"s": 1}},
+            {"amp": "pr12", "cls": "clean", "cont": {"a": 0.4, "b": 0.9}, "sw": {"s": 0}},
+            {"amp": "pr12", "cls": "clean", "cont": {"a": 0.9}, "sw": {"s": 1}},
+            {"amp": "ac20", "cls": "crunch", "cont": {"a": 0.5}, "sw": {"s": 0}}]
+    c = D.centres(rows)
+    assert c["cells"]["pr12|clean"]["cont"] == {"a": 0.4, "b": 0.9} and c["cells"]["pr12|clean"]["sw"] == {"s": 1}
+    assert "pr12|crunch" in c["fallback"] and c["cells"]["pr12|crunch"]["n"] == 3
+    assert D.centre_of([{"sw": {"s": 1}}, {"sw": {"s": 0}}])["sw"] == {"s": 0}       # a tie is off
+
+
+def test_written_keeps_shipped_heads_takes_cen_and_effects_default_off():
+    model = {"cont": {D.INPUT_GAIN: 0.7, "x": 0.1}, "sw": {"drive1/drive1Active": 1, "delay/delayActive": 1}}
+    cen = {"cont": {D.INPUT_GAIN: 0.5, "x": 0.3}, "sw": {"drive1/drive1Active": 0, "delay/delayActive": 1}}
+    w = D.written(model, cen, {D.INPUT_GAIN})
+    assert w["cont"] == {D.INPUT_GAIN: 0.7, "x": 0.3}
+    assert w["sw"] == {"drive1/drive1Active": 0, "delay/delayActive": 0}
+    assert w["from"]["delay/delayActive"] == "off"
+    assert D.written(model, cen, {"delay/delayActive"})["sw"]["delay/delayActive"] == 1
+
+
+# --- the effect merge -----------------------------------------------------------------------------------------------------------
+
+def test_merge_effects_after_the_trim():
+    dry = {"amp/gain": "0.4", "reverb/reverbActive": "false", "delay/delayActive": "false", "delay/delayTime": "300",
+           "tremolo/tremoloActive": "true"}
+    block = {"delay": {"delay/delayActive": "true", "delay/delayTime": "420", "delay/delayFeedback": "0.9",
+                       "delay/delaySync": "1"}}
+    out, changed = D.merge_effects(dry, block, {"delay": True, "reverb": False, "tremolo": False})
+    assert out["amp/gain"] == "0.4" and out["delay/delayTime"] == "420" and out["delay/delaySync"] == "0"
+    assert float(out["delay/delayFeedback"]) == D.FEEDBACK_MAX and out["tremolo/tremoloActive"] == "false"
+    assert "amp/gain" not in changed and "tremolo/tremoloActive" in changed
+    with pytest.raises(SystemExit):
+        D.merge_effects(dry, {"reverb": {"reverb/reverbMix": "0.2"}}, {"reverb": True})
+
+
+# --- the leak rule ---------------------------------------------------------------------------------------------------------------
+
+def test_names_compare_across_the_sources():
+    assert D.norm_session("set4/BandM_SongN_Full") == D.norm_session("bandmsongnfull")
+    assert D.norm_di("set5/BandQ_SongR_Full/07_GtrDI.wav") == \
+        D.norm_di("07_GtrDI.wav", session="BandQ_SongR_Full")
+    assert D.norm_di("goat/item_140@45.0#amp_5") == "goat/item_140"
+    assert D.norm_band("Band Q") == "bandq"
+
+
+def test_leak_hits_every_kind_and_home_ground():
+    pool = {"windows": [{"id": "w1", "di": "goat/item_1", "session": "goat/item_1", "band": "goatplayer2"},
+                        {"id": "w2", "di": "x/31_di.wav", "session": "x", "band": "bandq"},
+                        {"id": "w3", "di": "y/2_di.wav", "session": "lender", "band": "other"}],
+            "backings": [{"session": "lender", "band": "lenderband"}, {"session": "z", "band": "eagles"}],
+            "labels": [{"key": "L1", "cluster": "goat/item_9"}, {"key": "L2", "cluster": "goat/item_1"}]}
+    songs = [{"tag": "s1", "which": "brdd-1", "di": "goat/item_1", "session": "goat/item_1", "backing": "lender",
+              "label": "L1", "band": None, "player": "GOAT player2"},
+             {"tag": "s2", "which": "brda-1", "di": "x/32_other.wav", "session": "x", "backing": "x", "band": None},
+             {"tag": "s3", "which": "brdi-1", "band": "eagles"}]
+    kinds = {(h["song"], h["kind"], h["what"]) for h in D.leak_hits(songs, pool)}
+    assert ("s1", "di_file", "window") in kinds and ("s1", "session", "window") in kinds
+    assert ("s1", "backing_session", "window") in kinds and ("s1", "backing_session", "backing") in kinds
+    assert ("s1", "label", "label") in kinds and ("s1", "label_di", "label") in kinds
+    assert ("s2", "session", "window") in kinds and ("s3", "band", "backing") in kinds
+    assert not any(k[0] == "s2" and k[1] == "di_file" for k in kinds)               # another DI of the session
+    assert D.leak_hits(songs, {"windows": [], "backings": [], "labels": []}) == []
+    assert D.home_ground(songs, {"GOAT player2", "GOAT player1"}) == {"GOAT player2": ["s1"]}
+
+
+# --- A6: the effect bar --------------------------------------------------------------------------------------------------------
+
+def test_fx_bar_and_released_most():
+    truth = {f"s{i}": i < 16 for i in range(28)}                                     # 16 on, 12 off
+    calls = {t: (int(t[1:]) < 5) or t in ("s20", "s21") for t in truth}              # 5 true on, 2 false on of 12
+    r = D.fx_bar(calls, truth)
+    assert (r["true_on"], r["false_on"], r["truth_off"]) == (5, 2, 12) and r["bar_met"]
+    calls["s22"] = True                                                               # 3 of 12 false on: 0.25
+    assert not D.fx_bar(calls, truth)["bar_met"]
+    assert not D.fx_bar({t: int(t[1:]) < 2 for t in truth}, truth)["bar_met"]        # 2 true on-calls: under 3
+    with pytest.raises(SystemExit):
+        D.fx_bar({}, truth)
+    assert D.released_most({"a": True, "b": True, "c": False})
+    assert not D.released_most({"a": True, "b": False})
+
+
+# --- the small rules ---------------------------------------------------------------------------------------------------------------
+
+def test_growth_disk_and_seed_rules():
+    before = {"h1": {"mean": 0.01}, "h2": {"mean": 0.05}}
+    after = {"h1": {"mean": 0.05, "lo90": 0.03, "hi90": 0.07}, "h2": {"mean": 0.06, "lo90": 0.0, "hi90": 0.12}}
+    assert D.batch_improves(before, after) == ["h1"]
+    assert D.next_batch_fits(61.0, 5.0, 3000) and not D.next_batch_fits(38.0, 5.0, 3000)
+    assert [D.seeds_for(m) for m in (3, 12, 40, None)] == [5, 3, 2, D.PHASE0_SEEDS]
+    assert D.tertile_edges([1, 2, 3, 4, 5, 6]) == (3, 5) and D.tertile_of(4, (3, 5)) == 1
+    assert len(D.PHASE0_CELLS) == 8
+
+
+def test_the_named_heads_are_full_spaces():
+    from learn import full_space as F
+    from learn import render_pairs as RP
+
+    assert set(D.DRIVE_KNOBS) <= set(F.CONT) and set(D.DRIVE_SWITCHES + D.EFFECT_SWITCHES) <= set(F.SW)
+    assert D.GAIN_KNOB == RP.GAIN_KNOB and D.AMPS == F.AMPS
+    assert D.FREE_SYNC == {"/".join(k): v for k, v in F.FREE.items()}
+
+
+# --- the declaration and its ledger row ---------------------------------------------------------------------------------------
+
+def test_the_declaration_is_stable_and_complete():
+    d = D.declaration()
+    assert json.loads(json.dumps(d)) == d and d == D.declaration()
+    assert set(d["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    assert set(d["amendments"]) == {f"A{i}" for i in range(1, 9)} and set(d["minor"]) == {str(i) for i in range(9, 15)}
+    assert set(d["tables"]) == set(D.TABLES) and d["keys"]["this"] == D.KEY
+    assert d["phase0"]["renders"] == 0 and d["phase0"]["separations"] == 0 and len(d["phase0"]["cells"]) == 8
+    assert set(d["proposed"]) >= {"FX_BAR", "MIN_DIFF_CARDS"}
+    assert d["names"]["page_db"] == "survey6" and d["names"]["read"] == "brdi-1"
+
+
+def test_the_ledger_holds_the_declaration():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    assert board[D.KEY] == D.declaration()
+    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:])
+
+
+def test_the_command_line(capsys):
+    D.main(["table"])
+    out = capsys.readouterr().out
+    assert all(f"{n}_TABLE: passes its guard" in out for n in D.TABLES)
+    D.main(["declare"])
+    assert json.loads(capsys.readouterr().out)[D.KEY] == D.declaration()
+
+
+def test_the_docs_name_the_entry_and_its_tables():
+    for f in ("DOCS-INDEX.md", "ROADMAP.md", "board-plan.md"):
+        text = (REPO / "docs" / f).read_text()
+        assert D.DIAL in text and D.KEY in text, f
+    plan = (REPO / "docs" / "board-plan.md").read_text()
+    for table, *_ in D.TABLES.values():
+        for c in table:
+            assert c["code"] in plan, c["code"]

@@ -3308,3 +3308,72 @@ Both come from the search review (handover, sha256 `a46da6629f7a`…, proposals 
   - **The crunch fold is not stable with one song left out:** without 5979ba307dfb the read is +0.0518 [+0.0167, +0.0870], TMK-costs, which would give SCUT-drops. Five crunch songs sit at +0.09 to +0.17.
   - The saving, about 150 renders a song, is the declared figure from the search review, not measured in this run.
 - **Product note.** Under 'switch' these checks set no brd-one search. The product keeps the full search, by the user's accuracy-first rule, whatever SCUT's code. This note was decided by a delegated decision agent under the user's standing instruction, not by the user's go.
+
+## brd-dial: one network sets every control from the separated guitar (declared 2026-12-16)
+
+**Gate.**
+- **Board entry:** brd-dial, the product (brd-tame, 0.7.141) with an all-settings model's output in place of brd-model's preset as the search's start, reference, gate and fallback. The controls the search can't hear (effects, the drive class, pedal switches) stay as the model set them. It is read as brdi-1, by ear against the product on the user's released songs (brdu-1's 11 and up to 9 new).
+- **Product change:** on a switch, one network sets every control from the separated guitar. brd-model, the research class and the delay stage retire. Still one route.
+- **Cheapest:** this declaration and its code cost nothing. Phase 0 costs zero renders and zero separations on the stem-pairs bank. The pilot (about 6,000 renders and 3,000 separations) runs only on DBK-reads.
+- **Next:** DBK-reads → the pilot (the user's go, given in advance). DBK-none → stop; the user picks park or pilot. DBK-fault → fix, rerun once. Then DHR, DRT, the freeze (DCL, DFX), DKS and BRDI, as coded.
+- **End to end:** brdi-1, song to preset by ear against the song, against the product. Phases 0 to 3 are component reads that gate spend only.
+
+**Plan and review.** The planner's brd-dial plan (handover, sha256 `fa2522826f03`…) and its independent review (handover, sha256 `e66f52fe1012`…, A1–A8 binding, minor 9–14 accepted as written). Ledger `phase_board_dial` (the declaration, zero renders) and its later keys. Code: `learn/board_dial.py` (rules and tables), `learn/dial_fans.py` (the census; the fan builder is U3's), `learn/dial_net.py` (the nets dial-p and dial-t) and `learn/dial_read.py` (Phase 0's runner). Data under `<data>/board-dial/`; the page database is survey6.
+
+**The user's answers (2026-12-16).** Go on Phase 0 and, if it reads, the pilot without asking again; the real-amp check (A4) runs before Phase 2. The stem-pairs bank's deletion is held until Phase 0 is read. A class clash: the song's reading wins with no question; research only when the model can't read the song. An effect clash keeps the 2026-12-08 rule: the song wins, the product asks on a conflict. Tie goes to newer.
+
+**How this differs (with the review's minor 12).** The idea was tried in October (the direct model, D_F5, D_CC). What changes: the exposed regime of the bank's mix rule (−6 to +4 dB; D_CC's exposure was a median 6.2 dB under, alone in 78 of 3,033), draws centred on real search labels, no class input, a ship gate per head fixed before any song. ROADMAP's re-centred stem model was level with Cen on the X-LANCE stem (+0.008 [−0.042, +0.058]; a gain beyond 0.042 ruled out) and brd-one's DRV was not readable (+0.014, leaning worse), so the dry heads are expected near Cen: the bet is on class, pedal switches and effects. The space is 115 controls with 116 heads.
+
+### The rules (A1, A5, A8; minor 9)
+
+- **Ship gate (A1).** A non-class head ships only if it reads above what is written when it does not ship: **Cen**, the draw centre for the predicted amp and class (the median of the training labels; a switch by majority, a tie off), on the held-out cell, 90% interval clustered by DI file.
+  - A knob: the mean of |model − y| − |Cen − y| over the rows where the label sounds, decided below 0.
+  - A switch: its 0.5 call against Cen's call by balanced accuracy, decided above 0. Never by its AUC: a head that ranks perfectly but calls off everywhere does not ship (tested).
+  - Beside, never deciding: the true-class constant, the class-blind constant (the plan's old baseline) and the seed spread.
+  - An effect switch that does not ship is written off, not at Cen.
+- **The class head** ships on its AUC interval above 0.5. It reads the audio only (no amp, no loudness), so the class is set before the amp pick.
+- **Folds (A5).** Label folds crossed with player folds: train on one player group less one label fold, test on the other group's pairs of that fold. 2 groups by 4 folds, each pair tested once. The labels are dealt to folds within each (amp, class), seeded.
+- **Effects in the preset (A8).** An effect called on takes its whole block, free-running, the delay feedback capped at 0.6. Otherwise only its switch is set off. The page and the product state where the class and the effects came from.
+- **Fallback (minor 9).** No brd-dial preset (separation or the net fails): Cen at research's class for research's amp. On a switch brd-model leaves every path, the fallback included.
+
+### The census (unit U1, zero renders)
+
+- The pool in comparable names: windows by group, player and DI file; backing sessions and sections; the label pool by amp and class.
+- **The leak table (A6):** brda-1's 19 and brdd-1's 13 built songs (DI file, session, backing session, label, the label's DI, band), brd-fx's 28 held-out effect songs (DI file, session, backing session) and the brdi-1 songs (band from the file name; new songs join before their read). Every hit is dropped from the pool (a window, a backing or a label), and the table on the kept pool must be empty.
+- Beside: the player overlap (home ground), the factory effect files left after the delay split, and each built truth's distance to its amp's nearest centre against sigma (minor 10).
+- `census.json` is written once; its sha256 is sealed as `phase_board_dial_census` before Phase 0.
+
+### Phase 0: the bank read (unit U2, zero renders, zero separations)
+
+- **What runs.** dial-p (full_space's net with no class input and a class head) on the bank's usable pairs that survive the census, in the 8 crossed cells by 3 seeds. Input: the stem and the rebuilt mix, a half drawn per example, half A's first second masked. Every mix is rebuilt from the stored render and the bank and must match the bank's build hash.
+- **Positive control.** The same net on the guitar-alone render in both channels must read class above 0.5, else DBK-fault.
+- **Gradient check.** MPS against CPU on the first real batch (P5's bounds and the loss within 0.005). If it fails, the fits run on the CPU.
+- **Read (A2).** Each named drive head (both drive pedal switches, the compressor switch, input gain, each amp's gain knob) against the **class-given constant**: the training labels' centre for the pair's amp and true class, by A1's measures. DBK-reads only if a drive head is decided better. The class AUC alone never reads (on the bank's labels it is near certain).
+  - Beside: the class AUC pooled and per tertile of label drive (the amp's gain knob, tertiles within the amp), the class-blind constant, each head per class, the seed spread.
+- **Checks.** All 8 cells by 3 seeds trained, each pair tested once, the counts match the census, every pair predicted, every mix rebuilt exactly. A failed check is DBK-fault.
+
+| DBK cell | When | Then |
+|---|---|---|
+| DBK-reads | checks and control pass; a named drive head decided better than the class-given constant | The pilot (the user's go, given) |
+| DBK-none | checks and control pass; no drive head reads | Stop: "not shown readable on the bank". The user picks park or pilot |
+| DBK-fault | a check or the control fails | Fix, rerun once |
+
+Phase 0's measured minutes a fit set the pilot's seeds (minor 13; proposed: 5 seeds up to 5 min a fit, 3 up to 20 min, else 2).
+
+### The later tables (coded and tested now; each runs only after its own plan step)
+
+- **DHR (the pilot, held-out player group):** DHR-wide (class or a drive head, and an effect switch, read) → DRT, then Phase 2 with all heads; DHR-drive-grow (no effect switch, an effect curve still rising) → DRT, then Phase 2 for the effect heads; DHR-drive-freeze → DRT, then the freeze at pilot size, effects written off; DHR-fx → Phase 2, class stays research's, no DRT; DHR-none → park, the user's pick.
+- **Growth:** batches of 3,000; a batch that moves no named head by more than its interval's half-width stops it; the next batch runs only if free disk after it stays above 25 GB.
+- **DRT (A4, real-amp units, after the pilot):** DRT-na (DHR-fx: DHR's cell decides); DRT-transfers (a shipped dry or drive head decided better than Cen) → DHR's next step; DRT-plugin-first → Phase 2b, then DRT once more; DRT-plugin-after → the dry and drive heads are written at Cen, and the entry goes on only with class and effect heads that pass DCL and DFX. Proposed: a head decided worse than Cen there leaves the ship list.
+- **DCL (A3, at the freeze):** the frozen class head on the 32 built stems, p(crunch) above 0.5, CLP's bar: at least 14 of 19 clean and 10 of 13 crunch. DCL-ships → the class head picks the class and its levelling; DCL-research → research's class.
+- **DFX (A6, at the freeze, per effect head):** DFX-off-plugin (not shipped by the pilot's gate) and DFX-off-bar (misses the precision bar on the 28 held-out effect songs) → written off; DFX-held (meets the bar but calls on for more than half of the brdi-1 songs) → held off; DFX-ships → the effect from the song's reading. Proposed bar: false-on rate at most 0.20 and at least 3 true on-calls.
+- **DKS (A7, per class, the 32 built songs):** d = ln(J0_B brd-dial / J0_B brd-tame) through the true DI. Inside ±0.05 is DKS-not-readable, whichever side. DKS-gains (decided below, outside ±0.05) → page; DKS-costs-small (above, mean under +0.10) → page with the cost beside; DKS-costs-heard (mean +0.10 or more) → Phase 2b, re-read once; DKS-undecided → page; DKS-open → stop.
+- **BRDI (A7, brdi-1):** ties count half; songs with the same sound by the null rule count as ties and get no card.
+  - BRDI-above → switch.
+  - BRDI-level-switch (share 0.5 or more, no class decided worse by the score, at least 6 differing cards, proposed) → switch: tie goes to newer.
+  - Kept with a stated reason: BRDI-level-thin (fewer differing cards), BRDI-level-cost (a class decided worse by the score), BRDI-lean-keep (share under 0.5, the score not for it).
+  - BRDI-lean-gains → the user's call with both numbers. BRDI-below → keep; brd-dial parks. BRDI-void → the sheet is not read; finish it.
+
+**Proposed by the implementer, open to the review.** FX_BAR, MIN_DIFF_CARDS, the seed rule, the DRT ship-list rule, the label-drive measure (the amp's gain knob) and the control input (the render in both channels).
+
+**Renders.** Zero at this declaration. Phase 0: zero renders and zero separations.

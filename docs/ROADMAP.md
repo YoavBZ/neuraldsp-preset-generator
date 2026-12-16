@@ -277,6 +277,16 @@ lives in the linked documents. Last updated 2026-12-13.
     instruction, picked 'switch', so brd-one equals brd-tame (today's product): stop and report. The search checks read
     DRV-drops and SCUT-folds (crunch at a cost within TMK's tolerance, not stable with one song out); under 'switch'
     they set nothing, and the product keeps the full search. Next: brd-tame against brd-model on the user's new songs.
+- **brd-dial, declared 2026-12-16** ([plan section](board-plan.md#brd-dial-one-network-sets-every-control-from-the-separated-guitar-declared-2026-12-16);
+  ledger `phase_board_dial`; code `learn/board_dial.py`, `learn/dial_fans.py`, `learn/dial_net.py`,
+  `learn/dial_read.py`). One network sets every control from the separated guitar; its output replaces brd-model's
+  preset in the product's search, and the controls the search can't hear (effects, the drive class, pedal switches)
+  stay as it set them. Read as brdi-1, by ear against the product on the user's released songs.
+  - Phase 0 (zero renders, zero separations): the census and its leak table, then the bank read on the stem-pairs
+    bank in 8 crossed cells (player group by label fold). DBK-reads needs a named drive head decided better than the
+    class-given constant; the class AUC alone never reads. A positive control (the guitar-alone render) must read class.
+  - On DBK-reads the pilot runs (the user's go, given 2026-12-16). Every later read (DHR, DRT, DCL, DFX, DKS, BRDI) is
+    coded and tested now; a head ships only above Cen, the value written when it does not ship.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
