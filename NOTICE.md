@@ -48,7 +48,7 @@ for their own copy.
   description needed to read and write presets for a licensed copy. It carries
   no Neural DSP code, audio, impulse responses, preset content, or values taken
   from factory presets.
-- **The song-file path's data is not in this repository.** `generate`'s song-file path
+- **The data for audio matching is not in this repository.** `generate`'s audio matching
   (`scripts/model_preset.py`) runs on a Mac that holds its data under `~/ndsp-presets`.
   `scripts/songfile_setup.py` puts it there, only after showing every file, its source,
   size, sha256 and licence and getting the user's yes

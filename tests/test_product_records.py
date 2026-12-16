@@ -269,8 +269,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # moved by any-Mac U4 (the plan's interpreter choice; was 5e73a967... at 0.7.133, 861f819c): with no product-venv
     # the choice is 0.7.133's, pinned in tests/test_model_preset_route.py; then by B1 (0.7.139; was c1cf6b63...): the
     # rebuild route's output_gain record and its shortfall on the route line; then by brd-tame (0.7.140; was
-    # 517a3691...): the docstring and the Note line for a route record made before the trim-back
-    "scripts/model_preset.py": "4a4f3a9dea470b6e0dad0625506d3098ed86a636e5092da428f66a0d55dd7217",
+    # 517a3691...): the docstring and the Note line for a route record made before the trim-back; then by the
+    # "audio matching" wording (0.7.142; was 4a4f3a9d...): the docstring, --song's help and the missing-data message
+    "scripts/model_preset.py": "3a0f055bba78516edb2a8e2f310e4999f4f4165513d2e7e7721f73fb49c0a5f3",
 }
 
 

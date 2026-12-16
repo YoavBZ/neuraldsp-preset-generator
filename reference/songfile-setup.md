@@ -1,12 +1,12 @@
-# Setting up the song-file path on another Mac
+# Setting up audio matching on another Mac
 
-`generate`'s song-file path ([model-path.md](model-path.md)) needs its data and one Python environment on the Mac it
+`generate`'s audio matching ([model-path.md](model-path.md)) needs its data and one Python environment on the Mac it
 runs on. `scripts/songfile_setup.py` puts them under the data root (`~/ndsp-presets`, or the root `--data-dir` names).
 It is standard library only, and it downloads nothing until the user has read the list and accepted its hash.
 
 ## The four commands
 
-- **`status`**: can this Mac run the path, and is it set up? It exits 0 when it is ready, 2 when the Mac is supported
+- **`status`**: can this Mac run audio matching, and is it set up? It exits 0 when it is ready, 2 when the Mac is supported
   but not set up, and 1 when it is not supported, with the reasons. Add `--json` for a record.
 - **`plan`**: prints every file it would download or write, with its source, size, sha256 and licence, then the
   packages, the interpreter it would build from, the total download and a plan hash. It downloads nothing.
