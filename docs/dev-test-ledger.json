@@ -33192,6 +33192,95 @@
     },
     "product_note": "brd-one's levelling went 'switch' (phase_board_one_check_decision), so these checks set no brd-one search; the product keeps the full search (accuracy first). decided by a delegated decision agent under the user's standing instruction (Q5, 2026-12-16: 'Investigate and recommend yourself'); not the user's go",
     "next": "outcome (once), then phase_board_one_srch_outcome with outcome.json's sha256"
+   },
+   "phase_board_one_check_outcome": {
+    "sealed": "2026-12-16, at origin/main 45449ec7 (#734): `learn.board_one_check outcome` run once from a worktree detached and clean at 45449ec7; its codes equal the audit's (brd-one-check-audit, CONFIRMED WITH CORRECTIONS, wording only), computed before the outcome; zero renders",
+    "outcome_sha256": "0738fd17a2fb502a67e1bd06183b5ec954a4b88ab4c67188a2d84fbd7813f196",
+    "records_sha256": "d7b51574f4e88e6430d075b96f1cee3d8e867a6a58fb9d22b807889462c64a92",
+    "read_at": "45449ec7fab51bb2300f156c20f196d9b8b2d9bc",
+    "clp": {
+     "code": "CLP-open",
+     "by_cls": {
+      "clean": {
+       "n": 19,
+       "right": 8,
+       "ci90_exact": [
+        0.2297,
+        0.6319
+       ]
+      },
+      "crunch": {
+       "n": 13,
+       "right": 4,
+       "ci90_exact": [
+        0.1127,
+        0.5726
+       ]
+      }
+     }
+    },
+    "ocl": {
+     "code": "OCL-cost",
+     "n": 19,
+     "mean": 0.0948,
+     "ci90": [
+      0.0182,
+      0.1714
+     ],
+     "jackknife_same": true,
+     "fallbacks": {
+      "537d2c324fa2": "carrier",
+      "f6524a629b7e": "carrier"
+     },
+     "caveat": "rests largely on one backing session: its 2 songs out move the lower end to -0.013 (audit)"
+    },
+    "parts": {
+     "code": "PARTS-research-decide",
+     "decision": "switch (phase_board_one_check_decision; a delegated decision agent under the user's standing instruction)",
+     "result": "brd-one equals brd-tame: no new board entry; stop and report; Phase 1 does not run"
+    }
+   },
+   "phase_board_one_srch_outcome": {
+    "sealed": "2026-12-16, at origin/main 45449ec7 (#734): `learn.board_one_srch outcome` run once from a worktree detached and clean at 45449ec7; its codes equal the audit's (brd-one-srch-audit, CONFIRMED WITH CORRECTIONS, wording only), computed before the outcome; zero renders",
+    "outcome_sha256": "4d746045d5288eebba97d8857e4193d51bec469fc40171ff31f259ae60558e57",
+    "records_sha256": "318614ff4a084642b8ea846bffd129f18c4684c8660643b7d16fa74be8aee32b",
+    "read_at": "45449ec7fab51bb2300f156c20f196d9b8b2d9bc",
+    "drv": {
+     "code": "DRV-drops",
+     "n": 21,
+     "mean": 0.0139,
+     "ci90": [
+      0.0009,
+      0.0269
+     ],
+     "words": "not readable by the score (leaning worse)"
+    },
+    "scut": {
+     "code": "SCUT-folds",
+     "classes": {
+      "clean": {
+       "code": "TMK-keeps",
+       "n": 19,
+       "mean": 0.0089,
+       "ci90": [
+        -0.0158,
+        0.0335
+       ]
+      },
+      "crunch": {
+       "code": "TMK-keeps",
+       "n": 13,
+       "mean": 0.0447,
+       "ci90": [
+        0.0102,
+        0.0792
+       ]
+      }
+     },
+     "words": "crunch: a cost decided by the score, within TMK's tolerance; not stable with one song out (5979ba307dfb out gives TMK-costs); half A codes TMK-costs"
+    },
+    "search_if_sealed_before_phase1": "cut",
+    "product_note": "not applied: under 'switch' Phase 1 does not run and these checks set no search; the product keeps the full search (accuracy first), decided by a delegated decision agent under the user's standing instruction, not the user's go (phase_board_one_check_decision)"
    }
   }
  ],
