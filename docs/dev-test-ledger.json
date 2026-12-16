@@ -34008,6 +34008,25 @@
     },
     "renders": 0,
     "separations": 0
+   },
+   "phase_board_dial_bank": {
+    "sealed": "brd-dial Phase 0's records (report.json), after the read and before its outcome: DBK-reads (audit 2026-12-17 CONFIRMED WITH CORRECTIONS); its outcome phase (phase_board_dial_bank_outcome) is written separately",
+    "sha256": "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942",
+    "code": "b5f4fcca55535ddf5cfe54580e23f396b1c86cfc",
+    "cell": "DBK-reads",
+    "census_sha256": "76db456958d384ac9c9e265b899953321a2d6b78c259eeeab9c07b7088a44139",
+    "counts": {
+     "pairs": 2542,
+     "label_folds": 142,
+     "fits": 48,
+     "fits_at_epoch_cap": {
+      "main": 5,
+      "control": 12
+     }
+    },
+    "pilot_seeds_as_coded": 3,
+    "renders": 0,
+    "separations": 0
    }
   }
  ],
