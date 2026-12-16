@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a Morgan preset from a song file: the board's current best per class (generate's song-file path).
+"""Generate a Morgan preset from a song's audio file: the board's current best per class (generate's audio matching).
 
     python scripts/model_preset.py --song SONG.mp3 --cls clean|crunch [--part START END | --start S] \
         [--version stem|stem_C|stem_L|stem_R|stem_S|xlst_mdxc] [--route auto|model|rebuild] \
@@ -541,7 +541,7 @@ def delay_line(d: dict) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--song", help="the song file (any format the separator reads)")
+    ap.add_argument("--song", help="the audio file of the song (any format the separator reads)")
     ap.add_argument("--cls", choices=("clean", "crunch"), help="the part's class, from the song research")
     ap.add_argument("--part", type=float, nargs=2, metavar=("START", "END"), default=None,
                     help="the part's span in seconds (named by the user, or from research); the most typical steady "
@@ -596,8 +596,8 @@ def run(args) -> None:
         if not args.song or not args.cls:
             die("--song and --cls are required unless --write-only.")
         if not ADOPTED.exists():
-            die(f"The model path needs the model's data ({ADOPTED}): set this Mac up with `{SETUP} status`, then "
-                f"`plan` and `install`; or use the research path instead.")
+            die(f"Audio matching needs the model's data ({ADOPTED}): set this Mac up with `{SETUP} status`, then "
+                f"`plan` and `install`; or answer by research instead.")
         args.work.mkdir(parents=True, exist_ok=True)
         times = run_stages(args)
     result = json.loads((args.work / "preset.json").read_text())

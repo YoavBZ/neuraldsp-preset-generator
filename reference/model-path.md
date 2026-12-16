@@ -1,7 +1,8 @@
-# The song-file path: a preset from the song itself
+# Audio matching: a preset from the song itself
 
-Given a song file and a clean or crunch Morgan part, `generate` sets the controls from the song's audio **by default**
-(since 0.7.132; crunch takes the rebuild route since 0.7.133), on the machine that holds the model's data. Research
+`generate` either researches a song by name, or does audio matching from an audio file of the song. Given an audio
+file and a clean or crunch Morgan part, `generate` sets the controls from the song's audio **by default** (since
+0.7.132; crunch takes the rebuild route since 0.7.133), on the machine that holds the model's data. Research
 still gives the part's class, its span and its effects. Elsewhere, and for a heavier part or Tone King, research sets
 the controls (`generate`'s steps 2 to 5).
 
@@ -17,15 +18,15 @@ The script picks the route by the part's class: the board's current best preset 
 
 Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
 writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2 to 5) and tell the
-user the song-file path did not run. Either way the user gets one preset.
+user audio matching did not run. Either way the user gets one preset.
 
 ## What it needs
 
-- A song file, and the part's class (clean or crunch), from step 2's research.
+- An audio file of the song, and the part's class (clean or crunch), from step 2's research.
   - The model knows these two classes only.
   - For a heavier part, or when the class is a guess, say so. A wrong class changes both the answer and the amp pick,
     and that is unmeasured.
-- **The part's span** in the song file, start and end in seconds, at least 10 s long (more gives the script windows to
+- **The part's span** in the song's audio file, start and end in seconds, at least 10 s long (more gives the script windows to
   compare; a shorter section the user names is fine at 10 s or more): the section the user names,
   else the song's main guitar part from step 2's research (its time from synced lyrics, timestamped tabs or the
   song's structure, kept a second or two inside the section's edges).
@@ -35,7 +36,7 @@ user the song-file path did not run. Either way the user gets one preset.
   ([songfile-setup.md](songfile-setup.md): about 472 MB, only after the user's yes to the list `plan` shows); on the
   machine the model was built on, its own environments (msst-venv, the torch venv and the main `.venv`). Without
   them the script refuses and names setup, and the research path is the answer. So does research if a model-path stage
-  itself stops and the same command does not fix it: tell the user the song-file path did not run.
+  itself stops and the same command does not fix it: tell the user audio matching did not run.
   - Once setup's environment is ready, the script uses it for every stage. Otherwise, from the installed plugin, set
     `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no `.venv`); the other two are found
     under `~/ndsp-presets/tools`.

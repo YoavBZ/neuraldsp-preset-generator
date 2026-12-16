@@ -37,10 +37,10 @@ handled. Other plugins are supported by adding a pack — see [Packs](#packs).
 - **Your own licensed copy** of the Neural DSP plugin. Nothing here works without
   at least one preset from it, and no plugin content ships in this repo.
 
-## Song-file path on other Macs
+## Audio matching on other Macs
 
-`generate`'s song-file path (the song itself sets a clean or crunch Morgan preset) needs its trained networks and one
-Python environment on your Mac. Its data is not in the plugin: it comes from a GitHub release of this repository,
+`generate`'s audio matching (an audio file of the song sets a clean or crunch Morgan preset) needs its trained networks
+and one Python environment on your Mac. Its data is not in the plugin: it comes from a GitHub release of this repository,
 published separately, plus the upstream separator weights and PyPI packages. `scripts/songfile_setup.py` installs them:
 `status` says whether your Mac can run it, `plan` lists every file with its source, size and licence (about 472 MB in
 all), and `install` takes that list's hash, so nothing downloads before you have read it. It needs Apple Silicon, macOS
@@ -89,12 +89,15 @@ You don't have to use the slash commands — just describing what you want
 
 ## The three skills
 
-- **`generate`** — describe a song, artist, or sound; the skill researches how
-  the tone was recorded, measures supplied audio when present, and builds the whole
-  preset: amp and channel, amp knobs, input gain, pedals, cab and mics, EQ and the
-  effects the song needs. It starts from a factory preset, not to pick the closest
-  one but as the place the controls begin, then sets what research documents, and
-  puts the result where the plugin will find it.
+- **`generate`** — name a song, artist, or sound and the skill researches how the
+  tone was recorded (measuring supplied audio when present), or give it an audio file
+  of the song and it does audio matching (the song's audio sets the controls); either
+  way it builds the whole preset: amp and channel, amp knobs, input gain, pedals, cab
+  and mics, EQ and the effects the song needs. It starts from a factory preset, not to
+  pick the closest one but as the place the controls begin, then sets what research
+  documents, and puts the result where the plugin will find it. Audio matching in
+  `generate` builds a new preset from the song; the `match` skill adjusts a preset you
+  already have.
   - **Where a Morgan preset starts.** From a factory preset the plugin installs (or
     the shipped template if that preset isn't installed), picked by how much gain the
     part has: clean, crunch, or driven for a heavier part. It is made dry first (the
@@ -125,8 +128,8 @@ You don't have to use the slash commands — just describing what you want
     the Rhythm channel made dry (`dry/toneking`), measured on the original Tone King; the
     crunch one rests on thin evidence ([Tone King](docs/toneking-baseline-results.md)). A heavier Tone King
     part needs one of your own presets.
-  - **Given a song file** (a clean or crunch Morgan part since 0.7.132; crunch takes the
-    rebuild route since 0.7.133), the song itself sets the controls, on the machine that
+  - **Audio matching: given an audio file of the song** (a clean or crunch Morgan part
+    since 0.7.132; crunch takes the rebuild route since 0.7.133), the song itself sets the controls, on the machine that
     holds the trained model's data and its environments; elsewhere research does, as
     above. The part gets a guitar rebuilt from the song's separated guitar and a search
     of every dry setting against the song through it, starting from the trained model's preset (about 6 to 7 minutes); only the
@@ -143,7 +146,7 @@ You don't have to use the slash commands — just describing what you want
     to the heard presets (5 of 13 exact, 10 of 13 the same sound by a null check, not
     heard). On both classes the noise gate is the model's (on crunch it scores closer or
     equal where it acts; not heard). Any stop of the route gives the model's preset, and
-    the output says which route made it. If the song-file path itself stops, research
+    the output says which route made it. If audio matching itself stops, research
     answers. Not covered by that evidence: its own choice of window, a wrong class,
     research's effects, released songs, and your own guitar through it
     ([model-path.md](reference/model-path.md)).

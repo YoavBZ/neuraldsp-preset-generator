@@ -173,6 +173,10 @@ lives in the linked documents. Last updated 2026-12-13.
     and, as a separate follow-up on ML's runner side, `compare --input`, `--label` for reruns and a song sha256 check
     in the launcher.
   - D9 yes 2026-12-12; nets relicensed CC BY-NC 4.0 (the sealed D6 ledger row keeps the earlier wording).
+  - Wording (0.7.142, 2026-12-16, the user's yes): user-facing text calls generate's audio-file mode "audio matching"
+    (README, NOTICE, the generate skill, `reference/model-path.md`, `reference/songfile-setup.md`, and the two scripts'
+    help and messages), told apart once from the `match` skill. No behaviour change, zero renders; no file, script,
+    release tag or asset renamed (`songfile_*`, `songfile-data-1`, `songfile-stock-di-1` stay), the manifest untouched.
 - **brd-delay, declared 2026-12-09** ([plan section](board-plan.md#brd-delay-a-delay-detector-from-the-song-declared-2026-12-09);
   ledger `phase_board_delay`; code `learn/board_delay.py`, `learn/echo_asym.py`, `learn/board_delay_screen.py`,
   `learn/board_delay_twins.py`, `learn/board_delay_fit.py`, `learn/board_delay_page.py`; `BRDL_TABLE` in
