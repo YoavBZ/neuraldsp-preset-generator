@@ -98,7 +98,7 @@ def _rows(pairs, rng):
     return out
 
 
-def _world(model_err, cls_auc_good=True, control_good=True, seed=0):
+def _world(model_err, cls_auc_good=True, control_good=True, seed=0, control_err=0.005):
     rng = random.Random(seed)
     pairs, labels = _pairs(n_labels=36, per_label=6, seed=seed)
     f = R.label_folds(labels)
@@ -109,15 +109,15 @@ def _world(model_err, cls_auc_good=True, control_good=True, seed=0):
         cells[f"{g}|{k}"] = {"test": [dict(units[i], drive_t=rng.randrange(3)) for i in te],
                              "consts": R.constants([units[i] for i in tr])}
 
-    def pred(r, good):
+    def pred(r, good, err):
         y = r["cont"][D.INPUT_GAIN]
-        cont = {h: (y + rng.uniform(-model_err, model_err) if h == D.INPUT_GAIN else 0.5) for h in D.DRIVE_KNOBS}
+        cont = {h: (y + rng.uniform(-err, err) if h == D.INPUT_GAIN else 0.5) for h in D.DRIVE_KNOBS}
         sw = {h: 0.2 for h in D.DRIVE_SWITCHES}
         p = (0.8 if r["cls"] == "crunch" else 0.2) if good else rng.random()
         return {"cont": cont, "sw": sw, "cls_p": p + rng.uniform(-0.1, 0.1),
                 "seeds": [{"cont": cont, "sw": sw, "cls_p": p}] * 2}
-    preds = {i: pred(r, cls_auc_good) for i, r in units.items()}
-    cpreds = {i: pred(r, control_good) for i, r in units.items()}
+    preds = {i: pred(r, cls_auc_good, model_err) for i, r in units.items()}
+    cpreds = {i: pred(r, control_good, control_err) for i, r in units.items()}
     return cells, preds, cpreds
 
 
@@ -128,7 +128,12 @@ def test_dbk_reads_when_a_drive_head_beats_the_class_given_constant():
     cells, preds, cpreds = _world(model_err=0.005)
     doc = R.read_doc(cells, preds, cpreds, CHECKS, n=200)
     assert doc["code"] == D.DBK_READS and doc["drive"][D.INPUT_GAIN]["given"]["ships"]
-    assert doc["control"]["ships"] and doc["class"]["pooled"]["ships"]
+    assert doc["control"]["passes"] and doc["control"]["class"]["ships"] and doc["class"]["pooled"]["ships"]
+    assert doc["control"]["drive"][D.INPUT_GAIN]["decided_better"]
+    assert doc["multiplicity"]["expected_by_chance"] == D.expected_by_chance(len(D.DRIVE_HEADS))
+    assert D.INPUT_GAIN in doc["multiplicity"]["decided_better"]
+    g = doc["drive"][D.INPUT_GAIN]["given"]
+    assert g["by_label"] is not None and g["interval_by"] in ("di_file", "label")             # finding 3
     assert set(doc["class"]["by_drive_tertile"]) == {0, 1, 2} and len(doc["drive"][D.INPUT_GAIN]["seeds"]) == 2
     assert set(doc["drive"][D.INPUT_GAIN]["by_cls"]) == set(D.CLASSES)
 
@@ -143,6 +148,9 @@ def test_dbk_none_when_only_the_class_reads():
 def test_dbk_fault_on_a_failed_control_or_a_failed_check():
     cells, preds, cpreds = _world(model_err=0.005, control_good=False)
     assert R.read_doc(cells, preds, cpreds, CHECKS, n=200)["code"] == D.DBK_FAULT
+    cells, preds, cpreds = _world(model_err=0.005, control_err=0.3)                    # finding 2: class alone fails
+    doc = R.read_doc(cells, preds, cpreds, CHECKS, n=200)
+    assert doc["control"]["class"]["ships"] and not doc["control"]["passes"] and doc["code"] == D.DBK_FAULT
     cells, preds, cpreds = _world(model_err=0.005)
     assert R.read_doc(cells, preds, cpreds, dict(CHECKS, each_pair_tested_once=False), n=200)["code"] == D.DBK_FAULT
     assert R.read_doc(cells, preds, {}, CHECKS, n=200)["code"] == D.DBK_FAULT
@@ -155,13 +163,28 @@ def test_the_constants_and_head_rows():
     c = R.constants(rows)
     assert c["given"]["cells"]["pr12|crunch"]["cont"][D.INPUT_GAIN] == 0.7
     assert c["blind"]["pr12"]["cont"][D.INPUT_GAIN] == 0.6 and c["blind"]["pr12"]["sw"]["drive1/drive1Active"] == 1
-    test = [{"id": "t", "di": "d", "amp": "pr12", "cls": "clean", "cont": {D.INPUT_GAIN: 0.25},
+    test = [{"id": "t", "di": "d", "label": "L9", "amp": "pr12", "cls": "clean", "cont": {D.INPUT_GAIN: 0.25},
              "sw": {"drive1/drive1Active": None}}]
     preds = {"t": {"cont": {D.INPUT_GAIN: 0.3}, "sw": {"drive1/drive1Active": 0.9}}}
     assert R.head_rows(test, preds, c, D.INPUT_GAIN)[0]["base"] == 0.2
     assert R.head_rows(test, preds, c, D.INPUT_GAIN, "blind")[0]["base"] == 0.6
     assert R.head_rows(test, preds, c, D.INPUT_GAIN, cls_of={"t": "crunch"})[0]["base"] == 0.7   # a predicted class
     assert R.head_rows(test, preds, c, "drive1/drive1Active") == []                               # not sounding
+    dup = rows + [dict(rows[1], label="Lk")] * 4                                                    # finding 8
+    rows_l = [dict(r, label=f"L{i}") for i, r in enumerate(rows)] + [dict(rows[0], label="L0")] * 6
+    assert R.constants(rows_l)["given"]["cells"]["pr12|clean"]["n"] == 1
+    assert R.constants(dup)["blind"]["pr12"]["n"] == len(D.by_label(dup))
+
+
+def test_fit_rows_keep_the_last_and_the_pilots_seeds():
+    rows = [{"arm": "main", "cell": "one|0", "seed": 0, "minutes": 9.0, "fit": 300},
+            {"arm": "main", "cell": "one|0", "seed": 0, "minutes": 1.0, "fit": 300},
+            {"arm": "control", "cell": "one|0", "seed": 0, "minutes": 50.0, "fit": 300}]
+    got = R.fit_rows(rows)
+    assert len(got) == 2 and next(r for r in got if r["arm"] == "main")["minutes"] == 1.0
+    p = R.pilot_seeds(got)
+    assert p["scale"] == D.PILOT_EXAMPLES / 300 and p["seeds"] == 3                    # 1 min x 10 x 64 x 5: 53 h
+    assert R.pilot_seeds([dict(got[0], fit=3000)])["seeds"] == 5
 
 
 def test_drive_tertiles_within_each_amp():
@@ -227,7 +250,7 @@ def test_fit_then_read_end_to_end_on_a_made_up_bank(tmp_path, monkeypatch):
     doc = R.read(tmp_path, log=lambda *_: None)
     assert doc["code"] in (D.DBK_READS, D.DBK_NONE, D.DBK_FAULT) and doc["checks"]["each_pair_tested_once"]
     assert doc["checks"]["every_pair_predicted"] and doc["checks"]["pairs_match_the_census"]
-    assert doc["renders"] == 0 and doc["pilot_seeds"] in (2, 3, 5)
+    assert doc["renders"] == 0 and doc["pilot"]["seeds"] in (3, 5)
     with pytest.raises(SystemExit):
         R.read(tmp_path, log=lambda *_: None)                                         # written once
     del torch

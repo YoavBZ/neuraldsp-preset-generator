@@ -179,6 +179,21 @@ def test_brdi_each_cell_once_and_the_tie_rule():
     assert D.brdi_code(True, D.NOT_KNOWN, 0.55, GAIN, D.MIN_DIFF_CARDS - 1) == "BRDI-level-thin"
     assert D.brdi_code(True, D.NOT_KNOWN, 0.55, {"clean": D.DKS_COSTS_HEARD, "crunch": D.DKS_GAINS}, 20) == \
         "BRDI-level-cost"
+    assert D.brdi_code(True, D.HEARD_ABOVE, 1.0, GAIN, D.MIN_DIFF_CARDS - 1) == "BRDI-level-thin"   # the ear not read
+    assert D.brdi_code(True, D.HEARD_BELOW, 0.0, GAIN, 3) == "BRDI-lean-gains"
+
+
+def test_finding_1_three_unanimous_cards_among_20_songs_are_not_heard_above():
+    r = D.brdi_share([(f"s{i}", 1.0) for i in range(3)], no_card=17)
+    assert r["cards"] == 3 and r["share"] == 1.0 and r["reading_interval"] == D.HEARD_ABOVE
+    assert r["reading"] == D.NOT_KNOWN and r["all_songs"]["share"] == (3 + 8.5) / 20
+    assert D.brdi_code(True, r["reading"], r["share"], LEVEL, r["cards"]) == "BRDI-level-thin"
+    six = D.brdi_share([(f"s{i}", 1.0) for i in range(6)], no_card=14)
+    assert six["reading"] == D.HEARD_ABOVE and six["sign_p_above"] < 0.05
+    assert D.brdi_code(True, six["reading"], six["share"], LEVEL, six["cards"]) == "BRDI-above"
+    mixed = D.brdi_share([(f"s{i}", v) for i, v in enumerate((1, 1, 0.5, 0, 1, 1, 0.5, 1))], no_card=12)
+    assert mixed["cards"] == 8 and mixed["ties"] == 2 and abs(mixed["share"] - 0.75) < 1e-12
+    assert mixed["no_card"] == 12 and mixed["reading"] == D.NOT_KNOWN
 
 
 # --- A1: the ship gate -----------------------------------------------------------------------------------------------------------
@@ -210,6 +225,32 @@ def test_a_switch_ships_on_its_call_never_on_its_auc():
     assert D.ship_gate("drive1/drive1Active", good, n=200)["ships"]
 
 
+def test_finding_3_the_wider_of_the_di_file_and_label_intervals_decides():
+    rng = random.Random(5)
+    rows = []
+    for lab, m in enumerate((0.0, 0.0, 0.0, 0.16)):      # one label's error, shared by every DI file it meets
+        for di in range(12):
+            y = rng.uniform(0.3, 0.7)
+            rows.append({"cluster": f"di{di}", "label": f"L{lab}", "y": y, "model": y + m + rng.uniform(0, 0.004),
+                         "base": y + 0.06})
+    g = D.ship_gate(D.INPUT_GAIN, rows, n=300)
+    lo_d, hi_d = g["by_di_file"]
+    lo_l, hi_l = g["by_label"]
+    assert hi_l - lo_l > hi_d - lo_d and g["interval_by"] == "label" and (g["lo90"], g["hi90"]) == (lo_l, hi_l)
+    assert hi_d < 0 and not g["decided_better"]          # decided by DI file alone, not with the labels' clustering
+    no_label = D.ship_gate(D.INPUT_GAIN, [{k: v for k, v in r.items() if k != "label"} for r in rows], n=300)
+    assert no_label["interval_by"] == "di_file" and no_label["by_label"] is None and no_label["decided_better"]
+
+
+def test_finding_2_the_control_needs_a_drive_head_too():
+    assert D.control_passes({"reads": True}, {D.INPUT_GAIN: {"decided_better": True}})
+    assert not D.control_passes({"reads": True}, {D.INPUT_GAIN: {"decided_better": False}})
+    assert not D.control_passes({"reads": True}, {"reverb/reverbActive": {"decided_better": True}})
+    assert not D.control_passes({"reads": False}, {D.INPUT_GAIN: {"decided_better": True}})
+    assert not D.control_passes(None, {D.INPUT_GAIN: {"decided_better": True}})
+    assert abs(D.expected_by_chance(len(D.DRIVE_HEADS)) - 0.35) < 1e-12
+
+
 def test_the_class_head_reads_by_its_auc_interval():
     rng = random.Random(2)
     rows = [{"cluster": f"d{i % 15}", "y": i % 2, "p": rng.random() * 0.5 + 0.5 * (i % 2)} for i in range(150)]
@@ -239,6 +280,10 @@ def test_centre_of_and_the_fallback_cell():
     assert c["cells"]["pr12|clean"]["cont"] == {"a": 0.4, "b": 0.9} and c["cells"]["pr12|clean"]["sw"] == {"s": 1}
     assert "pr12|crunch" in c["fallback"] and c["cells"]["pr12|crunch"]["n"] == 3
     assert D.centre_of([{"sw": {"s": 1}}, {"sw": {"s": 0}}])["sw"] == {"s": 0}       # a tie is off
+    many = [{"amp": "ac20", "cls": "clean", "label": "A", "cont": {"a": 0.9}, "sw": {}}] * 5 + \
+        [{"amp": "ac20", "cls": "clean", "label": k, "cont": {"a": 0.1}, "sw": {}} for k in ("B", "C")]
+    assert D.centres(many)["cells"]["ac20|clean"]["cont"]["a"] == 0.1                 # finding 8: a label counts once
+    assert D.centres(many)["cells"]["ac20|clean"]["n"] == 3
 
 
 def test_written_keeps_shipped_heads_takes_cen_and_effects_default_off():
@@ -306,6 +351,13 @@ def test_fx_bar_and_released_most():
     calls["s22"] = True                                                               # 3 of 12 false on: 0.25
     assert not D.fx_bar(calls, truth)["bar_met"]
     assert not D.fx_bar({t: int(t[1:]) < 2 for t in truth}, truth)["bar_met"]        # 2 true on-calls: under 3
+    few_off = {f"s{i}": i < 24 for i in range(28)}                                    # 4 off: not readable on the 28
+    r = D.fx_bar({t: int(t[1:]) < 10 for t in few_off}, few_off)
+    assert r["false_on"] == 0 and not r["readable"] and not r["bar_met"]
+    few_on = {f"s{i}": i < 2 for i in range(28)}                                      # 2 on: not readable
+    assert not D.fx_bar(dict(few_on), few_on)["readable"]
+    edge = {f"s{i}": i < 3 for i in range(8)}                                         # 3 on, 5 off: readable
+    assert D.fx_bar(dict(edge), edge)["bar_met"]
     with pytest.raises(SystemExit):
         D.fx_bar({}, truth)
     assert D.released_most({"a": True, "b": True, "c": False})
@@ -319,7 +371,9 @@ def test_growth_disk_and_seed_rules():
     after = {"h1": {"mean": 0.05, "lo90": 0.03, "hi90": 0.07}, "h2": {"mean": 0.06, "lo90": 0.0, "hi90": 0.12}}
     assert D.batch_improves(before, after) == ["h1"]
     assert D.next_batch_fits(61.0, 5.0, 3000) and not D.next_batch_fits(38.0, 5.0, 3000)
-    assert [D.seeds_for(m) for m in (3, 12, 40, None)] == [5, 3, 2, D.PHASE0_SEEDS]
+    assert D.PILOT_FITS_PER_SEED == 64 and abs(D.projected_hours(4.5) - 24.0) < 1e-9
+    assert [D.seeds_for(m) for m in (1, 4.5, 4.6, 40, 400, None)] == [5, 5, 3, 3, 3, 5]  # never 2
+    assert D.seeds_for(3.0, scale=2.0) == 3 and D.seeds_for(3.0, scale=1.0) == 5
     assert D.tertile_edges([1, 2, 3, 4, 5, 6]) == (3, 5) and D.tertile_of(4, (3, 5)) == 1
     assert len(D.PHASE0_CELLS) == 8
 
@@ -342,7 +396,9 @@ def test_the_declaration_is_stable_and_complete():
     assert set(d["amendments"]) == {f"A{i}" for i in range(1, 9)} and set(d["minor"]) == {str(i) for i in range(9, 15)}
     assert set(d["tables"]) == set(D.TABLES) and d["keys"]["this"] == D.KEY
     assert d["phase0"]["renders"] == 0 and d["phase0"]["separations"] == 0 and len(d["phase0"]["cells"]) == 8
-    assert set(d["proposed"]) >= {"FX_BAR", "MIN_DIFF_CARDS"}
+    assert set(d["settled"]["choices"]) == {"FX_BAR", "MIN_DIFF_CARDS", "seeds_for", "DRT ship list", "label drive",
+                                            "control input", "within class", "fallback"}
+    assert "proposed" not in json.dumps(d).lower() and "pr-737-review" in d["settled"]["by"]
     assert d["names"]["page_db"] == "survey6" and d["names"]["read"] == "brdi-1"
 
 

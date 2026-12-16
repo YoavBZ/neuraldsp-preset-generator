@@ -195,9 +195,11 @@ def seed_of(arm, cell_index, s):
 # --- the read (pure) -------------------------------------------------------------------------------------------------------------
 
 def constants(rows):
-    """(Pure.) A cell's baselines from its training rows ([{"amp", "cls", "cont", "sw"}], the named heads' unit values,
-    None where not sounding): the class-given constant per (amp, class) (`board_dial.centres`) and the class-blind one
-    per amp (the plan's old baseline, beside)."""
+    """(Pure.) A cell's baselines from its training rows ([{"amp", "cls", "cont", "sw", "label"}], the named heads' unit
+    values, None where not sounding), each label key once (`board_dial.by_label`; the PR review's finding 8): the
+    class-given constant per (amp, class) (`board_dial.centres`) and the class-blind one per amp (the plan's old
+    baseline, beside)."""
+    rows = D.by_label(rows)
     return {"given": D.centres(rows), "blind": {a: D.centre_of([r for r in rows if r["amp"] == a]) for a in D.AMPS}}
 
 
@@ -217,21 +219,32 @@ def head_rows(test, preds, consts, head, which="given", cls_of=None):
         if base is None:
             continue
         m = preds[r["id"]][part][head]
-        out.append({"cluster": r["di"], "y": y, **({"p": m, "base_call": base} if kind == "switch" else
-                                                   {"model": m, "base": base}), "cls": r["cls"], "id": r["id"]})
+        out.append({"cluster": r["di"], "label": r["label"], "y": y,
+                    **({"p": m, "base_call": base} if kind == "switch" else {"model": m, "base": base}),
+                    "cls": r["cls"], "id": r["id"]})
     return out
 
 
 def class_rows(test, preds):
-    return [{"cluster": r["di"], "y": int(r["cls"] == "crunch"), "p": preds[r["id"]]["cls_p"], "id": r["id"],
-             "drive_t": r.get("drive_t")} for r in test]
+    return [{"cluster": r["di"], "label": r["label"], "y": int(r["cls"] == "crunch"), "p": preds[r["id"]]["cls_p"],
+             "id": r["id"], "drive_t": r.get("drive_t")} for r in test]
+
+
+def drive_gates(cells, preds, n, which="given"):
+    """(Pure apart from the bootstrap.) Each named drive head's gate against a baseline over every cell's test rows."""
+    out = {}
+    for h in D.DRIVE_HEADS:
+        rows = [r for c in sorted(cells) for r in head_rows(cells[c]["test"], preds, cells[c]["consts"], h, which)]
+        out[h] = D.ship_gate(h, rows, n)
+    return out
 
 
 def read_doc(cells, preds, control_preds, checks, n=1000):
     """(Pure apart from the bootstrap.) Phase 0's report body. cells: {"g|f": {"test": [rows], "consts": constants}};
     preds, control_preds: {id: {"cont", "sw", "cls_p", "seeds": [...]}}; checks: {name: bool}.
     -> {"drive": {head: {"given": gate, "blind": gate, "by_cls": ..., "seeds": [...]}}, "class": ..., "control": ...,
-    "state", "code"}."""
+    "state", "code"}. The control passes on its class AUC and a drive head against the class-given constant
+    (`board_dial.control_passes`; the PR review's finding 2)."""
     drive = {}
     for h in D.DRIVE_HEADS:
         rows = {"given": [], "blind": []}
@@ -246,11 +259,17 @@ def read_doc(cells, preds, control_preds, checks, n=1000):
     cl = class_rows(test, preds)
     tert = {t: D.ship_gate(D.CLASS_HEAD, [r for r in cl if r["drive_t"] == t], n) for t in (0, 1, 2)}
     ctl = D.ship_gate(D.CLASS_HEAD, class_rows(test, control_preds), n) if control_preds else None
-    control_ok = bool(ctl and ctl["ships"])
+    ctl_drive = drive_gates(cells, control_preds, n) if control_preds else {}
+    control_ok = D.control_passes(ctl, ctl_drive)
     checks_ok = all(checks.values()) if checks else False
     state = D.dbk_state(checks_ok, control_ok, {h: v["given"] for h, v in drive.items()})
     return {"drive": drive, "class": {"pooled": D.ship_gate(D.CLASS_HEAD, cl, n), "by_drive_tertile": tert},
-            "control": ctl, "checks": checks, "state": state, "code": D.B_code(state, D.DBK_TABLE)}
+            "control": {"class": ctl, "drive": ctl_drive, "passes": control_ok}, "checks": checks,
+            "multiplicity": {"heads_read": len(D.DRIVE_HEADS),
+                             "expected_by_chance": D.expected_by_chance(len(D.DRIVE_HEADS)),
+                             "decided_better": sorted(h for h, v in drive.items() if v["given"]["decided_better"]),
+                             "rule": D.MULTIPLICITY_RULE},
+            "state": state, "code": D.B_code(state, D.DBK_TABLE)}
 
 
 def seed_spread(head, cells, preds, n):
@@ -548,11 +567,13 @@ def fit(data=None, arms=ARMS, log=print):
                 state, ep, rec = N.train(False, epoch_batches(bk, fit_ids, sd, N.BATCH), fixed_batches(bk, es_ids, 128),
                                          sd, device)
                 _mk(sp.parent)
-                torch.save(state, sp)
-                states.append(state)
+                tmp = sp.with_name(sp.name + f".tmp{os.getpid()}")
+                torch.save(state, tmp)                 # the state, then its row, then the state's name (finding 11):
                 append_row(pth["fits"], {"arm": arm, "cell": f"{g}|{f}", "seed": s, "best_epoch": ep,
                                          "epochs": len(rec), "es": rec[-1]["es"], "minutes": (time.time() - t0) / 60,
                                          "fit": len(fit_ids), "es_n": len(es_ids), "test": len(te), "device": device})
+                tmp.replace(sp)                        # a crash before this retrains; `fit_rows` keeps the last row
+                states.append(state)
                 log(f"FIT {arm} {g}|{f} seed {s}: best epoch {ep}, {(time.time() - t0) / 60:.1f} min")
             op = pth["outs"] / arm / f"{g}-{f}.json"
             if not op.exists():
@@ -577,14 +598,34 @@ def test_rows(pairs, ids, data=None, loader=None):
 
 
 def drive_tertiles(rows):
-    """(Pure.) Each row's label drive tertile: the amp's gain knob over the distinct labels of that amp (PROPOSED in the
-    declaration). rows: [{"label", "amp", "cont"}] -> {id: 0, 1, 2 or None}."""
+    """(Pure.) Each row's label drive tertile (descriptive, never deciding): the amp's gain knob over the distinct labels
+    of that amp (settled by the PR review). rows: [{"label", "amp", "cont"}] -> {id: 0, 1, 2 or None}."""
     edges = {}
     for a in D.AMPS:
         vals = {r["label"]: r["cont"].get(D.GAIN_KNOB[a]) for r in rows if r["amp"] == a}
         edges[a] = D.tertile_edges([v for v in vals.values() if v is not None])
     return {r["id"]: D.tertile_of(r["cont"].get(D.GAIN_KNOB[r["amp"]]), edges[r["amp"]])
             if r["cont"].get(D.GAIN_KNOB[r["amp"]]) is not None else None for r in rows}
+
+
+def fit_rows(rows):
+    """(Pure.) fits.jsonl with one row a (arm, cell, seed): the last (a fit that crashed before its state was named is
+    retrained and its row written again)."""
+    last = {}
+    for r in rows:
+        last[(r["arm"], r["cell"], r["seed"])] = r
+    return [last[k] for k in sorted(last)]
+
+
+def pilot_seeds(fits):
+    """(Pure.) The pilot's seed count (`board_dial.seeds_for`) from Phase 0's main-arm fits: the median minutes a fit,
+    scaled by the pilot's examples over Phase 0's median training examples a fit."""
+    main = [r for r in fits if r["arm"] == "main"]
+    minutes = D.median([r["minutes"] for r in main])
+    size = D.median([r["fit"] for r in main])
+    scale = D.PILOT_EXAMPLES / size if size else 1.0
+    return {"minutes_a_fit": minutes, "scale": scale, "projected_hours":
+            None if minutes is None else D.projected_hours(minutes, scale), "seeds": D.seeds_for(minutes, scale)}
 
 
 def read(data=None, log=print):
@@ -595,7 +636,7 @@ def read(data=None, log=print):
     pth = paths(data)
     pairs = pair_table(cen, data)
     folds = folds_of(pairs)
-    fits = rows_of(pth["fits"])
+    fits = fit_rows(rows_of(pth["fits"]))
     prows = prep_rows(data)
     cells, preds, cpreds, trained = {}, {}, {}, {}
     units = {r["id"]: r for r in test_rows(pairs, [p["id"] for p in pairs], data)}
@@ -622,8 +663,7 @@ def read(data=None, log=print):
     doc = read_doc(cells, preds, cpreds, checks)
     doc.update({"schema": SCHEMA, "key": D.KEY_BANK, "pairs": len(pairs), "folds": {"labels": len(folds)},
                 "fits": fits, "gradcheck": json.loads(pth["gradcheck"].read_text()),
-                "minutes_a_fit": D.median([r["minutes"] for r in fits if r["arm"] == "main"]),
-                "pilot_seeds": D.seeds_for(D.median([r["minutes"] for r in fits if r["arm"] == "main"])),
+                "pilot": pilot_seeds(fits),
                 "renders": 0, "separations": 0, "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     write_once(pth["report"], doc)
     log(f"READ: {doc['code']}; for the ledger's {D.KEY_BANK}: sha256 {B.file_sha(pth['report'])}")

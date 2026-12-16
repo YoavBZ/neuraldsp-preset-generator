@@ -284,7 +284,8 @@ lives in the linked documents. Last updated 2026-12-13.
   stay as it set them. Read as brdi-1, by ear against the product on the user's released songs.
   - Phase 0 (zero renders, zero separations): the census and its leak table, then the bank read on the stem-pairs
     bank in 8 crossed cells (player group by label fold). DBK-reads needs a named drive head decided better than the
-    class-given constant; the class AUC alone never reads. A positive control (the guitar-alone render) must read class.
+    class-given constant (the wider of the DI-file and label-clustered intervals); the class AUC alone never reads. A
+    positive control (the guitar-alone render) must read class and a drive head.
   - On DBK-reads the pilot runs (the user's go, given 2026-12-16). Every later read (DHR, DRT, DCL, DFX, DKS, BRDI) is
     coded and tested now; a head ships only above Cen, the value written when it does not ship.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**

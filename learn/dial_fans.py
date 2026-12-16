@@ -7,7 +7,9 @@ The census (`board_dial.census_rules`):
 - the DI pool: the stem-pairs bank's pool.json (stem_pairs' pool rule with board_retrain's exclusions), read only, its
   sha256 recorded;
 - the protected songs: Phase 3's 32 built songs (brda-1's 19, brdd-1's 13), the 28 held-out effect songs (brd-fx's page
-  draw: DI files and sessions only) and the brdi-1 songs (brdu-1's 11; released-3 is empty until the user's new songs);
+  draw: DI files and sessions only) and the brdi-1 songs (brdu-1's 11; released-3 is empty until the user's new songs),
+  their bands from the data-side table <data>/board-dial/bands.json (never parsed from file names; the census refuses
+  while a song has no entry);
 - brd-dial's leak rule (`board_dial.leak_hits`): every hit dropped from the pool and counted, and the table on what is
   kept must come out empty, else the census refuses;
 - the counts: windows by group, player and DI file; backing sessions; the centre label pool by amp and class; the
@@ -139,11 +141,16 @@ def brdd1_song(rec):
 
 
 def fx_song(rec, i):
-    """(Pure.) A held-out effect song (brd-fx's page draw): its DI file and backing session only (B1 of brd-delay)."""
+    """(Pure.) A held-out effect song (brd-fx's page draw): its DI file, the DI's recording session and the backing
+    session only (B1 of brd-delay). As `brdd1_song` does (the PR review's finding 4): a GOAT DI's session is its unit; any
+    other DI's session comes from its path and its band from `who`."""
     di = D.norm_di(rec["di"])
+    goat = di.startswith("goat/")
+    who = rec.get("who")
     return {"tag": rec.get("page_tag") or rec.get("tag") or f"fx-{i:02d}", "which": "effects-28", "di": di,
-            "session": di if di.startswith("goat/") else None, "backing": D.norm_session(rec.get("session")),
-            "label": None, "band": None, "player": rec.get("who"), "cls": rec.get("cls")}
+            "session": di if goat else D.norm_session(str(rec["di"]).split("@")[0].rsplit("/", 1)[0]),
+            "backing": D.norm_session(rec.get("session")), "label": None,
+            "band": None if goat else (D.norm_band(who) or None), "player": who, "cls": rec.get("cls")}
 
 
 def band_of_file(song_path):
@@ -152,12 +159,33 @@ def band_of_file(song_path):
     return stem.split(" - ", 1)[0].strip() if " - " in stem else None
 
 
+def bands_path(data=None):
+    return D.root(data) / BANDS_FILE
+
+
+def released_bands(songs, table, parsed=None):
+    """(Pure.) The PR review's finding 7: each brdi-1 song's band from the data-side table (`bands.json`, written by
+    hand from the song's research, never parsed), the file-name parse beside. songs: [(tag, title)]; table: {tag: band
+    or None (no band: stated)}; parsed: {tag: the file name's guess}. Refuses when a song has no entry."""
+    missing = [t for t, _ in songs if t not in table]
+    if missing:
+        raise SystemExit(f"{BANDS_FILE} has no band for {missing} (the file names say "
+                         f"{ {t: (parsed or {}).get(t) for t in missing} }): add them before the census")
+    out = []
+    for t, title in songs:
+        s = released_song(t, title, table[t])
+        s["band_parsed"] = (parsed or {}).get(t)
+        out.append(s)
+    return out
+
+
 def released_song(tag, title, band):
     return {"tag": tag, "which": READ_SET, "di": None, "session": None, "backing": None, "label": None,
             "band": D.norm_band(band) or None, "player": None, "title": title, "band_raw": band}
 
 
 READ_SET = "brdi-1"
+BANDS_FILE = "bands.json"                          # <data>/board-dial/bands.json: {"songs": {tag: band}} (finding 7)
 
 
 # --- minor 10: each Phase 3 truth's distance to its amp's nearest centre ----------------------------------------------------------
@@ -218,7 +246,8 @@ def census_doc(pool, pool_sha, plan_pairs, usable, songs, factory=None, distance
             "counts": counts_of(kept, by_id, p0), "phase0_pairs": p0,
             "windows": [w["id"] for w in kept["windows"]], "labels": [lb["key"] for lb in kept["labels"]],
             "backings": [b["raw"] for b in kept["backings"]],
-            "songs": [{k: s.get(k) for k in ("tag", "which", "cls", "title", "band_raw") if s.get(k) is not None}
+            "songs": [{k: s.get(k) for k in ("tag", "which", "cls", "title", "band_raw", "band_parsed")
+                       if s.get(k) is not None}
                       for s in songs],
             "factory": factory, "distances": distances, "released_note": released_note,
             "renders": 0, "separations": 0}
@@ -261,17 +290,20 @@ def fx_songs(data=None):
 
 
 def released(data=None):
+    """The brdi-1 songs with their bands from `bands.json` (finding 7); the file-name parse beside."""
     from learn import board_one as O
     from learn import board_tame as T
 
-    out = []
-    for s, songs in O.released_songs().items():
+    songs, parsed = [], {}
+    for s, group in O.released_songs().items():
         rel = (T.SONG_SETS.get(s) or {}).get("dir")
-        for tag, title in sorted(songs.items()):
+        for tag, title in sorted(group.items()):
             w = T.data_root(data) / rel / tag / "window.json" if rel else None
-            band = band_of_file(json.loads(w.read_text()).get("song")) if w and w.exists() else None
-            out.append(released_song(tag, title, band))
-    return out
+            parsed[tag] = band_of_file(json.loads(w.read_text()).get("song")) if w and w.exists() else None
+            songs.append((tag, title))
+    bp = bands_path(data)
+    table = (json.loads(bp.read_text()).get("songs") or {}) if bp.exists() else {}
+    return released_bands(songs, table, parsed)
 
 
 def truth_distances(songs, centre_keys, data=None):

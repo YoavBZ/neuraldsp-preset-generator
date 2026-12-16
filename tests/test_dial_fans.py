@@ -81,6 +81,22 @@ def test_the_protected_songs_from_each_source():
     assert DF.band_of_file("/x/no dash here.wav") is None
 
 
+def test_finding_4_a_non_goat_effect_di_keeps_its_session_and_band():
+    fx = DF.fx_song({"page_tag": "fx2", "di": "set9/BandQ_SongS_Full/09_GtrDI.wav@12.0", "session": "elsewhere",
+                     "who": "Band Q", "cls": "clean"}, 1)
+    assert fx["session"] == "bandqsongs" and fx["band"] == "bandq" and fx["di"] == "bandqsongs/09_gtrdi.wav"
+    kinds = {(h["kind"], h["pool"]) for h in D.leak_hits([fx], DF.pool_side(_pool()))}
+    assert ("session", "w4") in kinds and ("band", "w4") in kinds
+
+
+def test_finding_7_released_bands_come_from_the_table():
+    songs = [("r1", "Title One"), ("r2", "Title Two")]
+    got = DF.released_bands(songs, {"r1": "Band P", "r2": None}, {"r1": "Band P", "r2": "Band X - wrong"})
+    assert [s["band"] for s in got] == ["bandp", None] and got[1]["band_parsed"] == "Band X - wrong"
+    with pytest.raises(SystemExit, match="r2"):
+        DF.released_bands(songs, {"r1": "Band P"})
+
+
 def test_the_census_drops_every_hit_and_the_kept_table_is_empty():
     doc = DF.census_doc(_pool(), "sha", _pairs(), ["p1", "p2", "p3", "p4", "p5"], _songs())
     hits = doc["leak"]["hits_dropped"]

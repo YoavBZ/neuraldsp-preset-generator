@@ -113,6 +113,24 @@ def cluster_interval(items, stat, clusters, n=1000, seed=DIAL_SEED):
     return P.cluster_boot(list(items), stat, list(clusters), n=n, seed=seed)
 
 
+def wider_interval(items, stat, n=1000, seed=DIAL_SEED):
+    """(Pure apart from the bootstrap.) Finding 3 of the PR review: the 90% interval clustered by DI file (row["cluster"])
+    and, where the rows carry one, clustered by label key (row["label"]); the wider of the two decides (a tie in width
+    keeps the DI file's). -> {"lo", "hi", "by": "di_file" | "label", "di_file": (lo, hi), "label": (lo, hi) or None}."""
+    items = list(items)
+    if not items:
+        return {"lo": None, "hi": None, "by": None, "di_file": (None, None), "label": None}
+    di = cluster_interval(items, stat, [r["cluster"] for r in items], n, seed)
+    lab = (cluster_interval(items, stat, [r["label"] for r in items], n, seed)
+           if all(r.get("label") is not None for r in items) else None)
+
+    def width(iv):
+        return -1.0 if iv is None or None in iv else iv[1] - iv[0]
+    by = "label" if lab is not None and width(lab) > width(di) else "di_file"
+    lo, hi = lab if by == "label" else di
+    return {"lo": lo, "hi": hi, "by": by, "di_file": tuple(di), "label": None if lab is None else tuple(lab)}
+
+
 def mean(xs):
     xs = list(xs)
     return sum(xs) / len(xs) if xs else None
@@ -144,12 +162,13 @@ def fewest_above_half(n, conf=CONF):
 
 SHIP_RULE = ("A1. A non-class head ships only if it reads above the value written when it does not ship: Cen, the draw "
              "centre for the predicted amp and class (centre_of over the training labels), on the held-out cell (player "
-             "group and label fold both held out, A5), with a 90% interval clustered by DI file. A continuous head: the "
+             "group and label fold both held out, A5), with a 90% interval: the wider of the one clustered by DI file "
+             "and the one clustered by label key (both recorded; the PR review's finding 3). A continuous head: the "
              "mean of |model - y| - |Cen - y| over the rows where the true label sounds, decided below 0 (the interval's "
              "upper end under 0). A switch: gated on its thresholded call (p above 0.5) against Cen's call, by balanced "
              "accuracy (model less Cen), decided above 0 (the lower end above 0); never on the AUC. Beside each row: the "
              "true-class constant and the class-blind constant (the plan's old baseline), and the seed spread (minor 13)")
-CLASS_RULE = ("the class head reads when its AUC's 90% interval (clustered by DI file) lies above 0.5 on the held-out "
+CLASS_RULE = ("the class head reads when its AUC's 90% interval (the wider of the DI-file and label clusterings) lies above 0.5 on the held-out "
               "cells; its role in the product (the levelling and the stock DIs) waits on DCL at the freeze (A3)")
 
 
@@ -159,14 +178,19 @@ def cont_rows_diff(rows):
     return [(r["cluster"], abs(r["model"] - r["y"]) - abs(r["base"] - r["y"])) for r in rows]
 
 
+def _ivs(iv):
+    return {"lo90": iv["lo"], "hi90": iv["hi"], "interval_by": iv["by"], "by_di_file": iv["di_file"],
+            "by_label": iv["label"]}
+
+
 def gate_cont(rows, n=1000, seed=DIAL_SEED):
-    """(Pure.) A continuous head against a baseline: the mean error difference and its 90% cluster interval.
-    -> {"n", "clusters", "mean", "lo90", "hi90", "decided_better"}."""
-    d = cont_rows_diff(rows)
-    vals = [v for _, v in d]
-    lo, hi = cluster_interval(vals, mean, [c for c, _ in d], n, seed) if d else (None, None)
-    return {"n": len(d), "clusters": len({c for c, _ in d}), "mean": mean(vals), "lo90": lo, "hi90": hi,
-            "decided_better": hi is not None and hi < 0}
+    """(Pure.) A continuous head against a baseline: the mean error difference and its 90% interval, the wider of the
+    DI-file and label clusterings (`wider_interval`). -> {"n", "clusters", "labels", "mean", "lo90", "hi90",
+    "interval_by", "by_di_file", "by_label", "decided_better"}."""
+    d = [dict(r, v=v) for r, (_, v) in zip(rows, cont_rows_diff(rows))]
+    iv = wider_interval(d, lambda rs: mean(r["v"] for r in rs), n, seed)
+    return {"n": len(d), "clusters": len({r["cluster"] for r in d}), "labels": len({r.get("label") for r in d}),
+            "mean": mean(r["v"] for r in d), **_ivs(iv), "decided_better": iv["hi"] is not None and iv["hi"] < 0}
 
 
 def gate_switch(rows, n=1000, seed=DIAL_SEED):
@@ -176,11 +200,11 @@ def gate_switch(rows, n=1000, seed=DIAL_SEED):
         a = balanced_accuracy(rs, lambda r: r["p"] > 0.5)
         b = balanced_accuracy(rs, lambda r: bool(r["base_call"]))
         return None if a is None or b is None else a - b
-    lo, hi = cluster_interval(rows, diff, [r["cluster"] for r in rows], n, seed) if rows else (None, None)
-    return {"n": len(rows), "clusters": len({r["cluster"] for r in rows}),
+    iv = wider_interval(rows, diff, n, seed)
+    return {"n": len(rows), "clusters": len({r["cluster"] for r in rows}), "labels": len({r.get("label") for r in rows}),
             "ba_model": balanced_accuracy(rows, lambda r: r["p"] > 0.5),
             "ba_base": balanced_accuracy(rows, lambda r: bool(r["base_call"])), "mean": diff(rows) if rows else None,
-            "lo90": lo, "hi90": hi, "decided_better": lo is not None and lo > 0}
+            **_ivs(iv), "decided_better": iv["lo"] is not None and iv["lo"] > 0}
 
 
 def auc(scores, labels):
@@ -205,9 +229,9 @@ def gate_class(rows, n=1000, seed=DIAL_SEED):
     """(Pure.) The class head: the AUC of p(crunch) against the true class, with its 90% cluster interval. rows:
     [{"cluster", "y" (1 crunch), "p"}]. -> {"n", "clusters", "auc", "lo90", "hi90", "reads"}."""
     stat = (lambda rs: auc([r["p"] for r in rs], [r["y"] for r in rs]))
-    lo, hi = cluster_interval(rows, stat, [r["cluster"] for r in rows], n, seed) if rows else (None, None)
-    return {"n": len(rows), "clusters": len({r["cluster"] for r in rows}), "auc": stat(rows) if rows else None,
-            "lo90": lo, "hi90": hi, "reads": lo is not None and lo > 0.5}
+    iv = wider_interval(rows, stat, n, seed)
+    return {"n": len(rows), "clusters": len({r["cluster"] for r in rows}), "labels": len({r.get("label") for r in rows}),
+            "auc": stat(rows) if rows else None, **_ivs(iv), "reads": iv["lo"] is not None and iv["lo"] > 0.5}
 
 
 def ship_gate(name, rows, n=1000, seed=DIAL_SEED):
@@ -222,7 +246,8 @@ def ship_gate(name, rows, n=1000, seed=DIAL_SEED):
 
 # --- Cen: the centre written for a head that does not ship ---------------------------------------------------------------------
 
-CEN_RULE = ("per (amp, class) over the training labels' unit values: a continuous head's median over the labels where it "
+CEN_RULE = ("per (amp, class) over the training labels' unit values, each label key once however many pairs carry it "
+            "(the PR review's finding 8): a continuous head's median over the labels where it "
             "sounds; a switch's majority (on when more than half are on; a tie is off). An amp's cell with no label of a "
             "class falls back to the amp's labels of both classes (named in the record). Effects not shipped are off")
 
@@ -250,9 +275,23 @@ def centre_of(rows):
             "sw": {k: int(sum(v) * 2 > len(v)) for k, v in sorted(sw.items())}, "n": len(rows)}
 
 
+def by_label(rows):
+    """(Pure.) Each label key once (the first row of each; rows without a "label" are kept as they are)."""
+    seen, out = set(), []
+    for r in rows:
+        k = r.get("label")
+        if k is not None and k in seen:
+            continue
+        seen.add(k)
+        out.append(r)
+    return out
+
+
 def centres(rows):
-    """(Pure.) {(amp, cls): Cen} with the fallback named. rows: [{"amp", "cls", "cont", "sw"}] (a wide draw carries no
-    class and joins only the amp's fallback). -> {"cells": {"amp|cls": Cen}, "fallback": ["amp|cls"]}."""
+    """(Pure.) {(amp, cls): Cen} with the fallback named, over the labels (`by_label`: a label counts once). rows:
+    [{"amp", "cls", "cont", "sw", "label"}] (a wide draw carries no class and joins only the amp's fallback).
+    -> {"cells": {"amp|cls": Cen}, "fallback": ["amp|cls"]}."""
+    rows = by_label(rows)
     out, fb = {}, []
     for a in AMPS:
         mine = [r for r in rows if r["amp"] == a]
@@ -401,13 +440,14 @@ DBK_RULE = ("A2. Per named drive head, on the held-out cells (trained on one pla
             "the other group's pairs of that fold; each pair tested once), the head against the class-given constant: the "
             "training constant for the pair's amp and TRUE class (centre_of on the cell's training labels), by A1's "
             "measures (a knob: the mean error difference; a switch: balanced accuracy of the 0.5 call against the "
-            "constant's call), 90% interval clustered by DI file. DBK-reads only if a named drive head is decided better "
+            "constant's call), 90% interval the wider of the DI-file and label-key clusterings (both recorded). DBK-reads only if a named drive head is decided better "
             "than that constant; the class AUC alone never reads (A2: on the bank's labels it is near certain). Beside, "
             "never deciding: the class AUC pooled and per tertile of label drive (the amp's gain knob, tertiles within the "
             "amp over the label pool), the class-blind constant, each head per class, the seed spread")
 DBK_TABLE = (
     {"code": DBK_FAULT, "match": ({"checks_ok": False}, {"control_ok": False}),
-     "when": ("the positive control fails (its class AUC's lower end at or under 0.5), or a check fails: a cell or seed "
+     "when": ("the positive control fails (its class AUC's lower end at or under 0.5, or no named drive head on the "
+              "control arm decided better than the class-given constant), or a check fails: a cell or seed "
               "not trained to a finite loss, a pair tested other than once, the pair count not the census's, a rebuilt "
               "mix not the bank's (mix sha256)"),
      "then": "fix and rerun once (the same cells and seeds); a second fault goes to the orchestrator", "best": PRODUCT},
@@ -422,7 +462,29 @@ DBK_TABLE = (
 )
 CONTROL_RULE = ("the positive control: the same net, cells and seeds with the bank's stored guitar-alone render in both "
                 "input channels (no backing, no separation; its loudness in both condition slots); it passes when its "
-                "class AUC's 90% interval lies above 0.5. A failed control voids the read (DBK-fault)")
+                "class AUC's 90% interval lies above 0.5 AND at least one named drive head on the control arm is decided "
+                "better than the class-given constant by A2's measure (the PR review's finding 2: the class alone is near "
+                "certain on the bank's labels, so it cannot show the pipeline reads drive within class). Its drive gates "
+                "are reported beside the main arm's. A failed control voids the read (DBK-fault)")
+
+
+def control_passes(class_gate, drive_gates):
+    """(Pure.) CONTROL_RULE: the control arm's class gate reads and one of its named drive heads is decided better."""
+    return bool(class_gate and class_gate.get("reads")) and any(
+        g.get("decided_better") for h, g in (drive_gates or {}).items() if h in DRIVE_HEADS)
+
+
+MULTIPLICITY_RULE = ("the PR review's finding 9: beside every read of several heads, the count expected to pass by chance "
+                     "(each head one-sided at 5%: 0.05 times the heads read). Phase 0 stays as it is (it gates spend; the "
+                     "user approved the pilot). At the freeze (U4) the ship list is Holm-corrected (ladder_ear.holm) on "
+                     "each head's one-sided bootstrap p; a head that ships uncorrected but not after Holm is named as a "
+                     "possible false ship and written at Cen")
+CHANCE_RATE = 0.05
+
+
+def expected_by_chance(n_heads):
+    """(Pure.) MULTIPLICITY_RULE's count beside a read."""
+    return CHANCE_RATE * n_heads
 
 
 def dbk_states():
@@ -454,7 +516,9 @@ def tertile_of(x, edges):
 
 DHR_RULE = ("each head by A1's ship gate on the cell with both the player group and the label fold held out (A5; the "
             "pilot's 2 player folds by its label folds, every pair tested once); 'reads' = ships by the gate. A head "
-            "undecided with a rising curve (25%, 50%, 100% of the examples) gets more data; it is not dropped")
+            "undecided with a rising curve (25%, 50%, 100% of the examples) gets more data; it is not dropped. Named (the "
+            "PR review's finding 10): 'cd' is met by the class head's plugin AUC, which is near certain on plugin labels "
+            "(A2's point), so DHR-fx and DHR-none are nearly unreachable; the class head's real gate is DCL at the freeze")
 DHR_TABLE = (
     {"code": "DHR-wide", "match": {"cd": True, "fx": True},
      "when": "class or a drive head reads, and an effect switch reads",
@@ -488,7 +552,8 @@ DRT_RULE = ("A4. Zero renders: the dry and drive heads that ship by the pilot's 
             "the ship list. 'Plugin-only': none transfers")
 DRT_TABLE = (
     {"code": "DRT-na", "match": {"applicable": False},
-     "when": "no dry or drive head ships by the pilot (DHR-fx, DHR-none)", "then": "DHR's cell decides", "best": PRODUCT},
+     "when": ("no dry or drive head ships by the pilot (DHR-fx, DHR-none, or any DHR cell where only the class head "
+              "and effect heads read)"), "then": "DHR's cell decides", "best": PRODUCT},
     {"code": "DRT-transfers", "match": {"applicable": True, "transfers": True},
      "when": "a shipped dry or drive head decided better than Cen on the real-amp units",
      "then": "DHR's next step (Phase 2 or the freeze); heads decided worse there leave the ship list", "best": PRODUCT},
@@ -535,12 +600,24 @@ def next_batch_fits(free_gb, mb_per_example, examples, floor_gb=DISK_FLOOR_GB):
     return free_gb - mb_per_example * examples / 1024.0 > floor_gb
 
 
-def seeds_for(fit_minutes):
-    """(Pure.) Minor 13: the pilot's seed count from Phase 0's measured minutes a fit (3 to 5 while it stays in MPS
-    minutes; 2 above, with the seed spread reported beside every row)."""
+PILOT_FITS_PER_SEED = 2 * LABEL_FOLDS * len(NETS) * 4   # crossed cells x nets x curve points (25%, 50%, 100%, half K)
+PILOT_EXAMPLES = 3000
+SEEDS_MAX, SEEDS_MIN, SEEDS_HOURS = 5, 3, 24.0
+SEEDS_RULE = ("minor 13, settled by the PR review (2026-12-16): the pilot trains 5 seeds; 3 only when its projected "
+              "training exceeds 24 h (Phase 0's median minutes a fit, scaled by the pilot's examples over Phase 0's "
+              "training examples a fit, times the pilot's fits a seed: 2 player folds by 4 label folds, 2 nets, 4 curve "
+              "points, times 5 seeds); never 2. Why: about 70% of the old model's answer was seed noise; accuracy first")
+
+
+def projected_hours(fit_minutes, scale=1.0, fits_per_seed=PILOT_FITS_PER_SEED, seeds=SEEDS_MAX):
+    return fit_minutes * scale * fits_per_seed * seeds / 60.0
+
+
+def seeds_for(fit_minutes, scale=1.0, fits_per_seed=PILOT_FITS_PER_SEED):
+    """(Pure.) SEEDS_RULE. scale: the pilot's training examples a fit over Phase 0's."""
     if fit_minutes is None or not math.isfinite(fit_minutes):
-        return PHASE0_SEEDS
-    return 5 if fit_minutes <= 5 else 3 if fit_minutes <= 20 else 2
+        return SEEDS_MAX
+    return SEEDS_MIN if projected_hours(fit_minutes, scale, fits_per_seed) > SEEDS_HOURS else SEEDS_MAX
 
 
 # --- A3: DCL, the class head's freeze read on the 32 built songs -------------------------------------------------------------------
@@ -577,18 +654,23 @@ def dcl_read(calls, known):
 
 # --- A6: DFX, an effect head's freeze read -------------------------------------------------------------------------------------------
 
-FX_BAR = {"max_false_on_rate": 0.20, "min_true_on": 3}   # PROPOSED by the implementer; sealed with this declaration
+FX_BAR = {"max_false_on_rate": 0.20, "min_true_on": 3, "min_truth_off": 5, "min_truth_on": 3}   # settled (the review)
 DFX_RULE = ("A6, read once at the freeze, at zero renders: each effect head that ships by the pilot's gate makes its call "
             "on the 28 held-out effect songs' stored stems (brd-fx's page set; only DI files, sessions and the truth's "
             "on/off are read, after the freeze). It ships only if its false-on rate (false on-calls over the songs with "
-            "the effect off) is at most FX_BAR's and its true on-calls are at least FX_BAR's. Before the sitting, its "
+            "the effect off) is at most FX_BAR's and its true on-calls are at least FX_BAR's; it can meet the bar only "
+            "when the 28 hold at least 5 songs with the effect off and at least 3 with it on, else DFX-off-bar, 'not "
+            "readable on the 28' (the guard is coded here, before anyone reads the 28's on/off counts at the freeze). "
+            "Named: the 28 are plugin wet twins, mostly on GOAT player1's DIs, so from the fans' family of sources; the "
+            "source guard against released songs is DFX-held. Before the sitting, its "
             "on-rate on the brdi-1 stems is reported against its training rate; a head that calls on for more than half "
             "of the brdi-1 songs is held off")
 DFX_TABLE = (
     {"code": "DFX-off-plugin", "match": {"plugin_ships": False},
      "when": "the head does not ship by the pilot's gate", "then": "written off", "best": PRODUCT},
     {"code": "DFX-off-bar", "match": {"plugin_ships": True, "bar_met": False},
-     "when": "it misses the precision bar on the 28 held-out effect songs", "then": "written off", "best": PRODUCT},
+     "when": ("it misses the precision bar on the 28 held-out effect songs, or the 28 are not readable for it (under 5 "
+              "songs off or under 3 on)"), "then": "written off", "best": PRODUCT},
     {"code": "DFX-held", "match": {"plugin_ships": True, "bar_met": True, "released_most": True},
      "when": "it meets the bar but calls on for more than half of the brdi-1 songs",
      "then": "held off (it would fire on most released songs: the source, not the effect)", "best": PRODUCT},
@@ -604,7 +686,8 @@ def dfx_states():
 
 
 def fx_bar(calls, truth, bar=None):
-    """(Pure.) calls, truth: {song: bool}. -> {"true_on", "false_on", "truth_off", "false_on_rate", "bar_met"}."""
+    """(Pure.) calls, truth: {song: bool}. -> {"true_on", "false_on", "truth_off", "truth_on", "false_on_rate",
+    "readable", "bar_met"}."""
     bar = bar or FX_BAR
     tags = sorted(truth)
     missing = [t for t in tags if t not in calls]
@@ -613,9 +696,12 @@ def fx_bar(calls, truth, bar=None):
     tp = sum(bool(calls[t]) and bool(truth[t]) for t in tags)
     fp = sum(bool(calls[t]) and not truth[t] for t in tags)
     off = sum(not truth[t] for t in tags)
+    on = len(tags) - off
     rate = fp / off if off else None
-    return {"true_on": tp, "false_on": fp, "truth_off": off, "false_on_rate": rate,
-            "bar_met": rate is not None and rate <= bar["max_false_on_rate"] and tp >= bar["min_true_on"]}
+    readable = off >= bar["min_truth_off"] and on >= bar["min_truth_on"]
+    return {"true_on": tp, "false_on": fp, "truth_off": off, "truth_on": on, "false_on_rate": rate,
+            "readable": readable,
+            "bar_met": readable and rate is not None and rate <= bar["max_false_on_rate"] and tp >= bar["min_true_on"]}
 
 
 def released_most(calls):
@@ -698,18 +784,22 @@ def dks_next(by_cls):
 
 HEARD_ABOVE, HEARD_BELOW, NOT_KNOWN = "heard above", "heard below", "not known by ear"   # board.READINGS
 READINGS = (HEARD_ABOVE, HEARD_BELOW, NOT_KNOWN)
-MIN_DIFF_CARDS = 6                                 # PROPOSED by the implementer (A7): cards that differ before a level switch
-SHARE_RULE = ("the board's share rule (ladder_ear.pair_row): each song one cluster, a preference 1 or 0, a tie counted "
-              "as half; songs whose two presets have the same sound by the null rule get no card and count as ties "
-              "(half); the 90% t interval on the mean. A level read can switch only with at least MIN_DIFF_CARDS cards "
-              "that differ (on the page). If every song is a tie, the share is 0.5 and the read is level-thin")
+MIN_DIFF_CARDS = 6                                 # settled by the PR review (A7): cards on the page before any ear call
+SHARE_RULE = ("the board's share rule (ladder_ear.pair_row), on the cards on the page only (the PR review's finding 1): "
+              "each card one cluster, a preference 1 or 0, a tie by the listener counted as half, the 90% jackknife t "
+              "interval on the mean. Songs whose two presets have the same sound by the null rule get no card and never "
+              "enter the deciding share; they are reported beside as 'as ties on all songs' (brdd-1's form). With fewer "
+              "than MIN_DIFF_CARDS (6) cards on the page the ear is not read: the reading is 'not known by ear' whatever "
+              "the interval (at 6 a unanimous page first decides by an exact sign read: lower bound 0.61), and a share of "
+              "0.5 or more is level-thin, a stated reason. diff_cards = the cards on the page")
 BRDI_TABLE = (
     {"code": "BRDI-void", "match": {"read": False},
      "when": "under 85% of the cards answered (`board.min_read`)", "then": "the sheet is not read; finish it",
      "best": PRODUCT},
     {"code": "BRDI-above", "match": {"read": True, "reading": HEARD_ABOVE},
-     "when": "the share's 90% interval above 0.5", "then": "the product switches to brd-dial (Phase 5)",
-     "best": DIAL},
+     "when": "the share's 90% interval above 0.5, at least MIN_DIFF_CARDS cards on the page",
+     "then": ("the product switches to brd-dial (Phase 5); a class cost by the score (DKS) is stated beside, as "
+              "DKS-costs-small's is (the ear decides; A7 covers the level case only)"), "best": DIAL},
     {"code": "BRDI-level-switch",
      "match": {"read": True, "reading": NOT_KNOWN, "share_ge_half": True, "dks": ("gains", "neither"), "enough": True},
      "when": ("the interval spans 0.5, the share 0.5 or more, no class decided worse by the score, at least "
@@ -736,7 +826,7 @@ BRDI_TABLE = (
      "when": "the interval spans 0.5, the share under 0.5, a gain by the score and no cost",
      "then": "the user's call, with both numbers", "best": PRODUCT},
     {"code": "BRDI-below", "match": {"read": True, "reading": HEARD_BELOW},
-     "when": "the share's 90% interval below 0.5",
+     "when": "the share's 90% interval below 0.5, at least MIN_DIFF_CARDS cards on the page",
      "then": "keep the product; brd-dial parks, or returns with Phase 2b if unused", "best": PRODUCT},
 )
 BRDI_BESTS = (PRODUCT, DIAL)
@@ -751,22 +841,45 @@ BRDI_BESIDE = ("the built songs by the score (DKS per class)", "where the two pr
 
 def brdi_states():
     out = [{"read": False}]
-    out += [{"read": True, "reading": HEARD_ABOVE, "share_ge_half": True, "dks": d, "enough": e}
-            for d in ("costs", "gains", "neither") for e in (False, True)]
-    out += [{"read": True, "reading": HEARD_BELOW, "share_ge_half": False, "dks": d, "enough": e}
-            for d in ("costs", "gains", "neither") for e in (False, True)]
+    out += [{"read": True, "reading": HEARD_ABOVE, "share_ge_half": True, "dks": d, "enough": True}
+            for d in ("costs", "gains", "neither")]
+    out += [{"read": True, "reading": HEARD_BELOW, "share_ge_half": False, "dks": d, "enough": True}
+            for d in ("costs", "gains", "neither")]
     out += [{"read": True, "reading": NOT_KNOWN, "share_ge_half": s, "dks": d, "enough": e}
             for s in (False, True) for d in ("costs", "gains", "neither") for e in (False, True)]
     return out
 
 
+def brdi_share(cards, no_card=0):
+    """(Pure apart from ladder_ear's interval helpers.) SHARE_RULE. cards: [(cluster, preference)] for the cards on the
+    page (1 brd-dial, 0 the product, 0.5 a tie by the listener); no_card: the songs with the same sound by the null rule
+    (no card). -> {"cards", "share", "lo90", "hi90", "reading" (floored by MIN_DIFF_CARDS), "reading_interval",
+    "above", "below", "ties", "sign_p_above", "sign_p_below", "all_songs": the share as ties on all songs (beside)}."""
+    from learn import ladder_ear as L
+
+    cards = list(cards)
+    iv = L.mean_interval(cards) if cards else None
+    lo, hi = (iv or {}).get("lo"), (iv or {}).get("hi")
+    raw = L.reading(lo, hi)
+    above, below = sum(v == 1.0 for _, v in cards), sum(v == 0.0 for _, v in cards)
+    pad = cards + [(f"no-card-{i}", 0.5) for i in range(int(no_card))]
+    beside = L.mean_interval(pad) if pad else None
+    return {"cards": len(cards), "no_card": int(no_card), "share": (iv or {}).get("mean"), "lo90": lo, "hi90": hi,
+            "reading_interval": raw, "reading": raw if len(cards) >= MIN_DIFF_CARDS else NOT_KNOWN,
+            "above": above, "below": below, "ties": len(cards) - above - below,
+            "sign_p_above": L.sign_p(above, above + below), "sign_p_below": L.sign_p(below, above + below),
+            "all_songs": None if beside is None else {"share": beside["mean"], "lo90": beside["lo"],
+                                                       "hi90": beside["hi"]}}
+
+
 def brdi_state(read, reading, share, dks_by_cls, diff_cards):
-    """(Pure.) BRDI's state from the page's read (`read`: answered enough; `reading`, `share`), DKS per class and the
-    number of cards that differ."""
+    """(Pure.) BRDI's state from the page's read (`read`: answered enough; `reading`, `share`: `brdi_share`'s, on the
+    cards only), DKS per class and the cards on the page. Under MIN_DIFF_CARDS cards the ear is not read (SHARE_RULE)."""
     if not read:
         return {"read": False}
-    return {"read": True, "reading": reading, "share_ge_half": share is not None and share >= 0.5,
-            "dks": dks_summary(dks_by_cls), "enough": int(diff_cards) >= MIN_DIFF_CARDS}
+    enough = int(diff_cards) >= MIN_DIFF_CARDS
+    return {"read": True, "reading": reading if enough else NOT_KNOWN,
+            "share_ge_half": share is not None and share >= 0.5, "dks": dks_summary(dks_by_cls), "enough": enough}
 
 
 def brdi_code(read, reading, share, dks_by_cls, diff_cards):
@@ -778,7 +891,7 @@ def brdi_reason(code, dks_by_cls):
     if code == "BRDI-level-cost":
         worse = [c for c in CLASSES if dks_by_cls.get(c) in DKS_COSTS]
         return f"decided worse by the score on {' and '.join(worse)}"
-    return {"BRDI-level-thin": f"fewer than {MIN_DIFF_CARDS} cards differ",
+    return {"BRDI-level-thin": f"fewer than {MIN_DIFF_CARDS} cards on the page: the ear is not read",
             "BRDI-lean-keep": "the ear leans against and the score does not favour it",
             "BRDI-below": "heard below", "BRDI-void": "not read"}.get(code)
 
@@ -845,7 +958,10 @@ USER = {"date": "2026-12-16",
         "tie_rule": "tie goes to newer: keeping the incumbent on a level result needs a stated reason"}
 ORCHESTRATOR = {
     "letters": ("brdi-1's letters are each product as it would output: today's product with its research effects; "
-                "brd-dial with its own song-read effects (A8)"),
+                "brd-dial with its own song-read effects (A8). Source (the PR review's finding 6): the product letter on "
+                "brdu-1's 11 songs = the sealed brd-tame preset plus the research effects, recorded and sealed per song "
+                "(in phase_board_dial_released) before any install, because the skill's research is not deterministic "
+                "code; the new songs run the full product"),
     "per_class_switch": ("not offered (the user prefers one route, 2026-12-15); a cost on one class keeps the product "
                          "with the stated reason and goes back to Phase 2b"),
     "amendments": "A1-A8 binding, minor 9-14 accepted as written, 2026-12-16"}
@@ -866,7 +982,10 @@ AMENDMENTS = {
 MINOR = {
     "9": ("the fallback when separation or the net fails (no brd-dial preset): Cen at research's class for the amp "
           "research names (else the stock-DI pick over Cen's three per-amp answers where a stem exists); on a switch "
-          "brd-model is retired from every path, the fallback included"),
+          "brd-model is retired from every path, the fallback included (settled by the PR review: brd-model is about "
+          "level with Cen by the score and near-constant; keeping it for a rare fallback keeps a second model). The "
+          "trade-off, named in Phase 5's plan and the user update: brd-model reads the mix without a separator, so it "
+          "could still run when separation fails; Cen does not use the song at all"),
     "10": ("the census reports the centre pool by class and amp and, for each Phase 3 truth with a preset, the distance "
            "to its amp's nearest centre against sigma; if coverage is thin, leaving out only the protected songs' truths "
            "and releasing the other drawable labels is a delegated technical call; the player overlap is home ground"),
@@ -877,7 +996,7 @@ MINOR = {
            "[-0.042, +0.058], a gain beyond 0.042 ruled out) and brd-one's DRV (not readable, leaning worse, +0.014): "
            "the dry heads are expected near Cen; the bet is on class, pedals and effects. D_CC's exposure is a median "
            "6.2 dB under, alone in 78 of 3,033 (the -9 dB was T1's draws); the space is 115 controls with 116 heads"),
-    "13": "seeds: Phase 0 runs PHASE0_SEEDS (3) and measures a fit's minutes; the pilot's count is seeds_for(minutes)",
+    "13": "seeds: Phase 0 runs PHASE0_SEEDS (3) and measures a fit's minutes; the pilot's count is seeds_for: " + SEEDS_RULE,
     "14": ("full_space.py and every route_guard.PIN_FILES file are imported or wrapped, never edited; ROADMAP, "
            "DOCS-INDEX and ledger text change only in U0 and the results PRs; training never runs beside a separation "
            "or a render (one MPS job); torch tests use pytest.importorskip"),
@@ -888,15 +1007,23 @@ DRIFT_SIGNALS = (
     "constant, so a class read alone cannot pass it (A2)",
     "the start preset is one output among all controls, never the target",
 )
-PROPOSED = {
-    "FX_BAR": ("A6's precision bar: false-on rate at most 0.20 of the held-out songs with the effect off, and at least 3 "
-               "true on-calls; proposed by the implementer, open to the review"),
-    "MIN_DIFF_CARDS": "A7's minimum of differing cards before a level read can switch: 6; proposed, open to the review",
-    "seeds_for": "minor 13's seed rule (5 up to 5 min a fit, 3 up to 20 min, else 2); proposed, open to the review",
-    "DRT ship list": "A4: a head decided worse than Cen on the real-amp units leaves the ship list; proposed",
-    "label drive": ("A2's tertiles: the amp's gain knob (render_pairs.GAIN_KNOB) in unit space, tertiles within the amp "
-                    "over the bank's label pool; proposed"),
-    "control input": "the guitar-alone render in both input channels (CONTROL_RULE); proposed",
+SETTLED_BY = ("settled by the review (pr-737-review.md, 2026-12-16; delegated technical calls under the user's standing "
+              "instruction of 2026-11-23)")
+SETTLED = {
+    "FX_BAR": ("A6's precision bar: false-on rate at most 0.20 of the held-out songs with the effect off, at least 3 true "
+               "on-calls, and readable only with at least 5 songs off and 3 on among the 28 (else DFX-off-bar)"),
+    "MIN_DIFF_CARDS": ("6 cards on the page, on the cards-only share (finding 1); under 6 the ear is not read and a share "
+                       "of 0.5 or more is level-thin"),
+    "seeds_for": SEEDS_RULE,
+    "DRT ship list": ("A4: a head decided worse than Cen on the real-amp units leaves the ship list; after Phase 2b with "
+                      "no transfer the dry and drive heads are written at Cen; class and effect heads go on only through "
+                      "DCL and DFX"),
+    "label drive": ("A2's tertiles (descriptive, never deciding): the amp's gain knob (render_pairs.GAIN_KNOB) in unit "
+                    "space, tertiles within the amp over the label pool"),
+    "control input": "the guitar-alone render in both input channels; the pass rule also needs a drive head (CONTROL_RULE)",
+    "within class": ("A2's constant per (amp, true class), pooled, each class beside (pooling against a per-class "
+                     "baseline measures the information beyond the class; crunch is about two thirds of the pooled read)"),
+    "fallback": "minor 9: Cen at research's class, brd-model retired from every path; the trade-off named (MINOR['9'])",
 }
 
 
@@ -950,7 +1077,12 @@ def census_rules():
             "leak_rule": LEAK_RULE, "kinds": list(LEAK_KINDS),
             "protected": {"built": "brda-1's 19 and brdd-1's 13 (board_tame_built.set_songs)",
                           "effects": "brd-fx's page draw: 28 (board_delay_page.held_out_units: DI files and sessions only)",
-                          "released": "brdu-1's 11 (board_one.released_songs) and released-3's slot (empty)"},
+                          "released": ("brdu-1's 11 (board_one.released_songs) and released-3's slot (empty); each "
+                                       "song's band from the data-side table <data>/board-dial/bands.json, never "
+                                       "parsed from the file name (the PR review's finding 7); the census refuses "
+                                       "while a song has no entry"),
+                          "effects_sessions": ("a non-GOAT effect DI's recording session from its path and its band "
+                                               "from its player, as for brdd-1 (finding 4)")},
             "key": KEY_CENSUS, "renders": 0, "separations": 0}
 
 
@@ -961,9 +1093,10 @@ def declaration():
         "declared": ("2026-12-16, units U0-U2 of the brd-dial plan (2026-12-16) with its review's binding amendments A1-A8 "
                      "and minor items 9-14 (PASS WITH AMENDMENTS, all accepted) and the user's answers of 2026-12-16; "
                      "zero renders"),
-        "sources": {"plan": "handover, sha256 fa2522826f03...", "review": "handover, sha256 e66f52fe1012..."},
+        "sources": {"plan": "handover, sha256 fa2522826f03...", "review": "handover, sha256 e66f52fe1012...",
+                    "pr_review": "handover pr-737-review.md (PASS WITH FIXES; findings 1-11 applied, settlements 1-8)"},
         "gate": GATE, "user": USER, "orchestrator": ORCHESTRATOR, "amendments": AMENDMENTS, "minor": MINOR,
-        "proposed": PROPOSED, "drift_signals": list(DRIFT_SIGNALS),
+        "settled": {"by": SETTLED_BY, "choices": SETTLED}, "drift_signals": list(DRIFT_SIGNALS),
         "names": {"entry": DIAL, "read": READ, "opponent": f"{PRODUCT} (product {PRODUCT_VERSION})", "nets": list(NETS),
                   "page_db": PAGE_DB, "data_folder": f"<data>/{ROOT_DIR}/", "grepped_free": list(NAMES_GREPPED),
                   "taken": NAMES_TAKEN},
@@ -977,7 +1110,8 @@ def declaration():
         "tables": {name: {"cells": [{k: c[k] for k in ("code", "match", "when", "then", "best")} for c in t]}
                    for name, (t, _) in TABLES.items()},
         "rules": {"DHR": DHR_RULE, "DRT": DRT_RULE, "DCL": DCL_RULE, "DFX": DFX_RULE, "fx_bar": FX_BAR,
-                  "grow": GROW_RULE, "disk_floor_gb": DISK_FLOOR_GB, "DKS": DKS_RULE, "not_readable_band":
+                  "grow": GROW_RULE, "disk_floor_gb": DISK_FLOOR_GB, "seeds": SEEDS_RULE,
+                  "multiplicity": MULTIPLICITY_RULE, "DKS": DKS_RULE, "not_readable_band":
                   NOT_READABLE_BAND, "heard_size": HEARD_SIZE, "share": SHARE_RULE, "min_diff_cards": MIN_DIFF_CARDS,
                   "brdi_deciding": BRDI_DECIDING, "brdi_beside": list(BRDI_BESIDE)},
         "renders": {"declaration": 0, "phase0": 0, "pilot_about": 6000, "pilot_separations_about": 3060,
