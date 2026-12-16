@@ -203,7 +203,8 @@ are now available through Git history. Commands in their plans describe the orig
 
   **brd-one** (declared 2026-12-16, its own section of the same plan; code `learn/board_one.py` (the declaration, the
   tables CLP, OCL, PARTS, CARRY, BRDU2, DRV, SCUT and SEARCH, the class pick, brd-one's chain and its search seam) and
-  `learn/board_one_check.py` (Phase 0's runner: the class pick and the sfl-october levelling check); ledger
+  `learn/board_one_check.py` (Phase 0's runner: the class pick and the sfl-october levelling check),
+  `learn/board_one_srch.py` (the two search checks' runner, DRV and SCUT); ledger
   `phase_board_one` and its later keys). One route for every song, the class picked from the song, one levelling;
   read as brdu-2 against brd-model on the released songs. Zero renders at declaration.
 
