@@ -268,15 +268,28 @@ def halt_if_stopped(data=None):
         raise SystemExit(why)
 
 
+KEY_AMEND = O.KEY_CHECK + "_amend"                 # a code fix during the run: plan commit -> the fixed commit
+
+
+def amended(entry, plan, head):
+    """(Pure.) origin/main's ledger holds an amendment from plan.json's commit to HEAD (a reviewed fix merged during
+    the run, sealed with the files written before it), or None. -> the amendment or None."""
+    for a in (entry or {}).get(KEY_AMEND) or []:
+        if isinstance(a, dict) and a.get("from") == plan.get("commit") and a.get("to") == head:
+            return a
+    return None
+
+
 def run_guard(data=None, entry=None, code=None):
-    """Every step after `plan`: no coded stop, the guard, then HEAD is plan.json's commit. -> plan."""
+    """Every step after `plan`: no coded stop, the guard, then HEAD is plan.json's commit, or the commit a sealed
+    amendment (`KEY_AMEND`) names for it. -> plan."""
     from learn import board_tame_run as TR
 
     halt_if_stopped(data)
-    _, head = guard(entry, code)
+    entry, head = guard(entry, code)
     plan = the_plan(data)
     why = TR.plan_commit_refusal(plan, head)
-    if why:
+    if why and not amended(entry, plan, head):
         raise SystemExit(why)
     return plan
 
@@ -650,8 +663,11 @@ def ocl_prepare(t, plan, data=None):
     rb = d / "rebuild.json"
     if not rb.exists():
         fold = int(sp["fold"])
+        net = RB.pinned_net(fold)       # brda-1's held-out fold: NETS (0, 2) or NETS_REAL (1, 3), as brda-1 rebuilt it
+        if net is None:
+            stop("ocl", O.OCL_STOPS[2], f"{t}: fold {fold} has no pinned C′ net", data)
         stem = np.asarray(np.load(d / "window.npz")["stem"], np.float64)
-        save_once(rb, {"schema": PR.SCHEMA_REBUILD, "fold": fold, "net_sha256": RB.NETS[fold],
+        save_once(rb, {"schema": PR.SCHEMA_REBUILD, "fold": fold, "net_sha256": net,
                        "average_sha256": RB.AVERAGE_SHA, "stem_sha256": SS.npy_sha(stem), "recipe": RB.RECIPE_RULE,
                        "fallback": None, "di_sha256": file_sha(d / "rebuilt.npy"),
                        "source": "brda-1's stored October C′ rebuild (board-realamp/work/di/), its fold the stored "
@@ -801,7 +817,8 @@ def record_files(plan, data=None):
     return files, miss
 
 
-def do_records(data=None):
+def do_records(data=None, entry=None):
+    """records.json, once; `entry` (origin/main's ledger) adds the amendments from the plan's commit (KEY_AMEND)."""
     plan = the_plan(data)
     files, miss = record_files(plan, data)
     if miss and not stop_path(data).exists():
@@ -817,6 +834,9 @@ def do_records(data=None):
            "missing": miss, "stopped": stop_path(data).exists(),
            "renders": {"clp": clp_r, "ocl": ocl_r, "all": clp_r + ocl_r},
            "songs": {"clp": len(plan["clp"]["order"]), "ocl": len(plan["ocl"]["order"])},
+           "commits": {"plan": plan.get("commit"), "amendments": [
+               a for a in (entry or {}).get(KEY_AMEND) or [] if isinstance(a, dict) and a.get("from") == plan.get(
+                   "commit")]},
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(records_path(data), doc, data)
     return doc, file_sha(records_path(data))
@@ -983,7 +1003,9 @@ def main(argv=None):
             n = fn(plan, a.shard, a.data_dir, log=log)
             print(f"{a.cmd.upper()} DONE {a.shard[0]}/{a.shard[1]}: {n} renders, {time.time() - t0:.0f} s")
     elif a.cmd == "records":
-        doc, sha = do_records(a.data_dir)
+        from learn import product_parity as PP
+
+        doc, sha = do_records(a.data_dir, PP.main_entry())
         print(f"RECORDS DONE: {len(doc['files'])} files, {doc['renders']['all']} renders, stopped {doc['stopped']}; "
               f"for {O.KEY_CHECK}: sha256 {sha}")
     elif a.cmd == "summary":

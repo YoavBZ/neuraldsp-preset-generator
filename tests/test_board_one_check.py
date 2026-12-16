@@ -598,3 +598,35 @@ def test_an_ocl_stop_with_picks_incomplete_reads_stopped(tmp_path, monkeypatch):
     out = C.outcome_doc(plan, tmp_path, sessions={})
     assert out["clp"] == {"code": None, "why": "picks incomplete"} and out["ocl"]["code"] == O.OCL_STOPPED
     assert out["parts"]["code"] == "PARTS-stopped"
+
+
+# --- the fold fix (2026-12-16: brda-1's held-out folds 1 and 3 are in NETS_REAL) --------------------------------------------
+
+@pytest.mark.parametrize("fold", [0, 1, 2, 3])
+def test_the_rebuild_record_names_the_folds_pinned_net(tmp_path, fold):
+    from learn import board_rebuild as RB
+
+    plan, _ = _ocl_plan(tmp_path)                                         # the made-up brda-1 world, planned
+    plan["ocl"]["songs"][TAG]["fold"] = fold
+    d = C.ocl_prepare(TAG, plan, tmp_path)
+    rb = json.loads((d / "rebuild.json").read_text())
+    assert rb["fold"] == fold and rb["net_sha256"] == RB.pinned_net(fold) is not None
+
+
+def test_a_fold_with_no_pinned_net_stops(tmp_path):
+    plan, _ = _ocl_plan(tmp_path)                                         # the made-up brda-1 world, planned
+    plan["ocl"]["songs"][TAG]["fold"] = 7
+    with pytest.raises(SystemExit, match="STOPPED"):
+        C.ocl_prepare(TAG, plan, tmp_path)
+    assert json.loads(C.stop_path(tmp_path).read_text())["reason"] == O.OCL_STOPS[2]
+
+
+def test_an_amendment_on_main_lets_the_fixed_commit_run_the_plan(tmp_path):
+    C.save_once(C.plan_path(tmp_path), {"commit": "aaa"}, tmp_path)
+    d = O.declaration()
+    with pytest.raises(SystemExit):
+        C.run_guard(tmp_path, {O.KEY: d}, (True, "", "bbb"))
+    amend = [{"from": "aaa", "to": "bbb", "fix": "made up"}]
+    assert C.run_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "bbb"))["commit"] == "aaa"
+    with pytest.raises(SystemExit):                                       # only the named commit
+        C.run_guard(tmp_path, {O.KEY: d, C.KEY_AMEND: amend}, (True, "", "ccc"))
