@@ -661,7 +661,7 @@ DFX_RULE = ("A6, read once at the freeze, at zero renders: each effect head that
             "the effect off) is at most FX_BAR's and its true on-calls are at least FX_BAR's; it can meet the bar only "
             "when the 28 hold at least 5 songs with the effect off and at least 3 with it on, else DFX-off-bar, 'not "
             "readable on the 28' (the guard is coded here, before anyone reads the 28's on/off counts at the freeze). "
-            "Named: the 28 are plugin wet twins, mostly on GOAT player1's DIs, so from the fans' family of sources; the "
+            "Named: the 28 are plugin wet twins, mostly on one GOAT player's DIs, so from the fans' family of sources; the "
             "source guard against released songs is DFX-held. Before the sitting, its "
             "on-rate on the brdi-1 stems is reported against its training rate; a head that calls on for more than half "
             "of the brdi-1 songs is held off")
