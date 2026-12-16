@@ -269,7 +269,8 @@ lives in the linked documents. Last updated 2026-12-13.
       goes to a decision agent, the user's delegation).
   - Beside, two search checks from the search review: a drive stage on 21 built crunch songs (DRV) and a cost cut on
     TMK's 32 built songs (SCUT). Each folds into brd-one's search only on its declared read; neither gates the sitting.
-  - LVL is cut (the user: not needed). Zero renders so far.
+  - LVL is cut (the user: not needed).
+  - The search checks' runner (`learn/board_one_srch.py`) is in its own code PR. Its renders run only after its review and merge, and never beside Phase 0's.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already
