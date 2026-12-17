@@ -292,6 +292,17 @@ lives in the linked documents. Last updated 2026-12-13.
     positive control (the guitar-alone render) must read class and a drive head.
   - On DBK-reads the pilot runs (the user's go, given 2026-12-16). Every later read (DHR, DRT, DCL, DFX, DKS, BRDI) is
     coded and tested now; a head ships only above Cen, the value written when it does not ship.
+  - **Phase 0 read DBK-reads (2026-12-17, audited CONFIRMED WITH CORRECTIONS; ledger `phase_board_dial_bank`)**, by
+    the score on plugin renders: one head, input gain, decided better than the class-given constant, −0.021
+    [−0.039, −0.004] (clean only); it would not pass Holm at the freeze unless the pilot strengthens it, and it shows
+    nothing about the class in the product, the pedal switches or the effects. It authorises the pilot only.
+  - The pilot's amendment (ledger `phase_board_dial_pilot_amend`, zero renders): the fan builder (U3) and the pilot's
+    read, batches and freeze (U4), with the audit's corrections: 5 seeds by a like-for-like projection (C1), the epoch
+    cap 100 with capped fits as check rows (C2, DHR-capped on any non-shipping head over capped fits; re-fit at cap
+    200, once), renders at or below −70 LUFS refused and the quiet rows reported beside (C3), label folds by capture
+    (C4); and the PR review's fixes: Holm over every head read with (k + 1) / (n + 1) p on 20,000 resamples, the pilot
+    gated on Phase 0's sealed outcome, a batch and the freeze gated on the pilot's sealed outcome and DRT's record.
+    The draw is sealed before any render. Next: the pilot (about 6,000 renders, 3,060 separations).
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already

@@ -34008,6 +34008,177 @@
     },
     "renders": 0,
     "separations": 0
+   },
+   "phase_board_dial_bank": {
+    "sealed": "brd-dial Phase 0's records (report.json), after the read and before its outcome: DBK-reads (audit 2026-12-17 CONFIRMED WITH CORRECTIONS); its outcome phase (phase_board_dial_bank_outcome) is written separately",
+    "sha256": "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942",
+    "code": "b5f4fcca55535ddf5cfe54580e23f396b1c86cfc",
+    "cell": "DBK-reads",
+    "census_sha256": "76db456958d384ac9c9e265b899953321a2d6b78c259eeeab9c07b7088a44139",
+    "counts": {
+     "pairs": 2542,
+     "label_folds": 142,
+     "fits": 48,
+     "fits_at_epoch_cap": {
+      "main": 5,
+      "control": 12
+     }
+    },
+    "pilot_seeds_as_coded": 3,
+    "renders": 0,
+    "separations": 0
+   },
+   "phase_board_dial_pilot_amend": {
+    "declared": "2026-12-17, units U3 (the fan builder) and U4 (the pilot's fits and read, the batches, the freeze) of the brd-dial plan, with the Phase 0 audit's corrections C1-C4 (orchestrator, audit corrections 2026-12-17); zero renders",
+    "source": "handover brd-dial-p0-audit.md (2026-12-17; CONFIRMED WITH CORRECTIONS, the cell DBK-reads)",
+    "corrections": {
+     "by": "orchestrator, audit corrections 2026-12-17",
+     "C1": "5 seeds. seeds_for's projection made like for like: Phase 0's minutes a training example a fit (the main arm's median of minutes over fit size, 0.00179 in the audit) times the pilot's training examples summed over its fits a seed (each crossed cell's training examples after its early-stopping share, both nets at full size, then the picked net's curve points by their sizes: 0.25, 0.5 and half the windows, 0.5) times the seeds. Both projections are recorded: the old one as coded (28.68 h, 3 seeds) and the new one",
+     "C2": "the epoch cap raised from 30 to 100 for the pilot and every later fit, early stopping unchanged (patience 4). Each fit that still runs to the cap is a check row. A gate row that rests on a capped fit is reported and never read as 'none': a DHR state that would be DHR-none while a head's row rests on a capped fit is the check stop DHR-capped, not a cell",
+     "C3": "the fan builder records each render's integrated loudness and its two halves' and refuses a render at or below the meter's floor (-70 LUFS, song_aug.lufs's clamp) in any of the three; the refused example takes its next sealed alternate draw. Every gate row is reported with the examples whose render is under -50 LUFS left out beside it; that row never decides",
+     "C4": "label folds by capture: every label of one capture (all its amp versions: the key before '#') falls in the same fold; the folds stratified by the capture's class signature, seeded, dealt round-robin. A wide draw (no centre) takes a seeded fold of its own id"
+    },
+    "wording": {
+     "W1": "input gain's one-sided bootstrap p is about 0.02, above Holm's 0.05/7 at the freeze: it ships only if the pilot strengthens it",
+     "W2": "drive2 is worse than the true-class constant (an oracle the product lacks), not plainly decided worse",
+     "W3": "cap counts: 5 and 12 fits ran 30 epochs; 4 and 10 were still improving when the cap cut them",
+     "W4": "main against control: the backings are disjoint between the player groups, the mix draws do not predict the class (AUC 0.50-0.51) and the length is fixed; the likely cause is that the control's input is not level-normalised and its fits were cut by the cap",
+     "W5": "beside-only fragility: 384 of 2,542 bank renders under -50 LUFS (76 at the -70 clamp, mis-levelled by about 5 dB in their mixes); two cuts made after the fact (test rows with no sibling capture in training; renders above -50 LUFS) each leave input gain undecided",
+     "W6": "pilot seeds: 3 as coded (28.68 h); like for like about 5.3 h for 5 seeds at the measured rate, so 5 (C1)",
+     "W7": "the pass rests on input gain, a dry knob the plan expects near Cen; it shows nothing about the class in the product, the pedal switches or the effects"
+    },
+    "gate": {
+     "board_entry": "brd-dial (T10)",
+     "product_change": "the search starts from the dial preset, with its effects, class and switches",
+     "cheapest": "the pilot is the next declared step (DBK-reads)",
+     "next": "the DHR table, then DRT",
+     "end_to_end": "brdi-1 by ear against the product decides"
+    },
+    "draw": {
+     "windows": 300,
+     "k": 10,
+     "smoke": {
+      "windows": 6,
+      "k": 2
+     },
+     "jitter_share": 0.8,
+     "effect_on_p": "1/3",
+     "factory_share": 0.5,
+     "alternates": 3,
+     "draw_tries": 1000,
+     "feedback_max": 0.6,
+     "rule": "per part, seeded (DIAL_SEED, the part's name): the windows from the census's kept windows, half from each player group, unused windows first (Phase 2's 'new windows first'); per window K examples. An example: the amp uniform; a centre label uniform among the census's centre labels of that amp; mode jitter (p 0.8) or wide; every learned control (full_space.dims and the springs) jittered around the centre (sigma 0.1 in unit space, switches kept with p 0.7, else a fair coin) or drawn wide (uniform; the gate threshold under the factory 95th percentile; switches a fair coin), full_space's rule on all controls rather than its new ones only; then reverb, delay and tremolo each on with p 1/3: an on-block half factory (a census factory file with the effect on, held-out files excluded, board_fx.block_settings as shipped or reduced at the file's own tempo) and half uniform (the module's learned controls uniform in unit space), an off effect switched off; sync off, ping-pong off and width 0 (board_fx.FIXED), the doubler off, every section on; a uniform block's delay feedback is drawn under 0.6 and a factory block's delay feedback above 0.6 is set to 0.6, the file kept with its time and mix (the PR #739 review's point 3: 4 of the 56 held-in delay files; the count is in draw.json); a draw with both cabs off is redrawn (up to 1,000 tries; the feedback check stays as a guard). The class label is the centre's (a wide draw carries none). Each example also draws its backing section (its group's census-kept sections, never its window's own session or band: board_retrain.backing_out) and its mix (board_retrain.MIX), and 3 sealed alternate presets taken in order when C3 refuses a render"
+    },
+    "build": "bank: each used backing section built as stem_pairs.bank_section builds it (CPU). render (3 shards, the render-path gate, a fresh process a render with one silent prime: board_fx_build.render_doc; at most 3 render processes): each example's preset through its window's measured DI section (the stem-pairs bank's windows/<id>.npy, read only, its sha256 checked), its loudness and its halves' recorded and C3's refusal applied (the next alternate is rendered); the mix (stem_pairs.mix_of) stored as 24-bit FLAC with its sha256; the render kept only for the 30 seeded lag examples, the smoke run and the repeats. separate (the msst venv, MPS, one MPS job, never beside a render): the throughput check first (20 mixes at batch 1, 2 and 4; a batched stem must match the unbatched within -60 dB, else batch 1), then each mix through X-LANCE as the product calls it (direct_stems.stem_separator(trusted_data.SEP)) and the stem stored as 24-bit FLAC. features (CPU): the stem's and the mix's uint8 mel halves (pretrain_set.halves_mel), their half loudness, the stem's lag features (dial_net.lag_features), the label (full_space.encode) and the class; the centres' encodings once a part",
+    "checks": "verify draw: every window, backing session and centre in the census's kept sets (no leak hit), K examples a window, every draw within its tries. verify renders: every example rendered or refused with every alternate (counted; each refused draw topped up by its alternate), the first two examples' repeats bit-exact (else a stop), the GCC-PHAT render lag in board_retrain's calibrated band. verify stems: stem_pairs' stem checks (finite, the length, not silent), the stem-vs-render lag (board_retrain.stem_lag_ok2) on the kept renders, the mixes rebuilt to their sha256 on the kept renders, 3 product-path checks within -60 dB, MB an example on the first 100. The smoke run (12 examples) passes these before the pilot's own renders",
+    "fit": {
+     "cells": [
+      "one|0",
+      "one|1",
+      "one|2",
+      "one|3",
+      "two|0",
+      "two|1",
+      "two|2",
+      "two|3"
+     ],
+     "label_folds": "C4: by capture",
+     "curve": [
+      [
+       "p100",
+       1.0,
+       "examples"
+      ],
+      [
+       "p25",
+       0.25,
+       "examples"
+      ],
+      [
+       "p50",
+       0.5,
+       "examples"
+      ],
+      [
+       "half_windows",
+       0.5,
+       "windows"
+      ]
+     ],
+     "epochs": 100,
+     "patience": 4,
+     "seeds": "C1: seeds_for(phase0_rate, pilot_example_fits)",
+     "order": "the gradient check (MPS against CPU on dial-t's first real batch: the lag branch's), then for each seed the 8 crossed cells with both nets at full size; the net pick (NET_PICK_RULE); then the picked net's curve points (25%, 50%, half the windows at full K); the read (DHR) with C2's check rows and C3's beside rows; report.json once; then the seal phase_board_dial_pilot"
+    },
+    "read": {
+     "dhr": "each head by A1's ship gate on the cell with both the player group and the label fold held out (A5; the pilot's 2 player folds by its label folds, every pair tested once); 'reads' = ships by the gate. A head undecided with a rising curve (25%, 50%, 100% of the examples) gets more data; it is not dropped. Named (the PR review's finding 10): 'cd' is met by the class head's plugin AUC, which is near certain on plugin labels (A2's point), so DHR-fx and DHR-none are nearly unreachable; the class head's real gate is DCL at the freeze",
+     "capped": "the epoch cap raised from 30 to 100 for the pilot and every later fit, early stopping unchanged (patience 4). Each fit that still runs to the cap is a check row. A gate row that rests on a capped fit is reported and never read as 'none': a DHR state that would be DHR-none while a head's row rests on a capped fit is the check stop DHR-capped, not a cell",
+     "capped_reach": "any named head that does not ship while its rows rest on capped fits (any capped full-size fit of the picked net) is DHR-capped, whatever the state (the PR #739 review's F2); capped fits at the curve points are reported beside the rising-curve read",
+     "capped_then": "re-fit the capped fits (each capped net, point, cell and seed, its own seed) at the cap 200, the other fits' states copied unchanged, and rerun the read once into a new read folder (reads/<part>-cap200; report.json is written once); a second DHR-capped stops for the orchestrator's decision",
+     "cap_refit": 200,
+     "quiet_beside": "the fan builder records each render's integrated loudness and its two halves' and refuses a render at or below the meter's floor (-70 LUFS, song_aug.lufs's clamp) in any of the three; the refused example takes its next sealed alternate draw. Every gate row is reported with the examples whose render is under -50 LUFS left out beside it; that row never decides",
+     "net_pick": "the plan's net pick, read in the crossed cells at full size: dial-t ships only if a time-effect head (the reverb, delay and tremolo modules' switches and knobs) is decided better than dial-p's (paired on the same rows: |t - y| - |p - y| decided below 0, or the switch's balanced accuracy decided above 0) and no named head is decided worse than dial-p's on either held-out player group; else dial-p. 'Group' is read as both the head groups and the player groups (the stricter reading; the implementer's, named for the review)",
+     "mics": "gate_cat: accuracy against Cen's mode (the plan names no mic rule)",
+     "heads": {
+      "class": "class",
+      "drive": [
+       "drive1/drive1Active",
+       "drive2/drive2Active",
+       "compressor/compressorActive",
+       "parameters/inputGain",
+       "pr12Amp/pr12Volume",
+       "sw50rAmp/sw50rVolume",
+       "ac20Amp/ac20Volume"
+      ],
+      "effects": [
+       "reverb/reverbActive",
+       "delay/delayActive",
+       "tremolo/tremoloActive"
+      ]
+     }
+    },
+    "grow": {
+     "rule": "batches of 3,000, new windows first; after each, retrain and re-read the crossed held-out cells. A batch that improves no named head by more than its interval's half-width stops the growth. The next batch runs only if free disk after it stays above 25 GB at the measured rate",
+     "batch_windows": 300,
+     "disk_floor_gb": 25.0,
+     "draw_keys": "phase_board_dial_pilot_draw for the pilot; phase_board_dial_batch<n>_draw for batch n"
+    },
+    "freeze": {
+     "rule": "the frozen nets: the picked net trained on every example of every part (both player groups, all folds), its seeds as fitted, early stopping on 10% of the DI files, the cap 100; each state's sha256; the ship list from the last crossed read (A1's gate, then Holm: HOLM_RULE; DRT's removals applied); Cen per (amp, class) over every centre label (each once; the mics' mode beside); the readout (continuous: mixture median; switches: p above 0.5; mics: the arg max; class: p(crunch) above 0.5); then, at zero renders, DCL on the 32 built songs' stored product stems, DFX on the 28 held-out effect songs' stored stems and the effect heads' on-rate on the brdi-1 stems, per amp (FREEZE_AMPS_RULE). The DRT removals come from DRT's sealed record (PILOT_GATE_RULE). Sealed as phase_board_dial_freeze before any board render",
+     "holm": "at the freeze the ship list is Holm-corrected over the family of every head read (each head with a gate on the last crossed read, about 116; the PR #739 review's F1), not only the heads A1's gate passes. Each passing head's one-sided bootstrap p is (k + 1) / (n + 1) on 20000 resamples (`one_sided_p`, the gate's own clustering; never 0, so the smallest p is under 0.05 / 116); it is computed for the passing heads only: a head that fails the 90% gate has a one-sided p of about 0.05 or more, so it ranks after the passing heads and never changes their multipliers (the passing heads take m, m - 1, ... in the order of their p). A head that ships uncorrected but not after Holm (adjusted p above 0.05) is named as a possible false ship and written at Cen; the class head is read by DCL and the effect heads by DFX as well",
+     "holm_boot": 20000,
+     "amps": "the product does not average over the amps: it computes the model's three per-amp answers and the stock-DI pick (product_path.pick_amp, renders) chooses one, whose preset (effects included) it writes; the class head reads the audio only, so its call is the same on every amp. At zero renders the freeze does not know the picked amp, so DCL reads the class call (amp-free) and DFX reads each amp's effect calls: an effect meets DFX's bar only if it meets it on every amp's calls, and DFX-held applies when any amp's calls are on for more than half of the brdi-1 songs (the conservative stand-in, open for the orchestrator). Every song's per-amp calls and the amps' disagreement are recorded beside",
+     "readout": "continuous heads: the mixture median, averaged over seeds and both halves; switches: p above 0.5; mics: the arg max; the class: p(crunch) above 0.5; a head off the ship list is written at Cen for the predicted amp and class (`written`); an effect off the list is off"
+    },
+    "guards": {
+     "bank_outcome": "every pilot step refuses unless origin/main's ledger holds phase_board_dial_bank_outcome ({\"sha256\": outcome.json's sha256, \"code\": its cell}) with the code DBK-reads, equal to Phase 0's outcome.json (the PR #739 review's F3)",
+     "pilot_result": "the PR #739 review's F4: Phase 2's fits (a batch) and the freeze refuse unless origin/main's ledger holds phase_board_dial_pilot (the pilot report's sha256; the re-fit folder's report when DHR-capped sent it there) and phase_board_dial_pilot_outcome ({\"sha256\": outcome.json's sha256, \"code\": its cell}, written by pilot-outcome from that report) with a cell whose then leads there: a batch needs DHR-wide, DHR-drive-grow or DHR-fx; the freeze DHR-wide, DHR-drive-grow, DHR-drive-freeze or DHR-fx. Both also need DRT's sealed record (phase_board_dial_realamp: realamp/drt.json's sha256; the record holds its DRT code and the heads it removes), except on DHR-fx, where DRT does not apply; the freeze refuses on DRT-plugin-first (Phase 2b, then DRT once more). The freeze's DRT removals are read from that record only. A DHR-fault or DHR-capped report has no outcome (pilot-outcome refuses)",
+     "freeze_waits": "the PR #739 re-check's R1: pilot-freeze refuses until origin/main's ledger holds phase_board_dial_freeze_amend, the later PR's amendment (the product's amp pick at the freeze, DRT coded and its record, and a check that the growth has ended: the last grow.json says grow false, for the Phase 2 cells). Until then no freeze runs on any cell, DHR-fx included (where DRT does not apply), and the interim every-amp DFX rule (FREEZE_AMPS_RULE) is never used",
+     "refused": "verify renders stops when the examples refused with every alternate (C3) exceed 2% of the part, or number at least 3 with more than half of them in one (amp, class) cell (a wide draw's class 'none'), so C3 cannot thin one label region unseen (the PR #739 review's S1)"
+    },
+    "keys": {
+     "this": "phase_board_dial_pilot_amend",
+     "bank_outcome": "phase_board_dial_bank_outcome",
+     "draw": "phase_board_dial_pilot_draw",
+     "records": "phase_board_dial_pilot",
+     "outcome": "phase_board_dial_pilot_outcome",
+     "drt": "phase_board_dial_realamp",
+     "freeze_amend": "phase_board_dial_freeze_amend",
+     "freeze": "phase_board_dial_freeze"
+    },
+    "review": "PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls; the re-check's R1 (the freeze waits on phase_board_dial_freeze_amend)",
+    "renders": {
+     "pilot_about": 6000,
+     "separations_about": 3060,
+     "note": "expectations, not limits"
+    },
+    "code": [
+     "learn/board_dial.py",
+     "learn/dial_fans.py",
+     "learn/dial_fans_chain.zsh",
+     "learn/dial_net.py",
+     "learn/dial_read.py"
+    ]
    }
   }
  ],

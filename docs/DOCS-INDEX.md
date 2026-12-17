@@ -213,10 +213,14 @@ are now available through Git history. Commands in their plans describe the orig
 
   **brd-dial** (declared 2026-12-16, its own section of the same plan; code `learn/board_dial.py` (the declaration,
   the ship gate, Cen, the effect merge, the leak rule and the tables DBK, DHR, DRT, DCL, DFX, DKS and BRDI),
-  `learn/dial_fans.py` (the census and its leak table), `learn/dial_net.py` (dial-p and dial-t, the gradient check)
-  and `learn/dial_read.py` (Phase 0's runner: the bank read with its positive control); ledger `phase_board_dial` and
-  its later keys). One network sets every control from the separated guitar; read as brdi-1 against the product on
-  the released songs. Zero renders at declaration.
+  `learn/dial_fans.py` (the census and its leak table; U3's fan builder: the sealed draw, renders with C3's loudness
+  refusal, separations, features, checks), `learn/dial_fans_chain.zsh` (the fans' chain: smoke, fans, train),
+  `learn/dial_net.py` (dial-p and dial-t, the gradient check) and `learn/dial_read.py` (Phase 0's runner: the bank
+  read with its positive control; U4: the pilot's fits, net pick, DHR read, DHR-capped's re-fit, the pilot outcome,
+  batches and freeze, each gated on the sealed result before it); ledger
+  `phase_board_dial` and its later keys, `phase_board_dial_bank` (Phase 0: DBK-reads, audited) and
+  `phase_board_dial_pilot_amend` (U3, U4 and the audit's corrections C1–C4)). One network sets every control from
+  the separated guitar; read as brdi-1 against the product on the released songs. Zero renders so far.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan
