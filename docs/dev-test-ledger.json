@@ -34297,6 +34297,51 @@
      "learn/dial_read.py"
     ]
    },
+   "phase_board_dial_realamp_draw": {
+    "sealed": "2026-12-17, DRT's draw (A4), before any mix or separation; zero renders",
+    "sha256": "8b480030c21956f00ce1148398cd0c571c14c3bf362c81a8398ea6d4a2eb2132",
+    "code": "5960f28eef1bc8643220f8114d5bd54ec7845f02",
+    "counts": {
+     "bks": {
+      "drawn": 40,
+      "eligible": 40,
+      "held_by_more": 40,
+      "held_by_one_cell": 0,
+      "parts": 40,
+      "rows": 120
+     },
+     "cap1": {
+      "drawn": 80,
+      "eligible": 121,
+      "held_by_more": 3,
+      "held_by_one_cell": 77,
+      "parts": 121,
+      "rows": 80
+     },
+     "goat": {
+      "drawn": 80,
+      "eligible": 214,
+      "held_by_more": 63,
+      "held_by_one_cell": 17,
+      "parts": 214,
+      "rows": 80
+     }
+    },
+    "held_cells": {
+     "one|0": 48,
+     "one|1": 49,
+     "one|2": 46,
+     "one|3": 48,
+     "two|0": 79,
+     "two|1": 84,
+     "two|2": 82,
+     "two|3": 82
+    },
+    "parts": 200,
+    "rows": 280,
+    "separations": 200,
+    "renders": 0
+   },
    "phase_board_dial_pilot_draw": {
     "sealed": "2026-12-17: the pilot's fan draw (dial_fans draw --part pilot at d68114fc, feedback_ok checking a delay that is on only); hashes only, zero renders",
     "sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
