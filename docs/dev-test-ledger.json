@@ -34192,6 +34192,30 @@
     "code": "DBK-reads",
     "report_sha256": "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
    },
+   "phase_board_dial_pilot": {
+    "sealed": "2026-12-17: the pilot's records (reads/pilot/report.json, dial_read pilot-read at 9e7631cb), after the read and before its outcome: DHR-drive-grow (audit 2026-12-17 CONFIRMED WITH CORRECTIONS; the cell stands by the sealed rule); its outcome phase (phase_board_dial_pilot_outcome) is written separately; hashes only, zero renders",
+    "sha256": "c9eeee74ff0776c70a3cd25b3304dd8222c03b92c67dbecd10200fc302797424",
+    "code": "9e7631cb042878e9ff8c57417f0318aa276e18aa",
+    "cell": "DHR-drive-grow",
+    "state": {
+     "cd": true,
+     "fx": false,
+     "fx_rising": true
+    },
+    "net": "dial-p",
+    "audit_sha256": "1134ce822be0351fc63545667fe097cbb7be87929b7ad13008531a4c3a6daecd",
+    "draw_sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
+    "counts": {
+     "examples": 3000,
+     "fits": 200,
+     "fits_capped": 0,
+     "seeds": 5,
+     "heads_read": 116,
+     "holm_family": 96
+    },
+    "renders": 6476,
+    "separations": 3043
+   },
    "phase_board_dial_pilot_draw": {
     "sealed": "2026-12-17: the pilot's fan draw (dial_fans draw --part pilot at d68114fc, feedback_ok checking a delay that is on only); hashes only, zero renders",
     "sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
