@@ -44,11 +44,14 @@ def test_the_letters_are_seeded_per_read_and_song():
 def test_same_sound_shares_a_letter():
     from learn import board_tame as T
 
-    docs = {D.DIAL: {"select": 0, "settings": {"m/a": "0.5", T.OUTPUT: "1"}},
-            D.PRODUCT: {"select": 0, "settings": {"m/a": "0.5", T.OUTPUT: "-2"}}}
-    assert len(P.groups_of(docs)) == 1
-    docs[D.PRODUCT]["settings"]["m/a"] = "0.6"
-    assert len(P.groups_of(docs)) == 2
+    ident = lambda x: x                                                                      # noqa: E731
+    docs = {D.DIAL: {"select": 0, "amp": "pr12", "settings": {"m/a": "0.5", T.OUTPUT: "1"}},
+            D.PRODUCT: {"select": 0, "amp": "pr12", "settings": {"m/a": "0.5", T.OUTPUT: "-2"}}}
+    assert len(P.groups_of(docs, ident)) == 1
+    docs[D.PRODUCT]["amp"] = "ac20"
+    assert len(P.groups_of(docs, ident)) == 2
+    docs[D.PRODUCT].update(amp="pr12", settings={"m/a": "0.6", T.OUTPUT: "1"})
+    assert len(P.groups_of(docs, ident)) == 2
 
 
 def test_the_beside_rows_put_the_gate_first():
@@ -146,23 +149,43 @@ def test_the_letters_step_writes_the_key_and_the_beside_rows_once(tmp_path, monk
 
     docs = {}
     for i in range(7):
-        a = {"select": 0, "amp": "pr12", "cls": "clean", "settings": {"m/a": "0.5", T.OUTPUT: "0"}}
-        b = {**a, "settings": {"m/a": "0.5" if i == 0 else f"0.{i + 5}", T.OUTPUT: "1"}}
+        a = {"select": 0, "amp": "pr12", "cls": "clean", "settings": {"m/a": "0.5", T.OUTPUT: "0",
+                                                                      "parameters/gateThreshold": "-60"}}
+        b = {**a, "settings": {**a["settings"], "m/a": "0.5" if i == 0 else f"0.{i + 5}", T.OUTPUT: "1"}}
         docs[f"t{i}"] = {D.DIAL: a, D.PRODUCT: b}
     monkeypatch.setattr(P, "sources", lambda rid, data=None, entry=None: docs)
     monkeypatch.setattr(P, "titles", lambda: {t: ("released", f"Song {t}", None) for t in docs})
     fz = tmp_path / "freeze.json"
     fz.write_text(json.dumps({"ship_list": ["m/a"]}))
     monkeypatch.setattr(DR, "freeze_paths", lambda data=None: (fz, tmp_path))
-    key, sha = P.do_letters(D.READ, tmp_path)
+    key, sha = P.do_letters(D.READ, tmp_path, canon=lambda x: x)
     assert key["diff_cards"] == 6 and key["no_card"] == 1 and key["page"] and key["cards"] == [f"t{i}" for i in
                                                                                                range(1, 7)]
     beside = json.loads(P.paths(D.READ, tmp_path)["beside"].read_text())
     assert beside["key_sha256"] == sha and beside["songs"]["t1"]["heads"][0]["key"] == "m/a"
+    for t in docs:                                                     # finding 6: the gate beside every card, always
+        assert set(beside["songs"][t]["gate"]) == {D.DIAL, D.PRODUCT}
+        assert set(beside["songs"][t]["gate"][D.DIAL]) == set(P.BESIDE_FIRST)
     assert "brd-" not in json.dumps({t: s["letters"] for t, s in key["songs"].items()}).replace(D.DIAL, "").replace(
         D.PRODUCT, "")
     with pytest.raises(SystemExit, match="written once"):
-        P.do_letters(D.READ, tmp_path)
+        P.do_letters(D.READ, tmp_path, canon=lambda x: x)
+
+
+def test_the_letters_refuse_a_wet_letter(tmp_path, monkeypatch):
+    """Finding 4: the page says both letters are dry, so a time effect or an effect switch on refuses."""
+    from learn import board_dial_run as DR
+
+    dry = {"select": 0, "amp": "pr12", "cls": "clean", "settings": {"m/a": "0.5"}}
+    wet = {**dry, "settings": {"m/a": "0.5", "delay/delayActive": "true"}}
+    monkeypatch.setattr(P, "sources", lambda rid, data=None, entry=None: {"t0": {D.DIAL: dry, D.PRODUCT: wet}})
+    monkeypatch.setattr(P, "titles", lambda: {"t0": ("released", "Song", None)})
+    fz = tmp_path / "freeze.json"
+    fz.write_text("{}")
+    monkeypatch.setattr(DR, "freeze_paths", lambda data=None: (fz, tmp_path))
+    with pytest.raises(SystemExit, match="dry"):
+        P.do_letters(D.READ, tmp_path, canon=lambda x: x)
+    assert not P.paths(D.READ, tmp_path)["key"].exists()
 
 
 def test_no_stage_under_six_cards(tmp_path):

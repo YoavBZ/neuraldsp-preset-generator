@@ -76,14 +76,18 @@ STARTS_RULE = (
 RANDOM_RULE = (
     "the next plan's review, amendment 4: the redraw set is the continuous coordinates (kinds cont and log) of the "
     "product's step-1 key set for the picked amp, full_controls.c1a_space(amp, start) built from the dial preset's "
-    "start form (board_search_run.choose_start), gateThreshold included; each drawn uniform in the search's own unit "
-    "coordinates (log kinds on their log scale: knob_ceiling.Dim.from_unit), written in knob_ceiling.fmt's form. What "
-    "stays the dial's: every switch (pedals, compressor, gate, cab, room), the mic types, step 2's keys, the class and "
-    "the amp. The seed: random.Random('<DIAL_SEED>|brd-multi|<tag>|<k>') for draw k = 0 and its ALTERNATES (3) sealed "
+    "start form (board_search_run.choose_start), less the product-fixed keys (board_tame.product_fixed: the gate, "
+    "whose shipped value GATE_FROM takes from the folder preset, so a drawn gate would act only inside the search and "
+    "the quiet check: the PR #749 review's finding 7); each drawn uniform in the search's own unit coordinates (log "
+    "kinds on their log scale: knob_ceiling.Dim.from_unit), written in knob_ceiling.fmt's form. What stays the dial's: "
+    "every switch (pedals, compressor, gate, cab, room), the gate's threshold, the mic types, step 2's keys, the class "
+    "and the amp. The seed: random.Random('<DIAL_SEED>|brd-multi|<tag>|<k>') for draw k = 0 and its ALTERNATES (3) sealed "
     "alternates. A quiet or silent start (the product's level condition: board_tame_run.loudness on the class's two "
     "live stock DIs against the dial preset's, product_rebuild.silent_refusal or board_tame_run.level_ok failing) takes "
     "the next alternate in order, recorded as C3 records them; a song with every draw refused has no random start "
-    "(counted beside, the dial preset stands). The trim-back reverts toward the dial preset's start form (the "
+    "(counted beside, the dial preset stands). A random start whose route fell back (any route but 'rebuild': the "
+    "fallback writes the unsearched dial preset) is no candidate: the dial preset stands, and the fallbacks are counted "
+    "beside by class (the PR #749 review's finding 1). The trim-back reverts toward the dial preset's start form (the "
     "reference), not the random start: its candidate set is every searched control that differs from the reference "
     "(board_tame.moved_keys over the searched dims), by board_tame_run.trim_rung wrapped, never edited. The renders are "
     "recorded per song (289 is the model-start rate, measured; the random start's is first measured here)")
@@ -222,8 +226,28 @@ def random_units(names, tag, k):
 
 
 def redraw_specs(specs):
-    """(Pure.) RANDOM_RULE's redraw set: the continuous coordinates (cont, log) of the step-1 specs, in order."""
-    return [s for s in specs if s["kind"] in ("cont", "log")]
+    """(Pure.) RANDOM_RULE's redraw set: the continuous coordinates (cont, log) of the step-1 specs that the product does
+    not fix itself (`board_tame.product_fixed`: the gate), in order."""
+    from learn import board_tame as T
+
+    return [s for s in specs if s["kind"] in ("cont", "log") and not T.product_fixed(f"{s['module']}/{s['key']}")]
+
+
+def wet_keys(settings):
+    """(Pure.) The time effects (`board.time_effects_on`) and the effect switches (board_dial.EFFECT_SWITCHES) that are
+    on in a preset's settings."""
+    from learn import board as B
+    from learn import pipeline_review as PRV
+
+    return sorted(set(B.time_effects_on(settings)) | {k for k in D.EFFECT_SWITCHES if PRV.on(settings.get(k))})
+
+
+def wet_refusal(docs):
+    """(Pure.) Why a set of presets ({name: board doc}) may not be re-scored in one process or put on a dry page: a time
+    effect or an effect switch on in any (the carry-over rule; the page's dry note), or None."""
+    bad = {n: wet_keys(d["settings"]) for n, d in sorted(docs.items())}
+    bad = {n: k for n, k in bad.items() if k}
+    return f"a time effect or an effect switch is on: {bad} (the dry rule)" if bad else None
 
 
 def pick(values, ok, eps=PICK_EPS):
@@ -385,6 +409,8 @@ def msb_read(songs, sessions=None, tq=None):
                     "free_starts": S.interval(list(d_of("dial+model").values()), tq),
                     "without_model": S.interval(list(d_of("dial+random").values()), tq),
                     "wins": {st: sum(1 for t in keep if picks[t]["all"] == st) for st in STARTS},
+                    "random_fallback": {t: s["random_route"] for t, s in mine.items()
+                                        if (s.get("random_route") or {}).get("route", "rebuild") != "rebuild"},
                     "ineligible": {st: sorted(t for t, s in mine.items() if not s["ok"].get(st)) for st in STARTS
                                    if st != "dial"}}
     code = msb_code(reads)
@@ -536,7 +562,8 @@ def draw_song(pre, tag, start_of=None, space_of=None):
 
 def draw_guard(data=None, entry=None, code=None):
     """The draw's guards (it is sealed WITH the freeze, so it cannot wait for the freeze's seal): this declaration and
-    growth_end on origin/main, the code clean on origin/main, freeze.json on disk. -> (entry, freeze.json's body)."""
+    growth_end on origin/main, the code clean on origin/main, freeze.json on disk. -> (entry, freeze.json's body, the
+    commit)."""
     from learn import board_dial_run as DR
     from learn import board_tame_run as TR
     from learn import product_parity as PP
@@ -547,14 +574,14 @@ def draw_guard(data=None, entry=None, code=None):
         raise SystemExit(why)
     if not D.growth_end_state(e):
         raise SystemExit(f"origin/main's ledger has no {D.KEY_GROWTH_END}")
-    on, dirty, _ = TR.code_state() if code is None else code
+    on, dirty, head = TR.code_state() if code is None else code
     why = TR.code_refusal(on, dirty)
     if why:
         raise SystemExit(why)
     fz = DR.freeze_paths(data)[0]
     if not fz.exists():
         raise SystemExit(f"no {fz}: the freeze first")
-    return e, DR.read(fz)
+    return e, DR.read(fz), head
 
 
 def do_draw(data=None, entry=None, code=None, start_of=None, space_of=None):
@@ -562,7 +589,7 @@ def do_draw(data=None, entry=None, code=None, start_of=None, space_of=None):
     record. -> (doc, sha256)."""
     from learn import board_dial_run as DR
 
-    _, freeze = draw_guard(data, entry, code)
+    _, freeze, head = draw_guard(data, entry, code)
     songs = {}
     for s, t in DR.built_songs(data) + DR.released_songs():
         src = DR.dial_source(s, t, data)
@@ -573,7 +600,7 @@ def do_draw(data=None, entry=None, code=None, start_of=None, space_of=None):
     if len(songs) != 43:
         raise SystemExit(f"{len(songs)} songs, not the 43 (32 built, 11 released)")
     doc = {"schema": "board-multi-draw-1", "rule": RANDOM_RULE, "draw_rule": DRAW_RULE, "seed": seed_str("<tag>", "<k>"),
-           "freeze_sha256": DR.file_sha(DR.freeze_paths(data)[0]), "songs": songs, "renders": 0,
+           "freeze_sha256": DR.file_sha(DR.freeze_paths(data)[0]), "commit": head, "songs": songs, "renders": 0,
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     sha = save_once(draw_path(data), doc, data)
     return doc, sha
@@ -604,9 +631,20 @@ def candidates_of(s, t, plan, data=None, part="built", with_random=True):
     tame = DR.read(tp)
     out["model"] = (DR.bare(tame), tame.get("amp"), tame.get("cls"))
     rr = DR.read(random_folder(part, s, t, data) / "route.json")
-    if with_random and rr is not None:
+    if with_random and rr is not None and rr.get("route") == "rebuild":       # a fallback is the unsearched dial preset
         out["random"] = (DR.output_doc(rr), rr.get("amp"), rr.get("cls"))
     return out
+
+
+def random_route(part, s, t, data=None):
+    """The random start's outcome for song t: 'rebuild' (a candidate), the fallback's route and reason, or 'none' (every
+    draw quiet, or no start form)."""
+    from learn import board_dial_run as DR
+
+    rec = DR.read(song_dir(part, s, t, data) / "random.json") or {}
+    if not rec.get("ran"):
+        return {"route": "none", "reason": rec.get("why")}
+    return {"route": rec.get("route"), "reason": rec.get("reason")}
 
 
 def rescore(s, t, cands, data=None, make=None):
@@ -619,6 +657,9 @@ def rescore(s, t, cands, data=None, make=None):
     from learn import board_tame_run as TR
     from learn import product_rebuild as PR
 
+    why = wet_refusal({st: doc for st, (doc, _, _) in cands.items()})
+    if why:
+        raise SystemExit(f"{s}/{t}: {why}")
     d = DR.folder("dial", s, t, data)
     _, x32, ref, _, _, _ = PR.search_inputs(d)
     dial_doc, amp, _ = cands["dial"]
@@ -809,6 +850,7 @@ def built_song(s, t, plan, draw, data=None, make=None, lists=None, log=print, ch
             j0["random"] = dict(judge(y))
             j0["random_render_sha256"] = AM.audio_sha(y)
     save_once(out, {"schema": "board-multi-msb-1", **rec, "j0": j0, "docs": shas, "control_ok": sc["control"]["ok"],
+                    "random_route": random_route("built", s, t, data),
                     "cls": sc["cls"], "renders": n, "time": time.strftime("%Y-%m-%d %H:%M:%S")}, data)
     return n
 
@@ -852,6 +894,7 @@ def released_song(s, t, plan, draw, data=None, make=None, lists=None, log=print,
     from learn import board_dial_run as DR
 
     save_once(out, {"schema": "board-multi-pick3-1", **pick_song(s, t, cands, vals),
+                    "random_route": random_route("released", s, t, data),
                     "docs": {st: DR.doc_sha(doc) for st, (doc, _, _) in cands.items()}, "renders": n + r}, data)
     return n + r
 
@@ -884,7 +927,8 @@ def msb_songs(plan, data=None):
     out = {}
     for s, t in plan["built"]:
         m = DR.read(song_dir("built", s, t, data) / "msb.json")
-        out[t] = {"cls": m["cls"], "control_ok": m["control_ok"], "j0": m["j0"], "values": m["values"], "ok": m["ok"]}
+        out[t] = {"cls": m["cls"], "control_ok": m["control_ok"], "j0": m["j0"], "values": m["values"], "ok": m["ok"],
+                  "random_route": m["random_route"]}
     return out
 
 

@@ -2210,8 +2210,10 @@ RUN_RULE = (
     "bit-exact when the class used is the stored class (a coded stop otherwise); a class clash levels by the dial's "
     "class and is counted beside")
 CONTROL_RULE_RUN = (
-    "the runner's control, before any dial search: two songs, the first brda-1 song in brd-tame Phase 1's order and the "
-    "first released song in tag order (at least one released: the next plan's review, amendment 9). Each gets a "
+    "the runner's control, before any dial search: two songs, the first brda-1 song in brd-tame Phase 1's order (clean) "
+    "and the first released song in tag order whose stored class is the other class (crunch), so both classes are "
+    "covered by rule, not by tag order (the PR #749 review's finding 8; at least one released: the next plan's review, "
+    "amendment 9); no such song refuses. Each gets a "
     "control folder built as the dial folders are but with the stored brd-model preset.json and the stored search "
     "record copied in as search.json (the brd-tame product parity's method: zero search renders), the record's "
     "carrier_sha256 equal to the folder's; do_search then runs brd-tame's steps. Passes when both outputs equal the "
@@ -2227,9 +2229,11 @@ DKS_RUN_RULE = (
     "product_stock.interval (90% t by song), session-clustered beside; dks_code per class; records.json sealed as "
     + KEY_BUILT + " before the read, the read sealed as " + KEY_BUILT_OUT + " after its audit")
 SAME_SOUND_RULE = (
-    "the next plan's review, amendment 5: two presets have the same sound when they are identical apart from the output "
-    "gain (brdu-1's F1, board_page.clip_groups over board_tame_page.preset_key); such a song gets no card and enters the "
-    "share only beside, as a tie on all songs. Named before any preset exists; no render null")
+    "the next plan's review, amendment 5, on canonical values (the PR #749 review's finding 5): two presets have the "
+    "same sound when they are on the same amp and select and identical apart from the output gain after the product's "
+    "canonical form (board_tame_run.canon_of(amp): an inert value, such as an off pedal's knob, does not count); such a "
+    "song gets no card and enters the share only beside, as a tie on all songs. The stored-value comparison (brdu-1's "
+    "F1, board_tame_page.preset_key) is counted beside. Named before any preset exists; no render null")
 RELEASED_RULE = (
     "Phase 5: the dial folder on each of the 11 released songs; the letters: the dial output and the sealed brd-tame "
     "preset brdu-1 heard (both dry); letters by SAME_SOUND_RULE (one letter when the same), a seeded order per song "
@@ -2319,7 +2323,11 @@ def growth_end():
         "seal_order": list(SEAL_ORDER),
         "guards": ["every freeze stage on DHR-drive-grow, the runner and the page read origin/main's ledger "
                    "(product_parity.main_entry) and refuse unless it holds this record equal to the code",
-                   "the runner refuses unless origin/main holds " + KEY_FREEZE + " equal to freeze.json's sha256",
+                   "the runner refuses unless origin/main holds " + KEY_FREEZE + " equal to freeze.json's sha256 and "
+                   "phase_board_multi_draw equal to draw.json's sha256 (sealed in the same hash PR, before any board "
+                   "render; draw.json records its commit: the PR #749 review's finding 3)",
+                   "the re-score and the brdi-1 and brdj-1 letters refuse a time effect or an effect switch that is on "
+                   "(the one-process re-score and the page's dry note rely on it: the PR #749 review's finding 4)",
                    "an install needs " + KEY_RELEASED + " and " + KEY_BUILT_OUT + " (dks_next 'page')"],
         "keys": {"this": KEY_GROWTH_END, "freeze": KEY_FREEZE, "built": KEY_BUILT, "built_outcome": KEY_BUILT_OUT,
                  "released": KEY_RELEASED, "read": KEY_READ, "read_outcome": KEY_READ_OUT},

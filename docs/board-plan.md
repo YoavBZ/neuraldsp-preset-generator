@@ -3512,16 +3512,21 @@ are unchanged; this record adds to them, and every step it changes refuses unles
 - **The amp pick** reads the 32 built and 11 released songs only: about 260 render calls, not the sealed 480.
 - **The entry runner** (`learn/board_dial_run.py`): per song a product folder whose preset is the dial preset, then the
   product's own stage (`product_rebuild.do_search`), so the dial preset is the search's start, the trim reference, the
-  gate and the fallback. Prepare (zero renders) checks each carrier bit-exact against the stored run's at the stored
-  class (a class clash is counted). The control comes first: two songs (the first brda-1 song, the first released
-  song) rebuilt from brd-model's stored preset and search record must give the sealed brd-tame presets byte for byte
-  (the product parity's method, zero search renders). DKS then scores the dial and brd-tame presets through each built
+  gate and the fallback. Every runner step waits for both the freeze's seal and brd-multi's draw seal (one hash PR);
+  draw.json records its commit. Prepare (zero renders) checks each carrier bit-exact against the stored run's at the
+  stored class (a class clash is counted). The control comes first: two songs, one per class by rule (the first
+  brda-1 song, clean, and the first released song whose stored class is crunch), rebuilt from brd-model's stored
+  preset and search record, must give the sealed brd-tame presets byte for byte (the product parity's method, zero
+  search renders). DKS then scores the dial and brd-tame presets through each built
   song's true DI; the brd-tame row must reproduce TMK's stored score within 0.005.
-- **Same sound** (amendment 5): identical apart from the output gain; such a song gets no card. Under 6 differing
+- **Same sound** (amendment 5): the same amp and select, identical apart from the output gain once inert values are in
+  the product's canonical form; such a song gets no card. The stored-value comparison is counted beside, with the
+  songs that differ only in inert values. Under 6 differing
   cards there is no page (BRDI-level-thin's reason).
 - **The page** (`learn/board_dial_page.py`, db survey6): brdu-1's flow with letters re-randomised per song by the
-  read's own seed string, the controls-seen checkbox, and beside each card (never on it) the ship-list heads that
-  differ, the gate first. The install waits for `phase_board_dial_released` and a DKS outcome whose next step is the
+  read's own seed string, the controls-seen checkbox, and beside each card (never on it) both letters' gate values and
+  the ship-list heads that differ, the gate first. The letters and the one-process re-score refuse any time effect or
+  effect switch that is on, since the page says both letters are dry. The install waits for `phase_board_dial_released` and a DKS outcome whose next step is the
   page.
 - **Seal order:** this record and `phase_board_multi` (this PR); `phase_board_dial_freeze` with
   `phase_board_multi_draw` in one hash PR before any board render; DKS's records, audit, outcome;
@@ -3539,9 +3544,11 @@ and carrier and keeps the best by its own score.
 - **Starts.** The dial preset (brd-dial's run), brd-model's preset (brd-tame's stored run, checked against its sealed
   hash), and one random start. A start counts only on the dial run's amp and class, because the carrier ranks amps at
   chance; ineligible songs are counted by class.
-- **The random start** (amendment 4): the continuous controls of the product's step-1 set, gate threshold included,
-  drawn uniformly in the search's own unit scale, seeded per song (3 sealed alternates). Switches, mics, step-2
-  controls, class and amp stay the dial's. A start that fails the product's level condition takes the next draw. The
+- **The random start** (amendment 4): the continuous controls of the product's step-1 set, less the product-fixed gate
+  (the product ships the folder preset's gate, so a drawn gate would act only inside the search), drawn uniformly in
+  the search's own unit scale, seeded per song (3 sealed alternates). Switches, the gate, mics, step-2 controls, class
+  and amp stay the dial's. A random start whose route fell back (the fallback writes the unsearched dial preset) is no
+  candidate; the dial preset stands, and the fallbacks are counted beside by class. A start that fails the product's level condition takes the next draw. The
   trim-back reverts toward the dial preset's start, not the random one (`board_tame_run.trim_rung` wrapped, never
   edited). The draw is written before any render and sealed with the freeze.
 - **The pick** (amendment 5, S5): every eligible finished preset is re-scored in one fresh renderer process on the dial

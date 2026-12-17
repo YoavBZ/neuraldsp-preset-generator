@@ -303,11 +303,14 @@ def heard_refusal(s, entry, key_sha, match_sha):
     return None
 
 
-def control_songs(built, released):
-    """(Pure.) CONTROL_RULE_RUN: the first brda-1 song in brd-tame Phase 1's order and the first released song in tag
-    order."""
+def control_songs(built, released, cls_of):
+    """(Pure.) CONTROL_RULE_RUN: the first brda-1 song in brd-tame Phase 1's order (clean) and the first released song in
+    tag order whose stored class (`cls_of(set, tag)`) is the other class, so both classes are covered by rule."""
     b = next([s, t] for s, t in built if s == "brda-1")
-    r = sorted(released, key=lambda x: x[1])[0]
+    other = next(c for c in D.CLASSES if c != BUILT_CLS["brda-1"])
+    r = next(([s, t] for s, t in sorted(released, key=lambda x: x[1]) if cls_of(s, t) == other), None)
+    if r is None:
+        raise SystemExit(f"no released song of class {other}: the control cannot cover both classes")
     return [b, r]
 
 
@@ -322,7 +325,9 @@ def freeze_refusal(entry, sha):
 
 
 def guard(data=None, entry=None, code=None):
-    """The declaration (growth_end), the freeze's seal and the code. -> (entry, head)."""
+    """The declaration (growth_end), the freeze's and brd-multi's draw's seals (one hash PR, before any board render)
+    and the code. -> (entry, head)."""
+    from learn import board_multi as M
     from learn import board_tame_run as TR
     from learn import product_parity as PP
 
@@ -331,6 +336,10 @@ def guard(data=None, entry=None, code=None):
         raise SystemExit(f"origin/main's ledger has no {D.KEY_GROWTH_END}: the declaration PR merges first")
     fz = freeze_paths(data)[0]
     why = freeze_refusal(e, file_sha(fz) if fz.exists() else "none")
+    if why:
+        raise SystemExit(why)
+    dp = M.draw_path(data)
+    why = M.draw_refusal(e, file_sha(dp) if dp.exists() else "none")
     if why:
         raise SystemExit(why)
     on, dirty, head = TR.code_state() if code is None else code
@@ -410,7 +419,8 @@ def plan_doc(data=None, entry=None, head=None, stock=None, path_id=None):
     songs = {song_key(s, t): song_plan(s, t, data, entry, freeze, records, rsha) for s, t in built + rel}
     return {"schema": SCHEMA["plan"], "key": D.KEY_GROWTH_END, "freeze_sha256": file_sha(fz),
             "ship_list": freeze.get("ship_list"), "dcl": (freeze.get("dcl") or {}).get("code"),
-            "built": built, "released": rel, "control": control_songs(built, rel), "songs": songs,
+            "built": built, "released": rel,
+            "control": control_songs(built, rel, lambda s, t: songs[song_key(s, t)]["stored_cls"]), "songs": songs,
             "tmk_records_sha256": rsha, "heard": heard,
             "render_path": PP.wanted_path(entry) if path_id is None else path_id,
             "stock": S.stock_now(data) if stock is None else stock, "commit": head,
@@ -812,7 +822,9 @@ def do_released(plan, shard, data=None, make=None, lists=None, log=print, checks
         save_same(preset_path(s, t, TAME_ROW, data), {**bare(tame), "row": TAME_ROW}, data)
         save_once(released_record_path(s, t, data), {
             "schema": SCHEMA["released"], "set": s, "tag": t, "route": route["route"], "reason": route.get("reason"),
-            "dial_sha256": doc_sha(doc), "tame_sha256": doc_sha(tame), "same_sound": same_sound(doc, tame),
+            "dial_sha256": doc_sha(doc), "tame_sha256": doc_sha(tame),
+            "same_sound": same_sound(doc, route.get("amp"), tame, tame.get("amp")),
+            "same_sound_stored": same_sound_stored(doc, tame),
             "dial": {"amp": route.get("amp"), "cls": route.get("cls")},
             "tame": {"amp": tame.get("amp"), "cls": tame.get("cls")}, "renders": n,
             "route_sha256": file_sha(folder("dial", s, t, data) / "route.json"),
@@ -822,11 +834,32 @@ def do_released(plan, shard, data=None, make=None, lists=None, log=print, checks
     return total
 
 
-def same_sound(a, b):
-    """(Pure.) SAME_SOUND_RULE: identical apart from the output gain (`board_tame_page.preset_key`, brdu-1's F1)."""
+def same_sound_stored(a, b):
+    """(Pure.) Beside SAME_SOUND_RULE: the stored-value comparison (`board_tame_page.preset_key`, brdu-1's F1)."""
     from learn import board_tame_page as TP
 
     return TP.preset_key(a) == TP.preset_key(b)
+
+
+def canon_key(doc, amp, canon=None):
+    """(Pure apart from the canonical form.) A preset's key under SAME_SOUND_RULE: amp, select and every setting but the
+    output gain after `board_tame_run.canon_of(amp)` (`canon` is the tests' seam)."""
+    from learn import board_tame as T
+
+    if canon is None:
+        from learn import board_tame_run as TR
+
+        canon = TR.canon_of(amp)
+    c = canon(dict(doc["settings"]))
+    return json.dumps([amp, int(doc["select"]), sorted((k, v) for k, v in c.items() if k != T.OUTPUT)])
+
+
+def same_sound(a, amp_a, b, amp_b, canon=None):
+    """(Pure apart from the canonical form.) SAME_SOUND_RULE on canonical values: the same amp and select, and identical
+    apart from the output gain once inert values are put in the product's canonical form."""
+    if amp_a != amp_b or int(a["select"]) != int(b["select"]):
+        return False
+    return canon_key(a, amp_a, canon) == canon_key(b, amp_b, canon)
 
 
 def page_refusal(diff_cards):
@@ -847,12 +880,16 @@ def do_count(data=None):
         if r is None:
             miss.append(f"{s}/{t}")
             continue
-        songs[t] = {"set": s, "same_sound": r["same_sound"], "route": r["route"], "dial": r["dial"],
+        songs[t] = {"set": s, "same_sound": r["same_sound"], "same_sound_stored": r["same_sound_stored"],
+                    "route": r["route"], "dial": r["dial"],
                     "tame": r["tame"], "record_sha256": file_sha(released_record_path(s, t, data))}
     if miss:
         raise SystemExit(f"{len(miss)} released songs not run yet: {miss[:5]}")
     n = sum(not v["same_sound"] for v in songs.values())
-    doc = {"schema": SCHEMA["count"], "songs": songs, "diff_cards": n, "page": page_refusal(n) is None,
+    stored = sum(not v["same_sound_stored"] for v in songs.values())
+    doc = {"schema": SCHEMA["count"], "songs": songs, "diff_cards": n, "diff_cards_stored": stored,
+           "inert_only": sorted(t for t, v in songs.items() if v["same_sound"] and not v["same_sound_stored"]),
+           "page": page_refusal(n) is None,
            "why": page_refusal(n), "rule": D.SAME_SOUND_RULE, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_once(count_path(data), doc, data)
     return doc

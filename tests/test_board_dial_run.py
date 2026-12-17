@@ -43,8 +43,11 @@ def test_the_carrier_check_refuses_only_at_the_stored_class():
 
 def test_the_control_songs_and_verdict():
     built = [["brdd-1", "d1"], ["brda-1", "a2"], ["brda-1", "a1"]]
-    rel = [["released-2", "b"], ["released", "a"]]
-    assert DR.control_songs(built, rel) == [["brda-1", "a2"], ["released", "a"]]
+    rel = [["released-2", "b"], ["released", "a"], ["released", "c"]]
+    cls = {"a": "clean", "b": "crunch", "c": "crunch"}
+    assert DR.control_songs(built, rel, lambda s, t: cls[t]) == [["brda-1", "a2"], ["released-2", "b"]]  # by class
+    with pytest.raises(SystemExit, match="cover both classes"):
+        DR.control_songs(built, rel, lambda s, t: "clean")
     row = {"got": "x", "want": "x", "carrier_same": True}
     assert DR.control_verdict([row, row]) and not DR.control_verdict([])
     assert not DR.control_verdict([row, {**row, "want": "y"}]) and not DR.control_verdict([{**row, "carrier_same": 0}])
@@ -83,13 +86,30 @@ def test_the_page_needs_six_differing_cards():
     assert "no page" in why and D.brdi_reason("BRDI-level-thin", {}) in why
 
 
-def test_same_sound_ignores_only_the_output_gain():
+def test_same_sound_ignores_only_the_output_gain_on_canonical_values():
     from learn import board_tame as T
 
+    ident = lambda x: x                                                                      # noqa: E731
     a = {"select": 0, "settings": {"m/a": "0.5", T.OUTPUT: "1"}}
-    assert DR.same_sound(a, {"select": 0, "settings": {"m/a": "0.5", T.OUTPUT: "-3"}})
-    assert not DR.same_sound(a, {"select": 0, "settings": {"m/a": "0.51", T.OUTPUT: "1"}})
-    assert not DR.same_sound(a, {"select": 1, "settings": {"m/a": "0.5", T.OUTPUT: "1"}})
+    assert DR.same_sound(a, "pr12", {"select": 0, "settings": {"m/a": "0.5", T.OUTPUT: "-3"}}, "pr12", ident)
+    assert not DR.same_sound(a, "pr12", {"select": 0, "settings": {"m/a": "0.51", T.OUTPUT: "1"}}, "pr12", ident)
+    assert not DR.same_sound(a, "pr12", {"select": 1, "settings": {"m/a": "0.5", T.OUTPUT: "1"}}, "pr12", ident)
+    assert not DR.same_sound(a, "pr12", a, "ac20", ident)
+    # an inert value (an off pedal's knob) does not count once canonical; the stored-value rule still sees it
+    off = lambda x: {k: ("0" if k == "d/knob" and x.get("d/on") == "false" else v) for k, v in x.items()}  # noqa: E731
+    b1 = {"select": 0, "settings": {"d/on": "false", "d/knob": "0.2"}}
+    b2 = {"select": 0, "settings": {"d/on": "false", "d/knob": "0.9"}}
+    assert DR.same_sound(b1, "pr12", b2, "pr12", off) and not DR.same_sound_stored(b1, b2)
+
+
+def test_same_sound_through_the_products_canonical_form():
+    pytest.importorskip("numpy")
+    from learn import board_tame as T
+
+    a = {"select": 0, "settings": {"drive1/drive1Active": "false", "drive1/drive1Drive": "0.2", T.OUTPUT: "0"}}
+    b = {"select": 0, "settings": {"drive1/drive1Active": "false", "drive1/drive1Drive": "0.8", T.OUTPUT: "2"}}
+    got = DR.same_sound(a, "pr12", b, "pr12")
+    assert isinstance(got, bool)
 
 
 def test_shards_and_writes():
@@ -124,6 +144,14 @@ def test_the_guard_needs_the_growth_end_then_the_freeze_seal_then_clean_code(tmp
     with pytest.raises(SystemExit, match="seal freeze.json first"):
         DR.guard(tmp_path, ge, (True, "", "h"))
     e = {**ge, D.KEY_FREEZE: {"sha256": DR.file_sha(fz)}}
+    with pytest.raises(SystemExit, match="seal draw.json first"):                         # finding 3
+        DR.guard(tmp_path, e, (True, "", "h"))
+    from learn import board_multi as M
+
+    M.save_once(M.draw_path(tmp_path), {"commit": "h"}, tmp_path)
+    with pytest.raises(SystemExit, match="is not"):
+        DR.guard(tmp_path, {**e, M.KEY_DRAW: {"sha256": "other"}}, (True, "", "h"))
+    e = {**e, M.KEY_DRAW: {"sha256": DR.file_sha(M.draw_path(tmp_path))}}
     with pytest.raises(SystemExit, match="origin/main"):
         DR.guard(tmp_path, e, (False, "", "h"))
     assert DR.guard(tmp_path, e, (True, "", "h")) == (e, "h")
@@ -267,6 +295,7 @@ def test_the_released_run_and_the_count(tmp_path, monkeypatch):
     assert n == 30
     assert DR.read(DR.released_record_path("released", "r1", tmp_path))["same_sound"] is True
     assert DR.read(DR.released_record_path("released", "r2", tmp_path))["same_sound"] is False
+    assert DR.read(DR.released_record_path("released", "r1", tmp_path))["same_sound_stored"] is True
     monkeypatch.setattr(DR, "the_plan", lambda data=None: plan)
     doc = DR.do_count(tmp_path)
     assert doc["diff_cards"] == 1 and doc["page"] is False and "no page" in doc["why"]

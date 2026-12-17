@@ -72,7 +72,7 @@ def test_the_redraw_set_is_the_continuous_coordinates_only():
     specs = [{"module": "m", "key": "a", "kind": "cont"}, {"module": "m", "key": "b", "kind": "switch"},
              {"module": "m", "key": "c", "kind": "log", "lo": 20.0, "hi": 2000.0},
              {"module": "parameters", "key": "gateThreshold", "kind": "cont", "lo": -96.0, "hi": 0.0}]
-    assert [s["key"] for s in M.redraw_specs(specs)] == ["a", "c", "gateThreshold"]
+    assert [s["key"] for s in M.redraw_specs(specs)] == ["a", "c"]                        # the gate is product-fixed
 
 
 def test_draw_song_redraws_the_continuous_keys_and_keeps_the_rest():
@@ -356,3 +356,235 @@ def test_the_declaration_names_no_private_word_or_path():
 
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(M.declaration(), ensure_ascii=False), _private_words(), patterns=hexless) == []
+
+
+# --- the PR #749 review's findings 1, 2 and 4 --------------------------------------------------------------------------------
+
+def test_the_wrap_is_pinned_to_trim_rungs_real_signature_and_tames_call():
+    """Finding 2: the wrap replaces positional argument 8; trim_rung names it start and product_rebuild.tame passes the
+    record's start there, positionally."""
+    import inspect
+    import re
+
+    from learn import board_tame_run as TR
+    from learn import product_rebuild as PR
+
+    assert list(inspect.signature(TR.trim_rung).parameters)[8] == "start"
+    src = inspect.getsource(PR.tame)
+    call = re.search(r"TR\.trim_rung\(([^)]*)\)", src, re.S).group(1)
+    args = [a.strip() for a in call.split(",")]
+    assert args[8] == "start" and "=" not in "".join(args[:9])
+    assert 'start, specs, bound = rec["start_settings"]' in src
+
+
+def test_a_random_start_that_fell_back_is_no_candidate(tmp_path, monkeypatch):
+    """Finding 1: a fallback writes the unsearched dial preset; it never enters the pick, and it is counted beside."""
+    pytest.importorskip("numpy")
+    from learn import board_dial_run as DR
+
+    s, t, plan, draw = _world(tmp_path, monkeypatch)
+    d = M.random_folder("built", s, t, tmp_path)
+    d.mkdir(parents=True)
+    route = {"route": "model", "reason": "start_score", "select": 0, "amp": "pr12", "cls": "clean",
+             "settings": {"m/a": "0.5", "m/b": "true"}}
+    (d / "route.json").write_text(json.dumps(route))
+    M.save_once(M.song_dir("built", s, t, tmp_path) / "random.json",
+                {"ran": True, "route": "model", "reason": "start_score"}, tmp_path)
+    assert set(M.candidates_of(s, t, plan, tmp_path)) == {"dial", "model"}
+    assert M.random_route("built", s, t, tmp_path) == {"route": "model", "reason": "start_score"}
+    (d / "route.json").write_text(json.dumps({**route, "route": "rebuild"}))
+    assert set(M.candidates_of(s, t, plan, tmp_path)) == {"dial", "model", "random"}
+    assert DR.read(d / "route.json")["route"] == "rebuild"
+
+
+def test_msb_counts_the_random_fallbacks_beside():
+    songs = {f"c{i}": {**_song("clean", {"dial": 1.0, "model": 1.0, "random": 1.0}),
+                       "random_route": {"route": "rebuild" if i else "model", "reason": None if i else "level"}}
+             for i in range(3)}
+    songs["c3"] = {**_song("clean", {"dial": 1.0, "model": 1.0, "random": None}, values={"dial": 1.0, "model": 1.0},
+                           elig={"dial": True, "model": True}), "random_route": {"route": "none", "reason": "quiet"}}
+    songs["k0"] = {**_song("crunch", {"dial": 1.0, "model": 1.0, "random": 1.0}),
+                   "random_route": {"route": "rebuild"}}
+    songs["k1"] = {**_song("crunch", {"dial": 1.0, "model": 0.99, "random": 1.0}),
+                   "random_route": {"route": "rebuild"}}
+    got = M.msb_read(songs, {}, TQ)
+    assert sorted(got["classes"]["clean"]["random_fallback"]) == ["c0", "c3"]
+    assert got["classes"]["crunch"]["random_fallback"] == {}
+
+
+class _Ev:
+    made = []
+
+    def __init__(self, make, x32, select, judge, canon, prime, cache=None):
+        self.prime, self.cache, self.renders, self.judge = prime, cache, 1, judge
+        _Ev.made.append(self)
+
+    def __call__(self, settings):
+        self.renders += 1
+        return {"value": float(settings["m/a"])}
+
+    def close(self):
+        self.closed = True
+
+
+def test_the_rescore_runs_one_primed_process_on_the_search_half_and_never_the_true_di(tmp_path, monkeypatch):
+    """Finding 2 (amendment 5(a)): one Evaluator primed with the dial's output, the search half's judge, no true-DI
+    scorer; finding 4: a wet candidate refuses before any render."""
+    from learn import board as B
+    from learn import board_search_run as BSR
+    from learn import board_tame_built as TB
+    from learn import board_tame_run as TR
+    from learn import product_rebuild as PR
+
+    halves = []
+    monkeypatch.setattr(PR, "search_inputs", lambda d: (None, "x32", "ref", None, None, None))
+    monkeypatch.setattr(BSR, "j0_judge", lambda x32, ref, lag, half: halves.append(half) or "judge")
+    monkeypatch.setattr(TR, "Evaluator", _Ev)
+    monkeypatch.setattr(TR, "canon_of", lambda amp: (lambda x: x))
+    monkeypatch.setattr(TB, "scorer", lambda *a, **k: pytest.fail("the pick read a true-DI number"))
+    _Ev.made = []
+    dial = {"select": 0, "settings": {"m/a": "0.9"}}
+    cands = {"dial": (dial, "pr12", "clean"), "model": ({"select": 0, "settings": {"m/a": "0.8"}}, "pr12", "clean"),
+             "random": ({"select": 0, "settings": {"m/a": "0.7"}}, "pr12", "clean")}
+    vals, n = M.rescore("brda-1", "t1", cands, tmp_path, make=object())
+    assert vals == {"dial": 0.9, "model": 0.8, "random": 0.7} and n == 4 and halves == [B.SEARCH_HALF]
+    assert len(_Ev.made) == 1 and _Ev.made[0].prime == dial["settings"] and _Ev.made[0].closed
+    wet = {**cands, "random": ({"select": 0, "settings": {"m/a": "0.7", "reverb/reverbActive": "true"}}, "pr12",
+                               "clean")}
+    with pytest.raises(SystemExit, match="dry rule"):
+        M.rescore("brda-1", "t1", wet, tmp_path, make=object())
+    assert len(_Ev.made) == 1
+
+
+def test_wet_keys_reads_time_effects_and_effect_switches():
+    assert M.wet_keys({"delay/delayActive": "false", "m/a": "1"}) == []
+    assert M.wet_keys({"tremolo/tremoloActive": "1"}) == ["tremolo/tremoloActive"]
+    assert M.wet_refusal({"a": {"settings": {}}}) is None
+
+
+def test_the_two_start_pick_rescores_the_eligible_starts_only(tmp_path, monkeypatch):
+    from learn import board_dial_run as DR
+
+    plan = {"released": [["released", "r1"], ["released", "r2"]]}
+    monkeypatch.setattr(M, "guard", lambda data=None, entry=None, code=None, draw=False: ({}, plan))
+    dial = {"select": 0, "settings": {"m/a": "0.9"}}
+    model = {"select": 0, "settings": {"m/a": "0.5"}}
+    amps = {"r1": "pr12", "r2": "ac20"}
+    monkeypatch.setattr(M, "candidates_of", lambda s, t, p, data=None, part="built", with_random=True: {
+        "dial": (dial, "pr12", "clean"), "model": (model, amps[t], "clean")})
+    asked = {}
+
+    def rescore(s, t, cands, data=None, make=None):
+        asked[t] = sorted(cands)
+        return {st: float(doc["settings"]["m/a"]) for st, (doc, _, _) in cands.items()}, len(cands) + 1
+    monkeypatch.setattr(M, "rescore", rescore)
+    doc, sha = M.do_pick2(tmp_path, make=object(), log=lambda m: None)
+    assert asked == {"r1": ["dial", "model"], "r2": ["dial"]} and doc["renders"] == 5
+    assert doc["songs"]["r1"]["pick"] == "model" and doc["songs"]["r2"]["pick"] == "dial"
+    assert doc["songs"]["r2"]["ok"]["model"] is False and DR.file_sha(M.picks2_path(tmp_path)) == sha
+
+
+@pytest.mark.parametrize("random_doc, renders, j0_random", [
+    (None, 3, None),                                               # no random candidate
+    ({"select": 0, "settings": {"m/a": "0.9"}}, 3, "dial"),        # the same preset as the dial: its row reused
+    ({"select": 0, "settings": {"m/a": "0.3"}}, 5, "fresh"),       # a distinct preset: 2 renders through the true DI
+])
+def test_built_song_assembles_the_rows(tmp_path, monkeypatch, random_doc, renders, j0_random):
+    pytest.importorskip("numpy")
+    from learn import audibility_measure as AM
+    from learn import board_dial_run as DR
+    from learn import board_realamp_run as RAR
+
+    s, t = "brda-1", "t1"
+    DR.save_once(DR.score_path(s, t, tmp_path), {"cls": "clean", "control": {"ok": True}, "rows": {
+        DR.DIAL_ROW: {"j0": {"A": 1.0, "B": 1.0}}, DR.TAME_ROW: {"j0": {"A": 1.1, "B": 1.1}}}}, tmp_path)
+    monkeypatch.setattr(M, "random_song", lambda *a, **k: 0)
+    cands = {"dial": ({"select": 0, "settings": {"m/a": "0.9"}}, "pr12", "clean"),
+             "model": ({"select": 0, "settings": {"m/a": "0.5"}}, "pr12", "clean")}
+    if random_doc:
+        cands["random"] = (random_doc, "pr12", "clean")
+    monkeypatch.setattr(M, "candidates_of", lambda *a, **k: cands)
+    monkeypatch.setattr(M, "rescore", lambda s_, t_, c, data=None, make=None: (
+        {st: float(doc["settings"]["m/a"]) for st, (doc, _, _) in c.items()}, 1 + len(c)))
+    monkeypatch.setattr(RAR, "render_card", lambda di, doc, make: ("y", 0.0))
+    monkeypatch.setattr(AM, "audio_sha", lambda y: "sha")
+    n = M.built_song(s, t, {}, {}, tmp_path, make=object(), score_parts=(None, lambda y: {"A": 0.7, "B": 0.6}))
+    rec = json.loads((M.song_dir("built", s, t, tmp_path) / "msb.json").read_text())
+    assert n == renders + (1 if random_doc else 0) and rec["renders"] == n
+    assert rec["j0"]["dial"] == {"A": 1.0, "B": 1.0} and rec["j0"]["model"] == {"A": 1.1, "B": 1.1}
+    want = {None: None, "dial": {"A": 1.0, "B": 1.0}, "fresh": {"A": 0.7, "B": 0.6}}[j0_random]
+    assert rec["j0"]["random"] == want and rec["random_route"] == {"route": "none", "reason": None}
+
+
+def _draw_world(tmp_path, monkeypatch, n_built=32, n_rel=11):
+    from learn import board_dial_run as DR
+
+    built = [["brda-1", f"b{i}"] for i in range(n_built)]
+    rel = [["released", f"r{i}"] for i in range(n_rel)]
+    monkeypatch.setattr(DR, "built_songs", lambda data=None: built)
+    monkeypatch.setattr(DR, "released_songs", lambda: rel)
+    fz, fp = DR.freeze_paths(tmp_path)
+    picks = {}
+    for s, t in built + rel:
+        p = fp / f"{DR.pick_kind(s)}-{t}" / "preset.json"
+        p.parent.mkdir(parents=True)
+        p.write_text(json.dumps({"amp": "pr12", "cls": "clean", "select": 0, "settings": {"m/a": "0.5"}}))
+        picks[f"{DR.pick_kind(s)}-{t}"] = {"sha256": DR.file_sha(p)}
+    fz.parent.mkdir(parents=True, exist_ok=True)
+    fz.write_text(json.dumps({"picks": picks}))
+    return {M.KEY: M.declaration(), D.KEY_GROWTH_END: D.growth_end()}, fp
+
+
+def test_the_draw_covers_43_songs_records_its_commit_and_checks_the_freeze_picks(tmp_path, monkeypatch):
+    """Finding 2 and 3: do_draw's 43-song check, the freeze-pick refusal and the commit in draw.json."""
+    pytest.importorskip("numpy")
+    e, fp = _draw_world(tmp_path, monkeypatch)
+    seams = {"start_of": lambda st, amp: ("gate_on", {("m", "a"): "0.5"}, {}),
+             "space_of": lambda amp, start: [{"module": "m", "key": "a", "kind": "cont", "lo": 0.0, "hi": 1.0,
+                                              "values": []}]}
+    with pytest.raises(SystemExit, match="merges first"):
+        M.do_draw(tmp_path, {}, (True, "", "h"), **seams)
+    with pytest.raises(SystemExit, match="origin/main"):
+        M.do_draw(tmp_path, e, (False, "", "h"), **seams)
+    doc, sha = M.do_draw(tmp_path, e, (True, "", "abc"), **seams)
+    assert doc["commit"] == "abc" and len(doc["songs"]) == 43 and doc["renders"] == 0
+    assert all(len(v["draws"]) == 1 + M.ALTERNATES for v in doc["songs"].values())
+
+
+def test_the_draw_refuses_a_changed_pick_and_a_short_song_list(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    seams = {"start_of": lambda st, amp: ("gate_on", {("m", "a"): "0.5"}, {}), "space_of": lambda amp, start: []}
+    e, fp = _draw_world(tmp_path / "a", monkeypatch)
+    (fp / "dcl-b0" / "preset.json").write_text("{}")
+    with pytest.raises(SystemExit, match="freeze pick"):
+        M.do_draw(tmp_path / "a", e, (True, "", "h"), **seams)
+    e, _ = _draw_world(tmp_path / "b", monkeypatch, n_built=31)
+    with pytest.raises(SystemExit, match="not the 43"):
+        M.do_draw(tmp_path / "b", e, (True, "", "h"), **seams)
+
+
+def test_the_outcome_waits_for_the_built_records_seal(tmp_path, monkeypatch):
+    from learn import board_dial_run as DR
+
+    rp = M.records_path(tmp_path)
+    M.save_once(M.song_dir("built", "brda-1", "t1", tmp_path) / "msb.json", {"x": 1}, tmp_path)
+    f = "built/brda-1/t1/msb.json"
+    M.save_once(rp, {"files": {f: DR.file_sha(M.mroot(tmp_path) / f)}}, tmp_path)
+    with pytest.raises(SystemExit, match="does not hold"):
+        M.do_outcome(tmp_path, {})
+    with pytest.raises(SystemExit, match="does not hold"):
+        M.do_outcome(tmp_path, {M.KEY_BUILT: {"sha256": "other"}})
+    monkeypatch.setattr(DR, "the_plan", lambda data=None: {})
+    songs = {f"c{i}": {**_song("clean", {"dial": 1.0, "model": 1.0, "random": 0.99 - i / 100}),
+                       "random_route": {"route": "rebuild"}} for i in range(3)}
+    songs.update({f"k{i}": {**_song("crunch", {"dial": 1.0, "model": 1.0, "random": 1.0}),
+                            "random_route": {"route": "rebuild"}} for i in range(3)})
+    monkeypatch.setattr(M, "msb_songs", lambda plan, data=None: songs)
+    e = {M.KEY_BUILT: {"sha256": DR.file_sha(rp)}}
+    doc, sha = M.do_outcome(tmp_path, e, sessions={}, tq=TQ)
+    assert doc["code"] in {c["code"] for c in M.MSB_TABLE} and doc["records_sha256"] == DR.file_sha(rp)
+    with pytest.raises(SystemExit, match="written once"):
+        M.do_outcome(tmp_path, e, sessions={}, tq=TQ)
+    (M.mroot(tmp_path) / f).write_text("changed")
+    with pytest.raises(SystemExit, match="changed after"):
+        M.do_outcome(tmp_path, e, sessions={}, tq=TQ)

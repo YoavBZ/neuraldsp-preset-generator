@@ -125,11 +125,20 @@ def letters_of(rid, tag, groups, seed=None):
     return {chr(ord("A") + i): list(g) for i, g in enumerate(order)}
 
 
-def groups_of(docs):
-    """(Pure.) SAME_SOUND_RULE's letter groups (`board_tame_page.groups_of`: brdu-1's F1)."""
-    from learn import board_tame_page as TP
+def groups_of(docs, canon=None):
+    """(Pure apart from the canonical form.) SAME_SOUND_RULE's letter groups on canonical values
+    (`board_dial_run.same_sound` through `board_page.clip_groups`, names in name order). docs: {entry: board doc with
+    "amp"}; `canon` is the tests' seam."""
+    from learn import board_dial_run as DR
+    from learn import board_page as BP
 
-    return TP.groups_of(sorted(docs), docs)
+    return BP.clip_groups(sorted(docs), lambda a, b: DR.same_sound(docs[a], docs[a]["amp"], docs[b], docs[b]["amp"],
+                                                                   canon))
+
+
+def gate_of(settings):
+    """(Pure.) A letter's gate values, shown beside every card (CARD_BESIDE)."""
+    return {k: settings.get(k) for k in BESIDE_FIRST}
 
 
 def head_diffs(a, b, ships):
@@ -261,6 +270,8 @@ def sources(rid, data=None, entry=None):
             md = td
         else:
             rr = read(M.random_folder("released", s, t, data) / "route.json")
+            if (rr or {}).get("route") != "rebuild":
+                raise SystemExit(f"{s}/{t}: the pick is the random start but its route fell back (finding 1)")
             md = {**DR.output_doc(rr), "amp": rr.get("amp"), "cls": rr.get("cls")}
         opp = opponent_of(entry)
         out[t] = {M.MULTI: md, opp: dd if opp == D.DIAL else td}
@@ -269,7 +280,7 @@ def sources(rid, data=None, entry=None):
 
 # --- the steps ------------------------------------------------------------------------------------------------------------------
 
-def do_letters(rid, data=None, entry=None):
+def do_letters(rid, data=None, entry=None, canon=None):
     """key.json, once (zero renders): per song the groups (SAME_SOUND_RULE), the letters, whether it gets a card; the
     differing cards; the beside rows to beside.json."""
     from learn import board_dial_run as DR
@@ -281,7 +292,10 @@ def do_letters(rid, data=None, entry=None):
     tt = titles()
     songs, cards, beside = {}, [], {}
     for t, docs in src.items():
-        g = groups_of(docs)
+        why = M.wet_refusal(docs)
+        if why:
+            raise SystemExit(f"{t}: {why}: the page says both letters are dry")
+        g = groups_of(docs, canon)
         lt = letters_of(rid, t, g)
         s, title, part = tt[t]
         for L in lt:
@@ -294,12 +308,15 @@ def do_letters(rid, data=None, entry=None):
             cards.append(t)
         a, b = sorted(docs)
         beside[t] = {"pair": [a, b], "heads": head_diffs(docs[a]["settings"], docs[b]["settings"], ships),
+                     "gate": {e: gate_of(docs[e]["settings"]) for e in (a, b)},
+                     "same_sound_stored": DR.same_sound_stored(docs[a], docs[b]),
                      "classes": songs[t]["classes"], "amps": songs[t]["amps"]}
     from learn import board as B
 
     doc = {"schema": SCHEMA["key"], "read": rid, "seed": f"{B.PAGE_SEED}|{rid}|<tag>", "songs": songs,
            "cards": cards, "no_card": len(songs) - len(cards), "diff_cards": len(cards),
            "page": len(cards) >= D.MIN_DIFF_CARDS, "rule": D.SAME_SOUND_RULE,
+           "inert_only": sorted(t for t, s in songs.items() if not s["card"] and not beside[t]["same_sound_stored"]),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     sha = save_once(pp["key"], doc, rid, data)
     save_once(pp["beside"], {"schema": SCHEMA["beside"], "rule": D.CARD_BESIDE, "songs": beside,
