@@ -421,8 +421,109 @@ def test_the_pilot_fits_picks_and_reads_end_to_end_on_made_up_fans(tmp_path, mon
     assert doc["checks"]["capped_fits"] == [] and set(doc["every_head"]["p_one_sided"]) == set(R.all_heads())
     q = doc["beside"]["quiet_left_out"][D.INPUT_GAIN]
     assert q is None or q["n"] < doc["gates"][D.INPUT_GAIN]["n"]                             # C3: the quiet rows out
+    ev = doc["every_head"]
+    assert all((p is None) == (not (ev["gates"][h] or {}).get("ships")) for h, p in ev["p_one_sided"].items())
+    assert ev["holm_preview"]["family"] == sum(1 for g in ev["gates"].values() if g)
+    assert set(doc["rising_beside"]["capped_fits_by_point"]) == {c[0] for c in D.CURVE}
+    assert doc["dhr"]["code"] == doc["code"]
     with pytest.raises(SystemExit):
         R.pilot_read("pilot", tmp_path, log=lambda *_: None)                                  # written once
+
+
+def _pilot_world(tmp_path, monkeypatch, np):
+    from learn import dial_fans as DF
+    from learn import dial_net as N
+
+    d = _draws()
+    ren = {e["id"]: {"alt": 0, "lufs": -30.0} for e in d[0]["examples"]}
+    rows = R.fold_rows(R.example_table(d, ren, set(ren)))
+    feats = _fan_features(np, rows)
+    cents = {}
+    for r in rows:
+        if r["centre"]:
+            z = feats[r["id"]]
+            cents[r["centre"]] = {"amp": r["amp"], **DF.encode_named(z["c"], z["cm"], z["s"], z["sm"], z["k"], z["km"])}
+    monkeypatch.setattr(R, "fan_inputs", lambda upto, data=None, entry=None: (rows, lambda i: feats[i], cents))
+    monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
+    monkeypatch.setattr(R, "machine_check", lambda: None)
+    monkeypatch.setattr(R, "disk_guard", lambda: None)
+    monkeypatch.setattr(D, "SEEDS_MAX", 1)
+    monkeypatch.setattr(D, "SEEDS_MIN", 1)
+    monkeypatch.setattr(D, "HOLM_BOOT", 50)
+    monkeypatch.setattr(R, "READ_BOOT", 40)
+    real = N.train
+    monkeypatch.setattr(N, "train", lambda *a, **k: real(*a, **dict(k, epochs=1, patience=1)))
+    R.write_once(R.paths(tmp_path)["report"], {"fits": [{"arm": "main", "minutes": 1.0, "fit": 1000}]})
+    R.write_once(R.read_paths("pilot", tmp_path)["gradcheck"], {"device": "cpu", "mps": False, "check": None})
+
+
+def test_dhr_capped_refits_once_then_the_outcome_and_the_f4_guards(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    pytest.importorskip("scipy")
+    from learn import board as B
+
+    _pilot_world(tmp_path, monkeypatch, np)
+    monkeypatch.setattr(D, "PILOT_EPOCHS", 1)                                                  # every fit runs to its cap
+    monkeypatch.setattr(D, "CAP_REFIT", 2)
+    quiet = lambda *_: None                                                                    # noqa: E731
+    R.pilot_fit("pilot", tmp_path, log=quiet)
+    rp0 = R.read_paths("pilot", tmp_path)
+    doc = R.pilot_read("pilot", tmp_path, log=quiet)
+    assert doc["code"] == D.DHR_CAPPED and "cap 2" in doc["dhr"]["then"] and doc["checks"]["capped_fits"]
+    with pytest.raises(SystemExit, match="merge the seal first"):
+        R.pilot_outcome(tmp_path, entry={})
+    with pytest.raises(SystemExit, match="check stop"):
+        R.pilot_outcome(tmp_path, entry={D.KEY_PILOT: {"sha256": B.file_sha(rp0["report"])}})
+    with pytest.raises(SystemExit, match="no read to re-fit"):
+        R.refit_source("batch1", tmp_path)
+    fits0 = R.rows_of(rp0["fits"])                                                             # one fit made uncapped:
+    rp0["fits"].write_text("".join(json.dumps(dict(r, cap=5) if (r["cell"], r["seed"]) == ("one|0", 0) else r) + "\n"
+                                   for r in fits0))                                             # it is copied, not refit
+    R.pilot_fit("pilot", tmp_path, refit=True, log=quiet)
+    rp = R.read_paths("pilot", tmp_path, refit=True)
+    assert rp["root"].name == "pilot-cap2" and json.loads(rp["seeds"].read_text()) == json.loads(rp0["seeds"].read_text())
+    fits = R.rows_of(rp["fits"])
+    copied = [r for r in fits if r.get("copied_from") == "pilot"]
+    assert copied and all((r["cell"], r["seed"]) == ("one|0", 0) for r in copied)
+    for r in copied:
+        a = rp0["nets"] / r["net"] / r["point"] / "one-0-s0.pt"
+        assert B.file_sha(a) == B.file_sha(rp["nets"] / r["net"] / r["point"] / "one-0-s0.pt")
+    assert all(r["cap"] == 2 and not r["capped"] for r in fits if not r.get("copied_from"))
+    doc2 = R.pilot_read("pilot", tmp_path, refit=True, log=quiet)
+    assert doc2["refit"] and doc2["code"] in {c["code"] for c in D.DHR_TABLE} and not doc2["checks"]["capped_fits"]
+    with pytest.raises(SystemExit):
+        R.pilot_read("pilot", tmp_path, refit=True, log=quiet)                               # once
+    e = {D.KEY_PILOT: {"sha256": B.file_sha(rp["report"])}}
+    out = R.pilot_outcome(tmp_path, refit=True, entry=e)
+    assert out["code"] == doc2["code"] and out["refit"]
+    e[D.KEY_PILOT_OUT] = {"sha256": B.file_sha(rp["outcome"]), "code": "DHR-none" if out["code"] != "DHR-none"
+                          else "DHR-fx"}
+    with pytest.raises(SystemExit, match="code is not"):
+        R.pilot_result("freeze", tmp_path, e)
+    e[D.KEY_PILOT_OUT]["code"] = out["code"]
+    for step in ("batch", "freeze"):
+        why = D.pilot_gate(step, out["code"], None)
+        if why:
+            with pytest.raises(SystemExit):
+                R.pilot_result(step, tmp_path, e)
+        else:
+            assert R.pilot_result(step, tmp_path, e)["paths"]["root"] == rp["root"]
+    p = R.drt_path(tmp_path)
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN]}) + "\n")
+    with pytest.raises(SystemExit, match="merge the seal first"):
+        R.pilot_result("freeze", tmp_path, dict(e, **{D.KEY_REALAMP: {"sha256": ""}}))
+    e[D.KEY_REALAMP] = {"sha256": B.file_sha(p)}
+    why = D.pilot_gate("freeze", out["code"], "DRT-transfers")
+    if why:
+        with pytest.raises(SystemExit):
+            R.pilot_result("freeze", tmp_path, e)
+    else:
+        got = R.pilot_result("freeze", tmp_path, e)
+        assert got["drt"] is None if out["code"] in D.NO_DRT_CELLS else got["drt"]["removed"] == [D.INPUT_GAIN]
+    with pytest.raises(SystemExit, match="no pilot report"):
+        R.sealed_pilot(tmp_path, {D.KEY_PILOT: {"sha256": "0" * 64}})
 
 
 def test_a_capped_pilot_fit_never_reads_as_none():
@@ -450,6 +551,23 @@ def test_the_freezes_window_calls_on_a_stored_window_shape():
         torch.manual_seed(0)
         nets = [N.load(N.build_net(use_lag).state_dict(), use_lag) for _ in range(2)]
         c = R.window_calls(nets, use_lag, stem, mix)
-        assert 0.0 <= c["cls_p"] <= 1.0 and set(c["sw"]) == set(D.EFFECT_SWITCHES)
-        assert all(0.0 <= v <= 1.0 for v in c["sw"].values())
+        assert 0.0 <= c["cls_p"] <= 1.0 and set(c["sw_mean"]) == set(D.EFFECT_SWITCHES)
+        assert set(c["by_amp"]) == set(D.AMPS) and all(set(v["sw"]) == set(D.EFFECT_SWITCHES) for v in c["by_amp"].values())
+        assert c["cls_spread"] < 1e-5                                                          # the class reads the audio only
     assert set(D.EFFECT_SWITCHES) <= set(F.SW)
+
+
+def test_a_batch_fit_and_the_freeze_refuse_without_the_pilots_sealed_result(tmp_path, monkeypatch):
+    from learn import product_parity as PP
+
+    monkeypatch.setattr(PP, "main_entry", lambda *a, **k: {})
+    monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
+    for call in (lambda: R.pilot_fit("batch1", tmp_path, log=lambda *_: None),
+                 lambda: R.pilot_read("batch1", tmp_path, log=lambda *_: None),
+                 lambda: R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)):
+        with pytest.raises(SystemExit, match="no phase_board_dial_pilot"):
+            call()
+    rpb = R.read_paths("batch1", tmp_path)
+    R.write_once(rpb["report"], {"code": "DHR-none"})
+    with pytest.raises(SystemExit, match="DHR-capped read only"):
+        R.refit_source("batch1", tmp_path)

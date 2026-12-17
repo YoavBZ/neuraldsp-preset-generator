@@ -6,12 +6,15 @@
 #   zsh learn/dial_fans_chain.zsh smoke [--part pilot] [--data D] [--pids FILE]   # 12 examples, the checks
 #   zsh learn/dial_fans_chain.zsh fans  [--part pilot|batch<n>] [--data D] [--pids FILE]
 #   zsh learn/dial_fans_chain.zsh train [--part pilot|batch<n>] [--data D] [--pids FILE]
+#   zsh learn/dial_fans_chain.zsh refit [--part pilot|batch<n>] [--data D] [--pids FILE]   # after a DHR-capped read
 #
 # smoke: the sealed draw's first 12 examples: bank, one render shard, verify renders, then (idle asserted) the
 # separations and verify stems in the msst venv, the features; smoke.DONE. fans (the pilot needs smoke.DONE): verify
 # draw, bank, three render shards (each takes its own render slot: at most 3 render processes on the machine), verify
 # renders, then (idle asserted: no render, no other MPS job) the separations, the features in three CPU shards and
 # verify stems; fans.DONE. train: (idle asserted) the gradient check (the pilot only), the fits, the read; read.DONE.
+# refit (only after a DHR-capped read): (idle asserted) the capped fits again at the cap 200 and the read, once, into
+# reads/<part>-cap200.
 #
 # One MPS job, never beside a render (review minor 14(d)): the chain runs the stages' steps one after another, and
 # `dial_fans idle` (no render and no other MPS job, this process's own tree left out) must pass right before every
@@ -179,6 +182,15 @@ case "${STAGE}" in
     touch "${ROOT}/read.DONE"
     say "READ DONE: report.json under ${DATA}/board-dial/reads/${PART}; raw hand-back, then the audit"
     ;;
+  refit)
+    # DHR-capped only (board_dial.DHR_CAPPED_THEN): the capped fits again at the cap 200, the read once, a new folder
+    RROOT="${DATA}/board-dial/reads/${PART}-cap200"
+    [[ -e "${RROOT}/report.json" ]] && { say "the re-fit read of ${PART} is done: no second re-fit"; exit 2; }
+    idle refit
+    run fit "${MSST}" -u "${DR[@]}" pilot-fit --upto "${PART}" --refit "${DD[@]}"
+    run read "${MSST}" -u "${DR[@]}" pilot-read --upto "${PART}" --refit "${DD[@]}"
+    say "REFIT READ DONE: report.json under ${RROOT}; raw hand-back, then the audit"
+    ;;
   *)
-    say "unknown stage ${STAGE:-<none>}: smoke, fans or train"; exit 64 ;;
+    say "unknown stage ${STAGE:-<none>}: smoke, fans, train or refit"; exit 64 ;;
 esac

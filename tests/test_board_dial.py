@@ -423,6 +423,8 @@ def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
     assert set(a["corrections"]) == {"by", "C1", "C2", "C3", "C4"} and set(a["wording"]) == {f"W{i}" for i in range(1, 8)}
     assert set(a["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
     assert a["fit"]["epochs"] == 100 and a["keys"]["draw"] == D.KEY_PILOT_DRAW
+    assert a["read"]["cap_refit"] == 200 and a["freeze"]["holm_boot"] == 20000 and "116" in a["freeze"]["holm"]
+    assert set(a["guards"]) == {"bank_outcome", "pilot_result", "refused"} and "PR #739" in a["review"]
     assert board[D.KEY_BANK]["sha256"] == "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
 
 
@@ -507,13 +509,22 @@ def test_dhr_read_and_the_c2_check_stop():
     off[D.CLASS_HEAD] = _g("class", 0.55, 0.45, 0.6, False)
     assert D.dhr_read(off, {}, set())["code"] == "DHR-none"
     got = D.dhr_read(off, {}, {D.INPUT_GAIN})
-    assert got["code"] == D.DHR_CAPPED and "cap" in got["why"]                                  # never read as none
+    assert got["code"] == D.DHR_CAPPED and "cap" in got["why"] and "200" in got["then"]       # never read as none
     on = dict(off, **{D.INPUT_GAIN: _g("cont", -0.02, -0.04, -0.01, True)})
-    assert D.dhr_read(on, {}, {D.INPUT_GAIN})["code"] == "DHR-drive-freeze"
+    assert D.dhr_read(on, {}, {D.INPUT_GAIN})["code"] == "DHR-drive-freeze"                   # the capped head ships
+    assert D.dhr_read(on, {}, set())["then"].startswith("DRT")
     assert D.dhr_read(on, {"delay/delayActive": True}, set())["code"] == "DHR-drive-grow"
     fx = dict(on, **{"delay/delayActive": _g("switch", 0.1, 0.05, 0.2, True)})
     assert D.dhr_read(fx, {}, set())["code"] == "DHR-wide"
     assert D.dhr_read(dict(off, **{"delay/delayActive": fx["delay/delayActive"]}), {}, set())["code"] == "DHR-fx"
+    # F2: a capped head that does not ship stops every state, not only 'none'
+    assert D.dhr_read(on, {}, {"delay/delayActive"})["code"] == D.DHR_CAPPED                  # not drive-freeze
+    fx_only = dict(off, **{"delay/delayActive": fx["delay/delayActive"]})
+    assert D.dhr_read(fx_only, {}, {D.INPUT_GAIN})["code"] == D.DHR_CAPPED                    # not DHR-fx
+    every = {h: dict(g, ships=True) for h, g in fx.items()}
+    assert D.dhr_read(every, {}, set(every))["code"] == "DHR-wide"                            # every head ships
+    assert D.capped({"epochs": 200, "cap": 200}) and not D.capped({"epochs": 150, "cap": 200})
+    assert D.capped({"epochs": 100}) and D.cap_of({}) == 100
 
 
 def test_the_curve_and_the_growth_step():
@@ -549,13 +560,48 @@ def test_one_sided_p_agrees_with_the_interval_and_holm():
         x["model"] = x["y"] + r.gauss(0, 0.05)
         x["base"] = x["y"] + r.gauss(0, 0.2)
     g = D.ship_gate(D.INPUT_GAIN, rows)
-    p = D.one_sided_p(rows, g)
-    assert g["ships"] and p is not None and p <= 0.05
+    p = D.one_sided_p(rows, g, n=2000)
+    assert g["ships"] and p is not None and p == 1 / 2001                                      # (k + 1) / (n + 1), never 0
     flat = [dict(x, model=x["base"]) for x in rows]
-    assert D.one_sided_p(flat, D.ship_gate(D.INPUT_GAIN, flat)) == 1.0                       # no gain: every resample >= 0
-    h = D.holm_ship({"a": {"ships": True}, "b": {"ships": True}, "d": {"ships": True}, "c": {"ships": False}},
-                    {"a": 0.001, "b": 0.03, "d": 0.04, "c": 0.5})
-    assert h["ships"] == ["a"] and h["dropped"] == ["b", "d"] and "c" not in h["adjusted"]    # 0.03 x 2 > 0.05
+    assert D.one_sided_p(flat, D.ship_gate(D.INPUT_GAIN, flat), n=500) == 1.0               # no gain: every resample >= 0
+    assert D.HOLM_BOOT == 20000 and 1 / (D.HOLM_BOOT + 1) < 0.05 / 116
+
+
+def test_one_sided_p_by_cluster_sums_equals_resampling_the_rows():
+    import random as rnd
+
+    r = rnd.Random(3)
+    cont = [{"cluster": f"d{i % 9}", "label": f"L{i % 13}", "y": r.random(), "model": r.random(), "base": r.random()}
+            for i in range(120)]
+    sw = [{"cluster": f"d{i % 9}", "label": f"L{i % 13}", "y": int(r.random() < 0.4), "p": r.random(),
+           "base_call": int(r.random() < 0.5)} for i in range(120)]
+    cat = [{"cluster": f"d{i % 9}", "label": f"L{i % 13}", "y": i % 3, "k": r.randrange(3), "base": 1} for i in range(120)]
+    for kind, rows, stat, wrong in (
+            ("cont", cont, lambda rs: D.mean(abs(x["model"] - x["y"]) - abs(x["base"] - x["y"]) for x in rs),
+             lambda v: v >= 0),
+            ("switch", sw, lambda rs: (lambda a, b: None if a is None or b is None else a - b)(
+                D.balanced_accuracy(rs, lambda x: x["p"] > 0.5), D.balanced_accuracy(rs, lambda x: bool(x["base_call"]))),
+             lambda v: v <= 0),
+            ("cat", cat, lambda rs: D.mean(int(x["k"] == x["y"]) - int(x["base"] == x["y"]) for x in rs),
+             lambda v: v <= 0)):
+        for by in ("cluster", "label"):
+            vals = D.boot_values(rows, stat, [x[by] for x in rows], 300)
+            want = (sum(1 for v in vals if wrong(v)) + 1) / (len(vals) + 1)
+            gate = {"kind": kind, "interval_by": by}
+            assert abs(D.one_sided_p(rows, gate, n=300) - want) < 1e-12, (kind, by)
+
+
+def test_holm_over_the_family_of_every_head_read():
+    gates = {f"h{i}": {"ships": False} for i in range(113)}
+    gates.update({"a": {"ships": True}, "b": {"ships": True}, "d": {"ships": True}, "none": None})
+    h = D.holm_ship(gates, {"a": 1 / 20001, "b": 0.0005, "d": 0.04})
+    assert h["family"] == 116                                                                  # the None gate is not read
+    assert h["ships"] == ["a"] and h["dropped"] == ["b", "d"]                                  # 0.0005 x 115 > 0.05
+    assert abs(h["adjusted"]["a"] - 116 / 20001) < 1e-15
+    assert D.holm_ship({"a": {"ships": True}}, {"a": 0.04})["ships"] == ["a"]                   # a family of one
+    assert D.holm_family({"x": 0.01, "y": 0.001}, 3) == {"y": 0.003, "x": 0.02}
+    with pytest.raises(ValueError):
+        D.holm_family({"x": 0.01, "y": 0.02}, 1)
 
 
 def test_the_mic_gate_and_cen():
@@ -575,9 +621,10 @@ def test_the_freeze_record():
     ps = {D.CLASS_HEAD: 0.0, D.INPUT_GAIN: 0.001, "delay/delayActive": 0.001, "reverb/reverbActive": 0.001,
           "drive1/drive1Active": 0.3}
     dfx = {"delay/delayActive": "DFX-ships", "reverb/reverbActive": "DFX-held", "tremolo/tremoloActive": "DFX-off-plugin"}
+    drt = {"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "sha256": "x"}
     rec = D.freeze_record("dial-p", [{"seed": 1, "sha256": "b"}, {"seed": 0, "sha256": "a"}], gates, ps, {"cells": {}},
-                          drt_removed=(D.INPUT_GAIN,), dcl={"code": "DCL-research"}, dfx=dfx)
-    assert rec["ship_list"] == ["delay/delayActive"] and rec["key"] == D.KEY_FREEZE
+                          drt=drt, dcl={"code": "DCL-research"}, dfx=dfx)
+    assert rec["ship_list"] == ["delay/delayActive"] and rec["key"] == D.KEY_FREEZE and rec["drt"] == drt
     assert [s["seed"] for s in rec["states"]] == [0, 1]
     rec = D.freeze_record("dial-p", [], gates, ps, {}, dcl={"code": "DCL-ships"}, dfx=dfx)
     assert rec["ship_list"] == sorted([D.CLASS_HEAD, D.INPUT_GAIN, "delay/delayActive"])
@@ -587,3 +634,54 @@ def test_the_draw_keys_and_parts():
     assert D.part_name(0) == "pilot" and D.part_name(2) == "batch2"
     assert D.draw_key("pilot") == D.KEY_PILOT_DRAW and D.draw_key("batch1") == "phase_board_dial_batch1_draw"
     assert D.PILOT_WINDOWS * D.PILOT_K == D.PILOT_EXAMPLES and D.SMOKE_WINDOWS * D.SMOKE_K == 12
+
+
+def test_the_f4_pilot_gate():
+    assert D.pilot_gate("batch", "DHR-fx") is None                                             # DRT does not apply
+    assert "needs DRT" in D.pilot_gate("batch", "DHR-wide")
+    assert D.pilot_gate("batch", "DHR-wide", "DRT-transfers") is None
+    assert D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-first") is None
+    assert "does not lead" in D.pilot_gate("batch", "DHR-drive-freeze", "DRT-transfers")
+    assert "does not lead" in D.pilot_gate("batch", "DHR-none")
+    assert D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-na") is None
+    assert "Phase 2b" in D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-plugin-first")
+    assert "no DRT cell" in D.pilot_gate("freeze", "DHR-wide", "made-up")
+    for code in (D.DHR_CAPPED, "DHR-fault", "DHR-none"):
+        assert D.pilot_gate("freeze", code, "DRT-na")
+
+
+def test_the_refused_stop():
+    ex = [{"id": f"e{i}", "amp": D.AMPS[i % 3], "cls": D.CLASSES[i % 2] if i % 5 else None} for i in range(300)]
+    rows = {e["id"]: {"tried": []} for e in ex}
+    assert D.refused_stop(ex, rows) is None
+    for i in (0, 1, 2, 3, 4, 5, 6):
+        rows[f"e{i}"]["refused_all"] = True                                                    # 7 of 300: 2.3%
+    assert "2%" in D.refused_stop(ex, rows)
+    for i in (1, 2, 3, 4, 5, 6):
+        del rows[f"e{i}"]["refused_all"]
+    for i in (6, 36, 66):                                                                      # 4: one cell has 3
+        rows[f"e{i}"]["refused_all"] = True
+    assert "one cell" in D.refused_stop(ex, rows)
+    for i in (36, 66):
+        del rows[f"e{i}"]["refused_all"]
+    rows["e1"]["refused_all"] = rows["e2"]["refused_all"] = True                               # 4 spread out
+    assert D.refused_stop(ex, rows) is None
+
+
+def test_dfx_per_amp_needs_every_amp():
+    songs = [f"s{i}" for i in range(12)]
+    truth = {t: i < 5 for i, t in enumerate(songs)}
+    e = "delay/delayActive"
+
+    def calls(f):
+        return {t: {"by_amp": {a: {"sw": {e: f(a, i)}} for a in D.AMPS}} for i, t in enumerate(songs)}
+    good = calls(lambda a, i: 0.9 if i < 5 else 0.1)
+    rel = {f"r{i}": {"by_amp": {a: {"sw": {e: 0.1}} for a in D.AMPS}} for i in range(4)}
+    assert D.dfx_per_amp(e, good, truth, rel, {e})["code"] == "DFX-ships"
+    one_bad = calls(lambda a, i: 0.9 if i < 5 or a == "pr12" else 0.1)
+    got = D.dfx_per_amp(e, one_bad, truth, rel, {e})
+    assert got["code"] == "DFX-off-bar" and got["disagree"]["dfx_songs"] == 7
+    rel_on = {f"r{i}": {"by_amp": {a: {"sw": {e: 0.9 if a == "ac20" else 0.1}} for a in D.AMPS}} for i in range(4)}
+    got = D.dfx_per_amp(e, good, truth, rel_on, {e})
+    assert got["code"] == "DFX-held" and got["released_rates"]["ac20"] == 1.0
+    assert D.dfx_per_amp(e, good, truth, rel, set())["code"] == "DFX-off-plugin"

@@ -528,14 +528,29 @@ def uniform_block(rng, e, dims):
     return out
 
 
+def cap_feedback(block):
+    """(Pure.) The PR #739 review's point 3 (the orchestrator's call): a block's delay feedback above 0.6 is set to
+    0.6, the file's time and mix kept. -> (block, capped: bool)."""
+    from learn import knob_ceiling as K
+
+    v = block.get(D.FEEDBACK_KEY)
+    try:
+        over = v is not None and float(v) > D.FEEDBACK_MAX + 1e-12
+    except (TypeError, ValueError):
+        return block, False
+    return (dict(block, **{D.FEEDBACK_KEY: K.fmt(D.FEEDBACK_MAX)}), True) if over else (block, False)
+
+
 def factory_block(rng, e, files, factory):
     """(Pure apart from the pack's enums.) An effect's factory on-block: a file with it on (seeded), as shipped or
-    reduced (a coin), board_fx.block_settings at the file's own tempo. -> ({"module/key": stored}, file, level)."""
+    reduced (a coin), board_fx.block_settings at the file's own tempo, the delay feedback capped at 0.6 (`cap_feedback`).
+    -> ({"module/key": stored}, file, level, capped)."""
     from learn import board_fx as BF
 
     f = rng.choice(sorted(files))
     level = rng.choice(BF.LEVELS)
-    return BF.block_settings(factory[f], [e], level), f, level
+    blk, capped = cap_feedback(BF.block_settings(factory[f], [e], level))
+    return blk, f, level, capped
 
 
 def feedback_ok(settings):
@@ -571,8 +586,10 @@ def preset_draw(rng, amp, centres_of_amp, ctx):
         for e in D.EFFECTS:
             if rng.random() < D.EFFECT_ON_P:
                 if rng.random() < D.FACTORY_SHARE and ctx["fx_files"].get(e):
-                    blk, f, level = factory_block(rng, e, ctx["fx_files"][e], ctx["factory"])
+                    blk, f, level, capped = factory_block(rng, e, ctx["fx_files"][e], ctx["factory"])
                     fx[e] = {"on": True, "kind": "factory", "file": f, "level": level}
+                    if capped:
+                        fx[e]["feedback_capped"] = True
                 else:
                     blk = uniform_block(rng, e, ctx["dims"])
                     fx[e] = {"on": True, "kind": "uniform"}
@@ -638,6 +655,7 @@ def draw_doc(part, windows_all, census_doc_, centres, sections, ctx, used=None, 
         raise SystemExit("an example id twice")
     return {"schema": FAN_SCHEMA["draw"], "part": part, "seed": seed, "k": k, "windows": ids,
             "gate_u": ctx["gate_u"], "fx_files": {e: len(v) for e, v in ctx["fx_files"].items()},
+            "feedback_capped_files": ctx.get("feedback_capped_files"),
             "examples": ex, "counts": draw_counts(ex), "rule": D.FAN_DRAW_RULE}
 
 
@@ -653,6 +671,7 @@ def draw_counts(ex):
             "by_mode": tally(lambda e: e["mode"]), "by_cls": tally(lambda e: e["cls"] or "none"),
             "fx_on": {x: sum(e["fx"][x]["on"] for e in ex) for x in D.EFFECTS},
             "fx_factory": {x: sum(e["fx"][x].get("kind") == "factory" for e in ex) for x in D.EFFECTS},
+            "feedback_capped": sum(bool(e["fx"]["delay"].get("feedback_capped")) for e in ex),
             "redrawn": sum(e["tries"] > 1 for e in ex), "windows": len({e["window"] for e in ex})}
 
 
@@ -717,9 +736,9 @@ def draw_context(factory, held_files):
     thr = [float(s["parameters/gateThreshold"]) for s in factory.values() if "parameters/gateThreshold" in s]
     gate_u, _ = F.gate_cap_u(thr)
     held = set(held_files)
-    files = {e: sorted(f for f, s in factory.items() if e in BF.effects_on(s) and f not in held
-                       and feedback_ok(BF.block_settings(s, [e], "shipped"))) for e in D.EFFECTS}
-    return {"dims": dims, "gate_u": gate_u, "springs": set(F.SPRING.values()), "spring_min": F.SPRING_MIN,
+    files = {e: sorted(f for f, s in factory.items() if e in BF.effects_on(s) and f not in held) for e in D.EFFECTS}
+    capped = sorted(f for f in files["delay"] if cap_feedback(BF.block_settings(factory[f], ["delay"], "shipped"))[1])
+    return {"feedback_capped_files": len(capped), "dims": dims, "gate_u": gate_u, "springs": set(F.SPRING.values()), "spring_min": F.SPRING_MIN,
             "sigma": F.SIGMA, "keep_p": F.KEEP_P, "mics": list(F.MICS), "free": dict(F.FREE), "factory": factory,
             "fx_files": files, "sections": list(F.SECTIONS), "section_members": dict(F.SECTION_MEMBERS),
             "neutral": {c.path: c.neutral for c in EC.table(F.PACK) if c.path in dims}}
@@ -771,7 +790,31 @@ def guard_amend(data=None, entry=None):
         raise SystemExit(f"origin/main's ledger has no {D.KEY_PILOT_AMEND}: merge the pilot's amendment first")
     if got != D.pilot_amend():
         raise SystemExit(f"origin/main's {D.KEY_PILOT_AMEND} is not this code's: the code moved after the seal")
+    why = bank_outcome_refusal(e, R.paths(data)["outcome"])
+    if why:
+        raise SystemExit(why)
     return e, cen
+
+
+def bank_outcome_refusal(entry, outcome_path):
+    """The PR #739 review's F3: the pilot needs Phase 0's sealed outcome: origin/main's phase_board_dial_bank_outcome
+    with the code DBK-reads, its sha256 that of outcome.json, and outcome.json's own code DBK-reads. -> why, or None."""
+    from learn import board as B
+
+    rec = (entry or {}).get(D.KEY_BANK_OUT)
+    if not rec:
+        return (f"origin/main's ledger has no {D.KEY_BANK_OUT}: run `dial_read outcome` and seal it (with the pilot's "
+                f"draw key) first")
+    if rec.get("code") != D.DBK_READS:
+        return f"{D.KEY_BANK_OUT} is {rec.get('code')!r}, not {D.DBK_READS}: the pilot does not run"
+    p = pathlib.Path(outcome_path)
+    if not p.exists():
+        return f"{p}: no Phase 0 outcome on this machine"
+    if rec.get("sha256") != B.file_sha(p):
+        return f"{p} is not the sealed {D.KEY_BANK_OUT} (sha256 differs)"
+    if json.loads(p.read_text()).get("code") != D.DBK_READS:
+        return f"{p}: its code is not {D.DBK_READS}"
+    return None
 
 
 def sealed_draw(part, data=None, entry=None):
@@ -1221,6 +1264,10 @@ def render_check(ex, rows):
             "renders": 2 * calls,                          # each call: one silent prime and the kept render
             "refusals": sum(1 for r in rows.values() for t in r["tried"] if t["refused"]),
             "quiet": sum(1 for r in ok if D.quiet(r.get("lufs"))), "repeats": len(rep)}
+    stop = D.refused_stop(ex, rows)
+    nums["refused_stop"] = stop
+    if stop:
+        faults.append(stop)
     return faults, nums
 
 
@@ -1304,6 +1351,7 @@ def cmd_verify(a):
                            {"id": i, **{m: byid[i][m] for m in MIX_KEYS}})
         eq[i] = SP.mid_sha(mid) == rows[i]["mix_float_sha256"]
     prod = {}
+    sep_machine_check()                                   # the review's S2: an MPS step; no render or other MPS job beside
     for i in SP.seeded_pick(ids, T.P4["product_checks"], "dial-product"):
         got = SP.product_check(flac_read(pth["mix"] / f"{i}.flac", rows[i]["mix_scale"]), "mps",
                                pth["checks"] / i).astype(np.float64)

@@ -263,6 +263,14 @@ def test_unit_draw_jitter_wide_springs_and_the_gate_cap():
     assert {x[("cabParameters", "leftMicType")] for x in ws} == {"m0", "m1", "m2"}
 
 
+def test_a_factory_blocks_feedback_is_capped_and_the_file_kept():
+    blk, capped = DF.cap_feedback({D.FEEDBACK_KEY: "0.85", "delay/delayTime": "420"})
+    assert capped and float(blk[D.FEEDBACK_KEY]) == D.FEEDBACK_MAX and blk["delay/delayTime"] == "420"
+    assert DF.cap_feedback({D.FEEDBACK_KEY: "0.5"}) == ({D.FEEDBACK_KEY: "0.5"}, False)
+    assert DF.cap_feedback({"reverb/reverbMix": "0.5"})[1] is False
+    assert DF.feedback_ok(blk)
+
+
 def test_uniform_blocks_keep_the_feedback_under_the_cap():
     import random as rnd
 
@@ -318,13 +326,14 @@ def test_the_draw_doc_its_checks_and_the_smoke_examples():
 
 
 def test_render_and_stem_checks_and_the_kept_renders():
-    ex = [{"id": f"e{i}"} for i in range(5)]
+    ex = [{"id": f"e{i}", "amp": "pr12", "cls": "clean"} for i in range(5)]
     tried = [{"alt": 0, "refused": None}]
     rows = {"e0": {"tried": tried, "repeat": {"equal": True}}, "e1": {"tried": tried},
             "e2": {"tried": [{"alt": 0, "refused": "quiet"}, {"alt": 1, "refused": None}], "alt": 1, "lufs": -55.0},
             "e3": {"tried": [{"alt": a, "refused": "x"} for a in range(4)], "refused_all": True}}
     faults, n = DF.render_check(ex, rows)
-    assert faults == ["1 examples neither rendered nor refused"]
+    assert faults[0] == "1 examples neither rendered nor refused" and "2%" in faults[1]          # S1: 1 of 5 refused
+    assert n["refused_stop"] == faults[1]
     assert n["refused_all"] == 1 and n["alternates_taken"] == 1 and n["refusals"] == 5 and n["quiet"] == 1
     assert n["render_calls"] == 1 + 1 + 2 + 4 + 1 and n["renders"] == 2 * n["render_calls"]
     rows["e4"] = {"tried": tried, "repeat": {"equal": False}}
@@ -369,6 +378,16 @@ def test_separate_batch_one_is_the_products_call():
     assert len(got) == 1 and float(got[0][0]) == 0.5
 
 
+def _bank_outcome(tmp_path, code="DBK-reads"):
+    from learn import board as B
+    from learn import dial_read as R
+
+    p = R.paths(tmp_path)["outcome"]
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"code": code}) + "\n")
+    return {D.KEY_BANK_OUT: {"sha256": B.file_sha(p), "code": code}}
+
+
 def test_the_fan_steps_refuse_without_the_amendment_on_main(tmp_path, monkeypatch):
     from learn import dial_read as R
 
@@ -378,15 +397,41 @@ def test_the_fan_steps_refuse_without_the_amendment_on_main(tmp_path, monkeypatc
         DF.guard_amend(tmp_path, e)
     with pytest.raises(SystemExit, match="the code moved"):
         DF.guard_amend(tmp_path, dict(e, **{D.KEY_PILOT_AMEND: {"other": 1}}))
-    assert DF.guard_amend(tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))[1] == {"census": True}
+    e = dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()})
+    with pytest.raises(SystemExit, match="no phase_board_dial_bank_outcome"):                  # F3
+        DF.guard_amend(tmp_path, e)
+    seal = _bank_outcome(tmp_path)
+    assert DF.guard_amend(tmp_path, dict(e, **seal))[1] == {"census": True}
+    with pytest.raises(SystemExit, match="not DBK-reads"):
+        DF.guard_amend(tmp_path, dict(e, **{D.KEY_BANK_OUT: dict(seal[D.KEY_BANK_OUT], code="DBK-none")}))
+    with pytest.raises(SystemExit, match="sha256 differs"):
+        DF.guard_amend(tmp_path, dict(e, **{D.KEY_BANK_OUT: dict(seal[D.KEY_BANK_OUT], sha256="0" * 64)}))
+    none = _bank_outcome(tmp_path, "DBK-none")
+    with pytest.raises(SystemExit, match="not DBK-reads"):
+        DF.guard_amend(tmp_path, dict(e, **none))
+    e = dict(e, **_bank_outcome(tmp_path))
     with pytest.raises(SystemExit, match="no draw"):
-        DF.sealed_draw("pilot", tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))
+        DF.sealed_draw("pilot", tmp_path, e)
     d = DF.part_root("pilot", tmp_path) / "draw.json"
     d.parent.mkdir(parents=True)
     d.write_text("{}\n")
     with pytest.raises(SystemExit, match="merge the seal first"):
-        DF.sealed_draw("pilot", tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))
+        DF.sealed_draw("pilot", tmp_path, e)
     from learn import board as B
 
-    ok = dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend(), D.KEY_PILOT_DRAW: {"sha256": B.file_sha(d)}})
+    ok = dict(e, **{D.KEY_PILOT_DRAW: {"sha256": B.file_sha(d)}})
     assert DF.sealed_draw("pilot", tmp_path, ok) == {}
+
+
+def test_a_factory_file_above_the_cap_is_drawn_capped():
+    import random as rnd
+
+    c = _ctx()
+    c["factory"]["f2"] = dict(c["factory"]["f1"], **{"delay/delayFeedback": "0.9"})
+    c["fx_files"]["delay"] = ["f1", "f2"]
+    cents = [x for x in _centres() if x["amp"] == "pr12"]
+    ps = [DF.preset_draw(rnd.Random(i), "pr12", cents, c) for i in range(400)]
+    assert all(DF.feedback_ok(p["settings"]) for p in ps)
+    capped = [p for p in ps if p["fx"]["delay"].get("feedback_capped")]
+    assert capped and all(p["fx"]["delay"]["file"] == "f2" for p in capped)
+    assert DF.draw_counts([dict(p, group="one", window="w", tries=1) for p in ps])["feedback_capped"] == len(capped)

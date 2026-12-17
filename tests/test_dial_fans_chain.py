@@ -99,3 +99,15 @@ def test_the_launcher_form():
     assert not re.search(r"caffeinate[^\n]*(python|MAIN|MSST)", code)
     assert not re.search(r"\$[A-Za-z_]+:", text)                                              # braced before a colon
     assert "rm -rf" not in code and not re.search(r"\bkill (?!-0 )", code)                     # liveness checks only
+
+
+def test_the_refit_stage_runs_once_into_its_own_folder(tmp_path):
+    r = _run(tmp_path, "refit")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _steps(r.stdout) == ["idle-refit", "fit", "read"]
+    assert "pilot-fit --upto pilot --refit" in r.stdout and "pilot-read --upto pilot --refit" in r.stdout
+    done = tmp_path / "data" / "board-dial" / "reads" / "pilot-cap200" / "report.json"
+    done.parent.mkdir(parents=True)
+    done.write_text("{}\n")
+    r = _run(tmp_path, "refit")
+    assert r.returncode == 2 and _steps(r.stdout) == [] and "no second re-fit" in r.stdout

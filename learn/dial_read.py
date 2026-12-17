@@ -12,6 +12,19 @@ U2). The stem-pairs bank is read only, never moved or written.
 Every step refuses unless origin/main's ledger holds phase_board_dial equal to `board_dial.declaration()` and census.json's
 sha256 as phase_board_dial_census. Writes go under <data>/board-dial/phase0/ only. `fit` refuses while a render or another
 MPS job (a separation) runs. Standard library at import. Tests: tests/test_dial_read.py.
+
+U4, the pilot (ledger phase_board_dial_pilot_amend; every step also needs phase_board_dial_bank_outcome = DBK-reads):
+
+    $MSST -m learn.dial_read pilot-gradcheck --data-dir D                      # dial-t's first batch, MPS against CPU
+    $MSST -u -m learn.dial_read pilot-fit [--upto batch<n>] --data-dir D        # both nets, the pick, the curve
+    $MSST -m learn.dial_read pilot-read [--upto batch<n>] --data-dir D          # -> reads/<part>/report.json (DHR)
+    $MSST -u -m learn.dial_read pilot-fit --refit --data-dir D                  # DHR-capped only: capped fits at cap 200
+    $MSST -m learn.dial_read pilot-read --refit --data-dir D                    # -> reads/pilot-cap200/report.json, once
+    $MSST -m learn.dial_read pilot-outcome [--refit] --data-dir D               # after phase_board_dial_pilot's seal
+    $MSST -u -m learn.dial_read pilot-freeze [--upto batch<n>] --data-dir D     # after the pilot outcome (and DRT's)
+
+A batch's fits and the freeze refuse unless the pilot's report and outcome are sealed with a cell that leads there and
+DRT's record is sealed (but on DHR-fx): `board_dial.PILOT_GATE_RULE`.
 """
 
 from __future__ import annotations
@@ -738,20 +751,74 @@ def outcome(data=None, entry=None, log=print):
 # U4: the pilot's fits and read (DHR), Phase 2's batches and the freeze (ledger phase_board_dial_pilot_amend)
 # =================================================================================================================================
 
-PILOT_SCHEMA = {k: f"dial-pilot-{k}-1" for k in ("seeds", "pick", "report", "grow", "freeze")}
+PILOT_SCHEMA = {k: f"dial-pilot-{k}-1" for k in ("seeds", "pick", "report", "grow", "freeze", "outcome")}
 READ_BOOT = 1000                                   # the bootstrap's resamples in the pilot's reads (A1's, as Phase 0)
 
 
-def read_root(upto, data=None):
-    """<data>/board-dial/reads/<the last part read> (the pilot: reads/pilot; Phase 2: reads/batch<n>)."""
-    return D.root(data) / "reads" / upto
+def read_root(upto, data=None, refit=False):
+    """<data>/board-dial/reads/<the last part read> (the pilot: reads/pilot; Phase 2: reads/batch<n>); DHR-capped's
+    re-fit read: reads/<part>-cap200."""
+    return D.root(data) / "reads" / (f"{upto}-cap{D.CAP_REFIT}" if refit else upto)
 
 
-def read_paths(upto, data=None):
-    r = read_root(upto, data)
+def read_paths(upto, data=None, refit=False):
+    r = read_root(upto, data, refit)
     return {"root": r, "nets": r / "nets", "outs": r / "outs", "fits": r / "fits.jsonl", "seeds": r / "seeds.json",
             "pick": r / "pick.json", "gradcheck": r / "gradcheck.json", "report": r / "report.json",
-            "grow": r / "grow.json", "freeze": r / "freeze.json", "fnets": r / "freeze-nets"}
+            "grow": r / "grow.json", "freeze": r / "freeze.json", "fnets": r / "freeze-nets",
+            "outcome": r / "outcome.json"}
+
+
+def drt_path(data=None):
+    """DRT's record (A4; coded in its own PR): <data>/board-dial/realamp/drt.json, {"code": a DRT cell, "removed":
+    [heads]}, sealed as phase_board_dial_realamp."""
+    return D.root(data) / "realamp" / "drt.json"
+
+
+def sealed_pilot(data=None, entry=None):
+    """The pilot's read folder whose report.json is origin/main's phase_board_dial_pilot (reads/pilot, or the re-fit
+    folder when DHR-capped sent the read there). -> read_paths."""
+    from learn import board as B
+    from learn import product_parity as PP
+
+    e = PP.main_entry() if entry is None else entry
+    rec = (e or {}).get(D.KEY_PILOT) or {}
+    if not rec.get("sha256"):
+        raise SystemExit(f"origin/main's ledger has no {D.KEY_PILOT}: seal the pilot's report first")
+    for refit in (False, True):
+        rp = read_paths(D.PILOT_PART, data, refit)
+        if rp["report"].exists() and B.file_sha(rp["report"]) == rec["sha256"]:
+            return rp
+    raise SystemExit(f"no pilot report on this machine is the sealed {D.KEY_PILOT}")
+
+
+def pilot_result(step, data=None, entry=None):
+    """PILOT_GATE_RULE (the PR #739 review's F4): Phase 2's fits ('batch') and the freeze ('freeze') refuse unless the
+    pilot's report and outcome are sealed with a cell that leads there, and DRT's record is sealed (but on DHR-fx).
+    -> {"paths", "outcome", "drt"}."""
+    from learn import board as B
+    from learn import product_parity as PP
+
+    e = PP.main_entry() if entry is None else entry
+    rp = sealed_pilot(data, e)
+    why = PP.seal_refusal(e, D.KEY_PILOT_OUT, B.file_sha(rp["outcome"]) if rp["outcome"].exists() else "none")
+    if why:
+        raise SystemExit(why)
+    out = json.loads(rp["outcome"].read_text())
+    if e[D.KEY_PILOT_OUT].get("code") != out["code"]:
+        raise SystemExit(f"{D.KEY_PILOT_OUT}'s code is not outcome.json's")
+    drt = None
+    if e.get(D.KEY_REALAMP):
+        why = PP.seal_refusal(e, D.KEY_REALAMP, B.file_sha(drt_path(data)) if drt_path(data).exists() else "none")
+        if why:
+            raise SystemExit(why)
+        drt = {**json.loads(drt_path(data).read_text()), "sha256": B.file_sha(drt_path(data))}
+        if not isinstance(drt.get("removed"), list):
+            raise SystemExit(f"{drt_path(data)}: no 'removed' list")
+    why = D.pilot_gate(step, out["code"], drt and drt.get("code"))
+    if why:
+        raise SystemExit(why)
+    return {"paths": rp, "outcome": out, "drt": None if out["code"] in D.NO_DRT_CELLS else drt}
 
 
 def parts_upto(upto):
@@ -1014,9 +1081,15 @@ def dhr_doc(cells, preds, curve_preds, fits, n=1000):
     capped_heads = set(named) if any(f["point"] == "p100" for f in capped_fits) else set()
     dhr = D.dhr_read({h: g for h, g in gates.items() if g is not None}, rising, capped_heads)
     every = gate_set(cells, preds, all_heads(), n)
-    ps = {h: (D.one_sided_p(gate_rows_of(cells, preds, h), g, n) if g else None) for h, g in every.items()}
+    ps = {h: (D.one_sided_p(gate_rows_of(cells, preds, h), g, D.HOLM_BOOT) if g and g["ships"] else None)
+          for h, g in every.items()}
     shipped = sorted(h for h, g in gates.items() if g and g["ships"])
+    by_point = {pt: sorted(f"{f['cell']} s{f['seed']}" for f in capped_fits if f["point"] == pt)
+                for pt in [c[0] for c in D.CURVE]}
     return {"gates": gates, "beside": beside, "curve": curve, "rising": rising,
+            "rising_beside": {"capped_fits_by_point": by_point,
+                              "note": ("a curve fit cut by the cap can flatten a rising effect curve (DHR-drive-grow "
+                                       "to DHR-drive-freeze): the capped fits at each curve point, beside")},
             "checks": {"capped_fits": [{k: f[k] for k in ("net", "point", "cell", "seed", "epochs", "best_epoch")}
                                        for f in capped_fits],
                        "cut_by_cap": sum(D.cut_by_cap(f) for f in fits), "fits": len(fits),
@@ -1025,7 +1098,8 @@ def dhr_doc(cells, preds, curve_preds, fits, n=1000):
             "multiplicity": {"heads_read": len(named), "expected_by_chance": D.expected_by_chance(len(named)),
                              "decided_better": shipped, "rule": D.MULTIPLICITY_RULE,
                              "p_one_sided": {h: ps.get(h) for h in named}},
-            "every_head": {"gates": every, "p_one_sided": ps}}
+            "every_head": {"gates": every, "p_one_sided": ps, "p_rule": D.HOLM_RULE,
+                           "holm_preview": D.holm_ship(every, ps)}}
 
 
 # --- the fan bank (numpy and torch, the msst venv) ----------------------------------------------------------------------------------
@@ -1180,32 +1254,62 @@ def pilot_cells(rows, units, cents):
     return cells
 
 
-def pilot_fit(upto=D.PILOT_PART, data=None, log=print):
+def fit_paths(upto, data=None, refit=False, entry=None):
+    """(rp, pp): this read's folder and the pilot's (its gradient check, seeds and net pick). The pilot's own read: the
+    same folder. A batch: the sealed pilot folder, after PILOT_GATE_RULE's 'batch' check (F4)."""
+    rp = read_paths(upto, data, refit)
+    if upto == D.PILOT_PART:
+        return rp, rp
+    return rp, pilot_result("batch", data, entry)["paths"]
+
+
+def refit_source(upto, data=None):
+    """DHR-capped's re-fit (DHR_CAPPED_THEN): the original read must be DHR-capped, and the re-fit runs once. -> the
+    original folder's last fit row per (net, point, cell, seed)."""
+    rp0 = read_paths(upto, data)
+    if not rp0["report"].exists():
+        raise SystemExit(f"{rp0['report']}: no read to re-fit")
+    if json.loads(rp0["report"].read_text())["code"] != D.DHR_CAPPED:
+        raise SystemExit("the re-fit follows a DHR-capped read only")
+    return rp0, {(r["net"], r["point"], r["cell"], r["seed"]): r for r in fit_rows_pilot(rows_of(rp0["fits"]))}
+
+
+def pilot_fit(upto=D.PILOT_PART, data=None, refit=False, log=print):
     """The pilot's fits (PILOT_FIT_ORDER; resumable by state file): seeds.json once (C1), both nets at full size in
     every crossed cell and seed, the net pick (pick.json once), the picked net's curve points; each cell's test
-    readout in outs/<net>/<point>/. Phase 2's reads (upto a batch) fit the pilot's picked net at full size only."""
+    readout in outs/<net>/<point>/. Phase 2's reads (upto a batch; F4's guard) fit the pilot's picked net at full size
+    only. refit (DHR_CAPPED_THEN): into reads/<part>-cap200, each fit the DHR-capped read ran to the cap re-fitted at
+    the cap 200 with its own seed, every other fit's state and row copied unchanged."""
+    import shutil
+
+    pilot_guard(data)
+    rp, pp = fit_paths(upto, data, refit)                 # a batch: F4's guard, before anything heavy
     import torch
 
     from learn import dial_net as N
 
-    pilot_guard(data)
-    rp = read_paths(upto, data)
-    if not rp["gradcheck"].exists():
+    src = None
+    if refit:
+        rp0, src = refit_source(upto, data)
+        for k in ("gradcheck", "seeds"):
+            if not rp[k].exists() and rp0[k].exists():
+                _mk(rp[k].parent)
+                shutil.copyfile(rp0[k], rp[k])
+    if not pp["gradcheck"].exists():
         raise SystemExit("pilot-gradcheck first")
-    device = json.loads(rp["gradcheck"].read_text())["device"]
+    device = json.loads(pp["gradcheck"].read_text())["device"]
     if device == "cpu":
         torch.set_num_threads(6)
     rows, loader, cents = fan_inputs(upto, data)
     by = {r["id"]: r for r in rows}
     cells = pilot_cells(rows, truth_units(rows, loader), cents)
-    if not rp["seeds"].exists():
+    if not pp["seeds"].exists():
         p0 = json.loads(paths(data)["report"].read_text())["fits"]
         sizes = [len(c["train"]) for c in cells.values()]
-        write_once(rp["seeds"], {"schema": PILOT_SCHEMA["seeds"], **pilot_seeds(p0, sizes),
+        write_once(pp["seeds"], {"schema": PILOT_SCHEMA["seeds"], **pilot_seeds(p0, sizes),
                                  "by": D.CORRECTIONS_BY, "rule": D.CORRECTIONS["C1"]})
-    seeds = json.loads(rp["seeds"].read_text())["seeds"]
+    seeds = json.loads(pp["seeds"].read_text())["seeds"]
     bk = FanBank([r["id"] for r in rows], loader)
-    pilot_pick = read_paths(D.PILOT_PART, data)["pick"]
 
     def run(net, point):
         bk.lag = net == D.NETS[1]
@@ -1218,17 +1322,26 @@ def pilot_fit(upto=D.PILOT_PART, data=None, log=print):
                 if sp.exists():
                     states.append(torch.load(sp))
                     continue
+                old = (src or {}).get((net, point, f"{c['g']}|{c['f']}", s))
+                if old is not None and not D.capped(old):          # the re-fit copies every uncapped fit unchanged
+                    _mk(sp.parent)
+                    sp0 = rp0["nets"] / net / point / sp.name
+                    shutil.copyfile(sp0, sp)
+                    append_row(rp["fits"], {**old, "copied_from": rp0["root"].name})
+                    states.append(torch.load(sp))
+                    continue
                 machine_check()
                 disk_guard()
                 t0 = time.time()
                 sd = fan_seed(net, point, c["ci"], s)
+                cap = D.CAP_REFIT if refit else D.PILOT_EPOCHS
                 state, ep, rec = N.train(bk.lag, epoch_batches(bk, fit_ids, sd, N.BATCH),
-                                         fixed_batches(bk, es_ids, 128), sd, device, epochs=D.PILOT_EPOCHS)
+                                         fixed_batches(bk, es_ids, 128), sd, device, epochs=cap)
                 _mk(sp.parent)
                 tmp = sp.with_name(sp.name + f".tmp{os.getpid()}")
                 torch.save(state, tmp)
                 row = {"net": net, "point": point, "cell": f"{c['g']}|{c['f']}", "seed": s, "best_epoch": ep,
-                       "epochs": len(rec), "es": rec[-1]["es"], "minutes": (time.time() - t0) / 60,
+                       "epochs": len(rec), "cap": cap, "es": rec[-1]["es"], "minutes": (time.time() - t0) / 60,
                        "fit": len(fit_ids), "es_n": len(es_ids), "test": len(c["test"]), "device": device}
                 row.update(capped=D.capped(row), cut_by_cap=D.cut_by_cap(row))
                 append_row(rp["fits"], row)
@@ -1249,9 +1362,9 @@ def pilot_fit(upto=D.PILOT_PART, data=None, log=print):
         for point in [c[0] for c in D.CURVE if c[0] != "p100"]:
             run(net, point)
     else:
-        if not pilot_pick.exists():
+        if not pp["pick"].exists():
             raise SystemExit("the pilot's net pick is missing: Phase 2 follows the pilot's read")
-        run(json.loads(pilot_pick.read_text())["net"], "p100")
+        run(json.loads(pp["pick"].read_text())["net"], "p100")
     log("PILOT FIT DONE")
 
 
@@ -1264,25 +1377,28 @@ def outs_of(rp, net, point, cells):
     return out
 
 
-def pilot_read(upto=D.PILOT_PART, data=None, log=print):
+def pilot_read(upto=D.PILOT_PART, data=None, refit=False, log=print):
     """report.json (once): the picked net's crossed read (`dhr_doc`) with its checks; on Phase 2 reads, the same at
-    full size, and grow.json against the previous read (GROW_RULE with the disk rule)."""
+    full size, and grow.json against the previous read (GROW_RULE with the disk rule). refit: DHR-capped's re-fit
+    folder's read (DHR_CAPPED_THEN), once."""
     from learn import board as B
     from learn import dial_fans as DF
     from learn import pretrain_set as PS
 
     pilot_guard(data)
-    rp = read_paths(upto, data)
+    rp, pp = fit_paths(upto, data, refit)
+    if refit:
+        refit_source(upto, data)
     rows, loader, cents = fan_inputs(upto, data)
     cells = pilot_cells(rows, truth_units(rows, loader), cents)
-    pick = json.loads(read_paths(D.PILOT_PART, data)["pick"].read_text())
+    pick = json.loads(pp["pick"].read_text())
     net = pick["net"]
     fits = fit_rows_pilot(rows_of(rp["fits"]))
     preds = outs_of(rp, net, "p100", cells)
     curve = {pt: outs_of(rp, net, pt, cells) for pt in [c[0] for c in D.CURVE if c[0] != "p100"]} \
         if upto == D.PILOT_PART else {}
     once = crossed_tested_once(rows)
-    seeds = json.loads(read_paths(D.PILOT_PART, data)["seeds"].read_text())["seeds"]
+    seeds = json.loads(pp["seeds"].read_text())["seeds"]
     want = {(net, "p100")} | ({(n_, "p100") for n_ in D.NETS} | {(net, pt) for pt in curve}
                               if upto == D.PILOT_PART else set())
     trained = {k: sum(1 for f in fits if (f["net"], f["point"]) == k and f["es"] is not None
@@ -1293,16 +1409,19 @@ def pilot_read(upto=D.PILOT_PART, data=None, log=print):
     doc = dhr_doc(cells, preds, curve, [f for f in fits if f["net"] == net], READ_BOOT)
     if not all(checks.values()):
         doc["code"] = DHR_FAULT
+        doc["dhr"] = {**doc["dhr"], "code": DHR_FAULT, "cell_before_the_fault": doc["dhr"]["code"],
+                      "then": "fix, rerun once"}
     doc.update({"schema": PILOT_SCHEMA["report"], "key": D.KEY_PILOT if upto == D.PILOT_PART else
                 f"{D.KEY}_{upto}", "upto": upto, "parts": parts_upto(upto), "net": net, "pick": pick,
                 "examples": len(rows), "by_group": {g: sum(r["group"] == g for r in rows) for g in D.GROUPS},
                 "seeds": seeds, "checks_ok": all(checks.values()), "checks_list": checks, "fits": fits,
-                "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+                "refit": bool(refit), "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     write_once(rp["report"], doc)
     log(f"PILOT READ {upto}: {doc['code']}; report.json sha256 {B.file_sha(rp['report'])}")
     if upto != D.PILOT_PART:
         prev = parts_upto(upto)[-2]
-        before = json.loads(read_paths(prev, data)["report"].read_text())["gates"]
+        prev_rp = pp if prev == D.PILOT_PART else read_paths(prev, data)
+        before = json.loads(prev_rp["report"].read_text())["gates"]
         mb = json.loads(DF.fan_paths(upto, data)["verify"].read_text())["stems"]["mb_an_example"]
         g = D.grow_step(before, doc["gates"], PS.free_gb(), mb)
         write_once(rp["grow"], {"schema": PILOT_SCHEMA["grow"], **g, "before": prev, "after": upto,
@@ -1312,6 +1431,33 @@ def pilot_read(upto=D.PILOT_PART, data=None, log=print):
 
 
 DHR_FAULT = "DHR-fault"                              # a failed check (a fit missing, an example not tested once)
+
+
+def pilot_outcome(data=None, refit=False, entry=None, log=print):
+    """outcome.json (once) in the pilot's read folder, after its report.json's sha256 is origin/main's
+    phase_board_dial_pilot: the DHR cell and its then. A DHR-fault or DHR-capped report has no outcome (a check stop,
+    not a cell). Its sha256 and code are sealed as phase_board_dial_pilot_outcome."""
+    from learn import board as B
+    from learn import product_parity as PP
+
+    pilot_guard(data, entry)
+    e = PP.main_entry() if entry is None else entry
+    rp = read_paths(D.PILOT_PART, data, refit)
+    why = PP.seal_refusal(e, D.KEY_PILOT, B.file_sha(rp["report"]) if rp["report"].exists() else "none")
+    if why:
+        raise SystemExit(why)
+    rep_ = json.loads(rp["report"].read_text())
+    cell = next((c for c in D.DHR_TABLE if c["code"] == rep_["code"]), None)
+    if cell is None:
+        raise SystemExit(f"{rep_['code']} is a check stop, not a cell: no outcome "
+                         f"({D.DHR_CAPPED_THEN if rep_['code'] == D.DHR_CAPPED else 'fix, rerun once'})")
+    doc = {"schema": PILOT_SCHEMA["outcome"], "code": rep_["code"], "then": cell["then"],
+           "report_sha256": B.file_sha(rp["report"]), "refit": bool(refit),
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    write_once(rp["outcome"], doc)
+    log(f"PILOT OUTCOME: {doc['code']}; for the ledger's {D.KEY_PILOT_OUT}: {{\"sha256\": "
+        f"\"{B.file_sha(rp['outcome'])}\", \"code\": \"{doc['code']}\"}}")
+    return doc
 
 
 def fit_rows_pilot(rows):
@@ -1342,8 +1488,10 @@ def window_inputs(stem, mix):
 
 
 def window_calls(nets, lag, stem, mix):
-    """The frozen nets' p(crunch) and effect-switch probabilities on one stored window, averaged over both halves, the
-    seeds and the three amps (the amp only enters the trunk: the class head reads the audio alone)."""
+    """The frozen nets' p(crunch) and effect-switch probabilities on one stored window, over both halves and the seeds,
+    per amp (FREEZE_AMPS_RULE: the product writes the stock-DI-picked amp's answer, it does not average) with the
+    three amps' mean beside. The class head reads the audio alone, so its call is the same on every amp (the spread
+    is recorded as a check)."""
     import numpy as np
 
     from learn import dial_net as N
@@ -1352,15 +1500,21 @@ def window_calls(nets, lag, stem, mix):
     from learn import song_model as SM
 
     x, lu, lg = window_inputs(stem, mix)
-    outs = []
+    outs, by_amp = [], {}
     for amp in D.AMPS:
         xs = SM.norm_feat(PS.dequant(x))
         PS.mask_half_a(xs, np.asarray([True, False]))
         c = np.stack([N.cond_vec(amp, lu[h]) for h in range(2)])
         res = N.run_nets(nets, xs.astype(np.float32), c, lg if lag else None)
-        outs += [o for per in res for o in per]
+        mine = [o for per in res for o in per]
+        r = N.readout(mine)
+        by_amp[amp] = {"cls_p": float(r["cls_p"]),
+                       "sw": {e: float(r["sw_p"][F.SW.index(e)]) for e in D.EFFECT_SWITCHES}}
+        outs += mine
     r = N.readout(outs)
-    return {"cls_p": float(r["cls_p"]), "sw": {e: float(r["sw_p"][F.SW.index(e)]) for e in D.EFFECT_SWITCHES}}
+    cl = [v["cls_p"] for v in by_amp.values()]
+    return {"cls_p": float(r["cls_p"]), "cls_spread": max(cl) - min(cl), "by_amp": by_amp,
+            "sw_mean": {e: float(r["sw_p"][F.SW.index(e)]) for e in D.EFFECT_SWITCHES}}
 
 
 def freeze_windows(data=None):
@@ -1383,23 +1537,29 @@ def freeze_windows(data=None):
     return {"dcl": dcl, "dfx": dfx, "released": rel}
 
 
-def pilot_freeze(upto, data=None, drt_removed=(), log=print):
+def pilot_freeze(upto, data=None, refit=False, log=print):
     """freeze.json (once): the picked net on every example of the parts read (FREEZE_RULE), each state's sha256, the
-    ship list (A1 on the last read, Holm, DRT's removals), Cen over every centre label, and the zero-render reads DCL,
-    DFX and the brdi-1 on-rates. Its sha256 is sealed as phase_board_dial_freeze before any board render."""
+    ship list (A1 on the last read, Holm over every head read, DRT's removals from its sealed record), Cen over every
+    centre label, and the zero-render reads DCL, DFX (per amp) and the brdi-1 on-rates. Refused unless the pilot's
+    result leads to the freeze (PILOT_GATE_RULE, F4). Its sha256 is sealed as phase_board_dial_freeze before any board
+    render."""
+    pilot_guard(data)
+    res = pilot_result("freeze", data)                    # F4's guard, before anything heavy
     import numpy as np
     import torch
 
     from learn import board as B
     from learn import dial_net as N
 
-    pilot_guard(data)
-    rp = read_paths(upto, data)
+    pp = res["paths"]
+    rp = pp if upto == D.PILOT_PART else read_paths(upto, data, refit)
     rep = json.loads(rp["report"].read_text())
+    if rep["code"] in (DHR_FAULT, D.DHR_CAPPED):
+        raise SystemExit(f"{rp['report']} is {rep['code']}: no freeze on a check stop")
     net = rep["net"]
     lag = net == D.NETS[1]
-    seeds = json.loads(read_paths(D.PILOT_PART, data)["seeds"].read_text())["seeds"]
-    device = json.loads(read_paths(D.PILOT_PART, data)["gradcheck"].read_text())["device"]
+    seeds = json.loads(pp["seeds"].read_text())["seeds"]
+    device = json.loads(pp["gradcheck"].read_text())["device"]
     rows, loader, cents = fan_inputs(upto, data)
     bk = FanBank([r["id"] for r in rows], loader)
     bk.lag = lag
@@ -1412,7 +1572,7 @@ def pilot_freeze(upto, data=None, drt_removed=(), log=print):
             disk_guard()
             sd = D.DIAL_SEED + 900000 + s
             state, ep, rec = N.train(lag, epoch_batches(bk, fit_ids, sd, N.BATCH), fixed_batches(bk, es_ids, 128), sd,
-                                     device, epochs=D.PILOT_EPOCHS)
+                                     device, epochs=D.PILOT_EPOCHS)                     # 100; a capped one is recorded
             _mk(sp.parent)
             torch.save(state, sp)
             recs.append({"seed": s, "best_epoch": ep, "epochs": len(rec), "capped": len(rec) >= D.PILOT_EPOCHS})
@@ -1431,20 +1591,19 @@ def pilot_freeze(upto, data=None, drt_removed=(), log=print):
     fx_calls = {t: calls(d) for t, d, _ in win["dfx"]}
     rel_calls = {t: calls(d) for t, d in win["released"]}
     ships = {h for h, g in rep["every_head"]["gates"].items() if g and g["ships"]}
-    dfx, rates = {}, {}
+    dfx, rates, dfx_detail = {}, {}, {}
     for e in D.EFFECT_SWITCHES:
         mod = e.split("/", 1)[0]
-        bar = D.fx_bar({t: c["sw"][e] > 0.5 for t, c in fx_calls.items()}, {t: mod in fx for t, _, fx in win["dfx"]})
-        rel = {t: c["sw"][e] > 0.5 for t, c in rel_calls.items()}
-        rates[e] = sum(rel.values()) / len(rel) if rel else None
-        st = {"plugin_ships": e in ships} if e not in ships else \
-            {"plugin_ships": True, "bar_met": bar["bar_met"], "released_most": D.released_most(rel)}
-        dfx[e] = D.B_code(st, D.DFX_TABLE)
+        got = D.dfx_per_amp(e, fx_calls, {t: mod in fx for t, _, fx in win["dfx"]}, rel_calls, ships)
+        dfx[e], rates[e], dfx_detail[e] = got["code"], got["released_rates"], got
     body = D.freeze_record(net, [{"seed": s["seed"], "sha256": s["sha256"]} for s in states],
                            {h: g for h, g in rep["every_head"]["gates"].items() if g},
-                           rep["every_head"]["p_one_sided"], allc, drt_removed, dcl, dfx, rates, parts_upto(upto))
+                           rep["every_head"]["p_one_sided"], allc, res["drt"], dcl, dfx, rates, parts_upto(upto))
     body.update({"schema": PILOT_SCHEMA["freeze"], "report_sha256": B.file_sha(rp["report"]), "fits": recs,
-                 "dcl_calls": dcl_calls, "dfx_calls": fx_calls, "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+                 "pilot_outcome": res["outcome"], "amps_rule": D.FREEZE_AMPS_RULE, "dfx_detail": dfx_detail,
+                 "dcl_class_spread_max": max((c["cls_spread"] for c in dcl_calls.values()), default=None),
+                 "dcl_calls": dcl_calls, "dfx_calls": fx_calls, "released_calls": rel_calls,
+                 "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     write_once(rp["freeze"], body)
     log(f"FREEZE {upto}: ship list {body['ship_list']}; for the ledger's {D.KEY_FREEZE}: sha256 "
         f"{B.file_sha(rp['freeze'])}")
@@ -1457,23 +1616,26 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.dial_read", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("prep", "gradcheck", "fit", "read", "outcome", "pilot-gradcheck", "pilot-fit", "pilot-read",
-              "pilot-freeze"):
+              "pilot-outcome", "pilot-freeze"):
         p = sub.add_parser(c)
         p.add_argument("--data-dir", default=None)
         if c == "prep":
             p.add_argument("--shard", default="0/1")
-        if c.startswith("pilot-"):
+        if c.startswith("pilot-") and c != "pilot-outcome":
             p.add_argument("--upto", default=D.PILOT_PART)
-        if c == "pilot-freeze":
-            p.add_argument("--drt-removed", default="", help="comma-separated heads DRT took off the ship list")
+        if c in ("pilot-fit", "pilot-read", "pilot-outcome", "pilot-freeze"):
+            p.add_argument("--refit", action="store_true",
+                           help=f"DHR-capped's re-fit folder (reads/<part>-cap{D.CAP_REFIT})")
     a = ap.parse_args(argv)
     if a.cmd == "prep":
         prep(a.data_dir, SP.parse_shard(a.shard))
-    elif a.cmd == "pilot-freeze":
-        pilot_freeze(a.upto, a.data_dir, tuple(h for h in a.drt_removed.split(",") if h))
+    elif a.cmd == "pilot-gradcheck":
+        pilot_gradcheck(a.upto, a.data_dir)
+    elif a.cmd == "pilot-outcome":
+        pilot_outcome(a.data_dir, a.refit)
     elif a.cmd.startswith("pilot-"):
-        {"pilot-gradcheck": pilot_gradcheck, "pilot-fit": pilot_fit, "pilot-read": pilot_read}[a.cmd](a.upto,
-                                                                                                     a.data_dir)
+        {"pilot-fit": pilot_fit, "pilot-read": pilot_read, "pilot-freeze": pilot_freeze}[a.cmd](a.upto, a.data_dir,
+                                                                                                a.refit)
     else:
         {"gradcheck": gradcheck, "fit": fit, "read": read, "outcome": outcome}[a.cmd](a.data_dir)
 

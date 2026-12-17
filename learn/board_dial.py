@@ -782,13 +782,22 @@ def phase0_rate(fits):
     return median([r["minutes"] / r["fit"] for r in fits if r.get("arm") == "main" and r.get("fit")])
 
 
-def capped(row, cap=PILOT_EPOCHS):
-    """(Pure.) C2: a fit that ran to the epoch cap."""
-    return int(row.get("epochs") or 0) >= cap
+CAP_REFIT = 200                                     # DHR-capped's re-fit cap (the PR #739 review's F2; the orchestrator's call)
 
 
-def cut_by_cap(row, cap=PILOT_EPOCHS, patience=4):
+def cap_of(row):
+    """(Pure.) The epoch cap a fit ran under: its own record's, else the pilot's (100)."""
+    return int(row.get("cap") or PILOT_EPOCHS)
+
+
+def capped(row, cap=None):
+    """(Pure.) C2: a fit that ran to its epoch cap."""
+    return int(row.get("epochs") or 0) >= (cap or cap_of(row))
+
+
+def cut_by_cap(row, cap=None, patience=4):
     """(Pure.) A capped fit still improving when cut: best epoch (0-based) within the patience of the cap."""
+    cap = cap or cap_of(row)
     return capped(row, cap) and row.get("best_epoch") is not None and row["best_epoch"] >= cap - patience
 
 
@@ -824,22 +833,29 @@ def curve_rising(by_point):
     return None not in v and v[0] < v[1] < v[2]
 
 
-DHR_CAPPED = "DHR-capped"                           # C2's check stop (not a cell): a 'none' resting on capped fits
+DHR_CAPPED = "DHR-capped"                           # C2's check stop (not a cell): a non-shipping head on capped fits
+DHR_CAPPED_THEN = ("re-fit the capped fits (each capped net, point, cell and seed, its own seed) at the cap " +
+                   str(CAP_REFIT) + ", the other fits' states copied unchanged, and rerun the read once into a new read "
+                   "folder (reads/<part>-cap" + str(CAP_REFIT) + "; report.json is written once); a second DHR-capped "
+                   "stops for the orchestrator's decision")
 
 
 def dhr_read(gates, rising, capped_heads):
     """(Pure.) DHR's state from the picked net's gates on the crossed cells. gates: {head: ship_gate}; rising: {effect
-    head: bool}; capped_heads: heads whose rows rest on a capped fit. -> {"state", "code", "why"}. C2: a state that would
-    be DHR-none while a head that does not ship rests on capped fits is the check stop DHR-capped."""
+    head: bool}; capped_heads: heads whose rows rest on a capped fit. -> {"state", "code", "why", "then"}. C2 with the
+    PR #739 review's F2: whatever the state, a named head that does not ship while its rows rest on capped fits is the
+    check stop DHR-capped (a capped effect head could turn DHR-wide into DHR-drive-freeze, a capped drive head cd into
+    DHR-fx), not a cell."""
     cd = any(gates[h]["ships"] for h in (CLASS_HEAD,) + DRIVE_HEADS if h in gates)
     fx = any(gates[h]["ships"] for h in EFFECT_SWITCHES if h in gates)
     state = {"cd": cd, "fx": fx, "fx_rising": any(bool(rising.get(h)) for h in EFFECT_SWITCHES)}
-    if not cd and not fx:
-        held = sorted(h for h in capped_heads if h in gates and not gates[h]["ships"])
-        if held:
-            return {"state": state, "code": DHR_CAPPED,
-                    "why": f"no named head ships, and {held} rest on fits cut by the cap (C2): not read as none"}
-    return {"state": state, "code": B_code(state, DHR_TABLE), "why": None}
+    held = sorted(h for h in capped_heads if h in gates and not gates[h]["ships"])
+    if held:
+        return {"state": state, "code": DHR_CAPPED, "then": DHR_CAPPED_THEN,
+                "why": f"{held} do not ship and rest on fits that ran to the cap (C2): not read"}
+    code = B_code(state, DHR_TABLE)
+    return {"state": state, "code": code, "why": None,
+            "then": next(c["then"] for c in DHR_TABLE if c["code"] == code)}
 
 
 NET_PICK_RULE = ("the plan's net pick, read in the crossed cells at full size: dial-t ships only if a time-effect head "
@@ -877,32 +893,75 @@ def boot_values(items, stat, clusters, n=1000, seed=DIAL_SEED):
     return vals
 
 
-def one_sided_p(rows, gate, n=1000, seed=DIAL_SEED):
-    """(Pure apart from the bootstrap.) MULTIPLICITY_RULE's p for one head: the share of resamples (clustered as the
-    gate's interval was: by DI file or by label) on the wrong side (an error difference at or above 0; a switch's or
-    a mic's accuracy difference at or below 0; the class AUC at or below 0.5). None without resamples."""
+HOLM_BOOT = 20000                                   # one-sided p's resamples (F1: the smallest p under 0.05 / 116)
+
+
+def _cluster_stat(kind, rows, clusters):
+    """(Pure.) A decomposable head statistic as per-cluster sums, so a resample costs one pass over the clusters, not
+    the rows: a knob's or a mic's mean difference, a switch's balanced-accuracy difference. -> (ids, sums, stat)."""
+    ids = sorted(set(clusters))
+    at = {c: j for j, c in enumerate(ids)}
+    if kind in ("cont", "cat"):
+        sums = [[0.0, 0] for _ in ids]
+        for r, c in zip(rows, clusters):
+            d = (abs(r["model"] - r["y"]) - abs(r["base"] - r["y"])) if kind == "cont" else \
+                (int(r["k"] == r["y"]) - int(r["base"] == r["y"]))
+            sums[at[c]][0] += d
+            sums[at[c]][1] += 1
+
+        def stat(tot):
+            return tot[0] / tot[1] if tot[1] else None
+    else:
+        sums = [[0, 0, 0, 0, 0, 0] for _ in ids]       # on, model on-right, base on-right, off, model off-right, base
+        for r, c in zip(rows, clusters):
+            s = sums[at[c]]
+            if r["y"]:
+                s[0] += 1
+                s[1] += int(r["p"] > 0.5)
+                s[2] += int(bool(r["base_call"]))
+            else:
+                s[3] += 1
+                s[4] += int(not r["p"] > 0.5)
+                s[5] += int(not r["base_call"])
+
+        def stat(tot):
+            if not tot[0] or not tot[3]:
+                return None
+            return (tot[1] / tot[0] + tot[4] / tot[3]) / 2 - (tot[2] / tot[0] + tot[5] / tot[3]) / 2
+    return ids, sums, stat
+
+
+def one_sided_p(rows, gate, n=HOLM_BOOT, seed=DIAL_SEED):
+    """(Pure apart from the bootstrap.) HOLM_RULE's p for one head: (k + 1) / (n + 1), k the resamples (clustered as
+    the gate's interval was: by DI file or by label; `boot_values`' draws) on the wrong side (an error difference at or
+    above 0; a switch's or a mic's accuracy difference at or below 0; the class AUC at or below 0.5), n the resamples
+    with a value; never 0 (the PR #739 review's F1). None without resamples. The knobs, switches and mics resample
+    per-cluster sums (the same draws, the same values as resampling the rows); the class AUC resamples the rows."""
     kind = gate["kind"]
+    key = "label" if gate.get("interval_by") == "label" else "cluster"
+    clusters = [r[key] for r in rows]
     if kind == "class":
         def stat(rs):
             return auc([r["p"] for r in rs], [r["y"] for r in rs])
+        vals = boot_values(rows, stat, clusters, n, seed)
         wrong = (lambda v: v <= 0.5)
-    elif kind == "cont":
-        def stat(rs):
-            return mean(abs(r["model"] - r["y"]) - abs(r["base"] - r["y"]) for r in rs)
-        wrong = (lambda v: v >= 0)
-    elif kind == "switch":
-        def stat(rs):
-            a = balanced_accuracy(rs, lambda r: r["p"] > 0.5)
-            b = balanced_accuracy(rs, lambda r: bool(r["base_call"]))
-            return None if a is None or b is None else a - b
-        wrong = (lambda v: v <= 0)
     else:
-        def stat(rs):
-            return mean(int(r["k"] == r["y"]) - int(r["base"] == r["y"]) for r in rs)
-        wrong = (lambda v: v <= 0)
-    key = "label" if gate.get("interval_by") == "label" else "cluster"
-    vals = boot_values(rows, stat, [r[key] for r in rows], n, seed)
-    return (sum(1 for v in vals if wrong(v)) / len(vals)) if vals else None
+        ids, sums, stat = _cluster_stat(kind, rows, clusters)
+        rng = random.Random(seed)
+        width = len(sums[0]) if sums else 0
+        idx = list(range(len(ids)))                 # rng.choice on the indices: the same draws as on the ids
+        vals = []
+        for _ in range(n):
+            tot = [0] * width
+            for _ in idx:
+                s = sums[rng.choice(idx)]
+                for j in range(width):
+                    tot[j] += s[j]
+            v = stat(tot)
+            if v is not None:
+                vals.append(v)
+        wrong = (lambda v: v >= 0) if kind == "cont" else (lambda v: v <= 0)
+    return (sum(1 for v in vals if wrong(v)) + 1) / (len(vals) + 1) if vals else None
 
 
 def gate_cat(rows, n=1000, seed=DIAL_SEED):
@@ -929,22 +988,41 @@ def centre_cat(rows):
     return {k: min(c, key=lambda i: (-c[i], i)) for k, c in sorted(votes.items())}
 
 
-HOLM_RULE = ("at the freeze the ship list is Holm-corrected (ladder_ear.holm) over every head A1's gate passes, on "
-             "each head's one-sided bootstrap p (`one_sided_p`, the gate's own clustering); a head that ships "
-             "uncorrected but not after Holm (adjusted p above 0.05) is named as a possible false ship and written at "
-             "Cen; the class head is read by DCL and the effect heads by DFX as well")
+HOLM_RULE = ("at the freeze the ship list is Holm-corrected over the family of every head read (each head with a "
+             "gate on the last crossed read, about 116; the PR #739 review's F1), not only the heads A1's gate passes. "
+             "Each passing head's one-sided bootstrap p is (k + 1) / (n + 1) on " + str(HOLM_BOOT) + " resamples "
+             "(`one_sided_p`, the gate's own clustering; never 0, so the smallest p is under 0.05 / 116); it is computed "
+             "for the passing heads only: a head that fails the 90% gate has a one-sided p of about 0.05 or more, so it "
+             "ranks after the passing heads and never changes their multipliers (the passing heads take m, m - 1, ... "
+             "in the order of their p). A head that ships uncorrected but not after Holm (adjusted p above 0.05) is "
+             "named as a possible false ship and written at Cen; the class head is read by DCL and the effect heads by "
+             "DFX as well")
 HOLM_ALPHA = 0.05
 
 
-def holm_ship(gates, ps, alpha=HOLM_ALPHA):
-    """(Pure.) HOLM_RULE. gates: {head: gate with "ships"}; ps: {head: one-sided p}. -> {"ships": [...], "dropped":
-    [...], "adjusted": {head: p}}."""
-    from learn import ladder_ear as LE
+def holm_family(ps, m):
+    """(Pure.) Holm's step-down over a family of m heads of which `ps` ({head: p}) are the smallest (the rest rank
+    after them): the i-th smallest takes the multiplier m - i (0-based), running maximum, at most 1. -> {head:
+    adjusted p} (None stays None)."""
+    named = sorted((p, k) for k, p in ps.items() if p is not None)
+    if len(named) > m:
+        raise ValueError(f"{len(named)} p values in a family of {m}")
+    out, run = {k: None for k in ps}, 0.0
+    for i, (p, k) in enumerate(named):
+        run = max(run, min(1.0, (m - i) * p))
+        out[k] = run
+    return out
 
-    cand = {h: ps.get(h) for h, g in gates.items() if g.get("ships")}
-    adj = LE.holm(cand) if cand else {}
+
+def holm_ship(gates, ps, alpha=HOLM_ALPHA):
+    """(Pure.) HOLM_RULE. gates: {head: gate with "ships", or None (no rows)}; ps: {head: one-sided p} (the passing
+    heads'). -> {"ships": [...], "dropped": [...], "adjusted": {head: p}, "family": m}."""
+    family = sum(1 for g in gates.values() if g is not None)
+    cand = {h: ps.get(h) for h, g in gates.items() if g and g.get("ships")}
+    adj = holm_family(cand, family) if cand else {}
     keep = sorted(h for h, p in adj.items() if p is not None and p <= alpha)
-    return {"ships": keep, "dropped": sorted(set(cand) - set(keep)), "adjusted": adj, "alpha": alpha}
+    return {"ships": keep, "dropped": sorted(set(cand) - set(keep)), "adjusted": adj, "alpha": alpha,
+            "family": family}
 
 
 def grow_step(before, after, free_gb, mb_per_example, examples=BATCH_WINDOWS * PILOT_K):
@@ -973,28 +1051,119 @@ def grow_step(before, after, free_gb, mb_per_example, examples=BATCH_WINDOWS * P
     return {"improved": imp, "grow": grow, "disk_ok": disk, "why": why}
 
 
+REFUSED_MAX_SHARE = 0.02                            # the review's S1: fully refused examples, a stop above this share
+REFUSED_CLUSTER_MIN = 3                             # ... or at least this many with more than half in one amp and class
+REFUSED_RULE = ("verify renders stops when the examples refused with every alternate (C3) exceed 2% of the part, or "
+                "number at least 3 with more than half of them in one (amp, class) cell (a wide draw's class 'none'), "
+                "so C3 cannot thin one label region unseen (the PR #739 review's S1)")
+
+
+def refused_stop(ex, rows):
+    """(Pure.) REFUSED_RULE. ex: the part's examples; rows: {id: render row}. -> why, or None."""
+    refused = [e for e in ex if (rows.get(e["id"]) or {}).get("refused_all")]
+    if not ex or not refused:
+        return None
+    share = len(refused) / len(ex)
+    if share > REFUSED_MAX_SHARE:
+        return f"{len(refused)} of {len(ex)} examples refused with every alternate ({share:.1%} > 2%)"
+    cells = {}
+    for e in refused:
+        k = f"{e['amp']}|{e.get('cls') or 'none'}"
+        cells[k] = cells.get(k, 0) + 1
+    top = max(sorted(cells), key=lambda k: cells[k])
+    if len(refused) >= REFUSED_CLUSTER_MIN and cells[top] * 2 > len(refused):
+        return f"{cells[top]} of the {len(refused)} fully refused examples are in one cell ({top})"
+    return None
+
+
+# --- the F4 guards: Phase 2's fits and the freeze follow the pilot's sealed result ------------------------------------------------------
+
+PHASE2_CELLS = ("DHR-wide", "DHR-drive-grow", "DHR-fx")
+FREEZE_CELLS = ("DHR-wide", "DHR-drive-grow", "DHR-drive-freeze", "DHR-fx")
+NO_DRT_CELLS = ("DHR-fx",)                           # DRT does not apply there (DHR_TABLE)
+DRT_NOT_FREEZE = ("DRT-plugin-first",)               # its then: Phase 2b, then DRT once more
+OUTCOME_SEAL = "{\"sha256\": outcome.json's sha256, \"code\": its cell}"
+PILOT_GATE_RULE = (
+    "the PR #739 review's F4: Phase 2's fits (a batch) and the freeze refuse unless origin/main's ledger holds "
+    + KEY_PILOT + " (the pilot report's sha256; the re-fit folder's report when DHR-capped sent it there) and "
+    + KEY_PILOT_OUT + " (" + OUTCOME_SEAL + ", written by pilot-outcome from that report) with a cell whose then leads "
+    "there: a batch needs DHR-wide, DHR-drive-grow or DHR-fx; the freeze DHR-wide, DHR-drive-grow, DHR-drive-freeze "
+    "or DHR-fx. Both also need DRT's sealed record (" + KEY_REALAMP + ": realamp/drt.json's sha256; the record holds "
+    "its DRT code and the heads it removes), except on DHR-fx, where DRT does not apply; the freeze refuses on "
+    "DRT-plugin-first (Phase 2b, then DRT once more). The freeze's DRT removals are read from that record only. A "
+    "DHR-fault or DHR-capped report has no outcome (pilot-outcome refuses)")
+
+
+def pilot_gate(step, outcome_code, drt_code=None):
+    """(Pure.) PILOT_GATE_RULE. step: 'batch' or 'freeze'; outcome_code: the sealed pilot outcome's DHR cell;
+    drt_code: the sealed DRT record's code, or None. -> why refused, or None."""
+    allowed = PHASE2_CELLS if step == "batch" else FREEZE_CELLS
+    if outcome_code not in allowed:
+        return f"the pilot's sealed cell {outcome_code!r} does not lead to {step} (needs one of {list(allowed)})"
+    if outcome_code in NO_DRT_CELLS:
+        return None
+    if drt_code is None:
+        return f"{outcome_code} needs DRT first: no sealed {KEY_REALAMP}"
+    if drt_code not in {c["code"] for c in DRT_TABLE}:
+        return f"DRT's record has no DRT cell ({drt_code!r})"
+    if step == "freeze" and drt_code in DRT_NOT_FREEZE:
+        return f"{drt_code}: Phase 2b, then DRT once more, before the freeze"
+    return None
+
+
+FREEZE_AMPS_RULE = (
+    "the product does not average over the amps: it computes the model's three per-amp answers and the stock-DI pick "
+    "(product_path.pick_amp, renders) chooses one, whose preset (effects included) it writes; the class head reads the "
+    "audio only, so its call is the same on every amp. At zero renders the freeze does not know the picked amp, so DCL "
+    "reads the class call (amp-free) and DFX reads each amp's effect calls: an effect meets DFX's bar only if it meets "
+    "it on every amp's calls, and DFX-held applies when any amp's calls are on for more than half of the brdi-1 songs "
+    "(the conservative stand-in, open for the orchestrator). Every song's per-amp calls and the amps' disagreement "
+    "are recorded beside")
+
 FREEZE_RULE = ("the frozen nets: the picked net trained on every example of every part (both player groups, all folds), "
                "its seeds as fitted, early stopping on 10% of the DI files, the cap 100; each state's sha256; the ship "
                "list from the last crossed read (A1's gate, then Holm: HOLM_RULE; DRT's removals applied); Cen per "
                "(amp, class) over every centre label (each once; the mics' mode beside); the readout (continuous: "
                "mixture median; switches: p above 0.5; mics: the arg max; class: p(crunch) above 0.5); then, at zero "
                "renders, DCL on the 32 built songs' stored product stems, DFX on the 28 held-out effect songs' stored "
-               "stems and the effect heads' on-rate on the brdi-1 stems. Sealed as " + KEY_FREEZE + " before any board "
-               "render")
+               "stems and the effect heads' on-rate on the brdi-1 stems, per amp (FREEZE_AMPS_RULE). The DRT removals "
+               "come from DRT's sealed record (PILOT_GATE_RULE). Sealed as " + KEY_FREEZE + " before any board render")
 
 
-def freeze_record(net, states, gates, ps, cen, drt_removed=(), dcl=None, dfx=None, released_rates=None, parts=None):
+def dfx_per_amp(e, fx_calls, fx_truth, rel_calls, ships):
+    """(Pure.) FREEZE_AMPS_RULE for one effect switch. fx_calls / rel_calls: {song: {"by_amp": {amp: {"sw": {head:
+    p}}}}}; fx_truth: {song: bool}; ships: the heads that ship by the gate. -> {"code", "bars", "released_rates",
+    "released_most", "disagree"}."""
+    on = {a: {t: c["by_amp"][a]["sw"][e] > 0.5 for t, c in fx_calls.items()} for a in AMPS}
+    rel = {a: {t: c["by_amp"][a]["sw"][e] > 0.5 for t, c in rel_calls.items()} for a in AMPS}
+    bars = {a: fx_bar(on[a], fx_truth) for a in AMPS}
+    most = {a: released_most(rel[a]) for a in AMPS}
+    if e not in ships:
+        st = {"plugin_ships": False}
+    else:
+        st = {"plugin_ships": True, "bar_met": all(b["bar_met"] for b in bars.values()),
+              "released_most": any(most.values())}
+    dis = {k: sum(1 for t in calls if len({calls_a[t] for calls_a in by.values()}) > 1)
+           for k, (calls, by) in (("dfx_songs", (fx_calls, on)), ("released_songs", (rel_calls, rel)))}
+    return {"code": B_code(st, DFX_TABLE), "bars": bars, "released_most": most,
+            "released_rates": {a: (sum(r.values()) / len(r) if r else None) for a, r in rel.items()}, "disagree": dis}
+
+
+def freeze_record(net, states, gates, ps, cen, drt=None, dcl=None, dfx=None, released_rates=None, parts=None):
     """(Pure.) The freeze record's body. states: [{"seed", "sha256"}]; gates: the last crossed read's {head: gate};
-    ps: {head: one-sided p}; cen: the centres; drt_removed: heads DRT took off the ship list; dcl: dcl_read's result
-    with its code; dfx: {effect switch: DFX code}; released_rates: {effect switch: on-rate on the brdi-1 stems}."""
+    ps: {head: one-sided p}; cen: the centres; drt: DRT's sealed record ({"code", "removed", "sha256"}; None on DHR-fx,
+    PILOT_GATE_RULE): its removals leave the ship list; dcl: dcl_read's result with its code; dfx: {effect switch: DFX
+    code}; released_rates: {effect switch: {amp: on-rate on the brdi-1 stems}}."""
     h = holm_ship(gates, ps)
+    drt_removed = tuple((drt or {}).get("removed") or ())
     ships = [x for x in h["ships"] if x not in set(drt_removed)]
     fx_ship = {e: (dfx or {}).get(e) == "DFX-ships" for e in EFFECT_SWITCHES}
     final = sorted(x for x in ships if x not in EFFECT_SWITCHES or fx_ship[x])
     if CLASS_HEAD in final and (dcl or {}).get("code") != "DCL-ships":
         final.remove(CLASS_HEAD)
     return {"key": KEY_FREEZE, "net": net, "states": sorted(states, key=lambda s: s["seed"]), "parts": parts,
-            "holm": h, "drt_removed": sorted(drt_removed), "dcl": dcl, "dfx": dfx, "released_on_rates": released_rates,
+            "holm": h, "drt": drt, "drt_removed": sorted(drt_removed), "dcl": dcl, "dfx": dfx,
+            "released_on_rates": released_rates,
             "ship_list": final, "centres": cen, "rule": FREEZE_RULE, "readout": READOUT_RULE}
 
 
@@ -1026,13 +1195,24 @@ def pilot_amend():
         "fit": {"cells": [f"{g}|{f}" for g, f in PHASE0_CELLS], "label_folds": "C4: by capture",
                 "curve": [list(c) for c in CURVE], "epochs": PILOT_EPOCHS, "patience": 4,
                 "seeds": "C1: seeds_for(phase0_rate, pilot_example_fits)", "order": PILOT_FIT_ORDER},
-        "read": {"dhr": DHR_RULE, "capped": CORRECTIONS["C2"], "quiet_beside": CORRECTIONS["C3"],
+        "read": {"dhr": DHR_RULE, "capped": CORRECTIONS["C2"], "capped_reach": (
+                     "any named head that does not ship while its rows rest on capped fits (any capped full-size fit "
+                     "of the picked net) is DHR-capped, whatever the state (the PR #739 review's F2); capped fits at "
+                     "the curve points are reported beside the rising-curve read"), "capped_then": DHR_CAPPED_THEN,
+                 "cap_refit": CAP_REFIT, "quiet_beside": CORRECTIONS["C3"],
                  "net_pick": NET_PICK_RULE, "mics": "gate_cat: accuracy against Cen's mode (the plan names no mic rule)",
                  "heads": {"class": CLASS_HEAD, "drive": list(DRIVE_HEADS), "effects": list(EFFECT_SWITCHES)}},
         "grow": {"rule": GROW_RULE, "batch_windows": BATCH_WINDOWS, "disk_floor_gb": DISK_FLOOR_GB,
                  "draw_keys": f"{KEY_PILOT_DRAW} for the pilot; {KEY}_batch<n>_draw for batch n"},
-        "freeze": {"rule": FREEZE_RULE, "holm": HOLM_RULE, "readout": READOUT_RULE},
-        "keys": {"this": KEY_PILOT_AMEND, "draw": KEY_PILOT_DRAW, "records": KEY_PILOT, "freeze": KEY_FREEZE},
+        "freeze": {"rule": FREEZE_RULE, "holm": HOLM_RULE, "holm_boot": HOLM_BOOT, "amps": FREEZE_AMPS_RULE,
+                   "readout": READOUT_RULE},
+        "guards": {"bank_outcome": ("every pilot step refuses unless origin/main's ledger holds " + KEY_BANK_OUT + " ("
+                                    + OUTCOME_SEAL + ") with the code DBK-reads, equal to Phase 0's outcome.json "
+                                    "(the PR #739 review's F3)"),
+                   "pilot_result": PILOT_GATE_RULE, "refused": REFUSED_RULE},
+        "keys": {"this": KEY_PILOT_AMEND, "bank_outcome": KEY_BANK_OUT, "draw": KEY_PILOT_DRAW, "records": KEY_PILOT,
+                 "outcome": KEY_PILOT_OUT, "drt": KEY_REALAMP, "freeze": KEY_FREEZE},
+        "review": "PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls",
         "renders": {"pilot_about": 6000, "separations_about": 3060, "note": "expectations, not limits"},
         "code": ["learn/board_dial.py", "learn/dial_fans.py", "learn/dial_fans_chain.zsh", "learn/dial_net.py",
                  "learn/dial_read.py"],
@@ -1050,9 +1230,10 @@ FAN_DRAW_RULE = (
     "on with p 1/3: an on-block half factory (a census factory file with the effect on, held-out files excluded, "
     "board_fx.block_settings as shipped or reduced at the file's own tempo) and half uniform (the module's learned "
     "controls uniform in unit space), an off effect switched off; sync off, ping-pong off and width 0 (board_fx.FIXED), "
-    "the doubler off, every section on; a uniform block's delay feedback is drawn under 0.6 and a factory file whose "
-    "delay feedback passes 0.6 is not eligible; a draw with both cabs off is redrawn (up to 1,000 tries; the feedback "
-    "check stays as a guard). The class label is the centre's (a wide draw carries none). Each example also draws its backing section "
+    "the doubler off, every section on; a uniform block's delay feedback is drawn under 0.6 and a factory block's "
+    "delay feedback above 0.6 is set to 0.6, the file kept with its time and mix (the PR #739 review's point 3: 4 of "
+    "the 56 held-in delay files; the count is in draw.json); a draw with both cabs off is redrawn (up to 1,000 tries; "
+    "the feedback check stays as a guard). The class label is the centre's (a wide draw carries none). Each example also draws its backing section "
     "(its group's census-kept sections, never its window's own session or band: board_retrain.backing_out) and its mix "
     "(board_retrain.MIX), and 3 sealed alternate presets taken in order when C3 refuses a render")
 FAN_BUILD_RULE = (
