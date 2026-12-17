@@ -563,10 +563,16 @@ def test_a_batch_fit_and_the_freeze_refuse_without_the_pilots_sealed_result(tmp_
     monkeypatch.setattr(PP, "main_entry", lambda *a, **k: {})
     monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
     for call in (lambda: R.pilot_fit("batch1", tmp_path, log=lambda *_: None),
-                 lambda: R.pilot_read("batch1", tmp_path, log=lambda *_: None),
-                 lambda: R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)):
+                 lambda: R.pilot_read("batch1", tmp_path, log=lambda *_: None)):
         with pytest.raises(SystemExit, match="no phase_board_dial_pilot"):
             call()
+    with pytest.raises(SystemExit, match="waits on the later PR"):                                 # R1, on every cell
+        R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)
+    monkeypatch.setattr(PP, "main_entry", lambda *a, **k: {D.KEY_FREEZE_AMEND: {"sha256": "x"}})
+    with pytest.raises(SystemExit, match="no phase_board_dial_pilot"):                           # then F4's guard
+        R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)
+    assert R.freeze_waits(tmp_path, {D.KEY_FREEZE_AMEND: {"sha256": "x"}}) is None
+    assert D.KEY_FREEZE_AMEND == "phase_board_dial_freeze_amend" and D.KEY_FREEZE_AMEND not in D.KEYS
     rpb = R.read_paths("batch1", tmp_path)
     R.write_once(rpb["report"], {"code": "DHR-none"})
     with pytest.raises(SystemExit, match="DHR-capped read only"):

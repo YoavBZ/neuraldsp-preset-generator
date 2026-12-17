@@ -21,7 +21,7 @@ U4, the pilot (ledger phase_board_dial_pilot_amend; every step also needs phase_
     $MSST -u -m learn.dial_read pilot-fit --refit --data-dir D                  # DHR-capped only: capped fits at cap 200
     $MSST -m learn.dial_read pilot-read --refit --data-dir D                    # -> reads/pilot-cap200/report.json, once
     $MSST -m learn.dial_read pilot-outcome [--refit] --data-dir D               # after phase_board_dial_pilot's seal
-    $MSST -u -m learn.dial_read pilot-freeze [--upto batch<n>] --data-dir D     # after the pilot outcome (and DRT's)
+    $MSST -u -m learn.dial_read pilot-freeze [--upto batch<n>] --data-dir D     # refused until phase_board_dial_freeze_amend
 
 A batch's fits and the freeze refuse unless the pilot's report and outcome are sealed with a cell that leads there and
 DRT's record is sealed (but on DHR-fx): `board_dial.PILOT_GATE_RULE`.
@@ -1537,6 +1537,17 @@ def freeze_windows(data=None):
     return {"dcl": dcl, "dfx": dfx, "released": rel}
 
 
+def freeze_waits(data=None, entry=None):
+    """FREEZE_WAITS_RULE (the PR #739 re-check's R1): refuse until origin/main's ledger holds
+    phase_board_dial_freeze_amend (the later PR: the freeze's amp pick, DRT, the growth's end)."""
+    from learn import product_parity as PP
+
+    e = PP.main_entry() if entry is None else entry
+    if not (e or {}).get(D.KEY_FREEZE_AMEND):
+        raise SystemExit(f"the freeze waits on the later PR: origin/main's ledger has no {D.KEY_FREEZE_AMEND} (the "
+                         f"freeze's amp pick, DRT and the growth's end)")
+
+
 def pilot_freeze(upto, data=None, refit=False, log=print):
     """freeze.json (once): the picked net on every example of the parts read (FREEZE_RULE), each state's sha256, the
     ship list (A1 on the last read, Holm over every head read, DRT's removals from its sealed record), Cen over every
@@ -1544,6 +1555,7 @@ def pilot_freeze(upto, data=None, refit=False, log=print):
     result leads to the freeze (PILOT_GATE_RULE, F4). Its sha256 is sealed as phase_board_dial_freeze before any board
     render."""
     pilot_guard(data)
+    freeze_waits(data)                                    # R1: the later PR's amendment first
     res = pilot_result("freeze", data)                    # F4's guard, before anything heavy
     import numpy as np
     import torch

@@ -411,7 +411,7 @@ def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[D.KEY] == D.declaration()
-    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND}
+    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND, D.KEY_FREEZE_AMEND}
 
 
 def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
@@ -424,7 +424,8 @@ def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
     assert set(a["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
     assert a["fit"]["epochs"] == 100 and a["keys"]["draw"] == D.KEY_PILOT_DRAW
     assert a["read"]["cap_refit"] == 200 and a["freeze"]["holm_boot"] == 20000 and "116" in a["freeze"]["holm"]
-    assert set(a["guards"]) == {"bank_outcome", "pilot_result", "refused"} and "PR #739" in a["review"]
+    assert set(a["guards"]) == {"bank_outcome", "pilot_result", "freeze_waits", "refused"} and "R1" in a["review"]
+    assert a["keys"]["freeze_amend"] == D.KEY_FREEZE_AMEND
     assert board[D.KEY_BANK]["sha256"] == "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
 
 

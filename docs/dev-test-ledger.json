@@ -34153,6 +34153,7 @@
     "guards": {
      "bank_outcome": "every pilot step refuses unless origin/main's ledger holds phase_board_dial_bank_outcome ({\"sha256\": outcome.json's sha256, \"code\": its cell}) with the code DBK-reads, equal to Phase 0's outcome.json (the PR #739 review's F3)",
      "pilot_result": "the PR #739 review's F4: Phase 2's fits (a batch) and the freeze refuse unless origin/main's ledger holds phase_board_dial_pilot (the pilot report's sha256; the re-fit folder's report when DHR-capped sent it there) and phase_board_dial_pilot_outcome ({\"sha256\": outcome.json's sha256, \"code\": its cell}, written by pilot-outcome from that report) with a cell whose then leads there: a batch needs DHR-wide, DHR-drive-grow or DHR-fx; the freeze DHR-wide, DHR-drive-grow, DHR-drive-freeze or DHR-fx. Both also need DRT's sealed record (phase_board_dial_realamp: realamp/drt.json's sha256; the record holds its DRT code and the heads it removes), except on DHR-fx, where DRT does not apply; the freeze refuses on DRT-plugin-first (Phase 2b, then DRT once more). The freeze's DRT removals are read from that record only. A DHR-fault or DHR-capped report has no outcome (pilot-outcome refuses)",
+     "freeze_waits": "the PR #739 re-check's R1: pilot-freeze refuses until origin/main's ledger holds phase_board_dial_freeze_amend, the later PR's amendment (the product's amp pick at the freeze, DRT coded and its record, and a check that the growth has ended: the last grow.json says grow false, for the Phase 2 cells). Until then no freeze runs on any cell, DHR-fx included (where DRT does not apply), and the interim every-amp DFX rule (FREEZE_AMPS_RULE) is never used",
      "refused": "verify renders stops when the examples refused with every alternate (C3) exceed 2% of the part, or number at least 3 with more than half of them in one (amp, class) cell (a wide draw's class 'none'), so C3 cannot thin one label region unseen (the PR #739 review's S1)"
     },
     "keys": {
@@ -34162,9 +34163,10 @@
      "records": "phase_board_dial_pilot",
      "outcome": "phase_board_dial_pilot_outcome",
      "drt": "phase_board_dial_realamp",
+     "freeze_amend": "phase_board_dial_freeze_amend",
      "freeze": "phase_board_dial_freeze"
     },
-    "review": "PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls",
+    "review": "PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls; the re-check's R1 (the freeze waits on phase_board_dial_freeze_amend)",
     "renders": {
      "pilot_about": 6000,
      "separations_about": 3060,

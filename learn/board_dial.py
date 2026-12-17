@@ -640,6 +640,7 @@ def like_hours(rate, example_fits, seeds=SEEDS_MAX):
 
 # --- the pilot's amendment (phase_board_dial_pilot_amend): the audit's corrections and U3/U4's rules ------------------------------
 
+KEY_FREEZE_AMEND = KEY + "_freeze_amend"           # the later PR's (the freeze's amp pick, DRT, the growth's end)
 KEY_PILOT_AMEND = KEY + "_pilot_amend"             # the pilot's rules (U3, U4) and the audit's corrections, before the draw
 AUDIT_SOURCE = "handover brd-dial-p0-audit.md (2026-12-17; CONFIRMED WITH CORRECTIONS, the cell DBK-reads)"
 CORRECTIONS_BY = "orchestrator, audit corrections 2026-12-17"
@@ -1094,6 +1095,14 @@ PILOT_GATE_RULE = (
     "DHR-fault or DHR-capped report has no outcome (pilot-outcome refuses)")
 
 
+FREEZE_WAITS_RULE = (
+    "the PR #739 re-check's R1: pilot-freeze refuses until origin/main's ledger holds " + KEY_FREEZE_AMEND + ", the "
+    "later PR's amendment (the product's amp pick at the freeze, DRT coded and its record, and a check that the "
+    "growth has ended: the last grow.json says grow false, for the Phase 2 cells). Until then no freeze runs on any "
+    "cell, DHR-fx included (where DRT does not apply), and the interim every-amp DFX rule (FREEZE_AMPS_RULE) is never "
+    "used")
+
+
 def pilot_gate(step, outcome_code, drt_code=None):
     """(Pure.) PILOT_GATE_RULE. step: 'batch' or 'freeze'; outcome_code: the sealed pilot outcome's DHR cell;
     drt_code: the sealed DRT record's code, or None. -> why refused, or None."""
@@ -1209,10 +1218,11 @@ def pilot_amend():
         "guards": {"bank_outcome": ("every pilot step refuses unless origin/main's ledger holds " + KEY_BANK_OUT + " ("
                                     + OUTCOME_SEAL + ") with the code DBK-reads, equal to Phase 0's outcome.json "
                                     "(the PR #739 review's F3)"),
-                   "pilot_result": PILOT_GATE_RULE, "refused": REFUSED_RULE},
+                   "pilot_result": PILOT_GATE_RULE, "freeze_waits": FREEZE_WAITS_RULE, "refused": REFUSED_RULE},
         "keys": {"this": KEY_PILOT_AMEND, "bank_outcome": KEY_BANK_OUT, "draw": KEY_PILOT_DRAW, "records": KEY_PILOT,
-                 "outcome": KEY_PILOT_OUT, "drt": KEY_REALAMP, "freeze": KEY_FREEZE},
-        "review": "PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls",
+                 "outcome": KEY_PILOT_OUT, "drt": KEY_REALAMP, "freeze_amend": KEY_FREEZE_AMEND, "freeze": KEY_FREEZE},
+        "review": ("PR #739 review (2026-12-17, PASS WITH FIXES): F1-F4 and S1-S3 applied; the orchestrator's calls; "
+                   "the re-check's R1 (the freeze waits on " + KEY_FREEZE_AMEND + ")"),
         "renders": {"pilot_about": 6000, "separations_about": 3060, "note": "expectations, not limits"},
         "code": ["learn/board_dial.py", "learn/dial_fans.py", "learn/dial_fans_chain.zsh", "learn/dial_net.py",
                  "learn/dial_read.py"],
