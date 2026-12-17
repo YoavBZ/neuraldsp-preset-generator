@@ -1181,10 +1181,38 @@ READOUT_RULE = ("continuous heads: the mixture median, averaged over seeds and b
                 "predicted amp and class (`written`); an effect off the list is off")
 
 
+LAG_RULE_2026_12_17 = (
+    "verify renders' render-lag rule (board_retrain.render_lag_check, GCC-PHAT below 2 kHz, the calibrated band) reads "
+    "only the kept renders whose rendered preset has every time effect off (reverb, delay, tremolo) and no room mic on "
+    "(a cab's room mic with that cab on); every other kept render's lag is recorded beside, never deciding. The "
+    "KEEP_RENDERS seeded kept renders are drawn from the examples eligible by their own preset (the first "
+    "REPEAT_FIRST kept as before; the smoke run keeps all). Why (the smoke stop of 2026-12-17 and diagnostic B, 8 "
+    "render calls): example bbfc3f7b7555 read 915 samples by GCC-PHAT as drawn, with its delay off, at delay mix 0, at "
+    "tape drive 0 and with two other factory delay files, so not the delay; it read 61 with its right room mic off "
+    "and 76 with its left cab's polarity normal: the room mic carried most of the energy (-13.4 LUFS with it, -20.3 "
+    "without) and GCC-PHAT read the room path, while the direct path was aligned. Nothing downstream assumes the "
+    "render aligned with the DI or the backing (the mix adds an unaligned backing section; the features, dial-t's lag "
+    "input and Cen read the stem or the labels alone; the stem-vs-render check compares a stem with its own render)")
+AMENDED = {"2026-12-17": {"lag_rule": LAG_RULE_2026_12_17,
+                          "by": "orchestrator, after diagnostic B (pilot-diag/results.json, results-2.json)"}}
+
+
+def lag_eligible(settings):
+    """(Pure.) LAG_RULE_2026_12_17: a preset whose render the lag rule reads: every time effect off and no room mic on
+    (a cab's room mic with that cab on)."""
+    def on(k):
+        return str(settings.get(k, "false")).strip().lower() in ("true", "1")
+    if any(on(f"{e}/{e}Active") for e in EFFECTS):
+        return False
+    return not any(on(f"cabParameters/{c}RoomActive") and on(f"cabParameters/{c}CabActive") for c in ("left", "right"))
+
+
 def pilot_amend():
     """`phase_board_dial_pilot_amend`'s body (zero renders; deterministic: the pilot's steps refuse unless origin/main's
-    ledger holds exactly this)."""
+    ledger holds exactly this). Later rules go in its dated "amended" sub-record (first, so the ledger only gains
+    lines)."""
     d = {
+        "amended": AMENDED,
         "declared": ("2026-12-17, units U3 (the fan builder) and U4 (the pilot's fits and read, the batches, the freeze) "
                      "of the brd-dial plan, with the Phase 0 audit's corrections C1-C4 (" + CORRECTIONS_BY + "); zero "
                      "renders"),

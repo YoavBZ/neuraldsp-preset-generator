@@ -426,6 +426,7 @@ def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
     assert a["read"]["cap_refit"] == 200 and a["freeze"]["holm_boot"] == 20000 and "116" in a["freeze"]["holm"]
     assert set(a["guards"]) == {"bank_outcome", "pilot_result", "freeze_waits", "refused"} and "R1" in a["review"]
     assert a["keys"]["freeze_amend"] == D.KEY_FREEZE_AMEND
+    assert list(a)[0] == "amended" and "915" in a["amended"]["2026-12-17"]["lag_rule"]
     assert board[D.KEY_BANK]["sha256"] == "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
 
 
