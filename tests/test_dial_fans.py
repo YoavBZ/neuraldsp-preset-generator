@@ -318,6 +318,7 @@ def test_the_draw_doc_its_checks_and_the_smoke_examples():
     bad = json.loads(json.dumps(d))
     bad["examples"][0]["centre"] = "made-up"
     bad["examples"][1]["settings"][D.FEEDBACK_KEY] = "0.9"
+    bad["examples"][1]["settings"]["delay/delayActive"] = "true"                              # checked where it is heard
     probs = DF.draw_problems(bad, cen, wins)
     assert any("made-up" in p for p in probs) and any("feedback" in p for p in probs)
     d2 = DF.draw_doc("pilot", wins, cen, cents, _sections(), c, n_windows=8, k=3)
@@ -435,3 +436,20 @@ def test_a_factory_file_above_the_cap_is_drawn_capped():
     capped = [p for p in ps if p["fx"]["delay"].get("feedback_capped")]
     assert capped and all(p["fx"]["delay"]["file"] == "f2" for p in capped)
     assert DF.draw_counts([dict(p, group="one", window="w", tries=1) for p in ps])["feedback_capped"] == len(capped)
+
+
+def test_a_delay_that_is_off_is_not_redrawn_for_its_feedback(monkeypatch):
+    import random as rnd
+
+    assert DF.feedback_ok({D.FEEDBACK_KEY: "0.9", "delay/delayActive": "false"})
+    assert DF.feedback_ok({D.FEEDBACK_KEY: "0.9"})                                               # no switch: off
+    assert not DF.feedback_ok({D.FEEDBACK_KEY: "0.9", "delay/delayActive": "true"})
+    assert DF.feedback_ok({D.FEEDBACK_KEY: "0.6", "delay/delayActive": "true"})
+    monkeypatch.setattr(D, "JITTER_SHARE", 0.0)                                                  # wide draws only
+    c = _ctx()
+    cents = [x for x in _centres() if x["amp"] == "pr12"]
+    ps = [DF.preset_draw(rnd.Random(i), "pr12", cents, c) for i in range(3000)]
+    assert all(p["mode"] == "wide" for p in ps)
+    share = sum(p["fx"]["delay"]["on"] for p in ps) / len(ps)
+    assert abs(share - 1 / 3) < 0.03, share                                                     # was about 0.47 (draw 763b67d4)
+    assert any(float(p["settings"][D.FEEDBACK_KEY]) > 0.6 for p in ps if not p["fx"]["delay"]["on"])
