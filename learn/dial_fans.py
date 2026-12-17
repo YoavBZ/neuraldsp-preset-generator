@@ -963,6 +963,44 @@ def lag_split(lags, rendered_settings):
     return rule, {i: v for i, v in lags.items() if i not in rule}
 
 
+def mix_and_keep(pth, e, y, keep):
+    """One render's mix (stem_pairs.mix_of on its backing) stored as FLAC and, when kept, the render itself stored as
+    float64: the very samples `render_sha256` hashes, so verify rebuilds the mix to `mix_float_sha256` (a float32 copy
+    did not: the smoke stop of 2026-12-17). -> the row's fields {render_sha256, mix_sha256, mix_scale,
+    mix_float_sha256, gains}."""
+    import numpy as np
+
+    from learn import audibility_measure as AM
+    from learn import stem_pairs as SP
+
+    y = np.asarray(y, np.float64)
+    mid, gains = SP.mix_of(y, np.load(pth["bank"] / f"{e['backing']['sid']}.npy"),
+                           {"id": e["id"], **{m: e[m] for m in MIX_KEYS}})
+    dec, scale = flac_write(pth["mix"] / f"{e['id']}.flac", mid)
+    if keep:
+        SP.save_array(pth["renders"] / f"{e['id']}.npy", y)
+    return {"render_sha256": AM.audio_sha(y), "mix_sha256": SP.mid_sha(dec), "mix_scale": scale,
+            "mix_float_sha256": SP.mid_sha(mid), "gains": gains}
+
+
+def load_render(pth, i):
+    """A kept render as stored (float64). -> y float64."""
+    import numpy as np
+
+    return np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
+
+
+def rebuilt_mix_sha(pth, e, y):
+    """The mix rebuilt from a render and the example's backing, hashed as `mix_float_sha256` is. -> sha256."""
+    import numpy as np
+
+    from learn import stem_pairs as SP
+
+    mid, _ = SP.mix_of(np.asarray(y, np.float64), np.load(pth["bank"] / f"{e['backing']['sid']}.npy"),
+                       {"id": e["id"], **{m: e[m] for m in MIX_KEYS}})
+    return SP.mid_sha(mid)
+
+
 def render_one(make, di32, p):
     """One preset through a DI section (board_fx_build.render_doc: a fresh process, one silent prime, 0 s of preroll).
     -> (y float64, lufs, halves, why refused or None)."""
@@ -1032,14 +1070,8 @@ def cmd_render(a):
             if not row["repeat"]["equal"]:
                 append_fan_row(pth["rows"] / f"render-{k}of{n}.jsonl", row)
                 stop_fans(pth, "render", f"{e['id']}: the repeat render is not bit-exact", row["repeat"])
-        bank = np.load(pth["bank"] / f"{e['backing']['sid']}.npy")
-        mid, gains = SP.mix_of(y, bank, {"id": e["id"], **{m: e[m] for m in MIX_KEYS}})
-        dec, scale = flac_write(pth["mix"] / f"{e['id']}.flac", mid)
-        row.update({"alt": alt, "lufs": lu, "lufs_halves": halves, "render_sha256": AM.audio_sha(y),
-                    "mix_sha256": SP.mid_sha(dec), "mix_scale": scale, "mix_float_sha256": SP.mid_sha(mid),
-                    "gains": gains, "kept_render": e["id"] in keep})
-        if e["id"] in keep:
-            SP.save_array(pth["renders"] / f"{e['id']}.npy", np.asarray(y, np.float32))
+        row.update({"alt": alt, "lufs": lu, "lufs_halves": halves, **mix_and_keep(pth, e, y, e["id"] in keep),
+                    "kept_render": e["id"] in keep})
         append_fan_row(pth["rows"] / f"render-{k}of{n}.jsonl", row)
         if j % 25 == 0:
             print(f"render {a.part} {k}/{n}: {j + 1}/{len(mine)} ({time.time() - t0:.0f} s)", flush=True)
@@ -1308,6 +1340,7 @@ def cmd_verify(a):
 
     from analysis.aligned import estimate_lag
 
+    from learn import audibility_measure as AM
     from learn import board_retrain as T
     from learn import rank_margin as RM
     from learn import stem_pairs as SP
@@ -1334,7 +1367,7 @@ def cmd_verify(a):
         lags = {}
         for i, r in rows.items():
             if r.get("kept_render"):
-                y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
+                y = load_render(pth, i)
                 di = np.load(wroot["windows"] / f"{byid[i]['window']}.npy").astype(np.float64)[SP.TRIM:SP.TRIM + SP.N_SEC]
                 try:
                     lags[i] = int(RM.gcc_lag(y, di, below_hz=2000))
@@ -1355,18 +1388,17 @@ def cmd_verify(a):
     faults = stem_check(ids, sep)
     if faults:
         stop_fans(pth, "stems", "; ".join(faults))
-    lag_ok, lags, eq = {}, {}, {}
+    lag_ok, lags, eq, stored = {}, {}, {}, {}
     for i in sorted(i for i in ids if rows[i].get("kept_render")):
         st = flac_read(pth["stems"] / f"{i}.flac", sep[i]["stem_scale"]).astype(np.float64)
-        y = np.load(pth["renders"] / f"{i}.npy").astype(np.float64)
+        y = load_render(pth, i)
+        stored[i] = AM.audio_sha(y) == rows[i]["render_sha256"]
         try:
             lags[i] = int(estimate_lag(st, [y]))
         except ValueError:
             lags[i] = None
         lag_ok[i] = T.stem_lag_ok2(lags[i])
-        mid, _ = SP.mix_of(y, np.load(pth["bank"] / f"{byid[i]['backing']['sid']}.npy"),
-                           {"id": i, **{m: byid[i][m] for m in MIX_KEYS}})
-        eq[i] = SP.mid_sha(mid) == rows[i]["mix_float_sha256"]
+        eq[i] = rebuilt_mix_sha(pth, byid[i], y) == rows[i]["mix_float_sha256"]
     prod = {}
     sep_machine_check()                                   # the review's S2: an MPS step; no render or other MPS job beside
     for i in SP.seeded_pick(ids, T.P4["product_checks"], "dial-product"):
@@ -1379,6 +1411,7 @@ def cmd_verify(a):
              for i in first) / max(1, len(first)) / 2 ** 20
     share = sum(lag_ok.values()) / len(lag_ok) if lag_ok else None
     nums = {"stems": len(ids), "stem_vs_render": lags, "stem_lag_ok_share": share, "mix_rebuilt_equal": eq,
+            "render_stored_equal": stored,
             "product_db": prod, "mb_an_example": mb, "batch": sep[ids[0]]["batch"] if ids else None}
     merge_verify(pth, "stems", nums)
     reports = []

@@ -364,6 +364,39 @@ def test_flac_round_trip_scales_a_peak_over_full_scale(tmp_path):
     assert s1 == 1.0
 
 
+@pytest.mark.parametrize("mastered", [False, True])
+def test_a_kept_render_is_stored_as_hashed_and_its_mix_rebuilds(tmp_path, mastered):
+    """The smoke stop of 2026-12-17: kept renders stored as float32 while render_sha256 and mix_float_sha256 hash the
+    float64 render, so verify's mix rebuild failed on 11 of 12. The stored render's sha256 is render_sha256, and the
+    mix rebuilt from it is mix_float_sha256; a float32 copy would fail both."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("soundfile")
+    pytest.importorskip("pyloudnorm")
+    from learn import audibility_measure as AM
+    from learn import stem_pairs as SP
+
+    rng = np.random.default_rng(7)
+    t = np.arange(SP.N_SEC) / SP.SR
+    y = 0.3 * np.sin(2 * np.pi * 196.0 * t) * (1 + 0.5 * np.sin(2 * np.pi * 1.3 * t))
+    y = y + 0.01 * rng.standard_normal(SP.N_SEC)
+    pth = {k: tmp_path / k for k in ("bank", "mix", "renders")}
+    pth["bank"].mkdir()
+    np.save(pth["bank"] / "b1.npy", (0.1 * rng.standard_normal((SP.N_SEC, 2))).astype(np.float32))
+    e = {"id": "e1", "backing": {"sid": "b1"}, "g2r_db": 3.0, "mid_lufs": -16.0, "mastered": mastered, "pan": -0.14}
+    row = DF.mix_and_keep(pth, e, y, keep=True)
+    got = DF.load_render(pth, "e1")
+    assert np.load(pth["renders"] / "e1.npy").dtype == np.float64
+    assert AM.audio_sha(got) == row["render_sha256"] == AM.audio_sha(y)
+    assert DF.rebuilt_mix_sha(pth, e, got) == row["mix_float_sha256"]
+    assert SP.mid_sha(DF.flac_read(pth["mix"] / "e1.flac", row["mix_scale"])) == row["mix_sha256"]   # separate's read
+    y32 = y.astype(np.float32).astype(np.float64)                                       # the old storage
+    assert AM.audio_sha(y32) != row["render_sha256"]
+    assert DF.rebuilt_mix_sha(pth, e, y32) != row["mix_float_sha256"]
+    e2 = dict(e, id="e2")
+    DF.mix_and_keep(pth, e2, y, keep=False)
+    assert not (pth["renders"] / "e2.npy").exists() and (pth["mix"] / "e2.flac").exists()
+
+
 def test_encode_named_masks_what_does_not_sound():
     from learn import full_space as F
 
