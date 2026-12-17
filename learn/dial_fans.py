@@ -945,13 +945,22 @@ def flac_read(path, scale=1.0):
     return (np.asarray(x, np.float32) * np.float32(scale)).astype(np.float32)
 
 
-def kept_render_ids(ids, smoke=False, seed=D.DIAL_SEED):
-    """(Pure.) The renders kept as files: every smoke example, else KEEP_RENDERS seeded ids and the first REPEAT_FIRST."""
+def kept_render_ids(ids, smoke=False, seed=D.DIAL_SEED, eligible=None):
+    """(Pure.) The renders kept as files: every smoke example, else KEEP_RENDERS seeded ids (drawn from `eligible`
+    when given: the examples the lag rule can read, board_dial.LAG_RULE_2026_12_17) and the first REPEAT_FIRST."""
     ids = list(ids)
     if smoke:
         return set(ids)
-    pick = random.Random(f"{seed}|keep-renders").sample(sorted(ids), min(D.KEEP_RENDERS, len(ids)))
+    pool = sorted(ids) if eligible is None else sorted(set(ids) & set(eligible))
+    pick = random.Random(f"{seed}|keep-renders").sample(pool, min(D.KEEP_RENDERS, len(pool)))
     return set(pick) | set(ids[:D.REPEAT_FIRST])
+
+
+def lag_split(lags, rendered_settings):
+    """(Pure.) LAG_RULE_2026_12_17: the kept renders' lags split into those the rule reads (the rendered preset
+    `board_dial.lag_eligible`) and those recorded beside. -> (rule {id: lag}, beside {id: lag})."""
+    rule = {i: v for i, v in lags.items() if D.lag_eligible(rendered_settings[i])}
+    return rule, {i: v for i, v in lags.items() if i not in rule}
 
 
 def render_one(make, di32, p):
@@ -994,7 +1003,8 @@ def cmd_render(a):
         return
     wroot = SP.paths(T.pairs_root(a.data_dir))
     wrows = SP.rows_of(T.pairs_root(a.data_dir), "windows")
-    keep = kept_render_ids([e["id"] for e in ex], a.smoke)
+    keep = kept_render_ids([e["id"] for e in ex], a.smoke,
+                           eligible={e["id"] for e in ex if D.lag_eligible(e["settings"])})
     first = {e["id"] for e in ex[:D.REPEAT_FIRST]}
     PP.machine_check()
     make = FB.gate()
@@ -1330,10 +1340,13 @@ def cmd_verify(a):
                     lags[i] = int(RM.gcc_lag(y, di, below_hz=2000))
                 except ValueError:
                     lags[i] = None
-        ok, lag_nums = T.render_lag_check(list(lags.values()))
-        nums.update({"render_lag": lag_nums, "render_lag_ok": ok, "lags": lags})
+        rule, beside = lag_split(lags, {i: preset_of(byid[i], rows[i].get("alt") or 0)["settings"] for i in lags})
+        ok, lag_nums = T.render_lag_check(list(rule.values()))
+        nums.update({"render_lag": lag_nums, "render_lag_ok": ok, "lags": rule, "lags_beside": beside,
+                     "lag_rule": "board_dial.LAG_RULE_2026_12_17"})
         merge_verify(pth, "renders", nums)
-        print(f"VERIFY RENDERS: {json.dumps({k: v for k, v in nums.items() if k != 'lags'})}", flush=True)
+        print(f"VERIFY RENDERS: {json.dumps({k: v for k, v in nums.items() if k not in ('lags', 'lags_beside')})}",
+              flush=True)
         if not ok:
             stop_fans(pth, "renders", f"the render lag rule fails: {lag_nums}", nums)
         return

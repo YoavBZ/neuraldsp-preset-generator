@@ -453,3 +453,27 @@ def test_a_delay_that_is_off_is_not_redrawn_for_its_feedback(monkeypatch):
     share = sum(p["fx"]["delay"]["on"] for p in ps) / len(ps)
     assert abs(share - 1 / 3) < 0.03, share                                                     # was about 0.47 (draw 763b67d4)
     assert any(float(p["settings"][D.FEEDBACK_KEY]) > 0.6 for p in ps if not p["fx"]["delay"]["on"])
+
+
+def test_the_lag_rule_reads_only_renders_with_no_time_effect_and_no_room_mic():
+    dry = {"delay/delayActive": "false", "reverb/reverbActive": "false", "tremolo/tremoloActive": "false",
+           "cabParameters/leftCabActive": "true", "cabParameters/rightCabActive": "true",
+           "cabParameters/leftRoomActive": "false", "cabParameters/rightRoomActive": "false"}
+    assert D.lag_eligible(dry)
+    assert not D.lag_eligible(dict(dry, **{"delay/delayActive": "true"}))
+    assert not D.lag_eligible(dict(dry, **{"tremolo/tremoloActive": "true"}))
+    assert not D.lag_eligible(dict(dry, **{"cabParameters/rightRoomActive": "true"}))          # the smoke stop's case
+    assert D.lag_eligible(dict(dry, **{"cabParameters/rightRoomActive": "true",
+                                      "cabParameters/rightCabActive": "false"}))              # a room on a cab that is off
+    lags = {"a": 61, "b": 915, "c": 60}
+    rule, beside = DF.lag_split(lags, {"a": dry, "b": dict(dry, **{"cabParameters/rightRoomActive": "true"}), "c": dry})
+    assert rule == {"a": 61, "c": 60} and beside == {"b": 915}
+    from learn import board_retrain as T
+
+    assert T.render_lag_check(list(rule.values()))[0]
+    ids = [f"e{i}" for i in range(200)]
+    elig = {f"e{i}" for i in range(0, 200, 5)}
+    k = DF.kept_render_ids(ids, eligible=elig)
+    assert k - {"e0", "e1"} <= elig and len(k - {"e0", "e1"}) >= D.KEEP_RENDERS - 2
+    assert DF.kept_render_ids(ids, eligible=elig) == k and DF.kept_render_ids(ids, True, eligible=elig) == set(ids)
+    assert DF.kept_render_ids(ids) != k                                                        # the old draw, unchanged
