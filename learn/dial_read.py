@@ -1614,23 +1614,30 @@ def window_calls(nets, lag, stem, mix):
             "sw_mean": {e: float(r["sw_p"][F.SW.index(e)]) for e in D.EFFECT_SWITCHES}}
 
 
-def freeze_windows(data=None):
+def freeze_windows(data=None, growth_end=False):
     """The freeze's zero-render reads' windows (read only): DCL's 32 built songs (their stored product windows, the
     class known by set), DFX's 28 held-out effect songs (brd-fx's page forms, the truth's effects) and the brdi-1
-    songs' stored windows. -> {"dcl": [(tag, dir, cls)], "dfx": [(tag, dir, effects)], "released": [(tag, dir)]}."""
-    from learn import board_fx as BF
-    from learn import board_fx_run as FR
+    songs' stored windows. -> {"dcl": [(tag, dir, cls)], "dfx": [(tag, dir, effects)], "released": [(tag, dir)]}.
+    growth_end (phase_board_dial_growth_end in force): the 28 are not opened (brd-fx's plan is never read), "dfx" is
+    empty and the released set must be brdu-1's 11."""
     from learn import board_one as O
     from learn import board_one_check as OC
     from learn import board_tame_built as TB
 
     known = {"brda-1": "clean", "brdd-1": "crunch"}
     dcl = [(t, OC.stored_dir(s, t, data), known[s]) for s in ("brda-1", "brdd-1") for t in TB.set_songs(s, data)]
+    rel = [(t, OC.stored_dir(s, t, data)) for s in O.RELEASED_SETS for t in sorted(O.released_songs().get(s, {}))]
+    if growth_end:
+        if len(rel) != D.RELEASED_N:
+            raise SystemExit(f"{len(rel)} released songs, not brdu-1's {D.RELEASED_N} ({D.KEY_GROWTH_END})")
+        return {"dcl": dcl, "dfx": [], "released": rel}
+    from learn import board_fx as BF
+    from learn import board_fx_run as FR
+
     plan = json.loads((BF.part_root("page", data) / FR.RUN_DIR / "plan.json").read_text())
     dfx = [(f["form"], (FR.reuse_dir(f["tag"], data) if f.get("reuse") else
                         BF.part_root("page", data) / FR.RUN_DIR / "work" / f["form"]), list(f.get("effects") or []))
            for f in plan["forms"]]
-    rel = [(t, OC.stored_dir(s, t, data)) for s in O.RELEASED_SETS for t in sorted(O.released_songs().get(s, {}))]
     return {"dcl": dcl, "dfx": dfx, "released": rel}
 
 
@@ -1647,25 +1654,31 @@ def freeze_waits(data=None, entry=None):
         raise SystemExit(f"origin/main's {D.KEY_FREEZE_AMEND} is not this code's: the code moved after the seal")
 
 
-def freeze_growth(res, upto, data=None, refit=False):
+def freeze_growth(res, upto, data=None, refit=False, entry=None):
     """GROWTH_END_RULE: refuse unless the growth has ended at `upto` (its grow.json says grow false) on a Phase 2 cell,
-    or `upto` is the pilot on DHR-drive-freeze."""
+    or `upto` is the pilot on DHR-drive-freeze; with phase_board_dial_growth_end on origin/main (equal to the code),
+    the pilot on DHR-drive-grow (`board_dial.growth_end_refusal`). -> (grow.json or None, the record in force)."""
+    from learn import product_parity as PP
+
+    e = PP.main_entry() if entry is None else entry
+    sealed = D.growth_end_state(e)
     rp = read_paths(upto, data, refit)
     grow = json.loads(rp["grow"].read_text()) if upto != D.PILOT_PART and rp["grow"].exists() else None
-    why = D.freeze_growth_refusal(res["outcome"]["code"], upto, grow)
+    why = D.growth_end_refusal(res["outcome"]["code"], upto, grow, sealed)
     if why:
         raise SystemExit(why)
-    return grow
+    return grow, bool(sealed and res["outcome"]["code"] == D.GROWTH_END_CELL)
 
 
 def freeze_guard(upto, data=None, refit=False, entry=None):
     """Every freeze stage: the pilot's amendment, the freeze's amendment (R1), the pilot's result (F4) and the growth's
-    end. -> pilot_result's."""
+    end (with phase_board_dial_growth_end where it applies). -> pilot_result's, with "growth_end": the record in
+    force."""
     pilot_guard(data, entry)
     freeze_waits(data, entry)                             # R1: the later PR's amendment first
     res = pilot_result("freeze", data, entry)             # F4's guard, before anything heavy
-    freeze_growth(res, upto, data, refit)
-    return res
+    _, ge = freeze_growth(res, upto, data, refit, entry)
+    return {**res, "growth_end": ge}
 
 
 def pick_presets(calls, cen, ships, cls):
@@ -1714,13 +1727,16 @@ def pilot_freeze(upto, data=None, refit=False, log=print):
         states.append({"seed": s, "sha256": B.file_sha(sp), "state": torch.load(sp)})
     nets = [N.load(s["state"], lag) for s in states]
     allc = cell_consts(cen_rows(rows, [r["id"] for r in rows], cents))
-    win = freeze_windows(data)
+    gates = {h: g for h, g in rep["every_head"]["gates"].items() if g}
+    pre = D.freeze_record(net, [], gates, rep["every_head"]["p_one_sided"], None, res["drt"])
+    ge = bool(res.get("growth_end"))
+    if ge:                                                # the 28 stay unopened: no effect switch may ship
+        D.growth_end_dfx([h for h in pre["holm"]["ships"] if h not in set(pre["drt_removed"])])
+    win = freeze_windows(data, growth_end=ge)
 
     def calls(d):
         w = np.load(pathlib.Path(d) / "window.npz")
         return window_calls(nets, lag, w["stem"], w["mix"])
-    gates = {h: g for h, g in rep["every_head"]["gates"].items() if g}
-    pre = D.freeze_record(net, [], gates, rep["every_head"]["p_one_sided"], None, res["drt"])
     dcl_calls = {t: calls(d) for t, d, _ in win["dcl"]}
     dcl = D.dcl_read({t: ("crunch" if c["cls_p"] > 0.5 else "clean") for t, c in dcl_calls.items()},
                      {t: k for t, _, k in win["dcl"]})
@@ -1740,7 +1756,7 @@ def pilot_freeze(upto, data=None, refit=False, log=print):
             "states": [{"seed": s["seed"], "sha256": s["sha256"]} for s in states], "fits": recs,
             "centres": allc, "dcl": dcl, "pick_ships": ships, "songs": songs, "pick_rule": D.FREEZE_PICK_RULE,
             "dcl_class_spread_max": max((c["cls_spread"] for c in dcl_calls.values()), default=None),
-            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+            "growth_end": ge, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     write_once(rp["fcalls"], body)
     log(f"FREEZE CALLS {upto}: {len(songs)} songs, DCL {dcl['code']}, pick ships {ships}; next: pilot-freeze-pick")
     return body
@@ -1858,7 +1874,18 @@ def pilot_freeze_write(upto, data=None, refit=False, log=print):
     fx_calls = {t: s["calls"] for t, s in by["dfx"].items()}
     rel_calls = {t: s["calls"] for t, s in by["released"].items()}
     dfx, rates, detail = {}, {}, {}
-    for e in D.EFFECT_SWITCHES:
+    ge = bool(res.get("growth_end"))
+    if ge != bool(doc.get("growth_end")):
+        raise SystemExit("freeze-calls.json was made under another growth-end state")
+    if ge:                                                # phase_board_dial_growth_end: decided without the 28
+        pre = D.freeze_record(doc["net"], [], gates, rep["every_head"]["p_one_sided"], None, res["drt"])
+        dfx = D.growth_end_dfx([h for h in pre["holm"]["ships"] if h not in set(pre["drt_removed"])])
+        for e in D.EFFECT_SWITCHES:
+            rel = {t: c["by_amp"][picks[("released", t)]["amp"]]["sw"][e] > 0.5 for t, c in rel_calls.items()}
+            rates[e] = sum(rel.values()) / len(rel) if rel else None
+            detail[e] = {"code": dfx[e], "released_rate": rates[e], "released_most": D.released_most(rel),
+                         "dfx_songs_opened": False, "rule": D.GROWTH_END_CHANGES["effects"]}
+    for e in (() if ge else D.EFFECT_SWITCHES):
         mod = e.split("/", 1)[0]
         got = D.dfx_picked(e, fx_calls, {t: mod in s["truth"] for t, s in by["dfx"].items()}, rel_calls, ships,
                            {t: picks[("dfx", t)]["amp"] for t in by["dfx"]} |
@@ -1869,7 +1896,7 @@ def pilot_freeze_write(upto, data=None, refit=False, log=print):
     body.update({"schema": PILOT_SCHEMA["freeze"], "report_sha256": doc["report_sha256"], "fits": doc["fits"],
                  "calls_sha256": B.file_sha(rp["fcalls"]), "pilot_outcome": res["outcome"],
                  "pick_rule": D.FREEZE_PICK_RULE, "dfx_detail": detail,
-                 "picks": {f"{k}-{t}": v for (k, t), v in sorted(picks.items())},
+                 "picks": {f"{k}-{t}": v for (k, t), v in sorted(picks.items())}, "growth_end": ge,
                  "renders": {"render_calls": 6 * len(picks), "renders": 12 * len(picks)},
                  "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     write_once(rp["freeze"], body)

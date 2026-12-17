@@ -221,10 +221,16 @@ are now available through Git history. Commands in their plans describe the orig
   `learn/dial_drt.py` (DRT, the real-amp transfer read: draw, mixes, separations, features, read); ledger
   `phase_board_dial` and its later keys, `phase_board_dial_bank` (Phase 0: DBK-reads, audited),
   `phase_board_dial_pilot_amend` (U3, U4 and the audit's corrections C1–C4), `phase_board_dial_pilot` and
-  `phase_board_dial_pilot_outcome` (the pilot: DHR-drive-grow, audited) and `phase_board_dial_freeze_amend` (DRT, the
-  freeze's amp pick, the growth's end, the pilot audit's calls)). One network sets every control from the separated
-  guitar; read as brdi-1 against the product on the released songs. 6,476 renders and 3,043 separations so far (the
-  pilot); nothing heard yet.
+  `phase_board_dial_pilot_outcome` (the pilot: DHR-drive-grow, audited), `phase_board_dial_freeze_amend` (DRT, the
+  freeze's amp pick, the growth's end, the pilot audit's calls) and `phase_board_dial_growth_end` (the user's route
+  call: the freeze reads the pilot, both brdi-1 letters dry); `learn/board_dial_run.py` (the entry runner: the dial
+  preset in the product's own stage, the control, DKS, the released runs) and `learn/board_dial_page.py` (the brdi-1
+  and brdj-1 pages)). One network sets every control from the separated guitar; read as brdi-1 against the product on
+  the released songs. 6,476 renders and 3,043 separations so far (the pilot); nothing heard yet.
+
+  **brd-multi** (declared 2026-12-17, its own section of the same plan; code `learn/board_multi.py`; ledger
+  `phase_board_multi`): the product's search from three starts, the best kept by its own score; MSB by the score on the
+  built songs, brdj-1 by ear only if MSB earns it.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan

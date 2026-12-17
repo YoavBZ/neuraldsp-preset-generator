@@ -3492,3 +3492,93 @@ difference by the score on plugin renders; nothing is heard.
   its interval and on-calls, and 'effects flat' when the growth goes on but no effect AUC rose by more than its
   interval's half-width (report-only, never a gate); the class, amp and effect counts as drawn and as rendered; the
   Holm drop of drive1's switch and the worse-than-Cen heads at Cen are held by tests.
+
+### The growth's end: freeze at pilot size for brdi-1 (ledger `phase_board_dial_growth_end`, zero renders)
+
+`board_dial.growth_end()`, the user's route call of 2026-12-17 on the brd-dial next plan (its review PASS WITH
+AMENDMENTS, all 11 binding amendments taken). The sealed bodies (`phase_board_dial`, `_pilot_amend`, `_freeze_amend`)
+are unchanged; this record adds to them, and every step it changes refuses unless origin/main's ledger holds exactly it.
+
+- **What it overrides.** On DHR-drive-grow the freeze reads the pilot (`--upto pilot`) and refuses any batch; every
+  other cell keeps the sealed growth rule. The pilot's cell stays DHR-drive-grow and DRT's stays DRT-transfers. The
+  sealed code named this a spend and route call, so it is the user's. Why: the pilot audit put the odds that more
+  plugin batches make an effect switch ship at about 10% or less; the DRT audit found that batches do not reach the
+  plugin-to-real-amp offsets and recommended the freeze. For honesty, the pilot audit had recommended growing.
+- **Both letters dry.** brdi-1's songs are brdu-1's 11 released songs (no new songs). The product letter is the sealed
+  brd-tame preset brdu-1 heard; the dial letter is the entry runner's preset. No effect head ships, so every effect is
+  DFX-off-plugin, decided without the 28 held-out effect songs, which stay unopened for a later effects model. If an
+  effect switch were on the ship list the freeze would stop. The page states that both letters are dry.
+- **Product change on a switch.** The product's search starts from the dial preset; its research effects stay on top.
+- **The amp pick** reads the 32 built and 11 released songs only: about 260 render calls, not the sealed 480.
+- **The entry runner** (`learn/board_dial_run.py`): per song a product folder whose preset is the dial preset, then the
+  product's own stage (`product_rebuild.do_search`), so the dial preset is the search's start, the trim reference, the
+  gate and the fallback. Every runner step waits for both the freeze's seal and brd-multi's draw seal (one hash PR);
+  draw.json records its commit. Prepare (zero renders) checks each carrier bit-exact against the stored run's at the
+  stored class (a class clash is counted). The control comes first: two songs, one per class by rule (the first
+  brda-1 song, clean, and the first released song whose stored class is crunch), rebuilt from brd-model's stored
+  preset and search record, must give the sealed brd-tame presets byte for byte (the product parity's method, zero
+  search renders). DKS then scores the dial and brd-tame presets through each built
+  song's true DI; the brd-tame row must reproduce TMK's stored score within 0.005.
+- **Too few differences** (user 2026-12-17): under 6 differing cards there is no page and the product stays brd-tame.
+  The cell (BRDI-level-thin) is recorded as 'too few differences'; adding songs later can reopen it. Restated in this
+  record; the sealed table is unchanged.
+- **Same sound** (amendment 5): the same amp and select, identical apart from the output gain once inert values are in
+  the product's canonical form; such a song gets no card. The stored-value comparison is counted beside, with the
+  songs that differ only in inert values. Under 6 differing
+  cards there is no page (BRDI-level-thin's reason).
+- **The page** (`learn/board_dial_page.py`, db survey6): brdu-1's flow with letters re-randomised per song by the
+  read's own seed string, the controls-seen checkbox, and beside each card (never on it) both letters' gate values and
+  the ship-list heads that differ, the gate first. The letters and the one-process re-score refuse any time effect or
+  effect switch that is on, since the page says both letters are dry. The install waits for `phase_board_dial_released` and a DKS outcome whose next step is the
+  page.
+- **Seal order:** this record and `phase_board_multi` (this PR); `phase_board_dial_freeze` with
+  `phase_board_multi_draw` in one hash PR before any board render; DKS's records, audit, outcome;
+  `phase_board_dial_released` (letters' key, both presets, the two-start pick) before any install; brd-multi's built
+  records, audit, outcome; brdi-1's answers, audit, outcome; brdj-1 only on MSB-gains or MSB-undecided.
+- **Named next** (S6): the effect heads need their own plan (net or loss), since 'effects must be learned' still
+  stands. The drive stage stays the open drive bet.
+
+## brd-multi: the product's search from several starts (declared 2026-12-17)
+
+`board_multi.declaration()`, ledger `phase_board_multi`; code `learn/board_multi.py`. The user's choice of 2026-12-17.
+Board entry: brd-multi. Product change on BRDJ-above: the product searches from several starts on the dial's amp
+and carrier and keeps the best by its own score.
+
+- **Starts.** The dial preset (brd-dial's run), brd-model's preset (brd-tame's stored run, checked against its sealed
+  hash), and one random start. A start counts only on the dial run's amp and class, because the carrier ranks amps at
+  chance; ineligible songs are counted by class.
+- **The random start** (amendment 4): the continuous controls of the product's step-1 set, less the product-fixed gate
+  (the product ships the folder preset's gate, so a drawn gate would act only inside the search), drawn uniformly in
+  the search's own unit scale, seeded per song (3 sealed alternates). Switches, the gate, mics, step-2 controls, class
+  and amp stay the dial's. A random start whose route fell back (the fallback writes the unsearched dial preset) is no
+  candidate; the dial preset stands, and the fallbacks are counted beside by class. A start that fails the product's level condition takes the next draw. The
+  trim-back reverts toward the dial preset's start, not the random one (`board_tame_run.trim_rung` wrapped, never
+  edited). The draw is written before any render and sealed with the freeze.
+- **The pick** (amendment 5, S5): every eligible finished preset is re-scored in one fresh renderer process on the dial
+  run's carrier and half, the dial preset included. Another start replaces the dial only when it is lower by more than
+  0.05 (the trim-back's tolerance). The pick reads no true-DI number.
+- **MSB** (built songs, by the score, as DKS): per class d = ln(J0_B brd-multi / J0_B brd-dial), 90% t by song.
+  - MSB-open: a class has no finite interval; stop and report.
+  - MSB-costs: a class decided worse; brd-multi is dropped.
+  - MSB-gains: a class gains and none costs; random starts on the 11 released songs, then brdj-1.
+  - MSB-level: both classes inside ±0.05; no more renders, the single start stays (user decision 1).
+  - MSB-undecided: as MSB-gains.
+  Beside: the songs where the pick moved and d on them, the two free starts alone, each start left out (zero renders),
+  each start's wins, the ineligible songs.
+- **brdj-1** (db survey7; only on MSB-gains or MSB-undecided): brd-multi against the current best after brdi-1, on the
+  11 released songs, both dry, cards only where the two differ, at least 6.
+  - BRDJ-void: under 85% answered.
+  - BRDJ-thin: under 6 cards differ; keep the single start.
+  - BRDJ-above: the product searches from several starts (a start may be removed only if it was picked on none of
+    brdj-1's cards; otherwise removing brd-model's start goes to the user).
+  - BRDJ-level-keep and BRDJ-lean-keep: keep the single start, with the stated reason (an extra route and about three
+    times the search, no gain heard; or the ear leans against).
+  - BRDJ-below: brd-multi is dropped.
+- **Inside brdi-1, for free** (amendment 8, descriptive): the two-start pick, sealed with brdi-1's letters, against
+  the ear; agreement beside its independence expectation, 'not readable' when the pick is one-sided.
+- **User decision 1** (sealed by the orchestrator on the planner's recommendation; the user can override before the
+  reads): a level or not-known multi-start result keeps the single start.
+- **Drift named:** work centred on starting presets (the user's knowing choice, bounded); a proxy may end it (MSB-level
+  or MSB-costs); more reads of the same songs.
+- **Renders, expected, not limits:** about 33 for the two-start pick, 9.3k for the random starts on the 32 built songs,
+  about 130 for their re-scores, 3.2k for the released random starts if earned.

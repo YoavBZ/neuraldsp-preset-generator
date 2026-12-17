@@ -318,6 +318,21 @@ lives in the linked documents. Last updated 2026-12-13.
     the picked amp), the freeze refused until the growth has ended, and the pilot audit's calls beside every read
     (each effect switch's AUC and on-calls, an 'effects flat' flag, the class counts as drawn and as rendered).
     Next: DRT, then the Phase 2 batches for the effect heads.
+  - **DRT read DRT-transfers (2026-12-17, audited; ledger `phase_board_dial_realamp_outcome`).**
+  - **The growth's end (ledger `phase_board_dial_growth_end`, zero renders; the user's route call, 2026-12-17).** On
+    DHR-drive-grow the freeze reads the pilot: no Phase 2 batches. Both brdi-1 letters are dry, every effect is
+    DFX-off-plugin and the 28 held-out effect songs stay unopened. brdi-1 runs on brdu-1's 11 released songs. The
+    entry runner (`learn/board_dial_run.py`) puts the dial preset into the product's own stage after a control that
+    must rebuild the sealed brd-tame presets byte for byte; DKS scores it on the built songs; the brdi-1 page is
+    `learn/board_dial_page.py`. Next: the freeze (about 260 render calls), its seal with brd-multi's draw, DKS (about
+    9.6k renders), then the released runs and brdi-1. Named next beyond it: a separate plan for the effect heads' net
+    or loss.
+- **brd-multi, declared 2026-12-17** ([plan section](board-plan.md#brd-multi-the-products-search-from-several-starts-declared-2026-12-17);
+  ledger `phase_board_multi`; code `learn/board_multi.py`). The product's search from three starts (the dial preset,
+  brd-model's preset, one seeded random start), the best kept by the product's own score, with the dial preset kept
+  unless another start beats it by more than 0.05. Read by the score on the built songs (MSB), described for free
+  inside brdi-1, and heard as brdj-1 only on MSB-gains or MSB-undecided. A level or not-known result keeps the single
+  start (user decision 1). About 9.3k renders for the built random starts.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already

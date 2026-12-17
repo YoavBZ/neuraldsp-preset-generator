@@ -412,7 +412,8 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[D.KEY] == D.declaration()
     assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND, D.KEY_FREEZE_AMEND,
-                                                                                    D.KEY_REALAMP_DRAW, D.KEY_REALAMP_OUT}
+                                                                                    D.KEY_REALAMP_DRAW, D.KEY_REALAMP_OUT,
+                                                                                    D.KEY_GROWTH_END}
 
 
 def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
@@ -441,6 +442,8 @@ def test_the_command_line(capsys):
     assert json.loads(capsys.readouterr().out)[D.KEY_PILOT_AMEND] == D.pilot_amend()
     D.main(["freeze-amend"])
     assert json.loads(capsys.readouterr().out)[D.KEY_FREEZE_AMEND] == D.freeze_amend()
+    D.main(["growth-end"])
+    assert json.loads(capsys.readouterr().out)[D.KEY_GROWTH_END] == D.growth_end()
 
 
 def test_the_docs_name_the_entry_and_its_tables():
@@ -850,3 +853,67 @@ def test_dfx_reads_the_picked_amp():
     assert D.dfx_picked(e, calls, truth, rel, set(), picked)["code"] == "DFX-off-plugin"
     assert D.pick_class("DCL-ships", "crunch", "clean") == "crunch"
     assert D.pick_class("DCL-research", "crunch", "clean") == "clean"
+
+
+# --- the growth's end (phase_board_dial_growth_end, the next plan's N1) -------------------------------------------------------------
+
+def test_the_ledger_holds_the_growth_end_before_the_pilot_draw_and_the_sealed_bodies_stand():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    assert board[D.KEY_GROWTH_END] == D.growth_end()
+    assert board[D.KEY] == D.declaration() and board[D.KEY_PILOT_AMEND] == D.pilot_amend()
+    assert board[D.KEY_FREEZE_AMEND] == D.freeze_amend()
+    keys = list(board)
+    assert keys.index(D.KEY_GROWTH_END) < keys.index("phase_board_multi") < keys.index(D.KEY_PILOT_DRAW)
+    assert keys.index(D.KEY_REALAMP_OUT) < keys.index(D.KEY_GROWTH_END)
+
+
+def test_the_growth_end_body():
+    g = D.growth_end()
+    assert g["cell"] == D.GROWTH_END_CELL == "DHR-drive-grow" and g["released_songs"] == D.RELEASED_N == 11
+    assert set(g["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    assert D.ROUTE_CALL_WORDS in D.EFFECTS_BESIDE_RULE                     # the sealed rule named the call this record makes
+    assert g["keys"]["this"] == D.KEY_GROWTH_END and len(g["seal_order"]) == len(D.SEAL_ORDER)
+    assert "learn/board_dial_run.py" in json.dumps(g) and "learn/board_dial_page.py" in json.dumps(g)
+    assert json.loads(json.dumps(g)) == g
+
+
+def test_the_growth_end_refusal_reads_the_pilot_on_drive_grow_only():
+    assert D.growth_end_refusal("DHR-drive-grow", "pilot", sealed=True) is None
+    assert "reads the pilot, not batch1" in D.growth_end_refusal("DHR-drive-grow", "batch1", sealed=True)
+    assert "Phase 2 first" in D.growth_end_refusal("DHR-drive-grow", "pilot", sealed=False)
+    for code in set(D.PHASE2_CELLS) - {"DHR-drive-grow"}:                 # other cells keep the sealed rule
+        assert D.growth_end_refusal(code, "pilot", sealed=True) == D.freeze_growth_refusal(code, "pilot")
+    assert D.growth_end_refusal("DHR-drive-freeze", "pilot", sealed=True) is None
+
+
+def test_the_growth_end_state_and_its_effects_rule():
+    assert D.growth_end_state({}) is False
+    assert D.growth_end_state({D.KEY_GROWTH_END: D.growth_end()}) is True
+    with pytest.raises(SystemExit, match="not this code's"):
+        D.growth_end_state({D.KEY_GROWTH_END: {**D.growth_end(), "cell": "x"}})
+    assert D.growth_end_dfx([D.INPUT_GAIN]) == {e: "DFX-off-plugin" for e in D.EFFECT_SWITCHES}
+    with pytest.raises(SystemExit, match="on the ship list"):
+        D.growth_end_dfx([D.EFFECT_SWITCHES[0]])
+
+
+def test_the_growth_end_body_names_no_private_word_or_path():
+    from learn import board as B
+    from tests.test_board_rebuild2 import _private_words
+
+    hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
+    assert B.leaks(json.dumps(D.growth_end(), ensure_ascii=False), _private_words(), patterns=hexless) == []
+
+
+def test_the_thin_page_then_text_is_the_users_restatement_and_the_cell_is_unchanged():
+    """User 2026-12-17: under 6 differing cards no page, the product stays brd-tame, recorded as 'too few differences',
+    reopened by more songs. Restated in growth_end by addition; the sealed BRDI table and its codes are unchanged."""
+    thin = next(c for c in D.BRDI_TABLE if c["code"] == "BRDI-level-thin")
+    assert thin["best"] == D.PRODUCT and D.brdi_then("BRDI-level-thin") == D.BRDI_THIN_THEN
+    assert "user 2026-12-17" in D.BRDI_THIN_THEN and "too few differences" in D.BRDI_THIN_THEN
+    assert "brd-tame" in D.BRDI_THIN_THEN and "reopen" in D.BRDI_THIN_THEN
+    assert D.growth_end()["changes"]["thin_page"]["then"] == D.BRDI_THIN_THEN
+    assert D.brdi_then("BRDI-above") == next(c["then"] for c in D.BRDI_TABLE if c["code"] == "BRDI-above")
+    assert D.brdi_reason("BRDI-level-thin", {}).startswith("too few differences")
+    assert D.brdi_code(True, D.HEARD_ABOVE, 1.0, {"clean": "DKS-level", "crunch": "DKS-level"},
+                       D.MIN_DIFF_CARDS - 1) == "BRDI-level-thin"
