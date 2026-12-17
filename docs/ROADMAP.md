@@ -311,9 +311,10 @@ lives in the linked documents. Last updated 2026-12-13.
     does not ship. The class AUC is 0.80 (call accuracy 0.74, near DCL's bar). Nothing here is heard.
   - The freeze's amendment (ledger `phase_board_dial_freeze_amend`, zero renders): DRT coded (`learn/dial_drt.py`; the
     orchestrator's six technical decisions of 2026-12-17: all 40 BKS parts and seeded draws of 80 GOAT and 80 cap1
-    parts held out by DI file, label capture and backing, about 200 separations, 0 renders; it transfers when a pilot
-    Holm-ship dry or drive head passes Holm on the real amps; a head decided worse than Cen there leaves the ship
-    list), the product's own stock-DI amp pick at the freeze (about 480 render calls; DFX and the brdi-1 on-rates on
+    parts held out by player group, DI file, label capture and backing, about 200 separations, 0 renders; it transfers
+    when a pilot Holm-ship dry or drive head passes Holm on the real amps; a head decided worse than Cen there leaves
+    the ship list; its report and its outcome are sealed apart, the audit between; a batch's spend waits on its
+    outcome), the product's own stock-DI amp pick at the freeze (about 480 render calls; DFX and the brdi-1 on-rates on
     the picked amp), the freeze refused until the growth has ended, and the pilot audit's calls beside every read
     (each effect switch's AUC and on-calls, an 'effects flat' flag, the class counts as drawn and as rendered).
     Next: DRT, then the Phase 2 batches for the effect heads.

@@ -514,3 +514,29 @@ def test_the_lag_rule_reads_only_renders_with_no_time_effect_and_no_room_mic():
     assert k - {"e0", "e1"} <= elig and len(k - {"e0", "e1"}) >= D.KEEP_RENDERS - 2
     assert DF.kept_render_ids(ids, eligible=elig) == k and DF.kept_render_ids(ids, True, eligible=elig) == set(ids)
     assert DF.kept_render_ids(ids) != k                                                        # the old draw, unchanged
+
+
+def test_a_batchs_spend_waits_on_the_pilot_result_and_drt(tmp_path, monkeypatch):
+    """The PR #745 review's F2: a batch's draw, renders and separations refuse unless pilot_result('batch') passes (the
+    pilot's sealed cell and DRT's sealed outcome); the pilot itself is not gated by it."""
+    from learn import dial_read as R
+
+    calls = []
+
+    def refuse(step, data=None, entry=None):
+        calls.append(step)
+        raise SystemExit("needs DRT first: no sealed phase_board_dial_realamp_outcome")
+    monkeypatch.setattr(R, "pilot_result", refuse)
+    assert DF.batch_guard("pilot", tmp_path) is None and calls == []
+    with pytest.raises(SystemExit, match="realamp_outcome"):
+        DF.batch_guard("batch1", tmp_path)
+    monkeypatch.setattr(DF, "sealed_draw", lambda part, data=None, entry=None: {"examples": []})
+    with pytest.raises(SystemExit, match="realamp_outcome"):
+        DF.examples_of("batch1", tmp_path)                                  # bank, renders, separations, features
+    assert DF.examples_of("pilot", tmp_path) == ({"examples": []}, [])
+    monkeypatch.setattr(DF, "guard_amend", lambda data=None, entry=None: ({}, {}))
+    with pytest.raises(SystemExit, match="realamp_outcome"):
+        DF.cmd_draw(type("A", (), {"part": "batch1", "data_dir": tmp_path})())
+    assert calls == ["batch"] * 3
+    monkeypatch.setattr(R, "pilot_result", lambda step, data=None, entry=None: {"ok": step})
+    assert DF.batch_guard("batch1", tmp_path) == {"ok": "batch"}

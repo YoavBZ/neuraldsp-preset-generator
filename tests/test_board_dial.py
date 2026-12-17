@@ -645,9 +645,11 @@ def test_the_f4_pilot_gate():
     assert D.pilot_gate("batch", "DHR-fx") is None                                             # DRT does not apply
     assert "needs DRT" in D.pilot_gate("batch", "DHR-wide")
     assert D.pilot_gate("batch", "DHR-wide", "DRT-transfers") is None
-    assert D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-first") is None
     assert "does not lead" in D.pilot_gate("batch", "DHR-drive-freeze", "DRT-transfers")
     assert "does not lead" in D.pilot_gate("batch", "DHR-none")
+    assert "before any batch" in D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-first")    # PR #745 review F2
+    assert D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-after") is None
+    assert "phase_board_dial_realamp_outcome" in D.pilot_gate("batch", "DHR-wide")
     assert D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-na") is None
     assert "Phase 2b" in D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-plugin-first")
     assert "no DRT cell" in D.pilot_gate("freeze", "DHR-wide", "made-up")
@@ -742,19 +744,28 @@ def test_decided_worse_reads_each_kind():
     assert not D.decided_worse({"kind": "class", "lo90": 0.1, "hi90": 0.2})
 
 
-def test_drt_holds_by_di_file_label_and_backing():
+def test_drt_holds_by_player_group_di_file_label_and_backing():
     info = D.drt_cell_info([{"di": "goat/item_1", "centre": "cap/a#pr12|pr12", "backing_session": "s1"},
-                            {"di": "goat/item_2", "centre": None, "backing_session": "s2"}])
-    assert info == {"dis": {"goat/item_1", "goat/item_2"}, "bases": {"cap/a"}, "sessions": {"s1", "s2"}}
-    part = {"di": "goat/item_9", "bases": ["cap/b"], "backing_session": "s3"}
+                            {"di": "goat/item_2", "centre": None, "backing_session": "s2"}], "one")
+    assert info == {"group": "one", "dis": {"goat/item_1", "goat/item_2"}, "bases": {"cap/a"}, "sessions": {"s1", "s2"}}
+    part = {"groups": [], "di": "goat/item_9", "bases": ["cap/b"], "backing_session": "s3"}
+    assert not D.drt_holds(dict(part, groups=["one"]), info)            # F1: an unused DI of a group-one player
+    assert not D.drt_holds(dict(part, groups=["one"]), info, backing=False)
+    players = {"one": {"goatplayer1"}, "two": {"goatplayer2", "ccband"}}
+    assert D.player_groups("goatplayer1", players) == ["one"] and D.player_groups("bks", players) == []
+    assert D.player_groups(None, players) == []
     assert D.drt_holds(part, info)
     assert not D.drt_holds(dict(part, di="goat/item_1"), info)
     assert not D.drt_holds(dict(part, bases=["cap/a"]), info)                                    # every amp of a capture
     assert not D.drt_holds(dict(part, backing_session="s2"), info)
     assert D.drt_holds(dict(part, backing_session="s2"), info, backing=False)
-    infos = {"one|0": info, "two|0": D.drt_cell_info([{"di": "goat/item_9", "centre": None, "backing_session": "t"}])}
-    assert D.drt_held_cells(dict(part, backing_session=None), infos) == ["one|0"]
-    assert D.drt_backing_groups(part, infos) == ["two"]                                          # the other group's backings
+    two = D.drt_cell_info([{"di": "goat/item_8", "centre": None, "backing_session": "t"}], "two")
+    infos = {"one|0": info, "two|0": two}
+    assert D.drt_held_cells(dict(part, backing_session=None), infos) == ["one|0", "two|0"]    # neither group: both hold
+    assert D.drt_backing_groups(part, infos) == ["one", "two"]
+    p2 = dict(part, groups=["two"])                                                             # a group-two player
+    assert D.drt_held_cells(dict(p2, backing_session=None), infos) == ["one|0"]
+    assert D.drt_backing_groups(p2, infos) == ["two"]                                           # the other group's backings
 
 
 def test_drt_picks_every_bks_part_and_a_seeded_sample():

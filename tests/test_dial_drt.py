@@ -24,24 +24,34 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
     assert mods <= {"__future__", "argparse", "hashlib", "json", "random", "time", "learn"}
 
 
-def _unit(s, unit, amp, di, band="B", cls="clean"):
+def _unit(s, unit, amp, di, band="B", cls="clean", player=None):
     return {"set": s, "unit": unit, "amp": amp,
-            "prt": {"di": di, "band": band, "cls": cls, "sd": "/x", "track": "t.wav", "start_s": 0.25}}
+            "prt": {"di": di, "band": band, "cls": cls, "sd": "/x", "track": "t.wav", "start_s": 0.25,
+                    **({"player": player} if player else {})}}
+
+
+PLAYERS = {"one": {"goatplayer1"}, "two": {"goatplayer2", "goatplayer4", "ccband"}}
 
 
 def test_parts_group_the_labelled_rows_by_unit():
     units = [_unit("bks", "set5/S/1DI.wav@10#2Reamp.wav", a, "set5/S/1DI.wav", "BKS", "crunch") for a in D.AMPS]
     units += [_unit("goat", "goat/item_3@140.0#amp_1", "pr12", "goat/item_3", "GOAT player1"),
-              _unit("cap1", "cap/zz#ac20", "ac20", "goat/item_4", "cycle"),
+              _unit("cap1", "cap/zz#ac20", "ac20", "goat/item_4", "cycle", player="player2"),
               _unit("n12", "n/1", "pr12", "x"), _unit("goat", "goat/item_5@1#amp_2", "sw50r", "goat/item_5")]
     labels = {(u["unit"], u["amp"]): {"output_key": f"{u['unit']}|{u['amp']}"} for u in units[:5] + [units[5]]}
-    parts = T.parts_of(units, labels)
+    parts = T.parts_of(units, labels, PLAYERS)
     assert sorted(p["set"] for p in parts) == ["bks", "cap1", "goat"]                    # n12 out; an unlabelled unit out
     bks = next(p for p in parts if p["set"] == "bks")
     assert [r["amp"] for r in bks["rows"]] == list(D.AMPS) and bks["session"] == "set5/S"
-    assert bks["bases"] == ["set5/S/1DI.wav@10"]
+    assert bks["bases"] == ["set5/S/1DI.wav@10"] and bks["player"] == "bks" and bks["groups"] == []   # in neither group
     cap = next(p for p in parts if p["set"] == "cap1")
     assert cap["bases"] == ["cap/zz"] and cap["session"] == "goat/item_4" and len(cap["id"]) == 12
+    assert cap["player"] == "goatplayer2" and cap["groups"] == ["two"]                   # its DI's GOAT player
+    goat = next(p for p in parts if p["set"] == "goat")
+    assert goat["groups"] == ["one"]
+    assert T.group_players([{"group": "one", "player": "GOAT player1"}, {"group": "two", "player": None,
+                                                                        "band": "CC Band"}]) == \
+        {"one": {"goatplayer1"}, "two": {"ccband"}}
 
 
 def _rows():
@@ -62,27 +72,29 @@ def test_cell_infos_and_the_draw():
     assert set(infos) == {f"{g}|{f}" for g, f in D.PHASE0_CELLS}
     one0 = infos["one|0"]
     assert one0["dis"] == {f"goat/one{f}" for f in range(1, D.LABEL_FOLDS)} and one0["sessions"] == {"sess-one"}
+    assert one0["group"] == "one" and infos["two|3"]["group"] == "two"
     assert "cap/wide" not in one0["bases"]                                    # a wide draw carries no label values
     pool = {"one": [{"sid": "s1", "session": "sess-one", "band": "b1", "start_s": 0.0}],
             "two": [{"sid": "s2", "session": "sess-two", "band": "b2", "start_s": 0.0}]}
-    parts = [{"id": "p1", "unit": "u1", "set": "bks", "di": "set5/S/1.wav", "session": "set5/S", "band": "BKS",
+    parts = [{"id": "p1", "unit": "u1", "set": "bks", "groups": [], "di": "set5/S/1.wav", "session": "set5/S", "band": "BKS",
               "cls": "clean", "bases": ["set5/S/1.wav@1"], "rows": [{"amp": "pr12", "label": "k"}], "audio": {}},
-             {"id": "p2", "unit": "u2", "set": "cap1", "di": "goat/one1", "session": "goat/one1", "band": "c",
+             {"id": "p2", "unit": "u2", "set": "cap1", "groups": ["one"], "di": "goat/one1", "session": "goat/one1",
+              "band": "c",
               "cls": "clean", "bases": ["cap/one1"], "rows": [{"amp": "pr12", "label": "cap/one1#pr12|pr12"}],
               "audio": {}},
-             {"id": "p3", "unit": "u3", "set": "goat", "di": "goat/one1", "session": "goat/one1", "band": "c",
+             {"id": "p3", "unit": "u3", "set": "goat", "groups": [], "di": "goat/one1", "session": "goat/one1",
+              "band": "c",
               "cls": "clean", "bases": [f"cap/{g}{f}" for g in D.GROUPS for f in range(D.LABEL_FOLDS)],
               "rows": [{"amp": "pr12", "label": "cap/two1#pr12|pr12"}],
               "audio": {}}]
     doc = T.draw_doc(parts, infos, pool)
     by = {p["id"]: p for p in doc["parts"]}
     assert set(by["p1"]["held"]) and by["p1"]["backing"]["group"] in D.GROUPS
-    p2 = by["p2"]                                                  # DI in group one's fold 1, its capture there too
-    want = ["one|1"] if p2["backing"]["group"] == "two" else [f"two|{f}" for f in range(D.LABEL_FOLDS)]
-    assert p2["held"] == want                                      # a cell never holds a part its backing trained on
-    assert D.drt_held_cells(dict(p2, backing_session=None), infos, backing=False) == ["one|1"] + [
-        f"two|{f}" for f in range(D.LABEL_FOLDS)]
-    assert "p3" not in by and doc["counts"]["goat"] == {"parts": 1, "eligible": 0, "drawn": 0, "rows": 0}
+    p2 = by["p2"]                                    # a group-one player: only group two's cells, group one's backing
+    assert p2["held"] == [f"two|{f}" for f in range(D.LABEL_FOLDS)] and p2["backing"]["group"] == "one"
+    assert all(c.split("|")[0] != p["backing"]["group"] for p in doc["parts"] for c in p["held"])
+    assert doc["counts"]["cap1"]["held_by_more"] == 1 and doc["counts"]["bks"]["drawn"] == 1
+    assert "p3" not in by and doc["counts"]["goat"] == {"parts": 1, "eligible": 0, "drawn": 0, "rows": 0, "held_by_one_cell": 0, "held_by_more": 0}
     assert doc["key"] == D.KEY_REALAMP_DRAW and doc["renders"] == 0 and doc["separations"] == 2
     assert T.draw_doc(parts, infos, pool) == doc                                          # seeded
     for p in doc["parts"]:
@@ -161,3 +173,30 @@ def test_the_guards(tmp_path, monkeypatch):
         d.write_text("{}")
         assert T.guard(tmp_path, dict(e2, **{D.KEY_REALAMP_DRAW: {"sha256": B.file_sha(d)}}))[2]["code"] == code
     assert R.drt_path(tmp_path) == T.drt_paths(tmp_path)["record"]                          # the freeze reads this file
+
+
+def test_the_read_after_phase_2b_is_refused(tmp_path):
+    """The PR #745 review's F3: no after-2b read until Phase 2b is coded with its own nets, record and key."""
+    with pytest.raises(SystemExit, match="Phase 2b is not coded"):
+        T.main(["read", "--after-2b", "--data-dir", str(tmp_path)])
+
+
+def test_the_outcome_follows_the_sealed_report(tmp_path, monkeypatch):
+    """F6: drt.json (the report) is sealed first; the outcome is written once from it, sealed apart."""
+    from learn import board as B
+    from learn import dial_read as R
+
+    e = {}
+    monkeypatch.setattr(T, "guard", lambda data=None, entry=None, draw=True: (entry, None, None))
+    rec = T.drt_paths(tmp_path)["record"]
+    rec.parent.mkdir(parents=True)
+    rec.write_text(json.dumps({"code": "DRT-transfers", "removed": ["drive2/drive2Active"], "then": "x"}))
+    with pytest.raises(SystemExit, match="phase_board_dial_realamp sha256"):
+        T.outcome(tmp_path, e, log=lambda *_: None)
+    e[D.KEY_REALAMP] = {"sha256": B.file_sha(rec)}
+    doc = T.outcome(tmp_path, e, log=lambda *_: None)
+    assert doc["code"] == "DRT-transfers" and doc["removed"] == ["drive2/drive2Active"]
+    assert doc["report_sha256"] == B.file_sha(rec) and R.drt_outcome_path(tmp_path).exists()
+    with pytest.raises(SystemExit):
+        T.outcome(tmp_path, e, log=lambda *_: None)                                        # written once
+    assert "realamp_outcome" in D.DRT_OUTCOME_RULE and D.KEY_REALAMP_OUT == "phase_board_dial_realamp_outcome"

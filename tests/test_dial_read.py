@@ -516,9 +516,22 @@ def test_dhr_capped_refits_once_then_the_outcome_and_the_f4_guards(tmp_path, mon
     p = R.drt_path(tmp_path)
     p.parent.mkdir(parents=True)
     p.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN]}) + "\n")
+    e[D.KEY_REALAMP] = {"sha256": B.file_sha(p)}                     # the report alone is not DRT's cell (F6)
+    if out["code"] in D.FREEZE_CELLS and out["code"] not in D.NO_DRT_CELLS:
+        with pytest.raises(SystemExit, match="phase_board_dial_realamp_outcome"):
+            R.pilot_result("freeze", tmp_path, e)
+    o = R.drt_outcome_path(tmp_path)
+    o.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "report_sha256": "0" * 64}) + "\n")
     with pytest.raises(SystemExit, match="merge the seal first"):
-        R.pilot_result("freeze", tmp_path, dict(e, **{D.KEY_REALAMP: {"sha256": ""}}))
-    e[D.KEY_REALAMP] = {"sha256": B.file_sha(p)}
+        R.pilot_result("freeze", tmp_path, dict(e, **{D.KEY_REALAMP_OUT: {"sha256": ""}}))
+    e[D.KEY_REALAMP_OUT] = {"sha256": B.file_sha(o), "code": "DRT-transfers"}
+    with pytest.raises(SystemExit, match="not the sealed report's outcome"):
+        R.pilot_result("freeze", tmp_path, e)
+    o.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "report_sha256": B.file_sha(p)}) + "\n")
+    e[D.KEY_REALAMP_OUT] = {"sha256": B.file_sha(o), "code": "DRT-na"}
+    with pytest.raises(SystemExit, match="code is not"):
+        R.pilot_result("freeze", tmp_path, e)
+    e[D.KEY_REALAMP_OUT]["code"] = "DRT-transfers"
     why = D.pilot_gate("freeze", out["code"], "DRT-transfers")
     if why:
         with pytest.raises(SystemExit):

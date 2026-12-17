@@ -3450,7 +3450,8 @@ difference by the score on plugin renders; nothing is heard.
 
 - **DRT (A4), the orchestrator's six technical decisions (2026-12-17):**
   1. Units: all 40 BKS parts (120 rows, each part on its 3 amps) and seeded draws of 80 GOAT and 80 cap1 parts, about
-     200 separations. BKS alone (held out of every cell) is reported beside.
+     200 separations. BKS alone is reported beside: its players are in neither pilot group and its labels are never
+     centres.
   2. Nets: each part is read by the 5-seed ensembles of every crossed cell that holds it out, averaged; Cen from those
      cells' training centres at the predicted class (A1).
   3. Mix: the fan mix rule, a backing section from the pilot's sessions (never the part's own session or band), the
@@ -3461,12 +3462,23 @@ difference by the score on plugin renders; nothing is heard.
   5. Transfers: at least one of the pilot's 17 non-class Holm-ship heads passes Holm inside DRT (one-sided bootstrap
      p over those heads). A head decided worse than Cen at 90% leaves the ship list. Every head is reported beside,
      with the class AUC (report-only).
-  6. Spend: 0 renders, about 200 separations; drt.json sealed as `phase_board_dial_realamp`.
-- **Held out (the implementer's reading, recorded in `DRT_HELD_RULE`).** A cell holds a part out when the part's DI
-  file is not in its training examples, none of its label captures is a training jitter draw's centre (a wide draw
-  redraws every learned control, so it carries no label values), and its backing session is not a training backing.
-  The draw's dry run: 40 BKS, 80 GOAT and 80 cap1 parts eligible and drawn (280 rows); 106 parts held by 4 cells, 94
-  by 1 (their capture is a centre: only its own fold's cell holds it).
+  6. Spend: 0 renders, about 200 separations. drt.json (the report) is sealed as `phase_board_dial_realamp`; after
+     its audit, `dial_drt outcome` writes outcome.json, sealed as `phase_board_dial_realamp_outcome` (the PR review's
+     F6, the pilot's pattern). Phase 2's batches and the freeze read DRT's cell and removals from the outcome only.
+- **Held out (`DRT_HELD_RULE`, with the PR review's F1).** A cell (g, f) holds a part out when the part's player is not
+  in group g, its DI file is not in the cell's training examples, none of its label captures is a training jitter
+  draw's centre (a wide draw redraws every learned control, so it carries no label values; the review's F4 kept this),
+  and its backing session is not a training backing. A part's player: a GOAT unit's band or a cap1 DI's GOAT player;
+  BKS's band. The groups' players come from the bank pool's windows: group one is GOAT's first player; group two its
+  second and fourth and one CC band. BKS's band is in neither group, so both groups' cells may hold a BKS part.
+  The draw's dry run (in memory, nothing written): 40 BKS, 80 GOAT and 80 cap1 parts drawn (all 375 parts eligible),
+  280 rows, 200 separations. Every GOAT and cap1 part is read only by the other player group's cells. Held by one cell
+  (its capture is a centre: only its fold's cell of the other group holds it): GOAT 17, cap1 77; by more: BKS 40, GOAT
+  63, cap1 3. The parts held by one cell and by more are reported beside (report-only).
+- **Guards (the PR review's F2 and F3).** A batch's draw, renders, separations and features refuse, as its fits do,
+  unless the pilot's sealed cell leads to a batch and DRT's sealed outcome allows it; DRT-plugin-first refuses a batch
+  (Phase 2b, then DRT once more). The read after Phase 2b is refused until Phase 2b is coded with its own nets, record
+  and key.
 - **The freeze's amp pick (`FREEZE_PICK_RULE`, replacing the every-amp stand-in).** For each song read at the freeze
   (DCL's 32, DFX's 28, the brdi-1 songs), the product's own stock-DI pick chooses the amp from the frozen net's three
   dry per-amp presets (the ship list without the effect and class heads, Cen elsewhere): product_path's answers,

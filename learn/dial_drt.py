@@ -10,7 +10,9 @@ and 80 cap1 parts) in a pilot backing, separated by the product's X-LANCE call, 
     $MAIN -m learn.dial_drt mix --data-dir D             # each part's real-amp section in its sealed backing and mix
     $MSST -u -m learn.dial_drt separate --data-dir D     # X-LANCE at batch 1 (one MPS job, never beside a render)
     $MAIN -m learn.dial_drt features --data-dir D        # the fans' features (stem and mix mels, loudness, lag)
-    $MSST -m learn.dial_drt read [--after-2b] --data-dir D   # -> realamp/drt.json (once; seal phase_board_dial_realamp)
+    $MSST -m learn.dial_drt read --data-dir D            # -> realamp/drt.json (once; seal phase_board_dial_realamp)
+    $MAIN -m learn.dial_drt outcome --data-dir D         # after the report's seal and audit -> realamp/outcome.json
+                                                         #    (once; seal phase_board_dial_realamp_outcome)
 
 Every step refuses unless origin/main's ledger holds the pilot's amendment (`dial_fans.guard_amend`), the freeze's
 amendment equal to `board_dial.freeze_amend()`, and the pilot's sealed report and outcome with a cell where DRT applies;
@@ -28,7 +30,7 @@ import time
 
 from learn import board_dial as D
 
-SCHEMA = {k: f"dial-drt-{k}-1" for k in ("draw", "record")}
+SCHEMA = {k: f"dial-drt-{k}-1" for k in ("draw", "record", "outcome")}
 DRT_CELLS_FROM = ("DHR-wide", "DHR-drive-grow", "DHR-drive-freeze")   # the DHR cells whose then is DRT
 
 
@@ -54,17 +56,36 @@ def session_of(di):
     return di.rsplit("/", 1)[0] if di.lower().endswith(".wav") else di
 
 
-def parts_of(units, labels):
+def player_of(set_, prt):
+    """(Pure.) A part's player in comparable names (F1): a cap1 DI's GOAT player (its `player` field), else the unit's
+    band (GOAT's 'GOAT playerN', BKS's band); `full_controls_c3r.player_of`'s rule."""
+    if set_ == "cap1":
+        pl = prt.get("player")
+        return D.norm_band(f"GOAT {pl}" if pl and not str(pl).startswith("GOAT ") else pl)
+    return D.norm_band(prt.get("band"))
+
+
+def group_players(windows):
+    """(Pure.) {group: {comparable player names}} of the bank pool's windows (a window's player, else its band)."""
+    out = {}
+    for w in windows:
+        out.setdefault(w["group"], set()).add(D.norm_band(w.get("player") or w.get("band")))
+    return out
+
+
+def parts_of(units, labels, players):
     """(Pure.) DRT's parts: each labelled (unit, amp) row of DRT_SETS grouped by unit. units: read_units's rows; labels:
-    {(unit, amp): {"output_key", ...}}. -> [{"id", "unit", "set", "di", "session", "band", "cls", "bases", "rows":
-    [{"amp", "label"}], "audio": {"sd", "track", "start_s"}}] sorted by id."""
+    {(unit, amp): {"output_key", ...}}; players: group_players's. -> [{"id", "unit", "set", "di", "session", "band",
+    "player", "groups", "cls", "bases", "rows": [{"amp", "label"}], "audio": {"sd", "track", "start_s"}}] by id."""
     by = {}
     for u in units:
         if u["set"] not in D.DRT_SETS or (u["unit"], u["amp"]) not in labels:
             continue
         prt = u["prt"]
+        pl = player_of(u["set"], prt)
         p = by.setdefault(u["unit"], {"id": h12(f"drt|{u['unit']}"), "unit": u["unit"], "set": u["set"],
                                       "di": prt["di"], "session": session_of(prt["di"]), "band": prt.get("band"),
+                                      "player": pl, "groups": D.player_groups(pl, players),
                                       "cls": prt.get("cls"), "rows": [],
                                       "audio": {"sd": prt["sd"], "track": prt["track"], "start_s": prt["start_s"]}})
         p["rows"].append({"amp": u["amp"], "label": labels[(u["unit"], u["amp"])]["output_key"]})
@@ -84,7 +105,7 @@ def cell_infos(rows, backing_session):
     for g, f in D.PHASE0_CELLS:
         tr, _ = D.pilot_split(rows, g, f)
         out[f"{g}|{f}"] = D.drt_cell_info([{"di": by[i]["di"], "centre": by[i]["centre"],
-                                            "backing_session": backing_session[i]} for i in tr])
+                                            "backing_session": backing_session[i]} for i in tr], g)
     return out
 
 
@@ -134,7 +155,9 @@ def draw_doc(parts, infos, pool, seed=D.DIAL_SEED):
     by_set = {s: {"parts": sum(p["set"] == s for p in elig), "eligible": sum(p["set"] == s and p["eligible"]
                                                                               for p in elig),
                   "drawn": sum(p["set"] == s for p in drawn), "rows": sum(len(p["rows"]) for p in drawn
-                                                                            if p["set"] == s)}
+                                                                            if p["set"] == s),
+                  "held_by_one_cell": sum(p["set"] == s and len(p["held"]) == 1 for p in drawn),
+                  "held_by_more": sum(p["set"] == s and len(p["held"]) > 1 for p in drawn)}
               for s in D.DRT_SETS}
     return {"schema": SCHEMA["draw"], "key": D.KEY_REALAMP_DRAW, "rule": D.DRT_HELD_RULE, "decisions": D.DRT_DECISIONS,
             "by": D.DRT_BY, "parts": drawn, "counts": by_set,
@@ -221,10 +244,13 @@ def cmd_draw(a):
     from learn import full_controls_c3r as C3R
     from learn import ladder_ear as LE
 
+    from learn import dial_fans as DF
+
     guard(a.data_dir, draw=False)
     rows, _, _, dr, bs, _ = pilot_side(a.data_dir)
     st = C3R.state()
-    parts = parts_of(C3R.read_units(st), LE.labels(st))
+    pool, _, _, _ = DF.bank_files(a.data_dir)
+    parts = parts_of(C3R.read_units(st), LE.labels(st), group_players(pool["windows"]))
     doc = draw_doc(parts, cell_infos(rows, bs), backing_pool(dr["examples"], dr.get("sections") or {}))
     doc["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     p = drt_paths(a.data_dir)["draw"]
@@ -344,7 +370,7 @@ def read_cells(doc, preds, truths, consts):
                 continue
             test.append({"id": rid, "di": p["di"], "label": r["label"], "group": p["set"], "render_lufs": None,
                          "cls": p["cls"], "amp": r["amp"], **truths[rid]})
-        cells[p["id"]] = {"test": test, "consts": consts[p["id"]], "set": p["set"]}
+        cells[p["id"]] = {"test": test, "consts": consts[p["id"]], "set": p["set"], "held_n": len(p.get("held") or [])}
     return cells
 
 
@@ -363,10 +389,14 @@ def record_doc(doc, cells, preds, pilot_report, after_2b=False, n=1000):
     rec = D.drt_record(dh, {h: every.get(h) for h in dh}, ps, every, after_2b)
     cls = R.gate_set(cells, preds, [D.CLASS_HEAD], n)[D.CLASS_HEAD]
     bks = {k: v for k, v in cells.items() if v["set"] == D.DRT_FULL_SET}
+    one = {k: v for k, v in cells.items() if v.get("held_n") == 1}
+    more = {k: v for k, v in cells.items() if (v.get("held_n") or 0) > 1}
     rec.update({"schema": SCHEMA["record"], "key": D.KEY_REALAMP, "every_head": every, "p_one_sided": ps,
                 "pilot_ships": list(pilot_ships), "decided_worse": sorted(h for h, g in every.items()
                                                                            if D.decided_worse(g)),
                 "beside": {"class_auc": cls, "bks_alone": R.gate_set(bks, preds, dh, n) if bks else {},
+                           "held_by_one_cell": R.gate_set(one, preds, dh, n) if one else {},
+                           "held_by_more": R.gate_set(more, preds, dh, n) if more else {},
                            "report_only": True},
                 "counts": {"parts": len(cells), "rows": sum(len(c["test"]) for c in cells.values()),
                            "by_set": {s: sum(len(c["test"]) for c in cells.values() if c["set"] == s)
@@ -378,6 +408,8 @@ def record_doc(doc, cells, preds, pilot_report, after_2b=False, n=1000):
 def cmd_read(a):
     """drt.json once: each part's rows predicted by its held cells' ensembles of the pilot's picked net (p100), Cen from
     those cells' training centres, the gates and DRT's cell. Prints its sha256 for phase_board_dial_realamp."""
+    if a.after_2b:                                   # F3: before anything heavy
+        raise SystemExit(AFTER_2B_REFUSED)
     import numpy as np
     import torch
 
@@ -425,25 +457,57 @@ def cmd_read(a):
     pth["preds"].mkdir(parents=True, exist_ok=True)
     (pth["preds"] / "preds.json").write_text(json.dumps(preds, indent=1, sort_keys=True) + "\n")
     cells = read_cells(doc, preds, truths, consts)
-    rec = record_doc(doc, cells, preds, rep, a.after_2b, R.READ_BOOT)
+    rec = record_doc(doc, cells, preds, rep, False, R.READ_BOOT)
     rec.update({"net": net, "seeds": seeds, "pilot_report_sha256": B.file_sha(rp["report"]),
                 "draw_sha256": B.file_sha(pth["draw"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     R.write_once(pth["record"], rec)
     print(f"DRT READ: {rec['code']}; removed {rec['removed']}; for the ledger's {D.KEY_REALAMP}: {{\"sha256\": "
-          f"\"{B.file_sha(pth['record'])}\", \"code\": \"{rec['code']}\"}}")
+          f"\"{B.file_sha(pth['record'])}\"}} (the report; its cell takes effect only with {D.KEY_REALAMP_OUT}, after "
+          f"the audit)")
+
+
+AFTER_2B_REFUSED = ("the read after Phase 2b is refused: Phase 2b is not coded yet (its own nets, record and key come "
+                    "with it; the PR #745 review's F3)")
+
+
+def outcome(data=None, entry=None, log=print):
+    """DRT_OUTCOME_RULE (F6): outcome.json once, after drt.json's sha256 is origin/main's phase_board_dial_realamp (and
+    the audit has read it): the cell, the heads removed and the report's sha256. Its sha256 and code are sealed as
+    phase_board_dial_realamp_outcome."""
+    from learn import board as B
+    from learn import dial_read as R
+    from learn import product_parity as PP
+
+    e, _, _ = guard(data, entry)
+    pth = drt_paths(data)
+    why = PP.seal_refusal(e, D.KEY_REALAMP, B.file_sha(pth["record"]) if pth["record"].exists() else "none")
+    if why:
+        raise SystemExit(why)
+    rec = json.loads(pth["record"].read_text())
+    doc = {"schema": SCHEMA["outcome"], "key": D.KEY_REALAMP_OUT, "code": rec["code"], "removed": rec["removed"],
+           "then": rec["then"], "report_sha256": B.file_sha(pth["record"]), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    out = R.drt_outcome_path(data)
+    R.write_once(out, doc)
+    log(f"DRT OUTCOME: {doc['code']}; for the ledger's {D.KEY_REALAMP_OUT}: {{\"sha256\": \"{B.file_sha(out)}\", "
+        f"\"code\": \"{doc['code']}\"}}")
+    return doc
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.dial_drt", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("draw", "mix", "separate", "features", "read"):
+    for c in ("draw", "mix", "separate", "features", "read", "outcome"):
         p = sub.add_parser(c)
         p.add_argument("--data-dir", default=None)
         if c == "separate":
             p.add_argument("--device", default="mps")
         if c == "read":
-            p.add_argument("--after-2b", action="store_true", help="DRT once more after Phase 2b (DRT-plugin-first)")
+            p.add_argument("--after-2b", action="store_true",
+                           help="DRT once more after Phase 2b: refused until Phase 2b is coded (F3)")
     a = ap.parse_args(argv)
+    if a.cmd == "outcome":
+        outcome(a.data_dir)
+        return
     {"draw": cmd_draw, "mix": cmd_mix, "separate": cmd_separate, "features": cmd_features, "read": cmd_read}[a.cmd](a)
 
 

@@ -34223,6 +34223,7 @@
    "phase_board_dial_freeze_amend": {
     "declared": "2026-12-17, after the pilot's read (DHR-drive-grow, audited): DRT (A4) coded, the freeze's amp pick, the growth's end and the pilot audit's calls; zero renders",
     "source": "handover brd-dial-pilot-audit.md (2026-12-17; CONFIRMED WITH CORRECTIONS, the cell DHR-drive-grow stands by the sealed rule)",
+    "review": "PR #745 review (2026-12-17, PASS WITH FIXES): F1 (hold out by player group), F2 (a batch's spend gated on DRT; DRT-plugin-first refuses a batch), F3 (the after-2b read refused until Phase 2b is coded), F6 (DRT's report and outcome sealed apart), F7 applied; F4 (jitter centres only) kept",
     "gate": {
      "board_entry": "brd-dial (T10); brdi-1 by ear against the product (brd-tame) on released songs",
      "product_change": "if brdi-1 is heard above, or level with share 0.5 or more and no class decided worse by the score (the tie rule, A7), the product's search starts from the dial preset with the class, pedal and effect switches as the net set them",
@@ -34233,15 +34234,20 @@
     "drt": {
      "by": "orchestrator, technical, 2026-12-17",
      "decisions": {
-      "1_units": "all 40 BKS parts (120 rows: each part on its 3 amps) and a seeded draw of about 80 GOAT and 80 cap1 parts (GOAT's real-amp tracks; GOAT DIs through NAM captures) held out for at least one crossed cell (about 200 separations); BKS alone is reported beside (the fully held-out set), report-only",
+      "1_units": "all 40 BKS parts (120 rows: each part on its 3 amps) and a seeded draw of about 80 GOAT and 80 cap1 parts (GOAT's real-amp tracks; GOAT DIs through NAM captures) held out for at least one crossed cell (about 200 separations); BKS alone is reported beside (its players are in neither pilot group and its labels are never centres), report-only",
       "2_nets": "each part is predicted by the 5-seed ensembles of every crossed cell that holds it out (its DI file's group and its label's capture fold; DRT_HELD_RULE), averaged over those cells; Cen comes from those cells' training centres (their union, each label once) at the predicted class (A1)",
       "3_mix": "the fan mix rule (stem_pairs.mix_of with board_retrain.MIX's draws); the backing a pilot section (its bank array), never the unit's own session or band; the draw sealed before any separation; the product's X-LANCE call at batch 1; the features as the fans' (dial_fans.cmd_features)",
       "4_truth": "each (unit, amp) row's C2 or C2r search label; the amp-specific heads read on that amp; A1's head_gate, the wider of the DI-file and the label clustering, at 90%",
       "5_transfers": "'transfers' = at least one of the pilot's non-class Holm-ship heads (17 at the pilot) passes Holm inside DRT (one-sided bootstrap p over those heads, HOLM_BOOT resamples); 'leaves the ship list' = any head decided worse than Cen at 90% on DRT (the freeze removes those on its ship list); every head reported beside; the class AUC on DRT beside, report-only",
-      "6_spend": "0 renders, about 200 separations; sealed as phase_board_dial_realamp_draw (draw.json, first) and then phase_board_dial_realamp (drt.json)"
+      "6_spend": "0 renders, about 200 separations; sealed as phase_board_dial_realamp_draw (draw.json, first), then phase_board_dial_realamp (drt.json, the report) and, after its audit, phase_board_dial_realamp_outcome (outcome.json, the cell; the PR #745 review's F6)"
      },
-     "held": "a crossed cell (g, f) holds a DRT part out when: the part's DI file is not among the DI files of the cell's training examples (group g, folds other than f), none of its rows' label captures (the key before '#') is the capture of a training jitter draw's centre (C4's capture folds: the capture's fold is f, or it is no centre; a wide draw redraws every learned control, so it carries none of its centre's label values), and its backing session is not a training example's backing session. A part is drawn only if a cell holds it out by DI file and label; its backing comes from a player group some such cell did not train on (a seeded choice when both qualify), so the cells that hold it out by all three exist",
-     "read": "zero renders. Each part's real-amp section (pipeline_fix.real_amp_track) in its sealed backing and mix, the product's X-LANCE stem, the fans' features; each (unit, amp) row predicted on its own amp by the held cells' 5-seed ensembles of the pilot's picked net at full size (readouts averaged over the cells: knob medians and switch probabilities by mean, a mic by the cells' most common pick, p(crunch) by mean); Cen from the held cells' training centres at the predicted class. Gates: A1's head_gate per head (the wider clustering, 90%); 'transfers' and 'leaves the ship list' as DRT_DECISIONS 5; the class AUC, every head and BKS alone beside. DRT-na when the pilot ships no dry or drive head; after Phase 2b ('--after-2b') a plugin-only read is DRT-plugin-after, whose removals are every dry and drive head",
+     "held": "a crossed cell (g, f) holds a DRT part out when: the part's player is not in group g (the PR #745 review's F1: decision 2's 'its DI file's group'; a part's player is a GOAT unit's or cap1 DI's GOAT player, else its band, matched against the players of each group's windows in the bank's pool: group one is GOAT's first player, group two its second and fourth and one CC band; a player in neither group, as BKS's, is held by both), the part's DI file is not among the DI files of the cell's training examples (group g, folds other than f), none of its rows' label captures (the key before '#') is the capture of a training jitter draw's centre (C4's capture folds: the capture's fold is f, or it is no centre; a wide draw redraws every learned control, so it carries none of its centre's label values), and its backing session is not a training example's backing session. A part is drawn only if a cell holds it out by player, DI file and label; its backing comes from a player group some such cell did not train on (a seeded choice when both qualify), so the cells that hold it out by all four exist",
+     "read": "zero renders. Each part's real-amp section (pipeline_fix.real_amp_track) in its sealed backing and mix, the product's X-LANCE stem, the fans' features; each (unit, amp) row predicted on its own amp by the held cells' 5-seed ensembles of the pilot's picked net at full size (readouts averaged over the cells: knob medians and switch probabilities by mean, a mic by the cells' most common pick, p(crunch) by mean); Cen from the held cells' training centres at the predicted class. Gates: A1's head_gate per head (the wider clustering, 90%); 'transfers' and 'leaves the ship list' as DRT_DECISIONS 5; the class AUC, every head, BKS alone and the parts held by one cell against more beside. DRT-na when the pilot ships no dry or drive head. The read after Phase 2b (DRT-plugin-after's) is refused until Phase 2b is coded with its own nets, record and key (the PR #745 review's F3)",
+     "outcome": "the PR #745 review's F6, the pilot's pattern: DRT's read writes drt.json (the report) once; its sha256 is sealed as phase_board_dial_realamp by a hash PR; the audit reads it; then `dial_drt outcome` writes outcome.json (the cell, the heads removed, the report's sha256) once, sealed as phase_board_dial_realamp_outcome {sha256, code}. Phase 2's batches and the freeze read DRT's cell and removals from the outcome only (dial_read.pilot_result), never from the report",
+     "batch_guard": "the PR #745 review's F2: a batch (any part but the pilot) refuses its draw, renders and separations as well as its fits unless pilot_result('batch') passes, and pilot_gate refuses a batch on DRT-plugin-first (Phase 2b, then DRT once more, before Phase 2)",
+     "not_batch": [
+      "DRT-plugin-first"
+     ],
      "sets": [
       "bks",
       "goat",
@@ -34259,7 +34265,8 @@
      "boot": 20000,
      "keys": {
       "draw": "phase_board_dial_realamp_draw",
-      "record": "phase_board_dial_realamp"
+      "record": "phase_board_dial_realamp",
+      "outcome": "phase_board_dial_realamp_outcome"
      }
     },
     "freeze": {
@@ -34279,6 +34286,7 @@
      "this": "phase_board_dial_freeze_amend",
      "drt_draw": "phase_board_dial_realamp_draw",
      "drt": "phase_board_dial_realamp",
+     "drt_outcome": "phase_board_dial_realamp_outcome",
      "freeze": "phase_board_dial_freeze",
      "pilot_outcome": "phase_board_dial_pilot_outcome"
     },

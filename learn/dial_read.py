@@ -776,9 +776,15 @@ def read_paths(upto, data=None, refit=False):
 
 
 def drt_path(data=None):
-    """DRT's record (A4; coded in its own PR): <data>/board-dial/realamp/drt.json, {"code": a DRT cell, "removed":
-    [heads]}, sealed as phase_board_dial_realamp."""
+    """DRT's report (A4, `learn/dial_drt.py`): <data>/board-dial/realamp/drt.json, {"code": a DRT cell, "removed":
+    [heads], ...}, sealed as phase_board_dial_realamp."""
     return D.root(data) / "realamp" / "drt.json"
+
+
+def drt_outcome_path(data=None):
+    """DRT's outcome (DRT_OUTCOME_RULE, the PR #745 review's F6): <data>/board-dial/realamp/outcome.json, {"code",
+    "removed", "report_sha256"}, sealed as phase_board_dial_realamp_outcome after the report's audit."""
+    return D.root(data) / "realamp" / "outcome.json"
 
 
 def sealed_pilot(data=None, entry=None):
@@ -814,13 +820,18 @@ def pilot_result(step, data=None, entry=None):
     if e[D.KEY_PILOT_OUT].get("code") != out["code"]:
         raise SystemExit(f"{D.KEY_PILOT_OUT}'s code is not outcome.json's")
     drt = None
-    if e.get(D.KEY_REALAMP):
-        why = PP.seal_refusal(e, D.KEY_REALAMP, B.file_sha(drt_path(data)) if drt_path(data).exists() else "none")
-        if why:
-            raise SystemExit(why)
-        drt = {**json.loads(drt_path(data).read_text()), "sha256": B.file_sha(drt_path(data))}
+    if e.get(D.KEY_REALAMP_OUT):                         # DRT_OUTCOME_RULE (F6): the cell from the sealed outcome only
+        for key, path in ((D.KEY_REALAMP, drt_path(data)), (D.KEY_REALAMP_OUT, drt_outcome_path(data))):
+            why = PP.seal_refusal(e, key, B.file_sha(path) if path.exists() else "none")
+            if why:
+                raise SystemExit(why)
+        drt = {**json.loads(drt_outcome_path(data).read_text()), "sha256": B.file_sha(drt_outcome_path(data))}
+        if drt.get("report_sha256") != e[D.KEY_REALAMP]["sha256"]:
+            raise SystemExit(f"{drt_outcome_path(data)} is not the sealed report's outcome")
+        if e[D.KEY_REALAMP_OUT].get("code") != drt.get("code"):
+            raise SystemExit(f"{D.KEY_REALAMP_OUT}'s code is not outcome.json's")
         if not isinstance(drt.get("removed"), list):
-            raise SystemExit(f"{drt_path(data)}: no 'removed' list")
+            raise SystemExit(f"{drt_outcome_path(data)}: no 'removed' list")
     why = D.pilot_gate(step, out["code"], drt and drt.get("code"))
     if why:
         raise SystemExit(why)
