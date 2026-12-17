@@ -412,7 +412,7 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[D.KEY] == D.declaration()
     assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND, D.KEY_FREEZE_AMEND,
-                                                                                    D.KEY_REALAMP_DRAW}
+                                                                                    D.KEY_REALAMP_DRAW, D.KEY_REALAMP_OUT}
 
 
 def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
