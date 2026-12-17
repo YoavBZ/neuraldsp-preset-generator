@@ -215,12 +215,16 @@ are now available through Git history. Commands in their plans describe the orig
   the ship gate, Cen, the effect merge, the leak rule and the tables DBK, DHR, DRT, DCL, DFX, DKS and BRDI),
   `learn/dial_fans.py` (the census and its leak table; U3's fan builder: the sealed draw, renders with C3's loudness
   refusal, separations, features, checks), `learn/dial_fans_chain.zsh` (the fans' chain: smoke, fans, train),
-  `learn/dial_net.py` (dial-p and dial-t, the gradient check) and `learn/dial_read.py` (Phase 0's runner: the bank
+  `learn/dial_net.py` (dial-p and dial-t, the gradient check), `learn/dial_read.py` (Phase 0's runner: the bank
   read with its positive control; U4: the pilot's fits, net pick, DHR read, DHR-capped's re-fit, the pilot outcome,
-  batches and freeze, each gated on the sealed result before it); ledger
-  `phase_board_dial` and its later keys, `phase_board_dial_bank` (Phase 0: DBK-reads, audited) and
-  `phase_board_dial_pilot_amend` (U3, U4 and the audit's corrections C1–C4)). One network sets every control from
-  the separated guitar; read as brdi-1 against the product on the released songs. Zero renders so far.
+  batches and the freeze's three stages with the product's amp pick, each gated on the sealed result before it) and
+  `learn/dial_drt.py` (DRT, the real-amp transfer read: draw, mixes, separations, features, read); ledger
+  `phase_board_dial` and its later keys, `phase_board_dial_bank` (Phase 0: DBK-reads, audited),
+  `phase_board_dial_pilot_amend` (U3, U4 and the audit's corrections C1–C4), `phase_board_dial_pilot` and
+  `phase_board_dial_pilot_outcome` (the pilot: DHR-drive-grow, audited) and `phase_board_dial_freeze_amend` (DRT, the
+  freeze's amp pick, the growth's end, the pilot audit's calls)). One network sets every control from the separated
+  guitar; read as brdi-1 against the product on the released songs. 6,476 renders and 3,043 separations so far (the
+  pilot); nothing heard yet.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan

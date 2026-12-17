@@ -1310,6 +1310,8 @@ def render_check(ex, rows):
             "renders": 2 * calls,                          # each call: one silent prime and the kept render
             "refusals": sum(1 for r in rows.values() for t in r["tried"] if t["refused"]),
             "quiet": sum(1 for r in ok if D.quiet(r.get("lufs"))), "repeats": len(rep)}
+    nums["class_counts"] = D.class_counts(ex, {i: r.get("alt") or 0 for i, r in rows.items()      # the audit's call
+                                               if not r.get("refused_all")})
     stop = D.refused_stop(ex, rows)
     nums["refused_stop"] = stop
     if stop:
