@@ -23,7 +23,7 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
             mods |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             mods.add(node.module.split(".")[0])
-    assert mods <= {"__future__", "argparse", "json", "math", "pathlib", "sys"}
+    assert mods <= {"__future__", "argparse", "json", "math", "pathlib", "random", "sys"}
 
 
 # --- the tables: guards, and each cell hit exactly once --------------------------------------------------------------------
@@ -372,8 +372,13 @@ def test_growth_disk_and_seed_rules():
     assert D.batch_improves(before, after) == ["h1"]
     assert D.next_batch_fits(61.0, 5.0, 3000) and not D.next_batch_fits(38.0, 5.0, 3000)
     assert D.PILOT_FITS_PER_SEED == 64 and abs(D.projected_hours(4.5) - 24.0) < 1e-9
-    assert [D.seeds_for(m) for m in (1, 4.5, 4.6, 40, 400, None)] == [5, 5, 3, 3, 3, 5]  # never 2
-    assert D.seeds_for(3.0, scale=2.0) == 3 and D.seeds_for(3.0, scale=1.0) == 5
+    # C1 (the orchestrator, audit corrections 2026-12-17): like for like, minutes an example-fit x example-fits a seed
+    assert D.curve_units() == 2 + 0.25 + 0.5 + 0.5
+    assert D.pilot_example_fits([1000] * 8) == 1000 * 0.9 * 8 * 3.25
+    ef = D.pilot_example_fits([1000] * 8)
+    assert D.seeds_for(0.00179, ef) == 5 and D.like_hours(0.00179, ef) < 5                  # the audit's rate
+    assert D.seeds_for(0.05, ef) == 3 and D.seeds_for(None, ef) == 5 and D.seeds_for(0.00179, None) == 5   # never 2
+    assert abs(D.projected_hours_as_coded(1.4276, 3000 / 796.5) - 28.68) < 0.01           # the old projection, recorded
     assert D.tertile_edges([1, 2, 3, 4, 5, 6]) == (3, 5) and D.tertile_of(4, (3, 5)) == 1
     assert len(D.PHASE0_CELLS) == 8
 
@@ -406,7 +411,19 @@ def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[D.KEY] == D.declaration()
-    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:])
+    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND}
+
+
+def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    assert board[D.KEY_PILOT_AMEND] == D.pilot_amend()
+    a = D.pilot_amend()
+    assert a["corrections"]["by"] == "orchestrator, audit corrections 2026-12-17"
+    assert set(a["corrections"]) == {"by", "C1", "C2", "C3", "C4"} and set(a["wording"]) == {f"W{i}" for i in range(1, 8)}
+    assert set(a["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    assert a["fit"]["epochs"] == 100 and a["keys"]["draw"] == D.KEY_PILOT_DRAW
+    assert board[D.KEY_BANK]["sha256"] == "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
 
 
 def test_the_command_line(capsys):
@@ -415,6 +432,8 @@ def test_the_command_line(capsys):
     assert all(f"{n}_TABLE: passes its guard" in out for n in D.TABLES)
     D.main(["declare"])
     assert json.loads(capsys.readouterr().out)[D.KEY] == D.declaration()
+    D.main(["amend"])
+    assert json.loads(capsys.readouterr().out)[D.KEY_PILOT_AMEND] == D.pilot_amend()
 
 
 def test_the_docs_name_the_entry_and_its_tables():
@@ -425,3 +444,146 @@ def test_the_docs_name_the_entry_and_its_tables():
     for table, *_ in D.TABLES.values():
         for c in table:
             assert c["code"] in plan, c["code"]
+
+
+# --- the pilot's amendment (C1-C4) and U4's pure rules -----------------------------------------------------------------------
+
+def test_c4_folds_by_capture_keep_every_amp_version_together():
+    labels = [(f"cap/{c:02d}#{a}|{a}", a, "crunch" if c % 3 else "clean") for c in range(20) for a in D.AMPS[:1 + c % 3]]
+    f = D.capture_folds(labels)
+    assert f == D.capture_folds(list(reversed(labels))) and set(f.values()) == {0, 1, 2, 3}
+    for c in range(20):
+        assert len({v for k, v in f.items() if D.capture_base(k) == f"cap/{c:02d}"}) == 1
+    caps = {D.capture_base(k): v for k, v in f.items()}
+    sizes = [sum(v == k for v in caps.values()) for k in range(4)]
+    assert max(sizes) - min(sizes) <= 1
+    assert D.capture_base("goat/item_3@5.0#amp_2|pr12") == "goat/item_3@5.0"
+    assert D.wide_fold("x") == D.wide_fold("x") and 0 <= D.wide_fold("y") < 4
+    assert D.example_fold({"id": "w", "centre": None}, f) == D.wide_fold("w")
+
+
+def test_the_crossed_split_and_the_curve_points():
+    rows = [{"id": f"e{i}", "group": D.GROUPS[i % 2], "fold": (i // 2) % 4, "window": f"w{i // 4}"} for i in range(80)]
+    seen = {}
+    for g, f in D.PHASE0_CELLS:
+        tr, te = D.pilot_split(rows, g, f)
+        by = {r["id"]: r for r in rows}
+        assert all(by[i]["group"] == g and by[i]["fold"] != f for i in tr)
+        assert all(by[i]["group"] != g and by[i]["fold"] == f for i in te)
+        for i in te:
+            seen[i] = seen.get(i, 0) + 1
+    assert set(seen.values()) == {1} and len(seen) == 80
+    by = {r["id"]: r for r in rows}
+    ids = [r["id"] for r in rows]
+    assert D.curve_subset(by, ids, "p100") == sorted(ids)
+    assert len(D.curve_subset(by, ids, "p25")) == 20 and len(D.curve_subset(by, ids, "p50")) == 40
+    half = D.curve_subset(by, ids, "half_windows")
+    wins = {by[i]["window"] for i in half}
+    assert len(wins) == 10 and all(i in half for i in ids if by[i]["window"] in wins)          # whole windows at full K
+    assert D.curve_subset(by, ids, "p25", tag="a") != D.curve_subset(by, ids, "p25", tag="b")
+
+
+def test_c2_capped_fits_and_c3_loudness():
+    assert D.PILOT_EPOCHS == 100
+    assert D.capped({"epochs": 100}) and not D.capped({"epochs": 99})
+    assert D.cut_by_cap({"epochs": 100, "best_epoch": 97}) and not D.cut_by_cap({"epochs": 100, "best_epoch": 80})
+    assert D.lufs_refusal(-30.0, [-31.0, -29.0]) is None
+    assert D.lufs_refusal(-70.0, [-31.0, -29.0]) and D.lufs_refusal(-30.0, [-70.0, -29.0])      # at the floor
+    assert D.lufs_refusal(-30.0, [-72.5, -29.0]) and D.lufs_refusal(float("nan"), [-1.0, -1.0])
+    assert D.lufs_refusal(-69.9, [-69.9, -69.9]) is None
+    assert D.quiet(-50.1) and not D.quiet(-50.0) and not D.quiet(None)
+
+
+def _g(kind, mean, lo, hi, ships):
+    g = {"kind": kind, "mean": mean, "lo90": lo, "hi90": hi, "ships": ships}
+    if kind == "class":
+        g["auc"] = mean
+    return g
+
+
+def test_dhr_read_and_the_c2_check_stop():
+    off = {h: _g("switch", 0.0, -0.1, 0.1, False) for h in D.DRIVE_SWITCHES + D.EFFECT_SWITCHES}
+    off.update({h: _g("cont", 0.0, -0.1, 0.1, False) for h in D.DRIVE_KNOBS})
+    off[D.CLASS_HEAD] = _g("class", 0.55, 0.45, 0.6, False)
+    assert D.dhr_read(off, {}, set())["code"] == "DHR-none"
+    got = D.dhr_read(off, {}, {D.INPUT_GAIN})
+    assert got["code"] == D.DHR_CAPPED and "cap" in got["why"]                                  # never read as none
+    on = dict(off, **{D.INPUT_GAIN: _g("cont", -0.02, -0.04, -0.01, True)})
+    assert D.dhr_read(on, {}, {D.INPUT_GAIN})["code"] == "DHR-drive-freeze"
+    assert D.dhr_read(on, {"delay/delayActive": True}, set())["code"] == "DHR-drive-grow"
+    fx = dict(on, **{"delay/delayActive": _g("switch", 0.1, 0.05, 0.2, True)})
+    assert D.dhr_read(fx, {}, set())["code"] == "DHR-wide"
+    assert D.dhr_read(dict(off, **{"delay/delayActive": fx["delay/delayActive"]}), {}, set())["code"] == "DHR-fx"
+
+
+def test_the_curve_and_the_growth_step():
+    up = {"p25": _g("switch", 0.01, 0, 0, False), "p50": _g("switch", 0.02, 0, 0, False),
+          "p100": _g("switch", 0.03, 0, 0, False)}
+    assert D.curve_rising(up) and not D.curve_rising({**up, "p100": _g("switch", 0.015, 0, 0, False)})
+    assert not D.curve_rising({"p25": None, **{k: up[k] for k in ("p50", "p100")}})
+    cont = {"p25": _g("cont", -0.01, 0, 0, False), "p50": _g("cont", -0.02, 0, 0, False),
+            "p100": _g("cont", -0.03, 0, 0, False)}
+    assert D.curve_rising(cont)                                                               # an error falling
+    before = {"h": _g("cont", -0.01, -0.02, 0.0, False)}
+    after = {"h": _g("cont", -0.05, -0.06, -0.04, True)}
+    g = D.grow_step(before, after, free_gb=80.0, mb_per_example=2.0)
+    assert g["improved"] == ["h"] and g["grow"] and g["disk_ok"]
+    assert not D.grow_step(before, after, free_gb=30.0, mb_per_example=2.0)["grow"]             # the disk rule
+    assert not D.grow_step(after, after, free_gb=80.0, mb_per_example=2.0)["grow"]
+
+
+def test_the_net_pick():
+    assert D.net_pick(["delay/delayActive"], {"one": [], "two": []})[0] == "dial-t"
+    assert D.net_pick(["delay/delayActive"], {"one": [D.INPUT_GAIN], "two": []})[0] == "dial-p"
+    assert D.net_pick(["parameters/inputGain"], {"one": [], "two": []})[0] == "dial-p"      # not a time-effect head
+    assert D.net_pick([], {"one": [], "two": []})[0] == "dial-p"
+
+
+def test_one_sided_p_agrees_with_the_interval_and_holm():
+    import random as rnd
+
+    r = rnd.Random(1)
+    rows = [{"cluster": f"d{i % 20}", "label": f"L{i % 30}", "y": r.random(), "model": 0.0, "base": 0.0}
+            for i in range(300)]
+    for x in rows:
+        x["model"] = x["y"] + r.gauss(0, 0.05)
+        x["base"] = x["y"] + r.gauss(0, 0.2)
+    g = D.ship_gate(D.INPUT_GAIN, rows)
+    p = D.one_sided_p(rows, g)
+    assert g["ships"] and p is not None and p <= 0.05
+    flat = [dict(x, model=x["base"]) for x in rows]
+    assert D.one_sided_p(flat, D.ship_gate(D.INPUT_GAIN, flat)) == 1.0                       # no gain: every resample >= 0
+    h = D.holm_ship({"a": {"ships": True}, "b": {"ships": True}, "d": {"ships": True}, "c": {"ships": False}},
+                    {"a": 0.001, "b": 0.03, "d": 0.04, "c": 0.5})
+    assert h["ships"] == ["a"] and h["dropped"] == ["b", "d"] and "c" not in h["adjusted"]    # 0.03 x 2 > 0.05
+
+
+def test_the_mic_gate_and_cen():
+    rows = [{"cluster": f"d{i % 10}", "label": f"L{i}", "y": i % 3, "k": i % 3, "base": 0} for i in range(90)]
+    g = D.gate_cat(rows)
+    assert g["decided_better"] and abs(g["mean"] - 2 / 3) < 1e-9
+    assert D.centre_cat([{"cat": {"m": 2}}, {"cat": {"m": 1}}, {"cat": {"m": 2}}, {"cat": {"m": None}}]) == {"m": 2}
+    assert D.centre_cat([{"cat": {"m": 2}}, {"cat": {"m": 1}}]) == {"m": 1}                    # a tie: the smaller index
+    w = D.written({"cont": {}, "sw": {}, "cat": {"m": 3}}, {"cont": {}, "sw": {}, "cat": {"m": 1}}, {"m"})
+    assert w["cat"] == {"m": 3} and w["from"]["m"] == "model"
+    assert "cat" not in D.written({"cont": {"x": 0.1}, "sw": {}}, {"cont": {"x": 0.2}, "sw": {}}, set())
+
+
+def test_the_freeze_record():
+    gates = {D.CLASS_HEAD: {"ships": True}, D.INPUT_GAIN: {"ships": True}, "delay/delayActive": {"ships": True},
+             "reverb/reverbActive": {"ships": True}, "drive1/drive1Active": {"ships": False}}
+    ps = {D.CLASS_HEAD: 0.0, D.INPUT_GAIN: 0.001, "delay/delayActive": 0.001, "reverb/reverbActive": 0.001,
+          "drive1/drive1Active": 0.3}
+    dfx = {"delay/delayActive": "DFX-ships", "reverb/reverbActive": "DFX-held", "tremolo/tremoloActive": "DFX-off-plugin"}
+    rec = D.freeze_record("dial-p", [{"seed": 1, "sha256": "b"}, {"seed": 0, "sha256": "a"}], gates, ps, {"cells": {}},
+                          drt_removed=(D.INPUT_GAIN,), dcl={"code": "DCL-research"}, dfx=dfx)
+    assert rec["ship_list"] == ["delay/delayActive"] and rec["key"] == D.KEY_FREEZE
+    assert [s["seed"] for s in rec["states"]] == [0, 1]
+    rec = D.freeze_record("dial-p", [], gates, ps, {}, dcl={"code": "DCL-ships"}, dfx=dfx)
+    assert rec["ship_list"] == sorted([D.CLASS_HEAD, D.INPUT_GAIN, "delay/delayActive"])
+
+
+def test_the_draw_keys_and_parts():
+    assert D.part_name(0) == "pilot" and D.part_name(2) == "batch2"
+    assert D.draw_key("pilot") == D.KEY_PILOT_DRAW and D.draw_key("batch1") == "phase_board_dial_batch1_draw"
+    assert D.PILOT_WINDOWS * D.PILOT_K == D.PILOT_EXAMPLES and D.SMOKE_WINDOWS * D.SMOKE_K == 12

@@ -22,7 +22,7 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
             mods |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             mods.add(node.module.split(".")[0])
-    assert mods <= {"__future__", "argparse", "hashlib", "json", "math", "pathlib", "sys", "time", "learn"}
+    assert mods <= {"__future__", "argparse", "hashlib", "json", "math", "pathlib", "random", "sys", "time", "learn"}
 
 
 def _pool():
@@ -185,3 +185,208 @@ def test_census_writes_once(tmp_path, monkeypatch):
     assert doc["distances"] == [{"keys": 3}] and doc["pool_sha256"] == "poolsha"
     with pytest.raises(SystemExit):
         DF.census(tmp_path, log=lambda *_: None)
+
+
+# --- U3: the fan builder's pure parts -----------------------------------------------------------------------------------------
+
+def _ctx():
+    from learn.knob_ceiling import Dim
+
+    dims = {("ampParameters", "gain"): Dim("ampParameters", "gain", "cont", 0.0, 10.0),
+            ("parameters", "gateThreshold"): Dim("parameters", "gateThreshold", "cont", -96.0, 0.0),
+            ("drive1", "drive1Active"): Dim("drive1", "drive1Active", "switch", values=("false", "true")),
+            ("cabParameters", "leftCabActive"): Dim("cabParameters", "leftCabActive", "switch", values=("false", "true")),
+            ("cabParameters", "rightCabActive"): Dim("cabParameters", "rightCabActive", "switch",
+                                                     values=("false", "true")),
+            ("cabParameters", "leftMicType"): Dim("cabParameters", "leftMicType", "cat", values=("m0", "m1", "m2")),
+            ("pr12Amp", "pr12Reverb"): Dim("pr12Amp", "pr12Reverb", "cont", 0.0, 10.0),
+            ("delay", "delayFeedback"): Dim("delay", "delayFeedback", "cont", 0.0, 1.0),
+            ("delay", "delayTime"): Dim("delay", "delayTime", "cont", 60.0, 800.0),
+            ("delay", "delayActive"): Dim("delay", "delayActive", "switch", values=("false", "true")),
+            ("reverb", "reverbMix"): Dim("reverb", "reverbMix", "cont", 0.0, 1.0),
+            ("tremolo", "tremoloDepth"): Dim("tremolo", "tremoloDepth", "cont", 0.0, 1.0)}
+    fac = {"f1": {"delay/delayActive": "true", "delay/delayFeedback": "0.4", "delay/delayTime": "300",
+                  "delay/delayMix": "0.3", "delay/delaySync": "0", "delay/delayTempo": "120"}}
+    return {"dims": dims, "gate_u": 0.4, "springs": {("pr12Amp", "pr12Reverb")}, "spring_min": 1e-3, "sigma": 0.1,
+            "keep_p": 0.7, "mics": ["m0", "m1", "m2"], "free": {("delay", "delaySync"): "0"}, "factory": fac,
+            "fx_files": {"delay": ["f1"], "reverb": [], "tremolo": []}, "sections": ["fxParameters"],
+            "section_members": {"fxParameters": (("delay", "delayActive"),)}, "neutral": {}}
+
+
+def _centres():
+    out = []
+    for i, amp in enumerate(D.AMPS * 4):
+        out.append({"key": f"cap/{i // 3:02d}#{amp}|{amp}", "amp": amp, "cls": D.CLASSES[i % 2], "cluster": f"goat/i{i}",
+                    "select": D.AMPS.index(amp), "settings": {"ampParameters/gain": "5", "drive1/drive1Active": "true",
+                                                              "cabParameters/leftCabActive": "true",
+                                                              "cabParameters/rightCabActive": "false",
+                                                              "pr12Amp/pr12Reverb": "0"}})
+    return out
+
+
+def _windows(n=12):
+    return [{"id": f"w{i:02d}", "group": D.GROUPS[i % 2], "di": f"goat/d{i}", "key": f"{D.GROUPS[i % 2]}|goat/d{i}@5.0",
+             "session": f"goat/d{i}", "band": f"band{i % 2}"} for i in range(n)]
+
+
+def _sections():
+    return {g: [{"sid": f"s{g}{j}", "session": f"sess{g}{j}", "band": "other" if j else "band0", "start_s": 10.0 * j}
+                for j in range(3)] for g in D.GROUPS}
+
+
+def test_pick_windows_half_a_group_unused_first_and_seeded():
+    w = _windows(40)
+    a = DF.pick_windows(w, 10, {}, 1, "pilot")
+    assert len(a) == 10 and sum(x.endswith(("0", "2", "4", "6", "8")) for x in a) == 5 and a == DF.pick_windows(w, 10, {}, 1, "pilot")
+    b = DF.pick_windows(w, 10, {i: 1 for i in a}, 1, "batch1")
+    assert not set(a) & set(b)                                                              # new windows first
+    with pytest.raises(SystemExit):
+        DF.pick_windows(w[:4], 10, {}, 1, "pilot")
+
+
+def test_unit_draw_jitter_wide_springs_and_the_gate_cap():
+    import random as rnd
+
+    c = _ctx()
+    centre = {("ampParameters", "gain"): "5", ("drive1", "drive1Active"): "true", ("pr12Amp", "pr12Reverb"): "2"}
+    js = [DF.unit_draw(rnd.Random(i), "jitter", centre, c["dims"], 0.4, c["springs"], 1e-3, 0.1, 0.7, c["mics"])
+          for i in range(300)]
+    gains = [float(x[("ampParameters", "gain")]) for x in js]
+    assert abs(sum(gains) / len(gains) - 5.0) < 0.3 and max(abs(g - 5) for g in gains) < 5
+    assert 0.75 < sum(x[("drive1", "drive1Active")] == "true" for x in js) / 300 < 0.95       # kept 0.7 + coin 0.15
+    assert all(float(x[("pr12Amp", "pr12Reverb")]) > 0 for x in js)                           # an on spring stays on
+    ws = [DF.unit_draw(rnd.Random(i), "wide", centre, c["dims"], 0.4, c["springs"], 1e-3, 0.1, 0.7, c["mics"])
+          for i in range(300)]
+    thr = [c["dims"][("parameters", "gateThreshold")].to_unit(float(x[("parameters", "gateThreshold")])) for x in ws]
+    assert max(thr) <= 0.4 + 1e-9                                                             # under the factory cap
+    assert 0.3 < sum(x[("pr12Amp", "pr12Reverb")] == "0" for x in ws) / 300 < 0.7
+    assert {x[("cabParameters", "leftMicType")] for x in ws} == {"m0", "m1", "m2"}
+
+
+def test_uniform_blocks_keep_the_feedback_under_the_cap():
+    import random as rnd
+
+    c = _ctx()
+    for i in range(200):
+        b = DF.uniform_block(rnd.Random(i), "delay", c["dims"])
+        assert float(b[D.FEEDBACK_KEY]) <= D.FEEDBACK_MAX + 1e-9 and b["delay/delayActive"] == "true"
+        assert b["delay/delaySync"] == "0" and b["delay/delayPingPong"] == "false"
+
+
+def test_preset_draw_and_the_example():
+    import random as rnd
+
+    c = _ctx()
+    cents = _centres()
+    ps = [DF.preset_draw(rnd.Random(i), "pr12", [x for x in cents if x["amp"] == "pr12"], c) for i in range(300)]
+    assert all(p["settings"]["parameters/doublerActive"] == "false" for p in ps)
+    assert all("true" in (p["settings"]["cabParameters/leftCabActive"], p["settings"]["cabParameters/rightCabActive"])
+               for p in ps)
+    assert all((p["mode"] == "wide") == (p["cls"] is None) for p in ps)
+    assert 0.7 < sum(p["mode"] == "jitter" for p in ps) / 300 < 0.9
+    for e in D.EFFECTS:
+        on = sum(p["fx"][e]["on"] for p in ps) / 300
+        assert 0.2 < on < 0.47, (e, on)
+    assert any(p["fx"]["delay"].get("kind") == "factory" for p in ps)
+    assert all(p["fx"]["reverb"].get("kind") != "factory" for p in ps)                         # no eligible file
+    w = _windows(2)[0]
+    ex = DF.example_draw("pilot", w, 0, cents, _sections()[w["group"]], c)
+    assert ex == DF.example_draw("pilot", w, 0, cents, _sections()[w["group"]], c)
+    assert len(ex["alternates"]) == D.ALTERNATES and ex["backing"]["band"] != w["band"]
+    assert ex["backing"]["session"] != w["session"]
+    pool = [x for x in cents if x["cluster"] != w["di"]]
+    assert ex["centre"] in {x["key"] for x in pool}
+
+
+def test_the_draw_doc_its_checks_and_the_smoke_examples():
+    c = _ctx()
+    cents = _centres()
+    wins = _windows(12)
+    cen = {"windows": [w["id"] for w in wins], "labels": [x["key"] for x in cents],
+           "backings": [s["session"] for ss in _sections().values() for s in ss]}
+    d = DF.draw_doc("pilot", wins, cen, cents, _sections(), c, n_windows=8, k=3)
+    assert d["counts"]["examples"] == 24 and d["counts"]["by_group"] == {"one": 12, "two": 12}
+    assert DF.draw_problems(d, cen, wins) == []
+    bad = json.loads(json.dumps(d))
+    bad["examples"][0]["centre"] = "made-up"
+    bad["examples"][1]["settings"][D.FEEDBACK_KEY] = "0.9"
+    probs = DF.draw_problems(bad, cen, wins)
+    assert any("made-up" in p for p in probs) and any("feedback" in p for p in probs)
+    d2 = DF.draw_doc("pilot", wins, cen, cents, _sections(), c, n_windows=8, k=3)
+    sm = DF.smoke_examples(dict(d2, examples=d2["examples"]))
+    assert len({e["window"] for e in sm}) <= D.SMOKE_WINDOWS and all(e["j"] < D.SMOKE_K for e in sm)
+
+
+def test_render_and_stem_checks_and_the_kept_renders():
+    ex = [{"id": f"e{i}"} for i in range(5)]
+    tried = [{"alt": 0, "refused": None}]
+    rows = {"e0": {"tried": tried, "repeat": {"equal": True}}, "e1": {"tried": tried},
+            "e2": {"tried": [{"alt": 0, "refused": "quiet"}, {"alt": 1, "refused": None}], "alt": 1, "lufs": -55.0},
+            "e3": {"tried": [{"alt": a, "refused": "x"} for a in range(4)], "refused_all": True}}
+    faults, n = DF.render_check(ex, rows)
+    assert faults == ["1 examples neither rendered nor refused"]
+    assert n["refused_all"] == 1 and n["alternates_taken"] == 1 and n["refusals"] == 5 and n["quiet"] == 1
+    assert n["render_calls"] == 1 + 1 + 2 + 4 + 1 and n["renders"] == 2 * n["render_calls"]
+    rows["e4"] = {"tried": tried, "repeat": {"equal": False}}
+    assert any("bit-exact" in f for f in DF.render_check(ex, rows)[0])
+    assert DF.stem_check(["a", "b"], {"a": {"problems": []}}) == ["1 rendered examples not separated"]
+    assert DF.stem_check(["a"], {"a": {"problems": ["silent"]}})
+    ids = [f"e{i}" for i in range(100)]
+    k = DF.kept_render_ids(ids)
+    assert len(k) <= D.KEEP_RENDERS + D.REPEAT_FIRST and {"e0", "e1"} <= k and DF.kept_render_ids(ids, True) == set(ids)
+
+
+def test_the_throughput_choice():
+    rec = {"1": {"s_a_stem": 3.0}, "2": {"s_a_stem": 2.0, "worst_db": -80.0}, "4": {"s_a_stem": 1.5, "worst_db": -40.0}}
+    assert DF.throughput_choice(rec) == 2                                                      # 4 is faster, not equal
+    rec["2"]["error"] = "shape"
+    assert DF.throughput_choice(rec) == 1
+
+
+def test_flac_round_trip_scales_a_peak_over_full_scale(tmp_path):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("soundfile")
+    y = np.sin(np.linspace(0, 100, 48000)) * 1.7
+    dec, scale = DF.flac_write(tmp_path / "x.flac", y)
+    assert scale > 1.7 and np.max(np.abs(dec - y)) < 1e-5 * scale
+    assert np.array_equal(DF.flac_read(tmp_path / "x.flac", scale), dec)
+    dec1, s1 = DF.flac_write(tmp_path / "y.flac", y / 4)
+    assert s1 == 1.0
+
+
+def test_encode_named_masks_what_does_not_sound():
+    from learn import full_space as F
+
+    n = DF.encode_named([0.5] * len(F.CONT), [1] + [0] * (len(F.CONT) - 1), [1] * len(F.SW), [0] * len(F.SW),
+                        [2] * len(F.CAT), [1] * len(F.CAT))
+    assert n["cont"][F.CONT[0]] == 0.5 and n["cont"][F.CONT[1]] is None
+    assert set(n["sw"].values()) == {None} and set(n["cat"].values()) == {2}
+
+
+def test_separate_batch_one_is_the_products_call():
+    np = pytest.importorskip("numpy")
+    got = DF.separate_batch(lambda x: x * 0.5, [np.ones(10)])
+    assert len(got) == 1 and float(got[0][0]) == 0.5
+
+
+def test_the_fan_steps_refuse_without_the_amendment_on_main(tmp_path, monkeypatch):
+    from learn import dial_read as R
+
+    monkeypatch.setattr(R, "guard", lambda data=None, entry=None: {"census": True})
+    e = {D.KEY: D.declaration()}
+    with pytest.raises(SystemExit, match="no phase_board_dial_pilot_amend"):
+        DF.guard_amend(tmp_path, e)
+    with pytest.raises(SystemExit, match="the code moved"):
+        DF.guard_amend(tmp_path, dict(e, **{D.KEY_PILOT_AMEND: {"other": 1}}))
+    assert DF.guard_amend(tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))[1] == {"census": True}
+    with pytest.raises(SystemExit, match="no draw"):
+        DF.sealed_draw("pilot", tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))
+    d = DF.part_root("pilot", tmp_path) / "draw.json"
+    d.parent.mkdir(parents=True)
+    d.write_text("{}\n")
+    with pytest.raises(SystemExit, match="merge the seal first"):
+        DF.sealed_draw("pilot", tmp_path, dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend()}))
+    from learn import board as B
+
+    ok = dict(e, **{D.KEY_PILOT_AMEND: D.pilot_amend(), D.KEY_PILOT_DRAW: {"sha256": B.file_sha(d)}})
+    assert DF.sealed_draw("pilot", tmp_path, ok) == {}

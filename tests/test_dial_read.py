@@ -57,6 +57,28 @@ def test_the_machine_check_skips_its_own_tree_but_not_another_job(monkeypatch):
     assert R.blockers() == []                                                          # the own caffeinate does not
 
 
+def test_the_machine_check_still_refuses_a_second_fit_shard_under_the_same_launcher(monkeypatch):
+    """The guard fix's review (b5f4fcca, PASS; its optional case): the own tree is this process's ancestors and
+    descendants only, so a sibling fit shard started by the same launcher shell is another MPS job and still refuses."""
+    me, parent, launcher, sib_parent, sib = 500, 400, 300, 410, 510
+    cmd = "/x/tools/msst-venv/bin/python -u -m learn.dial_read fit --data-dir /d"
+    ps = [(launcher, "/bin/zsh fit.sh"), (parent, "/bin/zsh -c wrapper"), (me, cmd + " --shard 1/2"),
+          (501, "caffeinate -i " + cmd + " --shard 1/2"), (sib_parent, "/bin/zsh -c wrapper"),
+          (sib, cmd + " --shard 2/2"), (511, "caffeinate -i " + cmd + " --shard 2/2")]
+    parents = {launcher: 1, parent: launcher, me: parent, 501: me, sib_parent: launcher, sib: sib_parent, 511: sib}
+    own = R.own_tree(me, parents)
+    assert launcher in own and not {sib_parent, sib, 511} & own
+    from learn import board_model as BM
+    from learn import ks_extend as KS
+
+    monkeypatch.setattr(KS, "_ps", lambda: ps)
+    monkeypatch.setattr(BM, "held_slots", lambda: [])
+    monkeypatch.setattr(R, "parent_map", lambda: parents)
+    monkeypatch.setattr(R.os, "getpid", lambda: me)
+    monkeypatch.setattr(R.os, "getppid", lambda: parent)
+    assert sorted(p for p, _ in R.blockers()) == [sib, 511]                          # the sibling shard refuses
+
+
 # --- the folds ---------------------------------------------------------------------------------------------------------------
 
 def _pairs(n_labels=24, per_label=5, seed=0):
@@ -205,8 +227,11 @@ def test_fit_rows_keep_the_last_and_the_pilots_seeds():
     got = R.fit_rows(rows)
     assert len(got) == 2 and next(r for r in got if r["arm"] == "main")["minutes"] == 1.0
     p = R.pilot_seeds(got)
-    assert p["scale"] == D.PILOT_EXAMPLES / 300 and p["seeds"] == 3                    # 1 min x 10 x 64 x 5: 53 h
+    assert p["scale"] == D.PILOT_EXAMPLES / 300 and p["seeds"] == 3 == p["seeds_as_coded"]   # 1 x 10 x 64 x 5: 53 h
     assert R.pilot_seeds([dict(got[0], fit=3000)])["seeds"] == 5
+    q = R.pilot_seeds(got, [600] * 8)                       # C1: like for like on the pilot's crossed cells
+    assert q["seeds_as_coded"] == 3 and q["rate_minutes_an_example_fit"] == 1.0 / 300
+    assert q["example_fits_a_seed"] == 600 * 0.9 * 8 * 3.25 and q["seeds"] == 5 and q["like_for_like_hours"] < 24
 
 
 def test_drive_tertiles_within_each_amp():
@@ -294,3 +319,137 @@ def test_bank_batches_mask_half_a_and_carry_no_class_input():
     assert float(b[0][1, :, :, :PS.MASK_A_FRAMES].abs().sum()) > 0.0
     ctl = R.Bank([p["id"] for p in pairs], arm="control", loader=lambda i: feats[i])
     assert (ctl.X[:, :, 0] == ctl.X[:, :, 1]).all()                                    # the render in both channels
+
+
+# --- U4: the pilot's read on made-up fans ----------------------------------------------------------------------------------------
+
+def _draws(n_windows=16, k=4, seed=0):
+    rng = random.Random(seed)
+    ex = []
+    for w in range(n_windows):
+        g = D.GROUPS[w % 2]
+        for j in range(k):
+            amp = D.AMPS[(w + j) % 3]
+            cap = rng.randrange(8)
+            wide = rng.random() < 0.2
+            p = {"amp": amp, "centre": f"cap/{cap:02d}#{amp}|{amp}", "cls": None if wide else D.CLASSES[cap % 2]}
+            alt = dict(p, cls=D.CLASSES[cap % 2])
+            ex.append({"id": f"x{w:02d}{j}", "group": g, "window": f"w{w:02d}", "di": f"goat/d{w % 6}", "j": j, **p,
+                       "alternates": [alt, alt, alt]})
+    return [{"part": "pilot", "examples": ex}]
+
+
+def test_the_example_table_takes_the_rendered_alternate_and_the_folds_by_capture():
+    d = _draws()
+    ex = d[0]["examples"]
+    ren = {e["id"]: {"alt": 0, "lufs": -30.0} for e in ex}
+    ren[ex[0]["id"]] = {"alt": 2, "lufs": -55.0}
+    ren[ex[1]["id"]] = {"refused_all": True}
+    feats = {e["id"] for e in ex} - {ex[2]["id"]}
+    t = R.example_table(d, ren, feats)
+    assert len(t) == len(ex) - 2 and t[0]["cls"] == d[0]["examples"][0]["alternates"][1]["cls"]
+    assert t[0]["render_lufs"] == -55.0
+    rows = R.fold_rows(t)
+    caps = {}
+    for r in rows:
+        if r["centre"]:
+            caps.setdefault(D.capture_base(r["centre"]), set()).add(r["fold"])
+        else:
+            assert r["label"] == f"wide:{r['id']}" and r["fold"] == D.wide_fold(r["id"])
+    assert all(len(v) == 1 for v in caps.values())                                           # C4
+    assert set(R.crossed_tested_once(rows).values()) == {1}
+
+
+def _fan_features(np, rows, t=160, seed=0):
+    from learn import full_space as F
+
+    rng = np.random.default_rng(seed)
+    out = {}
+    for r in rows:
+        z = {f"{ch}_{h}": rng.integers(0, 255, (96, t), dtype=np.uint8) for ch in ("stem", "mix") for h in ("A", "B")}
+        z.update({f"lag_{h}": rng.random((8, 48)).astype(np.float32) for h in ("A", "B")})
+        out[r["id"]] = {**z, "lufs": np.full((2, 2), -18.0, np.float32), "c": rng.random(len(F.CONT)).astype(np.float32),
+                        "cm": np.ones(len(F.CONT), np.float32), "s": (rng.random(len(F.SW)) > 0.5).astype(np.float32),
+                        "sm": np.ones(len(F.SW), np.float32), "k": np.zeros(len(F.CAT), np.int64),
+                        "km": np.ones(len(F.CAT), np.float32), "a": np.int64(D.AMPS.index(r["amp"])),
+                        "cls": np.int64(-1 if r["cls"] is None else int(r["cls"] == "crunch")),
+                        "render_lufs": np.float32(r["render_lufs"])}
+    return out
+
+
+def test_the_pilot_fits_picks_and_reads_end_to_end_on_made_up_fans(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    pytest.importorskip("scipy")
+    from learn import dial_fans as DF
+    from learn import dial_net as N
+
+    d = _draws()
+    ren = {e["id"]: {"alt": 0, "lufs": -30.0 if i % 5 else -60.0} for i, e in enumerate(d[0]["examples"])}
+    rows = R.fold_rows(R.example_table(d, ren, set(ren)))
+    feats = _fan_features(np, rows)
+    cents = {}
+    for r in rows:
+        if r["centre"]:
+            z = feats[r["id"]]
+            cents[r["centre"]] = {"amp": r["amp"], **DF.encode_named(z["c"], z["cm"], z["s"], z["sm"], z["k"], z["km"])}
+    monkeypatch.setattr(R, "fan_inputs", lambda upto, data=None, entry=None: (rows, lambda i: feats[i], cents))
+    monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
+    monkeypatch.setattr(R, "machine_check", lambda: None)
+    monkeypatch.setattr(R, "disk_guard", lambda: None)
+    monkeypatch.setattr(D, "SEEDS_MAX", 1)
+    monkeypatch.setattr(D, "SEEDS_MIN", 1)
+    monkeypatch.setattr(R, "READ_BOOT", 40)
+    real = N.train
+    monkeypatch.setattr(N, "train", lambda *a, **k: real(*a, **dict(k, epochs=1, patience=1)))
+    R.write_once(R.paths(tmp_path)["report"], {"fits": [{"arm": "main", "minutes": 1.0, "fit": 1000}]})
+    rp = R.read_paths("pilot", tmp_path)
+    R.write_once(rp["gradcheck"], {"device": "cpu", "mps": False, "check": None})
+    R.pilot_fit("pilot", tmp_path, log=lambda *_: None)
+    fits = R.rows_of(rp["fits"])
+    assert len(fits) == 8 * (len(D.NETS) + 3)                                                # both nets, then the curve
+    pick = json.loads(rp["pick"].read_text())
+    assert pick["net"] in D.NETS and {r["point"] for r in fits if r["net"] == pick["net"]} == {c[0] for c in D.CURVE}
+    seeds = json.loads(rp["seeds"].read_text())
+    assert seeds["seeds"] == 1 and seeds["by"] == D.CORRECTIONS_BY and seeds["seeds_as_coded"] is not None
+    R.pilot_fit("pilot", tmp_path, log=lambda *_: None)                                       # resumable
+    assert len(R.rows_of(rp["fits"])) == len(fits)
+    doc = R.pilot_read("pilot", tmp_path, log=lambda *_: None)
+    assert doc["checks_ok"] and doc["code"] in {c["code"] for c in D.DHR_TABLE} | {D.DHR_CAPPED}
+    assert set(doc["gates"]) == set(R.named_heads()) and "quiet_left_out" in doc["beside"]
+    assert set(doc["curve"]) == {c[0] for c in D.CURVE} and set(doc["beside"]["by_group"]) == set(D.GROUPS)
+    assert doc["checks"]["capped_fits"] == [] and set(doc["every_head"]["p_one_sided"]) == set(R.all_heads())
+    q = doc["beside"]["quiet_left_out"][D.INPUT_GAIN]
+    assert q is None or q["n"] < doc["gates"][D.INPUT_GAIN]["n"]                             # C3: the quiet rows out
+    with pytest.raises(SystemExit):
+        R.pilot_read("pilot", tmp_path, log=lambda *_: None)                                  # written once
+
+
+def test_a_capped_pilot_fit_never_reads_as_none():
+    gates = {h: {"kind": "cont", "mean": 0.0, "lo90": -0.1, "hi90": 0.1, "ships": False} for h in R.named_heads()}
+    gates[D.CLASS_HEAD] = {"kind": "class", "auc": 0.5, "mean": None, "lo90": 0.4, "hi90": 0.6, "ships": False}
+    fits = [{"net": "dial-p", "point": "p100", "cell": "one|0", "seed": 0, "epochs": 100, "best_epoch": 99}]
+    capped = set(R.named_heads()) if any(D.capped(f) and f["point"] == "p100" for f in fits) else set()
+    assert D.dhr_read(gates, {}, capped)["code"] == D.DHR_CAPPED
+    assert R.fit_rows_pilot(fits + [dict(fits[0], epochs=3)])[0]["epochs"] == 3
+
+
+def test_the_freezes_window_calls_on_a_stored_window_shape():
+    np = pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("scipy")
+    from learn import dial_net as N
+    from learn import full_space as F
+
+    rng = np.random.default_rng(0)
+    stem = rng.standard_normal(480000) * 0.05
+    mix = stem + rng.standard_normal(480000) * 0.02
+    x, lu, lag = R.window_inputs(stem, mix)
+    assert x.dtype == np.uint8 and x.shape[:2] == (2, 2) and lu.shape == (2, 2) and lag.shape == (2, 8, 48)
+    for use_lag in (False, True):
+        torch.manual_seed(0)
+        nets = [N.load(N.build_net(use_lag).state_dict(), use_lag) for _ in range(2)]
+        c = R.window_calls(nets, use_lag, stem, mix)
+        assert 0.0 <= c["cls_p"] <= 1.0 and set(c["sw"]) == set(D.EFFECT_SWITCHES)
+        assert all(0.0 <= v <= 1.0 for v in c["sw"].values())
+    assert set(D.EFFECT_SWITCHES) <= set(F.SW)

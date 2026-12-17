@@ -5,6 +5,7 @@ Phase 0's bank read are `learn/dial_net.py` and `learn/dial_read.py` (U2).
 
     $MAIN -m learn.board_dial table              # the tables and their guards (zero renders)
     $MAIN -m learn.board_dial declare            # phase_board_dial's body, as JSON (zero renders)
+    $MAIN -m learn.board_dial amend              # phase_board_dial_pilot_amend's body (U3, U4, the audit's C1-C4)
 
 **The entry, brd-dial.** The product (brd-tame's route, 0.7.141) with an all-settings model's output in place of
 brd-model's preset as the search's start, the trim-back's reference, the gate and the fallback; the controls the search
@@ -28,6 +29,7 @@ import argparse
 import json
 import math
 import pathlib
+import random
 import sys
 
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -309,7 +311,9 @@ def written(model, cen, ship):
     effect switch that does not ship is off whatever Cen holds (effects default off). model, cen: {"cont": {...}, "sw":
     {...}}; ship: the set of shipped head names. -> {"cont", "sw", "from": {name: "model" | "cen" | "off"}}."""
     out = {"cont": {}, "sw": {}, "from": {}}
-    for part in ("cont", "sw"):
+    if "cat" in model or "cat" in cen:                    # the mics (the pilot's amendment: categorical heads)
+        out["cat"] = {}
+    for part in ("cont", "sw", "cat"):
         for k in sorted(set(model.get(part, {})) | set(cen.get(part, {}))):
             if k in ship and k in model.get(part, {}):
                 out[part][k], out["from"][k] = model[part][k], "model"
@@ -610,14 +614,472 @@ SEEDS_RULE = ("minor 13, settled by the PR review (2026-12-16): the pilot trains
 
 
 def projected_hours(fit_minutes, scale=1.0, fits_per_seed=PILOT_FITS_PER_SEED, seeds=SEEDS_MAX):
+    """Phase 0's projection as coded (kept for the record; the audit's C1 found it not like for like: the pilot's
+    3,000 examples over Phase 0's median fit size, 4 curve points counted as 4 full fits)."""
     return fit_minutes * scale * fits_per_seed * seeds / 60.0
 
 
-def seeds_for(fit_minutes, scale=1.0, fits_per_seed=PILOT_FITS_PER_SEED):
-    """(Pure.) SEEDS_RULE. scale: the pilot's training examples a fit over Phase 0's."""
-    if fit_minutes is None or not math.isfinite(fit_minutes):
+def projected_hours_as_coded(fit_minutes, scale=1.0, fits_per_seed=PILOT_FITS_PER_SEED, seeds=SEEDS_MAX):
+    return projected_hours(fit_minutes, scale, fits_per_seed, seeds)
+
+
+def seeds_for(rate, example_fits):
+    """(Pure.) SEEDS_RULE as corrected by C1 (the orchestrator, audit corrections 2026-12-17): like for like. rate: Phase
+    0's minutes a training example a fit (the main arm's median of minutes over fit size); example_fits: the pilot's
+    training examples summed over its fits a seed (`pilot_example_fits`: each crossed cell's training examples times
+    each fit's share, the curve points by their sizes). 5 seeds; 3 only when that projection passes 24 h; never 2."""
+    if rate is None or example_fits is None or not (math.isfinite(rate) and math.isfinite(example_fits)):
         return SEEDS_MAX
-    return SEEDS_MIN if projected_hours(fit_minutes, scale, fits_per_seed) > SEEDS_HOURS else SEEDS_MAX
+    return SEEDS_MIN if like_hours(rate, example_fits) > SEEDS_HOURS else SEEDS_MAX
+
+
+def like_hours(rate, example_fits, seeds=SEEDS_MAX):
+    """(Pure.) C1's like-for-like projection: minutes an example-fit times the example-fits a seed times the seeds."""
+    return rate * example_fits * seeds / 60.0
+
+
+# --- the pilot's amendment (phase_board_dial_pilot_amend): the audit's corrections and U3/U4's rules ------------------------------
+
+KEY_PILOT_AMEND = KEY + "_pilot_amend"             # the pilot's rules (U3, U4) and the audit's corrections, before the draw
+AUDIT_SOURCE = "handover brd-dial-p0-audit.md (2026-12-17; CONFIRMED WITH CORRECTIONS, the cell DBK-reads)"
+CORRECTIONS_BY = "orchestrator, audit corrections 2026-12-17"
+CORRECTIONS = {
+    "C1": ("5 seeds. seeds_for's projection made like for like: Phase 0's minutes a training example a fit (the main "
+           "arm's median of minutes over fit size, 0.00179 in the audit) times the pilot's training examples summed over "
+           "its fits a seed (each crossed cell's training examples after its early-stopping share, both nets at full "
+           "size, then the picked net's curve points by their sizes: 0.25, 0.5 and half the windows, 0.5) times the "
+           "seeds. Both projections are recorded: the old one as coded (28.68 h, 3 seeds) and the new one"),
+    "C2": ("the epoch cap raised from 30 to 100 for the pilot and every later fit, early stopping unchanged (patience "
+           "4). Each fit that still runs to the cap is a check row. A gate row that rests on a capped fit is reported "
+           "and never read as 'none': a DHR state that would be DHR-none while a head's row rests on a capped fit is "
+           "the check stop DHR-capped, not a cell"),
+    "C3": ("the fan builder records each render's integrated loudness and its two halves' and refuses a render at or "
+           "below the meter's floor (-70 LUFS, song_aug.lufs's clamp) in any of the three; the refused example takes "
+           "its next sealed alternate draw. Every gate row is reported with the examples whose render is under -50 "
+           "LUFS left out beside it; that row never decides"),
+    "C4": ("label folds by capture: every label of one capture (all its amp versions: the key before '#') falls in the "
+           "same fold; the folds stratified by the capture's class signature, seeded, dealt round-robin. A wide draw "
+           "(no centre) takes a seeded fold of its own id"),
+}
+WORDING = {
+    "W1": ("input gain's one-sided bootstrap p is about 0.02, above Holm's 0.05/7 at the freeze: it ships only if the "
+           "pilot strengthens it"),
+    "W2": "drive2 is worse than the true-class constant (an oracle the product lacks), not plainly decided worse",
+    "W3": "cap counts: 5 and 12 fits ran 30 epochs; 4 and 10 were still improving when the cap cut them",
+    "W4": ("main against control: the backings are disjoint between the player groups, the mix draws do not predict the "
+           "class (AUC 0.50-0.51) and the length is fixed; the likely cause is that the control's input is not "
+           "level-normalised and its fits were cut by the cap"),
+    "W5": ("beside-only fragility: 384 of 2,542 bank renders under -50 LUFS (76 at the -70 clamp, mis-levelled by "
+           "about 5 dB in their mixes); two cuts made after the fact (test rows with no sibling capture in training; "
+           "renders above -50 LUFS) each leave input gain undecided"),
+    "W6": ("pilot seeds: 3 as coded (28.68 h); like for like about 5.3 h for 5 seeds at the measured rate, so 5 (C1)"),
+    "W7": ("the pass rests on input gain, a dry knob the plan expects near Cen; it shows nothing about the class in the "
+           "product, the pedal switches or the effects"),
+}
+
+PILOT_PART = "pilot"
+PILOT_WINDOWS, PILOT_K = 300, 10                    # 3,000 examples: 150 windows a player group, 10 presets each
+SMOKE_WINDOWS, SMOKE_K = 6, 2                       # the smoke run: 12 examples (3 windows a group)
+BATCH_WINDOWS = PILOT_WINDOWS                       # Phase 2: batches of 3,000, new windows first
+JITTER_SHARE = 0.8                                  # 80% jitter around a centre, 20% wide
+EFFECT_ON_P = 1.0 / 3.0                             # reverb, delay and tremolo each on independently
+FACTORY_SHARE = 0.5                                 # an on-block: half factory (as shipped or reduced), half uniform
+ALTERNATES = 3                                      # sealed redraws an example, taken in order when C3 refuses a render
+DRAW_TRIES = 1000                                   # a refused draw (both cabs off, feedback above 0.6) is redrawn
+KEEP_RENDERS = 30                                   # seeded renders kept as files for the stem-vs-render lag check
+REPEAT_FIRST = 2                                    # the first two examples render twice: bit-exact, else a stop
+LUFS_FLOOR, QUIET_LUFS = -70.0, -50.0               # C3: song_aug.lufs's clamp; the beside row's cut
+PILOT_EPOCHS = 100                                  # C2
+CURVE = (("p100", 1.0, "examples"), ("p25", 0.25, "examples"), ("p50", 0.5, "examples"),
+         ("half_windows", 0.5, "windows"))         # the curve: shares of a cell's training examples, or of its windows
+SEP_BATCHES = (1, 2, 4)                             # separation throughput at batch 1, 2 and 4 (60 extra separations)
+THROUGHPUT_MIXES = 20
+SEP_MATCH_DB = -60.0                                # a batched stem against the unbatched: board_retrain.P4's product bound
+DISK_RATE_FIRST = 100                               # the disk rate measured on the first 100 examples
+FX_TIME = ("reverb", "delay", "tremolo")            # the time-effect modules (dial-t's case)
+
+
+def part_name(n):
+    """(Pure.) The pilot is part 0; Phase 2's batches are batch1, batch2, ..."""
+    return PILOT_PART if n == 0 else f"batch{int(n)}"
+
+
+def draw_key(part):
+    """(Pure.) The ledger key a part's draw.json is sealed under, before any of its renders."""
+    return KEY_PILOT_DRAW if part == PILOT_PART else f"{KEY}_{part}_draw"
+
+
+def capture_base(key):
+    """(Pure.) C4: a label key's capture (the part before '#': every amp version of one capture or GOAT window)."""
+    return str(key).split("#", 1)[0]
+
+
+def capture_folds(labels, k=LABEL_FOLDS, seed=DIAL_SEED):
+    """(Pure.) C4. labels: [(key, amp, cls)]. Captures stratified by their class signature (the sorted classes of their
+    labels), each stratum shuffled by seed and dealt round-robin, the deal running on across strata. -> {key: fold}."""
+    caps = {}
+    for key, _, cls in labels:
+        caps.setdefault(capture_base(key), set()).add(cls)
+    sig = {c: "+".join(sorted(v)) for c, v in caps.items()}
+    out_cap, i = {}, 0
+    for stratum in sorted(set(sig.values())):
+        cs = sorted(c for c, v in sig.items() if v == stratum)
+        random.Random(f"{seed}|capture-folds|{stratum}").shuffle(cs)
+        for c in cs:
+            out_cap[c] = i % k
+            i += 1
+    return {key: out_cap[capture_base(key)] for key, _, _ in labels}
+
+
+def wide_fold(example_id, k=LABEL_FOLDS, seed=DIAL_SEED):
+    """(Pure.) C4: a wide draw's fold, seeded on its own id."""
+    import hashlib
+
+    return int(hashlib.sha256(f"{seed}|wide-fold|{example_id}".encode()).hexdigest(), 16) % k
+
+
+def example_fold(row, folds):
+    """(Pure.) row: {"id", "centre" (a label key, or None for a wide draw)}."""
+    return folds[row["centre"]] if row.get("centre") else wide_fold(row["id"])
+
+
+def pilot_split(rows, group, fold):
+    """(Pure.) A5's crossed cell (group, fold): train on `group`'s examples outside `fold`, test on the other group's
+    examples in `fold`. rows: [{"id", "group", "fold"}]. -> (train ids, test ids)."""
+    tr = sorted(r["id"] for r in rows if r["group"] == group and r["fold"] != fold)
+    te = sorted(r["id"] for r in rows if r["group"] != group and r["fold"] == fold)
+    return tr, te
+
+
+def curve_subset(rows, ids, point, seed=DIAL_SEED, tag=""):
+    """(Pure.) A curve point's training ids: a seeded share of the examples ('examples'), or every example of a seeded
+    share of the windows ('windows': half the windows at full K). rows: {id: {"window"}}."""
+    name, share, unit = next(c for c in CURVE if c[0] == point)
+    ids = sorted(ids)
+    if share >= 1.0:
+        return ids
+    rng = random.Random(f"{seed}|curve|{point}|{tag}")
+    if unit == "examples":
+        return sorted(rng.sample(ids, int(round(share * len(ids)))))
+    wins = sorted({rows[i]["window"] for i in ids})
+    keep = set(rng.sample(wins, int(round(share * len(wins)))))
+    return [i for i in ids if rows[i]["window"] in keep]
+
+
+def curve_units(nets=len(NETS)):
+    """(Pure.) Full-size fits a seed a cell: both nets at full size, then the picked net's other curve points by size."""
+    return nets * 1.0 + sum(share for name, share, _ in CURVE if name != "p100")
+
+
+def pilot_example_fits(cell_train_sizes, es_share=0.10, nets=len(NETS)):
+    """(Pure.) C1: the training examples summed over one seed's fits: each crossed cell's training examples less its
+    early-stopping share, times `curve_units`."""
+    return sum(n * (1.0 - es_share) for n in cell_train_sizes) * curve_units(nets)
+
+
+def phase0_rate(fits):
+    """(Pure.) Phase 0's minutes a training example a fit: the main arm's median of minutes over fit size."""
+    return median([r["minutes"] / r["fit"] for r in fits if r.get("arm") == "main" and r.get("fit")])
+
+
+def capped(row, cap=PILOT_EPOCHS):
+    """(Pure.) C2: a fit that ran to the epoch cap."""
+    return int(row.get("epochs") or 0) >= cap
+
+
+def cut_by_cap(row, cap=PILOT_EPOCHS, patience=4):
+    """(Pure.) A capped fit still improving when cut: best epoch (0-based) within the patience of the cap."""
+    return capped(row, cap) and row.get("best_epoch") is not None and row["best_epoch"] >= cap - patience
+
+
+def lufs_refusal(whole, halves):
+    """(Pure.) C3: why a render is refused (its integrated loudness or a half's at or below the meter's floor, or not
+    finite), or None."""
+    vals = [whole] + list(halves)
+    if any(v is None or not math.isfinite(v) for v in vals):
+        return f"loudness not finite: {vals}"
+    if min(vals) <= LUFS_FLOOR:
+        return f"at or below the meter's floor ({LUFS_FLOOR:g} LUFS): whole {whole:.1f}, halves {list(halves)}"
+    return None
+
+
+def quiet(render_lufs):
+    """(Pure.) C3's beside cut: the render under -50 LUFS."""
+    return render_lufs is not None and render_lufs < QUIET_LUFS
+
+
+def oriented(gate):
+    """(Pure.) A gate's measure oriented so that larger is better (an error difference negated), or None."""
+    if not gate or gate.get("mean") is None and gate.get("auc") is None:
+        return None
+    if gate.get("kind") == "class":
+        return gate["auc"]
+    return -gate["mean"] if gate.get("kind") == "cont" else gate["mean"]
+
+
+def curve_rising(by_point):
+    """(Pure.) The plan's 'rising curve' on a head: its oriented measure better at 50% than at 25% and better at 100%
+    than at 50%. by_point: {"p25": gate, "p50": gate, "p100": gate}."""
+    v = [oriented(by_point.get(p)) for p in ("p25", "p50", "p100")]
+    return None not in v and v[0] < v[1] < v[2]
+
+
+DHR_CAPPED = "DHR-capped"                           # C2's check stop (not a cell): a 'none' resting on capped fits
+
+
+def dhr_read(gates, rising, capped_heads):
+    """(Pure.) DHR's state from the picked net's gates on the crossed cells. gates: {head: ship_gate}; rising: {effect
+    head: bool}; capped_heads: heads whose rows rest on a capped fit. -> {"state", "code", "why"}. C2: a state that would
+    be DHR-none while a head that does not ship rests on capped fits is the check stop DHR-capped."""
+    cd = any(gates[h]["ships"] for h in (CLASS_HEAD,) + DRIVE_HEADS if h in gates)
+    fx = any(gates[h]["ships"] for h in EFFECT_SWITCHES if h in gates)
+    state = {"cd": cd, "fx": fx, "fx_rising": any(bool(rising.get(h)) for h in EFFECT_SWITCHES)}
+    if not cd and not fx:
+        held = sorted(h for h in capped_heads if h in gates and not gates[h]["ships"])
+        if held:
+            return {"state": state, "code": DHR_CAPPED,
+                    "why": f"no named head ships, and {held} rest on fits cut by the cap (C2): not read as none"}
+    return {"state": state, "code": B_code(state, DHR_TABLE), "why": None}
+
+
+NET_PICK_RULE = ("the plan's net pick, read in the crossed cells at full size: dial-t ships only if a time-effect head "
+                 "(the reverb, delay and tremolo modules' switches and knobs) is decided better than dial-p's (paired "
+                 "on the same rows: |t - y| - |p - y| decided below 0, or the switch's balanced accuracy decided above "
+                 "0) and no named head is decided worse than dial-p's on either held-out player group; else dial-p. "
+                 "'Group' is read as both the head groups and the player groups (the stricter reading; the "
+                 "implementer's, named for the review)")
+
+
+def time_effect_head(name):
+    return name.split("/", 1)[0] in FX_TIME
+
+
+def net_pick(better, worse_by_group):
+    """(Pure.) NET_PICK_RULE. better: the time-effect heads where dial-t is decided better; worse_by_group: {player
+    group: [named heads where dial-t is decided worse]}. -> (net, why)."""
+    worse = sorted({h for hs in worse_by_group.values() for h in hs})
+    good = sorted(h for h in better if time_effect_head(h))
+    if good and not worse:
+        return NETS[1], f"dial-t decided better on {good}, worse on none"
+    return NETS[0], (f"dial-t worse on {worse}" if worse else "no time-effect head decided better with dial-t")
+
+
+def boot_values(items, stat, clusters, n=1000, seed=DIAL_SEED):
+    """`pipeline_fix.cluster_boot`'s resamples themselves (the same draws in the same order), for a one-sided p."""
+    rng = random.Random(seed)
+    ids = sorted(set(clusters))
+    by = {c: [it for it, k in zip(items, clusters) if k == c] for c in ids}
+    vals = []
+    for _ in range(n):
+        v = stat([it for _ in ids for it in by[rng.choice(ids)]])
+        if v is not None:
+            vals.append(v)
+    return vals
+
+
+def one_sided_p(rows, gate, n=1000, seed=DIAL_SEED):
+    """(Pure apart from the bootstrap.) MULTIPLICITY_RULE's p for one head: the share of resamples (clustered as the
+    gate's interval was: by DI file or by label) on the wrong side (an error difference at or above 0; a switch's or
+    a mic's accuracy difference at or below 0; the class AUC at or below 0.5). None without resamples."""
+    kind = gate["kind"]
+    if kind == "class":
+        def stat(rs):
+            return auc([r["p"] for r in rs], [r["y"] for r in rs])
+        wrong = (lambda v: v <= 0.5)
+    elif kind == "cont":
+        def stat(rs):
+            return mean(abs(r["model"] - r["y"]) - abs(r["base"] - r["y"]) for r in rs)
+        wrong = (lambda v: v >= 0)
+    elif kind == "switch":
+        def stat(rs):
+            a = balanced_accuracy(rs, lambda r: r["p"] > 0.5)
+            b = balanced_accuracy(rs, lambda r: bool(r["base_call"]))
+            return None if a is None or b is None else a - b
+        wrong = (lambda v: v <= 0)
+    else:
+        def stat(rs):
+            return mean(int(r["k"] == r["y"]) - int(r["base"] == r["y"]) for r in rs)
+        wrong = (lambda v: v <= 0)
+    key = "label" if gate.get("interval_by") == "label" else "cluster"
+    vals = boot_values(rows, stat, [r[key] for r in rows], n, seed)
+    return (sum(1 for v in vals if wrong(v)) / len(vals)) if vals else None
+
+
+def gate_cat(rows, n=1000, seed=DIAL_SEED):
+    """(Pure.) A mic head (categorical; the pilot's amendment: the plan names no rule for the mics): the model's pick
+    against Cen's mode by accuracy, decided above 0 (the interval's lower end), the wider clustering as A1's. rows:
+    [{"cluster", "label", "y", "k", "base"}]."""
+    def diff(rs):
+        return mean(int(r["k"] == r["y"]) - int(r["base"] == r["y"]) for r in rs) if rs else None
+    iv = wider_interval(rows, diff, n, seed)
+    return {"head": None, "kind": "cat", "n": len(rows), "clusters": len({r["cluster"] for r in rows}),
+            "labels": len({r.get("label") for r in rows}), "mean": diff(rows), **_ivs(iv),
+            "decided_better": iv["lo"] is not None and iv["lo"] > 0}
+
+
+def centre_cat(rows):
+    """(Pure.) Cen of the mics: each label once, the mode (a tie takes the smaller index). rows: [{"cat": {name: index
+    or None}}]."""
+    votes = {}
+    for r in rows:
+        for k, v in (r.get("cat") or {}).items():
+            if v is not None:
+                votes.setdefault(k, {}).setdefault(int(v), 0)
+                votes[k][int(v)] += 1
+    return {k: min(c, key=lambda i: (-c[i], i)) for k, c in sorted(votes.items())}
+
+
+HOLM_RULE = ("at the freeze the ship list is Holm-corrected (ladder_ear.holm) over every head A1's gate passes, on "
+             "each head's one-sided bootstrap p (`one_sided_p`, the gate's own clustering); a head that ships "
+             "uncorrected but not after Holm (adjusted p above 0.05) is named as a possible false ship and written at "
+             "Cen; the class head is read by DCL and the effect heads by DFX as well")
+HOLM_ALPHA = 0.05
+
+
+def holm_ship(gates, ps, alpha=HOLM_ALPHA):
+    """(Pure.) HOLM_RULE. gates: {head: gate with "ships"}; ps: {head: one-sided p}. -> {"ships": [...], "dropped":
+    [...], "adjusted": {head: p}}."""
+    from learn import ladder_ear as LE
+
+    cand = {h: ps.get(h) for h, g in gates.items() if g.get("ships")}
+    adj = LE.holm(cand) if cand else {}
+    keep = sorted(h for h, p in adj.items() if p is not None and p <= alpha)
+    return {"ships": keep, "dropped": sorted(set(cand) - set(keep)), "adjusted": adj, "alpha": alpha}
+
+
+def grow_step(before, after, free_gb, mb_per_example, examples=BATCH_WINDOWS * PILOT_K):
+    """(Pure.) GROW_RULE after a batch: the named heads improved by more than the new interval's half-width
+    (`batch_improves`, on oriented measures), and the disk rule for the next one. -> {"improved", "grow", "disk_ok",
+    "why"}."""
+    def ori(gs):
+        out = {}
+        for h, g in (gs or {}).items():
+            if g is None:
+                continue
+            if g.get("kind") == "cont":
+                if None in (g.get("mean"), g.get("lo90"), g.get("hi90")):
+                    continue
+                out[h] = {"mean": -g["mean"], "lo90": -g["hi90"], "hi90": -g["lo90"]}
+            else:
+                m = g.get("auc") if g.get("kind") == "class" else g.get("mean")
+                out[h] = {"mean": m, "lo90": g.get("lo90"), "hi90": g.get("hi90")}
+        return out
+    imp = batch_improves(ori(before), ori(after))
+    disk = next_batch_fits(free_gb, mb_per_example, examples)
+    grow = bool(imp) and disk
+    why = ("a named head improved and the disk holds the next batch" if grow else
+           "no named head improved by more than its interval's half-width" if not imp else
+           f"free disk after the next batch would fall under {DISK_FLOOR_GB:g} GB")
+    return {"improved": imp, "grow": grow, "disk_ok": disk, "why": why}
+
+
+FREEZE_RULE = ("the frozen nets: the picked net trained on every example of every part (both player groups, all folds), "
+               "its seeds as fitted, early stopping on 10% of the DI files, the cap 100; each state's sha256; the ship "
+               "list from the last crossed read (A1's gate, then Holm: HOLM_RULE; DRT's removals applied); Cen per "
+               "(amp, class) over every centre label (each once; the mics' mode beside); the readout (continuous: "
+               "mixture median; switches: p above 0.5; mics: the arg max; class: p(crunch) above 0.5); then, at zero "
+               "renders, DCL on the 32 built songs' stored product stems, DFX on the 28 held-out effect songs' stored "
+               "stems and the effect heads' on-rate on the brdi-1 stems. Sealed as " + KEY_FREEZE + " before any board "
+               "render")
+
+
+def freeze_record(net, states, gates, ps, cen, drt_removed=(), dcl=None, dfx=None, released_rates=None, parts=None):
+    """(Pure.) The freeze record's body. states: [{"seed", "sha256"}]; gates: the last crossed read's {head: gate};
+    ps: {head: one-sided p}; cen: the centres; drt_removed: heads DRT took off the ship list; dcl: dcl_read's result
+    with its code; dfx: {effect switch: DFX code}; released_rates: {effect switch: on-rate on the brdi-1 stems}."""
+    h = holm_ship(gates, ps)
+    ships = [x for x in h["ships"] if x not in set(drt_removed)]
+    fx_ship = {e: (dfx or {}).get(e) == "DFX-ships" for e in EFFECT_SWITCHES}
+    final = sorted(x for x in ships if x not in EFFECT_SWITCHES or fx_ship[x])
+    if CLASS_HEAD in final and (dcl or {}).get("code") != "DCL-ships":
+        final.remove(CLASS_HEAD)
+    return {"key": KEY_FREEZE, "net": net, "states": sorted(states, key=lambda s: s["seed"]), "parts": parts,
+            "holm": h, "drt_removed": sorted(drt_removed), "dcl": dcl, "dfx": dfx, "released_on_rates": released_rates,
+            "ship_list": final, "centres": cen, "rule": FREEZE_RULE, "readout": READOUT_RULE}
+
+
+READOUT_RULE = ("continuous heads: the mixture median, averaged over seeds and both halves; switches: p above 0.5; mics: "
+                "the arg max; the class: p(crunch) above 0.5; a head off the ship list is written at Cen for the "
+                "predicted amp and class (`written`); an effect off the list is off")
+
+
+def pilot_amend():
+    """`phase_board_dial_pilot_amend`'s body (zero renders; deterministic: the pilot's steps refuse unless origin/main's
+    ledger holds exactly this)."""
+    d = {
+        "declared": ("2026-12-17, units U3 (the fan builder) and U4 (the pilot's fits and read, the batches, the freeze) "
+                     "of the brd-dial plan, with the Phase 0 audit's corrections C1-C4 (" + CORRECTIONS_BY + "); zero "
+                     "renders"),
+        "source": AUDIT_SOURCE,
+        "corrections": {"by": CORRECTIONS_BY, **CORRECTIONS},
+        "wording": WORDING,
+        "gate": {"board_entry": "brd-dial (T10)", "product_change": ("the search starts from the dial preset, with its "
+                                                                     "effects, class and switches"),
+                 "cheapest": "the pilot is the next declared step (DBK-reads)", "next": "the DHR table, then DRT",
+                 "end_to_end": "brdi-1 by ear against the product decides"},
+        "draw": {"windows": PILOT_WINDOWS, "k": PILOT_K, "smoke": {"windows": SMOKE_WINDOWS, "k": SMOKE_K},
+                 "jitter_share": JITTER_SHARE, "effect_on_p": "1/3", "factory_share": FACTORY_SHARE,
+                 "alternates": ALTERNATES, "draw_tries": DRAW_TRIES, "feedback_max": FEEDBACK_MAX,
+                 "rule": FAN_DRAW_RULE},
+        "build": FAN_BUILD_RULE,
+        "checks": FAN_CHECK_RULE,
+        "fit": {"cells": [f"{g}|{f}" for g, f in PHASE0_CELLS], "label_folds": "C4: by capture",
+                "curve": [list(c) for c in CURVE], "epochs": PILOT_EPOCHS, "patience": 4,
+                "seeds": "C1: seeds_for(phase0_rate, pilot_example_fits)", "order": PILOT_FIT_ORDER},
+        "read": {"dhr": DHR_RULE, "capped": CORRECTIONS["C2"], "quiet_beside": CORRECTIONS["C3"],
+                 "net_pick": NET_PICK_RULE, "mics": "gate_cat: accuracy against Cen's mode (the plan names no mic rule)",
+                 "heads": {"class": CLASS_HEAD, "drive": list(DRIVE_HEADS), "effects": list(EFFECT_SWITCHES)}},
+        "grow": {"rule": GROW_RULE, "batch_windows": BATCH_WINDOWS, "disk_floor_gb": DISK_FLOOR_GB,
+                 "draw_keys": f"{KEY_PILOT_DRAW} for the pilot; {KEY}_batch<n>_draw for batch n"},
+        "freeze": {"rule": FREEZE_RULE, "holm": HOLM_RULE, "readout": READOUT_RULE},
+        "keys": {"this": KEY_PILOT_AMEND, "draw": KEY_PILOT_DRAW, "records": KEY_PILOT, "freeze": KEY_FREEZE},
+        "renders": {"pilot_about": 6000, "separations_about": 3060, "note": "expectations, not limits"},
+        "code": ["learn/board_dial.py", "learn/dial_fans.py", "learn/dial_fans_chain.zsh", "learn/dial_net.py",
+                 "learn/dial_read.py"],
+    }
+    return json.loads(json.dumps(d, ensure_ascii=False))
+
+
+FAN_DRAW_RULE = (
+    "per part, seeded (DIAL_SEED, the part's name): the windows from the census's kept windows, half from each player "
+    "group, unused windows first (Phase 2's 'new windows first'); per window K examples. An example: the amp uniform; "
+    "a centre label uniform among the census's centre labels of that amp; mode jitter (p 0.8) or wide; every learned "
+    "control (full_space.dims and the springs) jittered around the centre (sigma 0.1 in unit space, switches kept with "
+    "p 0.7, else a fair coin) or drawn wide (uniform; the gate threshold under the factory 95th percentile; switches a "
+    "fair coin), full_space's rule on all controls rather than its new ones only; then reverb, delay and tremolo each "
+    "on with p 1/3: an on-block half factory (a census factory file with the effect on, held-out files excluded, "
+    "board_fx.block_settings as shipped or reduced at the file's own tempo) and half uniform (the module's learned "
+    "controls uniform in unit space), an off effect switched off; sync off, ping-pong off and width 0 (board_fx.FIXED), "
+    "the doubler off, every section on; a uniform block's delay feedback is drawn under 0.6 and a factory file whose "
+    "delay feedback passes 0.6 is not eligible; a draw with both cabs off is redrawn (up to 1,000 tries; the feedback "
+    "check stays as a guard). The class label is the centre's (a wide draw carries none). Each example also draws its backing section "
+    "(its group's census-kept sections, never its window's own session or band: board_retrain.backing_out) and its mix "
+    "(board_retrain.MIX), and 3 sealed alternate presets taken in order when C3 refuses a render")
+FAN_BUILD_RULE = (
+    "bank: each used backing section built as stem_pairs.bank_section builds it (CPU). render (3 shards, the render-path "
+    "gate, a fresh process a render with one silent prime: board_fx_build.render_doc; at most 3 render processes): each "
+    "example's preset through its window's measured DI section (the stem-pairs bank's windows/<id>.npy, read only, its "
+    "sha256 checked), its loudness and its halves' recorded and C3's refusal applied (the next alternate is rendered); "
+    "the mix (stem_pairs.mix_of) stored as 24-bit FLAC with its sha256; the render kept only for the 30 seeded lag "
+    "examples, the smoke run and the repeats. separate (the msst venv, MPS, one MPS job, never beside a render): the "
+    "throughput check first (20 mixes at batch 1, 2 and 4; a batched stem must match the unbatched within -60 dB, else "
+    "batch 1), then each mix through X-LANCE as the product calls it (direct_stems.stem_separator(trusted_data.SEP)) "
+    "and the stem stored as 24-bit FLAC. features (CPU): the stem's and the mix's uint8 mel halves "
+    "(pretrain_set.halves_mel), their half loudness, the stem's lag features (dial_net.lag_features), the label "
+    "(full_space.encode) and the class; the centres' encodings once a part")
+FAN_CHECK_RULE = (
+    "verify draw: every window, backing session and centre in the census's kept sets (no leak hit), K examples a "
+    "window, every draw within its tries. verify renders: every example rendered or refused with every alternate "
+    "(counted; each refused draw topped up by its alternate), the first two examples' repeats bit-exact (else a stop), "
+    "the GCC-PHAT render lag in board_retrain's calibrated band. verify stems: stem_pairs' stem checks (finite, the "
+    "length, not silent), the stem-vs-render lag (board_retrain.stem_lag_ok2) on the kept renders, the mixes rebuilt "
+    "to their sha256 on the kept renders, 3 product-path checks within -60 dB, MB an example on the first 100. The "
+    "smoke run (12 examples) passes these before the pilot's own renders")
+PILOT_FIT_ORDER = (
+    "the gradient check (MPS against CPU on dial-t's first real batch: the lag branch's), then for each seed the 8 "
+    "crossed cells with both nets at full size; the net pick (NET_PICK_RULE); then the picked net's curve points (25%, "
+    "50%, half the windows at full K); the read (DHR) with C2's check rows and C3's beside rows; report.json once; "
+    "then the seal " + KEY_PILOT)
 
 
 # --- A3: DCL, the class head's freeze read on the 32 built songs -------------------------------------------------------------------
@@ -1128,11 +1590,14 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("table")
     sub.add_parser("declare")
+    sub.add_parser("amend")
     a = ap.parse_args(argv)
     if a.cmd == "table":
         for name, why in table_report().items():
             print(f"{name}_TABLE: {why or 'passes its guard'}")
         print(f"DCL needs: clean {fewest_above_half(19)} of 19, crunch {fewest_above_half(13)} of 13")
+    elif a.cmd == "amend":
+        print(json.dumps({KEY_PILOT_AMEND: pilot_amend()}, indent=1, ensure_ascii=False))
     else:
         print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
 
