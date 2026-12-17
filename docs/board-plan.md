@@ -3519,6 +3519,9 @@ are unchanged; this record adds to them, and every step it changes refuses unles
   preset and search record, must give the sealed brd-tame presets byte for byte (the product parity's method, zero
   search renders). DKS then scores the dial and brd-tame presets through each built
   song's true DI; the brd-tame row must reproduce TMK's stored score within 0.005.
+- **Too few differences** (user 2026-12-17): under 6 differing cards there is no page and the product stays brd-tame.
+  The cell (BRDI-level-thin) is recorded as 'too few differences'; adding songs later can reopen it. Restated in this
+  record; the sealed table is unchanged.
 - **Same sound** (amendment 5): the same amp and select, identical apart from the output gain once inert values are in
   the product's canonical form; such a song gets no card. The stored-value comparison is counted beside, with the
   songs that differ only in inert values. Under 6 differing

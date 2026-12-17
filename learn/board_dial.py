@@ -1575,7 +1575,7 @@ def brdi_reason(code, dks_by_cls):
     if code == "BRDI-level-cost":
         worse = [c for c in CLASSES if dks_by_cls.get(c) in DKS_COSTS]
         return f"decided worse by the score on {' and '.join(worse)}"
-    return {"BRDI-level-thin": f"fewer than {MIN_DIFF_CARDS} cards on the page: the ear is not read",
+    return {"BRDI-level-thin": BRDI_THIN_REASON,
             "BRDI-lean-keep": "the ear leans against and the score does not favour it",
             "BRDI-below": "heard below", "BRDI-void": "not read"}.get(code)
 
@@ -2158,7 +2158,15 @@ GROWTH_END_OVERRIDES = (
     "re-coded: the pilot's sealed cell stays DHR-drive-grow, DRT's stays DRT-transfers, and brdi-1, the deciding read, "
     "is unread. The sealed code names this choice a spend and route call (EFFECTS_BESIDE_RULE: '" + ROUTE_CALL_WORDS
     + "'); spend and route calls are the user's (the delegation of 2026-11-23/24)")
+BRDI_THIN_THEN = (
+    "keep the product (brd-tame): no page is built. Recorded as 'too few differences'; adding songs later can reopen it "
+    "(user 2026-12-17)")
+BRDI_THIN_REASON = f"too few differences: fewer than {MIN_DIFF_CARDS} cards differ, so the ear is not read"
 GROWTH_END_CHANGES = {
+    "thin_page": {"by": "user 2026-12-17", "cell": "BRDI-level-thin", "then": BRDI_THIN_THEN,
+                  "restates": ("BRDI-level-thin's then-text in " + KEY + " (that sealed body is unchanged; this record "
+                               "restates it, and brdi_then reads it); the behaviour is unchanged: under "
+                               "MIN_DIFF_CARDS differing cards no page and the product stays")},
     "freeze": ("on DHR-drive-grow the freeze stages (dial_read pilot-freeze, -pick, -write) read the pilot (--upto pilot) "
                "and refuse any batch; on every other cell GROWTH_END_RULE applies as sealed"),
     "released": ("brdi-1's songs are brdu-1's 11 released songs (board_one.released_songs: 'released' 5, 'released-2' "
@@ -2270,6 +2278,14 @@ SEAL_ORDER = (
     "only on MSB-gains or MSB-undecided: phase_board_multi_released -> phase_board_read_brdj-1 -> audit -> "
     "phase_board_read_brdj-1_outcome",
 )
+
+
+def brdi_then(code):
+    """(Pure.) A BRDI cell's then-text as in force: BRDI-level-thin's as restated by the user on 2026-12-17
+    (GROWTH_END_CHANGES['thin_page']), every other cell's as sealed."""
+    if code == "BRDI-level-thin":
+        return BRDI_THIN_THEN
+    return next(c["then"] for c in BRDI_TABLE if c["code"] == code)
 
 
 def growth_end_refusal(outcome_code, upto, grow=None, sealed=False):

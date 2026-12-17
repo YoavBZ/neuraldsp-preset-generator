@@ -34409,6 +34409,12 @@
      "against": "for honesty: the pilot audit recommended growing, as the sealed cell says, about 60% sure, and called a switch to a freeze after seeing the data a post-hoc choice; the DRT audit came later and recommended the freeze"
     },
     "changes": {
+     "thin_page": {
+      "by": "user 2026-12-17",
+      "cell": "BRDI-level-thin",
+      "then": "keep the product (brd-tame): no page is built. Recorded as 'too few differences'; adding songs later can reopen it (user 2026-12-17)",
+      "restates": "BRDI-level-thin's then-text in phase_board_dial (that sealed body is unchanged; this record restates it, and brdi_then reads it); the behaviour is unchanged: under MIN_DIFF_CARDS differing cards no page and the product stays"
+     },
      "freeze": "on DHR-drive-grow the freeze stages (dial_read pilot-freeze, -pick, -write) read the pilot (--upto pilot) and refuse any batch; on every other cell GROWTH_END_RULE applies as sealed",
      "released": "brdi-1's songs are brdu-1's 11 released songs (board_one.released_songs: 'released' 5, 'released-2' 6), no new songs: BRDI_DECIDING's 'up to 9 new' and BRDI_BESIDE's 'the new songs alone' do not apply",
      "letters": "both brdi-1 letters are dry at this freeze: the product letter is the sealed brd-tame preset brdu-1 heard (phase_board_tame_released, _released_2; without research effects), the dial letter the entry runner's preset (no effect head ships). Replaces ORCHESTRATOR['letters'] and A8's 'its own song-read effects' at this freeze; the page states that both letters are dry",

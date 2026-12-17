@@ -199,6 +199,7 @@ def page_read(rid, key, answers, dks_codes=None, picks=None):
     if rid == D.READ:
         out["code"] = D.brdi_code(ok, share["reading"], share["share"], dks_codes or {}, n)
         out["reason"] = D.brdi_reason(out["code"], dks_codes or {})
+        out["then"] = D.brdi_then(out["code"])
         if picks is not None:
             out["agree"] = M.agree_read([(picks[t] == "dial", p) for t, p in cards])
     else:

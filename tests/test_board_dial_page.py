@@ -91,6 +91,7 @@ def test_the_brdi_read_codes_the_cell_and_the_agreement_beside():
     got = P.page_read(D.READ, key, ans, codes, picks)
     assert got["answered"] == 8 and got["read_ok"] and got["share"]["cards"] == 8 and got["share"]["no_card"] == 3
     assert got["code"] == D.brdi_code(True, got["share"]["reading"], got["share"]["share"], codes, 8)
+    assert got["then"] == D.brdi_then(got["code"])
     assert got["controls_seen"] == ["t7"] and got["without_seen"]["cards"] == 7
     assert got["agree"]["cards"] == 8 and got["agree"]["split"] == {"dial": 4, "other": 4}
 

@@ -903,3 +903,17 @@ def test_the_growth_end_body_names_no_private_word_or_path():
 
     hexless = tuple(p for p in B.PATH_PATTERNS if "0-9a-f" not in p)
     assert B.leaks(json.dumps(D.growth_end(), ensure_ascii=False), _private_words(), patterns=hexless) == []
+
+
+def test_the_thin_page_then_text_is_the_users_restatement_and_the_cell_is_unchanged():
+    """User 2026-12-17: under 6 differing cards no page, the product stays brd-tame, recorded as 'too few differences',
+    reopened by more songs. Restated in growth_end by addition; the sealed BRDI table and its codes are unchanged."""
+    thin = next(c for c in D.BRDI_TABLE if c["code"] == "BRDI-level-thin")
+    assert thin["best"] == D.PRODUCT and D.brdi_then("BRDI-level-thin") == D.BRDI_THIN_THEN
+    assert "user 2026-12-17" in D.BRDI_THIN_THEN and "too few differences" in D.BRDI_THIN_THEN
+    assert "brd-tame" in D.BRDI_THIN_THEN and "reopen" in D.BRDI_THIN_THEN
+    assert D.growth_end()["changes"]["thin_page"]["then"] == D.BRDI_THIN_THEN
+    assert D.brdi_then("BRDI-above") == next(c["then"] for c in D.BRDI_TABLE if c["code"] == "BRDI-above")
+    assert D.brdi_reason("BRDI-level-thin", {}).startswith("too few differences")
+    assert D.brdi_code(True, D.HEARD_ABOVE, 1.0, {"clean": "DKS-level", "crunch": "DKS-level"},
+                       D.MIN_DIFF_CARDS - 1) == "BRDI-level-thin"
