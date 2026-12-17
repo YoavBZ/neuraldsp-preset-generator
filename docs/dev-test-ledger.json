@@ -34369,6 +34369,28 @@
     "separations": 200,
     "training": 0
    },
+   "phase_board_dial_realamp_outcome": {
+    "sha256": "cb73c76358b3e1863e1d9559f35b3e76ca318c74b5196ca0f6e2de7049e2440c",
+    "code": "DRT-transfers",
+    "sealed": "2026-12-17, DRT's outcome (DRT_OUTCOME_RULE): written once by `dial_drt outcome` at 5960f28e after the report's seal (#747) and its audit; the cell by the sealed rule, not re-coded",
+    "report_sha256": "84dccd3f394fc8ba30b4420d0c9fef7571f55c2d36b7cb071e7da4c86508447d",
+    "audit": {
+     "sha256": "91cf54c06ca3a81197a25e5cf9d42771cfd845e7c31fb0aa4efa1410f7869449",
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "notes_report_only": {
+      "1": "The one Holm transfer, sw50rEQBand1, is reproduced by an audio-free constant: a constant 0.5 is decided better than the net (+0.014 [+0.002, +0.027]) and the net's calls do not rank the labels. DRT-transfers stands by the sealed rule, not as evidence that the net reads real-amp audio (the pass is a Cen artefact)",
+      "6": "Class AUC 0.872: BKS's three rows per part share one recording; per part it is 0.830, per DI file 0.808; not confounded by set or amp"
+     },
+     "also_corrected": "BKS parts are eligible for both groups by player; each is read by one group's 4 cells (20/20), by its backing"
+    },
+    "removed_count": 33,
+    "removed_from_pilot_ship_list": [
+     "ac20EQ/ac20EQBand6",
+     "sw50rEQ/sw50rEQBand6"
+    ],
+    "renders": 0,
+    "separations": 0
+   },
    "phase_board_dial_pilot_draw": {
     "sealed": "2026-12-17: the pilot's fan draw (dial_fans draw --part pilot at d68114fc, feedback_ok checking a delay that is on only); hashes only, zero renders",
     "sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
