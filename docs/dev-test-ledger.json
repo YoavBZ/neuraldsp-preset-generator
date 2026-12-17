@@ -34179,6 +34179,12 @@
      "learn/dial_net.py",
      "learn/dial_read.py"
     ]
+   },
+   "phase_board_dial_bank_outcome": {
+    "sealed": "2026-12-17: Phase 0's outcome.json (dial_read outcome at ed179631), the audited cell DBK-reads; hashes only, zero renders",
+    "sha256": "aeeee0ce5de741200d7d07974c0a0b805bfeed301a7a1f85904c5af136048b3c",
+    "code": "DBK-reads",
+    "report_sha256": "4ab1638bbb1ee0548b426dbfd23f7bd179417575bafcc5ea8d5f3086579d0942"
    }
   }
  ],
