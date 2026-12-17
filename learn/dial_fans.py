@@ -554,6 +554,10 @@ def factory_block(rng, e, files, factory):
 
 
 def feedback_ok(settings):
+    """The guard on a delay on-block: its feedback at most 0.6. A delay that is off is not heard, so its feedback is
+    not checked (checking it redrew wide draws with the delay off and pushed the delay's on-rate above 1/3)."""
+    if str(settings.get("delay/delayActive", "false")).strip().lower() not in ("true", "1"):
+        return True
     v = settings.get(D.FEEDBACK_KEY)
     try:
         return v is None or float(v) <= D.FEEDBACK_MAX + 1e-12
@@ -803,8 +807,8 @@ def bank_outcome_refusal(entry, outcome_path):
 
     rec = (entry or {}).get(D.KEY_BANK_OUT)
     if not rec:
-        return (f"origin/main's ledger has no {D.KEY_BANK_OUT}: run `dial_read outcome` and seal it (with the pilot's "
-                f"draw key) first")
+        return (f"origin/main's ledger has no {D.KEY_BANK_OUT}: run `dial_read outcome` and seal it on main first "
+                f"(the pilot's draw needs it, so the draw key is sealed after it)")
     if rec.get("code") != D.DBK_READS:
         return f"{D.KEY_BANK_OUT} is {rec.get('code')!r}, not {D.DBK_READS}: the pilot does not run"
     p = pathlib.Path(outcome_path)
