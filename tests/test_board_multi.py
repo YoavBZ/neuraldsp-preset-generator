@@ -237,7 +237,9 @@ def test_the_ledger_holds_the_declaration_before_the_pilot_draw():
     assert board[M.KEY] == M.declaration()
     keys = list(board)
     assert keys.index(D.KEY_GROWTH_END) < keys.index(M.KEY) < keys.index(D.KEY_PILOT_DRAW)
-    assert not [k for k in board if k.startswith(M.KEY) and k != M.KEY]
+    assert {k for k in board if k.startswith(M.KEY)} <= set(M.KEYS)
+    if M.KEY_DRAW in board:                                       # sealed with the freeze, in that order (hashes only)
+        assert set(board[M.KEY_DRAW]) == {"sha256"} and keys.index(D.KEY_FREEZE) < keys.index(M.KEY_DRAW)
 
 
 def test_the_docs_name_the_entry_and_its_cells():
