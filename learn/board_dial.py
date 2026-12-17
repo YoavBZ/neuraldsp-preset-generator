@@ -2119,6 +2119,215 @@ def freeze_amend():
     return json.loads(json.dumps(d, ensure_ascii=False))
 
 
+# --- the growth's end (phase_board_dial_growth_end): the user's route call of 2026-12-17, by addition only ---------------
+#
+# The sealed bodies (declaration, pilot_amend, freeze_amend) stay byte-identical; every override lives here, and the
+# freeze stages, the entry runner (`learn/board_dial_run.py`) and the page (`learn/board_dial_page.py`) read it from
+# origin/main's ledger and refuse unless it equals this code (the next plan's review, amendments 1 and 10).
+
+KEY_GROWTH_END = KEY + "_growth_end"
+GROWTH_END_CELL = "DHR-drive-grow"                  # the only cell this record overrides
+RELEASED_N = 11                                     # brdu-1's released songs (board_one.released_songs): brdi-1's set
+GROWTH_END_BY = "the user, 2026-12-17 (AskUserQuestion, after the pilot and DRT audits and the brd-dial next plan)"
+GROWTH_END_USER = {
+    "date": "2026-12-17",
+    "route": "(a) freeze at pilot size now, then DKS on the built songs, then brdi-1; not Phase 2 growth, not 2b, not park",
+    "songs": "existing songs only: brdi-1 reads brdu-1's 11 released songs; the up-to-9 new songs do not come",
+    "effects_on_switch": "today's research effects stay on top of the dial preset on a product switch",
+    "multi_start": ("yes, now (against the planner's 'not now'): several starts of the product's search, kept by its "
+                    "own score, declared apart as phase_board_multi (learn/board_multi.py)"),
+}
+ROUTE_CALL_WORDS = "whether to freeze for brdi-1 instead is a spend and route call, not a rule"   # EFFECTS_BESIDE_RULE's
+GROWTH_END_REASONS = {
+    "pilot_audit": ("handover brd-dial-pilot-audit.md (2026-12-17): the effect switches' 'rise' rests on 0 -> 2 -> 29 "
+                    "on-calls of 3,000 (0 -> 1 -> 14 right); threshold-free, delay's AUC is 0.57 and tremolo's 0.50; "
+                    "the odds that Phase 2 makes any effect switch ship through DFX are about 10% or less; the effect "
+                    "bottleneck looks like the net or its loss, not the data size"),
+    "drt_audit": ("handover brd-dial-drt-audit.md (2026-12-17): plugin batches do not address the gap DRT exposes, the "
+                  "plugin-to-real-amp offsets (33 heads decided worse than Cen, the one Holm pass reproduced by a "
+                  "constant, inputGain a small real read); recommendation: freeze at pilot size now and go to the "
+                  "built score and brdi-1, about 70% sure"),
+    "against": ("for honesty: the pilot audit recommended growing, as the sealed cell says, about 60% sure, and called a "
+                "switch to a freeze after seeing the data a post-hoc choice; the DRT audit came later and recommended "
+                "the freeze"),
+}
+GROWTH_END_OVERRIDES = (
+    "this record OVERRIDES the then of DHR-drive-grow ('DRT (A4), then Phase 2 for the effect heads') and "
+    "GROWTH_END_RULE ('on a Phase 2 cell ... the freeze reads a batch (never the pilot alone)'): on DHR-drive-grow the "
+    "freeze reads the pilot, only while origin/main's ledger holds this record equal to the code. Neither cell is "
+    "re-coded: the pilot's sealed cell stays DHR-drive-grow, DRT's stays DRT-transfers, and brdi-1, the deciding read, "
+    "is unread. The sealed code names this choice a spend and route call (EFFECTS_BESIDE_RULE: '" + ROUTE_CALL_WORDS
+    + "'); spend and route calls are the user's (the delegation of 2026-11-23/24)")
+GROWTH_END_CHANGES = {
+    "freeze": ("on DHR-drive-grow the freeze stages (dial_read pilot-freeze, -pick, -write) read the pilot (--upto pilot) "
+               "and refuse any batch; on every other cell GROWTH_END_RULE applies as sealed"),
+    "released": ("brdi-1's songs are brdu-1's 11 released songs (board_one.released_songs: 'released' 5, 'released-2' "
+                 "6), no new songs: BRDI_DECIDING's 'up to 9 new' and BRDI_BESIDE's 'the new songs alone' do not apply"),
+    "letters": ("both brdi-1 letters are dry at this freeze: the product letter is the sealed brd-tame preset brdu-1 "
+                "heard (phase_board_tame_released, _released_2; without research effects), the dial letter the entry "
+                "runner's preset (no effect head ships). Replaces ORCHESTRATOR['letters'] and A8's 'its own song-read "
+                "effects' at this freeze; the page states that both letters are dry"),
+    "effects": ("every effect is DFX-off-plugin, decided without the 28 held-out effect songs: no effect switch is on the "
+                "pilot's Holm ship list less DRT's removals (the pilot audit: fx false), and the freeze stops if one "
+                "is. The 28 are not opened at this freeze (their plan, DI files, sessions, truths and stems stay "
+                "unread), kept for a later effects model"),
+    "pick": ("the freeze's amp pick (FREEZE_PICK_RULE) and DCL read the 32 built and the 11 released songs only: about "
+             "260 render calls (43 songs x 6), not the sealed 'about 480'; the brdi-1 on-rates per picked amp are "
+             "reported beside"),
+    "product_change": ("on a switch (BRDI-above or BRDI-level-switch) the product's search starts from the dial preset "
+                       "(start, trim reference, gate and fallback), its class the net's on DCL-ships, else research's; "
+                       "today's research effects stay on top (the user, 2026-12-17). brd-model retires; the research "
+                       "class retires on DCL-ships only; the research effects stay. Replaces GATE['product_change'] and "
+                       "the effects part of BRDI-level-switch's then"),
+    "drt": ("DRT sealed as DRT-transfers by the rule (phase_board_dial_realamp_outcome, #748), with the DRT audit's "
+            "corrections 1 and 6 in that PR's text: (1) an audio-free constant reproduces the one Holm transfer "
+            "(sw50rEQBand1; a constant 0.5 is decided better than the net), so DRT-transfers stands by the sealed rule, "
+            "not as evidence that the net reads real-amp audio; (6) the class AUC 0.872 counts BKS's three rows per "
+            "part from one recording: 0.830 per part, 0.808 per DI file"),
+}
+GROWTH_END_GATE = {
+    "board_entry": ("brd-dial (T10), frozen at pilot size; brdi-1 by ear against the product (brd-tame) on the 11 "
+                    "released songs on hand; brd-multi beside (phase_board_multi)"),
+    "product_change": GROWTH_END_CHANGES["product_change"],
+    "cheapest": ("the shortest path to brdi-1: the freeze (about 260 render calls, MPS minutes), DKS (about 9.6k "
+                 "renders) and the released runs (about 3.2k renders); no growth batch"),
+    "next": ("DKS: open -> stop; a heard-size class cost -> Phase 2b (its own plan), DKS once more; else the page. "
+             "brdi-1: BRDI_TABLE as sealed, with this record's letters and product change"),
+    "end_to_end": "brdi-1, song to preset by ear against the song, against the product, decides; DKS gates the page",
+}
+
+# The entry runner (N2, `learn/board_dial_run.py`): the product's own stage (`product_rebuild.do_search`, imported) on a
+# product folder per song whose preset.json is the dial preset, so the dial preset is the search's start, the trim-back's
+# reference, the gate and the fallback (the product's roles of brd-model's preset).
+RUN_RULE = (
+    "per song a product folder under <data>/board-dial/run/: the song's stored window (its audio and its record), the "
+    "frozen entry's preset as preset.json (the freeze pick's product_path pick output for that song: the picked amp, "
+    "the class used, the dry ship list on Cen), the song's stored rebuilt DI (built: brda-1's board-realamp/work/di, "
+    "brdd-1's board-dyn/crunch/rebuild/di, rebuild.json naming the stored fold's pinned C' net as OCL did; released: "
+    "the product run's rebuilt DI and rebuild.json, copied); then product_rebuild.do_search (the product's carrier "
+    "levelled by the class, its search, brd-tame's trim-back and the output level, every declared fallback to the "
+    "folder's preset). Zero-render prepare first: each folder's carrier must equal the stored run's carrier "
+    "bit-exact when the class used is the stored class (a coded stop otherwise); a class clash levels by the dial's "
+    "class and is counted beside")
+CONTROL_RULE_RUN = (
+    "the runner's control, before any dial search: two songs, the first brda-1 song in brd-tame Phase 1's order and the "
+    "first released song in tag order (at least one released: the next plan's review, amendment 9). Each gets a "
+    "control folder built as the dial folders are but with the stored brd-model preset.json and the stored search "
+    "record copied in as search.json (the brd-tame product parity's method: zero search renders), the record's "
+    "carrier_sha256 equal to the folder's; do_search then runs brd-tame's steps. Passes when both outputs equal the "
+    "sealed brd-tame presets byte for byte (board.preset_bytes): built, TMK's trim-0.05 preset (sha256 in "
+    "phase_board_tame_trim_records' records.json); released, the brd-tame preset brdu-1 heard (sha256 in "
+    "phase_board_tame_released(_2)'s Phase 2 records). A miss is a coded stop before any dial render")
+DKS_RUN_RULE = (
+    "DKS's records: per built song the dial folder's output (route.json, as product_parity.product_doc forms it) and "
+    "brd-tame's (TMK's trim-0.05 preset, its sha256 checked against phase_board_tame_trim_records), each scored through "
+    "the song's true DI on both halves by the set's own scorer (board_tame_built.scorer; 2 renders a distinct preset, "
+    "fresh and primed); the TMK row scored again must reproduce its stored J0 on half B within board_tame.SCORE_TOL, "
+    "else the song is dropped from the deciding interval and counted. d = ln(J0_B dial / J0_B brd-tame) per class, "
+    "product_stock.interval (90% t by song), session-clustered beside; dks_code per class; records.json sealed as "
+    + KEY_BUILT + " before the read, the read sealed as " + KEY_BUILT_OUT + " after its audit")
+SAME_SOUND_RULE = (
+    "the next plan's review, amendment 5: two presets have the same sound when they are identical apart from the output "
+    "gain (brdu-1's F1, board_page.clip_groups over board_tame_page.preset_key); such a song gets no card and enters the "
+    "share only beside, as a tie on all songs. Named before any preset exists; no render null")
+RELEASED_RULE = (
+    "Phase 5: the dial folder on each of the 11 released songs; the letters: the dial output and the sealed brd-tame "
+    "preset brdu-1 heard (both dry); letters by SAME_SOUND_RULE (one letter when the same), a seeded order per song "
+    "(random.Random('<board.PAGE_SEED>|brdi-1|<tag>')); the cards that differ counted, and under MIN_DIFF_CARDS (6) "
+    "no page is built (BRDI-level-thin's stated reason). Sealed as " + KEY_RELEASED + " (both letters' presets' "
+    "sha256, the letters' key, brd-multi's two-start pick per song) before any install")
+PAGE_RULE = (
+    "the brdi-1 page (learn/board_dial_page.py): brdu-1's flow (staged X files read back equal to their source; the "
+    "level match on the song's rebuilt DI by the output gain only, each final file nulled against its first render; "
+    "the regular card layout, one card per differing song, the controls-seen checkbox; db survey6). The install waits "
+    "for " + KEY_RELEASED + " to hold the key's and the match's sha256 and for " + KEY_BUILT_OUT + " to hold a DKS "
+    "code per class whose dks_next is 'page' (the DKS audit first). The page never shows an entry name or a pick")
+CARD_BESIDE = (
+    "the next plan's review, S2, beside each brdi-1 card (never on the page): the ship-list heads whose value differs "
+    "between the two letters, gateThreshold first, each letter's gateThreshold and gateActive, the class and amp of "
+    "each letter; feeds BRDI-lean-keep's 'blamed head groups'")
+AUDIT_CAVEAT = (
+    "the next plan's review, S4, for the brdi-1 audit: the user heard these 11 songs' brd-tame letters in brdu-1 and "
+    "the plugin shows the knobs; the letters are re-randomised per song (a new seed string)")
+NAMED_NEXT = (
+    "the next plan's review, S6: 'effects must be learned' keeps a next step, a separate plan for the effect heads' net "
+    "or loss (the pilot audit's finding 3); the search review's drive stage stays the open drive bet")
+FREEZE_MPS = ("projected, not a limit: about 15 MPS minutes for the 5 freeze fits on 3,000 examples, from the pilot's "
+              "measured rate (208.3 fit-minutes for 200 fits at about 1.1k examples), linear in examples")
+SEAL_ORDER = (
+    "phase_board_dial_realamp_outcome (done, #748)",
+    KEY_GROWTH_END + " and phase_board_multi (this declaration PR)",
+    KEY_FREEZE + " (freeze.json's sha256) and phase_board_multi_draw (the random starts of all 43 songs), one hash PR, "
+    "before any board render",
+    KEY_BUILT + " (DKS records) -> audit -> " + KEY_BUILT_OUT,
+    KEY_RELEASED + " (both letters' presets, the letters' key, the two-start pick per song), before any install",
+    "phase_board_multi_built (records) -> audit -> phase_board_multi_built_outcome (the MSB cell)",
+    KEY_READ + " (the answers' sha256) -> audit -> " + KEY_READ_OUT + " (the BRDI cell; the pick agreement beside)",
+    "only on MSB-gains or MSB-undecided: phase_board_multi_released -> phase_board_read_brdj-1 -> audit -> "
+    "phase_board_read_brdj-1_outcome",
+)
+
+
+def growth_end_refusal(outcome_code, upto, grow=None, sealed=False):
+    """(Pure.) GROWTH_END_RULE with this record: on DHR-drive-grow and with `sealed` (origin/main's ledger holds
+    phase_board_dial_growth_end equal to `growth_end()`), the freeze reads the pilot and refuses a batch; otherwise the
+    sealed `freeze_growth_refusal`. -> why refused, or None."""
+    if sealed and outcome_code == GROWTH_END_CELL:
+        return None if upto == PILOT_PART else (f"{outcome_code} under {KEY_GROWTH_END}: the freeze reads the pilot, "
+                                                f"not {upto}")
+    return freeze_growth_refusal(outcome_code, upto, grow)
+
+
+def growth_end_state(entry):
+    """(Pure.) True when the ledger entry holds this record equal to the code, False when it lacks it; a different
+    record refuses (SystemExit: the code moved after the seal)."""
+    rec = (entry or {}).get(KEY_GROWTH_END)
+    if rec is None:
+        return False
+    if rec != growth_end():
+        raise SystemExit(f"origin/main's {KEY_GROWTH_END} is not this code's: the code moved after the seal")
+    return True
+
+
+def growth_end_dfx(ship_list):
+    """(Pure.) GROWTH_END_CHANGES['effects']: every effect switch DFX-off-plugin, decided without the 28; refuses
+    (SystemExit) if an effect switch is on `ship_list` (the pilot's Holm ships less DRT's removals)."""
+    on = sorted(e for e in EFFECT_SWITCHES if e in set(ship_list))
+    if on:
+        raise SystemExit(f"{on} on the ship list: {KEY_GROWTH_END}'s effects rule does not hold (to the orchestrator)")
+    code = B_code({"plugin_ships": False}, DFX_TABLE)
+    return {e: code for e in EFFECT_SWITCHES}
+
+
+def growth_end():
+    """`phase_board_dial_growth_end`'s body (zero renders; deterministic: the freeze on DHR-drive-grow, the entry runner
+    and the page refuse unless origin/main's ledger holds exactly this)."""
+    d = {
+        "declared": ("2026-12-17, the brd-dial next plan (sha256 4cc8d302...) with its review PASS WITH AMENDMENTS (the 11 "
+                     "binding amendments accepted; the zero-render suggestions adopted) and the orchestrator's "
+                     "resolution; an amendment by addition: the sealed bodies are unchanged; zero renders"),
+        "by": GROWTH_END_BY, "user": GROWTH_END_USER, "overrides": GROWTH_END_OVERRIDES, "cell": GROWTH_END_CELL,
+        "reasons": GROWTH_END_REASONS, "changes": GROWTH_END_CHANGES, "gate": GROWTH_END_GATE,
+        "released_songs": RELEASED_N,
+        "runner": {"rule": RUN_RULE, "control": CONTROL_RULE_RUN, "dks": DKS_RUN_RULE, "released": RELEASED_RULE,
+                   "same_sound": SAME_SOUND_RULE, "code": "learn/board_dial_run.py"},
+        "page": {"rule": PAGE_RULE, "db": PAGE_DB, "card_beside": CARD_BESIDE, "audit_caveat": AUDIT_CAVEAT,
+                 "code": "learn/board_dial_page.py"},
+        "named_next": NAMED_NEXT, "freeze_mps": FREEZE_MPS,
+        "renders_about": {"freeze_pick_calls": 258, "dks": 9600, "released": 3200,
+                          "note": "expectations, not limits; every hand-back reports the renders used"},
+        "seal_order": list(SEAL_ORDER),
+        "guards": ["every freeze stage on DHR-drive-grow, the runner and the page read origin/main's ledger "
+                   "(product_parity.main_entry) and refuse unless it holds this record equal to the code",
+                   "the runner refuses unless origin/main holds " + KEY_FREEZE + " equal to freeze.json's sha256",
+                   "an install needs " + KEY_RELEASED + " and " + KEY_BUILT_OUT + " (dks_next 'page')"],
+        "keys": {"this": KEY_GROWTH_END, "freeze": KEY_FREEZE, "built": KEY_BUILT, "built_outcome": KEY_BUILT_OUT,
+                 "released": KEY_RELEASED, "read": KEY_READ, "read_outcome": KEY_READ_OUT},
+        "code": ["learn/board_dial.py", "learn/dial_read.py", "learn/board_dial_run.py", "learn/board_dial_page.py"],
+    }
+    return json.loads(json.dumps(d, ensure_ascii=False))
+
+
 # --- the command line (zero renders) ----------------------------------------------------------------------------------------------
 
 def main(argv=None):
@@ -2128,6 +2337,7 @@ def main(argv=None):
     sub.add_parser("declare")
     sub.add_parser("amend")
     sub.add_parser("freeze-amend")
+    sub.add_parser("growth-end")
     a = ap.parse_args(argv)
     if a.cmd == "table":
         for name, why in table_report().items():
@@ -2137,6 +2347,8 @@ def main(argv=None):
         print(json.dumps({KEY_PILOT_AMEND: pilot_amend()}, indent=1, ensure_ascii=False))
     elif a.cmd == "freeze-amend":
         print(json.dumps({KEY_FREEZE_AMEND: freeze_amend()}, indent=1, ensure_ascii=False))
+    elif a.cmd == "growth-end":
+        print(json.dumps({KEY_GROWTH_END: growth_end()}, indent=1, ensure_ascii=False))
     else:
         print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
 

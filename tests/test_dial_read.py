@@ -621,15 +621,56 @@ def test_effects_beside_reads_each_effect_switch():
 def test_the_freeze_reads_the_growths_end(tmp_path):
     res = {"outcome": {"code": "DHR-drive-grow"}}
     with pytest.raises(SystemExit, match="Phase 2 first"):
-        R.freeze_growth(res, "pilot", tmp_path)
+        R.freeze_growth(res, "pilot", tmp_path, entry={})
     with pytest.raises(SystemExit, match="no grow.json"):
-        R.freeze_growth(res, "batch1", tmp_path)
+        R.freeze_growth(res, "batch1", tmp_path, entry={})
     R.write_once(R.read_paths("batch1", tmp_path)["grow"], {"grow": True})
     with pytest.raises(SystemExit, match="has not ended"):
-        R.freeze_growth(res, "batch1", tmp_path)
+        R.freeze_growth(res, "batch1", tmp_path, entry={})
     R.write_once(R.read_paths("batch2", tmp_path)["grow"], {"grow": False})
-    assert R.freeze_growth(res, "batch2", tmp_path) == {"grow": False}
-    assert R.freeze_growth({"outcome": {"code": "DHR-drive-freeze"}}, "pilot", tmp_path) is None
+    assert R.freeze_growth(res, "batch2", tmp_path, entry={}) == ({"grow": False}, False)
+    assert R.freeze_growth({"outcome": {"code": "DHR-drive-freeze"}}, "pilot", tmp_path, entry={}) == (None, False)
+
+
+def test_the_growth_end_record_lets_the_freeze_read_the_pilot_on_drive_grow_only(tmp_path):
+    """phase_board_dial_growth_end (the user's route call of 2026-12-17): with origin/main holding it equal to the
+    code, DHR-drive-grow freezes at pilot size and refuses a batch; without it the sealed rule stands; a record off the
+    code refuses; other cells keep the sealed rule."""
+    ge = {D.KEY_GROWTH_END: D.growth_end()}
+    grow = {"outcome": {"code": "DHR-drive-grow"}}
+    assert R.freeze_growth(grow, "pilot", tmp_path, entry=ge) == (None, True)
+    with pytest.raises(SystemExit, match="reads the pilot, not batch1"):
+        R.freeze_growth(grow, "batch1", tmp_path, entry=ge)
+    with pytest.raises(SystemExit, match="Phase 2 first"):
+        R.freeze_growth(grow, "pilot", tmp_path, entry={})
+    with pytest.raises(SystemExit, match="not this code's"):
+        R.freeze_growth(grow, "pilot", tmp_path, entry={D.KEY_GROWTH_END: {"declared": "x"}})
+    with pytest.raises(SystemExit, match="Phase 2 first"):                                 # DHR-wide: not overridden
+        R.freeze_growth({"outcome": {"code": "DHR-wide"}}, "pilot", tmp_path, entry=ge)
+    assert R.freeze_growth({"outcome": {"code": "DHR-drive-freeze"}}, "pilot", tmp_path, entry=ge) == (None, False)
+
+
+def test_the_freeze_windows_never_open_the_28_under_the_growth_end(tmp_path, monkeypatch):
+    """The 28 held-out effect songs stay unopened (a path that raises on open), the released set is brdu-1's 11."""
+    from learn import board_fx as BF
+    from learn import board_one as O
+    from learn import board_one_check as OC
+    from learn import board_tame_built as TB
+
+    def boom(*a, **k):
+        raise AssertionError("the 28 held-out effect songs were opened")
+    monkeypatch.setattr(BF, "part_root", boom)
+    monkeypatch.setattr(TB, "set_songs", lambda s, data=None: [f"{s}-t{i}" for i in range(2)])
+    monkeypatch.setattr(OC, "stored_dir", lambda s, t, data=None: tmp_path / s / t)
+    rel = {"released": {f"r{i}": "x" for i in range(5)}, "released-2": {f"q{i}": "x" for i in range(6)}}
+    monkeypatch.setattr(O, "released_songs", lambda: rel)
+    w = R.freeze_windows(tmp_path, growth_end=True)
+    assert w["dfx"] == [] and len(w["released"]) == D.RELEASED_N == 11 and len(w["dcl"]) == 4
+    with pytest.raises(AssertionError, match="opened"):
+        R.freeze_windows(tmp_path)                                                         # the sealed path opens them
+    monkeypatch.setattr(O, "released_songs", lambda: {"released": {"r0": "x"}})
+    with pytest.raises(SystemExit, match="not brdu-1's 11"):
+        R.freeze_windows(tmp_path, growth_end=True)
 
 
 def test_the_pick_presets_are_dry_with_cen_off_the_list(tmp_path, monkeypatch):
@@ -689,7 +730,7 @@ def test_the_freeze_stages_end_to_end_on_made_up_fans(tmp_path, monkeypatch):
             (d / "answers.json").write_text(json.dumps({"cls": "clean"}))
             wins[kind].append((f"t{kind}{i}", d) + (("clean",) if kind == "dcl" else (["delay"],) if kind == "dfx"
                                                     else ()))
-    monkeypatch.setattr(R, "freeze_windows", lambda data=None: wins)
+    monkeypatch.setattr(R, "freeze_windows", lambda data=None, growth_end=False: wins)
     calls = R.pilot_freeze("pilot", tmp_path, log=quiet)
     assert len(calls["songs"]) == 6 and calls["dcl"]["code"] in {c["code"] for c in D.DCL_TABLE}
     assert D.INPUT_GAIN not in calls["pick_ships"] and all(set(s["presets"]) == set(D.AMPS) for s in calls["songs"])
@@ -725,3 +766,60 @@ def test_the_freeze_stages_end_to_end_on_made_up_fans(tmp_path, monkeypatch):
     assert all(set(v["per_amp"]["bars"]) == set(D.AMPS) for v in body["dfx_detail"].values())
     with pytest.raises(SystemExit):
         R.pilot_freeze_write("pilot", tmp_path, log=quiet)                                    # written once
+
+
+def test_the_freeze_stages_under_the_growth_end_read_no_effect_song(tmp_path, monkeypatch):
+    """phase_board_dial_growth_end in force: freeze-calls holds the 32 + 11 kinds only (no DFX song), every effect is
+    DFX-off-plugin without the 28, the released on-rates per picked amp beside, and a mismatched calls file refuses."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    pytest.importorskip("scipy")
+    import subprocess
+
+    from scripts import model_preset as MP
+
+    _pilot_world(tmp_path, monkeypatch, np)
+    quiet = lambda *_: None                                                                    # noqa: E731
+    R.pilot_fit("pilot", tmp_path, log=quiet)
+    R.pilot_read("pilot", tmp_path, log=quiet)
+    rp = R.read_paths("pilot", tmp_path)
+    res = {"paths": rp, "outcome": {"code": "DHR-drive-grow"}, "growth_end": True,
+           "drt": {"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "sha256": "x"}}
+    monkeypatch.setattr(R, "freeze_guard", lambda upto, data=None, refit=False, entry=None: res)
+    rng = np.random.default_rng(1)
+    wins, asked = {"dcl": [], "dfx": [], "released": []}, []
+    for kind, n in (("dcl", 2), ("released", 2)):
+        for i in range(n):
+            d = tmp_path / "win" / f"{kind}{i}"
+            d.mkdir(parents=True)
+            y = rng.normal(0, 0.05, 480000).astype(np.float32)
+            np.savez(d / "window.npz", stem=y, mix=y + rng.normal(0, 0.01, 480000).astype(np.float32))
+            (d / "answers.json").write_text(json.dumps({"cls": "crunch"}))
+            wins[kind].append((f"t{kind}{i}", d) + (("crunch",) if kind == "dcl" else ()))
+
+    def windows(data=None, growth_end=False):
+        asked.append(growth_end)
+        return wins
+    monkeypatch.setattr(R, "freeze_windows", windows)
+    calls = R.pilot_freeze("pilot", tmp_path, log=quiet)
+    assert asked == [True] and calls["growth_end"] is True and {s["kind"] for s in calls["songs"]} == {"dcl",
+                                                                                                         "released"}
+    monkeypatch.setattr(MP, "interpreters", lambda: {"torch": "py-t", "main": "py-m", "msst": "py-s"})
+    monkeypatch.setattr(R, "settings_of", lambda amp, cls, w: (0, {"amp": amp}))
+
+    def fake_run(args, cwd=None, capture_output=True, text=True):
+        stage, d = args[4], pathlib.Path(args[5])
+        if stage == "answers":
+            (d / "answers.json").write_text(json.dumps({"cls": args[7], "answers": {"pr12": "m"}}))
+        elif stage == "render":
+            (d / "renders.json").write_text("{}")
+        else:
+            (d / "preset.json").write_text(json.dumps({"amp": "sw50r", "distances": {"sw50r": 0.1}}))
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    R.pilot_freeze_pick("pilot", tmp_path, shard="0/1", log=quiet)
+    body = R.pilot_freeze_write("pilot", tmp_path, log=quiet)
+    assert body["growth_end"] is True and body["dfx"] == {e: "DFX-off-plugin" for e in D.EFFECT_SWITCHES}
+    assert all(v["dfx_songs_opened"] is False for v in body["dfx_detail"].values())
+    assert set(body["released_on_rates"]) == set(D.EFFECT_SWITCHES) and body["renders"]["render_calls"] == 24
+    assert not any(k.startswith("dfx-") for k in body["picks"])
