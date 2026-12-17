@@ -21,7 +21,13 @@ U4, the pilot (ledger phase_board_dial_pilot_amend; every step also needs phase_
     $MSST -u -m learn.dial_read pilot-fit --refit --data-dir D                  # DHR-capped only: capped fits at cap 200
     $MSST -m learn.dial_read pilot-read --refit --data-dir D                    # -> reads/pilot-cap200/report.json, once
     $MSST -m learn.dial_read pilot-outcome [--refit] --data-dir D               # after phase_board_dial_pilot's seal
-    $MSST -u -m learn.dial_read pilot-freeze [--upto batch<n>] --data-dir D     # refused until phase_board_dial_freeze_amend
+    $MSST -m learn.dial_read pilot-effects --data-dir D                         # the audit's effects beside (report-only)
+    $MSST -u -m learn.dial_read pilot-freeze [--upto batch<n>] --data-dir D     # -> freeze-calls.json (zero renders)
+    $MAIN -u -m learn.dial_read pilot-freeze-pick [--upto ..] --shard k/3 --data-dir D   # the amp pick (renders)
+    $MAIN -m learn.dial_read pilot-freeze-write [--upto ..] --data-dir D        # -> freeze.json (once)
+
+The freeze's three stages refuse until origin/main's ledger holds phase_board_dial_freeze_amend (`board_dial.freeze_amend`:
+FREEZE_PICK_RULE, GROWTH_END_RULE) and the growth has ended.
 
 A batch's fits and the freeze refuse unless the pilot's report and outcome are sealed with a cell that leads there and
 DRT's record is sealed (but on DHR-fx): `board_dial.PILOT_GATE_RULE`.
@@ -766,13 +772,19 @@ def read_paths(upto, data=None, refit=False):
     return {"root": r, "nets": r / "nets", "outs": r / "outs", "fits": r / "fits.jsonl", "seeds": r / "seeds.json",
             "pick": r / "pick.json", "gradcheck": r / "gradcheck.json", "report": r / "report.json",
             "grow": r / "grow.json", "freeze": r / "freeze.json", "fnets": r / "freeze-nets",
-            "outcome": r / "outcome.json"}
+            "outcome": r / "outcome.json", "fcalls": r / "freeze-calls.json", "fpick": r / "freeze-pick"}
 
 
 def drt_path(data=None):
-    """DRT's record (A4; coded in its own PR): <data>/board-dial/realamp/drt.json, {"code": a DRT cell, "removed":
-    [heads]}, sealed as phase_board_dial_realamp."""
+    """DRT's report (A4, `learn/dial_drt.py`): <data>/board-dial/realamp/drt.json, {"code": a DRT cell, "removed":
+    [heads], ...}, sealed as phase_board_dial_realamp."""
     return D.root(data) / "realamp" / "drt.json"
+
+
+def drt_outcome_path(data=None):
+    """DRT's outcome (DRT_OUTCOME_RULE, the PR #745 review's F6): <data>/board-dial/realamp/outcome.json, {"code",
+    "removed", "report_sha256"}, sealed as phase_board_dial_realamp_outcome after the report's audit."""
+    return D.root(data) / "realamp" / "outcome.json"
 
 
 def sealed_pilot(data=None, entry=None):
@@ -808,13 +820,18 @@ def pilot_result(step, data=None, entry=None):
     if e[D.KEY_PILOT_OUT].get("code") != out["code"]:
         raise SystemExit(f"{D.KEY_PILOT_OUT}'s code is not outcome.json's")
     drt = None
-    if e.get(D.KEY_REALAMP):
-        why = PP.seal_refusal(e, D.KEY_REALAMP, B.file_sha(drt_path(data)) if drt_path(data).exists() else "none")
-        if why:
-            raise SystemExit(why)
-        drt = {**json.loads(drt_path(data).read_text()), "sha256": B.file_sha(drt_path(data))}
+    if e.get(D.KEY_REALAMP_OUT):                         # DRT_OUTCOME_RULE (F6): the cell from the sealed outcome only
+        for key, path in ((D.KEY_REALAMP, drt_path(data)), (D.KEY_REALAMP_OUT, drt_outcome_path(data))):
+            why = PP.seal_refusal(e, key, B.file_sha(path) if path.exists() else "none")
+            if why:
+                raise SystemExit(why)
+        drt = {**json.loads(drt_outcome_path(data).read_text()), "sha256": B.file_sha(drt_outcome_path(data))}
+        if drt.get("report_sha256") != e[D.KEY_REALAMP]["sha256"]:
+            raise SystemExit(f"{drt_outcome_path(data)} is not the sealed report's outcome")
+        if e[D.KEY_REALAMP_OUT].get("code") != drt.get("code"):
+            raise SystemExit(f"{D.KEY_REALAMP_OUT}'s code is not outcome.json's")
         if not isinstance(drt.get("removed"), list):
-            raise SystemExit(f"{drt_path(data)}: no 'removed' list")
+            raise SystemExit(f"{drt_outcome_path(data)}: no 'removed' list")
     why = D.pilot_gate(step, out["code"], drt and drt.get("code"))
     if why:
         raise SystemExit(why)
@@ -940,6 +957,39 @@ def head_gate_rows(test, preds, consts, head, part, which="cen"):
 def class_gate_rows(test, preds):
     return [{"cluster": r["di"], "label": r["label"], "y": int(r["cls"] == "crunch"), "p": preds[r["id"]]["cls_p"],
              "id": r["id"], "group": r["group"], "quiet": D.quiet(r["render_lufs"])} for r in test if r["cls"]]
+
+
+def effect_auc_rows(cells, preds, e):
+    """(Pure.) EFFECTS_BESIDE_RULE's rows for one effect switch over every cell's test rows: the truth (on 1) and the
+    ensemble p, clustered by DI file and by label."""
+    return [{"cluster": r["di"], "label": r["label"], "y": int(r["sw"][e]), "p": preds[r["id"]]["sw"][e]}
+            for c in cells.values() for r in c["test"] if r["sw"].get(e) is not None and r["id"] in preds]
+
+
+def effects_beside(cells, preds, n=1000):
+    """EFFECTS_BESIDE_RULE (the pilot audit's call, report-only): each effect switch's threshold-free AUC with its 90%
+    interval (the wider clustering) and its on-calls (p above 0.5: all, right, truly on)."""
+    out = {}
+    for e in D.EFFECT_SWITCHES:
+        rows = effect_auc_rows(cells, preds, e)
+        g = D.gate_class(rows, n)
+        on = [r for r in rows if r["p"] > 0.5]
+        out[e] = {"auc": g["auc"], "lo90": g["lo90"], "hi90": g["hi90"], "n": len(rows),
+                  "on_calls": len(on), "on_right": sum(r["y"] for r in on), "truly_on": sum(r["y"] for r in rows)}
+    return out
+
+
+def read_class_counts(upto, data=None, entry=None):
+    """CLASS_COUNTS_RULE for a read: every part's draw as drawn and as rendered (its render rows' alternates)."""
+    from learn import dial_fans as DF
+
+    out = {}
+    for part in parts_upto(upto):
+        d = DF.sealed_draw(part, data, entry)
+        r = DF.rows_by_id(DF.fan_paths(part, data)["rows"], "render")
+        out[part] = D.class_counts(d["examples"], {i: x.get("alt") or 0 for i, x in r.items()
+                                                   if not x.get("refused_all")})
+    return out
 
 
 def part_of(head):
@@ -1407,6 +1457,10 @@ def pilot_read(upto=D.PILOT_PART, data=None, refit=False, log=print):
               "each_example_tested_once": all(v == 1 for v in once.values()),
               "every_example_predicted": set(preds) == set(once)}
     doc = dhr_doc(cells, preds, curve, [f for f in fits if f["net"] == net], READ_BOOT)
+    doc["effects_beside"] = {"rule": D.EFFECTS_BESIDE_RULE, "by": D.AUDIT_CALLS_BY,
+                             "effects": effects_beside(cells, preds, READ_BOOT)}
+    doc["class_counts"] = {"rule": D.CLASS_COUNTS_RULE, "by": D.AUDIT_CALLS_BY,
+                           "parts": read_class_counts(upto, data)}
     if not all(checks.values()):
         doc["code"] = DHR_FAULT
         doc["dhr"] = {**doc["dhr"], "code": DHR_FAULT, "cell_before_the_fault": doc["dhr"]["code"],
@@ -1424,9 +1478,40 @@ def pilot_read(upto=D.PILOT_PART, data=None, refit=False, log=print):
         before = json.loads(prev_rp["report"].read_text())["gates"]
         mb = json.loads(DF.fan_paths(upto, data)["verify"].read_text())["stems"]["mb_an_example"]
         g = D.grow_step(before, doc["gates"], PS.free_gb(), mb)
+        fx_before = previous_effects(prev, prev_rp, net, data)
+        flat = D.effects_flat(fx_before, doc["effects_beside"]["effects"], g["grow"])
         write_once(rp["grow"], {"schema": PILOT_SCHEMA["grow"], **g, "before": prev, "after": upto,
+                                "effects_beside": {"before": fx_before, "after": doc["effects_beside"]["effects"],
+                                                   **flat, "rule": D.EFFECTS_BESIDE_RULE, "report_only": True},
                                 "time": time.strftime("%Y-%m-%d %H:%M:%S")})
-        log(f"GROW: {g['why']}")
+        log(f"GROW: {g['why']}" + ("; EFFECTS FLAT (report-only)" if flat["flat"] else ""))
+    return doc
+
+
+def previous_effects(prev, prev_rp, net, data=None):
+    """The previous read's effects beside: its report's, or (the pilot's report predates the audit's call) recomputed
+    from its stored full-size outputs on its own cells."""
+    rep_ = json.loads(prev_rp["report"].read_text())
+    if rep_.get("effects_beside"):
+        return rep_["effects_beside"]["effects"]
+    rows, loader, cents = fan_inputs(prev, data)
+    cells = pilot_cells(rows, truth_units(rows, loader), cents)
+    return effects_beside(cells, outs_of(prev_rp, net, "p100", cells), READ_BOOT)
+
+
+def pilot_effects(upto=D.PILOT_PART, data=None, log=print):
+    """EFFECTS_BESIDE_RULE on a read already written (report-only; writes effects.json beside, never the report): the
+    pilot's, whose report predates the audit's call."""
+    pilot_guard(data)
+    rp, pp = fit_paths(upto, data)
+    net = json.loads(pp["pick"].read_text())["net"]
+    rows, loader, cents = fan_inputs(upto, data)
+    cells = pilot_cells(rows, truth_units(rows, loader), cents)
+    doc = {"rule": D.EFFECTS_BESIDE_RULE, "by": D.AUDIT_CALLS_BY, "report_only": True,
+           "effects": effects_beside(cells, outs_of(rp, net, "p100", cells), READ_BOOT),
+           "class_counts": read_class_counts(upto, data), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    (rp["root"] / "effects.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    log(f"EFFECTS {upto}: {json.dumps(doc['effects'])}")
     return doc
 
 
@@ -1487,11 +1572,9 @@ def window_inputs(stem, mix):
     return x, lu, lag
 
 
-def window_calls(nets, lag, stem, mix):
-    """The frozen nets' p(crunch) and effect-switch probabilities on one stored window, over both halves and the seeds,
-    per amp (FREEZE_AMPS_RULE: the product writes the stock-DI-picked amp's answer, it does not average) with the
-    three amps' mean beside. The class head reads the audio alone, so its call is the same on every amp (the spread
-    is recorded as a check)."""
+def input_calls(nets, lag, x, lu, lg, amps=D.AMPS):
+    """The nets' readout on one window's inputs (window_inputs'), per amp over both halves and the seeds: every head
+    (cont medians, switch probabilities, mic picks) and p(crunch). -> ({amp: readout}, every output)."""
     import numpy as np
 
     from learn import dial_net as N
@@ -1499,9 +1582,8 @@ def window_calls(nets, lag, stem, mix):
     from learn import pretrain_set as PS
     from learn import song_model as SM
 
-    x, lu, lg = window_inputs(stem, mix)
     outs, by_amp = [], {}
-    for amp in D.AMPS:
+    for amp in amps:
         xs = SM.norm_feat(PS.dequant(x))
         PS.mask_half_a(xs, np.asarray([True, False]))
         c = np.stack([N.cond_vec(amp, lu[h]) for h in range(2)])
@@ -1509,8 +1591,23 @@ def window_calls(nets, lag, stem, mix):
         mine = [o for per in res for o in per]
         r = N.readout(mine)
         by_amp[amp] = {"cls_p": float(r["cls_p"]),
-                       "sw": {e: float(r["sw_p"][F.SW.index(e)]) for e in D.EFFECT_SWITCHES}}
+                       "cont": {k: float(v) for k, v in zip(F.CONT, r["a2"])},
+                       "sw": {k: float(v) for k, v in zip(F.SW, r["sw_p"])},
+                       "cat": {k: int(v) for k, v in zip(F.CAT, r["mics"])}}
         outs += mine
+    return by_amp, outs
+
+
+def window_calls(nets, lag, stem, mix):
+    """The frozen nets' readout on one stored window, over both halves and the seeds, per amp (every head:
+    FREEZE_PICK_RULE writes each amp's preset and reads the picked amp's effect calls) with the three amps' mean
+    beside. The class head reads the audio alone, so its call is the same on every amp (the spread is recorded as a
+    check)."""
+    from learn import dial_net as N
+    from learn import full_space as F
+
+    x, lu, lg = window_inputs(stem, mix)
+    by_amp, outs = input_calls(nets, lag, x, lu, lg)
     r = N.readout(outs)
     cl = [v["cls_p"] for v in by_amp.values()]
     return {"cls_p": float(r["cls_p"]), "cls_spread": max(cl) - min(cl), "by_amp": by_amp,
@@ -1546,17 +1643,43 @@ def freeze_waits(data=None, entry=None):
     if not (e or {}).get(D.KEY_FREEZE_AMEND):
         raise SystemExit(f"the freeze waits on the later PR: origin/main's ledger has no {D.KEY_FREEZE_AMEND} (the "
                          f"freeze's amp pick, DRT and the growth's end)")
+    if e[D.KEY_FREEZE_AMEND] != D.freeze_amend():
+        raise SystemExit(f"origin/main's {D.KEY_FREEZE_AMEND} is not this code's: the code moved after the seal")
+
+
+def freeze_growth(res, upto, data=None, refit=False):
+    """GROWTH_END_RULE: refuse unless the growth has ended at `upto` (its grow.json says grow false) on a Phase 2 cell,
+    or `upto` is the pilot on DHR-drive-freeze."""
+    rp = read_paths(upto, data, refit)
+    grow = json.loads(rp["grow"].read_text()) if upto != D.PILOT_PART and rp["grow"].exists() else None
+    why = D.freeze_growth_refusal(res["outcome"]["code"], upto, grow)
+    if why:
+        raise SystemExit(why)
+    return grow
+
+
+def freeze_guard(upto, data=None, refit=False, entry=None):
+    """Every freeze stage: the pilot's amendment, the freeze's amendment (R1), the pilot's result (F4) and the growth's
+    end. -> pilot_result's."""
+    pilot_guard(data, entry)
+    freeze_waits(data, entry)                             # R1: the later PR's amendment first
+    res = pilot_result("freeze", data, entry)             # F4's guard, before anything heavy
+    freeze_growth(res, upto, data, refit)
+    return res
+
+
+def pick_presets(calls, cen, ships, cls):
+    """(Pure.) FREEZE_PICK_RULE's three dry per-amp answers for one window, unit space: the model's value on each pick
+    ship (`board_dial.pick_ships`), Cen's at `cls` elsewhere, the effects off. -> {amp: written}."""
+    return {a: D.written(calls["by_amp"][a], cen["given"]["cells"][f"{a}|{cls}"], set(ships)) for a in D.AMPS}
 
 
 def pilot_freeze(upto, data=None, refit=False, log=print):
-    """freeze.json (once): the picked net on every example of the parts read (FREEZE_RULE), each state's sha256, the
-    ship list (A1 on the last read, Holm over every head read, DRT's removals from its sealed record), Cen over every
-    centre label, and the zero-render reads DCL, DFX (per amp) and the brdi-1 on-rates. Refused unless the pilot's
-    result leads to the freeze (PILOT_GATE_RULE, F4). Its sha256 is sealed as phase_board_dial_freeze before any board
-    render."""
-    pilot_guard(data)
-    freeze_waits(data)                                    # R1: the later PR's amendment first
-    res = pilot_result("freeze", data)                    # F4's guard, before anything heavy
+    """The freeze's first stage (the msst venv, zero renders): freeze-calls.json (once): the picked net on every example
+    of the parts read (FREEZE_RULE), each state's sha256, Cen over every centre label, DCL on the 32 built songs, and
+    every window's per-amp readout with the class FREEZE_PICK_RULE uses and its three dry presets for the amp pick.
+    Next: `pilot-freeze-pick` (renders), then `pilot-freeze-write` (freeze.json)."""
+    res = freeze_guard(upto, data, refit)
     import numpy as np
     import torch
 
@@ -1596,25 +1719,158 @@ def pilot_freeze(upto, data=None, refit=False, log=print):
     def calls(d):
         w = np.load(pathlib.Path(d) / "window.npz")
         return window_calls(nets, lag, w["stem"], w["mix"])
+    gates = {h: g for h, g in rep["every_head"]["gates"].items() if g}
+    pre = D.freeze_record(net, [], gates, rep["every_head"]["p_one_sided"], None, res["drt"])
     dcl_calls = {t: calls(d) for t, d, _ in win["dcl"]}
     dcl = D.dcl_read({t: ("crunch" if c["cls_p"] > 0.5 else "clean") for t, c in dcl_calls.items()},
                      {t: k for t, _, k in win["dcl"]})
     dcl["code"] = D.B_code(dcl["state"], D.DCL_TABLE)
-    fx_calls = {t: calls(d) for t, d, _ in win["dfx"]}
-    rel_calls = {t: calls(d) for t, d in win["released"]}
+    ships = D.pick_ships([h for h in pre["holm"]["ships"] if h not in set(pre["drt_removed"])])
+    songs = []
+    for kind, items in (("dcl", win["dcl"]), ("dfx", win["dfx"]), ("released", win["released"])):
+        for it in items:
+            t, d = it[0], it[1]
+            c = dcl_calls[t] if kind == "dcl" else calls(d)
+            stored = json.loads((pathlib.Path(d) / "answers.json").read_text())["cls"]
+            cls = D.pick_class(dcl["code"], "crunch" if c["cls_p"] > 0.5 else "clean", stored)
+            songs.append({"kind": kind, "tag": t, "dir": str(d), "calls": c, "stored_cls": stored, "cls": cls,
+                          "truth": it[2] if kind != "released" else None,
+                          "presets": pick_presets(c, allc, ships, cls)})
+    body = {"schema": "dial-freeze-calls-1", "net": net, "upto": upto, "report_sha256": B.file_sha(rp["report"]),
+            "states": [{"seed": s["seed"], "sha256": s["sha256"]} for s in states], "fits": recs,
+            "centres": allc, "dcl": dcl, "pick_ships": ships, "songs": songs, "pick_rule": D.FREEZE_PICK_RULE,
+            "dcl_class_spread_max": max((c["cls_spread"] for c in dcl_calls.values()), default=None),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    write_once(rp["fcalls"], body)
+    log(f"FREEZE CALLS {upto}: {len(songs)} songs, DCL {dcl['code']}, pick ships {ships}; next: pilot-freeze-pick")
+    return body
+
+
+PICK_STAGES = (("answers", "torch", "answers.json"), ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
+
+
+def settings_of(amp, cls, w):
+    """A written unit-space answer on amp as the plugin's settings (FREEZE_PICK_RULE): full_space.answer_settings on top
+    of the class's S. -> (select, {"module/key": value})."""
+    from learn import full_space as F
+    from learn import local_objective as LO
+    from learn import pipeline_fix as P
+
+    sel, S = P.A_menu_S()[amp][cls]
+    st = F.answer_settings(amp, S, [w["cont"].get(n, float("nan")) if w["cont"].get(n) is not None else float("nan")
+                                    for n in F.CONT],
+                           [w["sw"].get(n) for n in F.SW], [(w.get("cat") or {}).get(n) for n in F.CAT])
+    return sel, LO.sdict(st)
+
+
+def pick_dir(rp, song):
+    return rp["fpick"] / f"{song['kind']}-{song['tag']}"
+
+
+def pilot_freeze_pick(upto, data=None, refit=False, shard="0/1", log=print):
+    """The freeze's second stage (the main venv drives; renders): FREEZE_PICK_RULE per song in this shard: the stored
+    window copied, product_path's answers stage (the adopted model's stem features and input level; its own answers
+    kept as model_answers), the dial's three dry presets put in their place, product_path's render stage (6 render
+    calls) and its pick stage. Resumable: each stage runs once per song. At most 3 shards at once (the render rule)."""
+    import shutil
+    import subprocess
+
+    from learn import stem_pairs as SP
+    from scripts import model_preset as MP
+
+    freeze_guard(upto, data, refit)
+    rp = read_paths(upto, data, refit)
+    if not rp["fcalls"].exists():
+        raise SystemExit(f"{rp['fcalls']}: run pilot-freeze first")
+    doc = json.loads(rp["fcalls"].read_text())
+    k, n = SP.parse_shard(shard)
+    py = MP.interpreters()
+    root = pathlib.Path(__file__).resolve().parent.parent
+    mine = [s for i, s in enumerate(doc["songs"]) if i % n == k]
+    for s in mine:
+        d = pick_dir(rp, s)
+        _mk(d)
+        if not (d / "window.npz").exists():
+            shutil.copyfile(pathlib.Path(s["dir"]) / "window.npz", d / "window.npz")
+        for stage, role, done in PICK_STAGES:
+            if stage != "answers" and not _patched(d):
+                raise SystemExit(f"{d}: answers.json not patched with the dial's presets")
+            if not (d / done).exists():
+                if stage == "render":
+                    disk_guard()
+                args = [str(py[role]), "-u", "-m", "learn.product_path", stage, str(d)] + \
+                    (["--cls", s["cls"]] if stage == "answers" else [])
+                r = subprocess.run(args, cwd=root, capture_output=True, text=True)
+                if r.returncode:
+                    raise SystemExit(f"{s['kind']}-{s['tag']} {stage}: {r.stderr[-2000:]}")
+            if stage == "answers":
+                _patch_answers(d, s)
+        p = json.loads((d / "preset.json").read_text())
+        log(f"PICK {s['kind']}-{s['tag']}: {p['amp']}")
+    log(f"FREEZE PICK {upto} shard {shard}: {len(mine)} songs")
+
+
+def _patched(d):
+    return "model_answers" in json.loads((d / "answers.json").read_text())
+
+
+def _patch_answers(d, song):
+    """answers.json: the adopted model's answers kept as model_answers; the dial's dry presets as answers."""
+    a = json.loads((d / "answers.json").read_text())
+    if "model_answers" in a:
+        return
+    if a["cls"] != song["cls"]:
+        raise SystemExit(f"{d}: answers.json's class is not the freeze's")
+    dial = {}
+    for amp in D.AMPS:
+        sel, st = settings_of(amp, song["cls"], song["presets"][amp])
+        dial[amp] = {"select": sel, "settings": st, "from": "brd-dial (FREEZE_PICK_RULE)"}
+    a["model_answers"], a["answers"] = a["answers"], dial
+    (d / "answers.json").write_text(json.dumps(a, indent=1, sort_keys=True) + "\n")
+
+
+def pilot_freeze_write(upto, data=None, refit=False, log=print):
+    """The freeze's last stage (zero renders): freeze.json (once) from freeze-calls.json and every song's pick: the ship
+    list (Holm, DRT's removals, DCL, DFX), DFX and the brdi-1 on-rates on each song's picked amp
+    (`board_dial.dfx_picked`; every amp's beside). Its sha256 is sealed as phase_board_dial_freeze before any board
+    render."""
+    from learn import board as B
+
+    res = freeze_guard(upto, data, refit)
+    rp = read_paths(upto, data, refit)
+    doc = json.loads(rp["fcalls"].read_text())
+    rep = json.loads(rp["report"].read_text())
+    if doc["report_sha256"] != B.file_sha(rp["report"]):
+        raise SystemExit("freeze-calls.json is not this read's")
+    picks, miss = {}, []
+    for s in doc["songs"]:
+        p = pick_dir(rp, s) / "preset.json"
+        if not p.exists():
+            miss.append(f"{s['kind']}-{s['tag']}")
+            continue
+        q = json.loads(p.read_text())
+        picks[(s["kind"], s["tag"])] = {"amp": q["amp"], "distances": q["distances"], "sha256": B.file_sha(p)}
+    if miss:
+        raise SystemExit(f"{len(miss)} songs not picked yet: {miss[:5]}")
+    gates = {h: g for h, g in rep["every_head"]["gates"].items() if g}
     ships = {h for h, g in rep["every_head"]["gates"].items() if g and g["ships"]}
-    dfx, rates, dfx_detail = {}, {}, {}
+    by = {k: {s["tag"]: s for s in doc["songs"] if s["kind"] == k} for k in ("dcl", "dfx", "released")}
+    fx_calls = {t: s["calls"] for t, s in by["dfx"].items()}
+    rel_calls = {t: s["calls"] for t, s in by["released"].items()}
+    dfx, rates, detail = {}, {}, {}
     for e in D.EFFECT_SWITCHES:
         mod = e.split("/", 1)[0]
-        got = D.dfx_per_amp(e, fx_calls, {t: mod in fx for t, _, fx in win["dfx"]}, rel_calls, ships)
-        dfx[e], rates[e], dfx_detail[e] = got["code"], got["released_rates"], got
-    body = D.freeze_record(net, [{"seed": s["seed"], "sha256": s["sha256"]} for s in states],
-                           {h: g for h, g in rep["every_head"]["gates"].items() if g},
-                           rep["every_head"]["p_one_sided"], allc, res["drt"], dcl, dfx, rates, parts_upto(upto))
-    body.update({"schema": PILOT_SCHEMA["freeze"], "report_sha256": B.file_sha(rp["report"]), "fits": recs,
-                 "pilot_outcome": res["outcome"], "amps_rule": D.FREEZE_AMPS_RULE, "dfx_detail": dfx_detail,
-                 "dcl_class_spread_max": max((c["cls_spread"] for c in dcl_calls.values()), default=None),
-                 "dcl_calls": dcl_calls, "dfx_calls": fx_calls, "released_calls": rel_calls,
+        got = D.dfx_picked(e, fx_calls, {t: mod in s["truth"] for t, s in by["dfx"].items()}, rel_calls, ships,
+                           {t: picks[("dfx", t)]["amp"] for t in by["dfx"]} |
+                           {t: picks[("released", t)]["amp"] for t in by["released"]})
+        dfx[e], rates[e], detail[e] = got["code"], got["released_rate"], got
+    body = D.freeze_record(doc["net"], doc["states"], gates, rep["every_head"]["p_one_sided"], doc["centres"],
+                           res["drt"], doc["dcl"], dfx, rates, parts_upto(upto))
+    body.update({"schema": PILOT_SCHEMA["freeze"], "report_sha256": doc["report_sha256"], "fits": doc["fits"],
+                 "calls_sha256": B.file_sha(rp["fcalls"]), "pilot_outcome": res["outcome"],
+                 "pick_rule": D.FREEZE_PICK_RULE, "dfx_detail": detail,
+                 "picks": {f"{k}-{t}": v for (k, t), v in sorted(picks.items())},
+                 "renders": {"render_calls": 6 * len(picks), "renders": 12 * len(picks)},
                  "time": time.strftime("%Y-%m-%d %H:%M:%S")})
     write_once(rp["freeze"], body)
     log(f"FREEZE {upto}: ship list {body['ship_list']}; for the ledger's {D.KEY_FREEZE}: sha256 "
@@ -1628,14 +1884,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.dial_read", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("prep", "gradcheck", "fit", "read", "outcome", "pilot-gradcheck", "pilot-fit", "pilot-read",
-              "pilot-outcome", "pilot-freeze"):
+              "pilot-outcome", "pilot-effects", "pilot-freeze", "pilot-freeze-pick", "pilot-freeze-write"):
         p = sub.add_parser(c)
         p.add_argument("--data-dir", default=None)
         if c == "prep":
             p.add_argument("--shard", default="0/1")
         if c.startswith("pilot-") and c != "pilot-outcome":
             p.add_argument("--upto", default=D.PILOT_PART)
-        if c in ("pilot-fit", "pilot-read", "pilot-outcome", "pilot-freeze"):
+        if c == "pilot-freeze-pick":
+            p.add_argument("--shard", default="0/1", help="k/n, at most 3 at once (the render rule)")
+        if c in ("pilot-fit", "pilot-read", "pilot-outcome", "pilot-freeze", "pilot-freeze-pick", "pilot-freeze-write"):
             p.add_argument("--refit", action="store_true",
                            help=f"DHR-capped's re-fit folder (reads/<part>-cap{D.CAP_REFIT})")
     a = ap.parse_args(argv)
@@ -1645,6 +1903,12 @@ def main(argv=None):
         pilot_gradcheck(a.upto, a.data_dir)
     elif a.cmd == "pilot-outcome":
         pilot_outcome(a.data_dir, a.refit)
+    elif a.cmd == "pilot-effects":
+        pilot_effects(a.upto, a.data_dir)
+    elif a.cmd == "pilot-freeze-pick":
+        pilot_freeze_pick(a.upto, a.data_dir, a.refit, a.shard)
+    elif a.cmd == "pilot-freeze-write":
+        pilot_freeze_write(a.upto, a.data_dir, a.refit)
     elif a.cmd.startswith("pilot-"):
         {"pilot-fit": pilot_fit, "pilot-read": pilot_read, "pilot-freeze": pilot_freeze}[a.cmd](a.upto, a.data_dir,
                                                                                                 a.refit)

@@ -1112,11 +1112,13 @@ def pilot_gate(step, outcome_code, drt_code=None):
     if outcome_code in NO_DRT_CELLS:
         return None
     if drt_code is None:
-        return f"{outcome_code} needs DRT first: no sealed {KEY_REALAMP}"
+        return f"{outcome_code} needs DRT first: no sealed {KEY_REALAMP_OUT}"
     if drt_code not in {c["code"] for c in DRT_TABLE}:
         return f"DRT's record has no DRT cell ({drt_code!r})"
     if step == "freeze" and drt_code in DRT_NOT_FREEZE:
         return f"{drt_code}: Phase 2b, then DRT once more, before the freeze"
+    if step == "batch" and drt_code in DRT_NOT_BATCH:
+        return f"{drt_code}: Phase 2b, then DRT once more, before any batch (the PR #745 review's F2)"
     return None
 
 
@@ -1162,7 +1164,8 @@ def freeze_record(net, states, gates, ps, cen, drt=None, dcl=None, dfx=None, rel
     """(Pure.) The freeze record's body. states: [{"seed", "sha256"}]; gates: the last crossed read's {head: gate};
     ps: {head: one-sided p}; cen: the centres; drt: DRT's sealed record ({"code", "removed", "sha256"}; None on DHR-fx,
     PILOT_GATE_RULE): its removals leave the ship list; dcl: dcl_read's result with its code; dfx: {effect switch: DFX
-    code}; released_rates: {effect switch: {amp: on-rate on the brdi-1 stems}}."""
+    code}; released_rates: {effect switch: the on-rate on the brdi-1 stems at each song's picked amp} (FREEZE_PICK_RULE;
+    the every-amp stand-in's {amp: rate} before the freeze's amendment)."""
     h = holm_ship(gates, ps)
     drt_removed = tuple((drt or {}).get("removed") or ())
     ships = [x for x in h["ships"] if x not in set(drt_removed)]
@@ -1802,6 +1805,320 @@ def declaration():
     return json.loads(json.dumps(d, ensure_ascii=False))
 
 
+# --- the freeze's amendment (phase_board_dial_freeze_amend): DRT coded, the freeze's amp pick, the growth's end and the
+#     pilot audit's calls; zero renders here ------------------------------------------------------------------------------
+
+KEY_REALAMP_DRAW = KEY + "_realamp_draw"           # DRT's draw (parts, backings, mixes), sealed before any separation
+KEY_REALAMP_OUT = KEY + "_realamp_outcome"         # DRT's cell, after drt.json's seal and its audit (the PR #745 review's F6)
+DRT_NOT_BATCH = ("DRT-plugin-first",)               # its then: Phase 2b, then DRT once more, before any batch (F2)
+DRT_BY = "orchestrator, technical, 2026-12-17"      # the six DRT decisions (technical calls, delegated 2026-11-23)
+AUDIT_CALLS_BY = "orchestrator, pilot audit 2026-12-17"
+PILOT_AUDIT_SOURCE = ("handover brd-dial-pilot-audit.md (2026-12-17; CONFIRMED WITH CORRECTIONS, the cell DHR-drive-grow "
+                      "stands by the sealed rule)")
+DRT_SETS = ("bks", "goat", "cap1")                  # the labelled real-amp units (full_controls_c3r.read_units's sets)
+DRT_DRAW_N = {"goat": 80, "cap1": 80}               # seeded parts of each; BKS: all 40 parts
+DRT_FULL_SET = "bks"                                # reported alone beside: held out of every cell
+DRT_DECISIONS = {
+    "1_units": ("all 40 BKS parts (120 rows: each part on its 3 amps) and a seeded draw of about 80 GOAT and 80 cap1 parts "
+                "(GOAT's real-amp tracks; GOAT DIs through NAM captures) held out for at least one crossed cell (about "
+                "200 separations); BKS alone is reported beside (its players are in neither pilot group and its "
+                "labels are never centres), report-only"),
+    "2_nets": ("each part is predicted by the 5-seed ensembles of every crossed cell that holds it out (its DI file's group "
+               "and its label's capture fold; DRT_HELD_RULE), averaged over those cells; Cen comes from those cells' "
+               "training centres (their union, each label once) at the predicted class (A1)"),
+    "3_mix": ("the fan mix rule (stem_pairs.mix_of with board_retrain.MIX's draws); the backing a pilot section (its "
+              "bank array), never the unit's own session or band; the draw sealed before any separation; the product's "
+              "X-LANCE call at batch 1; the features as the fans' (dial_fans.cmd_features)"),
+    "4_truth": ("each (unit, amp) row's C2 or C2r search label; the amp-specific heads read on that amp; A1's head_gate, "
+                "the wider of the DI-file and the label clustering, at 90%"),
+    "5_transfers": ("'transfers' = at least one of the pilot's non-class Holm-ship heads (17 at the pilot) passes Holm "
+                    "inside DRT (one-sided bootstrap p over those heads, HOLM_BOOT resamples); 'leaves the ship list' = "
+                    "any head decided worse than Cen at 90% on DRT (the freeze removes those on its ship list); every "
+                    "head reported beside; the class AUC on DRT beside, report-only"),
+    "6_spend": ("0 renders, about 200 separations; sealed as " + KEY_REALAMP_DRAW + " (draw.json, first), then "
+                + KEY_REALAMP + " (drt.json, the report) and, after its audit, " + KEY_REALAMP_OUT + " (outcome.json, "
+                "the cell; the PR #745 review's F6)"),
+}
+DRT_HELD_RULE = (
+    "a crossed cell (g, f) holds a DRT part out when: the part's player is not in group g (the PR #745 review's F1: "
+    "decision 2's 'its DI file's group'; a part's player is a GOAT unit's or cap1 DI's GOAT player, else its band, "
+    "matched against the players of each group's windows in the bank's pool: group one is GOAT's first player, group "
+    "two its second and fourth and one CC band; a player in neither group, as BKS's, is held by both), the part's DI "
+    "file is not among the DI files of the cell's training examples (group g, folds other than f), none of its rows' "
+    "label captures (the key before '#') is the capture of a training jitter draw's centre (C4's capture folds: the "
+    "capture's fold is f, or it is no centre; a wide draw redraws every learned control, so it carries none of its "
+    "centre's label values), and its backing session is not a training example's backing session. A part is drawn "
+    "only if a cell holds it out by player, DI file and label; its backing comes from a player group some such cell "
+    "did not train on (a seeded choice when both qualify), so the cells that hold it out by all four exist")
+DRT_READ_RULE = (
+    "zero renders. Each part's real-amp section (pipeline_fix.real_amp_track) in its sealed backing and mix, the product's "
+    "X-LANCE stem, the fans' features; each (unit, amp) row predicted on its own amp by the held cells' 5-seed ensembles "
+    "of the pilot's picked net at full size (readouts averaged over the cells: knob medians and switch probabilities by "
+    "mean, a mic by the cells' most common pick, p(crunch) by mean); Cen from the held cells' training centres at the "
+    "predicted class. Gates: A1's head_gate per head (the wider clustering, 90%); 'transfers' and 'leaves the ship list' "
+    "as DRT_DECISIONS 5; the class AUC, every head, BKS alone and the parts held by one cell against more beside. "
+    "DRT-na when the pilot ships no dry or drive head. The read after Phase 2b (DRT-plugin-after's) is refused until "
+    "Phase 2b is coded with its own nets, record and key (the PR #745 review's F3)")
+DRT_NOT_DRY = ("parameters/doublerActive", "parameters/doublerSpread")   # never a DRT head (a mono stem; doubler off)
+
+
+def capture_bases(keys):
+    """(Pure.) C4's captures of label keys (None skipped)."""
+    return {capture_base(k) for k in keys if k}
+
+
+def drt_cell_info(train, group):
+    """(Pure.) A crossed cell's training side for DRT_HELD_RULE. train: [{"di", "centre" (a jitter draw's; None for a wide
+    draw), "backing_session"}] (comparable names); group: the cell's training player group. -> {"group", "dis",
+    "bases", "sessions"}."""
+    return {"group": group, "dis": {r["di"] for r in train if r.get("di")},
+            "bases": capture_bases(r.get("centre") for r in train),
+            "sessions": {r["backing_session"] for r in train if r.get("backing_session")}}
+
+
+def player_groups(player, players):
+    """(Pure.) F1: the pilot groups a part's player belongs to. player: comparable name (norm_band); players: {group:
+    {comparable player names of its windows}}. -> sorted groups ([] for a player in neither)."""
+    return sorted(g for g, ps in players.items() if player and player in ps)
+
+
+def drt_holds(part, info, backing=True):
+    """(Pure.) DRT_HELD_RULE. part: {"groups", "di", "bases", "backing_session"} (comparable names); info: drt_cell_info's;
+    backing False: by player, DI file and label only (the draw's eligibility, before the backing is chosen)."""
+    if info["group"] in part["groups"]:
+        return False
+    if part["di"] in info["dis"] or set(part["bases"]) & info["bases"]:
+        return False
+    return not (backing and part.get("backing_session") in info["sessions"])
+
+
+def drt_held_cells(part, infos, backing=True):
+    """(Pure.) The crossed cells ({"g|f": info}) that hold a part out, sorted."""
+    return sorted(c for c, info in infos.items() if drt_holds(part, info, backing))
+
+
+def drt_backing_groups(part, infos):
+    """(Pure.) The player groups whose backing sections keep at least one cell holding the part out: a group g' such
+    that some cell trained on another group holds the part by player, DI file and label (that cell never saw g''s
+    backings, the groups' backing sessions being disjoint in the pilot draw)."""
+    out = set()
+    for c in drt_held_cells(part, infos, backing=False):
+        out |= {g for g in GROUPS if g != c.split("|")[0]}
+    return sorted(out)
+
+
+def drt_pick_parts(parts, n=None, seed=DIAL_SEED):
+    """(Pure.) DRT_DECISIONS 1. parts: [{"id", "set", "eligible"}] -> the drawn ids: every eligible BKS part, a seeded
+    sample of each other set's eligible parts (DRT_DRAW_N; all when fewer), in id order."""
+    n = n or DRT_DRAW_N
+    out = []
+    for s in DRT_SETS:
+        ids = sorted(p["id"] for p in parts if p["set"] == s and p["eligible"])
+        if s in n and len(ids) > n[s]:
+            ids = sorted(random.Random(f"{seed}|drt|{s}").sample(ids, n[s]))
+        out += ids
+    return out
+
+
+def decided_worse(g):
+    """(Pure.) A gate decided worse than its baseline at 90%: a knob's error difference above 0, a switch's or a mic's
+    accuracy difference below 0 (the class head: never)."""
+    if not g or g.get("kind") == "class" or g.get("lo90") is None or g.get("hi90") is None:
+        return False
+    return g["lo90"] > 0 if g["kind"] == "cont" else g["hi90"] < 0
+
+
+def drt_heads(pilot_ships):
+    """(Pure.) The heads DRT reads for 'transfers': the pilot's Holm ship list less the class head, the time-effect
+    heads and the doubler (the dry and drive heads)."""
+    return sorted(h for h in pilot_ships if h != CLASS_HEAD and not time_effect_head(h) and h not in DRT_NOT_DRY)
+
+
+def drt_removable(head):
+    """(Pure.) A head DRT may remove: a dry or drive head (not the class, a time effect or the doubler)."""
+    return head != CLASS_HEAD and not time_effect_head(head) and head not in DRT_NOT_DRY
+
+
+def drt_state(heads, gates, ps, after_2b=False):
+    """(Pure.) DRT's state. heads: drt_heads(the pilot's Holm ships); gates: {head: DRT gate or None}; ps: {head:
+    one-sided p (the passing heads)}. -> (state, holm): Holm over the heads with a gate (DRT_DECISIONS 5)."""
+    if not heads:
+        return {"applicable": False}, None
+    fam = {h: gates.get(h) for h in heads}
+    h = holm_ship(fam, {k: ps.get(k) for k in heads})
+    return {"applicable": True, "transfers": bool(h["ships"]), "after_2b": bool(after_2b)}, h
+
+
+def drt_record(heads, gates, ps, every, after_2b=False):
+    """(Pure.) drt.json's body: the code, the heads removed (decided worse than Cen at 90%, the dry and drive heads
+    only; DRT-plugin-after: every dry and drive head), the state and Holm. every: {head: DRT gate or None}, every head
+    read."""
+    state, h = drt_state(heads, gates, ps, after_2b)
+    code = B_code(state, DRT_TABLE)
+    if code == "DRT-plugin-after":
+        removed = sorted(k for k in every if drt_removable(k))
+    else:
+        removed = sorted(k for k, g in every.items() if drt_removable(k) and decided_worse(g))
+    return {"code": code, "state": state, "holm": h, "heads": list(heads), "removed": removed,
+            "then": next(c["then"] for c in DRT_TABLE if c["code"] == code)}
+
+
+# --- the freeze's amp pick (the product's own; renders) ---------------------------------------------------------------------------
+
+FREEZE_PICK_RULE = (
+    "replaces FREEZE_AMPS_RULE's every-amp stand-in: at the freeze, for each song read (DCL's 32 built songs, DFX's 28 "
+    "effect songs, the brdi-1 songs), the product's own stock-DI amp pick chooses the amp, as `generate` will: "
+    "product_path's answers stage (the adopted model's stem features and input level), the frozen net's three per-amp "
+    "presets written in its place (`written`: the dry ship list, Holm after DRT's removals and without the effect and "
+    "class heads, so the presets are dry as the product's search is; Cen at the class used), product_path's render "
+    "stage (each amp through the class's two stock DIs: 6 render calls a song, one silent prime each, about 480 in all) "
+    "and its pick stage (product_path.pick_amp). The class used for the stock DIs and Cen: the frozen class head's call "
+    "when DCL ships it, else the stored product run's class (research's, the named fallback). DFX's bar and the brdi-1 "
+    "on-rates then read each song's picked amp's effect calls; every amp's calls, the distances and the amps' "
+    "disagreement are recorded beside")
+DRT_OUTCOME_RULE = (
+    "the PR #745 review's F6, the pilot's pattern: DRT's read writes drt.json (the report) once; its sha256 is sealed as "
+    + KEY_REALAMP + " by a hash PR; the audit reads it; then `dial_drt outcome` writes outcome.json (the cell, the "
+    "heads removed, the report's sha256) once, sealed as " + KEY_REALAMP_OUT + " {sha256, code}. Phase 2's batches and "
+    "the freeze read DRT's cell and removals from the outcome only (dial_read.pilot_result), never from the report")
+BATCH_GUARD_RULE = (
+    "the PR #745 review's F2: a batch (any part but the pilot) refuses its draw, renders and separations as well as "
+    "its fits unless pilot_result('batch') passes, and pilot_gate refuses a batch on " + ", ".join(DRT_NOT_BATCH)
+    + " (Phase 2b, then DRT once more, before Phase 2)")
+GROWTH_END_RULE = (
+    "the freeze's growth check: on a Phase 2 cell (DHR-wide, DHR-drive-grow, DHR-fx) the freeze reads a batch (never the "
+    "pilot alone) and that read's grow.json says grow false (the growth ended by GROW_RULE: no named head improved, or "
+    "the disk); on DHR-drive-freeze it reads the pilot")
+
+
+def pick_class(dcl_code, call, stored):
+    """(Pure.) FREEZE_PICK_RULE's class: the class head's call when DCL ships it, else the stored product run's."""
+    return call if dcl_code == "DCL-ships" else stored
+
+
+def pick_ships(ship_list_dry):
+    """(Pure.) The heads the pick's presets take from the model: no effect switch (dry presets) and no class head."""
+    return sorted(h for h in ship_list_dry if h not in EFFECT_SWITCHES and h != CLASS_HEAD)
+
+
+def dfx_picked(e, fx_calls, fx_truth, rel_calls, ships, picked):
+    """(Pure.) FREEZE_PICK_RULE for one effect switch: DFX on each song's picked amp's call. fx_calls / rel_calls:
+    {song: {"by_amp": {amp: {"sw": {head: p}}}}}; picked: {song: amp}. -> {"code", "bar", "released_rate",
+    "released_most", "per_amp" (dfx_per_amp's, beside)}."""
+    on = {t: c["by_amp"][picked[t]]["sw"][e] > 0.5 for t, c in fx_calls.items()}
+    rel = {t: c["by_amp"][picked[t]]["sw"][e] > 0.5 for t, c in rel_calls.items()}
+    bar = fx_bar(on, fx_truth)
+    most = released_most(rel)
+    st = {"plugin_ships": False} if e not in ships else {"plugin_ships": True, "bar_met": bar["bar_met"],
+                                                         "released_most": most}
+    return {"code": B_code(st, DFX_TABLE), "bar": bar, "released_rate": (sum(rel.values()) / len(rel) if rel else None),
+            "released_most": most, "per_amp": dfx_per_amp(e, fx_calls, fx_truth, rel_calls, ships)}
+
+
+def freeze_growth_refusal(outcome_code, upto, grow=None):
+    """(Pure.) GROWTH_END_RULE. grow: the read's grow.json (None when absent). -> why refused, or None."""
+    if outcome_code == "DHR-drive-freeze":
+        return None if upto == PILOT_PART else f"{outcome_code} freezes at pilot size, not at {upto}"
+    if outcome_code in PHASE2_CELLS:
+        if upto == PILOT_PART:
+            return f"{outcome_code}: Phase 2 first; the freeze reads the batch where the growth ended"
+        if grow is None:
+            return f"{upto} has no grow.json: the growth's end is not read"
+        if grow.get("grow"):
+            return f"{upto}'s grow.json says grow true: the growth has not ended"
+        return None
+    return f"{outcome_code} does not lead to the freeze"
+
+
+# --- the pilot audit's calls (report-only beside each read, and two freeze tests) --------------------------------------------------
+
+EFFECTS_BESIDE_RULE = (
+    "beside every growth batch's read (and the pilot's, recomputed from its stored outputs when a batch compares with it), "
+    "each effect switch's threshold-free AUC of the ensemble p against the truth (A1's cluster bootstrap, the wider of "
+    "the DI-file and the label clustering, 90%) and its on-calls (p above 0.5: all, right, truly on); 'effects flat' "
+    "when the growth goes on (grow true) while no effect switch's AUC rose by more than its new interval's half-width. "
+    "Report-only, never a gate: whether to freeze for brdi-1 instead is a spend and route call, not a rule")
+CLASS_COUNTS_RULE = ("the class, amp and effect counts are reported both as drawn (draw.json's first draws) and as rendered "
+                     "(each example's rendered preset, its alternate when C3 refused the first): verify renders and "
+                     "every read")
+AUDIT_CALLS = {
+    "effects_beside": EFFECTS_BESIDE_RULE,
+    "class_counts": CLASS_COUNTS_RULE,
+    "holm_drops": ("a head that passes A1's gate but not Holm (the pilot: drive1/drive1Active, adjusted p 0.55 over 96) "
+                   "does not ship: freeze_record's ship list is Holm's (tested)"),
+    "worse_at_cen": ("a head decided worse than Cen (the pilot: nine, cab stereo and pan, drive2's switch and three "
+                     "knobs, the gate switch) never passes A1's gate, so it is written at Cen (`written`; tested)"),
+}
+
+
+def count_presets(presets):
+    """(Pure.) presets: [{"cls", "amp", "fx": {effect: {"on"}}}]. -> {"by_cls", "by_amp", "fx_on"}."""
+    def tally(f):
+        out = {}
+        for p in presets:
+            k = f(p)
+            out[k] = out.get(k, 0) + 1
+        return dict(sorted(out.items()))
+    return {"n": len(presets), "by_cls": tally(lambda p: p.get("cls") or "none"), "by_amp": tally(lambda p: p["amp"]),
+            "fx_on": {x: sum(bool(((p.get("fx") or {}).get(x) or {}).get("on")) for p in presets) for x in EFFECTS}}
+
+
+def class_counts(examples, alt_of):
+    """(Pure.) CLASS_COUNTS_RULE. examples: draw.json's; alt_of: {id: the rendered alternate index (0: the first
+    draw)} for the rendered examples. -> {"as_drawn", "as_rendered"}."""
+    drawn = count_presets(examples)
+    rendered = count_presets([e if not alt_of[e["id"]] else e["alternates"][alt_of[e["id"]] - 1]
+                              for e in examples if e["id"] in alt_of])
+    return {"as_drawn": drawn, "as_rendered": rendered}
+
+
+def effects_flat(before, after, grow):
+    """(Pure.) EFFECTS_BESIDE_RULE. before, after: {effect switch: {"auc", "lo90", "hi90"}}. -> {"rose": [...],
+    "flat": bool}."""
+    rose = []
+    for e in EFFECT_SWITCHES:
+        a, b = (after or {}).get(e) or {}, (before or {}).get(e) or {}
+        if None in (a.get("auc"), a.get("lo90"), a.get("hi90"), b.get("auc")):
+            continue
+        if a["auc"] - b["auc"] > (a["hi90"] - a["lo90"]) / 2:
+            rose.append(e)
+    return {"rose": rose, "flat": bool(grow) and not rose}
+
+
+def freeze_amend():
+    """`phase_board_dial_freeze_amend`'s body (zero renders; deterministic: DRT's steps and the freeze refuse unless
+    origin/main's ledger holds exactly this)."""
+    d = {
+        "declared": ("2026-12-17, after the pilot's read (DHR-drive-grow, audited): DRT (A4) coded, the freeze's amp "
+                     "pick, the growth's end and the pilot audit's calls; zero renders"),
+        "source": PILOT_AUDIT_SOURCE,
+        "review": ("PR #745 review (2026-12-17, PASS WITH FIXES): F1 (hold out by player group), F2 (a batch's spend "
+                   "gated on DRT; DRT-plugin-first refuses a batch), F3 (the after-2b read refused until Phase 2b is "
+                   "coded), F6 (DRT's report and outcome sealed apart), F7 applied; F4 (jitter centres only) kept"),
+        "gate": {"board_entry": "brd-dial (T10); brdi-1 by ear against the product (brd-tame) on released songs",
+                 "product_change": ("if brdi-1 is heard above, or level with share 0.5 or more and no class decided "
+                                    "worse by the score (the tie rule, A7), the product's search starts from the dial "
+                                    "preset with the class, pedal and effect switches as the net set them"),
+                 "cheapest": "code and one seal; DRT is the next spend (0 renders, about 200 separations)",
+                 "next": ("DRT-transfers: Phase 2 batches under GROW_RULE; DRT-plugin-first: Phase 2b, then DRT once "
+                          "more; DRT-plugin-after: the dry and drive heads at Cen"),
+                 "end_to_end": "brdi-1 decides; DRT and the growth only gate spend"},
+        "drt": {"by": DRT_BY, "decisions": DRT_DECISIONS, "held": DRT_HELD_RULE, "read": DRT_READ_RULE,
+                "outcome": DRT_OUTCOME_RULE, "batch_guard": BATCH_GUARD_RULE, "not_batch": list(DRT_NOT_BATCH),
+                "sets": list(DRT_SETS), "draw_n": DRT_DRAW_N, "full_set": DRT_FULL_SET, "not_dry": list(DRT_NOT_DRY),
+                "boot": HOLM_BOOT, "keys": {"draw": KEY_REALAMP_DRAW, "record": KEY_REALAMP,
+                                            "outcome": KEY_REALAMP_OUT}},
+        "freeze": {"pick": FREEZE_PICK_RULE, "growth_end": GROWTH_END_RULE,
+                   "renders_about": 480, "note": "render calls, expectations, not limits"},
+        "audit_calls": {"by": AUDIT_CALLS_BY, **AUDIT_CALLS},
+        "keys": {"this": KEY_FREEZE_AMEND, "drt_draw": KEY_REALAMP_DRAW, "drt": KEY_REALAMP,
+                 "drt_outcome": KEY_REALAMP_OUT, "freeze": KEY_FREEZE,
+                 "pilot_outcome": KEY_PILOT_OUT},
+        "code": ["learn/board_dial.py", "learn/dial_drt.py", "learn/dial_fans.py", "learn/dial_read.py"],
+    }
+    return json.loads(json.dumps(d, ensure_ascii=False))
+
+
 # --- the command line (zero renders) ----------------------------------------------------------------------------------------------
 
 def main(argv=None):
@@ -1810,6 +2127,7 @@ def main(argv=None):
     sub.add_parser("table")
     sub.add_parser("declare")
     sub.add_parser("amend")
+    sub.add_parser("freeze-amend")
     a = ap.parse_args(argv)
     if a.cmd == "table":
         for name, why in table_report().items():
@@ -1817,6 +2135,8 @@ def main(argv=None):
         print(f"DCL needs: clean {fewest_above_half(19)} of 19, crunch {fewest_above_half(13)} of 13")
     elif a.cmd == "amend":
         print(json.dumps({KEY_PILOT_AMEND: pilot_amend()}, indent=1, ensure_ascii=False))
+    elif a.cmd == "freeze-amend":
+        print(json.dumps({KEY_FREEZE_AMEND: freeze_amend()}, indent=1, ensure_ascii=False))
     else:
         print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
 

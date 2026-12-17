@@ -3414,3 +3414,81 @@ The sealed declaration is unchanged; the pilot's rules and the audit's correctio
 - **The freeze.** It trains the picked net on every example, applies Holm and DRT's removals to the ship list and reads DCL and DFX at zero renders. The product does not average over the amps: it writes the answer of the amp its stock-DI pick chooses (renders). The class head reads the audio only, so DCL is amp-free. DFX reads each amp's effect calls: an effect meets the bar only if it meets it on every amp, and DFX-held applies when any amp's calls are on for more than half of the brdi-1 songs (the zero-render stand-in for the picked amp; open for the orchestrator). The per-amp calls and their disagreement are recorded beside.
 - **Kept from the implementer's readings (the orchestrator's calls).** The net pick reads the plan's "group" as both the head groups and the player groups (the stricter reading). The mic heads, for which the plan names no rule, are gated by accuracy against Cen's mode. DRT itself is coded in its own PR before Phase 2 or the freeze.
 - **Expected spend** (expectations, not limits): about 6,000 renders and 3,060 separations for the pilot.
+
+### The pilot's result: DHR-drive-grow (2026-12-17, audited CONFIRMED WITH CORRECTIONS)
+
+Ledger `phase_board_dial_pilot` (report.json's sha256 `c9eeee74`…, the code at `9e7631cb`) and its outcome
+`phase_board_dial_pilot_outcome` (the cell DHR-drive-grow). 3,000 fans (3,238 render calls, 6,476 renders, 236
+refusals, 219 alternates taken), 3,043 separations, 200 fits (none capped), the net dial-p. Every number is a held-out
+difference by the score on plugin renders; nothing is heard.
+
+- **The cell.** By the sealed rule: a class or drive head is decided better than Cen, no effect switch ships, and an
+  effect curve still rises, so DHR-drive-grow: DRT, then Phase 2 for the effect heads.
+- **Holm.** 18 heads keep their pass over the family of 96 heads read: the class and 17 dry or drive heads (input gain,
+  drive1's tone, the compressor's amount, the gate threshold, a room mic level and amp EQ and level heads). drive1's
+  switch passes A1's gate but not Holm (adjusted p 0.55): it does not ship, and the freeze code enforces that (tested).
+  Nine heads are decided worse than Cen; none passes the gate, so each is written at Cen (tested).
+- **How much it shows (the audit's wording).**
+  - The delay curve "rises" on thin ground: on-calls 0 → 2 → 29 (0 → 1 → 14 right), precision 0.48 against a base
+    rate of 0.34, the half-windows point at 0. Its threshold-free AUC moves 0.509 → 0.534 → 0.545 → 0.570; reverb
+    0.545, tremolo 0.499. So every growth batch now reports each effect switch's AUC and on-calls beside, with an
+    'effects flat' flag (report-only).
+  - drive1's switch: 30 on-calls of 3,000 (15 right), all in one player group, not decided against the true class;
+    written at Cen.
+  - pr12's volume is not decided against the true-class constant (−0.020 on right-class rows); pr12's EQ band 7 sits
+    at a resolution boundary (p 0.0575).
+  - The class AUC is 0.800 (call accuracy 0.743, near DCL's bar); label noise, the effects and quiet renders weigh on
+    it. Input gain's error is 8.7% under Cen's, pr12's volume's 13%.
+  - The draw as rendered: clean 845, crunch 1,557, wide 598; ac20 1,019, pr12 990, sw50r 991; delay on 1,021, reverb
+    993, tremolo 986. Class counts are now reported both as drawn and as rendered.
+  - The product change, if brdi-1 allows it: heard above, or level with a share of 0.5 or more and no class decided
+    worse by the score (the tie rule, A7).
+
+### The freeze's amendment: DRT, the amp pick, the growth's end (ledger `phase_board_dial_freeze_amend`, zero renders)
+
+`board_dial.freeze_amend()`; DRT's steps and every freeze stage refuse unless origin/main's ledger holds exactly it.
+
+- **DRT (A4), the orchestrator's six technical decisions (2026-12-17):**
+  1. Units: all 40 BKS parts (120 rows, each part on its 3 amps) and seeded draws of 80 GOAT and 80 cap1 parts, about
+     200 separations. BKS alone is reported beside: its players are in neither pilot group and its labels are never
+     centres.
+  2. Nets: each part is read by the 5-seed ensembles of every crossed cell that holds it out, averaged; Cen from those
+     cells' training centres at the predicted class (A1).
+  3. Mix: the fan mix rule, a backing section from the pilot's sessions (never the part's own session or band), the
+     draw sealed before any separation (`phase_board_dial_realamp_draw`), the product's X-LANCE call at batch 1, the
+     fans' features.
+  4. Truth: each (unit, amp) row's C2 or C2r label; amp-specific heads read on that amp; A1's gate, the wider of the
+     DI-file and label clustering, at 90%.
+  5. Transfers: at least one of the pilot's 17 non-class Holm-ship heads passes Holm inside DRT (one-sided bootstrap
+     p over those heads). A head decided worse than Cen at 90% leaves the ship list. Every head is reported beside,
+     with the class AUC (report-only).
+  6. Spend: 0 renders, about 200 separations. drt.json (the report) is sealed as `phase_board_dial_realamp`; after
+     its audit, `dial_drt outcome` writes outcome.json, sealed as `phase_board_dial_realamp_outcome` (the PR review's
+     F6, the pilot's pattern). Phase 2's batches and the freeze read DRT's cell and removals from the outcome only.
+- **Held out (`DRT_HELD_RULE`, with the PR review's F1).** A cell (g, f) holds a part out when the part's player is not
+  in group g, its DI file is not in the cell's training examples, none of its label captures is a training jitter
+  draw's centre (a wide draw redraws every learned control, so it carries no label values; the review's F4 kept this),
+  and its backing session is not a training backing. A part's player: a GOAT unit's band or a cap1 DI's GOAT player;
+  BKS's band. The groups' players come from the bank pool's windows: group one is GOAT's first player; group two its
+  second and fourth and one CC band. BKS's band is in neither group, so both groups' cells may hold a BKS part.
+  The draw's dry run (in memory, nothing written): 40 BKS, 80 GOAT and 80 cap1 parts drawn (all 375 parts eligible),
+  280 rows, 200 separations. Every GOAT and cap1 part is read only by the other player group's cells. Held by one cell
+  (its capture is a centre: only its fold's cell of the other group holds it): GOAT 17, cap1 77; by more: BKS 40, GOAT
+  63, cap1 3. The parts held by one cell and by more are reported beside (report-only).
+- **Guards (the PR review's F2 and F3).** A batch's draw, renders, separations and features refuse, as its fits do,
+  unless the pilot's sealed cell leads to a batch and DRT's sealed outcome allows it; DRT-plugin-first refuses a batch
+  (Phase 2b, then DRT once more). The read after Phase 2b is refused until Phase 2b is coded with its own nets, record
+  and key.
+- **The freeze's amp pick (`FREEZE_PICK_RULE`, replacing the every-amp stand-in).** For each song read at the freeze
+  (DCL's 32, DFX's 28, the brdi-1 songs), the product's own stock-DI pick chooses the amp from the frozen net's three
+  dry per-amp presets (the ship list without the effect and class heads, Cen elsewhere): product_path's answers,
+  render (6 render calls a song, about 480 in all) and pick stages. The class used: the class head's call when DCL
+  ships it, else the stored product run's. DFX's bar and the brdi-1 on-rates read the picked amp's effect calls;
+  every amp's calls are kept beside. Stages: `pilot-freeze` (zero renders), `pilot-freeze-pick` (renders, up to 3
+  shards) and `pilot-freeze-write` (freeze.json, once).
+- **The growth's end (`GROWTH_END_RULE`).** On DHR-wide, DHR-drive-grow and DHR-fx the freeze reads a batch whose
+  grow.json says grow false; on DHR-drive-freeze it reads the pilot.
+- **The pilot audit's calls (orchestrator, pilot audit 2026-12-17).** Beside each read: each effect switch's AUC with
+  its interval and on-calls, and 'effects flat' when the growth goes on but no effect AUC rose by more than its
+  interval's half-width (report-only, never a gate); the class, amp and effect counts as drawn and as rendered; the
+  Holm drop of drive1's switch and the worse-than-Cen heads at Cen are held by tests.

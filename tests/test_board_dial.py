@@ -411,7 +411,8 @@ def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[D.KEY] == D.declaration()
-    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND, D.KEY_FREEZE_AMEND}
+    assert {k for k in board if k.startswith(D.KEY)} - {D.KEY} <= set(D.KEYS[1:]) | {D.KEY_PILOT_AMEND, D.KEY_FREEZE_AMEND,
+                                                                                    D.KEY_REALAMP_DRAW}
 
 
 def test_the_ledger_holds_the_pilots_amendment_with_the_audit_corrections():
@@ -438,6 +439,8 @@ def test_the_command_line(capsys):
     assert json.loads(capsys.readouterr().out)[D.KEY] == D.declaration()
     D.main(["amend"])
     assert json.loads(capsys.readouterr().out)[D.KEY_PILOT_AMEND] == D.pilot_amend()
+    D.main(["freeze-amend"])
+    assert json.loads(capsys.readouterr().out)[D.KEY_FREEZE_AMEND] == D.freeze_amend()
 
 
 def test_the_docs_name_the_entry_and_its_tables():
@@ -642,9 +645,11 @@ def test_the_f4_pilot_gate():
     assert D.pilot_gate("batch", "DHR-fx") is None                                             # DRT does not apply
     assert "needs DRT" in D.pilot_gate("batch", "DHR-wide")
     assert D.pilot_gate("batch", "DHR-wide", "DRT-transfers") is None
-    assert D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-first") is None
     assert "does not lead" in D.pilot_gate("batch", "DHR-drive-freeze", "DRT-transfers")
     assert "does not lead" in D.pilot_gate("batch", "DHR-none")
+    assert "before any batch" in D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-first")    # PR #745 review F2
+    assert D.pilot_gate("batch", "DHR-drive-grow", "DRT-plugin-after") is None
+    assert "phase_board_dial_realamp_outcome" in D.pilot_gate("batch", "DHR-wide")
     assert D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-na") is None
     assert "Phase 2b" in D.pilot_gate("freeze", "DHR-drive-freeze", "DRT-plugin-first")
     assert "no DRT cell" in D.pilot_gate("freeze", "DHR-wide", "made-up")
@@ -687,3 +692,161 @@ def test_dfx_per_amp_needs_every_amp():
     got = D.dfx_per_amp(e, good, truth, rel_on, {e})
     assert got["code"] == "DFX-held" and got["released_rates"]["ac20"] == 1.0
     assert D.dfx_per_amp(e, good, truth, rel, set())["code"] == "DFX-off-plugin"
+
+
+# --- the freeze's amendment (phase_board_dial_freeze_amend) -----------------------------------------------------------------------
+
+def test_the_ledger_holds_the_freeze_amendment_and_the_pilot_outcome():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    assert board[D.KEY_FREEZE_AMEND] == D.freeze_amend()
+    a = D.freeze_amend()
+    assert a["drt"]["by"] == "orchestrator, technical, 2026-12-17" and len(a["drt"]["decisions"]) == 6
+    assert a["audit_calls"]["by"] == "orchestrator, pilot audit 2026-12-17"
+    assert set(a["audit_calls"]) == {"by", "effects_beside", "class_counts", "holm_drops", "worse_at_cen"}
+    assert set(a["gate"]) == {"board_entry", "product_change", "cheapest", "next", "end_to_end"}
+    assert a["keys"]["drt_draw"] == D.KEY_REALAMP_DRAW == "phase_board_dial_realamp_draw"
+    assert a["drt"]["draw_n"] == {"goat": 80, "cap1": 80} and a["freeze"]["renders_about"] == 480
+    assert board[D.KEY_PILOT_OUT] == {"sha256": "96d5e13914842e2a5d3839625326a877605af8fdb7863abc1705a1dabe6876b8",
+                                      "code": "DHR-drive-grow"}
+    keys = [k for k in board if k.startswith(D.KEY)]
+    assert keys.index(D.KEY_PILOT) < keys.index(D.KEY_PILOT_OUT) < keys.index(D.KEY_FREEZE_AMEND)
+
+
+def _gw(kind, lo, hi, ships=None):
+    return {"kind": kind, "lo90": lo, "hi90": hi, "ships": (hi < 0 if kind == "cont" else lo > 0) if ships is None
+            else ships}
+
+
+def test_drt_reaches_every_cell():
+    dry = [D.INPUT_GAIN, "pr12/pr12Volume"]
+    assert D.drt_heads([D.CLASS_HEAD, "delay/delayActive", "parameters/doublerActive"] + dry) == sorted(dry)
+    every = {D.INPUT_GAIN: _gw("cont", -0.05, -0.01), "pr12/pr12Volume": _gw("cont", 0.01, 0.04),
+             "delay/delayActive": _gw("switch", -0.3, -0.1), "drive2/drive2Active": _gw("switch", -0.2, -0.05),
+             "x/never": None}
+    na = D.drt_record([], {}, {}, every)
+    assert na["code"] == "DRT-na" and na["removed"] == ["drive2/drive2Active", "pr12/pr12Volume"]
+    tr = D.drt_record(dry, {h: every[h] for h in dry}, {D.INPUT_GAIN: 0.001}, every)
+    assert tr["code"] == "DRT-transfers" and tr["holm"]["ships"] == [D.INPUT_GAIN]
+    assert tr["removed"] == ["drive2/drive2Active", "pr12/pr12Volume"]                      # decided worse; never the delay
+    weak = D.drt_record(dry, {h: every[h] for h in dry}, {D.INPUT_GAIN: 0.04}, every)           # 0.04 x 2 > 0.05: Holm drops
+    assert weak["code"] == "DRT-plugin-first" and weak["holm"]["dropped"] == [D.INPUT_GAIN]
+    after = D.drt_record(dry, {h: every[h] for h in dry}, {D.INPUT_GAIN: 0.04}, every, after_2b=True)
+    assert after["code"] == "DRT-plugin-after"
+    assert after["removed"] == sorted([D.INPUT_GAIN, "drive2/drive2Active", "pr12/pr12Volume", "x/never"])
+    assert {D.B_code(st, D.DRT_TABLE) for st in D.drt_states()} == {c["code"] for c in D.DRT_TABLE}
+
+
+def test_decided_worse_reads_each_kind():
+    assert D.decided_worse(_gw("cont", 0.01, 0.02)) and not D.decided_worse(_gw("cont", -0.01, 0.02))
+    assert D.decided_worse(_gw("switch", -0.2, -0.01)) and D.decided_worse(_gw("cat", -0.2, -0.01))
+    assert not D.decided_worse(_gw("switch", -0.2, 0.01)) and not D.decided_worse(None)
+    assert not D.decided_worse({"kind": "class", "lo90": 0.1, "hi90": 0.2})
+
+
+def test_drt_holds_by_player_group_di_file_label_and_backing():
+    info = D.drt_cell_info([{"di": "goat/item_1", "centre": "cap/a#pr12|pr12", "backing_session": "s1"},
+                            {"di": "goat/item_2", "centre": None, "backing_session": "s2"}], "one")
+    assert info == {"group": "one", "dis": {"goat/item_1", "goat/item_2"}, "bases": {"cap/a"}, "sessions": {"s1", "s2"}}
+    part = {"groups": [], "di": "goat/item_9", "bases": ["cap/b"], "backing_session": "s3"}
+    assert not D.drt_holds(dict(part, groups=["one"]), info)            # F1: an unused DI of a group-one player
+    assert not D.drt_holds(dict(part, groups=["one"]), info, backing=False)
+    players = {"one": {"goatplayer1"}, "two": {"goatplayer2", "ccband"}}
+    assert D.player_groups("goatplayer1", players) == ["one"] and D.player_groups("bks", players) == []
+    assert D.player_groups(None, players) == []
+    assert D.drt_holds(part, info)
+    assert not D.drt_holds(dict(part, di="goat/item_1"), info)
+    assert not D.drt_holds(dict(part, bases=["cap/a"]), info)                                    # every amp of a capture
+    assert not D.drt_holds(dict(part, backing_session="s2"), info)
+    assert D.drt_holds(dict(part, backing_session="s2"), info, backing=False)
+    two = D.drt_cell_info([{"di": "goat/item_8", "centre": None, "backing_session": "t"}], "two")
+    infos = {"one|0": info, "two|0": two}
+    assert D.drt_held_cells(dict(part, backing_session=None), infos) == ["one|0", "two|0"]    # neither group: both hold
+    assert D.drt_backing_groups(part, infos) == ["one", "two"]
+    p2 = dict(part, groups=["two"])                                                             # a group-two player
+    assert D.drt_held_cells(dict(p2, backing_session=None), infos) == ["one|0"]
+    assert D.drt_backing_groups(p2, infos) == ["two"]                                           # the other group's backings
+
+
+def test_drt_picks_every_bks_part_and_a_seeded_sample():
+    parts = ([{"id": f"b{i}", "set": "bks", "eligible": True} for i in range(40)] +
+             [{"id": f"g{i:03d}", "set": "goat", "eligible": i % 7 != 0} for i in range(214)] +
+             [{"id": f"c{i:03d}", "set": "cap1", "eligible": True} for i in range(50)] +
+             [{"id": "n1", "set": "n12", "eligible": True}])
+    got = D.drt_pick_parts(parts)
+    assert sum(x.startswith("b") for x in got) == 40 and sum(x.startswith("c") for x in got) == 50   # all when fewer
+    goat = [x for x in got if x.startswith("g")]
+    assert len(goat) == 80 and all(int(x[1:]) % 7 for x in goat) and "n1" not in got
+    assert got == D.drt_pick_parts(list(reversed(parts)))                                          # seeded, order-free
+
+
+def test_the_freeze_drops_drive1_by_holm_and_keeps_worse_heads_at_cen():
+    """The pilot audit's calls: drive1Active passes A1's gate but not Holm (adjusted p 0.55 over 96): it never ships; a
+    head decided worse than Cen never passes the gate, so it is written at Cen."""
+    gates = {f"h{i}": {"ships": False} for i in range(93)}
+    gates.update({"drive1/drive1Active": {"ships": True}, D.INPUT_GAIN: {"ships": True},
+                  "drive2/drive2Active": {"ships": False, "lo90": -0.2, "hi90": -0.05, "kind": "switch"}})
+    ps = {"drive1/drive1Active": 0.0057, D.INPUT_GAIN: 0.00005}
+    rec = D.freeze_record("dial-p", [], gates, ps, {}, drt={"code": "DRT-transfers", "removed": []},
+                          dcl={"code": "DCL-research"}, dfx={})
+    assert rec["holm"]["family"] == 96 and "drive1/drive1Active" in rec["holm"]["dropped"]
+    assert rec["ship_list"] == [D.INPUT_GAIN]
+    model = {"cont": {D.INPUT_GAIN: 0.7}, "sw": {"drive1/drive1Active": 1, "drive2/drive2Active": 1,
+                                                  "delay/delayActive": 1}}
+    cen = {"cont": {D.INPUT_GAIN: 0.4}, "sw": {"drive1/drive1Active": 0, "drive2/drive2Active": 0,
+                                                "delay/delayActive": 1}}
+    w = D.written(model, cen, set(rec["ship_list"]))
+    assert w["cont"][D.INPUT_GAIN] == 0.7 and w["sw"]["drive1/drive1Active"] == 0 and w["sw"]["drive2/drive2Active"] == 0
+    assert w["from"]["drive2/drive2Active"] == "cen" and w["sw"]["delay/delayActive"] == 0       # effects default off
+    assert D.pick_ships(rec["ship_list"] + ["delay/delayActive", D.CLASS_HEAD]) == [D.INPUT_GAIN]
+
+
+def test_the_growth_must_end_before_the_freeze():
+    assert D.freeze_growth_refusal("DHR-drive-freeze", "pilot") is None
+    assert "pilot size" in D.freeze_growth_refusal("DHR-drive-freeze", "batch1", {"grow": False})
+    for code in D.PHASE2_CELLS:
+        assert "Phase 2 first" in D.freeze_growth_refusal(code, "pilot")
+        assert "no grow.json" in D.freeze_growth_refusal(code, "batch1", None)
+        assert "has not ended" in D.freeze_growth_refusal(code, "batch2", {"grow": True})
+        assert D.freeze_growth_refusal(code, "batch2", {"grow": False}) is None
+    assert "does not lead" in D.freeze_growth_refusal("DHR-none", "pilot")
+
+
+def test_effects_flat_is_report_only_beside_the_growth():
+    e1, e2 = D.EFFECT_SWITCHES[:2]
+    before = {e1: {"auc": 0.53}, e2: {"auc": 0.50}}
+    after = {e1: {"auc": 0.56, "lo90": 0.52, "hi90": 0.60}, e2: {"auc": 0.51, "lo90": 0.45, "hi90": 0.57}}
+    assert D.effects_flat(before, after, grow=True) == {"rose": [], "flat": True}                # +0.03 under 0.04
+    after[e1] = {"auc": 0.60, "lo90": 0.57, "hi90": 0.63}
+    assert D.effects_flat(before, after, grow=True) == {"rose": [e1], "flat": False}
+    assert D.effects_flat(before, {e1: {"auc": 0.5, "lo90": 0.4, "hi90": 0.6}}, grow=False)["flat"] is False
+    assert "never a gate" in D.EFFECTS_BESIDE_RULE
+
+
+def test_class_counts_as_drawn_and_as_rendered():
+    ex = [{"id": "a", "cls": "clean", "amp": "pr12", "fx": {"delay": {"on": True}},
+           "alternates": [{"cls": "crunch", "amp": "ac20", "fx": {}}]},
+          {"id": "b", "cls": None, "amp": "sw50r", "fx": {}, "alternates": []},
+          {"id": "c", "cls": "clean", "amp": "pr12", "fx": {}, "alternates": []}]
+    got = D.class_counts(ex, {"a": 1, "b": 0})                                                   # c refused with all
+    assert got["as_drawn"]["by_cls"] == {"clean": 2, "none": 1} and got["as_drawn"]["fx_on"]["delay"] == 1
+    assert got["as_rendered"]["by_cls"] == {"crunch": 1, "none": 1} and got["as_rendered"]["n"] == 2
+    assert got["as_rendered"]["by_amp"] == {"ac20": 1, "sw50r": 1} and got["as_rendered"]["fx_on"]["delay"] == 0
+
+
+def test_dfx_reads_the_picked_amp():
+    songs = [f"s{i}" for i in range(12)]
+    truth = {t: i < 5 for i, t in enumerate(songs)}
+    e = "delay/delayActive"
+    calls = {t: {"by_amp": {a: {"sw": {e: (0.9 if i < 5 else 0.1) if a == "ac20" else 0.9}} for a in D.AMPS}}
+             for i, t in enumerate(songs)}
+    rel = {f"r{i}": {"by_amp": {a: {"sw": {e: 0.1 if a == "ac20" else 0.9}} for a in D.AMPS}} for i in range(4)}
+    picked = {t: "ac20" for t in songs} | {r: "ac20" for r in rel}
+    got = D.dfx_picked(e, calls, truth, rel, {e}, picked)
+    assert got["code"] == "DFX-ships" and got["released_rate"] == 0.0
+    assert got["per_amp"]["code"] == "DFX-off-bar"                                              # every-amp stand-in, beside
+    got = D.dfx_picked(e, calls, truth, rel, {e}, {t: "pr12" for t in picked})
+    assert got["code"] == "DFX-off-bar"
+    assert D.dfx_picked(e, calls, truth, rel, set(), picked)["code"] == "DFX-off-plugin"
+    assert D.pick_class("DCL-ships", "crunch", "clean") == "crunch"
+    assert D.pick_class("DCL-research", "crunch", "clean") == "clean"

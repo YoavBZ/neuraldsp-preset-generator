@@ -394,6 +394,7 @@ def test_the_pilot_fits_picks_and_reads_end_to_end_on_made_up_fans(tmp_path, mon
             z = feats[r["id"]]
             cents[r["centre"]] = {"amp": r["amp"], **DF.encode_named(z["c"], z["cm"], z["s"], z["sm"], z["k"], z["km"])}
     monkeypatch.setattr(R, "fan_inputs", lambda upto, data=None, entry=None: (rows, lambda i: feats[i], cents))
+    monkeypatch.setattr(R, "read_class_counts", lambda upto, data=None, entry=None: {"made-up": True})
     monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
     monkeypatch.setattr(R, "machine_check", lambda: None)
     monkeypatch.setattr(R, "disk_guard", lambda: None)
@@ -426,6 +427,8 @@ def test_the_pilot_fits_picks_and_reads_end_to_end_on_made_up_fans(tmp_path, mon
     assert ev["holm_preview"]["family"] == sum(1 for g in ev["gates"].values() if g)
     assert set(doc["rising_beside"]["capped_fits_by_point"]) == {c[0] for c in D.CURVE}
     assert doc["dhr"]["code"] == doc["code"]
+    assert set(doc["effects_beside"]["effects"]) == set(D.EFFECT_SWITCHES)                   # the audit's calls, beside
+    assert doc["class_counts"]["parts"] == {"made-up": True}
     with pytest.raises(SystemExit):
         R.pilot_read("pilot", tmp_path, log=lambda *_: None)                                  # written once
 
@@ -444,6 +447,7 @@ def _pilot_world(tmp_path, monkeypatch, np):
             z = feats[r["id"]]
             cents[r["centre"]] = {"amp": r["amp"], **DF.encode_named(z["c"], z["cm"], z["s"], z["sm"], z["k"], z["km"])}
     monkeypatch.setattr(R, "fan_inputs", lambda upto, data=None, entry=None: (rows, lambda i: feats[i], cents))
+    monkeypatch.setattr(R, "read_class_counts", lambda upto, data=None, entry=None: {"made-up": True})
     monkeypatch.setattr(R, "pilot_guard", lambda data=None, entry=None: None)
     monkeypatch.setattr(R, "machine_check", lambda: None)
     monkeypatch.setattr(R, "disk_guard", lambda: None)
@@ -512,9 +516,22 @@ def test_dhr_capped_refits_once_then_the_outcome_and_the_f4_guards(tmp_path, mon
     p = R.drt_path(tmp_path)
     p.parent.mkdir(parents=True)
     p.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN]}) + "\n")
+    e[D.KEY_REALAMP] = {"sha256": B.file_sha(p)}                     # the report alone is not DRT's cell (F6)
+    if out["code"] in D.FREEZE_CELLS and out["code"] not in D.NO_DRT_CELLS:
+        with pytest.raises(SystemExit, match="phase_board_dial_realamp_outcome"):
+            R.pilot_result("freeze", tmp_path, e)
+    o = R.drt_outcome_path(tmp_path)
+    o.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "report_sha256": "0" * 64}) + "\n")
     with pytest.raises(SystemExit, match="merge the seal first"):
-        R.pilot_result("freeze", tmp_path, dict(e, **{D.KEY_REALAMP: {"sha256": ""}}))
-    e[D.KEY_REALAMP] = {"sha256": B.file_sha(p)}
+        R.pilot_result("freeze", tmp_path, dict(e, **{D.KEY_REALAMP_OUT: {"sha256": ""}}))
+    e[D.KEY_REALAMP_OUT] = {"sha256": B.file_sha(o), "code": "DRT-transfers"}
+    with pytest.raises(SystemExit, match="not the sealed report's outcome"):
+        R.pilot_result("freeze", tmp_path, e)
+    o.write_text(json.dumps({"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "report_sha256": B.file_sha(p)}) + "\n")
+    e[D.KEY_REALAMP_OUT] = {"sha256": B.file_sha(o), "code": "DRT-na"}
+    with pytest.raises(SystemExit, match="code is not"):
+        R.pilot_result("freeze", tmp_path, e)
+    e[D.KEY_REALAMP_OUT]["code"] = "DRT-transfers"
     why = D.pilot_gate("freeze", out["code"], "DRT-transfers")
     if why:
         with pytest.raises(SystemExit):
@@ -552,7 +569,8 @@ def test_the_freezes_window_calls_on_a_stored_window_shape():
         nets = [N.load(N.build_net(use_lag).state_dict(), use_lag) for _ in range(2)]
         c = R.window_calls(nets, use_lag, stem, mix)
         assert 0.0 <= c["cls_p"] <= 1.0 and set(c["sw_mean"]) == set(D.EFFECT_SWITCHES)
-        assert set(c["by_amp"]) == set(D.AMPS) and all(set(v["sw"]) == set(D.EFFECT_SWITCHES) for v in c["by_amp"].values())
+        assert set(c["by_amp"]) == set(D.AMPS) and all(set(v["sw"]) == set(F.SW) and set(v["cont"]) == set(F.CONT)
+                                                       and set(v["cat"]) == set(F.CAT) for v in c["by_amp"].values())
         assert c["cls_spread"] < 1e-5                                                          # the class reads the audio only
     assert set(D.EFFECT_SWITCHES) <= set(F.SW)
 
@@ -568,12 +586,142 @@ def test_a_batch_fit_and_the_freeze_refuse_without_the_pilots_sealed_result(tmp_
             call()
     with pytest.raises(SystemExit, match="waits on the later PR"):                                 # R1, on every cell
         R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)
-    monkeypatch.setattr(PP, "main_entry", lambda *a, **k: {D.KEY_FREEZE_AMEND: {"sha256": "x"}})
-    with pytest.raises(SystemExit, match="no phase_board_dial_pilot"):                           # then F4's guard
-        R.pilot_freeze("pilot", tmp_path, log=lambda *_: None)
-    assert R.freeze_waits(tmp_path, {D.KEY_FREEZE_AMEND: {"sha256": "x"}}) is None
+    with pytest.raises(SystemExit, match="not this code's"):                                     # the seal is the code's
+        R.freeze_waits(tmp_path, {D.KEY_FREEZE_AMEND: {"sha256": "x"}})
+    monkeypatch.setattr(PP, "main_entry", lambda *a, **k: {D.KEY_FREEZE_AMEND: D.freeze_amend()})
+    for stage in (R.pilot_freeze, R.pilot_freeze_pick, R.pilot_freeze_write):
+        with pytest.raises(SystemExit, match="no phase_board_dial_pilot"):                       # then F4's guard
+            stage("pilot", tmp_path, log=lambda *_: None)
+    assert R.freeze_waits(tmp_path, {D.KEY_FREEZE_AMEND: D.freeze_amend()}) is None
     assert D.KEY_FREEZE_AMEND == "phase_board_dial_freeze_amend" and D.KEY_FREEZE_AMEND not in D.KEYS
     rpb = R.read_paths("batch1", tmp_path)
     R.write_once(rpb["report"], {"code": "DHR-none"})
     with pytest.raises(SystemExit, match="DHR-capped read only"):
         R.refit_source("batch1", tmp_path)
+
+
+# --- the freeze's amendment: the effects beside, the growth's end, the amp pick's presets -----------------------------------------
+
+def test_effects_beside_reads_each_effect_switch():
+    cells, preds = {}, {}
+    for c in range(4):
+        test = []
+        for i in range(30):
+            rid = f"c{c}e{i}"
+            on = int(i % 3 == 0)
+            test.append({"id": rid, "di": f"d{i % 6}", "label": f"L{c}{i}", "sw": {e: on for e in D.EFFECT_SWITCHES}})
+            preds[rid] = {"sw": {e: (0.8 if on else 0.3) if e.startswith("delay") else 0.6 for e in D.EFFECT_SWITCHES}}
+        cells[f"one|{c}"] = {"test": test}
+    got = R.effects_beside(cells, preds, n=200)
+    d, r = got["delay/delayActive"], got["reverb/reverbActive"]
+    assert d["auc"] == 1.0 and d["on_calls"] == 40 and d["on_right"] == 40 and d["truly_on"] == 40 and d["n"] == 120
+    assert r["auc"] == 0.5 and r["on_calls"] == 120 and r["on_right"] == 40
+
+
+def test_the_freeze_reads_the_growths_end(tmp_path):
+    res = {"outcome": {"code": "DHR-drive-grow"}}
+    with pytest.raises(SystemExit, match="Phase 2 first"):
+        R.freeze_growth(res, "pilot", tmp_path)
+    with pytest.raises(SystemExit, match="no grow.json"):
+        R.freeze_growth(res, "batch1", tmp_path)
+    R.write_once(R.read_paths("batch1", tmp_path)["grow"], {"grow": True})
+    with pytest.raises(SystemExit, match="has not ended"):
+        R.freeze_growth(res, "batch1", tmp_path)
+    R.write_once(R.read_paths("batch2", tmp_path)["grow"], {"grow": False})
+    assert R.freeze_growth(res, "batch2", tmp_path) == {"grow": False}
+    assert R.freeze_growth({"outcome": {"code": "DHR-drive-freeze"}}, "pilot", tmp_path) is None
+
+
+def test_the_pick_presets_are_dry_with_cen_off_the_list(tmp_path, monkeypatch):
+    calls = {"by_amp": {a: {"cont": {D.INPUT_GAIN: 0.9, "x": 0.9}, "sw": {"delay/delayActive": 0.9,
+                                                                         "drive1/drive1Active": 0.9}, "cat": {}}
+                        for a in D.AMPS}}
+    cen = {"given": {"cells": {f"{a}|{c}": {"cont": {D.INPUT_GAIN: 0.1 if c == "clean" else 0.2, "x": 0.3},
+                                            "sw": {"delay/delayActive": 1, "drive1/drive1Active": 0}, "cat": {}}
+                               for a in D.AMPS for c in D.CLASSES}}}
+    got = R.pick_presets(calls, cen, [D.INPUT_GAIN], "crunch")
+    for a in D.AMPS:
+        w = got[a]
+        assert w["cont"] == {D.INPUT_GAIN: 0.9, "x": 0.3} and w["sw"] == {"delay/delayActive": 0,
+                                                                          "drive1/drive1Active": 0}
+    d = tmp_path / "s"
+    d.mkdir()
+    (d / "answers.json").write_text(json.dumps({"cls": "crunch", "answers": {"pr12": "model"}}))
+    monkeypatch.setattr(R, "settings_of", lambda amp, cls, w: (1, {"k": w["cont"][D.INPUT_GAIN], "cls": cls}))
+    song = {"cls": "crunch", "presets": got}
+    R._patch_answers(d, song)
+    a = json.loads((d / "answers.json").read_text())
+    assert a["model_answers"] == {"pr12": "model"} and set(a["answers"]) == set(D.AMPS) and R._patched(d)
+    assert a["answers"]["ac20"]["settings"] == {"k": 0.9, "cls": "crunch"}
+    R._patch_answers(d, song)                                                                  # once
+    assert json.loads((d / "answers.json").read_text()) == a
+    with pytest.raises(SystemExit, match="class is not the freeze's"):
+        (d / "answers.json").write_text(json.dumps({"cls": "clean", "answers": {}}))
+        R._patch_answers(d, song)
+
+
+def test_the_freeze_stages_end_to_end_on_made_up_fans(tmp_path, monkeypatch):
+    """pilot-freeze (calls and presets), pilot-freeze-pick (product_path's stages faked) and pilot-freeze-write: the
+    picked amp's effect calls feed DFX, Holm and DRT's removals shape the ship list, freeze.json is written once."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    pytest.importorskip("scipy")
+    import subprocess
+
+    from scripts import model_preset as MP
+
+    _pilot_world(tmp_path, monkeypatch, np)
+    quiet = lambda *_: None                                                                    # noqa: E731
+    R.pilot_fit("pilot", tmp_path, log=quiet)
+    R.pilot_read("pilot", tmp_path, log=quiet)
+    rp = R.read_paths("pilot", tmp_path)
+    res = {"paths": rp, "outcome": {"code": "DHR-drive-freeze"},
+           "drt": {"code": "DRT-transfers", "removed": [D.INPUT_GAIN], "sha256": "x"}}
+    monkeypatch.setattr(R, "freeze_guard", lambda upto, data=None, refit=False, entry=None: res)
+    rng = np.random.default_rng(0)
+    wins = {"dcl": [], "dfx": [], "released": []}
+    for kind, n in (("dcl", 2), ("dfx", 2), ("released", 2)):
+        for i in range(n):
+            d = tmp_path / "win" / f"{kind}{i}"
+            d.mkdir(parents=True)
+            y = rng.normal(0, 0.05, 480000).astype(np.float32)
+            np.savez(d / "window.npz", stem=y, mix=y + rng.normal(0, 0.01, 480000).astype(np.float32))
+            (d / "answers.json").write_text(json.dumps({"cls": "clean"}))
+            wins[kind].append((f"t{kind}{i}", d) + (("clean",) if kind == "dcl" else (["delay"],) if kind == "dfx"
+                                                    else ()))
+    monkeypatch.setattr(R, "freeze_windows", lambda data=None: wins)
+    calls = R.pilot_freeze("pilot", tmp_path, log=quiet)
+    assert len(calls["songs"]) == 6 and calls["dcl"]["code"] in {c["code"] for c in D.DCL_TABLE}
+    assert D.INPUT_GAIN not in calls["pick_ships"] and all(set(s["presets"]) == set(D.AMPS) for s in calls["songs"])
+    assert all(s["cls"] == "clean" for s in calls["songs"]) or calls["dcl"]["code"] == "DCL-ships"
+    with pytest.raises(SystemExit, match="not picked yet"):
+        R.pilot_freeze_write("pilot", tmp_path, log=quiet)
+    monkeypatch.setattr(MP, "interpreters", lambda: {"torch": "py-t", "main": "py-m", "msst": "py-s"})
+    monkeypatch.setattr(R, "settings_of", lambda amp, cls, w: (0, {"amp": amp}))
+    ran = []
+
+    def fake_run(args, cwd=None, capture_output=True, text=True):
+        stage, d = args[4], pathlib.Path(args[5])
+        ran.append((args[0], stage))
+        if stage == "answers":
+            (d / "answers.json").write_text(json.dumps({"cls": args[7], "answers": {"pr12": "m"}}))
+        elif stage == "render":
+            assert json.loads((d / "answers.json").read_text())["answers"]["ac20"]["settings"] == {"amp": "ac20"}
+            (d / "renders.json").write_text("{}")
+        else:
+            (d / "preset.json").write_text(json.dumps({"amp": "ac20", "distances": {"ac20": 0.1}}))
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    for k in range(3):
+        R.pilot_freeze_pick("pilot", tmp_path, shard=f"{k}/3", log=quiet)
+    assert len(ran) == 18 and {r for r in ran if r[1] == "render"} == {("py-m", "render")}
+    R.pilot_freeze_pick("pilot", tmp_path, shard="0/1", log=quiet)                             # resumable: nothing reruns
+    assert len(ran) == 18
+    body = R.pilot_freeze_write("pilot", tmp_path, log=quiet)
+    assert D.INPUT_GAIN not in body["ship_list"] and body["drt_removed"] == [D.INPUT_GAIN]
+    assert set(body["picks"]) == {f"{k}-t{k}{i}" for k in ("dcl", "dfx", "released") for i in range(2)}
+    assert set(body["dfx"]) == set(D.EFFECT_SWITCHES) and body["pick_rule"] == D.FREEZE_PICK_RULE
+    assert body["renders"] == {"render_calls": 36, "renders": 72}
+    assert all(set(v["per_amp"]["bars"]) == set(D.AMPS) for v in body["dfx_detail"].values())
+    with pytest.raises(SystemExit):
+        R.pilot_freeze_write("pilot", tmp_path, log=quiet)                                    # written once

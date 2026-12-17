@@ -302,7 +302,22 @@ lives in the linked documents. Last updated 2026-12-13.
     200, once), renders at or below −70 LUFS refused and the quiet rows reported beside (C3), label folds by capture
     (C4); and the PR review's fixes: Holm over every head read with (k + 1) / (n + 1) p on 20,000 resamples, the pilot
     gated on Phase 0's sealed outcome, a batch and the freeze gated on the pilot's sealed outcome and DRT's record.
-    The draw is sealed before any render. Next: the pilot (about 6,000 renders, 3,060 separations).
+    The draw is sealed before any render.
+  - **The pilot read DHR-drive-grow (2026-12-17, audited CONFIRMED WITH CORRECTIONS; ledger `phase_board_dial_pilot`,
+    outcome `phase_board_dial_pilot_outcome`)**, by the score on held-out plugin renders (3,000 fans, 6,476 renders,
+    3,043 separations, 200 fits, none capped): a drive head is decided better than Cen, no effect switch ships, and the
+    delay curve still rises, on thin ground (on-calls 0 → 2 → 29, threshold-free AUC 0.51 → 0.57). Holm keeps 18 heads
+    (the class and 17 dry or drive heads, input gain among them); drive1's switch passes the gate but not Holm, so it
+    does not ship. The class AUC is 0.80 (call accuracy 0.74, near DCL's bar). Nothing here is heard.
+  - The freeze's amendment (ledger `phase_board_dial_freeze_amend`, zero renders): DRT coded (`learn/dial_drt.py`; the
+    orchestrator's six technical decisions of 2026-12-17: all 40 BKS parts and seeded draws of 80 GOAT and 80 cap1
+    parts held out by player group, DI file, label capture and backing, about 200 separations, 0 renders; it transfers
+    when a pilot Holm-ship dry or drive head passes Holm on the real amps; a head decided worse than Cen there leaves
+    the ship list; its report and its outcome are sealed apart, the audit between; a batch's spend waits on its
+    outcome), the product's own stock-DI amp pick at the freeze (about 480 render calls; DFX and the brdi-1 on-rates on
+    the picked amp), the freeze refused until the growth has ended, and the pilot audit's calls beside every read
+    (each effect switch's AUC and on-calls, an 'effects flat' flag, the class counts as drawn and as rendered).
+    Next: DRT, then the Phase 2 batches for the effect heads.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already

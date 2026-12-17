@@ -821,6 +821,17 @@ def bank_outcome_refusal(entry, outcome_path):
     return None
 
 
+def batch_guard(part, data=None, entry=None):
+    """BATCH_GUARD_RULE (the PR #745 review's F2): a batch's draw, renders and separations refuse unless the pilot's
+    sealed result leads to a batch and DRT's sealed outcome allows it (`dial_read.pilot_result('batch')`); the pilot
+    and its smoke run pass."""
+    if part == D.PILOT_PART:
+        return None
+    from learn import dial_read as R
+
+    return R.pilot_result("batch", data, entry)
+
+
 def sealed_draw(part, data=None, entry=None):
     """The part's draw.json, refused unless its sha256 is origin/main's draw key (`board_dial.draw_key`)."""
     from learn import board as B
@@ -837,7 +848,10 @@ def sealed_draw(part, data=None, entry=None):
 
 
 def examples_of(part, data=None, smoke=False, entry=None):
+    """The sealed draw and its examples for the spend steps (bank, renders, separations, features, verify): a batch's
+    also pass BATCH_GUARD_RULE (F2)."""
     d = sealed_draw(part, data, entry)
+    batch_guard(part, data, entry)
     return d, (smoke_examples(d) if smoke else d["examples"])
 
 
@@ -849,6 +863,7 @@ def cmd_draw(a):
     from learn import stem_pairs as SP
 
     _, cen = guard_amend(a.data_dir)
+    batch_guard(a.part, a.data_dir)                                     # F2: a batch's spend waits on DRT
     p = part_root(a.part, a.data_dir) / "draw.json"
     if p.exists():
         raise SystemExit(f"{p} exists: a draw is written once")
@@ -1310,6 +1325,8 @@ def render_check(ex, rows):
             "renders": 2 * calls,                          # each call: one silent prime and the kept render
             "refusals": sum(1 for r in rows.values() for t in r["tried"] if t["refused"]),
             "quiet": sum(1 for r in ok if D.quiet(r.get("lufs"))), "repeats": len(rep)}
+    nums["class_counts"] = D.class_counts(ex, {i: r.get("alt") or 0 for i, r in rows.items()      # the audit's call
+                                               if not r.get("refused_all")})
     stop = D.refused_stop(ex, rows)
     nums["refused_stop"] = stop
     if stop:
