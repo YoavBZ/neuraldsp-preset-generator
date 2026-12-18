@@ -34942,7 +34942,7 @@
      "only the number of mics left out is published",
      "a dropped KEY_STOP_KEYS control is reported to the orchestrator before A2",
      "centres are decided a class at a time",
-     "the user's choice after TKS-flat or TKS-open has its own key (phase_board_tk_tks_go); Phase B takes it with the go it already needs",
+     "the user's choice after TKS-flat or TKS-open has its own key (phase_board_tk_tks_go), and Phases B and C take it in place of TKS-works. It opens neither alone: B still needs phase_board_tk_b_go, C still needs brdi-1's outcome and phase_board_tk_c_go",
      "a start with a transpose is refused, with its own fallback reason",
      "no gate-on threshold: a gate that has to be turned on always counts as audible"
     ],

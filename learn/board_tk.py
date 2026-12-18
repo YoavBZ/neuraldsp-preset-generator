@@ -993,9 +993,9 @@ def _gave(entry, key):
 
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`board_entry`). Every phase waits for the merged declaration; A1 for the recipe; A2 for the draw; B for TKS-works, or
-    TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell), and then for the user's
-    yes; C for TKS-works, brdi-1's outcome and the user's go."""
+    (`board_entry`). Every phase waits for the merged declaration; A1 for the recipe; A2 for the draw; B and C for
+    TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
+    neither alone: B then waits for the user's yes (KEY_B_GO), C for brdi-1's outcome and the user's go (KEY_C_GO)."""
     e = entry or {}
     if phase not in PHASES:
         raise ValueError(f"no phase {phase!r}")
@@ -1013,10 +1013,10 @@ def phase_refusal(phase, entry):
         return None
     check = e.get(KEY_CHECK) or {}
     tks = check.get("tks")
-    chose = phase == "B" and tks in ("TKS-flat", "TKS-open") and _gave(e, KEY_TKS_GO) and e[KEY_TKS_GO].get("code") == tks
+    chose = tks in ("TKS-flat", "TKS-open") and _gave(e, KEY_TKS_GO) and e[KEY_TKS_GO].get("code") == tks
     if tks != "TKS-works" and not chose:
-        return f"{KEY_CHECK} does not hold TKS-works" + (
-            f" and {KEY_TKS_GO} does not hold the user's choice to go on after {tks}" if phase == "B" else "")
+        return (f"{KEY_CHECK} does not hold TKS-works and {KEY_TKS_GO} does not hold the user's choice to go on after "
+                f"TKS-flat or TKS-open (it holds {tks})")
     if phase == "C" and not e.get(KEY_BRDI_OUT):
         return "Phase C is held until brdi-1 is read"
     go = KEY_B_GO if phase == "B" else KEY_C_GO
@@ -1875,8 +1875,8 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
     "only the number of mics left out is published",
     "a dropped KEY_STOP_KEYS control is reported to the orchestrator before A2",
     "centres are decided a class at a time",
-    "the user's choice after TKS-flat or TKS-open has its own key (" + KEY_TKS_GO + "); Phase B takes it with the go it already "
-    "needs",
+    "the user's choice after TKS-flat or TKS-open has its own key (" + KEY_TKS_GO + "), and Phases B and C take it in place of "
+    "TKS-works. It opens neither alone: B still needs " + KEY_B_GO + ", C still needs brdi-1's outcome and " + KEY_C_GO,
     "a start with a transpose is refused, with its own fallback reason",
     "no gate-on threshold: a gate that has to be turned on always counts as audible",
 )

@@ -698,22 +698,32 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user():
     assert T.phase_refusal("B", e) is None
 
 
+@pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
 @pytest.mark.parametrize("cell", ["TKS-flat", "TKS-open"])
-def test_phase_b_takes_the_users_choice_after_flat_or_open_with_the_go(cell):
+def test_phases_b_and_c_take_the_users_choice_after_flat_or_open_with_their_own_go(phase, go, cell):
     e = T.stub_entry("C")
-    assert T.phase_refusal("B", e) is None and T.phase_refusal("C", e) is None
+    assert T.phase_refusal(phase, e) is None                                     # TKS-works
     e[T.KEY_CHECK]["tks"] = cell
-    assert T.KEY_TKS_GO in T.phase_refusal("B", e)
+    assert T.KEY_TKS_GO in T.phase_refusal(phase, e)
     for no in (True, "yes", {"go": False, "code": cell}, {"go": True}, {"go": True, "code": "TKS-works"}):
         e[T.KEY_TKS_GO] = no
-        assert T.phase_refusal("B", e)
+        assert T.KEY_TKS_GO in T.phase_refusal(phase, e)
     e[T.KEY_TKS_GO] = {"go": True, "code": cell}
-    assert T.phase_refusal("B", e) is None and "TKS-works" in T.phase_refusal("C", e)
-    del e[T.KEY_B_GO]
-    assert "proposed" in T.phase_refusal("B", e)                                 # the choice is not the go
+    assert T.phase_refusal(phase, e) is None
+    assert go in T.phase_refusal(phase, {k: v for k, v in e.items() if k != go})  # the choice is not the go
     for other in ("TKS-more", "TKS-fault", None):
-        e.update({T.KEY_B_GO: {"go": True}, T.KEY_CHECK: {"tks": other}, T.KEY_TKS_GO: {"go": True, "code": other}})
-        assert T.phase_refusal("B", e)
+        assert T.phase_refusal(phase, {**e, T.KEY_CHECK: {"tks": other}, T.KEY_TKS_GO: {"go": True, "code": other}})
+
+
+@pytest.mark.parametrize("tks", ["TKS-works", "TKS-flat", "TKS-open"])
+def test_phase_c_stays_shut_without_brdi_1_or_its_own_go(tks):
+    e = {**T.stub_entry("C"), T.KEY_CHECK: {"tkr": "TKR-ok", "tks": tks}, T.KEY_TKS_GO: {"go": True, "code": tks}}
+    assert T.phase_refusal("C", e) is None
+    assert "brdi-1" in T.phase_refusal("C", {k: v for k, v in e.items() if k != T.KEY_BRDI_OUT})
+    assert T.KEY_C_GO in T.phase_refusal("C", {k: v for k, v in e.items() if k != T.KEY_C_GO})    # phase B's go is there
+    assert T.KEY_C_GO in T.phase_refusal("C", {**e, T.KEY_C_GO: {"go": False}})
+    alone = {k: v for k, v in e.items() if k not in (T.KEY_BRDI_OUT, T.KEY_B_GO, T.KEY_C_GO)}
+    assert T.phase_refusal("C", alone) and T.phase_refusal("B", alone)
 
 
 # --- the guards --------------------------------------------------------------------------------------------------------------------

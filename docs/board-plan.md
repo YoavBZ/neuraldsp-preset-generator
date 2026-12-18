@@ -3630,7 +3630,8 @@ apart from the Morgan rows.
     first render or a state's own render; a later silent trial scores as the worst.
   - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-more (one class gained, the other is inside ±0.05: one more unit
     of the class that did not gain, one re-read), TKS-open (any d above +0.05, or a re-read that does not work: undecided,
-    to the user, no more renders). After TKS-flat or TKS-open, Phase B needs the user's recorded choice and the user's go.
+    to the user, no more renders). After TKS-flat or TKS-open the user's
+    recorded choice stands in for TKS-works, for Phases B and C; each still needs its own go, and C brdi-1's outcome.
   - **BRDTK** (by ear): BRDTK-thin (under 6 cards differ), BRDTK-void (under 85% answered), BRDTK-above, BRDTK-below,
     BRDTK-level-newer (a share of 0.5 or more: brd-tk-tame by the tie rule, unless the user keeps brd-tk-now for the cost of
     a second plugin's route), BRDTK-level-keep.
