@@ -3582,3 +3582,60 @@ and carrier and keeps the best by its own score.
   or MSB-costs); more reads of the same songs.
 - **Renders, expected, not limits:** about 33 for the two-start pick, 9.3k for the random starts on the 32 built songs,
   about 130 for their re-scores, 3.2k for the released random starts if earned.
+
+## Tone King X groundwork (T11, declared 2026-12-19)
+
+`board_tk.declaration()`, ledger `phase_board_tk`; code `learn/board_tk.py` (unit U0: the control table, the outcome
+tables, the record schemas and the interfaces U1–U5 code against). Zero renders so far. `python -m learn.board_tk table`
+prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept apart from the Morgan rows.
+
+- **The entries.**
+  - **brd-tk-now:** today's Tone King X output, sealed per song.
+  - **brd-tk-tame, proposed:** brd-tame's steps started from brd-tk-now's preset, with no training. Nothing of it runs
+    before the user's yes.
+  - **brd-tk-dial:** brd-dial's approach on Tone King X. No training before brdi-1 is read.
+- **The opponent** is the current best Tone King entry: brd-tk-now at the start, the best one later.
+- **The deciding read is brdtk-1** (db survey8), by ear on the 11 released songs, brd-tk-tame against brd-tk-now. Phases A
+  and C are diagnostics.
+- **The control table.** Each of the pack's 111 keys is in exactly one place: step 1 (44 keys; 41 dims on Rhythm, 40 on
+  Lead; Morgan's is 37 to 42), step 2 (9), held with its rule (44), never (14). Step 1 mirrors Morgan's, plus the
+  attenuation, HF Comp, the Rhythm attenuation bypass and the compressor's speed. One row a key is in
+  [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
+- **The start rules.**
+  - The EQ section is held on; a start with it off goes flat first.
+  - The Lead start is the class's already measured Lead pick, made dry.
+  - The mic short list is the 4 commonest factory mics a side with that cab on, plus the start's own. The list stays in the
+    data folder, sealed by hash.
+- **The phases.**
+
+| Phase | What | Renders, about | Runs when |
+|---|---|---|---|
+| C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
+| A1 | Renderer check, latency, rate (TKR) | 110 | after the review |
+| A2 | Search check on two units and one song (TKS) | 860 | after A1 |
+| B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,700 and 11 to 22 agent runs | proposed: only on the user's yes |
+| C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides |
+
+- **The tables are ordered:** the first matching cell applies, and no cell switches the product.
+  - **TKR** (renderer): TKR-fault, TKR-key-stop, TKR-carry, TKR-ok. Reuse of a process is decided by the score at 0.005,
+    not by dB. TKR-carry goes back to the user with the measured rate before B or C.
+  - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-open (one gains and one does not: one more unit of the lagging
+    class, one re-read).
+  - **BRDTK** (by ear): BRDTK-thin (under 6 cards differ), BRDTK-void (under 85% answered), BRDTK-above, BRDTK-below,
+    BRDTK-level-newer (a share of 0.5 or more: brd-tk-tame by the tie rule, unless the user keeps brd-tk-now for the cost of
+    a second plugin's route), BRDTK-level-keep.
+  - **TKC** (fits): TKC-thin, TKC-none, TKC-open, TKC-labels. Centres only at 15 or more usable fits a class and channel.
+  - **The channel** (beside, zero renders): CH-pays, CH-small, CH-open.
+- **Power, stated before the read:** on 11 cards without ties, heard above needs 9. It is found 31% of the time at a true
+  share of 0.7, 45% at 0.75, 62% at 0.8 and 91% at 0.9. "Not known" is the likeliest result.
+- **The fits' draw.** 15 units a class, each on both channels. The units are those behind brd-dial's kept labels (amp
+  captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs.
+- **While survey6 is open:** per-song results stay in hand-back files, the user gets totals only, and nothing is installed or
+  published.
+- **The code path.** Five new modules (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`,
+  `learn/board_tk_now.py`, `learn/board_tk_page.py`) that import shared functions and edit none. No Morgan render or search
+  code changes.
+- **Seal order:** `phase_board_tk`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_released`, `phase_board_read_brdtk-1`, its
+  `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_b_go` and `_c_go`.
+- **Drift named:** true-DI rows (A2's two fits and Phase C); fits whose only consumer may be parked; a third hearing of the
+  same 11 songs; groundwork that changes no board row until Phase B.
