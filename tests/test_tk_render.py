@@ -192,26 +192,40 @@ def test_the_eq_start_rule_and_the_canonical_form():
 
 # --- the renderer -------------------------------------------------------------------------------------------------------------------
 
-def test_the_edits_are_the_differences_from_the_start():
-    base = T.to_x(T.stub_settings())
-    assert R.edits_of(base, base) == []
-    x = {**base, k(T.EQ_BANDS[0]): "3.5", k(T.CHANNEL_KEY): "true"}
-    assert R.edits_of(x, base) == [[*k(T.CHANNEL_KEY), "true"], [*k(T.EQ_BANDS[0]), "3.5"]]
-    for bad in ({k(T.OUTPUT): "0"}, {**base, ("parameters", "unknown"): "1"}, {**base, ("cabParameters", "cabStereo"): "true"}):
+X0 = T.to_x(T.stub_settings())
+
+
+def test_every_control_is_sent_in_one_order():
+    edits = R.edits_of(X0)
+    assert {f"{m}/{key}": v for m, key, v in edits} == T.stub_settings() and len(edits) == 97 == len(T.stub_settings())
+    assert edits == sorted(edits) == R.edits_of(dict(reversed(list(X0.items()))))
+    for bad in ({k(T.OUTPUT): "0"}, {**X0, ("parameters", "unknown"): "1"}, {**X0, ("cabParameters", "cabStereo"): "true"}):
         with pytest.raises(ValueError, match="whole"):
-            R.edits_of(bad, base)
+            R.edits_of(bad)
+
+
+def test_what_is_not_sent_is_named():
+    from packs.loader import ParamSpec, load_pack
+
+    got = R.unsent()
+    assert set(got) == set(T.keys_of(T.NEVER)) == set(MANIFEST) - set(T.stub_settings()) and all(got.values())
+    can = {key for key in got if MANIFEST[key].get("writable", True)}
+    assert can == {"/name", "cabParameters/leftChosenIRFilePath", "cabParameters/rightChosenIRFilePath"}
+    params = dict(load_pack(T.PACK).parameters)
+    with pytest.raises(SystemExit, match="drive1/drive1New"):
+        R.unsent({**params, "drive1/drive1New": ParamSpec("drive1", "drive1New", "rotation")})
 
 
 def test_a_render_is_prerolled_cut_and_folded(au):
     import numpy as np
 
     r, di = R.TkRenderer(), np.arange(1, 2001, dtype=np.float32) / 2000
-    x = {**r.default, k(T.EQ_BANDS[0]): "3.5"}
+    x = {**X0, k(T.EQ_BANDS[0]): "3.5"}
     y = r.render(di, "ignored", x)
     asked, edits = r.r.asked[0]
     pre = int(T.PREROLL_S * R.SR)
     assert len(asked) == pre + 2000 and not asked[:pre].any() and (asked[pre:] == di).all() and asked.dtype == np.float32
-    assert edits == [[*k(T.EQ_BANDS[0]), "3.5"]] and r.renders == 1
+    assert edits == R.edits_of(x) and r.renders == 1
     assert y.dtype == np.float64 and y.shape == di.shape and np.allclose(y, 0.75 * di, atol=1e-7)
     assert r.r.pack_id == T.PACK and r.r.kw["isolate"] is True and r.r.kw["process_policy"] == "reuse"
     built = r._bin_dir
@@ -240,13 +254,22 @@ FAKE_SERVER = """#!{python}
 import json, sys
 import numpy as np
 import soundfile as sf
+boot = json.load(open({boot!r}))
 print(json.dumps({{"ready": True, "xml_state": True, "version": "1.0.0"}}), flush=True)
 for line in sys.stdin:
     c = json.loads(line)
     if c.get("quit"):
         break
+    state, bad = dict(boot), None                  # each command edits the starting state, as the real server does
+    for e in c["edits"]:
+        key = e["module"] + "/" + e["key"]
+        bad = bad or (None if key in state else "no " + e["key"] + " attribute on <" + e["module"] + ">")
+        state[key] = e["value"]
+    if bad:
+        print(json.dumps({{"ok": False, "error": bad}}), flush=True)
+        continue
     with open({log!r}, "a") as fh:
-        fh.write(line)
+        fh.write(json.dumps({{"command": c, "state": state}}) + "\\n")
     x, sr = sf.read(c["input"], dtype="float32")
     y = np.concatenate([x, np.zeros(-len(x) % 512, np.float32)])
     sf.write(c["out"], np.stack([y, 0.5 * y], axis=1), sr, subtype="FLOAT")
@@ -254,25 +277,52 @@ for line in sys.stdin:
 """
 
 
-def test_what_reaches_the_server(folder, tmp_path):
-    """The whole path below TkRenderer but the plugin: `AudioUnitRenderer` against a stand-in server process."""
-    np = pytest.importorskip("numpy")
+@pytest.fixture
+def server(tmp_path):
+    """A stand-in plugin process that starts with `boot`, another value than any test asks for in every key."""
     pytest.importorskip("soundfile")
-    log, server = tmp_path / "commands", tmp_path / "server"
-    server.write_text(FAKE_SERVER.format(python=sys.executable, log=str(log)))
-    server.chmod(0o755)
-    r, di = R.TkRenderer(binary=server), np.linspace(0.1, 0.5, 3000, dtype=np.float32)
+    log, boot, path = tmp_path / "commands", tmp_path / "boot.json", tmp_path / "server"
+    boot.write_text(json.dumps({key: "as it started" for key in MANIFEST}))
+    path.write_text(FAKE_SERVER.format(python=sys.executable, log=str(log), boot=str(boot)))
+    path.chmod(0o755)
+    return types.SimpleNamespace(path=path, boot=boot, seen=lambda: [json.loads(line) for line in log.read_text().splitlines()])
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_a_plugin_that_starts_in_another_state_ends_in_the_settings_asked(server, mode):
+    """Through the real `AudioUnitRenderer`: every render of a session, the priming ones too, plays exactly its settings."""
+    np = pytest.importorskip("numpy")
+    di = np.linspace(0.1, 0.5, 3000, dtype=np.float32)
+    asked = [T.to_x(T.stub_settings("lead", **{T.EQ_BANDS[0]: "3.5", T.DRIVES[0]: "true"})), X0]
+    session = R.open_session(lambda: R.TkRenderer(binary=server.path), di, X0, mode)
     try:
-        for band in ("3.5", "0"):
-            y = r.render(di, T.SELECT, {**r.default, k(T.EQ_BANDS[0]): band})
+        for x in asked:
+            y = session.render(x)
             assert y.shape == di.shape and np.allclose(y, 0.75 * di, atol=1e-6)
-        assert r.r.metadata().plugin_version == "1.0.0"
+    finally:
+        session.close()
+    want = [X0, *asked] if mode == "reuse" else [asked[0]] * 2 + [asked[1]] * 2
+    seen = server.seen()
+    assert len(seen) == len(want)
+    for got, x in zip(seen, want):
+        state = got["state"]
+        assert {key: state[key] for key in T.to_s(x)} == T.to_s(x)
+        assert {key for key, v in state.items() if v == "as it started"} == set(R.unsent())
+        assert got["command"]["isolate"] is True and got["command"]["amplitude"] == 1.0
+        assert not {"selectAmp", "warmup", "state", "gateOff"} & set(got["command"])
+
+
+def test_a_control_the_plugin_does_not_have_stops_the_render(server):
+    np = pytest.importorskip("numpy")
+    boot = json.loads(server.boot.read_text())
+    del boot[T.PHASE]
+    server.boot.write_text(json.dumps(boot))
+    r = R.TkRenderer(binary=server.path)
+    try:
+        with pytest.raises(RuntimeError, match="no rightCabPhase attribute"):
+            r.render(np.ones(600, np.float32), T.SELECT, X0)
     finally:
         r.close()
-    first, second = map(json.loads, log.read_text().splitlines())
-    assert first["isolate"] is True and first["edits"] == [{"module": "toneKingEQ", "key": "toneKingEQBand1", "value": "3.5"}]
-    assert second["edits"] == [] and first["amplitude"] == 1.0
-    assert not {"selectAmp", "warmup", "state", "gateOff"} & (set(first) | set(second))
 
 
 def test_silence_stops_a_process_only_on_its_first_render(au, monkeypatch):
@@ -282,15 +332,15 @@ def test_silence_stops_a_process_only_on_its_first_render(au, monkeypatch):
     monkeypatch.setattr(FakeAU, "play", lambda self, x32, edits: level["v"] * np.stack([x32, x32], axis=1))
     r = R.TkRenderer()
     with pytest.raises(T.Silent):
-        r.render(di, 0, r.default)
+        r.render(di, 0, X0)
     assert r.renders == 1
     r, level["v"] = R.TkRenderer(), 1.0
-    r.render(di, 0, r.default)
+    r.render(di, 0, X0)
     level["v"] = 0.0
-    assert not r.render(di, 0, r.default).any()                  # later: returned, the judge says inf
+    assert not r.render(di, 0, X0).any()                  # later: returned, the judge says inf
     r.r._process = None                                          # a process that was started again has a first render too
     with pytest.raises(T.Silent):
-        r.render(di, 0, r.default)
+        r.render(di, 0, X0)
 
 
 def test_a_crash_and_a_muted_start_are_runtime_errors(au, monkeypatch):
@@ -307,13 +357,13 @@ def test_a_crash_and_a_muted_start_are_runtime_errors(au, monkeypatch):
     monkeypatch.setattr(FakeAU, "play", play)
     r = R.TkRenderer()
     for zeros["n"] in (0, T.MORGAN_LATENCY, R.ZERO_RUN):
-        r.render(di, 0, r.default)
+        r.render(di, 0, X0)
     zeros["n"] = R.ZERO_RUN + 1
     with pytest.raises(RuntimeError, match="muted"):
-        r.render(di, 0, r.default)
+        r.render(di, 0, X0)
     monkeypatch.setattr(FakeAU, "play", lambda self, x32, edits: np.ones((pre + 10, 2)))
     with pytest.raises(RuntimeError, match="samples"):
-        r.render(di, 0, r.default)
+        r.render(di, 0, X0)
 
 
 def test_a_closed_gate_is_not_a_muted_start():
@@ -339,7 +389,7 @@ def test_a_session_in_both_modes(au, monkeypatch):
         made.append(R.TkRenderer())
         return made[-1]
     di = np.ones(600, np.float32)
-    x = {**R.TkRenderer().default, k(T.EQ_BANDS[0]): "1"}
+    x = {**X0, k(T.EQ_BANDS[0]): "1"}
     s = R.open_session(make, di, x)
     assert type(s) is T.Session and s.render(x).all() and s.render(x).all()
     s.close()
@@ -544,6 +594,18 @@ def test_a1s_record_from_made_up_renders(a1):
     assert rec["renders"] == T.a1_renders(plan, starts) == sum(p.renders for p in a1.opened)
     assert all(p.closed for p in a1.opened) and set(rec["seconds_per_render"]) == {"reuse", "fresh"}
     assert R.load_config(a1.data) == {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": []}
+    assert rec["not_sent"] == R.unsent()
+
+
+def test_a1_names_what_it_does_not_send_and_refuses_an_unknown_control(a1, monkeypatch):
+    lines = []
+    R.check(a1.data, make=lambda: Plugin(hears_all), log=lines.append)
+    assert any(line.startswith("not sent") and all(key in line for key in T.keys_of(T.NEVER)) for line in lines)
+    T.path_of("a1", a1.data).unlink()
+    monkeypatch.setattr(R, "unsent", lambda: R._stop("a control that no render sends"))
+    with pytest.raises(SystemExit, match="no render sends"):
+        a1.run()
+    assert a1.opened == [] and T.last_record("a1", a1.data) is None
 
 
 def test_a1_renders_in_the_declared_form(a1):
@@ -663,6 +725,13 @@ def test_a1_refuses_until_its_seals_are_on_main(a1):
     refused({**good, T.KEY_FIT_DRAW: {"sha256": "0"}}, T.KEY_FIT_DRAW)
     a1.book["entry"] = good
     assert R.a1_code(a1.run()) == "TKR-ok"
+
+
+def test_the_command_says_no_separation_beside_it(capsys):
+    with pytest.raises(SystemExit) as e:
+        R.main(["check", "--help"])
+    assert e.value.code == 0 and "Never start a separation" in " ".join(capsys.readouterr().out.split())
+    assert "Never run a separation beside A1" in R.__doc__
 
 
 def test_the_command_refuses_too(a1, monkeypatch):

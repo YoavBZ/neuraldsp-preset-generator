@@ -6,9 +6,14 @@ table, schema and signature is learn/board_tk.py's, named `T` here).
     $MAIN -m learn.tk_render check [--rerun]    # A1 (TKR): about 140 renders, only once its seals are on main
 
 **A render.** `TkRenderer` holds one isolating process of learn's bounded server (it primes NTKX: MAIN-LOOP-PRIME). Each
-render writes X's own keys onto the state the plugin starts in, plays 1.5 s of silence first and cuts it off, and returns
-the two channels' mean. The edits sent are the settings' differences from X's Default.xml, so the plugin must start in
-Default.xml's state: nothing here can read that state back, and no render has confirmed it yet.
+render, the priming one too, sends all 97 controls in X's own keys, whatever state the plugin starts in, plays 1.5 s of
+silence first and cuts it off, and returns the two channels' mean. The manifest's other 14 keys (board_tk's NEVER: the name,
+two IR file paths, 11 the pack marks read-only) are not sent and stay as the plugin starts; `unsent` names them, and A1's
+record and log list them.
+
+**Never run a separation beside A1.** The separation jobs' own check for renders (local_objective.RENDERS) does not know this
+command, so they would not wait for it. A1 waits for a separation that already runs; whoever launches A1 keeps new ones off
+until it ends (the orchestrator, with the ML session).
 
 **The seals.** KEY_RECIPE's body holds both files' sha256 as `recipe_sha256` and `factory_sha256` (the a1 record's names);
 KEY_CHECK's holds the a1 record's as `a1_sha256`.
@@ -226,11 +231,26 @@ def choose_start(settings, factory):
 
 # --- the renderer ----------------------------------------------------------------------------------------------------------
 
-def edits_of(x, default):
-    """(Pure.) The edits of X `x`: its differences from Default.xml's settings (X too). A settings dict that is not a whole
-    preset is refused: a missing key would play the plugin's default."""
+def edits_of(x):
+    """(Pure.) The edits of X `x`: every control, sorted by key, whatever the plugin starts with. The order changes nothing: the
+    server writes them all into one copy of the starting state, which the plugin then loads whole; it is fixed so that equal
+    settings give equal commands. A settings dict that is not a whole preset is refused."""
     _whole(T.to_s(x), "a render's settings")
-    return [[m, k, str(v)] for (m, k), v in sorted(x.items()) if str(v) != str(default[(m, k)])]
+    return [[m, k, str(v)] for (m, k), v in sorted(x.items())]
+
+
+def unsent(params=None):
+    """The manifest keys no render sends, with why: {key: text}. A control the pack can write that is neither the name nor a
+    file path must be sent: one that is not stops everything. params: the pack's (a test's own)."""
+    params = _pack().parameters if params is None else params
+    out = {}
+    for key in sorted(set(params) - _controls()):
+        spec = params[key]
+        if spec.writable and spec.kind not in ("string", "path"):
+            raise SystemExit(f"{key} is a control that no render sends: board_tk's table has no place for it")
+        out[key] = ("read-only in the pack. " + (spec.note or "")).strip() if not spec.writable else {
+            "string": "the preset's name", "path": "an IR file, never played: the custom-IR mic slot is refused"}[spec.kind]
+    return out
 
 
 def sounds_from(di32, settings):
@@ -285,7 +305,6 @@ class TkRenderer:
         from learn import morgan_edition as ME
 
         self.preroll_s, self.renders, self._heard_in = float(preroll_s), 0, None
-        self.default = T.to_x(read_preset(factory_root() / f"{DEFAULT}.xml"))
         self.server_sha256 = ME.server_sha256() if binary is None else None
         self._bin_dir = None
         try:
@@ -305,7 +324,7 @@ class TkRenderer:
     def render(self, di32, select, x):
         import numpy as np
 
-        edits = edits_of(x, self.default)
+        edits = edits_of(x)
         pre = round(self.preroll_s * SR)
         self.renders += 1
         audio = self.r.render(np.concatenate([np.zeros(pre, np.float32), np.asarray(di32, np.float32)]), {"edits": edits}).audio
@@ -572,7 +591,8 @@ def a1_code(rec):
 
 def check(data=None, make=None, rerun=False, log=print):
     """Phase A1 -> the a1 record (rerun: a1-rerun), written once. A run stopped from outside writes nothing and starts again:
-    the record is A1's one cell. make: a test's renderer; the plugin's own waits for the machine first."""
+    the record is A1's one cell. make: a test's renderer; the plugin's own waits for the machine first. Never start a
+    separation beside it (the module's docstring)."""
     T.require_phase("A1")
     from learn import tk_fit, tk_route
 
@@ -590,12 +610,14 @@ def check(data=None, make=None, rerun=False, log=print):
     plain = {s: T.to_s(x) for s, x in starts.items()}
     plan, units = T.move_plan(plain, factory["lists"]), T.a1_units(draw)
     inputs = {u: tk_fit.unit_inputs(u, data) for u in dict.fromkeys(units.values())}
+    left = unsent()
     log(f"A1: {T.a1_renders(plan, plain)} renders")
+    log(f"not sent, left as the plugin starts: {', '.join(left)}")
     guard = (lambda: None) if make else _launch(log)
     run = _A1(make or (lambda: new_renderer(data)), starts, units, inputs, guard)
     rec = {"schema": T.SCHEMAS["a1"][0], "recipe_sha256": recipe_sha, "factory_sha256": factory_sha,
            "draw_sha256": _sha(T.path_of("draw", data)), "units": units, "failures": [], "fresh": [], "reuse": [], "keys": [],
-           "latency": None, "latency_peak": None}
+           "latency": None, "latency_peak": None, "not_sent": left}
     a1_rows(run, plan, rec, lambda u, latency: tk_route.half_judge(*inputs[u], latency), log)
     rec.update(seconds_per_render=run.seconds(), renders=run.renders)
     _write_once(T.path_of(name, data), rec, "a1")
@@ -621,7 +643,10 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("recipe", "factory"):
         sub.add_parser(c)
-    sub.add_parser("check").add_argument("--rerun", action="store_true")
+    beside = ("Never start a separation while this runs: the separation jobs do not see this command and would not wait for "
+              "it. Agree it with the ML session first.")
+    c = sub.add_parser("check", help=f"A1, about 140 renders. {beside}", description=f"Phase A1, about 140 renders. {beside}")
+    c.add_argument("--rerun", action="store_true", help="once, after TKR-fault")
     a = ap.parse_args(argv)
     if a.cmd == "check":
         rec = check(a.data_dir, rerun=a.rerun)
