@@ -4,6 +4,8 @@ the schemas, the signatures and the ledger row. Values and tags are made up. Sta
 except where a test asks for it."""
 
 import ast
+import importlib.util
+import itertools
 import json
 import math
 import pathlib
@@ -35,7 +37,7 @@ def test_the_module_imports_only_the_standard_library_at_module_level():
             mods |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             mods.add(node.module.split(".")[0])
-    assert mods <= {"__future__", "argparse", "ast", "hashlib", "inspect", "itertools", "json", "math", "pathlib", "sys",
+    assert mods <= {"__future__", "argparse", "ast", "hashlib", "importlib", "inspect", "itertools", "json", "math", "pathlib", "sys",
                     "textwrap", "types"}
 
 
@@ -444,6 +446,77 @@ def test_a_dropped_stop_key_is_reported_before_a2():
     assert T.a2_refusal(config, {"keys": [k]}) is None and T.a2_refusal({"dropped": [other]}) is None
 
 
+def test_a1s_ln_is_read_against_the_recording():
+    assert T.a1_ln(0.5, 0.5) == 0.0 and T.a1_ln(0.5, 0.25) == pytest.approx(math.log(2))
+    assert T.a1_ln(math.inf, 0.5) is None                                        # silent: moved, or a fault on a state
+    for j, twin in ((0.5, 0.0), (0.5, math.inf), (0.5, math.nan), (math.nan, 0.5), (0.0, 0.5)):
+        with pytest.raises(ValueError):
+            T.a1_ln(j, twin)
+
+
+def test_a_render_against_itself_cannot_be_the_reading():
+    """The review's R1: J0 of a render against itself is 0; against a recording a bit-exact renderer reads ln 0."""
+    np = pytest.importorskip("numpy")
+    from learn import note_replay as NR
+
+    r = np.random.default_rng(0)
+    di = r.normal(size=12 * 48000) * np.repeat(r.uniform(0.02, 0.3, 120), 4800)
+    twin, recording = np.convolve(di, [0.6, 0.2], "same"), np.convolve(di, [0.5, 0.3, 0.1], "same")
+    assert NR.half_distance(twin, twin, di, 0, "A") == 0.0
+    with pytest.raises(ValueError):
+        T.a1_ln(0.0, NR.half_distance(twin, twin, di, 0, "A"))
+    j = NR.half_distance(recording, twin, di, 0, "A")
+    assert T.a1_ln(j, j) == 0.0 and T.a1_ln(NR.half_distance(recording, np.zeros_like(twin), di, 0, "A"), j) is None
+
+
+def test_a1_reads_on_the_draws_first_units(tmp_path):
+    d = T.stub_draw(tmp_path)
+    got = T.a1_units(d)
+    assert list(got) == list(T.TKR_STATES)
+    assert list(got.values()) == [d["drawn"]["clean"][0], d["drawn"]["crunch"][0], d["drawn"]["crunch"][0]]
+    assert {r["unit"] for r in d["a2"]} == set(got.values())
+    assert {"units", "draw_sha256"} <= set(T.SCHEMAS["a1"][1])
+
+
+def test_u1s_check_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
+    """A1 as U1 would write it: every state and move read against its unit's recording."""
+    np = pytest.importorskip("numpy")
+    T.stub_draw(tmp_path)
+    quiet = T.EQ_BANDS[0]
+    T.install_stubs(monkeypatch, "tk_render", "tk_route", "tk_fit", phase="A1", data=tmp_path, gain=lambda x: (
+        0.0 if x[tuple(T.GATE[1].rsplit("/", 1))] != at_gate else 0.4 if x[tuple(quiet.rsplit("/", 1))] == "0" else 0.5))
+    from learn import tk_fit, tk_render, tk_route
+
+    T.require_phase("A1")
+    factory, starts = tk_render.load_factory(), {}
+    for state, ch in zip(T.TKR_STATES, ("rhythm", "rhythm", "lead")):
+        starts[state] = T.to_s(tk_render.choose_start(tk_render.factory_start("clean", ch)[1], factory)[1])
+    at_gate = starts[T.TKR_STATES[0]][T.GATE[1]]
+    of = T.a1_units(T.sealed_draw(tmp_path))
+
+    def j0(state, s):
+        di, ref, lag = tk_fit.unit_inputs(of[state], tmp_path)
+        assert di.dtype == np.float32 and ref.dtype == np.float64 and len(di) == len(ref)
+        x = T.to_x(s)
+        session = tk_render.open_session(tk_render.new_renderer, di, x, "fresh")
+        y = np.zeros(len(di))
+        try:
+            y = session.render(x)
+        except T.Silent:
+            pass
+        return tk_route.half_judge(di, ref, lag, 60)(y, "A")
+    keys = []
+    for m in T.move_plan(starts, factory["lists"]):
+        ln = T.a1_ln(j0(m["state"], {**m["twin"], m["key"]: m["to"]}), j0(m["state"], m["twin"]))
+        keys.append({"key": m["key"], "moved": ln is None or ln != 0, "ln": ln})
+    same = [{"state": s, "ln": T.a1_ln(j0(s, x), j0(s, x))} for s, x in starts.items()]
+    rec = a1(keys=keys, fresh=same, reuse=same)
+    by = {k["key"]: k for k in keys}
+    assert all(r["ln"] == 0.0 for r in same) and by[T.GATE[1]] == {"key": T.GATE[1], "moved": True, "ln": None}
+    assert T.tkr_state(rec) == {"fault": False, "key_stop": True, "carry": False}      # the stand-in hears two keys only
+    assert {k for k, r in by.items() if not r["moved"]} == set(T.SEARCHED) - {T.GATE[1], quiet}
+
+
 STATES = dict(zip(T.TKR_STATES, (T.choose_start(T.stub_settings(c), N)[1] for c in ("rhythm", "rhythm", "lead"))))
 
 
@@ -562,17 +635,96 @@ def test_the_last_record_counts(tmp_path):
         assert T.last_record("a2", tmp_path) == p
 
 
-def test_a_faulted_run_is_moved_aside_once_never_deleted(tmp_path):
-    run, rec = tmp_path / "t", tmp_path / "f.json"
-    assert T.set_aside(run) is None
-    for path in (run, rec):
-        path.mkdir() if path is run else path.write_text("{}")
-        assert T.set_aside(path) == tmp_path / f"{path.name}.fault" and not path.exists()
-    assert run.with_name("t.fault").is_dir() and rec.with_name("f.json.fault").read_text() == "{}"
-    run.mkdir()
+def test_a_faulted_run_is_moved_aside_never_deleted(tmp_path):
+    run, rec, done = tmp_path / "t", tmp_path / "f.json", tmp_path / "a2-rerun.json"
+    run.mkdir(), (run / "search.json").write_text("old"), rec.write_text("old")
+    assert T.set_aside(run, done) == tmp_path / "t.fault" and T.set_aside(rec, done) == tmp_path / "f.json.fault"
+    assert not run.exists() and not rec.exists()
+    assert (tmp_path / "t.fault" / "search.json").read_text() == (tmp_path / "f.json.fault").read_text() == "old"
+    done.write_text("{}")
+    for path in (run, rec, tmp_path / "another"):                                # the rerun is over
+        with pytest.raises(SystemExit):
+            T.set_aside(path, done)
+
+
+def test_a_rerun_interrupted_between_two_moves_resumes(tmp_path):
+    items, done = [tmp_path / n for n in ("a", "b", "c")], tmp_path / "a2-rerun.json"
+    for p in items[:2]:
+        p.write_text("old")                                                      # c faulted before it wrote anything
+
+    def rerun(stop):
+        """Moves every faulted item, then runs each that has no record; raises at step `stop`."""
+        steps = iter(range(99))
+
+        def step():
+            if next(steps) == stop:
+                raise KeyboardInterrupt
+        for p in items:
+            T.set_aside(p, done)
+            step()
+        for p in items:
+            if not p.exists():
+                p.write_text(f"new {stop}")
+            step()
+        done.write_text("{}")
+    for stop in (0, 1, 4, 5):                                                    # between two moves, then between two runs
+        with pytest.raises(KeyboardInterrupt):
+            rerun(stop)
+    assert items[0].read_text() == "new 4"                                       # its own work was not moved or redone
+    rerun(None)
+    assert [p.read_text() for p in items] == ["new 4", "new 4", "new 5"]
+    assert [T.aside_path(p).read_text() for p in items] == ["old", "old", ""]
     with pytest.raises(SystemExit):
-        T.set_aside(run)
-    assert run.exists()
+        rerun(None)
+
+
+def test_the_third_unit_is_fitted_once_more_after_a_fault(tmp_path):
+    good, bad = {"usable": True}, {"usable": False}
+    assert T.reread_step(None, False) == T.reread_step(None, True) == "fit"
+    assert T.reread_step(good, False) == T.reread_step(good, True) == T.reread_step(bad, True) == "write"
+    assert T.reread_step(bad, False) == "again"
+
+    def reread(answers, stop=None):
+        """tk_route.check(reread=True)'s loop over a fit that answers in turn; stop: interrupted after that move."""
+        rec, run, done = tmp_path / "fit.json", tmp_path / "run", tmp_path / "a2-reread.json"
+        for _ in range(9):
+            fit = json.loads(rec.read_text()) if rec.exists() else None
+            step = T.reread_step(fit, T.aside_path(rec).exists())
+            if step == "write":
+                done.write_text("{}")
+                return fit
+            if step == "again":
+                for i, p in enumerate((run, rec)):
+                    T.set_aside(p, done)
+                    if stop == i:
+                        raise KeyboardInterrupt
+            else:
+                run.mkdir(exist_ok=True)
+                rec.write_text(json.dumps(answers.pop(0)))
+    answers = [bad, bad, good]
+    with pytest.raises(KeyboardInterrupt):
+        reread(answers, stop=0)
+    assert reread(answers) == bad and answers == [good]                          # two fits, never a third
+    assert T.aside_path(tmp_path / "run").is_dir() and (tmp_path / "run").is_dir()
+
+
+def test_a_second_fault_of_the_third_unit_is_open_and_named():
+    two = units(("clean", -0.2), ("crunch", 0.0))
+    three = [*two, {"unit": "u2", "cls": "crunch", "d": None}]
+    named = ["u2: a start miss, twice"]
+    assert T.a2_code({"units": two, "faults": []}) == "TKS-more"
+    assert T.a2_code({"units": three, "faults": named}) == "TKS-open"
+    assert T.a2_code({"units": [*two, dict(three[2], d=-0.3)], "faults": []}) == "TKS-works"
+    assert T.a2_code({"units": [two[0], dict(two[1], d=None)], "faults": ["u1: x"]}) == "TKS-fault"
+    assert T.a2_code({"units": units(("clean", -0.2), ("crunch", -0.2)), "faults": ["the song: x"]}) == "TKS-fault"
+    for units_ in (three, [two[0], dict(two[1], d=None)]):
+        with pytest.raises(SystemExit, match="names no fault"):
+            T.a2_code({"units": units_, "faults": []})
+    with pytest.raises(SystemExit):                                              # the first two keep their d
+        T.tks_state([two[0], dict(two[1], d=None), dict(three[2], d=-0.3)], True)
+    e = T.stub_entry("B")                                                        # so the user's choice can go on from it
+    e.update({T.KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-open"}, T.KEY_TKS_GO: {"go": True, "code": "TKS-open"}})
+    assert T.phase_refusal("B", e) is None
 
 
 def test_a2s_song_is_named_by_rule():
@@ -679,9 +831,9 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user():
         "C0", {T.KEY: {**T.declaration(), "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
     e[T.KEY_RECIPE] = {"sha256": "r"}
-    assert T.phase_refusal("A1", e) is None and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
-    e[T.KEY_FIT_DRAW] = {"sha256": "d"}
-    assert T.phase_refusal("A2", e) is None and "TKS-works" in T.phase_refusal("B", e)
+    assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
+    e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
+    assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
     e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works"}
     assert "proposed" in T.phase_refusal("B", e) and "brdi-1" in T.phase_refusal("C", e)
     e[T.KEY_B_GO] = {"go": False}
@@ -759,18 +911,26 @@ def test_the_guards_read_origin_mains_ledger(monkeypatch):
         T.require_phase(phase)
 
 
-def test_a_song_runs_under_a2_only_in_the_checks_own_folder(tmp_path):
-    own, check = T.path_of("song", tmp_path, tag="t"), T.path_of("check_song", tmp_path, tag="t")
-    assert T.song_phase("t", None, tmp_path) == T.song_phase("t", own, tmp_path) == "B"
-    assert T.song_phase("t", check, tmp_path) == "A2" and own != check
-    for other in (T.path_of("check_song", tmp_path, tag="u"), tmp_path):
+def test_only_a2s_song_runs_under_a2_and_only_in_the_checks_folder(tmp_path):
+    mine, other = T.a2_song(T.STUB_TAGS), T.STUB_TAGS[5]
+
+    def folder(name, tag):
+        return T.path_of(name, tmp_path, tag=tag)
+    assert T.song_phase(mine, None, tmp_path, mine) == T.song_phase(mine, folder("song", mine), tmp_path) == "B"
+    assert T.song_phase(mine, folder("check_song", mine), tmp_path, mine) == "A2"
+    for tag, where, named in ((other, folder("check_song", other), mine), (mine, folder("check_song", mine), None),
+                              (mine, folder("check_song", other), mine), (mine, tmp_path, mine)):
         with pytest.raises(SystemExit):
-            T.song_phase("t", other, tmp_path)
-    a2 = T.stub_entry("A2")                                                      # before the user's yes
-    T.require_song("t", check, tmp_path, a2)
-    with pytest.raises(SystemExit):
-        T.require_song("t", None, tmp_path, a2)
-    T.require_song("t", None, tmp_path, T.stub_entry("B"))
+            T.song_phase(tag, where, tmp_path, named)
+    for phase in ("A2", "B"):                                                    # before and after the user's yes
+        e = T.stub_entry(phase)
+        T.require_song(mine, folder("check_song", mine), tmp_path, e)
+        for tag in T.STUB_TAGS[1:]:
+            with pytest.raises(SystemExit, match="not A2's song"):
+                T.require_song(tag, folder("check_song", tag), tmp_path, e)
+    with pytest.raises(SystemExit, match="proposed|TKR-ok"):
+        T.require_song(mine, None, tmp_path, T.stub_entry("A2"))
+    T.require_song(other, None, tmp_path, T.stub_entry("B"))
 
 
 def draw():
@@ -797,9 +957,24 @@ def test_a_fit_runs_under_a2_only_for_the_checks_units():
     assert T.fit_phase(row("clean15"), d) == "C"
     with pytest.raises(SystemExit):
         T.fit_phase(row("crunch99"), d)
-    T.require_fit(row("clean0"), d, entry=T.stub_entry("A2"))
+
+
+def test_the_fits_guard_reads_the_sealed_draw_and_a2s_last_record(tmp_path):
+    with pytest.raises(SystemExit, match="no draw"):
+        T.sealed_draw(tmp_path, T.stub_entry("A2"))
+    d = T.stub_draw(tmp_path)
+    e, third = T.stub_entry("A2", tmp_path), {"unit": d["drawn"]["crunch"][1], "cls": "crunch", "channel": "rhythm"}
+    assert T.sealed_draw(tmp_path, e) == d
+    T.require_fit(d["a2"][0], tmp_path, e)
     with pytest.raises(SystemExit):
-        T.require_fit(row("clean1"), d, entry=T.stub_entry("B"))                 # held until brdi-1 and the user's go
+        T.require_fit(third, tmp_path, e)                                        # held until brdi-1 and the user's go
+    a2 = T.path_of("a2", tmp_path)
+    a2.parent.mkdir(parents=True)
+    a2.write_text(json.dumps({"units": units(("clean", -0.2), ("crunch", 0.0)), "faults": []}))
+    T.require_fit(third, tmp_path, e)                                            # TKS-more
+    T.require_fit(d["fits"][5], tmp_path, T.stub_entry("C", tmp_path))
+    with pytest.raises(SystemExit, match="sealed"):
+        T.require_fit(d["a2"][0], tmp_path, T.stub_entry("A2"))                  # another draw.json than the sealed one
 
 
 def test_every_guarded_function_is_declared_and_says_its_phase():
@@ -813,31 +988,126 @@ def test_every_guarded_function_is_declared_and_says_its_phase():
         f for f, (g, _) in T.GUARDS["board_tk_page"].items() if g == "require_page"}
 
 
-def test_a_module_is_held_to_its_guards(tmp_path, monkeypatch):
-    import importlib.util
+GOOD = """
+from learn import board_tk as T
+from learn.board_tk import require_page
 
-    def module(text):
-        p = tmp_path / "fake_guarded.py"
-        p.write_text(text)
-        spec = importlib.util.spec_from_file_location("learn.fake_guarded", p)
-        m = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(m)
-        return m
-    monkeypatch.setitem(T.GUARDS, "fake_guarded", {"check": ("require_phase", "A1"), "cards": ("require_page", None)})
-    good = "def check():\n    T.require_phase('A1')\n\n\ndef cards(data=None):\n    require_page(data)\n"
-    import linecache
-    assert T.guard_problems(module(good)) == []
-    linecache.clearcache()
-    assert T.guard_problems(module(good.replace("'A1'", "'A22'"))) == ["check does not ask for phase A1"]
-    linecache.clearcache()
-    assert T.guard_problems(module("def check():\n    # require_phase('A1')\n    return 1\n")) == [
-        "check does not call require_phase", "no cards"]
+
+def check(data=None, rerun=False):
+    '''Phase A1.'''
+    from learn import board_tk as B
+    from learn import not_merged_yet
+    import json
+    B.require_phase("A1")
+    return 1
+
+
+def cards(data=None):
+    require_page(data)
+    return 1
+
+
+def song(tag, data=None, folder=None):
+    T.require_song(tag, folder=folder, data=data)
+    return 1
+"""
+
+
+def guarded(tmp_path, monkeypatch, text, n=itertools.count()):
+    monkeypatch.setitem(T.GUARDS, "fake_guarded", {
+        "check": ("require_phase", "A1"), "cards": ("require_page", None), "song": ("require_song", None)})
+    p = tmp_path / f"fake_{next(n)}.py"                                          # a new file each, for inspect's cache
+    p.write_text(text)
+    spec = importlib.util.spec_from_file_location("learn.fake_guarded", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return T.guard_problems(m)
+
+
+def test_a_module_that_calls_its_guards_first_passes(tmp_path, monkeypatch):
+    assert guarded(tmp_path, monkeypatch, GOOD) == []
+
+
+A1_CALL = '    B.require_phase("A1")\n'
+
+
+@pytest.mark.parametrize("old,new,why", [
+    (A1_CALL, '    x = 1\n' + A1_CALL, "first"),                                 # work before it
+    (A1_CALL + "    return 1\n", "    json.dumps(1)\n" + A1_CALL, "first"),      # after the work
+    (A1_CALL, '    if rerun:\n        B.require_phase("A1")\n', "first"),        # only on one branch
+    (A1_CALL, '    try:\n        B.require_phase("A1")\n    except SystemExit:\n        pass\n', "first"),
+    (A1_CALL, '    rerun and B.require_phase("A1")\n', "first"),
+    (A1_CALL, '    # B.require_phase("A1")\n', "first"),
+    (A1_CALL, '    B.phase_refusal("A1", None)\n', "first"),
+    (A1_CALL, '    B.require_phase("A1", B.stub_entry("A1"))\n', "entry"),       # a made-up entry
+    (A1_CALL, '    B.require_phase("A1", entry=data)\n', "entry"),
+    (A1_CALL, '    B.require_phase(*["A1"])\n', "unpacks"),
+    (A1_CALL, '    B.require_phase()\n', "wrongly"),
+    (A1_CALL, '    B.require_phase("A2")\n', "phase A1"),
+    (A1_CALL, '    B.require_phase(data)\n', "phase A1"),
+    ("    require_page(data)\n", "    require_page()\n", "its own data"),
+    ("folder=folder, ", "", "its own folder"),
+    ("from learn.board_tk import require_page\n", "def require_page(data): pass\n", "first"),        # not the real guard
+    ("def cards(", "@(lambda f: f)\ndef cards(", "plain function"),
+    ("def cards(data=None):\n    require_page(data)\n    return 1\n", "cards = lambda data=None: require_page(data)\n",
+     "plain function"),
+    ("def cards(", "def other(", "no cards"),
+])
+def test_a_guard_that_does_not_come_first_is_caught(tmp_path, monkeypatch, old, new, why):
+    assert GOOD.count(old) == 1
+    got = guarded(tmp_path, monkeypatch, GOOD.replace(old, new))
+    assert len(got) == 1 and why in got[0], got
+
+
+def test_a_function_that_passes_refuses_before_it_writes(tmp_path, monkeypatch):
+    """GUARD_FORM by behaviour: with a refusing ledger nothing after the guard runs."""
+    text = GOOD.replace("    return 1\n", "    open(data, 'w').close()\n")
+    assert guarded(tmp_path, monkeypatch, text) == []
+    ns = {}
+    exec(text.replace("    from learn import not_merged_yet\n", ""), ns)
+    monkeypatch.setattr(T, "board_entry", lambda: {})
+    out = tmp_path / "written"
+    for f, args in (("check", (out,)), ("cards", (out,)), ("song", ("t", out))):
+        with pytest.raises(SystemExit):
+            ns[f](*args)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
+def test_only_a_true_go_opens_a_phase(phase, go):
+    e = T.stub_entry("C")
+    for no in ("yes", 1, "true", None, [True]):
+        assert go in T.phase_refusal(phase, {**e, go: {"go": no}}), no
+        assert T.KEY_TKS_GO in T.phase_refusal(phase, {
+            **e, T.KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-open"}, T.KEY_TKS_GO: {"go": no, "code": "TKS-open"}})
+    assert T.phase_refusal(phase, {**e, go: {"go": True}}) is None
+
+
+@pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
+def test_b_and_c_need_a_renderer_that_passed(phase, go):
+    e = T.stub_entry("C")
+    for tkr_ in ("TKR-fault", "TKR-key-stop", None, "x"):
+        for tks in ("TKS-works", "TKS-open"):
+            assert "TKR-ok" in T.phase_refusal(phase, {
+                **e, T.KEY_CHECK: {"tkr": tkr_, "tks": tks}, T.KEY_TKS_GO: {"go": True, "code": tks}})
+    assert "TKR-ok" in T.phase_refusal(phase, {**e, T.KEY_CHECK: {"tks": "TKS-works"}})
+    carry = {**e, T.KEY_CHECK: {"tkr": "TKR-carry", "tks": "TKS-works"}, go: {"go": True, "rate_seen": True}}
+    assert T.phase_refusal(phase, carry) is None
 
 
 def test_brdi_1s_outcome_key_is_its_own():
     from learn import board_dial as D
 
-    assert T.KEY_BRDI_OUT == D.KEY_READ_OUT
+    assert T.KEY_BRDI_OUT == D.KEY_READ_OUT and T.KEY_DIAL_RELEASED == D.KEY_RELEASED
+
+
+def test_the_released_tags_are_the_ledgers():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    tags = T.released_tags(next(t for t in doc["tests"] if t.get("test_id") == "board"))
+    assert len(tags) == 11 and T.a2_song(tags) == tags[0]
+    for e in (None, {}, {T.KEY_DIAL_RELEASED: {"songs": {"t": {}}}}):
+        with pytest.raises(SystemExit):
+            T.released_tags(e)
 
 
 def song(which, i, **more):
@@ -1076,7 +1346,7 @@ def test_the_declaration():
     assert "HELD" in d["phases"]["C"]["when"] and T.KEY_BRDI_OUT in d["phases"]["C"]["when"]
     assert set(d["tables"]) == set(T.TABLES) and d["keys"]["in_order"] == list(T.KEYS[1:])
     assert d["fits"]["fits"] == 60 and "orchestrator" in (REPO / "learn" / "board_tk.py").read_text()
-    assert len(d["orchestrator_calls"]) == 8 and d["keys"]["user_answers"] == list(T.USER_KEYS)
+    assert len(d["orchestrator_calls"]) == 12 and d["keys"]["user_answers"] == list(T.USER_KEYS)
 
 
 def test_what_a_unit_could_change_unseen_is_sealed():

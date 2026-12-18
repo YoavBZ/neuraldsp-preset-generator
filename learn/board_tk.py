@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import importlib
 import inspect
 import itertools
 import json
@@ -55,7 +56,7 @@ PAGE_DB = "survey8"                                # brdtk-1's page db
 ROOT_DIR = "board-tk"                              # <data>/board-tk/: the only folder a Tone King unit writes under
 KEY = "phase_board_tk"                             # this declaration (zero renders)
 KEY_RECIPE = KEY + "_recipe"                       # recipe.json's and factory.json's sha256, before A1
-KEY_FIT_DRAW = KEY + "_fit_draw"                   # draw.json's sha256, before any fit (A2's two included)
+KEY_FIT_DRAW = KEY + "_fit_draw"                   # draw.json's sha256, before A1 (it reads on two units)
 KEY_CHECK = KEY + "_check"                         # Phase A's cells (TKR, TKS) and A1's render configuration
 KEY_NOW = KEY + "_now"                             # brd-tk-now's entry, before any search on a song
 KEY_RELEASED = KEY + "_released"                   # both letters' presets and the letters' key, before any install
@@ -66,6 +67,7 @@ KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_REA
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
 USER_KEYS = (KEY_TKS_GO, KEY_B_GO, KEY_C_GO)
+KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
 KEY_BRDI_OUT = "phase_board_read_brdi-1_outcome"   # board_dial.KEY_READ_OUT: Phase C waits for it
 NAMES_GREPPED = ("brd-tk-tame", "brdtk-1", "board_tk", "tk_render", "tk_route", "tk_fit", "board_tk_now", "board_tk_page",
                  "phase_board_tk", "TKR-", "TKS-", "TKC-", "CH-pays", "CH-small", "CH-open", "BRDTK", "survey8",
@@ -606,11 +608,18 @@ A1_COUNT = {"fresh": 12, "reuse": 9, "latency": 2, "moves": 2 * 53}    # plus tw
 TKR_RULE = ("A1, about 140 renders (a fresh render is two: the priming one, with the same settings, then the one kept). Each "
             "state fresh twice (12); once in a reused process after a changed state (3 each, 9); each of the 53 searched "
             "keys moved once, fresh (106, INVISIBLE_RULE), against its state's fresh render or a fresh twin with the "
-            "switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2). Read by J0 on the "
-            "judged window, on half A; the null in dB is reported beside, never deciding. `moved` is false when the moved "
+            "switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2), measured "
+            "first. Read by J0 on half A of the judged window, as the fits are (A1_READING); the null in dB is reported beside, "
+            "never deciding. `moved` is false when the moved "
             "key's render is bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB "
             "than the two fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh "
             "repeats not bit-exact but inside the tolerance, the latency")
+A1_READING = ("the input is a unit's true DI and the reference its real-amp recording (tk_fit.unit_inputs): the clean state on the "
+              "sealed draw's first clean unit, both crunch states on its first crunch unit (`a1_units`), a key's twin and move on "
+              "its state's. ln = ln(J0(this render) / J0(its twin)), both against that recording, half A, at the measured "
+              "latency (`a1_ln`, judged by tk_route.half_judge); never one render against the other, whose J0 is 0 when they "
+              "agree. The twin: of the second fresh repeat and of the reused render, the state's first fresh render; of a moved "
+              "key, `move_plan`'s. A twin without a finite J0 is a named failure")
 SILENCE_RULE = ("silence stops a run only where it means the plugin did not start: the first render of a process "
                 "(knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned "
                 "and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every "
@@ -649,6 +658,24 @@ def tkr_state(rec):
     return {"fault": any(beyond(r["ln"]) for r in rec["fresh"]),
             "key_stop": any(not r["moved"] for r in rec["keys"] if r["key"] in KEY_STOP_KEYS),
             "carry": any(beyond(r["ln"]) for r in rec["reuse"])}
+
+
+def a1_units(draw):
+    """(Pure.) A1_READING's unit of each state, from the sealed draw. -> {one of TKR_STATES: the unit's id}."""
+    clean, crunch = (draw["drawn"][c][0] for c in CLASSES)
+    return dict(zip(TKR_STATES, (clean, crunch, crunch)))
+
+
+def a1_ln(j0, j0_twin):
+    """(Pure.) A1_READING's ln(J0(render) / J0(its twin)), both against the unit's recording; None for a silent render (J0
+    inf). ValueError when the twin has no finite J0 above 0, or the render's is not a number: a failure of A1."""
+    if not (math.isfinite(j0_twin) and j0_twin > 0):
+        raise ValueError(f"the twin's J0 is {j0_twin}: nothing can be read against it")
+    if j0 == math.inf:
+        return None
+    if not (math.isfinite(j0) and j0 > 0):
+        raise ValueError(f"the render's J0 is {j0}")
+    return math.log(j0 / j0_twin)
 
 
 def render_config(rec):
@@ -734,9 +761,9 @@ TKS_TABLE = _cells(
      "no more renders. Report; the user picks: stop the Tone King search, or one reviewed change to the space"),
     ("TKS-more", {"more": True}, "the first read: one class's d below -0.05, the other's inside +-0.05",
      "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one "
-     "re-read on all three (a2-reread)"),
-    ("TKS-open", {}, "anything else: a d above +0.05, or a re-read that is not TKS-works",
-     "undecided, not failed: reported to the user as it is, no more renders"),
+     "re-read on all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)"),
+    ("TKS-open", {}, "anything else: a d above +0.05, or a re-read that is not TKS-works, a third unit that "
+     "faulted twice included", "undecided, not failed: reported to the user as it is, a fault by its name; no more renders"),
 )
 FIT_RENDERS_RULE = ("a fit, reused process: 2 for the start, 1 + 200 for step 1, 1 + 16 + 48 for step 2, 2 for the final = 270; "
                     "fresh mode: 2 + 400 + 128 + 2 = 532. A song adds the trim-back, its reference and the two levels: about 322 "
@@ -763,17 +790,38 @@ def tks_states():
 
 
 def tks_state(units, fault=False):
-    """(Pure.) units: [{"unit", "cls", "d"}], two (one a class), or three on the one re-read."""
+    """(Pure.) units: [{"unit", "cls", "d"}], two (one a class), or three on the one re-read, the added one last. fault: the
+    record names one. On the first read a fault is TKS-fault; on the re-read it is the third unit's second one, so nothing
+    is decided and the state is TKS-open's."""
     ds = {c: [u["d"] for u in units if u["cls"] == c] for c in CLASSES}
     if len(units) not in (2, 3) or not all(ds.values()):
         raise SystemExit("TKS reads one unit a class, or three on the re-read")
     every = [u["d"] for u in units]
-    if fault or any(not isinstance(d, (int, float)) or not math.isfinite(d) for d in every):
-        return {"fault": True, "works": False, "flat": False, "more": False}
+    bad = [not isinstance(d, (int, float)) or not math.isfinite(d) for d in every]
+    if any(bad[:2]) and len(units) == 3:
+        raise SystemExit("a re-read keeps the first two units' d, and one of them is missing")
+    if fault or any(bad):
+        return {"fault": len(units) == 2, "works": False, "flat": False, "more": False}
     gained, worse = [c for c in CLASSES if min(ds[c]) < -NOT_READABLE], max(every) > NOT_READABLE
     first = len(units) == 2 and not worse
     return {"fault": False, "works": len(gained) == 2 and not worse, "flat": first and not gained,
             "more": first and len(gained) == 1}
+
+
+def a2_code(rec):
+    """(Pure.) The TKS cell of an A2 record (SCHEMAS['a2']). A unit without a d must have its fault named in `faults`."""
+    if not rec["faults"] and any(u["d"] is None for u in rec["units"]):
+        raise SystemExit("a unit has no d and the record names no fault")
+    return code_of(tks_state(rec["units"], bool(rec["faults"])), TKS_TABLE)
+
+
+def reread_step(fit, moved):
+    """(Pure.) What TKS-more's third unit needs next. fit: its fit record or None; moved: its first, faulted fit is already
+    set aside. -> "fit"; "again" (`set_aside` its run folder, then its record, and fit once more); or "write" the re-read,
+    the second fault named if there is one."""
+    if fit is None:
+        return "fit"
+    return "write" if fit["usable"] or moved else "again"
 
 
 def tks_more(units):
@@ -784,9 +832,10 @@ def tks_more(units):
 
 
 ATTEMPT_RULE = ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's "
-                "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A rerun (A2's, or "
-                "Phase C's of its refused fits) first moves the faulted fit's or song's records aside (`set_aside`), so none is "
-                "taken up again and none is deleted")
+                "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit "
+                "or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, "
+                "Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left "
+                "alone, so a rerun that was interrupted resumes")
 
 
 def attempt_refusal(name, codes):
@@ -798,19 +847,30 @@ def attempt_refusal(name, codes):
              "a2_reread": ("a2_rerun" if "a2_rerun" in codes else "a2", "TKS-more")}[name]
     if wants and codes.get(wants[0]) != wants[1]:
         return f"{name} follows {wants[1]} only; {wants[0]} is {codes.get(wants[0])}"
-    if name == "a2_rerun" and "a2_reread" in codes:
-        return "a2 was already re-read"
     return None
 
 
-def set_aside(path):
-    """Moves a faulted record or run folder to `<its name>.fault`, beside it, so its rerun starts clean; refuses a second
-    time (one rerun only). -> the new path, or None when there is nothing there."""
+def aside_path(path):
     path = pathlib.Path(path)
-    to = path.with_name(path.name + ".fault")
-    if to.exists():
-        raise SystemExit(f"{to} is there: {path.name} was already rerun once")
-    return path.rename(to) if path.exists() else None
+    return path.with_name(path.name + ".fault")
+
+
+def set_aside(path, done=None):
+    """Moves a faulted record or run folder to `<its name>.fault`, beside it, so its rerun starts clean. done: the rerun's
+    own record (a2-rerun, a2-reread; None: Phase C's refused fits have none). While it is not written, a `.fault` that is
+    there means "already moved": it is kept, what the rerun has written at `path` since is left alone, and the rerun goes
+    on. Once it is written, refused. With nothing at `path` an empty `.fault` marks it, so a resumed rerun does not move its
+    own work. -> the `.fault` path."""
+    path, to = pathlib.Path(path), aside_path(path)
+    if done is not None and pathlib.Path(done).exists():
+        raise SystemExit(f"{pathlib.Path(done).name} is written: {path.name} is not rerun again")
+    if not to.exists():
+        if path.exists():
+            path.rename(to)
+        else:
+            to.parent.mkdir(parents=True, exist_ok=True)
+            to.touch()
+    return to
 
 
 def last_record(name, data=None):
@@ -975,9 +1035,10 @@ def table_report():
 
 PHASES = {
     "C0": {"what": "the unit census; the fits' draw sealed", "renders": 0, "when": "after the declaration's review"},
-    "A1": {"what": "the renderer check, the latency, the rate", "renders": 140, "when": "after the review"},
+    "A1": {"what": "the renderer check, the latency, the rate", "renders": 140,
+           "when": "after the review and the sealed draw: it reads on the draw's first unit of each class"},
     "A2": {"what": "the search check: two units on Rhythm, one released song through the route", "renders": 860,
-           "when": "after A1; about 270 more only on TKS-more"},
+           "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"},
     "B": {"what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1", "renders": 3700, "agent_runs": "11, up to 22",
           "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + ")"},
     "C": {"what": "the other 58 fits", "renders": 15700,
@@ -993,8 +1054,8 @@ def _gave(entry, key):
 
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`board_entry`). Every phase waits for the merged declaration; A1 for the recipe; A2 for the draw; B and C for
-    TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
+    (`board_entry`). Every phase waits for the merged declaration; A1 and A2 for the recipe and the draw; B and C for
+    TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
     neither alone: B then waits for the user's yes (KEY_B_GO), C for brdi-1's outcome and the user's go (KEY_C_GO)."""
     e = entry or {}
     if phase not in PHASES:
@@ -1005,13 +1066,13 @@ def phase_refusal(phase, entry):
         return None
     if not e.get(KEY_RECIPE):
         return f"{KEY_RECIPE} is not sealed"
-    if phase == "A1":
-        return None
     if not e.get(KEY_FIT_DRAW):
         return f"{KEY_FIT_DRAW} is not sealed"
-    if phase == "A2":
+    if phase in ("A1", "A2"):
         return None
     check = e.get(KEY_CHECK) or {}
+    if check.get("tkr") not in ("TKR-ok", "TKR-carry"):
+        return f"{KEY_CHECK} does not hold TKR-ok or TKR-carry (it holds {check.get('tkr')})"
     tks = check.get("tks")
     chose = tks in ("TKS-flat", "TKS-open") and _gave(e, KEY_TKS_GO) and e[KEY_TKS_GO].get("code") == tks
     if tks != "TKS-works" and not chose:
@@ -1068,11 +1129,22 @@ def require_page(data=None, entry=None):
     _stop(page_refusal(board_entry() if entry is None else entry, survey6_done(data)))
 
 
-def song_phase(tag, folder=None, data=None):
-    """(Pure.) The phase a song's route runs under, by its folder: A2 below check/song/, else B."""
+def released_tags(entry):
+    """(Pure.) The released songs' tags, from brdi-1's sealed record on main (KEY_DIAL_RELEASED)."""
+    tags = sorted(((entry or {}).get(KEY_DIAL_RELEASED) or {}).get("songs") or ())
+    if len(tags) != N_SONGS:
+        raise SystemExit(f"{KEY_DIAL_RELEASED} holds {len(tags)} songs, not {N_SONGS}")
+    return tags
+
+
+def song_phase(tag, folder=None, data=None, a2_tag=None):
+    """(Pure.) The phase a song's route runs under, by its folder: A2 in check/song/, for `a2_tag` (`a2_song`'s) only; else
+    B."""
     own, check = path_of("song", data, tag=tag), path_of("check_song", data, tag=tag)
     folder = own if folder is None else pathlib.Path(folder)
     if folder == check:
+        if a2_tag is None or tag != a2_tag:
+            raise SystemExit(f"{tag} is not A2's song: only `a2_song`'s runs in check/song/")
         return "A2"
     if folder == own:
         return "B"
@@ -1080,8 +1152,22 @@ def song_phase(tag, folder=None, data=None):
 
 
 def require_song(tag, folder=None, data=None, entry=None):
-    """`song_route`'s guard: Phase B's, or A2's when `tk_route.check` gives its own folder."""
-    require_phase(song_phase(tag, folder, data), entry)
+    """`song_route`'s guard: Phase B's, or A2's for `a2_song` alone, when `tk_route.check` gives its own folder."""
+    entry = board_entry() if entry is None else entry
+    require_phase("A2", entry)
+    require_phase(song_phase(tag, folder, data, a2_song(released_tags(entry))), entry)
+
+
+def sealed_draw(data=None, entry=None):
+    """The draw record, its file the one KEY_FIT_DRAW sealed: what A1, A2 and the fits read their units from."""
+    entry = board_entry() if entry is None else entry
+    path = path_of("draw", data)
+    if not path.exists():
+        raise SystemExit("there is no draw")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != ((entry or {}).get(KEY_FIT_DRAW) or {}).get("sha256"):
+        raise SystemExit(f"draw.json is not the one {KEY_FIT_DRAW} sealed")
+    return json.loads(raw)
 
 
 def fit_phase(row, draw, a2=None):
@@ -1100,9 +1186,13 @@ def fit_phase(row, draw, a2=None):
     return "C"
 
 
-def require_fit(row, draw, a2=None, entry=None):
-    """`fit_one`'s guard."""
-    require_phase(fit_phase(row, draw, a2), entry)
+def require_fit(row, data=None, entry=None):
+    """`fit_one`'s guard: `fit_phase` on the sealed draw and A2's last record, read here so that nothing comes before it."""
+    entry = board_entry() if entry is None else entry
+    require_phase("A2", entry)
+    last = last_record("a2", data)
+    a2 = None if last is None else json.loads(last.read_text())
+    require_phase(fit_phase(row, sealed_draw(data, entry), a2), entry)
 
 
 GUARDS = {                                         # {unit: {function: (guard, its phase or None)}}
@@ -1118,22 +1208,70 @@ GUARDS = {                                         # {unit: {function: (guard, i
 }
 
 
+def _learn_names(node):
+    """The names an import statement binds: learn's to their objects, any other (or one not merged yet) to None."""
+    out = {}
+    for a in node.names:
+        full = f"{node.module}.{a.name}" if isinstance(node, ast.ImportFrom) else a.name
+        name, obj = a.asname or a.name.split(".")[0], None
+        if full.split(".")[0] == "learn" and not getattr(node, "level", 0) and (a.asname or isinstance(node, ast.ImportFrom)):
+            try:
+                obj = importlib.import_module(full)
+            except ImportError:
+                obj = getattr(sys.modules.get(full.rsplit(".", 1)[0]), a.name, None)
+        out[name] = obj
+    return out
+
+
+def _guard_fault(func, obj, guard_name, phase):
+    """Why `obj` is not held by its guard, or None: GUARD_FORM, read from the source."""
+    if not inspect.isfunction(obj) or obj.__name__ != func or hasattr(obj, "__wrapped__"):
+        return "is not a plain function"
+    fn = ast.parse(textwrap.dedent(inspect.getsource(obj))).body[0]
+    if not isinstance(fn, ast.FunctionDef) or fn.decorator_list:
+        return "is not a plain function"
+    names, body = dict(obj.__globals__), fn.body[1:] if ast.get_docstring(fn) is not None else list(fn.body)
+    while body and isinstance(body[0], (ast.Import, ast.ImportFrom)):
+        names.update(_learn_names(body.pop(0)))
+    call = body[0].value if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Call) else None
+    target, guard_ = getattr(call, "func", None), globals()[guard_name]
+    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+        target = getattr(names.get(target.value.id), target.attr, None)
+    else:
+        target = names.get(getattr(target, "id", None))
+    if target is not guard_:
+        return f"does not call {guard_name} first"
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+        return f"unpacks {guard_name}'s arguments"
+    try:
+        given = inspect.signature(guard_).bind(*call.args, **{k.arg: k.value for k in call.keywords}).arguments
+    except TypeError as e:
+        return f"calls {guard_name} wrongly: {e}"
+    if "entry" in given:
+        return f"hands {guard_name} an entry: it reads origin/main's itself"
+    if phase and getattr(given.get("phase"), "value", None) != phase:
+        return f"does not ask for phase {phase}"
+    own = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+    for p in inspect.signature(guard_).parameters:
+        if p not in ("entry", "phase") and p in own and getattr(given.get(p), "id", None) != p:
+            return f"does not hand {guard_name} its own {p}"
+    return None
+
+
+GUARD_FORM = ("a guarded function is a plain function whose first statement, after its docstring and its imports, is the call of "
+              "its guard: unconditional, its own arguments passed on, its phase as a literal, and no ledger entry handed in")
+
+
 def guard_problems(module):
-    """Why a unit's module does not hold GUARDS: a guarded function without a call of its guard, or with another phase.
-    Read from the source, so each unit's tests assert `guard_problems(<module>) == []`."""
-    name, out = module.__name__.rsplit(".", 1)[-1], []
-    for func, (guard_name, phase) in GUARDS[name].items():
+    """Why a unit's module does not hold GUARDS in GUARD_FORM. Each unit's tests assert `guard_problems(<module>) == []`."""
+    out = []
+    for func, (guard_name, phase) in GUARDS[module.__name__.rsplit(".", 1)[-1]].items():
         obj = getattr(module, func, None)
+        why = None if obj is None else _guard_fault(func, obj, guard_name, phase)
         if obj is None:
             out.append(f"no {func}")
-            continue
-        tree = ast.parse(textwrap.dedent(inspect.getsource(obj)))
-        calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call)
-                 and getattr(c.func, "attr", getattr(c.func, "id", None)) == guard_name]
-        if not calls:
-            out.append(f"{func} does not call {guard_name}")
-        elif phase and not any(c.args and getattr(c.args[0], "value", None) == phase for c in calls):
-            out.append(f"{func} does not ask for phase {phase}")
+        elif why:
+            out.append(f"{func} {why}")
     return out
 
 
@@ -1296,9 +1434,10 @@ SCHEMAS = {
         "lists": "MIC_RULE: {'left': [index], 'right': [index]}", "left_out": "{'left': n, 'right': n}: counts only",
         "neutral": "CANON_RULE: {searched key: stored} (`neutral_of`)"}),
     "a1": ("tk-a1-1", {
-        "recipe_sha256": "", "factory_sha256": "", "failures": "[text]: SILENCE_RULE's, crashes, zeros past the pre-roll",
-        "fresh": "[{'state', 'ln', 'db', 'bit_exact'}] the two fresh renders of each state",
-        "reuse": "[{'state', 'ln', 'db'}] the reused render against its fresh twin",
+        "recipe_sha256": "", "factory_sha256": "", "draw_sha256": "", "units": "{state: unit id}, `a1_units`'s",
+        "failures": "[text]: SILENCE_RULE's, crashes, zeros past the pre-roll, a twin without a finite J0",
+        "fresh": "[{'state', 'ln', 'db', 'bit_exact'}] the second fresh render of each state against the first; ln `a1_ln`'s",
+        "reuse": "[{'state', 'ln', 'db'}] the reused render against the state's first fresh one",
         "keys": "[{'key', 'state', 'to', 'moved', 'ln', 'db'}] `move_plan`'s, every searched key once; ln and db None when the "
                 "moved render is silent", "latency": "samples, an int",
         "seconds_per_render": "{'reuse', 'fresh'}", "renders": "int"}),
@@ -1326,9 +1465,9 @@ SCHEMAS = {
         "at_limit": "{'before': [key], 'after': [key]}", "level": "None, or {'from', 'to', 'wanted', 'shortfall'}",
         "hashes": "{'stem', 'di', 'carrier', 'answer'}", "renders": "int"}),
     "a2": ("tk-a2-1", {
-        "units": "[{'unit', 'cls', 'd', 'record_sha256'}], three on the re-read",
-        "song": "{'tag', 'route', 'code', 'record_sha256', 'wah'}, the tag `a2_song`'s",
-        "faults": "[text]", "at_limit": "{id: {'before': n, 'after': n}}", "renders": "int", "seconds": "float"}),
+        "units": "[{'unit', 'cls', 'd', 'record_sha256'}], three on the re-read, the added one last; d None when the fit faulted",
+        "song": "{'tag', 'route', 'code', 'record_sha256', 'wah'}, the tag `a2_song`'s; route None when it faulted",
+        "faults": "[text], each naming its unit or the song; on the re-read the third unit's second fault", "at_limit": "{id: {'before': n, 'after': n}}", "renders": "int", "seconds": "float"}),
     "census": ("tk-census-1", {
         "units": "[{'unit', 'set', 'cls', 'label', 'di', 'session', 'band', 'creator', 'lag'}] kept, `distinct_units`'s; unit "
                  "the full row id",
@@ -1382,8 +1521,9 @@ def settings_sha(settings):
 # audio of the two fresh renders a search already makes; a record taken up from disk calls nothing. The pure rules above
 # (dry, merge_block, start_refusal, sound_form, same_sound, move_plan, distinct_units, ...) are called from here by every
 # unit; tk_render wraps only `canon` and `choose_start`, for X.
+# lag: always as stored (against Morgan renders); the judges shift it by judge_lag themselves, no caller does.
 # A function that refuses raises SystemExit with the reason; a pure *_refusal returns the reason or None. A function in
-# GUARDS calls its guard first; "Refuses by" names the phase.
+# GUARDS calls its guard first, in GUARD_FORM; "Refuses by" names the phase.
 
 SIGNATURES = {
     "tk_render": {                                 # U1
@@ -1412,7 +1552,8 @@ SIGNATURES = {
         "measure_latency(make)": "-> samples (an impulse through a dry clean start)",
         "check(data=None, make=None, rerun=False, log=print)":
             "Phase A1 -> the a1 record (rerun: a1-rerun, by attempt_refusal), written once: move_plan's twins and moves, each "
-            "fresh. Refuses by A1",
+            "fresh, read by A1_READING on sealed_draw's `a1_units` (tk_fit.unit_inputs and tk_route.half_judge, imported in the "
+            "call). Refuses by A1",
         "load_config(data=None, entry=None)":
             "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that key's",
         "main(argv=None)": "recipe, factory, check",
@@ -1449,8 +1590,9 @@ SIGNATURES = {
             "check/song/{tag}",
         "check(data=None, make=None, rerun=False, reread=False, log=print)":
             "Phase A2 -> the a2 record, written once (attempt_refusal): the draw's two units (tk_fit.fit_one, imported in the "
-            "call) and a2_song in check/song/{tag}; rerun: the faulted ones again, after set_aside; reread: TKS-more's one more "
-            "unit. Refuses by A2, and by a2_refusal",
+            "call) and a2_song in check/song/{tag}; rerun: the faulted ones again, after set_aside(.., done=a2-rerun); reread: "
+            "TKS-more's one more unit by reread_step, set_aside(.., done=a2-reread). Its cell: a2_code. Refuses by A2, and by "
+            "a2_refusal",
         "main(argv=None)": "check (A2), song (B: no folder option)",
     },
     "tk_fit": {                                    # U3
@@ -1458,10 +1600,11 @@ SIGNATURES = {
         "census(data=None)": "-> the census record, written once: LEAK_RULE, then distinct_units. Refuses by C0",
         "draw(census, seed=20261218)": "-> the draw record's fields (pure): FIT_DRAW_RULE",
         "write_draw(data=None)": "-> the draw record of the stored census, written once. Refuses by C0",
-        "unit_inputs(unit, data=None)": "-> (di32, ref float64, lag): the true DI and the real-amp recording as the judge reads them",
+        "unit_inputs(unit, data=None)": "-> (di32, ref float64, lag): the true DI and the real-amp recording as the judge reads them, unit the full row id. "
+            "A1's material too",
         "fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print)":
             "-> the fit record of one {'unit', 'cls', 'channel'}, written once, its search under fit_run: FIT_RULE; the held half "
-            "from `keep`. Refuses by require_fit: C, or A2 for the draw's two and TKS-more's one",
+            "from `keep`. A fault is a record too: `usable` false, its `why`, no d. Refuses by require_fit: C, or A2 for the draw's two and TKS-more's one",
         "fit(data=None, shard=(0, 1), make=None, log=print)": "Phase C's fits in draw order; resumes. Refuses by C",
         "centres(fits)": "-> the centres record's cells (pure); a cell under MIN_CELL is left out",
         "report(data=None)": "-> the fit report from records only; writes centres.json for centre_classes only. Refuses by C",
@@ -1673,9 +1816,29 @@ def stub_factory():
             "left_out": {"left": 0, "right": 0}, "neutral": neutral_of(stub_settings())}
 
 
-def stub_entry(phase):
-    """A made-up `board` ledger entry that lets `phase` run (give it as `board_entry`'s answer)."""
-    e = {KEY: declaration(), KEY_RECIPE: {"sha256": "0"}, KEY_FIT_DRAW: {"sha256": "0"}}
+STUB_TAGS = tuple(f"stub-{i:02d}" for i in range(N_SONGS))
+
+
+def stub_draw(data):
+    """Writes a made-up draw record under a test's own data root. -> the record."""
+    drawn = {c: [f"stub/{c}{i:02d}#x1" for i in range(FITS_PER_CLASS)] for c in CLASSES}
+    rec = {"schema": SCHEMAS["draw"][0], "census_sha256": "0", "seed": TK_SEED, "drawn": drawn,
+           "reserve": {c: [f"stub/{c}{FITS_PER_CLASS}#x1"] for c in CLASSES},
+           "fits": [{"unit": u, "cls": c, "channel": ch} for c in CLASSES for u in drawn[c] for ch in CHANNELS],
+           "a2": [{"unit": drawn[c][0], "cls": c, "channel": "rhythm"} for c in CLASSES]}
+    path = path_of("draw", data)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec))
+    return rec
+
+
+def stub_entry(phase, data=None):
+    """A made-up `board` ledger entry that lets `phase` run (give it as `board_entry`'s answer). data: a test's data root,
+    whose draw.json is then the sealed one."""
+    draw = path_of("draw", data) if data is not None else None
+    sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
+    e = {KEY: declaration(), KEY_RECIPE: {"sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
+         KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
         e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works"}, KEY_B_GO: {"go": True}})
     if phase == "C":
@@ -1794,6 +1957,13 @@ def _stub_route(target):
 
 
 def _stub_fit(ds):
+    def unit_inputs(unit, data=None):
+        import numpy as np
+
+        r = np.random.default_rng(int(hashlib.sha256(str(unit).encode()).hexdigest()[:8], 16))
+        di = r.uniform(-1, 1, 4800).astype(np.float32)
+        return di, 0.5 * np.asarray(di, np.float64), 0
+
     def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print):
         if data is None:
             raise SystemExit("the stub writes only under a test's own data root")
@@ -1808,7 +1978,7 @@ def _stub_fit(ds):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec))
         return rec
-    return {"fit_one": fit_one}
+    return {"unit_inputs": unit_inputs, "fit_one": fit_one}
 
 
 def stub_unit(name, gain=None, mode="reuse", latency=MORGAN_LATENCY, dropped=(), target=0.75, ds=None):
@@ -1822,9 +1992,9 @@ def stub_unit(name, gain=None, mode="reuse", latency=MORGAN_LATENCY, dropped=(),
     return m
 
 
-def install_stubs(monkeypatch, *names, phase=None, **kw):
+def install_stubs(monkeypatch, *names, phase=None, data=None, **kw):
     """Puts `stub_unit(name, **kw)` where `from learn import <name>` finds it, for one test; phase: also answers the guards
-    with `stub_entry(phase)` instead of origin/main's ledger. -> {name: module}."""
+    with `stub_entry(phase, data)` instead of origin/main's ledger. -> {name: module}."""
     import learn
 
     out = {n: stub_unit(n, **kw) for n in names}
@@ -1832,7 +2002,7 @@ def install_stubs(monkeypatch, *names, phase=None, **kw):
         monkeypatch.setitem(sys.modules, "learn." + n, m)
         monkeypatch.setattr(learn, n, m, raising=False)
     if phase:
-        monkeypatch.setattr(sys.modules[__name__], "board_entry", lambda: stub_entry(phase))
+        monkeypatch.setattr(sys.modules[__name__], "board_entry", lambda: stub_entry(phase, data))
     return out
 
 
@@ -1878,6 +2048,11 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
     "the user's choice after TKS-flat or TKS-open has its own key (" + KEY_TKS_GO + "), and Phases B and C take it in place of "
     "TKS-works. It opens neither alone: B still needs " + KEY_B_GO + ", C still needs brdi-1's outcome and " + KEY_C_GO,
     "a start with a transpose is refused, with its own fallback reason",
+    "A1 is read on real recordings: the clean state on the draw's first clean unit, both crunch states on its first crunch "
+    "unit; so it waits for the sealed draw",
+    "a third unit that faults is set aside and fitted once more; a second fault gives TKS-open, to the user, named",
+    "a rerun that was interrupted resumes: what was already moved aside stays",
+    "only `a2_song` runs in A2's song folder; Phases B and C need TKR-ok or TKR-carry",
     "no gate-on threshold: a gate that has to be turned on always counts as audible",
 )
 
@@ -1888,7 +2063,7 @@ def declaration():
     d = {
         "declared": ("2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH "
                      "AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, "
-                     "F1-F12) and before any phase ran; zero renders"),
+                     "F1-F12; re-check R1-R3, N1-N4) and before any phase ran; zero renders"),
         "sources": {"plan": "handover tk-groundwork-plan.md, sha256 ae8d1bea1e22...",
                     "review": "handover tk-groundwork-plan-review.md",
                     "u4_requirements": "handover tk-u4-requirements.md, 2026-12-19",
@@ -1911,7 +2086,7 @@ def declaration():
         "key_stop_keys": list(KEY_STOP_KEYS), "tkr_states": list(TKR_STATES), "a1_count": A1_COUNT,
         "prompt_changes": [list(c) for c in PROMPT_CHANGES],
         "guards": {u: {f: g if p is None else f"{g} {p}" for f, (g, p) in fs.items()} for u, fs in GUARDS.items()},
-        "rules": {"canon": CANON_RULE, "sound_form": SOUND_FORM_RULE, "invisible": INVISIBLE_RULE, "silence": SILENCE_RULE,
+        "rules": {"canon": CANON_RULE, "sound_form": SOUND_FORM_RULE, "invisible": INVISIBLE_RULE, "silence": SILENCE_RULE, "a1_reading": A1_READING, "guard_form": GUARD_FORM,
                   "mics": MIC_RULE, "eq_start": EQ_START_RULE, "attempts": ATTEMPT_RULE, "fit_renders": FIT_RENDERS_RULE,
                   "lead_start": LEAD_START_RULE, "start_forms": START_FORM_RULE, "sections": SECTION_RULE,
                   "latency": LATENCY_RULE, "trial_order": TRIAL_ORDER_RULE, "leak": LEAK_RULE, "fit_units": FIT_UNIT_RULE,

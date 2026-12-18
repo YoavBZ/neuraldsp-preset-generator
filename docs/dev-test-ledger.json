@@ -34929,7 +34929,7 @@
     "separations": 0
    },
    "phase_board_tk": {
-    "declared": "2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, F1-F12) and before any phase ran; zero renders",
+    "declared": "2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, F1-F12; re-check R1-R3, N1-N4) and before any phase ran; zero renders",
     "sources": {
      "plan": "handover tk-groundwork-plan.md, sha256 ae8d1bea1e22...",
      "review": "handover tk-groundwork-plan-review.md",
@@ -34944,6 +34944,10 @@
      "centres are decided a class at a time",
      "the user's choice after TKS-flat or TKS-open has its own key (phase_board_tk_tks_go), and Phases B and C take it in place of TKS-works. It opens neither alone: B still needs phase_board_tk_b_go, C still needs brdi-1's outcome and phase_board_tk_c_go",
      "a start with a transpose is refused, with its own fallback reason",
+     "A1 is read on real recordings: the clean state on the draw's first clean unit, both crunch states on its first crunch unit; so it waits for the sealed draw",
+     "a third unit that faults is set aside and fitted once more; a second fault gives TKS-open, to the user, named",
+     "a rerun that was interrupted resumes: what was already moved aside stays",
+     "only `a2_song` runs in A2's song folder; Phases B and C need TKR-ok or TKR-carry",
      "no gate-on threshold: a gate that has to be turned on always counts as audible"
     ],
     "gate": {
@@ -35579,9 +35583,11 @@
      "sound_form": "the form two presets are compared in (`sound_form`): every section on, one that was off with its members off (SECTION_MEMBERS) or, for the EQ, flat (eq_start); then CANON_RULE. An amp or cab section that is off has no such form",
      "invisible": "A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. One that moves J0 by 0.005 or less leaves the space, is held at the start's value and is listed (`dropped`); the attenuation may be one, since J0 removes level. A moved key that is silent has moved (`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)",
      "silence": "silence stops a run only where it means the plugin did not start: the first render of a process (knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every trial is a process's first render, so only the session's first trial stops it (`Session`)",
+     "a1_reading": "the input is a unit's true DI and the reference its real-amp recording (tk_fit.unit_inputs): the clean state on the sealed draw's first clean unit, both crunch states on its first crunch unit (`a1_units`), a key's twin and move on its state's. ln = ln(J0(this render) / J0(its twin)), both against that recording, half A, at the measured latency (`a1_ln`, judged by tk_route.half_judge); never one render against the other, whose J0 is 0 when they agree. The twin: of the second fresh repeat and of the reused render, the state's first fresh render; of a moved key, `move_plan`'s. A twin without a finite J0 is a named failure",
+     "guard_form": "a guarded function is a plain function whose first statement, after its docstring and its imports, is the call of its guard: unconditional, its own arguments passed on, its phase as a literal, and no ledger entry handed in",
      "mics": "per side, the 4 mic types most common among X's factory presets with that side's cab on (the two factory folders, 'Neural DSP' and 'Artists', and Default.xml; never User), ties to the lower index, plus the start's own mic; the custom-IR slot never. Zero renders. The list is computed from the installed folder, kept in factory.json and sealed by hash. Only the number of mics left out is ever published: their list would give the kept one away",
      "eq_start": "the EQ section is held on (toneKingEQActive is not writable). A start with the section off first goes flat, its bands to 0 dB and both filters to their open ends, so switching it on starts from no change (knob_ceiling.eq_start's rule)",
-     "attempts": "a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A rerun (A2's, or Phase C's of its refused fits) first moves the faulted fit's or song's records aside (`set_aside`), so none is taken up again and none is deleted",
+     "attempts": "a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left alone, so a rerun that was interrupted resumes",
      "fit_renders": "a fit, reused process: 2 for the start, 1 + 200 for step 1, 1 + 16 + 48 for step 2, 2 for the final = 270; fresh mode: 2 + 400 + 128 + 2 = 532. A song adds the trim-back, its reference and the two levels: about 322 as measured on Morgan's 11 songs",
      "lead_start": "the Rhythm start is the class's factory start; the Lead start is the class's Lead pick already measured in docs/toneking-baseline-choice.json (`per_channel`), made dry; zero renders. The Lead picks were the best on Lead only, so the two starts are not equally good, and the channel cell says so",
      "start_forms": "Morgan's two start forms (board_search_run.choose_start): the given preset made dry (DRY_OFF), then SOUND_FORM_RULE; first with the gate on, else with the gate as stored; the first with no audible change. An audible change is a key that can sound and differs between the start and `sound_form` of the dry preset. A gate that has to be turned on always counts as one, as on Morgan, so no threshold is set for it and an off gate starts as stored",
@@ -35635,7 +35641,7 @@
       "under 6 differing cards no page is built (BRDTK-thin)",
       "the install waits for phase_board_tk_released and survey6-answered.json, writes only into the Tone King X User folder and never replaces a file (cp -n)"
      ],
-     "TKR": "A1, about 140 renders (a fresh render is two: the priming one, with the same settings, then the one kept). Each state fresh twice (12); once in a reused process after a changed state (3 each, 9); each of the 53 searched keys moved once, fresh (106, INVISIBLE_RULE), against its state's fresh render or a fresh twin with the switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2). Read by J0 on the judged window, on half A; the null in dB is reported beside, never deciding. `moved` is false when the moved key's render is bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB than the two fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh repeats not bit-exact but inside the tolerance, the latency",
+     "TKR": "A1, about 140 renders (a fresh render is two: the priming one, with the same settings, then the one kept). Each state fresh twice (12); once in a reused process after a changed state (3 each, 9); each of the 53 searched keys moved once, fresh (106, INVISIBLE_RULE), against its state's fresh render or a fresh twin with the switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2), measured first. Read by J0 on half A of the judged window, as the fits are (A1_READING); the null in dB is reported beside, never deciding. `moved` is false when the moved key's render is bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB than the two fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh repeats not bit-exact but inside the tolerance, the latency",
      "TKS": "A2, about 860 renders (`fit_renders`: 270 a fit, two fits; about 322 for the song): the draw's first clean and first crunch unit fitted on Rhythm (the first two units of Phase C's draw, not extra ones), and one released song (`a2_song`, named before it runs) through the whole route from its class's dry factory start (no brd-tk-now preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. A machinery check on two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: continuous controls left at a range end, before and after the trim (knob_ceiling.at_limit)",
      "TKC": "labels, not a measurement. Per class, d = ln(final / start) on the held half B over both channels' usable fits, the mean's 90% interval clustered by unit (a unit's two channel fits share it). The pool takes the first cell, by order, that any class hits: it names the next step. The centres follow each class's own cell (`centre_classes`): a class on TKC-labels gets its two, whatever the other class reads; any other class gets none",
      "CH": "beside, zero renders: per unit, the channel picked by the search half A against a blind pick (the mean of the two channels), as ln on the held half B; the mean's 90% interval by unit. It compares two starts of unequal quality as well as two channels (LEAD_START_RULE); its row says so"
@@ -35740,15 +35746,15 @@
         "more": true
        },
        "when": "the first read: one class's d below -0.05, the other's inside +-0.05",
-       "then": "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one re-read on all three (a2-reread)",
+       "then": "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one re-read on all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)",
        "product": "unchanged"
       },
       {
        "order": 5,
        "code": "TKS-open",
        "match": {},
-       "when": "anything else: a d above +0.05, or a re-read that is not TKS-works",
-       "then": "undecided, not failed: reported to the user as it is, no more renders",
+       "when": "anything else: a d above +0.05, or a re-read that is not TKS-works, a third unit that faulted twice included",
+       "then": "undecided, not failed: reported to the user as it is, a fault by its name; no more renders",
        "product": "unchanged"
       }
      ],
@@ -35898,12 +35904,12 @@
      "A1": {
       "what": "the renderer check, the latency, the rate",
       "renders": 140,
-      "when": "after the review"
+      "when": "after the review and the sealed draw: it reads on the draw's first unit of each class"
      },
      "A2": {
       "what": "the search check: two units on Rhythm, one released song through the route",
       "renders": 860,
-      "when": "after A1; about 270 more only on TKS-more"
+      "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"
      },
      "B": {
       "what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1",

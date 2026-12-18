@@ -3587,7 +3587,7 @@ and carrier and keeps the best by its own score.
 
 `board_tk.declaration()`, ledger `phase_board_tk`; code `learn/board_tk.py` (unit U0: the control table, the outcome
 tables, the pure preset rules, the guards, the record schemas, and the interfaces and stand-ins U1–U5 code against). Revised
-the same day after its independent review (PASS WITH FIXES, F1–F12), before any phase ran. Zero renders so far.
+the same day after its independent review (PASS WITH FIXES, F1–F12; re-check R1–R3, N1–N4), before any phase ran. Zero renders so far.
 `python -m learn.board_tk table` prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept
 apart from the Morgan rows.
 
@@ -3619,19 +3619,22 @@ apart from the Morgan rows.
 | Phase | What | Renders, about | Runs when |
 |---|---|---|---|
 | C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
-| A1 | Renderer check, latency, rate (TKR) | 140 | after the review |
-| A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more | after A1 |
+| A1 | Renderer check, latency, rate (TKR) | 140 | after the review and the sealed draw |
+| A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more (once again if that fit faults) | after A1 |
 | B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,700 and 11 to 22 agent runs | proposed: only on the user's yes |
 | C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides |
 
 - **The tables are ordered:** the first matching cell applies, and no cell switches the product.
   - **TKR** (renderer): TKR-fault, TKR-key-stop, TKR-carry, TKR-ok. Reuse of a process is decided by the score at 0.005,
-    not by dB. TKR-carry goes back to the user with the measured rate before B or C. Silence is a fault only on a process's
-    first render or a state's own render; a later silent trial scores as the worst.
+    not by dB. A1 plays the draw's first clean and first crunch unit: its true DI in, every render scored against its
+    real-amp recording, and each reading is the log ratio of two such scores. TKR-carry goes back to the user with the
+    measured rate before B or C. Silence is a fault only on a process's first render or a state's own render; a later silent
+    trial scores as the worst.
   - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-more (one class gained, the other is inside ±0.05: one more unit
-    of the class that did not gain, one re-read), TKS-open (any d above +0.05, or a re-read that does not work: undecided,
-    to the user, no more renders). After TKS-flat or TKS-open the user's
-    recorded choice stands in for TKS-works, for Phases B and C; each still needs its own go, and C brdi-1's outcome.
+    of the class that did not gain, one re-read), TKS-open (any d above +0.05, or a re-read that does not work, its unit
+    having faulted twice included: undecided, to the user, no more renders). After TKS-flat or TKS-open the user's
+    recorded choice stands in for TKS-works, for Phases B and C; each still needs TKR-ok or TKR-carry and its own
+    go, and C brdi-1's outcome.
   - **BRDTK** (by ear): BRDTK-thin (under 6 cards differ), BRDTK-void (under 85% answered), BRDTK-above, BRDTK-below,
     BRDTK-level-newer (a share of 0.5 or more: brd-tk-tame by the tie rule, unless the user keeps brd-tk-now for the cost of
     a second plugin's route), BRDTK-level-keep.
@@ -3644,7 +3647,9 @@ apart from the Morgan rows.
   captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs. A unit is a capture,
   whatever amp its label was made on: one row a capture, by rule, and none in both classes.
 - **The guards are code:** every function that renders, writes a phase's record or touches the page asks the ledger on main
-  first (`GUARDS`). A2's song runs in a folder of its own, so Phase B can never take its records up.
+  first (`GUARDS`), as its first statement; each unit's tests check that (`guard_problems`). A2's one song, named by rule,
+  runs in a folder of its own, so Phase B can never take its records up and no other song runs there.
+- **Reruns** move the faulted records aside and delete nothing; one that was interrupted resumes.
 - **While survey6 is open:** per-song results stay in hand-back files, the user gets totals only, and nothing is installed or
   published; `page_refusal` blocks the staged files, the cards and the install.
 - **The code path.** Five new modules (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`,
