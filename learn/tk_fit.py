@@ -7,6 +7,9 @@
     $MAIN -m learn.tk_fit fit --rerun | --more clean=3 [--shard k/n]   # HELD: TKC-thin's and TKC-open's next steps
     $MAIN -m learn.tk_fit report --data-dir D                          # HELD: TKC, the channel cell, the centres
 
+`fit` exits 0 when its shard is done and WAITS (75) when it waits for the other shards' first fits: run it again. Any other
+code is a stop to look at: 1 a refusal or REPEATS faults in a row with one cause, 3 the disk guard.
+
 The fits are labels, not a measurement. Only the draw's first unit of each class on Rhythm (and TKS-more's one) runs before
 brdi-1 is read, as part of A2 (`tk_route.check` calls `fit_one`); `board_tk.require_fit` holds every other one.
 
@@ -39,10 +42,13 @@ if str(PLUGIN_ROOT) not in sys.path:
 
 from learn import board_tk as T  # noqa: E402  (stdlib at import)
 
-UNIT_SETS = ("cap1", "n12", "goat")                # FIT_UNIT_RULE: two sets of amp captures and GOAT; never BKS
+CAPTURES = ("cap1", "n12")                         # neural captures of amps
+UNIT_SETS = CAPTURES + ("goat",)                   # FIT_UNIT_RULE: the two capture sets and GOAT; never BKS
 SEARCH_HALF, HELD_HALF = "A", "B"                  # FIT_RULE
 FRESH = ("start", "final")                         # the two fresh renders `keep` hands over
 KEPT = "kept-{which}.npy"                          # in a fit's run folder, beside board_tk.RUN_FILES
+REPEATS = 3                                        # a shard stops after this many faults in a row with the same `why`
+WAITS = 75                                         # `fit`'s exit code while it waits (sysexits' "try again later")
 
 
 def dumps(doc):
@@ -290,7 +296,11 @@ def _run_fit(row, data, make, factory, config, budget, log, out):
     form, start, _ = (None, None, None) if code else tk_render.choose_start(given, factory)
     if start is None:
         raise Fault(T.FALLBACKS[code or "start_forms"])
-    x32, ref, lag = unit_inputs(row["unit"], data)
+    try:
+        x32, ref, lag = unit_inputs(row["unit"], data)
+    except RuntimeError as e:                      # soundfile's errors are RuntimeErrors: not the plugin's fault, no record
+        raise SystemExit(f"{row['unit']}: its recording does not read: {type(e).__name__}: {e}") from e
+    out["ref_sha256"] = hashlib.sha256(np.ascontiguousarray(ref, np.float64).tobytes()).hexdigest()
     blank = BC.blank_truth(ref)
     if not np.any(blank):
         raise Fault(T.FALLBACKS["reference"])
@@ -334,7 +344,8 @@ def _run_fit(row, data, make, factory, config, budget, log, out):
 
 def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print):
     """FIT_RULE for one {'unit', 'cls', 'channel'}. A RuntimeError (a renderer's crash or silence, a Fault) is written as
-    an unusable record; a refusal (SystemExit) and any other error stop the run and write none."""
+    an unusable record, its `why` led by the error's type; a refusal (SystemExit), a recording that does not read and any
+    other error stop the run and write none."""
     T.require_fit(row, data)
     from learn import stem_pairs as SP
     from learn import tk_render
@@ -352,12 +363,12 @@ def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, l
         made.append(open_one())
         return made[-1]
     out = {"start": None, "search": {}, "held": {"start": None, "final": None, "d": None},
-           "checkpoints": {str(c): None for c in T.CHECKPOINTS}, "renders": None, "rendered_again": []}
+           "checkpoints": {str(c): None for c in T.CHECKPOINTS}, "renders": None, "rendered_again": [], "ref_sha256": None}
     why = None
     try:
         _run_fit(row, data, counted, factory, config, budget, log, out)
     except RuntimeError as e:
-        why = str(e) or type(e).__name__
+        why = f"{type(e).__name__}: {e}"
         out["held"]["d"] = None
     if out["renders"] is None:                     # stopped inside the search: what this call rendered
         out["renders"] = sum(r.renders for r in made)
@@ -388,10 +399,18 @@ def rerun_used(row, data=None):
     return T.aside_path(T.path_of("fit", data, **row)).exists()
 
 
-def first_usable(row, data=None):
-    """Was the fit's first attempt usable (None: not fitted yet)? It does not change while reruns come in, so every shard
-    of a rerun picks the same classes."""
-    if rerun_used(row, data):
+def checked_rows(d, data=None):
+    """The fits A2 ran, all on Rhythm: the draw's two and TKS-more's, if A2's last record holds one."""
+    last = T.last_record("a2", data)
+    units = [] if last is None else json.loads(last.read_text())["units"]
+    return d["a2"] + [r for r in ({"unit": u["unit"], "cls": u["cls"], "channel": "rhythm"} for u in units) if r not in d["a2"]]
+
+
+def first_usable(row, checked, data=None):
+    """Was Phase C's first attempt at this fit usable (None: not fitted yet)? It does not change while reruns come in, so
+    every shard of a rerun, and the report, name the same thin classes. A fit of A2's (`checked`) was settled before
+    Phase C, by its own rerun if it had one: its present record counts."""
+    if row not in checked and rerun_used(row, data):
         return False
     rec = stored_fit(row, data)
     return None if rec is None else rec["usable"]
@@ -425,12 +444,23 @@ def budget_after(first, rest=()):
                          / len(ok) for c in T.CHECKPOINTS})
 
 
-def thin_classes(rows, data=None):
+def thin_classes(rows, checked, data=None):
     """The classes whose first attempts are under USABLE_SHARE (TKC-thin's rerun). Refuses while a fit is missing."""
-    ok = {c: [first_usable(r, data) for r in rows if r["cls"] == c] for c in T.CLASSES}
+    ok = {c: [first_usable(r, checked, data) for r in rows if r["cls"] == c] for c in T.CLASSES}
     if any(v is None for vs in ok.values() for v in vs):
         raise SystemExit("a rerun waits for every fit's first attempt")
     return [c for c, vs in ok.items() if sum(vs) < T.USABLE_SHARE * len(vs)]
+
+
+def rerun_rows(d, checked, data=None):
+    """The fits `--rerun` judges: every fit begun; or the first FIRST_FITS alone, when all are written and none of Phase
+    C's own was usable, since nothing later can run without a budget."""
+    first = d["fits"][:T.FIRST_FITS]
+    own = [first_usable(r, checked, data) for r in first if r not in checked]
+    if all(v is False for v in own) and all(first_usable(r, checked, data) is not None for r in first):
+        if any(stored_fit(r, data) is None and not rerun_used(r, data) for r in d["fits"][T.FIRST_FITS:]):
+            return first
+    return attempted_rows(d, data)
 
 
 def more_rows(d, more, data=None):
@@ -439,8 +469,6 @@ def more_rows(d, more, data=None):
     recs = [stored_fit(r, data) for r in d["fits"]]
     if None in recs:
         raise SystemExit("the reserve waits for the draw's own fits")
-    if T.path_of("fit_report", data).exists():
-        raise SystemExit("the report is written: no more units")
     rows = class_rows(recs)
     for c, n in more.items():
         code = T.code_of(T.tkc_class(rows[c]), T.TKC_TABLE)
@@ -454,20 +482,25 @@ def more_rows(d, more, data=None):
 def fit(data=None, shard=(0, 1), make=None, log=print, rerun=False, more=None):
     """Phase C's fits in draw order, one shard, resumed from what is written. The first FIRST_FITS run at the full budget;
     the rest wait until all of those are written (a shard that gets there first stops and says so: run it again). rerun:
-    TKC-thin's one rerun of each refused fit (`set_aside`); more: TKC-open's reserve units (`more_rows`)."""
+    TKC-thin's one rerun of each refused fit (`rerun_rows`, `set_aside`); more: TKC-open's reserve units (`more_rows`);
+    neither once the report is written. REPEATS faults in a row with the same `why` stop the shard: that is a broken set-up,
+    not the units. -> True when the shard is done, False when it waits."""
     T.require_phase("C")
     from learn import local_objective as LO
     from learn import tk_render
 
     if rerun and more:
         raise SystemExit("a rerun and more units are two steps")
+    if (rerun or more) and T.path_of("fit_report", data).exists():
+        raise SystemExit("the report is written: no rerun and no more units")
     d = T.sealed_draw(data)
+    checked = checked_rows(d, data)
     first, (k, n) = d["fits"][:T.FIRST_FITS], shard
-    rows = more_rows(d, more, data) if more else attempted_rows(d, data) if rerun else d["fits"]
+    rows = more_rows(d, more, data) if more else rerun_rows(d, checked, data) if rerun else d["fits"]
     mine = rows[k::n]
     if rerun:
-        thin = thin_classes(rows, data)
-        mine = [r for r in mine if r["cls"] in thin and not first_usable(r, data)]
+        thin = thin_classes(rows, checked, data)
+        mine = [r for r in mine if r["cls"] in thin and not first_usable(r, checked, data)]
         for r in mine:
             if not rerun_used(r, data):            # the folder first: the moved record is what says both are moved
                 T.set_aside(T.path_of("fit_run", data, **r))
@@ -478,22 +511,30 @@ def fit(data=None, shard=(0, 1), make=None, log=print, rerun=False, more=None):
         if make is None:
             LO._wait_cap()
     log(f"FIT shard {k}/{n}, pid {os.getpid()}: {len(todo)} of {len(mine)} to run")
+    faults = []
     for i, r in enumerate(todo):
         budget = None
         if r not in first:
-            budget = budget_after([stored_fit(x, data) for x in first],
-                                  [stored_fit(x, data) for x in attempted_rows(d, data) if x not in first])
+            recs = [stored_fit(x, data) for x in first]
+            if None not in recs and not any(f["usable"] for x, f in zip(first, recs) if x not in checked):
+                raise SystemExit(f"none of Phase C's own fits among the first {T.FIRST_FITS} is usable: no budget is read. Fix "
+                                 "the cause, then --rerun")
+            budget = budget_after(recs, [stored_fit(x, data) for x in attempted_rows(d, data) if x not in first])
             if budget is None:
                 log(f"FIT WAITS {k}/{n}: the first {T.FIRST_FITS} fits are not all written; {len(todo) - i} left, run again")
-                return
-        fit_one(r, data, make, factory, config, budget, log)
+                return False
+        rec = fit_one(r, data, make, factory, config, budget, log)
+        faults = [] if rec["usable"] else (faults if faults[-1:] == [rec["why"]] else []) + [rec["why"]]
+        if len(faults) == REPEATS:
+            raise SystemExit(f"FIT STOPPED {k}/{n}: {REPEATS} faults in a row: {rec['why']}")
     log(f"FIT DONE {k}/{n}")
+    return True
 
 
 # --- the report (HELD; records only) ----------------------------------------------------------------------------------------
 
 def _interval(pairs):
-    """(unit, value) pairs -> {"mean", "lo90", "hi90"} (`ladder_ear.mean_interval`; no interval under 3 units)."""
+    """(cluster, value) pairs -> {"mean", "lo90", "hi90"} (`ladder_ear.mean_interval`; no interval under 3 clusters)."""
     from learn import ladder_ear as L
 
     iv = (L.mean_interval(pairs) if pairs else None) or {}
@@ -509,6 +550,64 @@ def class_rows(fits):
         out[c] = {"drawn": len(mine), "usable": len(ok), "cells": {ch: sum(f["channel"] == ch for f in ok) for ch in T.CHANNELS},
                   **_interval([(f["unit"], f["held"]["d"]) for f in ok])}
     return out
+
+
+def unit_key(row):
+    return row["cls"], row["unit"]
+
+
+def maker_of(u):
+    """(Pure.) Who made a unit's recording: the capture's creator; GOAT's recordings name none and count as one maker."""
+    return f"creator {u['creator']}" if u["creator"] else f"set {u['set']}"
+
+
+def intervals_beside(fits, units):
+    """(Pure.) {class: {"by_creator", "by_di"}}: `class_rows`' mean with its interval clustered by the recording's maker and
+    by DI file, beside the deciding one by unit. units: {(class, unit): census row}."""
+    out = {}
+    for c in T.CLASSES:
+        ok = [(units[unit_key(f)], f["held"]["d"]) for f in fits if f["cls"] == c and f["usable"]]
+        out[c] = {name: {**_interval([(of(u), d) for u, d in ok]), "clusters": len({of(u) for u, _ in ok})}
+                  for name, of in (("by_creator", maker_of), ("by_di", lambda u: u["di"]))}
+    return out
+
+
+def limits(census, d, fits):
+    """(Pure.) What the centres rest on, to be read beside them (the review of U3, 2026-12-19): counts from the census and the
+    fits read. -> {"classes": {class: counts}, "text": [sentence]}."""
+    units = {unit_key(u): u for u in census["units"]}
+    out, text = {}, []
+
+    def about(us):
+        players = {}
+        for u in us:
+            players[u["band"]] = players.get(u["band"], 0) + 1
+        sets = {s: sum(u["set"] == s for u in us) for s in sorted({u["set"] for u in us})}
+        return {"units": len(us), "sets": sets, "captures": sum(u["set"] in CAPTURES for u in us),
+                "creators": len({u["creator"] for u in us if u["creator"]}), "di_files": len({u["di"] for u in us}),
+                "players": dict(sorted(players.items(), key=lambda kv: (-kv[1], str(kv[0]))))}
+    for c in T.CLASSES:
+        pool = about([u for u in census["units"] if u["cls"] == c])
+        read = about([units[k] for k in sorted({unit_key(f) for f in fits if f["cls"] == c})])
+        cells = class_rows(fits)[c]["cells"]
+        spare = {ch: n - T.MIN_CELL for ch, n in cells.items()}
+        left = len(set(d["reserve"][c]) - {f["unit"] for f in fits if f["cls"] == c})
+        out[c] = {"pool": pool, "read": read, "spare_fits": spare, "reserve_left": left}
+        top = max(pool["sets"], key=lambda s: pool["sets"][s], default=None)
+        two = list(read["players"].values())[:2]
+        text += [
+            f"{c}: {pool['captures']} of the pool's {pool['units']} units are neural captures of amps, not recordings of amps; "
+            f"{pool['sets'].get(top, 0)} are from one set ({top}); {pool['creators']} capture creators in all",
+            f"{c}: the {read['units']} units read sit on {read['di_files']} DI files, from {read['creators']} capture creators; "
+            f"the {len(two)} commonest players play {sum(two)} of them",
+            f"{c}: a cell needs {T.MIN_CELL} usable fits; to spare, " + ", ".join(f"{ch} {n}" for ch, n in spare.items())
+            + f"; {left} units are left in the reserve"]
+    text += ["the deciding interval is clustered by unit, so it can be too narrow: the ones by creator and by DI file stand beside "
+             "it (GOAT's recordings count as one creator there)",
+             "neural captures among the units read: " + ", ".join(
+                 f"{c} {out[c]['read']['captures']} of {out[c]['read']['units']}" for c in T.CLASSES)
+             + "; a difference between the classes is mixed up with the source of their recordings"]
+    return {"classes": out, "text": text}
 
 
 def channel_row(fits):
@@ -530,9 +629,10 @@ def channel_row(fits):
 
 
 def centres(fits):
-    """(Pure.) {"class|channel": {"n", "settings"}} over the usable fits' answers, by brd-dial's own centre
+    """(Pure.) {"class|channel": {"n", "settings", "counts"}} over the usable fits' answers, by brd-dial's own centre
     (`board_dial.centre_of`, `centre_cat`): a continuous control's median over the fits where it can sound, in its range's
-    unit space, and the commonest value of a switch or choice. Any other key stays at the cell's one start."""
+    unit space, and the commonest value of a switch or choice. Any other key stays at the cell's one start.
+    counts: {searched key: the fits it was read on}, 0 for one no fit can sound."""
     from learn import board_dial as D
     from learn import scratch_search as SS
 
@@ -553,24 +653,35 @@ def centres(fits):
                              "sw": {k: T.is_on(s, k) for k in on if dims[k].kind == "switch"},
                              "cat": {k: int(s[k]) for k in on if dims[k].kind == "cat"}})
             cen = D.centre_of(rows)
-            out[f"{c}|{ch}"] = {"n": len(mine), "settings": {
+            out[f"{c}|{ch}"] = {"n": len(mine), "counts": {k: sum(k in part for r in rows for part in r.values())
+                                                           for k in T.SEARCHED}, "settings": {
                 **base, **{k: f"{dims[k].from_unit(u):.6g}" for k, u in cen["cont"].items()},
                 **{k: "true" if v else "false" for k, v in cen["sw"].items()},
                 **{k: str(v) for k, v in D.centre_cat(rows).items()}}}
     return out
 
 
-def still_to_run(code, classes, d, rows, data=None):
-    """What TKC's table asks for before this read is the last one, or None. classes: {class: code}; rows: the fits read."""
-    if code == "TKC-thin":
-        left = [r for r in rows if classes[r["cls"]] == code and not stored_fit(r, data)["usable"] and not rerun_used(r, data)]
-        return f"rerun {len(left)} refused fits, once" if left else None
-    if code == "TKC-open":
-        read = {r["unit"] for r in rows}
-        left = {c: sum(u not in read for u in d["reserve"][c]) for c in T.CLASSES if classes[c] == code}
-        if any(left.values()):
-            return "more units from the reserve, left: " + ", ".join(f"{c} {n}" for c, n in left.items())
+def still_to_run(codes, d, rows, data=None):
+    """What TKC's table still asks for, class by class, before this read is the last one; or None. The reruns of a thin
+    class come first; then the reserve of every class that reads TKC-open, whatever the other class reads. codes: {class:
+    its own code}; rows: the fits read."""
+    thin = thin_classes(rows, checked_rows(d, data), data)
+    refused = [r for r in rows if r["cls"] in thin and not stored_fit(r, data)["usable"] and not rerun_used(r, data)]
+    if refused:
+        return f"rerun {len(refused)} refused fits, once"
+    read = {unit_key(r) for r in rows}
+    left = {c: sum((c, u) not in read for u in d["reserve"][c]) for c in T.CLASSES if codes[c] == "TKC-open"}
+    if any(left.values()):
+        return "more units from the reserve, left: " + ", ".join(f"{c} {n}" for c, n in left.items() if n)
     return None
+
+
+def drawn_census(d, data=None):
+    """The census the draw was made from, by its sha256."""
+    text = T.path_of("census", data).read_text()
+    if sha_text(text) != d["census_sha256"]:
+        raise SystemExit("census.json is not the one the draw was made from")
+    return json.loads(text)
 
 
 def _renders(row, data):
@@ -581,7 +692,8 @@ def _renders(row, data):
 
 def report(data=None):
     """The fit report, from the fit records alone. While TKC's table still asks for fits (`to_run`) it is returned and not
-    written; the last read is written once, after centres.json, which holds `centre_classes`' cells only."""
+    written; the last read is written once, after centres.json, which holds `centre_classes`' cells only. Beside, never
+    deciding: `intervals_beside` and `limits`, with the census's creators, players and DI files."""
     T.require_phase("C")
     d = T.sealed_draw(data)
     rows = attempted_rows(d, data)
@@ -591,9 +703,13 @@ def report(data=None):
     classes = class_rows(fits)
     codes = {c: T.code_of(T.tkc_class(classes[c]), T.TKC_TABLE) for c in T.CLASSES}
     cell = T.cell_of(T.tkc_pool(classes), T.TKC_TABLE)
+    census_ = drawn_census(d, data)
+    beside = intervals_beside(fits, {unit_key(u): u for u in census_["units"]})
+    lim = limits(census_, d, fits)
     first = len(d["fits"][:T.FIRST_FITS])
-    rec = {"schema": T.SCHEMAS["fit_report"][0], "classes": classes, "tkc": cell["code"], "tkc_by_class": codes,
-           "when": cell["when"], "then": cell["then"], "to_run": still_to_run(cell["code"], codes, d, rows, data),
+    rec = {"schema": T.SCHEMAS["fit_report"][0], "classes": {c: {**classes[c], **beside[c]} for c in T.CLASSES},
+           "limits": lim, "tkc": cell["code"], "tkc_by_class": codes,
+           "when": cell["when"], "then": cell["then"], "to_run": still_to_run(codes, d, rows, data),
            "channel": channel_row(fits), "budget": budget_after(fits[:first], fits[first:]),
            "renders": sum(_renders(r, data) for r in rows), "centres_sha256": None}
     if rec["to_run"]:
@@ -603,7 +719,8 @@ def report(data=None):
         use = [(r, f) for r, f in zip(rows, fits) if f["usable"] and r["cls"] in ok]
         shas = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (T.path_of("fit", data, **r) for r, _ in use)}
         rec["centres_sha256"] = write_once(T.path_of("centres", data), {
-            "schema": T.SCHEMAS["centres"][0], "cells": centres([f for _, f in use]), "fits_sha256": shas})
+            "schema": T.SCHEMAS["centres"][0], "cells": centres([f for _, f in use]), "fits_sha256": shas,
+            "limits": lim, "intervals": {c: rec["classes"][c] for c in ok}})
     write_once(T.path_of("fit_report", data), rec)
     return rec
 
@@ -628,7 +745,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.tk_fit", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("census", "draw", "fit", "report"):
-        p = sub.add_parser(c)
+        p = sub.add_parser(c, epilog=None if c != "fit" else (
+            f"exit codes: 0 the shard is done; {WAITS} FIT WAITS, it waits for the other shards' first {T.FIRST_FITS} fits, run it "
+            f"again; 1 a refusal, or {REPEATS} faults in a row with the same cause: look first; 3 the disk guard"))
         p.add_argument("--data-dir", default=None)
         if c == "fit":
             p.add_argument("--shard", type=_shard, default=(0, 1))
@@ -644,11 +763,13 @@ def main(argv=None):
         print(f"DRAW: {len(rec['fits'])} fits, reserve { {c: len(u) for c, u in rec['reserve'].items()} }; for the ledger's "
               f"{T.KEY_FIT_DRAW}: sha256 {sha_text(dumps(rec))}")
     elif a.cmd == "fit":
-        fit(a.data_dir, a.shard, rerun=a.rerun, more=dict(a.more) or None)
+        if not fit(a.data_dir, a.shard, rerun=a.rerun, more=dict(a.more) or None):
+            raise SystemExit(WAITS)
     else:
         rec = report(a.data_dir)
         print(f"{rec['tkc']} {json.dumps(rec['tkc_by_class'])}: {rec['then']}; {rec['channel']['code']}; "
               + (f"not the last read, not written: {rec['to_run']}" if rec["to_run"] else "written"))
+        print("\n".join(rec["limits"]["text"]))
 
 
 if __name__ == "__main__":

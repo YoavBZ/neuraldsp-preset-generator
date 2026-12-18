@@ -40,7 +40,7 @@ def test_no_rule_of_board_tk_is_copied():
     assert {n for n in mine if hasattr(T, n)} <= {"main", "PLUGIN_ROOT"}
     called = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "T"}
     assert {"leak_table", "distinct_units", "sealed_draw", "tkc_class", "tkc_pool", "centre_classes", "ch_state", "fit_budget",
-            "set_aside", "start_refusal", "settings_sha", "sounds"} <= called
+            "last_record", "set_aside", "start_refusal", "settings_sha", "sounds"} <= called
 
 
 # --- the census -----------------------------------------------------------------------------------------------------------
@@ -322,19 +322,82 @@ def test_a_fault_is_a_record_and_a_refusal_is_not(stubs, tmp_path):
     phase, _ = stubs
     phase("A2", gain=lambda x: 0.0)                                              # a silent first render: Silent
     rec = F.fit_one(A2_ROW, tmp_path, log=quiet)
-    assert T.record_problems("fit", rec) == [] and not rec["usable"] and "silence" in rec["why"]
+    assert T.record_problems("fit", rec) == [] and not rec["usable"]
+    assert rec["why"].startswith("Silent: ") and "silence" in rec["why"]
     assert rec["held"] == {"start": None, "final": None, "d": None} and rec["renders"] == 1
     other = {**A2_ROW, "unit": "stub/crunch00#x1", "cls": "crunch"}
     m = phase("A2")
     search = m["tk_route"].search
     m["tk_route"].search = lambda *a, **k: {**search(*a, **k), "refused": {"start": [1, 2]}}
     rec = F.fit_one(other, tmp_path, log=quiet)
-    assert not rec["usable"] and rec["why"] == "the search refused: start" and rec["renders"] == 4
+    assert not rec["usable"] and rec["why"] == "Fault: the search refused: start" and rec["renders"] == 4
     T.path_of("fit", tmp_path, **other).unlink()
     m["tk_route"].search = lambda *a, **k: (_ for _ in ()).throw(SystemExit("another given preset"))
     with pytest.raises(SystemExit, match="another given"):
         F.fit_one(other, tmp_path, log=quiet)
     assert not T.path_of("fit", tmp_path, **other).exists()
+
+
+def test_the_held_half_is_judged_at_the_stored_lag_and_the_measured_latency(stubs, tmp_path):
+    m, seen = stubs[0]("A2", latency=60), []
+    real = m["tk_route"].half_judge
+    m["tk_route"].half_judge = lambda x32, ref, lag, latency: seen.append((x32, ref, lag, latency)) or real(x32, ref, lag, latency)
+    F.fit_one(A2_ROW, tmp_path, log=quiet)
+    di, ref, lag = F.unit_inputs("u")
+    assert len(seen) == 1 and seen[0][0] is di and (seen[0][1] == ref).all() and seen[0][2:] == (lag, 60) == (-20, 60)
+
+
+@pytest.mark.parametrize("budget", [None, 50, 100])
+def test_the_budget_reaches_the_search(stubs, tmp_path, budget):
+    m, seen = stubs[0]("A2"), []
+    search = m["tk_route"].search
+    m["tk_route"].search = lambda *a, **k: seen.append(k["budget"]) or search(*a, **k)
+    rec = F.fit_one(A2_ROW, tmp_path, budget=budget, log=quiet)
+    assert seen == [budget] and rec["search"]["budget"] == (budget or T.BUDGETS["step1"])
+    assert [c for c, v in rec["checkpoints"].items() if v is not None] == [str(c) for c in T.CHECKPOINTS if c <= (budget or 200)]
+
+
+def test_the_inputs_are_the_measured_di_and_the_recording_at_the_stored_lag(monkeypatch, tmp_path):
+    """The units' own reader patched: the DI's section, measured; the recording's section, as it is; the lag with its sign."""
+    np = pytest.importorskip("numpy")
+    from learn import pipeline_fix as P
+    from learn import pretrain_set as PS
+    from learn import song_bank as SB
+
+    u = read_unit("cap/a#x1", "clean", lag=-21, di_path="the di", start_s=12.5, sd="the folder", track="the track")
+    monkeypatch.setattr(F, "read_rows", lambda data: [u, read_unit("cap/a#x2", "clean", lag=5), {**u, "set": "bks"}])
+    monkeypatch.setattr(PS, "section_audio", lambda path, start: np.full(4, {"the di": 0.25}[path] + start, np.float32))
+    monkeypatch.setattr(SB, "measure", lambda x: 2.0 * x.astype(np.float64))
+    monkeypatch.setattr(P, "real_amp_track", lambda sd, track, start: np.array([len(sd), len(track), start], np.float32))
+    di, ref, lag = F.unit_inputs("cap/a#x1", tmp_path)
+    assert di.dtype == np.float32 and di.tolist() == [25.5] * 4
+    assert ref.dtype == np.float64 and ref.tolist() == [len("the folder"), len("the track"), 12.5]
+    assert lag == -21 and type(lag) is int
+    with pytest.raises(SystemExit, match="0 read units"):
+        F.unit_inputs("cap/b#x1", tmp_path)
+
+
+def test_a_recording_that_does_not_read_stops_the_run_with_no_record(stubs, monkeypatch, tmp_path):
+    phase, made = stubs
+    phase("A2")
+    sf = pytest.importorskip("soundfile")
+
+    def missing(unit, data=None):
+        return sf.read(str(tmp_path / "not there.wav"))
+    good = F.unit_inputs
+    monkeypatch.setattr(F, "unit_inputs", missing)
+    with pytest.raises(SystemExit, match="does not read: LibsndfileError"):
+        F.fit_one(A2_ROW, tmp_path, log=quiet)
+    assert made == [] and not T.path_of("fit", tmp_path, **A2_ROW).exists()
+    monkeypatch.setattr(F, "unit_inputs", good)
+    assert F.fit_one(A2_ROW, tmp_path, log=quiet)["usable"]                      # the recording is back: no rerun is spent
+
+
+def test_a_fit_names_its_recording_by_hash(stubs, tmp_path):
+    import hashlib
+
+    stubs[0]("A2")
+    assert F.fit_one(A2_ROW, tmp_path, log=quiet)["ref_sha256"] == hashlib.sha256(F.unit_inputs("u")[1].tobytes()).hexdigest()
 
 
 def test_an_unusable_final_is_a_fault_though_the_search_fell_back(stubs, tmp_path):
@@ -346,7 +409,7 @@ def test_an_unusable_final_is_a_fault_though_the_search_fell_back(stubs, tmp_pat
         return {**rec, "fallback": "step1", "final_fresh": {**rec["final_fresh"], "unusable": "peak"}}
     m["tk_route"].search = unusable
     rec = F.fit_one(A2_ROW, tmp_path, log=quiet)
-    assert not rec["usable"] and rec["why"] == "the final render is unusable: peak" and rec["search"]["fallback"] == "step1"
+    assert not rec["usable"] and rec["why"] == "Fault: the final render is unusable: peak" and rec["search"]["fallback"] == "step1"
 
 
 def test_a_start_the_rules_refuse_is_a_fault_before_any_render(stubs, tmp_path):
@@ -354,7 +417,7 @@ def test_a_start_the_rules_refuse_is_a_fault_before_any_render(stubs, tmp_path):
     m = phase("A2")
     m["tk_render"].factory_start = lambda cls, ch, root=None: ("s", T.stub_settings(ch, **{"ampParameters/sectionActive": "false"}))
     rec = F.fit_one(A2_ROW, tmp_path, log=quiet)
-    assert rec["why"] == T.FALLBACKS["start_forms"] and rec["renders"] == 0 and made == []
+    assert rec["why"] == "Fault: " + T.FALLBACKS["start_forms"] and rec["renders"] == 0 and made == []
     m["tk_render"].factory_start = lambda cls, ch, root=None: ("s", T.stub_settings("lead"))
     with pytest.raises(SystemExit, match="other channel"):
         F.fit_one({**A2_ROW, "unit": "stub/crunch00#x1", "cls": "crunch"}, tmp_path, log=quiet)
@@ -425,12 +488,29 @@ def put(data, row, rec):
     F.write_once(T.path_of("fit", data, **row), rec)
 
 
+def seal(data, d):
+    """The draw `d` and a census of its units: clean, 14 captures by 7 makers on 7 DIs and one by an eighth; crunch, GOAT's. Two
+    players."""
+    def unit(c, u, i):
+        cap = c == "clean"
+        return {"unit": u, "cls": c, "set": "goat" if not cap else "n12" if i == 14 else "cap1", "label": u, "session": "s",
+                "di": f"{c}/{i % 7 if cap else i}", "band": f"player{i % 2}", "creator": f"m{i if i == 14 else i % 7}" if cap else None,
+                "lag": 0}
+    cen = {**census_of({}, {}), "units": [unit(c, u, i) for c in T.CLASSES for i, u in enumerate(d["drawn"][c] + d["reserve"][c])]}
+    path = T.path_of("census", data)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(F.dumps(cen))
+    d["census_sha256"] = F.sha_text(path.read_text())
+    T.path_of("draw", data).write_text(json.dumps(d))
+    return d
+
+
 @pytest.fixture
 def phase_c(monkeypatch, tmp_path):
     d = T.stub_draw(tmp_path)
     d["reserve"] = {c: [f"stub/{c}{i}#x1" for i in range(15, 20)] for c in T.CLASSES}
     d["fits"] = F.fit_rows(d["drawn"])
-    T.path_of("draw", tmp_path).write_text(json.dumps(d))
+    seal(tmp_path, d)
     monkeypatch.setattr(T, "board_entry", lambda: T.stub_entry("C", tmp_path))
     return d
 
@@ -463,7 +543,7 @@ def test_labels_write_both_classes_centres_once(phase_c, tmp_path):
 def test_a_class_without_labels_gets_no_centres(phase_c, tmp_path, crunch, code):
     fill(tmp_path, phase_c, crunch=crunch)
     phase_c["reserve"]["crunch"] = []                                            # the supply has ended: the read is the last
-    T.path_of("draw", tmp_path).write_text(json.dumps(phase_c))
+    seal(tmp_path, phase_c)
     rec = F.report(tmp_path)
     assert rec["tkc"] == code and rec["tkc_by_class"] == {"clean": "TKC-labels", "crunch": code}
     assert sorted(json.loads(T.path_of("centres", tmp_path).read_text())["cells"]) == ["clean|lead", "clean|rhythm"]
@@ -518,6 +598,8 @@ def test_the_centres_are_brd_dials_medians_and_modes():
     cell = F.centres(fits)["clean|rhythm"]
     s = cell["settings"]
     assert cell["n"] == 15 and set(s) == set(T.stub_settings())
+    n = cell["counts"]
+    assert set(n) == set(T.SEARCHED) and (n[key], n[drive[0]], n[drive[1]], n[T.BYPASS], n["ampParameters/leadVolume"]) == (15, 15, 5, 15, 0)
     assert float(s[key]) == pytest.approx(0, abs=1e-6) and s[mic] == "5" and s[drive[0]] == "false"
     assert float(s[drive[1]]) == pytest.approx(0.9)                              # the median where it can sound
     assert float(s[hpf]) == pytest.approx(100, rel=1e-4)
@@ -610,6 +692,161 @@ def test_a_thin_class_is_rerun_once(runs, tmp_path):
     assert rec["tkc_by_class"] == {"clean": "TKC-labels", "crunch": "TKC-open"} and rec["renders"] == 68 * 270
 
 
+def test_three_faults_in_a_row_with_one_cause_stop_a_shard(phase_c, monkeypatch, tmp_path):
+    T.install_stubs(monkeypatch, "tk_render", "tk_route")
+    script, ran = [], []
+
+    def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print):
+        ran.append(row)
+        why = script.pop(0) if script else None
+        rec = {**fit_rec(row, usable=why is None), "why": why}
+        put(data, row, rec)
+        return rec
+    monkeypatch.setattr(F, "fit_one", fit_one)
+    script += ["a", "a", "b", "b", None, "b", "a", "a", "a", "a"]                # another cause or a usable fit starts the count again
+    with pytest.raises(SystemExit, match="3 faults in a row: a"):
+        go(tmp_path)
+    assert len(ran) == 9
+    assert all(F.stored_fit(r, tmp_path) is not None for r in ran)               # the faults stay records
+
+
+def broken_first(data, d, checks=False):
+    """Every one of the first 24 fits faulted; checks: but A2's two, which ran before."""
+    for r in d["fits"][:T.FIRST_FITS]:
+        put(data, r, fit_rec(r, usable=checks and r in d["a2"], gains=(0.2, 0.46, 0.5)))
+
+
+@pytest.mark.parametrize("checks", [False, True])
+def test_a_set_up_that_never_worked_can_be_rerun(runs, tmp_path, checks):
+    """None of the first fits usable (or only A2's two): `fit` reads no budget, `--rerun` takes those 24, then `fit` goes on."""
+    d, calls = runs
+    broken_first(tmp_path, d, checks)
+    with pytest.raises(SystemExit, match="--rerun"):
+        go(tmp_path)
+    go(tmp_path, (0, 2), rerun=True)
+    go(tmp_path, (1, 2), rerun=True)                                             # still the same 24, though some are usable now
+    own = [r for r in d["fits"][:24] if not (checks and r in d["a2"])]
+    assert sorted(map(str, own)) == sorted(str(r) for r, _ in calls) and {b for _, b in calls} == {None}
+    calls.clear()
+    assert go(tmp_path).startswith("FIT DONE") and calls == [(r, 100) for r in d["fits"][24:]]
+    calls.clear()
+    go(tmp_path, rerun=True)
+    assert calls == []                                                           # each once
+
+
+def test_a_rerun_still_waits_when_some_first_fit_worked_or_is_missing(runs, tmp_path):
+    d, _ = runs
+    broken_first(tmp_path, d)
+    path = T.path_of("fit", tmp_path, **d["fits"][3])
+    path.unlink()
+    with pytest.raises(SystemExit, match="first attempt"):
+        go(tmp_path, rerun=True)
+    put(tmp_path, d["fits"][3], fit_rec(d["fits"][3]))
+    with pytest.raises(SystemExit, match="first attempt"):
+        go(tmp_path, rerun=True)
+
+
+def test_a_fit_a2_reran_counts_as_it_is_now(runs, tmp_path):
+    """24 of 30 clean fits are usable now, 23 were at first, the 24th by A2's own rerun: neither the rerun nor the report calls
+    clean thin."""
+    d, calls = runs
+    clean = [r for r in d["fits"] if r["cls"] == "clean"]
+    third = {"unit": d["drawn"]["clean"][1], "cls": "clean", "channel": "rhythm"}
+    a2 = T.path_of("a2", tmp_path)
+    a2.parent.mkdir(parents=True)
+    a2.write_text(json.dumps({"units": [{"unit": r["unit"], "cls": r["cls"], "d": -0.2} for r in d["a2"] + [third]], "faults": []}))
+    for who in (d["a2"][0], third):
+        bad = [r for r in clean if r not in (d["a2"][0], third)][:6]
+        for i, r in enumerate(d["fits"]):
+            T.path_of("fit", tmp_path, **r).unlink(missing_ok=True)
+            put(tmp_path, r, fit_rec(r, wobble(i // 4, -0.3, 0.05), usable=r not in bad))
+        aside = T.aside_path(T.path_of("fit", tmp_path, **who))
+        aside.write_text(json.dumps(fit_rec(who, usable=False)))
+        assert F.report(tmp_path)["tkc_by_class"]["clean"] == "TKC-open"
+        go(tmp_path, rerun=True)
+        assert calls == []
+        aside.unlink()
+
+
+def test_nothing_is_rerun_once_the_report_is_written(runs, tmp_path):
+    fill(tmp_path, runs[0])
+    assert F.report(tmp_path)["to_run"] is None
+    for kw in ({"rerun": True}, {"more": {"clean": 1}}):
+        with pytest.raises(SystemExit, match="report is written"):
+            go(tmp_path, **kw)
+
+
+@pytest.mark.parametrize("other", ["none", "thin after its rerun"])
+def test_an_undecided_class_is_not_closed_by_the_other_ones_cell(runs, tmp_path, other):
+    """F3: crunch undecided with a reserve keeps the read open, whatever clean reads, and gets its units."""
+    d, calls = runs
+    fill(tmp_path, d, clean=(0.3, 0.05), crunch=(-0.02, 0.6), budget=100)
+    if other != "none":
+        for r in [r for r in d["fits"] if r["cls"] == "clean"][:8]:
+            path = T.path_of("fit", tmp_path, **r)
+            path.unlink()
+            put(tmp_path, r, fit_rec(r, usable=False, budget=100))
+            path.rename(T.aside_path(path))
+            put(tmp_path, r, fit_rec(r, usable=False, budget=100))
+    rec = F.report(tmp_path)
+    assert rec["tkc_by_class"] == {"clean": "TKC-none" if other == "none" else "TKC-thin", "crunch": "TKC-open"}
+    assert rec["to_run"] == "more units from the reserve, left: crunch 5" and not T.path_of("fit_report", tmp_path).exists()
+    go(tmp_path, more={"crunch": 5})
+    assert len(calls) == 10
+    rec = F.report(tmp_path)
+    assert rec["to_run"] is None and T.path_of("fit_report", tmp_path).exists()  # the supply has ended
+
+
+def test_the_limits_stand_beside_the_centres(phase_c, tmp_path):
+    fill(tmp_path, phase_c)
+    rec = F.report(tmp_path)
+    cen = json.loads(T.path_of("centres", tmp_path).read_text())
+    assert cen["limits"] == rec["limits"] and cen["intervals"] == rec["classes"]
+    clean, crunch = (rec["limits"]["classes"][c] for c in T.CLASSES)
+    assert clean["pool"] == {"units": 20, "sets": {"cap1": 19, "n12": 1}, "captures": 20, "creators": 8, "di_files": 7,
+                             "players": {"player0": 10, "player1": 10}}
+    assert clean["read"] == {"units": 15, "sets": {"cap1": 14, "n12": 1}, "captures": 15, "creators": 8, "di_files": 7,
+                             "players": {"player0": 8, "player1": 7}}
+    assert crunch["read"]["captures"] == 0 == crunch["read"]["creators"] and crunch["read"]["di_files"] == 15
+    assert clean["spare_fits"] == {"rhythm": 0, "lead": 0} and clean["reserve_left"] == 5
+    text = "\n".join(rec["limits"]["text"])
+    for said in ("20 of the pool's 20 units are neural captures", "19 are from one set (cap1)", "15 units read sit on 7 DI files, from 8",
+                 "2 commonest players play 15", "clean 15 of 15, crunch 0 of 15", "clustered by unit", "5 units are left"):
+        assert said in text, said
+    c = rec["classes"]["clean"]
+    assert c["by_creator"]["clusters"] == 8 and c["by_di"]["clusters"] == 7 and c["by_di"]["mean"] == pytest.approx(c["mean"])
+    assert rec["classes"]["crunch"]["by_creator"] == {"mean": pytest.approx(rec["classes"]["crunch"]["mean"]), "lo90": None,
+                                                      "hi90": None, "clusters": 1}          # one maker: no interval
+    T.path_of("census", tmp_path).write_text("{}")
+    with pytest.raises(SystemExit, match="census"):
+        F.report(tmp_path)
+
+
+def test_the_intervals_by_maker_and_di_are_their_own(phase_c, tmp_path):
+    """Units that agree within a maker: clustering by maker widens the interval."""
+    cen = json.loads(T.path_of("census", tmp_path).read_text())
+    units = {F.unit_key(u): u for u in cen["units"]}
+    fits = [fit_rec(r, -0.3 + 0.1 * (int(units[F.unit_key(r)]["di"][-1]) % 2)) for r in phase_c["fits"] if r["cls"] == "clean"]
+    row, by = F.class_rows(fits)["clean"], F.intervals_beside(fits, units)["clean"]
+    for name in ("by_creator", "by_di"):
+        assert by[name]["hi90"] - by[name]["lo90"] > row["hi90"] - row["lo90"]
+
+
+def test_the_commands_exit_codes(runs, monkeypatch, capsys, tmp_path):
+    d, _ = runs
+    at = ["fit", "--data-dir", str(tmp_path)]
+    from learn import local_objective as LO
+
+    monkeypatch.setattr(LO, "_wait_cap", lambda: None)
+    with pytest.raises(SystemExit) as e:
+        F.main(at + ["--shard", "0/2"])
+    assert e.value.code == F.WAITS == 75 and "FIT WAITS" in capsys.readouterr().out
+    assert F.main(at + ["--shard", "1/2"]) is None and F.main(at) is None        # done: 0
+    with pytest.raises(SystemExit) as e:
+        F.main(["fit", "--help"])
+    assert e.value.code == 0 and "75 FIT WAITS" in " ".join(capsys.readouterr().out.split())
+
+
 def test_still_thin_after_its_rerun_is_the_last_read(phase_c, tmp_path):
     bad = [r for r in phase_c["fits"] if r["cls"] == "clean"][:8]
     for i, r in enumerate(phase_c["fits"]):
@@ -646,7 +883,8 @@ def test_more_units_come_from_the_reserve_of_an_open_class_only(runs, tmp_path):
 
 
 def test_the_command_line_prints_counts_only(monkeypatch, capsys, tmp_path, phase_c):
-    cen = {**census_of({"p": 20}, {"p": 20}), "counts": {"clean": {"p": 20}}, "leak_kinds": {}}
+    cen = {**json.loads(T.path_of("census", tmp_path).read_text()), "counts": {"clean": {"cap1": 20}}, "leak_kinds": {}}
+    T.path_of("census", tmp_path).unlink()
     monkeypatch.setattr(F, "kept_units", lambda data: [])
     monkeypatch.setattr(F, "protected_songs", lambda data: [])
     monkeypatch.setattr(F, "census_body", lambda rows, songs: cen)
@@ -658,6 +896,7 @@ def test_the_command_line_prints_counts_only(monkeypatch, capsys, tmp_path, phas
     F.main(["report", "--data-dir", str(tmp_path)])
     said = capsys.readouterr().out
     assert "60 fits" in said and F.sha_text(T.path_of("draw", tmp_path).read_text()) in said and "TKC-labels" in said
+    assert "neural captures" in said
     assert "#x1" not in said and "Parameters/" not in said
     for bad in (["fit", "--shard", "3/3"], ["fit", "--more", "loud=1"]):
         with pytest.raises(SystemExit):
