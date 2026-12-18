@@ -830,7 +830,7 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user():
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {T.KEY: {**T.declaration(), "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
-    e[T.KEY_RECIPE] = {"sha256": "r"}
+    e[T.KEY_RECIPE] = {"recipe_sha256": "r", "factory_sha256": "f"}
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
     e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
@@ -1176,6 +1176,23 @@ def test_a_record_from_another_start_is_not_taken_up():
     assert "given" in T.resume_refusal(rec, "h", "i") and "input" in T.resume_refusal(rec, "g", "j")
     assert "given" in T.resume_refusal({}, "g")
     assert all("given_sha256" in T.SCHEMAS[n][1] for n in ("start", "search", "route"))
+
+
+def test_the_seals_fields_are_named_once():
+    assert T.SEAL_FIELDS[T.KEY_RECIPE] == ("recipe_sha256", "factory_sha256")
+    assert T.SEAL_FIELDS[T.KEY_CHECK] == ("tkr", "tks", "a1_sha256")
+    assert set(T.SEAL_FIELDS) <= set(T.KEYS) | set(T.USER_KEYS)
+    e = T.stub_entry("C")                                                        # the made-up entry has what the units read
+    assert all(f in e[k] for k, fields in T.SEAL_FIELDS.items() if k in e for f in fields)
+    assert "a1_sha256" not in json.dumps(T.declaration())                        # an interface: main's sealed row stays valid
+    sigs = T.SIGNATURES["tk_render"]
+    for name, field in (("check_recipe", "recipe_sha256"), ("load_factory", "factory_sha256"), ("load_config", "a1_sha256")):
+        assert field in next(w for s, w in sigs.items() if s.startswith(name + "("))
+
+
+def test_a_render_sends_every_writable_control():
+    text = T.SIGNATURES["tk_render"]["TkRenderer.render(self, di32, select, x)"]
+    assert "explicitly on every render, the priming one included" in text and "differences" not in text
 
 
 def test_the_schemas():
