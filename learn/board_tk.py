@@ -57,7 +57,7 @@ ROOT_DIR = "board-tk"                              # <data>/board-tk/: the only 
 KEY = "phase_board_tk"                             # this declaration (zero renders)
 KEY_RECIPE = KEY + "_recipe"                       # recipe.json's and factory.json's sha256, before A1
 KEY_FIT_DRAW = KEY + "_fit_draw"                   # draw.json's sha256, before A1 (it reads on two units)
-KEY_CHECK = KEY + "_check"                         # Phase A's cells (TKR, TKS) and A1's render configuration
+KEY_CHECK = KEY + "_check"                         # Phase A's cells (TKR, TKS) and A1's record by hash
 KEY_NOW = KEY + "_now"                             # brd-tk-now's entry, before any search on a song
 KEY_RELEASED = KEY + "_released"                   # both letters' presets and the letters' key, before any install
 KEY_READ = "phase_board_read_" + READ              # board.READ_KEY_PREFIX + READ: the answers' sha256
@@ -67,6 +67,12 @@ KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_REA
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
 USER_KEYS = (KEY_TKS_GO, KEY_B_GO, KEY_C_GO)
+SEAL_FIELDS = {                                    # the fields these keys hold, as the guards and loaders read them; a sha256
+    KEY_RECIPE: ("recipe_sha256", "factory_sha256"),   # is of the stored file's bytes (an interface, like SIGNATURES: not in
+    KEY_FIT_DRAW: ("sha256",),                     # the declaration's body). A key may hold more.
+    KEY_CHECK: ("tkr", "tks", "a1_sha256"),        # the two cells; the a1 record that counts (`last_record`)
+    KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
+}
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
 KEY_BRDI_OUT = "phase_board_read_brdi-1_outcome"   # board_dial.KEY_READ_OUT: Phase C waits for it
 NAMES_GREPPED = ("brd-tk-tame", "brdtk-1", "board_tk", "tk_render", "tk_route", "tk_fit", "board_tk_now", "board_tk_page",
@@ -1530,8 +1536,9 @@ SIGNATURES = {
         "TkRenderer.__init__(self, binary=None, preroll_s=1.5)":
             "opens Tone King X through learn's bounded server, one isolating process; `.r` the AudioUnitRenderer, `.renders`",
         "TkRenderer.render(self, di32, select, x)":
-            "-> the render of X `x`; `select` ignored (SELECT). Edits are differences from Default.xml. `heard(y, first)` on "
-            "every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
+            "-> the render of X `x`; `select` ignored (SELECT). Every writable control (each key that is not "
+            "NEVER; `x` holds them all) is sent explicitly on every render, the priming one included: nothing proves which "
+            "state the plugin starts in. `heard(y, first)` on every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
             "crash or zeros past the pre-roll raises RuntimeError",
         "TkRenderer.close(self)": "ends its own process only",
         "new_renderer()": "-> TkRenderer, recipe checked: the default `make`",
@@ -1540,11 +1547,12 @@ SIGNATURES = {
         "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render). Refuses by C0",
         "write_factory(data=None, root=None)": "-> the factory record of factory_doc, written once. Refuses by C0",
         "check_recipe(rr, data=None, entry=None)":
-            "refuses another plugin version, server or average, a non-isolating renderer, or a file that is not KEY_RECIPE's",
+            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe.json that is not "
+            "KEY_RECIPE's recipe_sha256",
         "read_preset(path)": "-> S of an X preset file, NEVER keys left out",
         "write_preset(settings, out, name, template)": "-> the file's sha256; parsed back equal to S or refused; never overwrites",
         "factory_doc(root=None)": "-> the factory record from X's preset folder (pure reading; User never opened)",
-        "load_factory(data=None, entry=None)": "-> the stored factory record, its sha256 equal to KEY_RECIPE's",
+        "load_factory(data=None, entry=None)": "-> the stored factory record, its sha256 equal to KEY_RECIPE's factory_sha256",
         "step_dims(step, x, factory, dropped=())": "-> [knob_ceiling.Dim] of board_tk.space('1' | '2A' | '2B') for X `x`",
         "make_canon(factory)": "-> canon(X) -> X: board_tk.canon with the factory record's neutral, through to_s and to_x",
         "choose_start(settings, factory)": "-> board_tk.choose_start's answer with the start as X",
@@ -1555,7 +1563,8 @@ SIGNATURES = {
             "fresh, read by A1_READING on sealed_draw's `a1_units` (tk_fit.unit_inputs and tk_route.half_judge, imported in the "
             "call). Refuses by A1",
         "load_config(data=None, entry=None)":
-            "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that key's",
+            "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that "
+            "key's a1_sha256",
         "main(argv=None)": "recipe, factory, check",
     },
     "tk_route": {                                  # U2
@@ -1837,10 +1846,10 @@ def stub_entry(phase, data=None):
     whose draw.json is then the sealed one."""
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
-    e = {KEY: declaration(), KEY_RECIPE: {"sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
+    e = {KEY: declaration(), KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
-        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works"}, KEY_B_GO: {"go": True}})
+        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "a1_sha256": "0"}, KEY_B_GO: {"go": True}})
     if phase == "C":
         e.update({KEY_BRDI_OUT: {"code": "-"}, KEY_C_GO: {"go": True}})
     return e
