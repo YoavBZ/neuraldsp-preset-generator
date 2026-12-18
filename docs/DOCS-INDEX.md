@@ -233,8 +233,8 @@ are now available through Git history. Commands in their plans describe the orig
   built songs, brdj-1 by ear only if MSB earns it.
 
   **Tone King X groundwork** (T11, declared 2026-12-19, its own section of the same plan; code `learn/board_tk.py`; ledger
-  `phase_board_tk`): the entries brd-tk-now, brd-tk-tame (proposed) and brd-tk-dial, the control table, the outcome tables
-  and the interfaces; zero renders, nothing run. A row per control is in
+  `phase_board_tk`): the entries brd-tk-now, brd-tk-tame (proposed) and brd-tk-dial, the control table, the outcome tables,
+  the guards and the interfaces; zero renders, nothing run. A row per control is in
   [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
 
 **The plugin itself**

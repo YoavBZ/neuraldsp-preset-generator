@@ -335,9 +335,9 @@ lives in the linked documents. Last updated 2026-12-13.
   start (user decision 1). About 9.3k renders for the built random starts.
 - **Tone King X groundwork (T11), declared 2026-12-19** ([plan section](board-plan.md#tone-king-x-groundwork-t11-declared-2026-12-19);
   ledger `phase_board_tk`; code `learn/board_tk.py`). The control table (111 keys), the outcome tables and the interfaces are
-  fixed before anything runs; zero renders. Entries: **brd-tk-now** (today's Tone King output), **brd-tk-tame** (proposed:
+  fixed before anything runs, and revised after an independent review; zero renders. Entries: **brd-tk-now** (today's Tone King output), **brd-tk-tame** (proposed:
   that preset, then brd-tame's search; only on the user's yes) and **brd-tk-dial** (no training before brdi-1 is read). Next:
-  the review, then the renderer and search checks (about 970 renders). The deciding read is brdtk-1, by ear. The fits on
+  the code, then the renderer and search checks (about 1,000 renders). The deciding read is brdtk-1, by ear. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB

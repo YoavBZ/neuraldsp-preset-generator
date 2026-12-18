@@ -151,12 +151,12 @@ labelled, trained or measured on X. The plan: [board-plan.md](board-plan.md#tone
 | `ampParameters/sectionActive` | held | on; a section the start has off comes on with its features off (SECTION_MEMBERS) | each feature's own switch carries its sounds | none: a reparametrisation |
 | `cabParameters/sectionActive` | held | on; a section the start has off comes on with its features off (SECTION_MEMBERS) | each feature's own switch carries its sounds | none: a reparametrisation |
 | `preFXParameters/sectionActive` | held | on; a section the start has off comes on with its features off (SECTION_MEMBERS) | each feature's own switch carries its sounds | none: a reparametrisation |
-| `wahParameters/sectionActive` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
-| `wah/wahAutoWah` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
-| `wah/wahPosition` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
-| `wah/wahSensitivity` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
-| `wah/wahAttack` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
-| `wah/wahRelease` | held | section off, knobs at the start's | a pedal reading from the song, or research | no reader; research's wah is not merged back |
+| `wahParameters/sectionActive` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
+| `wah/wahAutoWah` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
+| `wah/wahPosition` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
+| `wah/wahSensitivity` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
+| `wah/wahAttack` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
+| `wah/wahRelease` | held | section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it | research's values, merged back after the trim-back | no wah reader from a song yet |
 | `ampParameters/reverb` | held | level and depth 0 in the search, speed at the start's; research's values merged back | research's values, merged back after the trim-back | effects are not readable from a song yet (brd-fx, brd-delay) |
 | `ampParameters/tremoloDepth` | held | level and depth 0 in the search, speed at the start's; research's values merged back | research's values, merged back after the trim-back | effects are not readable from a song yet (brd-fx, brd-delay) |
 | `ampParameters/tremoloSpeed` | held | level and depth 0 in the search, speed at the start's; research's values merged back | research's values, merged back after the trim-back | effects are not readable from a song yet (brd-fx, brd-delay) |
@@ -189,7 +189,7 @@ labelled, trained or measured on X. The plan: [board-plan.md](board-plan.md#tone
 | `cabParameters/rightCabPan` | held | the start's | a stereo term from the song's image | the judge folds to mono |
 | `cabParameters/leftCabPhase` | held | the start's | a stereo term from the song's image | the judge folds to mono |
 | `parameters/outputGain` | held | the level step, last: the given preset's level on the class's stock DIs | the level step | the judge removes level |
-| `parameters/transpose` | held | no shift | none: pitch, not tone | none |
+| `parameters/transpose` | held | no shift; a given preset with a shift is refused ('transpose') | none: pitch, not tone | none |
 | `/name` | never | bookkeeping, a file path, or not writable | none | not a tone control |
 | `/version` | never | bookkeeping, a file path, or not writable | none | not a tone control |
 | `/selectedAmp` | never | bookkeeping, a file path, or not writable | none | not a tone control |

@@ -1,6 +1,7 @@
 """Tone King Imperial MKII X groundwork (T11; the tk-groundwork plan, 2026-12-18, revised after its review, PASS WITH
-AMENDMENTS B1-B9 and M1-M7 folded in; ledger `board` `phase_board_tk`). Unit U0: the declaration, the control table, the
-outcome tables and the interfaces U1-U5 code against. Zero renders.
+AMENDMENTS B1-B9 and M1-M7 folded in; ledger `board` `phase_board_tk`). Unit U0, revised after its own review (2026-12-19,
+PASS WITH FIXES, F1-F12): the declaration, the control table, the pure preset rules, the outcome tables, the guards, and
+the interfaces and stand-ins U1-U5 code against. Zero renders.
 
     $MAIN -m learn.board_tk table              # everything below, printed (zero renders)
     $MAIN -m learn.board_tk declare            # phase_board_tk's body, as JSON (zero renders)
@@ -18,6 +19,10 @@ cell switches the product.
 **The control table** (`GROUPS`) is the only one: each of the 111 keys of packs/toneking_x/manifest.json is in exactly one
 place (step 1, step 2, held with its rule, never). U1 builds its dims from `space`; no unit writes a second table.
 
+**What U1-U3 take from here, so they can be coded at the same time.** The pure rules (`dry`, `canon`, `sound_form`,
+`choose_start`, `move_plan`, `distinct_units`); the search's process handling (`Session`); the guards (`require_phase`,
+`require_page`, `require_song`, `require_fit`); and the stand-ins for a unit not merged yet (`install_stubs`).
+
 Standard library at import; nothing here renders, separates, trains or reads audio. No song path, preset setting, centre
 or mic list is stored here: those live under <data>/board-tk/, sealed by hash. Tests: tests/test_board_tk.py.
 """
@@ -33,6 +38,8 @@ import json
 import math
 import pathlib
 import sys
+import textwrap
+import types
 
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(PLUGIN_ROOT) not in sys.path:
@@ -56,10 +63,13 @@ KEY_READ = "phase_board_read_" + READ              # board.READ_KEY_PREFIX + REA
 KEY_READ_OUT = KEY_READ + "_outcome"               # the BRDTK cell, after the audit
 KEY_FIT = KEY + "_fit"                             # Phase C's outcome (TKC, the channel cell)
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
-KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by U0's owner
+KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
+KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
+USER_KEYS = (KEY_TKS_GO, KEY_B_GO, KEY_C_GO)
 KEY_BRDI_OUT = "phase_board_read_brdi-1_outcome"   # board_dial.KEY_READ_OUT: Phase C waits for it
 NAMES_GREPPED = ("brd-tk-tame", "brdtk-1", "board_tk", "tk_render", "tk_route", "tk_fit", "board_tk_now", "board_tk_page",
-                 "phase_board_tk", "TKR-", "TKS-", "TKC-", "CH-pays", "CH-small", "CH-open", "BRDTK", "survey8")
+                 "phase_board_tk", "TKR-", "TKS-", "TKC-", "CH-pays", "CH-small", "CH-open", "BRDTK", "survey8",
+                 "TKS-more", "phase_board_tk_tks_go")
 NAMES_TAKEN = {"tk-stage1, tk-baseline": "October's Tone King work on the original plugin", "tk_search": "taken",
                "brdk-, brdx-, brdz-": "taken page ids", "survey7": "brd-multi's page db (brdj-1)",
                "_tk_renderer": "research/masx_checks.py's private function: not learn/tk_render.py"}
@@ -92,21 +102,34 @@ def root(data=None):
 
 # Files under <data>/board-tk/ ({tag}, {unit}, {channel}: one per cell). Each is written once and atomically.
 FILES = {
-    "recipe": "recipe.json", "factory": "factory.json", "a1": "check/a1.json", "a2": "check/a2.json",
-    "census": "fit/census.json", "draw": "fit/draw.json", "fit": "fit/fits/{unit}__{channel}.json",
-    "fit_report": "fit/report.json", "centres": "fit/centres.json",
+    "recipe": "recipe.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
+    "a2": "check/a2.json", "a2_rerun": "check/a2-rerun.json", "a2_reread": "check/a2-reread.json",
+    "dropped_seen": "check/dropped-seen.json", "check_song": "check/song/{tag}",
+    "census": "fit/census.json", "draw": "fit/draw.json", "fit": "fit/fits/{cls}__{unit}__{channel}.json",
+    "fit_run": "fit/runs/{cls}__{unit}__{channel}", "fit_report": "fit/report.json", "centres": "fit/centres.json",
     "now_map": "now/map.json", "now_collect": "now/collect.json", "now_entry": "now/entry.json",
     "now_preset": "now/presets/{tag}.json",
-    "song": "songs/{tag}", "start": "songs/{tag}/start.json", "search": "songs/{tag}/search.json",
-    "rerun": "songs/{tag}/search-rerun.json", "route": "songs/{tag}/route.json",
+    "song": "songs/{tag}",
     "key": "page/key.json", "match": "page/match.json", "cards": "page/cards.json", "answers": "page/answers.json",
     "read": "page/read.json", "survey6_flag": "survey6-answered.json",
 }
+# A search's records in its own folder: "song" (Phase B), "check_song" (A2's song, never Phase B's) or "fit_run" (a fit).
+RUN_FILES = {"start": "start.json", "search": "search.json", "rerun": "search-rerun.json", "route": "route.json"}
 
 
 def path_of(name, data=None, **names):
     """<data>/board-tk/'s path of FILES[name]; a '/' in a name's value becomes '__' (full_controls.fname)."""
     return root(data) / FILES[name].format(**{k: str(v).replace("/", "__") for k, v in names.items()})
+
+
+def resume_refusal(rec, given_sha256, input_sha256=None):
+    """(Pure.) Why a stored start, search or route record may not be taken up again, or None: it was made from another
+    given preset (`settings_sha`), or through another render input. Every record a search writes is checked by it."""
+    if rec.get("given_sha256") != given_sha256:
+        return "the stored record was made from another given preset"
+    if input_sha256 is not None and rec.get("input_sha256") != input_sha256:
+        return "the stored record was made through another render input"
+    return None
 
 
 # --- the control table -----------------------------------------------------------------------------------------------------------
@@ -168,8 +191,9 @@ GROUPS = (
      "on; a section the start has off comes on with its features off (SECTION_MEMBERS)",
      "each feature's own switch carries its sounds", "none: a reparametrisation"),
     ("wah", HELD, ("wahParameters/sectionActive", "wah/wahAutoWah", "wah/wahPosition", "wah/wahSensitivity",
-                   "wah/wahAttack", "wah/wahRelease"), "section off, knobs at the start's",
-     "a pedal reading from the song, or research", "no reader; research's wah is not merged back"),
+                   "wah/wahAttack", "wah/wahRelease"),
+     "section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned "
+     "without it", _FX_ROUTE, "no wah reader from a song yet"),
     ("amp spring and tremolo", HELD, ("ampParameters/reverb", "ampParameters/tremoloDepth", "ampParameters/tremoloSpeed"),
      "level and depth 0 in the search, speed at the start's; research's values merged back", _FX_ROUTE, _FX_BLOCK),
     ("time effects section", HELD, ("postFXParameters/sectionActive",),
@@ -187,7 +211,8 @@ GROUPS = (
      "the start's", "a stereo term from the song's image", "the judge folds to mono"),
     ("output", HELD, (OUTPUT,), "the level step, last: the given preset's level on the class's stock DIs",
      "the level step", "the judge removes level"),
-    ("pitch", HELD, ("parameters/transpose",), "no shift", "none: pitch, not tone", "none"),
+    ("pitch", HELD, ("parameters/transpose",), "no shift; a given preset with a shift is refused ('transpose')",
+     "none: pitch, not tone", "none"),
     ("not controls", NEVER, ("/name", "/version", "/selectedAmp", "cabParameters/cabStereo",
                              "cabParameters/leftChosenIRFilePath", "cabParameters/rightChosenIRFilePath",
                              "cabParameters/leftIsCustomIR", "cabParameters/rightIsCustomIR",
@@ -222,7 +247,7 @@ SECTION_RULE = ("a section the start has off comes on with its features off, the
 DRY_OFF = {"chorus/chorusActive": "false", "delay/delayActive": "false", "reverb/reverbActive": "false",
            "parameters/doublerActive": "false", "wahParameters/sectionActive": "false", "ampParameters/reverb": "0",
            "ampParameters/tremoloDepth": "0", "parameters/transpose": "0"}   # every search renders with exactly these
-BLOCK_GROUPS = ("amp spring and tremolo", "time effects section", "chorus", "delay", "reverb", "doubler")
+BLOCK_GROUPS = ("wah", "amp spring and tremolo", "time effects section", "chorus", "delay", "reverb", "doubler")
 
 
 def groups(place=None):
@@ -336,12 +361,120 @@ def sounds(key, settings):
                for kind, v in SOUNDS_WHEN.get(key, ()))
 
 
-CANON_RULE = ("the search's canonical form: a searched key that cannot sound (`sounds` false) takes X's Default.xml value "
-              "(every_control's rule for Tone King), read by U1 from the installed file into factory.json's `neutral`; the "
-              "other channel's knobs stay at the start's")
-INVISIBLE_RULE = (f"A1 moves each searched key once to the far end of its range (a switch flipped, another mic), on a state where it can sound (its switch on "
-                  f"in both renders). One that moves J0 by {SEARCH_TOL} or less leaves the space, is held at the start's value "
-                  "and is listed (`dropped`); the attenuation may be one, since J0 removes level")
+CANON_RULE = ("the search's canonical form (`canon`): a searched key that cannot sound (`sounds` false) takes X's Default.xml "
+              "value (every_control's rule for Tone King), read by U1 from the installed file into factory.json's `neutral`; "
+              "the other channel's knobs stay at the start's")
+INVISIBLE_RULE = (f"A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the "
+                  "short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass "
+                  "with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. "
+                  f"One that moves J0 by {SEARCH_TOL} or less leaves the space, is held at the start's value and is listed "
+                  "(`dropped`); the attenuation may be one, since J0 removes level. A moved key that is silent has moved "
+                  "(`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)")
+
+
+# --- the preset rules (pure, on settings {"module/key": stored}) ------------------------------------------------------------------
+
+def to_x(settings):
+    """{"module/key": v} -> {(module, key): v} (local_objective.tdict)."""
+    return {tuple(k.rsplit("/", 1)): v for k, v in settings.items()}
+
+
+def to_s(x):
+    """{(module, key): v} -> {"module/key": v} (local_objective.sdict)."""
+    return {f"{m}/{k}": v for (m, k), v in sorted(x.items())}
+
+
+def dry(settings):
+    """(Pure.) -> (the settings with DRY_OFF, the block {BLOCK_KEYS: as stored} to merge back)."""
+    return {**settings, **DRY_OFF}, {k: settings[k] for k in BLOCK_KEYS if k in settings}
+
+
+def merge_block(settings, block):
+    """(Pure.) The settings with the block's keys as they were."""
+    if set(block) - set(BLOCK_KEYS):
+        raise ValueError(f"not the block's: {sorted(set(block) - set(BLOCK_KEYS))}")
+    return {**settings, **block}
+
+
+def wah_on(settings):
+    """(Pure.) A song whose given preset uses the wah: noted in its route record and the hand-back only, never on the
+    page."""
+    return is_on(settings, "wahParameters/sectionActive")
+
+
+def canon(settings, neutral):
+    """(Pure.) CANON_RULE. neutral: factory.json's `neutral`. Idempotent: a switch whose own condition fails can free no
+    other key, because every key behind it needs that condition too."""
+    other = set(CHANNEL_KNOBS["lead"] + CHANNEL_KNOBS["rhythm"] + (BYPASS,))
+    return {**settings, **{k: neutral[k] for k in SEARCHED if k not in other and not sounds(k, settings)}}
+
+
+SOUND_FORM_RULE = ("the form two presets are compared in (`sound_form`): every section on, one that was off with its members off "
+                   "(SECTION_MEMBERS) or, for the EQ, flat (eq_start); then CANON_RULE. An amp or cab section that is off has "
+                   "no such form")
+
+
+def sound_form(settings, neutral):
+    """(Pure.) SOUND_FORM_RULE: the same sound with its sections held on. ValueError when the amp or cab section is off."""
+    out = dict(settings)
+    for section, members in SECTION_MEMBERS.items():
+        if not is_on(out, section):
+            if not members:
+                raise ValueError(f"{section} is off: no form with it on has the same sound")
+            out.update({m: "false" for m in members})
+        out[section] = "true"
+    return canon(eq_start(out), neutral)
+
+
+def audible_changes(before, after):
+    """(Pure.) The keys that differ between two sound forms and can sound in `after` (full_controls.audible_change's)."""
+    return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k) and sounds(k, after))
+
+
+def start_refusal(given):
+    """(Pure.) The FALLBACKS code a given preset is refused by before any render, or None."""
+    if any(is_on(given, CAB_ON[s]) and str(given.get(MIC_KEYS[s])) == CUSTOM_IR for s in ("left", "right")):
+        return "custom_ir"                         # only an IR on a cab that is on is heard
+    if float(given.get("parameters/transpose") or 0) != 0:
+        return "transpose"
+    if any(not m and not is_on(given, s) for s, m in SECTION_MEMBERS.items()):
+        return "start_forms"
+    return None
+
+
+def choose_start(given, neutral):
+    """(Pure.) START_FORM_RULE. -> (form, the start's settings, {form: its audible changes}); (None, None, changes) when
+    no form keeps the sound."""
+    plain, _ = dry(given)
+    try:
+        base = sound_form(plain, neutral)
+    except ValueError as e:
+        return None, None, {f: [str(e)] for f in START_FORMS}
+    bad = {}
+    for form, turned in zip(START_FORMS, (not is_on(plain, GATE[0]), False)):
+        start = sound_form({**plain, GATE[0]: "true"} if turned else plain, neutral)
+        why = audible_changes(base, start)
+        if not why:
+            return form, start, bad
+        bad[form] = why
+    return None, None, bad
+
+
+def same_sound(a, b, neutral):
+    """(Pure.) SAME_SOUND_RULE on two settings."""
+    def less(s):
+        return {k: v for k, v in s.items() if k != OUTPUT}
+    if less(a) == less(b):
+        return True
+    try:
+        return less(sound_form(a, neutral)) == less(sound_form(b, neutral))
+    except ValueError:
+        return False
+
+
+def neutral_of(default):
+    """(Pure.) factory.json's `neutral` from Default.xml's settings."""
+    return {k: str(default[k]) for k in SEARCHED}
 
 
 # --- the start rules (pure) ------------------------------------------------------------------------------------------------------
@@ -350,7 +483,8 @@ MICS_KEPT = 4
 MIC_RULE = (f"per side, the {MICS_KEPT} mic types most common among X's factory presets with that side's cab on (the two "
             "factory folders, 'Neural DSP' and 'Artists', and Default.xml; never User), ties to the lower index, plus the "
             "start's own mic; the custom-IR slot never. Zero renders. The list is computed from the installed folder, kept "
-            "in factory.json and sealed by hash; the mics left out go to the coverage table's blocker")
+            "in factory.json and sealed by hash. Only the number of mics left out is ever published: their list would give "
+            "the kept one away")
 
 
 def mic_short_list(presets, side, n=MICS_KEPT):
@@ -405,11 +539,11 @@ def start_name(cls, channel, choice=None):
 
 
 START_FORMS = ("gate on", "gate as stored")
-START_FORM_RULE = ("Morgan's two start forms (board_search_run.choose_start): the given preset made dry (DRY_OFF), its sections "
-                   "held on (SECTION_RULE), eq_start, canonical; first with the gate on, else with the gate as stored; the "
-                   "first whose changes from the dry preset cannot sound. An off gate that is turned on takes the median "
-                   "threshold of X's factory presets with the gate on (full_controls.factory_gate_median's rule, read by U1 "
-                   "into factory.json)")
+START_FORM_RULE = ("Morgan's two start forms (board_search_run.choose_start): the given preset made dry (DRY_OFF), then "
+                   "SOUND_FORM_RULE; first with the gate on, else with the gate as stored; the first with no audible change. An "
+                   "audible change is a key that can sound and differs between the start and `sound_form` of the dry preset. "
+                   "A gate that has to be turned on always counts as one, as on Morgan, so no threshold is set for it and an "
+                   "off gate starts as stored")
 
 
 # --- the tables --------------------------------------------------------------------------------------------------------------------
@@ -468,19 +602,26 @@ def beyond(ln, tol=SEARCH_TOL):
 
 KEY_STOP_KEYS = ("parameters/inputGain",) + CHANNEL_KNOBS["rhythm"] + CHANNEL_KNOBS["lead"] + DRIVES
 TKR_STATES = ("the clean Rhythm start, dry", "the crunch Rhythm start, dry", "the crunch Lead start, dry (driven)")
-TKR_RULE = ("A1, about 110 renders. Each state rendered fresh twice, and once in a reused process after a changed state; each "
-            "searched key moved once (INVISIBLE_RULE); an impulse for the latency. Read by J0 on the judged window, on "
-            "half A; the null in dB is reported beside, never deciding. `moved` is false when the moved key's render is "
-            "bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB than the two "
-            "fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh repeats not "
-            "bit-exact but inside the tolerance, the latency")
+A1_COUNT = {"fresh": 12, "reuse": 9, "latency": 2, "moves": 2 * 53}    # plus two for each twin that is not a state itself
+TKR_RULE = ("A1, about 140 renders (a fresh render is two: the priming one, with the same settings, then the one kept). Each "
+            "state fresh twice (12); once in a reused process after a changed state (3 each, 9); each of the 53 searched "
+            "keys moved once, fresh (106, INVISIBLE_RULE), against its state's fresh render or a fresh twin with the "
+            "switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2). Read by J0 on the "
+            "judged window, on half A; the null in dB is reported beside, never deciding. `moved` is false when the moved "
+            "key's render is bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB "
+            "than the two fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh "
+            "repeats not bit-exact but inside the tolerance, the latency")
+SILENCE_RULE = ("silence stops a run only where it means the plugin did not start: the first render of a process "
+                "(knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned "
+                "and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every "
+                "trial is a process's first render, so only the session's first trial stops it (`Session`)")
 LATENCY_RULE = (f"A1 measures X's latency (board: Morgan {MORGAN_LATENCY} samples). The Tone King judge always passes its own "
                 f"value; beyond {LATENCY_NEAR} samples from Morgan's it matters, inside it barely does (at most 0.08%). A lag "
                 "stored against Morgan renders moves by the difference: lag + 52 - latency (every_control.tk_lag)")
 TKR_TABLE = _cells(
     ("TKR-fault", {"fault": True},
-     f"silence, a crash, zeros past the pre-roll, or two fresh renders of one state more than {SEARCH_TOL} apart by J0",
-     "fix, rerun once, then stop"),
+     f"silence (SILENCE_RULE), a crash, zeros past the pre-roll, or two fresh renders of one state more than {SEARCH_TOL} "
+     "apart by J0", "fix, rerun once (a1-rerun), then stop"),
     ("TKR-key-stop", {"key_stop": True}, "input gain, a channel knob or a drive control does not move the render",
      "stop; tell the product session (the pack's mapping). No pack edit here"),
     ("TKR-carry", {"carry": True}, f"a reused render more than {SEARCH_TOL} by J0 from its fresh twin, on any state",
@@ -496,15 +637,15 @@ def tkr_states():
 
 def tkr_state(rec):
     """(Pure.) TKR's state from A1's record (SCHEMAS['a1']). A named failure is the fault, however far A1 got; otherwise
-    refuses a record that has not moved every searched key or not covered every state."""
+    refuses a record that has not moved every searched key once or whose rows are not one for each of TKR_STATES."""
     if rec["failures"]:
         return {"fault": True, "key_stop": False, "carry": False}
-    missing = sorted(set(SEARCHED) - {r["key"] for r in rec["keys"]})
-    if missing:
-        raise SystemExit(f"A1 has not moved {missing}")
+    if sorted(r["key"] for r in rec["keys"]) != sorted(SEARCHED):
+        off = sorted(set(SEARCHED) ^ {r["key"] for r in rec["keys"]})
+        raise SystemExit(f"A1 has not moved each searched key exactly once: {off or 'a key twice'}")
     for part in ("fresh", "reuse"):
-        if len({r["state"] for r in rec[part]}) != len(TKR_STATES):
-            raise SystemExit(f"A1's {part} rows do not cover the {len(TKR_STATES)} states")
+        if sorted(str(r["state"]) for r in rec[part]) != sorted(TKR_STATES):
+            raise SystemExit(f"A1's {part} rows are {[r['state'] for r in rec[part]]}, not one for each of {TKR_STATES}")
     return {"fault": any(beyond(r["ln"]) for r in rec["fresh"]),
             "key_stop": any(not r["moved"] for r in rec["keys"] if r["key"] in KEY_STOP_KEYS),
             "carry": any(beyond(r["ln"]) for r in rec["reuse"])}
@@ -520,31 +661,105 @@ def render_config(rec):
             "dropped": sorted({r["key"] for r in rec["keys"] if not beyond(r["ln"])})}
 
 
+def a2_refusal(config, seen=None):
+    """(Pure.) Why A2 waits after A1, or None: a KEY_STOP_KEYS control that left the space because J0 does not hear it is
+    reported to the orchestrator first. config: `render_config`'s; seen: FILES['dropped_seen'] ({"keys": [...]}), written
+    by the orchestrator, or None."""
+    told = sorted(set(config["dropped"]) & set(KEY_STOP_KEYS) - set((seen or {}).get("keys") or ()))
+    return f"dropped by J0 and not yet seen by the orchestrator: {', '.join(told)}" if told else None
+
+
+ATTENUATION, ATT_OFF, ATT_ON = "ampParameters/ampAttenuation", "5", "3"    # the manifest's members: "0 dB" and "-9 dB"
+
+
+def far_end(key, current, lists):
+    """(Pure.) Where A1 moves a key: the end of its range further from its value, the switch flipped, the attenuation's
+    further end, another mic of the short list."""
+    kind, lo, hi, vals = SPEC[key]
+    if kind == "switch":
+        return "false" if str(current).strip().lower() in ("true", "1") else "true"
+    if key == ATTENUATION:
+        return vals[-1] if int(current) < len(vals) / 2 else vals[0]
+    if kind == "cat":
+        side = next(s for s, k in MIC_KEYS.items() if k == key)
+        return next(m for m in lists[side] if m != str(current))
+    v = min(max(float(current), lo), hi)
+    u = math.log(v / lo) / math.log(hi / lo) if kind == "log" else (v - lo) / (hi - lo)
+    return f"{lo if u >= 0.5 else hi:g}"
+
+
+def move_plan(states, lists):
+    """(Pure.) INVISIBLE_RULE's moves. states: {one of TKR_STATES: the dry start's settings, as `choose_start` gives them}.
+    The Lead knobs move on the Lead state, every other key on the clean Rhythm state. -> [{"key", "state", "twin": the
+    settings it is compared with, "to": the moved value}], one a searched key; the moved settings are the twin's with that
+    one value changed."""
+    if set(states) != set(TKR_STATES):
+        raise SystemExit(f"A1's states are {sorted(states)}, not {TKR_STATES}")
+    out = []
+    for k in SEARCHED:
+        name = TKR_STATES[2] if k in CHANNEL_KNOBS["lead"] else TKR_STATES[0]
+        twin = dict(states[name])
+        twin.update({v: "true" for kind, v in SOUNDS_WHEN.get(k, ()) if kind == "on" and not is_on(twin, v)})
+        if k == BYPASS and twin[ATTENUATION] == ATT_OFF:
+            twin[ATTENUATION] = ATT_ON                  # with no attenuation there is nothing to bypass
+        if not sounds(k, twin):
+            raise SystemExit(f"{k} cannot sound on {name!r}")
+        out.append({"key": k, "state": name, "twin": twin, "to": far_end(k, twin[k], lists)})
+    return out
+
+
+def a1_renders(plan, states):
+    """(Pure.) A1's renders: A1_COUNT and two for each distinct twin that is not a state's own start (139 on the three
+    factory starts, read at zero renders)."""
+    own = {settings_sha(s) for s in states.values()}
+    return sum(A1_COUNT.values()) + 2 * len({settings_sha(m["twin"]) for m in plan} - own)
+
+
 # Phase A2 -------------------------------------------------------------------------------------------------------------------------
 
-TKS_RULE = ("A2, about 860 renders: the draw's first clean and first crunch unit fitted on Rhythm (the first two units of "
-            "Phase C's draw, not extra ones), and one released song through the whole route from its class's dry factory "
-            "start (no brd-tk-now preset exists yet). Per unit d = ln(final / start) on the held half B. A machinery check on "
-            "two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: "
+TKS_RULE = ("A2, about 860 renders (`fit_renders`: 270 a fit, two fits; about 322 for the song): the draw's first clean and "
+            "first crunch unit fitted on Rhythm (the first two units of Phase C's draw, not extra ones), and one released song "
+            "(`a2_song`, named before it runs) through the whole route from its class's dry factory start (no brd-tk-now "
+            "preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. A machinery check "
+            "on two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: "
             "continuous controls left at a range end, before and after the trim (knob_ceiling.at_limit)")
 TKS_TABLE = _cells(
     ("TKS-fault", {"fault": True},
      "a start miss, an unusable render, a route error, or the song route writes neither a preset nor a named fallback",
-     "fix, rerun once, then stop"),
+     "fix, rerun once (a2-rerun), then stop"),
     ("TKS-works", {"works": True},
      "both units' d below -0.05; on the re-read, each class has a unit below -0.05 and no d is above +0.05",
      "Phase B may be asked for (the user's yes)"),
     ("TKS-flat", {"flat": True}, "both units' d inside +-0.05",
      "no more renders. Report; the user picks: stop the Tone King search, or one reviewed change to the space"),
-    ("TKS-open", {}, "anything else (one gains and one does not, or a d above +0.05)",
-     "report; the draw's next unit of the lagging class (`tks_lagging`, about 270 renders) and one re-read on all three; "
-     "on the re-read: to the user"),
+    ("TKS-more", {"more": True}, "the first read: one class's d below -0.05, the other's inside +-0.05",
+     "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one "
+     "re-read on all three (a2-reread)"),
+    ("TKS-open", {}, "anything else: a d above +0.05, or a re-read that is not TKS-works",
+     "undecided, not failed: reported to the user as it is, no more renders"),
 )
+FIT_RENDERS_RULE = ("a fit, reused process: 2 for the start, 1 + 200 for step 1, 1 + 16 + 48 for step 2, 2 for the final = 270; "
+                    "fresh mode: 2 + 400 + 128 + 2 = 532. A song adds the trim-back, its reference and the two levels: about 322 "
+                    "as measured on Morgan's 11 songs")
+
+
+def fit_renders(mode="reuse"):
+    """(Pure.) FIT_RENDERS_RULE: the most one fit renders without a rerun."""
+    one, two = BUDGETS["step1"], BUDGETS["rooms"] + BUDGETS["mics_eq"]
+    return 2 + (1 + one + 1 + two if mode == "reuse" else 2 * (one + two)) + 2
+
+
+def a2_song(tags):
+    """(Pure.) A2's released song, named by rule before anything runs: the first of the released songs' tags, sorted."""
+    tags = sorted(set(tags))
+    if len(tags) != N_SONGS:
+        raise SystemExit(f"{len(tags)} released songs, not {N_SONGS}")
+    return tags[0]
 
 
 def tks_states():
-    return [s for s in _states(fault=(False, True), works=(False, True), flat=(False, True))
-            if not (s["works"] and s["flat"])]
+    return [s for s in _states(fault=(False, True), works=(False, True), flat=(False, True), more=(False, True))
+            if s["works"] + s["flat"] + s["more"] <= 1]
 
 
 def tks_state(units, fault=False):
@@ -554,14 +769,54 @@ def tks_state(units, fault=False):
         raise SystemExit("TKS reads one unit a class, or three on the re-read")
     every = [u["d"] for u in units]
     if fault or any(not isinstance(d, (int, float)) or not math.isfinite(d) for d in every):
-        return {"fault": True, "works": False, "flat": False}
-    return {"fault": False, "works": all(min(v) < -NOT_READABLE for v in ds.values()) and max(every) <= NOT_READABLE,
-            "flat": len(units) == 2 and all(abs(d) <= NOT_READABLE for d in every)}
+        return {"fault": True, "works": False, "flat": False, "more": False}
+    gained, worse = [c for c in CLASSES if min(ds[c]) < -NOT_READABLE], max(every) > NOT_READABLE
+    first = len(units) == 2 and not worse
+    return {"fault": False, "works": len(gained) == 2 and not worse, "flat": first and not gained,
+            "more": first and len(gained) == 1}
 
 
-def tks_lagging(units):
-    """(Pure.) TKS-open's lagging class: the one with the higher d (a tie: clean)."""
-    return max(CLASSES, key=lambda c: (max(u["d"] for u in units if u["cls"] == c), c == "clean"))
+def tks_more(units):
+    """(Pure.) TKS-more's class, the one that did not gain; None in any other cell."""
+    if not tks_state(units)["more"]:
+        return None
+    return next(u["cls"] for u in units if u["d"] >= -NOT_READABLE)
+
+
+ATTEMPT_RULE = ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's "
+                "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A rerun (A2's, or "
+                "Phase C's of its refused fits) first moves the faulted fit's or song's records aside (`set_aside`), so none is "
+                "taken up again and none is deleted")
+
+
+def attempt_refusal(name, codes):
+    """(Pure.) ATTEMPT_RULE: why one of A1's and A2's records may not be written, or None. codes: {FILES name: its cell}
+    for those that exist."""
+    if name in codes:
+        return f"{name} is written once"
+    wants = {"a1": None, "a1_rerun": ("a1", "TKR-fault"), "a2": None, "a2_rerun": ("a2", "TKS-fault"),
+             "a2_reread": ("a2_rerun" if "a2_rerun" in codes else "a2", "TKS-more")}[name]
+    if wants and codes.get(wants[0]) != wants[1]:
+        return f"{name} follows {wants[1]} only; {wants[0]} is {codes.get(wants[0])}"
+    if name == "a2_rerun" and "a2_reread" in codes:
+        return "a2 was already re-read"
+    return None
+
+
+def set_aside(path):
+    """Moves a faulted record or run folder to `<its name>.fault`, beside it, so its rerun starts clean; refuses a second
+    time (one rerun only). -> the new path, or None when there is nothing there."""
+    path = pathlib.Path(path)
+    to = path.with_name(path.name + ".fault")
+    if to.exists():
+        raise SystemExit(f"{to} is there: {path.name} was already rerun once")
+    return path.rename(to) if path.exists() else None
+
+
+def last_record(name, data=None):
+    """The path of the A1 ('a1') or A2 ('a2') record that counts (ATTEMPT_RULE), or None when there is none."""
+    paths = [path_of(n, data) for n in (name, name + "_rerun", name + "_reread") if n in FILES]
+    return next((p for p in reversed(paths) if p.exists()), None)
 
 
 # Phase B: the deciding read ---------------------------------------------------------------------------------------------------------
@@ -569,8 +824,9 @@ def tks_lagging(units):
 READING_RULE = ("board_dial.brdi_share's rule on the cards on the page: a preference 1 for brd-tk-tame, 0 for brd-tk-now, a "
                 "listener's tie 0.5, each card one cluster, the 90% jackknife t interval on the mean; at least 6 cards. "
                 "Same-sound songs get no card and are reported beside as ties on all songs")
-SAME_SOUND_RULE = ("two presets have the same sound when they are identical apart from the output gain after CANON_RULE (the "
-                   "channel and research's effects compared as stored); such a song gets no card")
+SAME_SOUND_RULE = ("two presets have the same sound when `sound_form` gives the same settings for both, the output gain aside (the "
+                   "channel and research's effects compared as stored), so an EQ held on and flat equals an EQ that is off; "
+                   "such a song gets no card")
 MIN_CARDS = 6                                      # board_dial.MIN_DIFF_CARDS
 N_SONGS = 11                                       # the released songs on hand: 4 clean, 7 crunch
 POWER = {"cards": N_SONGS, "ties": 0.0, "wins_needed": 9, "by_true_share": {"0.7": 0.31, "0.75": 0.45, "0.8": 0.62,
@@ -613,11 +869,18 @@ def brdtk_state(n_cards, n_answered=0, share=None):
     the answered cards."""
     from learn import board as B
 
+    if n_answered > n_cards:
+        raise SystemExit(f"{n_answered} answers on {n_cards} cards")
     if n_cards < MIN_CARDS:
         return {"thin": True, "read": False, "reading": None, "share_ge_half": None}
     if n_answered < B.min_read(n_cards):
         return {"thin": False, "read": False, "reading": None, "share_ge_half": None}
-    return {"thin": False, "read": True, "reading": share["reading"], "share_ge_half": share["share"] >= 0.5}
+    got, reading = (share or {}).get("share"), (share or {}).get("reading")
+    if isinstance(got, bool) or not isinstance(got, (int, float)) or not 0 <= got <= 1:
+        raise SystemExit(f"the page's share is {got!r}: not a share")           # a missing or NaN share is never read as keep
+    if reading not in {s["reading"] for s in brdtk_states()} - {None}:
+        raise SystemExit(f"the page's reading is {reading!r}")
+    return {"thin": False, "read": True, "reading": reading, "share_ge_half": got >= 0.5}
 
 
 # Phase C ----------------------------------------------------------------------------------------------------------------------------
@@ -628,17 +891,18 @@ USABLE_SHARE = 0.80
 CHECKPOINTS, FIRST_FITS, BUDGET_SHARE = (50, 100, 200), 24, 0.90
 TKC_RULE = ("labels, not a measurement. Per class, d = ln(final / start) on the held half B over both channels' usable fits, "
             "the mean's 90% interval clustered by unit (a unit's two channel fits share it). The pool takes the first cell, "
-            "by order, that any class hits; each class's own cell is reported beside")
+            "by order, that any class hits: it names the next step. The centres follow each class's own cell "
+            "(`centre_classes`): a class on TKC-labels gets its two, whatever the other class reads; any other class gets none")
 TKC_TABLE = _cells(
     ("TKC-thin", {"thin": True}, "under 80% of a class's fits usable",
-     "fix the refusals, rerun those once; still thin after it: stop and report"),
+     "fix the refusals, rerun those once; still thin after it: no centre for that class, stop and report"),
     ("TKC-none", {"none": True}, "a class's held half decided not below its start (interval above 0, or inside +-0.05)",
      "no fitted centre for that class. The user is told; factory-centred draws are the named fallback, with October's "
      "failure beside it"),
     ("TKC-open", {"open": True}, f"a class undecided, or a cell under {MIN_CELL} usable fits",
-     "no centres yet. More units of that class from the reserve until decided or the supply ends, then to the user"),
+     "no centre for that class yet. More units of it from the reserve until decided or the supply ends, then to the user"),
     ("TKC-labels", {}, f"every cell has {MIN_CELL} or more usable fits and both classes are decided below their start",
-     "centres written"),
+     "both classes' centres written"),
 )
 
 
@@ -663,6 +927,11 @@ def tkc_pool(rows):
     """(Pure.) {class: row} -> the pool's state: a flag is set when any class sets it."""
     each = [tkc_class(rows[c]) for c in CLASSES]
     return {k: any(s[k] for s in each) for k in ("thin", "none", "open")}
+
+
+def centre_classes(rows):
+    """(Pure.) {class: row} -> the classes whose own cell is TKC-labels: only these get centres."""
+    return [c for c in CLASSES if code_of(tkc_class(rows[c]), TKC_TABLE) == "TKC-labels"]
 
 
 CH_RULE = ("beside, zero renders: per unit, the channel picked by the search half A against a blind pick (the mean of the two "
@@ -706,9 +975,9 @@ def table_report():
 
 PHASES = {
     "C0": {"what": "the unit census; the fits' draw sealed", "renders": 0, "when": "after the declaration's review"},
-    "A1": {"what": "the renderer check, the latency, the rate", "renders": 110, "when": "after the review"},
+    "A1": {"what": "the renderer check, the latency, the rate", "renders": 140, "when": "after the review"},
     "A2": {"what": "the search check: two units on Rhythm, one released song through the route", "renders": 860,
-           "when": "after A1"},
+           "when": "after A1; about 270 more only on TKS-more"},
     "B": {"what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1", "renders": 3700, "agent_runs": "11, up to 22",
           "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + ")"},
     "C": {"what": "the other 58 fits", "renders": 15700,
@@ -724,8 +993,9 @@ def _gave(entry, key):
 
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`product_parity.main_entry`). Every phase waits for the merged declaration; A1 for the recipe; A2 for the draw; B
-    for a works cell and the user's yes; C for brdi-1's outcome and the user's go."""
+    (`board_entry`). Every phase waits for the merged declaration; A1 for the recipe; A2 for the draw; B for TKS-works, or
+    TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell), and then for the user's
+    yes; C for TKS-works, brdi-1's outcome and the user's go."""
     e = entry or {}
     if phase not in PHASES:
         raise ValueError(f"no phase {phase!r}")
@@ -742,8 +1012,11 @@ def phase_refusal(phase, entry):
     if phase == "A2":
         return None
     check = e.get(KEY_CHECK) or {}
-    if check.get("tks") != "TKS-works":
-        return f"{KEY_CHECK} does not hold TKS-works"
+    tks = check.get("tks")
+    chose = phase == "B" and tks in ("TKS-flat", "TKS-open") and _gave(e, KEY_TKS_GO) and e[KEY_TKS_GO].get("code") == tks
+    if tks != "TKS-works" and not chose:
+        return f"{KEY_CHECK} does not hold TKS-works" + (
+            f" and {KEY_TKS_GO} does not hold the user's choice to go on after {tks}" if phase == "B" else "")
     if phase == "C" and not e.get(KEY_BRDI_OUT):
         return "Phase C is held until brdi-1 is read"
     go = KEY_B_GO if phase == "B" else KEY_C_GO
@@ -754,9 +1027,119 @@ def phase_refusal(phase, entry):
     return None
 
 
+# The guards: every function that renders, writes a phase's record or touches the page calls one of these first (GUARDS).
+
+def board_entry():
+    """origin/main's `board` ledger entry (`product_parity.main_entry`): the one place the guards read it."""
+    from learn import product_parity as PP
+
+    return PP.main_entry()
+
+
+def _stop(why):
+    if why:
+        raise SystemExit(why)
+
+
+def require_phase(phase, entry=None):
+    """`phase_refusal`, enforced."""
+    _stop(phase_refusal(phase, board_entry() if entry is None else entry))
+
+
+def survey6_done(data=None):
+    """Has the orchestrator recorded that survey6 (brdi-1's page) is answered? FILES['survey6_flag'], {"answered": true}."""
+    try:
+        return json.loads(path_of("survey6_flag", data).read_text()).get("answered") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def page_refusal(entry, survey6_done):
+    """(Pure.) Why nothing of brdtk-1's page may be staged, built or installed, or None: Phase B's refusal, or survey6 not
+    answered yet (BLINDNESS_RULE)."""
+    why = phase_refusal("B", entry)
+    if why is None and survey6_done is not True:
+        why = "survey6 is not answered yet: no Tone King page, no staged files and no install"
+    return why
+
+
+def require_page(data=None, entry=None):
+    """`page_refusal`, enforced: stage_files, cards and install."""
+    _stop(page_refusal(board_entry() if entry is None else entry, survey6_done(data)))
+
+
+def song_phase(tag, folder=None, data=None):
+    """(Pure.) The phase a song's route runs under, by its folder: A2 below check/song/, else B."""
+    own, check = path_of("song", data, tag=tag), path_of("check_song", data, tag=tag)
+    folder = own if folder is None else pathlib.Path(folder)
+    if folder == check:
+        return "A2"
+    if folder == own:
+        return "B"
+    raise SystemExit(f"{folder} is neither {own} nor {check}")
+
+
+def require_song(tag, folder=None, data=None, entry=None):
+    """`song_route`'s guard: Phase B's, or A2's when `tk_route.check` gives its own folder."""
+    require_phase(song_phase(tag, folder, data), entry)
+
+
+def fit_phase(row, draw, a2=None):
+    """(Pure.) The phase one fit runs under: A2 for the draw's two, and after TKS-more for the draw's next unit of that
+    class on Rhythm; else C. row: {"unit", "cls", "channel"}; draw: the draw record; a2: A2's last record or None."""
+    def same(r):
+        return all(r[k] == row[k] for k in ("unit", "cls", "channel"))
+    if any(same(r) for r in draw["a2"]):
+        return "A2"
+    if a2 is not None and not a2["faults"] and len(a2["units"]) == 2:
+        cls = tks_more(a2["units"])
+        if cls and same({"unit": draw["drawn"][cls][1], "cls": cls, "channel": "rhythm"}):
+            return "A2"
+    if not any(same(r) for r in draw["fits"]) and row["unit"] not in draw["reserve"][row["cls"]]:
+        raise SystemExit(f"{row} is not in the draw")
+    return "C"
+
+
+def require_fit(row, draw, a2=None, entry=None):
+    """`fit_one`'s guard."""
+    require_phase(fit_phase(row, draw, a2), entry)
+
+
+GUARDS = {                                         # {unit: {function: (guard, its phase or None)}}
+    "tk_render": {"write_recipe": ("require_phase", "C0"), "write_factory": ("require_phase", "C0"),
+                  "check": ("require_phase", "A1")},
+    "tk_route": {"check": ("require_phase", "A2"), "song_route": ("require_song", None)},
+    "tk_fit": {"census": ("require_phase", "C0"), "write_draw": ("require_phase", "C0"), "fit_one": ("require_fit", None),
+               "fit": ("require_phase", "C"), "report": ("require_phase", "C")},
+    "board_tk_now": {f: ("require_phase", "B") for f in ("prepare", "check", "route", "collect")},
+    "board_tk_page": {"run": ("require_phase", "B"), "match": ("require_phase", "B"), "seal_doc": ("require_phase", "B"),
+                      "stage_files": ("require_page", None), "cards": ("require_page", None),
+                      "install": ("require_page", None)},
+}
+
+
+def guard_problems(module):
+    """Why a unit's module does not hold GUARDS: a guarded function without a call of its guard, or with another phase.
+    Read from the source, so each unit's tests assert `guard_problems(<module>) == []`."""
+    name, out = module.__name__.rsplit(".", 1)[-1], []
+    for func, (guard_name, phase) in GUARDS[name].items():
+        obj = getattr(module, func, None)
+        if obj is None:
+            out.append(f"no {func}")
+            continue
+        tree = ast.parse(textwrap.dedent(inspect.getsource(obj)))
+        calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call)
+                 and getattr(c.func, "attr", getattr(c.func, "id", None)) == guard_name]
+        if not calls:
+            out.append(f"{func} does not call {guard_name}")
+        elif phase and not any(c.args and getattr(c.args[0], "value", None) == phase for c in calls):
+            out.append(f"{func} does not ask for phase {phase}")
+    return out
+
+
 BLINDNESS_RULE = ("while survey6 is unanswered: per-song results on the 11 released songs stay in the hand-back files, the user "
-                  "gets totals only, no page is published and nothing is installed in the Tone King X User folder. U5's "
-                  "install refuses until the orchestrator writes survey6-answered.json")
+                  "gets totals only, no page is published and nothing is installed in the Tone King X User folder. `page_refusal` "
+                  "blocks the staged files, the cards and the install until the orchestrator writes survey6-answered.json")
 LAUNCH_RULE = ("before every Tone King launch: pgrep for render processes (3 at most on the machine, Tone King takes only free "
                "slots, Morgan first), ask the ML session, the 15 GB disk guard, the run's own PIDs recorded; each cell is "
                "written atomically and a run resumes")
@@ -765,17 +1148,26 @@ ROUTE_STEPS = (
     "the class (product_rebuild.do_carrier, LEVELLING) at zero renders",
     "the class: the one brd-tk-now chose; it levels the carrier and picks the stock DIs. A clash with the class stored for "
     "the song is counted and shown beside",
-    "the start: START_FORM_RULE on the given preset; research's block (BLOCK_KEYS) kept aside",
+    "the start: `start_refusal`, then START_FORM_RULE on the given preset; research's block (BLOCK_KEYS, the wah included) "
+    "kept aside",
     "the staged search (BUDGETS: step 1, 2A, 2B) over `space`: J0 on the carrier against the stem, half A; the final fresh",
-    "the gate back to the given preset's, then the trim-back toward the start at 0.05 (board_tame.trim_back, tidy_inert)",
-    "research's block merged back, then the output level on the class's stock DIs to the given preset's level "
-    "(loudness_step.matched_gain), both presets with the same block on",
+    "the gate back to the given preset's, then the trim-back toward the start at 0.05 (board_tame.trim_back, tidy_inert), "
+    "under brd-tame's level condition: the search's step-back is held to settings the output gain can bring to the given "
+    "preset's level. The given preset's own level on the class's stock DIs is the reference (board_tame_run.level_dict with "
+    "`w_model` the given output gain)",
+    "the trimmed preset's level measured on the same stock DIs (board_tame_run.level_ok); a miss is trimmed once more with "
+    "the measured excess, and a second miss falls back ('tame_level')",
+    "research's block merged back, then the output gain that gives the given preset's level (loudness_step.matched_gain). "
+    "Every stock-DI level is measured with the given preset's block on, for both presets",
+    "a given preset with the wah on is noted in the route record (`wah`) and the hand-back, nowhere else",
     "every declared failure gives the given preset with a FALLBACKS reason",
 )
 FALLBACKS = {
     "rebuild": "the rebuild is not usable", "average": "the carrier's average guitar is not the pinned one",
     "carrier": "the carrier failed its checks", "reference": "the stem's search half is blank",
-    "custom_ir": "the given preset plays a custom IR", "start_forms": "both start forms change what sounds",
+    "custom_ir": "the given preset plays a custom IR on a cab that is on",
+    "transpose": "the given preset shifts the pitch, which the search does not do",
+    "start_forms": "no start form keeps the given preset's sound (its amp or cab section is off)",
     "start_score": "the start's score is not finite", "start_miss": "the start check missed, twice",
     "time_effects": "a time effect is on in the searched answer",
     "tame_replay": "the search's record does not replay for the trim-back",
@@ -804,18 +1196,48 @@ def leak_table(songs, units):
                              "labels": [{"key": u["label"], "cluster": u["di"]} for u in units]})
 
 
+def capture_of(unit):
+    """(Pure.) The capture behind a unit id: the id without its `#amp` (board_dial.capture_base)."""
+    return str(unit).split("#", 1)[0]
+
+
+def distinct_units(rows):
+    """(Pure.) DISTINCT_RULE on the rows LEAK_RULE kept. rows: [{"unit", "cls", ...}]. -> (the kept rows, sorted by class
+    and id; [{"unit", "why"}])."""
+    clean = {capture_of(r["unit"]) for r in rows if r["cls"] == "clean"}
+    kept, dropped, seen = [], [], set()
+    for r in sorted(rows, key=lambda r: (CLASSES.index(r["cls"]), r["unit"])):
+        cap = capture_of(r["unit"])
+        if r["cls"] != "clean" and cap in clean:
+            dropped.append({"unit": r["unit"], "why": "its capture is a clean unit"})
+        elif cap in seen:
+            dropped.append({"unit": r["unit"], "why": "another row of its capture is kept"})
+        else:
+            seen.add(cap)
+            kept.append(r)
+    return kept, dropped
+
+
+DISTINCT_RULE = ("a distinct unit is a capture: the unit id without its `#amp`. Rows of one capture can have different DIs, so the "
+                 "row is picked by rule: after LEAK_RULE, the first by sorted id. A capture with rows left in both classes is a "
+                 "clean unit (the scarcer class) and leaves crunch, so none is drawn twice. The full row id, with its amp, "
+                 "stays in every record and file name (`distinct_units`)")
 FIT_UNIT_RULE = ("the units behind brd-dial's 142 kept labels: 97 amp-capture rows and 45 GOAT rows, no BKS (a held-out set, "
-                 "unused). All clean references are amp captures. Supply: 26 distinct clean units, 64 crunch. Recordings, DIs "
-                 "and lags from full_controls_c3r.read_units, matched through stem_pairs.labels_by_key (read only)")
-FIT_DRAW_RULE = (f"{FITS_PER_CLASS} units a class after LEAK_RULE, one row a distinct unit: within each class the units of each "
+                 "unused). All clean references are amp captures. Supply before the leak rule: 26 clean captures and 64 crunch, "
+                 "5 of them in both classes, so 59 crunch by DISTINCT_RULE. Clean is nearly one set (25 of 26, 15 creators): "
+                 "the capture creators are counted beside, a class and set. Recordings, DIs and lags from "
+                 "full_controls_c3r.read_units, matched through stem_pairs.labels_by_key (read only)")
+FIT_DRAW_RULE = (f"{FITS_PER_CLASS} units a class after LEAK_RULE and DISTINCT_RULE: within each class the units of each "
                  f"set in their own seeded order (random.Random(f'{TK_SEED}|<class>|<set>') over sorted unit ids), then the "
                  "sets in turn (sorted names) until spent, so every prefix stays balanced by set. The first 15 are the draw, "
                  "the rest, in order, the reserve. Each drawn unit on both channels: 60 fits. The first unit of each class on "
                  "Rhythm is A2's. Written once, sealed by hash before any fit")
 FIT_RULE = ("the same staged search with the real-amp recording as reference and the true DI as input, from LEAD_START_RULE's "
             "start for the class and channel; the search judges half A; the held half B is judged on the same fresh start and "
-            "final renders, at zero extra renders. No trim, no level step. The first 24 fits keep checkpoints at 50, 100 and "
-            f"200; the rest use `fit_budget`'s. Centres are written only at {MIN_CELL} or more usable fits a class and channel")
+            "final renders, handed over by the search's `keep` hook, at zero extra renders; a resumed fit whose stored start or "
+            "final has no kept audio renders it again, fresh, and counts it. The wah and every effect are off. No trim, no level "
+            f"step. The first 24 fits keep checkpoints at 50, 100 and 200; the rest use `fit_budget`'s. Centres: "
+            f"`centre_classes`, and only at {MIN_CELL} or more usable fits a class and channel")
 
 PROMPT_CHANGES = (                                 # brd-tk-now's prompt: the exam's, changed in exactly these four places
     ("I'd like a Morgan Amps Suite preset", "I'd like a Tone King Imperial MKII X preset"),
@@ -851,7 +1273,8 @@ NOW_RULES = (
 )
 PAGE_RULES = (
     "the regular card layout, one card a song whose two presets differ (SAME_SOUND_RULE), blind letters in a seeded order a "
-    "song, level-matched by the output gain only, db " + PAGE_DB + "; no entry name on the page",
+    "song, level-matched by the output gain only, db " + PAGE_DB + "; no entry name on the page, and nothing on it tells "
+    "that a preset uses a wah (the route records and the hand-back do)",
     "each written file is parsed back before install; a letter that does not load voids its card",
     f"under {MIN_CARDS} differing cards no page is built (BRDTK-thin)",
     "the install waits for " + KEY_RELEASED + " and survey6-answered.json, writes only into the Tone King X User folder and "
@@ -870,16 +1293,23 @@ SCHEMAS = {
         "isolate": "true", "preroll_s": "PREROLL_S", "average_sha256": "the average guitar the carrier rule reads"}),
     "factory": ("tk-factory-1", {
         "files": "{path below X's folder: sha256}, the two factory folders and Default.xml",
-        "lists": "MIC_RULE: {'left': [index], 'right': [index]}", "left_out": "{'left': [index], 'right': [index]}",
-        "gate_on_db": "START_FORM_RULE's median threshold, a stored string", "neutral": "CANON_RULE: {searched key: stored}"}),
+        "lists": "MIC_RULE: {'left': [index], 'right': [index]}", "left_out": "{'left': n, 'right': n}: counts only",
+        "neutral": "CANON_RULE: {searched key: stored} (`neutral_of`)"}),
     "a1": ("tk-a1-1", {
-        "recipe_sha256": "", "factory_sha256": "", "failures": "[text]: silence, crashes, zeros past the pre-roll",
+        "recipe_sha256": "", "factory_sha256": "", "failures": "[text]: SILENCE_RULE's, crashes, zeros past the pre-roll",
         "fresh": "[{'state', 'ln', 'db', 'bit_exact'}] the two fresh renders of each state",
         "reuse": "[{'state', 'ln', 'db'}] the reused render against its fresh twin",
-        "keys": "[{'key', 'state', 'to', 'moved', 'ln', 'db'}] every searched key once", "latency": "samples, an int",
+        "keys": "[{'key', 'state', 'to', 'moved', 'ln', 'db'}] `move_plan`'s, every searched key once; ln and db None when the "
+                "moved render is silent", "latency": "samples, an int",
         "seconds_per_render": "{'reuse', 'fresh'}", "renders": "int"}),
+    "dropped_seen": ("tk-dropped-seen-1", {"keys": "[KEY_STOP_KEYS dropped], written by the orchestrator"}),
+    "survey6_flag": ("tk-survey6-1", {"answered": "true, written by the orchestrator"}),
+    "start": ("tk-start-1", {
+        "part": "the song or unit id", "given_sha256": "settings_sha of the given preset (a fit: its factory start's)",
+        "input_sha256": "the render input", "value": "J0 of the first evaluation, fresh", "peak_dbfs": "", "render_sha256": "",
+        "lag": "int", "latency": "int", "renders": "int"}),
     "search": ("tk-search-1", {
-        "part": "the song or unit id", "channel": "'rhythm' or 'lead'", "mode": "'reuse' or 'fresh'", "dropped": "[key]",
+        "part": "the song or unit id", "given_sha256": "as the start's", "channel": "'rhythm' or 'lead'", "mode": "'reuse' or 'fresh'", "dropped": "[key]",
         "budget": "int", "start_settings": _SETTINGS, "tolerance": "SEARCH_TOL", "input_sha256": "the render input",
         "lag": "int", "latency": "int", "path": "the record's own path below board-tk",
         "step1": "board_search_run.stage's step1: evaluations, curve, searched_keys, trials, start, bound, best_index, "
@@ -891,15 +1321,19 @@ SCHEMAS = {
         "tag": "", "route": "'search' or 'fallback'", "code": "None or a FALLBACKS key", "reason": "None or its text",
         "cls": "the class used", "stored_cls": "the song's stored class", "class_clash": "bool", "levelling": "LEVELLING[cls]",
         "given_sha256": "the given preset's settings", "start_form": "START_FORMS or None", "settings": _SETTINGS,
-        "block": "research's block {key: stored}", "trim": "None, or trim_back's record less its settings",
+        "block": "research's block {key: stored}", "wah": "bool: the given preset's wah is on (hand-back only)", "trim": "None, or {'passes': trim_back's records less their settings, "
+                 "each with its level check}",
         "at_limit": "{'before': [key], 'after': [key]}", "level": "None, or {'from', 'to', 'wanted', 'shortfall'}",
         "hashes": "{'stem', 'di', 'carrier', 'answer'}", "renders": "int"}),
     "a2": ("tk-a2-1", {
-        "units": "[{'unit', 'cls', 'd', 'record_sha256'}]", "song": "{'tag', 'route', 'code', 'record_sha256'}",
+        "units": "[{'unit', 'cls', 'd', 'record_sha256'}], three on the re-read",
+        "song": "{'tag', 'route', 'code', 'record_sha256', 'wah'}, the tag `a2_song`'s",
         "faults": "[text]", "at_limit": "{id: {'before': n, 'after': n}}", "renders": "int", "seconds": "float"}),
     "census": ("tk-census-1", {
-        "units": "[{'unit', 'set', 'cls', 'label', 'di', 'session', 'band', 'lag'}] kept, one row a distinct unit",
-        "dropped": "[{'unit', 'why'}]", "leaks": "leak_table on the kept units: []", "counts": "{class: {set: n}}"}),
+        "units": "[{'unit', 'set', 'cls', 'label', 'di', 'session', 'band', 'creator', 'lag'}] kept, `distinct_units`'s; unit "
+                 "the full row id",
+        "dropped": "[{'unit', 'why'}]", "leaks": "leak_table on the kept units: []", "counts": "{class: {set: n}}",
+        "creators": "{class: {set: the number of different capture creators}}, beside"}),
     "draw": ("tk-draw-1", {
         "census_sha256": "", "seed": "TK_SEED", "drawn": "{class: [unit]}, 15 each", "reserve": "{class: [unit]}",
         "fits": "[{'unit', 'cls', 'channel'}], 60", "a2": "[{'unit', 'cls', 'channel'}], 2 on Rhythm"}),
@@ -910,7 +1344,7 @@ SCHEMAS = {
     "fit_report": ("tk-fit-report-1", {
         "classes": "{class: tkc_class's row with 'mean'}", "tkc": "the pool's code", "tkc_by_class": "{class: code}",
         "channel": "{'mean', 'lo90', 'hi90', 'units', 'code', 'note': LEAD_START_RULE}", "budget": "fit_budget's",
-        "renders": "int", "centres_sha256": "None unless TKC-labels"}),
+        "renders": "int", "centres_sha256": "None when `centre_classes` is empty"}),
     "centres": ("tk-centres-1", {"cells": "{'class|channel': {'n', 'settings'}}", "fits_sha256": "{fit file: sha256}"}),
     "preset": ("tk-preset-1", {
         "entry": "NOW or TAME", "tag": "", "cls": "", "channel": "", "settings": _SETTINGS, "settings_sha256": "settings_sha's",
@@ -944,21 +1378,27 @@ def settings_sha(settings):
 # sdict convert). di32: mono float32 at 48 kHz. A render: mono float64, the two channels' mean, len(di32) samples, the
 # pre-roll already cut. make: a zero-argument callable that opens a renderer. factory: the factory record. config:
 # render_config's dict. data: the data root or None. entry: origin/main's `board` ledger entry or None (read then).
-# A function that refuses raises SystemExit with the reason; a pure *_refusal returns the reason or None.
+# folder: a search's own folder (RUN_FILES in it). keep: None, or keep(which, y), called with "start" and "final" and the
+# audio of the two fresh renders a search already makes; a record taken up from disk calls nothing. The pure rules above
+# (dry, merge_block, start_refusal, sound_form, same_sound, move_plan, distinct_units, ...) are called from here by every
+# unit; tk_render wraps only `canon` and `choose_start`, for X.
+# A function that refuses raises SystemExit with the reason; a pure *_refusal returns the reason or None. A function in
+# GUARDS calls its guard first; "Refuses by" names the phase.
 
 SIGNATURES = {
     "tk_render": {                                 # U1
         "TkRenderer.__init__(self, binary=None, preroll_s=1.5)":
             "opens Tone King X through learn's bounded server, one isolating process; `.r` the AudioUnitRenderer, `.renders`",
         "TkRenderer.render(self, di32, select, x)":
-            "-> the render of X `x`; `select` ignored (SELECT). Edits are differences from Default.xml; silence, a crash or "
-            "zeros past the pre-roll raises RuntimeError",
+            "-> the render of X `x`; `select` ignored (SELECT). Edits are differences from Default.xml. `heard(y, first)` on "
+            "every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
+            "crash or zeros past the pre-roll raises RuntimeError",
         "TkRenderer.close(self)": "ends its own process only",
         "new_renderer()": "-> TkRenderer, recipe checked: the default `make`",
         "open_session(make, di32, prime, mode='reuse')":
-            "-> an object with render(x) -> audio, renders, close(). 'reuse': one process primed once with `prime`; 'fresh': "
-            "every render in its own process, primed with the same x (audibility_measure.fresh_render), two renders each",
-        "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render)",
+            "-> board_tk.Session(make, di32, prime, mode), as it is",
+        "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render). Refuses by C0",
+        "write_factory(data=None, root=None)": "-> the factory record of factory_doc, written once. Refuses by C0",
         "check_recipe(rr, data=None, entry=None)":
             "refuses another plugin version, server or average, a non-isolating renderer, or a file that is not KEY_RECIPE's",
         "read_preset(path)": "-> S of an X preset file, NEVER keys left out",
@@ -966,13 +1406,15 @@ SIGNATURES = {
         "factory_doc(root=None)": "-> the factory record from X's preset folder (pure reading; User never opened)",
         "load_factory(data=None, entry=None)": "-> the stored factory record, its sha256 equal to KEY_RECIPE's",
         "step_dims(step, x, factory, dropped=())": "-> [knob_ceiling.Dim] of board_tk.space('1' | '2A' | '2B') for X `x`",
-        "make_canon(factory)": "-> canon(X) -> X: CANON_RULE",
-        "dry(settings)": "-> (S with DRY_OFF, the block {BLOCK_KEYS: stored})",
-        "choose_start(settings, factory)": "-> (form, X, {form: [audible changes]}); (None, None, changes): START_FORM_RULE",
+        "make_canon(factory)": "-> canon(X) -> X: board_tk.canon with the factory record's neutral, through to_s and to_x",
+        "choose_start(settings, factory)": "-> board_tk.choose_start's answer with the start as X",
         "factory_start(cls, channel, root=None)": "-> (start_name's name, S as stored)",
         "measure_latency(make)": "-> samples (an impulse through a dry clean start)",
-        "check(data=None, make=None, log=print)": "Phase A1 -> the a1 record, written once",
-        "load_config(data=None, entry=None)": "-> board_tk.render_config of the a1 record; once KEY_CHECK is sealed, refused unless its sha256 is that key's",
+        "check(data=None, make=None, rerun=False, log=print)":
+            "Phase A1 -> the a1 record (rerun: a1-rerun, by attempt_refusal), written once: move_plan's twins and moves, each "
+            "fresh. Refuses by A1",
+        "load_config(data=None, entry=None)":
+            "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that key's",
         "main(argv=None)": "recipe, factory, check",
     },
     "tk_route": {                                  # U2
@@ -981,38 +1423,48 @@ SIGNATURES = {
             "-> judge(y, xs=None) -> (J0, peak dBFS, sha256); equals board_search_run.j0_judge at latency 52",
         "half_judge(x32, ref, lag, latency)": "-> judge(y, half) -> J0 on half 'A' or 'B' (the fits' held half)",
         "first_evaluation(start, factory)": "-> the X the search renders first: the canonical start, as rendered",
-        "start_reference(make, x32, judge, start, factory, path=None)":
-            "-> (J0, renders used) of the first evaluation, fresh; written once to path",
-        "stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print, budget=None)":
-            "-> the search record's fields (board_search_run.stage mirrored over step_dims). p: {'pkey', 'channel'}",
-        "search(p, x32, judge, make, factory, start, config, folder, log=print, budget=None)":
-            "-> the search record: start_reference, stage, one rerun on a start miss; each written once under folder",
+        "start_reference(p, x32, judge, make, factory, start, lag, config, path=None, keep=None)":
+            "-> (J0, renders used) of the first evaluation, fresh; the start record written once to path (resume_refusal on one "
+            "that is there). keep('start', y) when it renders. p: {'pkey', 'channel', 'given_sha256'}",
+        "stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print, budget=None, keep=None)":
+            "-> the search record's fields (board_search_run.stage mirrored over step_dims and open_session). keep('final', y) "
+            "on the fresh final",
+        "search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None)":
+            "-> the search record: start_reference, stage, one rerun on a start miss; each written once under folder "
+            "(RUN_FILES), each checked by resume_refusal before it is taken up",
         "replay(rec, factory, strict=True)":
             "-> board_tame.replay's {'path', 'path_values', 'answer_matches', ...}; raises board_tame.ReplayMismatch",
-        "trim(rec, given, x32, judge, make, factory, config, log=print)":
-            "-> {'settings': S or None, 'fallback': None or a code, 'record', 'renders'}: the given gate, trim_back, tidy_inert",
-        "merge_effects(settings, block)": "-> S with the block's keys set (pure)",
+        "trim(rec, given, cls, given_lufs, x32, judge, make, factory, config, log=print)":
+            "-> {'settings': S (dry) or None, 'fallback': None or a code, 'record', 'lufs': its stock LUFS, 'renders'}: the given "
+            "gate, trim_back under the level condition with given_lufs as the reference, tidy_inert, the level check and its one "
+            "repair (ROUTE_STEPS). given: S with its effects; the level checks render with its block merged",
         "stock_lufs(make, settings, cls)": "-> [LUFS] on the class's stock DIs, each fresh",
-        "set_level(make, settings, given_lufs, cls)": "-> (S with the output gain, the route's `level` record, renders)",
-        "prepare_song(tag, cls, data=None)":
+        "set_level(make, settings, given_lufs, cls, own_lufs=None)":
+            "-> (S with the output gain, the route's `level` record, renders); own_lufs: trim's, so nothing renders again",
+        "prepare_song(tag, cls, data=None, folder=None)":
             "-> the song's folder: the stored window and rebuilt DI copied in, do_carrier run at LEVELLING[cls]",
-        "song_route(tag, given, cls, data=None, make=None, factory=None, config=None, log=print)":
-            "-> the route record, written once: ROUTE_STEPS. given: S; cls: the class brd-tk-now chose",
-        "check(data=None, make=None, reread=False, log=print)":
-            "Phase A2 -> the a2 record, written once (tk_fit.fit_one for the units, imported in the call); reread: TKS-open's "
-            "one more unit of tks_lagging's class, from the draw",
-        "main(argv=None)": "check, song",
+        "song_route(tag, given, cls, data=None, make=None, factory=None, config=None, log=print, folder=None)":
+            "-> the route record, written once in folder (None: songs/{tag}): ROUTE_STEPS. given: S; cls: the class brd-tk-now "
+            "chose. A record there from another given preset is refused (resume_refusal). Refuses by require_song: B, or A2 in "
+            "check/song/{tag}",
+        "check(data=None, make=None, rerun=False, reread=False, log=print)":
+            "Phase A2 -> the a2 record, written once (attempt_refusal): the draw's two units (tk_fit.fit_one, imported in the "
+            "call) and a2_song in check/song/{tag}; rerun: the faulted ones again, after set_aside; reread: TKS-more's one more "
+            "unit. Refuses by A2, and by a2_refusal",
+        "main(argv=None)": "check (A2), song (B: no folder option)",
     },
     "tk_fit": {                                    # U3
         "kept_units(data=None)": "-> [unit row of the census] before the leak rule: FIT_UNIT_RULE, read only",
-        "census(data=None)": "-> the census record, written once: LEAK_RULE",
+        "census(data=None)": "-> the census record, written once: LEAK_RULE, then distinct_units. Refuses by C0",
         "draw(census, seed=20261218)": "-> the draw record's fields (pure): FIT_DRAW_RULE",
+        "write_draw(data=None)": "-> the draw record of the stored census, written once. Refuses by C0",
         "unit_inputs(unit, data=None)": "-> (di32, ref float64, lag): the true DI and the real-amp recording as the judge reads them",
         "fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print)":
-            "-> the fit record of one {'unit', 'cls', 'channel'}, written once: FIT_RULE",
-        "fit(data=None, shard=(0, 1), make=None, log=print)": "Phase C's fits in draw order; resumes; refuses by phase_refusal('C')",
+            "-> the fit record of one {'unit', 'cls', 'channel'}, written once, its search under fit_run: FIT_RULE; the held half "
+            "from `keep`. Refuses by require_fit: C, or A2 for the draw's two and TKS-more's one",
+        "fit(data=None, shard=(0, 1), make=None, log=print)": "Phase C's fits in draw order; resumes. Refuses by C",
         "centres(fits)": "-> the centres record's cells (pure); a cell under MIN_CELL is left out",
-        "report(data=None)": "-> the fit report from records only; writes centres.json only on TKC-labels",
+        "report(data=None)": "-> the fit report from records only; writes centres.json for centre_classes only. Refuses by C",
         "main(argv=None)": "census, draw, fit, report",
     },
     "board_tk_now": {                              # U4 (on the user's yes)
@@ -1021,24 +1473,23 @@ SIGNATURES = {
             "(Pure.) why a transcript touched a preset User folder or names a user preset, or None",
         "template_refusal(template, factory_root)": "(Pure.) why a starting preset is outside X's factory folders, or None",
         "substitute_of(rows)": "(Pure.) a song's collected runs -> None, 'heavier', 'no_start' or 'failed'",
-        "prepare(commit, data=None, again=None)": "the runner's root, one folder a song; commit required",
-        "check(data=None)": "the runner check with the User-folder probe through Read and Bash, before any run",
-        "route(data=None)": "the prepared runs, one at a time; refuses by phase_refusal('B')",
-        "collect(data=None)": "-> the entry record; audits, replays, writes the preset records",
+        "prepare(commit, data=None, again=None)": "the runner's root, one folder a song; commit required. Refuses by B",
+        "check(data=None)": "the runner check with the User-folder probe through Read and Bash, before any run. Refuses by B",
+        "route(data=None)": "the prepared runs, one at a time. Refuses by B",
+        "collect(data=None)": "-> the entry record; audits, replays, writes the preset records. Refuses by B",
         "load_entry(data=None, entry=None)": "-> {tag: preset record}, the entry equal to KEY_NOW's",
         "main(argv=None)": "prepare, check, route, collect",
     },
     "board_tk_page": {                             # U5 (on the user's yes)
         "run(data=None, shard=(0, 1), make=None, log=print)":
-            "brd-tk-tame: tk_route.song_route over the songs from load_entry; refuses by phase_refusal('B')",
-        "same_sound(a, b, factory)": "(Pure.) SAME_SOUND_RULE on two S",
-        "letters(presets, seed=None)": "(Pure.) {tag: {entry: S}} -> the key record's songs",
-        "stage_files(data=None)": "writes each letter's X file under board-tk/page and parses it back",
-        "match(data=None, make=None, log=print)": "-> the match record: the output gain each letter plays at",
-        "cards(data=None)": "-> cards.json; refuses under MIN_CARDS",
-        "seal_doc(data=None)": "-> KEY_RELEASED's body: hashes and tags only",
-        "install_refusal(entry, key_sha, match_sha, survey6_done)": "(Pure.) PAGE_RULES' last line, or None",
-        "install(data=None, user_dir=None)": "cp -n into the Tone King X User folder",
+            "brd-tk-tame: tk_route.song_route over the songs from load_entry. Refuses by B",
+        "letters(presets, neutral, seed=None)": "(Pure.) {tag: {entry: S}} -> the key record's songs; no card by board_tk.same_sound",
+        "stage_files(data=None)": "writes each letter's X file under board-tk/page and parses it back. Refuses by page_refusal",
+        "match(data=None, make=None, log=print)": "-> the match record: the output gain each letter plays at. Refuses by B",
+        "cards(data=None)": "-> cards.json; refuses under MIN_CARDS. Refuses by page_refusal",
+        "seal_doc(data=None)": "-> KEY_RELEASED's body: hashes and tags only. Refuses by B",
+        "install_refusal(entry, key_sha, match_sha, survey6_done)": "(Pure.) page_refusal, then PAGE_RULES' last line, or None",
+        "install(data=None, user_dir=None)": "cp -n into the Tone King X User folder. Refuses by page_refusal and install_refusal",
         "read(answers_path, data=None)": "-> the read record, once, after KEY_READ holds the answers' sha256",
         "main(argv=None)": "run, letters, files, match, cards, seal, install, read",
     },
@@ -1083,9 +1534,79 @@ def signature_problems(module):
     return out
 
 
+class Silent(RuntimeError):
+    """A process's first render was silent: the plugin did not start (SILENCE_RULE)."""
+
+
+def heard(di32, y, first):
+    """SILENCE_RULE in a renderer: raises Silent when its process's first render is exact zeros for an input that is not;
+    returns y otherwise, a later silent render included."""
+    import numpy as np
+
+    if first and np.any(di32) and not np.any(y):
+        raise Silent("the first render of a process is exact silence: the plugin did not start")
+    return y
+
+
+class Session:
+    """The search's renders: U1's `open_session` returns this as it is, and it needs only `make`. mode 'reuse': one process,
+    primed once with `prime`; 'fresh': every render in its own process, primed with the same settings
+    (`audibility_measure.fresh_render`'s form), two renders each. Silence by SILENCE_RULE: in fresh mode a trial's own
+    process starts with it, so a silent trial comes back as zeros once any render of this session was heard; a silent first
+    trial raises Silent. `renders` counts every render, the priming ones too."""
+
+    def __init__(self, make, di32, prime, mode="reuse"):
+        if mode not in ("reuse", "fresh"):
+            raise ValueError(f"no mode {mode!r}")
+        self.make, self.di32, self.mode, self.renders, self.sounded, self.r = make, di32, mode, 0, False, None
+        if mode == "reuse":
+            self.r = make()
+            try:
+                self._one(self.r, prime)
+            except BaseException:
+                self.close()
+                raise
+
+    def _one(self, r, x):
+        import numpy as np
+
+        self.renders += 1
+        y = np.asarray(r.render(self.di32, SELECT, x), np.float64)
+        self.sounded = self.sounded or bool(np.any(y))
+        return y
+
+    def render(self, x):
+        import numpy as np
+
+        if self.mode == "reuse":
+            return self._one(self.r, x)
+        r = self.make()
+        try:
+            self._one(r, x)
+            return self._one(r, x)
+        except Silent:
+            if not self.sounded:
+                raise
+            return np.zeros(len(self.di32))
+        finally:
+            r.close()
+
+    def close(self):
+        if self.r is not None:
+            self.r.close()
+            self.r = None
+
+
+# --- the stand-ins for a unit that is not merged yet (tests only; every value is made up) -------------------------------------------
+STUB_RULE = ("StubRenderer scales its input, and J0 removes level, so the real judge scores every setting the same through it "
+             "(0.0030 at gains 0.5, 0.75 and 1, as the review measured). A search test must inject a judge that hears level: "
+             "`stub_judge`")
+
+
 class StubRenderer:
     """The renderer contract without the plugin, for U1-U5's tests (numpy). `render` returns the input scaled by `gain(x)`
-    (default: a fixed value a setting, from its hash) and keeps every asked setting in `calls`."""
+    (default: a fixed value a setting, from its hash; 0 is a silent setting) and keeps every asked setting in `calls`.
+    STUB_RULE: give a search `stub_judge`, never the real J0."""
 
     def __init__(self, gain=None):
         self.calls, self.renders, self.closed, self._gain = [], 0, False, gain or self.hashed
@@ -1102,10 +1623,217 @@ class StubRenderer:
             raise RuntimeError("the stub is closed")
         self.calls.append(dict(x))
         self.renders += 1
-        return np.asarray(di32, np.float64) * self._gain(x)
+        return heard(di32, np.asarray(di32, np.float64) * self._gain(x), self.renders == 1)
 
     def close(self):
         self.closed = True
+
+
+def _level_distance(y, target):
+    import numpy as np
+
+    rms = float(np.sqrt(np.mean(np.square(np.asarray(y, np.float64))))) if len(y) else 0.0
+    return 0.01 + abs(math.log(rms / target)) if rms > 0 else math.inf
+
+
+def stub_judge(target=0.75):
+    """A judge that hears level, in `j0_judge`'s form: judge(y, xs=None) -> (0.01 + |ln(rms / target)|, peak dBFS, sha256);
+    silence is inf."""
+    def judge(y, xs=None):
+        import numpy as np
+
+        y = np.ascontiguousarray(y, np.float64)
+        pk = float(np.max(np.abs(y))) if len(y) else 0.0
+        return (_level_distance(y, target), 20 * math.log10(pk) if pk > 0 else -math.inf,
+                hashlib.sha256(y.tobytes()).hexdigest())
+    return judge
+
+
+def stub_settings(channel="rhythm", **over):
+    """A whole made-up preset (every key that is not NEVER): all sections on but the wah's, both cabs on, pedals, rooms, gate
+    and effects off, every other searched control mid-range. over: {"module/key": stored}."""
+    out = {}
+    for k in (k for g in GROUPS if g[1] != NEVER for k in g[2]):
+        kind, lo, hi, _ = SPEC.get(k, (None, 0, 0, ()))
+        name = k.rsplit("/", 1)[1]
+        if kind in ("cont", "log"):
+            out[k] = f"{math.sqrt(lo * hi) if kind == 'log' else (lo + hi) / 2:g}"
+        elif kind == "switch" or name.endswith(("Active", "AutoWah", "Sync", "Phase")):
+            out[k] = "false"
+        else:
+            out[k] = "2" if kind == "cat" else "0"
+    out.update({k: "true" for k in (*SECTION_MEMBERS, EQ_SWITCH, "postFXParameters/sectionActive", *CAB_ON.values())})
+    out[CHANNEL_KEY] = "true" if channel == "lead" else "false"
+    return {**out, **over}
+
+
+def stub_factory():
+    """A made-up factory record."""
+    return {"schema": SCHEMAS["factory"][0], "files": {}, "lists": {s: ["2", "0", "5", "7"] for s in ("left", "right")},
+            "left_out": {"left": 0, "right": 0}, "neutral": neutral_of(stub_settings())}
+
+
+def stub_entry(phase):
+    """A made-up `board` ledger entry that lets `phase` run (give it as `board_entry`'s answer)."""
+    e = {KEY: declaration(), KEY_RECIPE: {"sha256": "0"}, KEY_FIT_DRAW: {"sha256": "0"}}
+    if phase in ("B", "C"):
+        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works"}, KEY_B_GO: {"go": True}})
+    if phase == "C":
+        e.update({KEY_BRDI_OUT: {"code": "-"}, KEY_C_GO: {"go": True}})
+    return e
+
+
+def _stub_render(gain, mode, latency, dropped):
+    class TkRenderer(StubRenderer):
+        def __init__(self, binary=None, preroll_s=1.5):
+            super().__init__(gain)
+
+    def new_renderer():
+        return TkRenderer()
+
+    def open_session(make, di32, prime, mode="reuse"):
+        return Session(make, di32, prime, mode)
+
+    def load_factory(data=None, entry=None):
+        return stub_factory()
+
+    def load_config(data=None, entry=None):
+        return {"code": "TKR-carry" if mode == "fresh" else "TKR-ok", "mode": mode, "latency": latency, "dropped": list(dropped)}
+
+    def step_dims(step, x, factory, dropped=()):
+        from learn import scratch_search as SS
+
+        return [SS.dim_of(d) for d in space(step, to_s(x), factory["lists"], dropped)]
+
+    def make_canon(factory):
+        return lambda x: to_x(canon(to_s(x), factory["neutral"]))
+
+    def stub_choose_start(settings, factory):
+        form, start, changes = choose_start(settings, factory["neutral"])
+        return form, None if start is None else to_x(start), changes
+
+    def factory_start(cls, channel, root=None):
+        return f"stub {cls}", stub_settings(channel)
+    return {"TkRenderer": TkRenderer, "new_renderer": new_renderer, "open_session": open_session,
+            "load_factory": load_factory, "load_config": load_config, "step_dims": step_dims, "make_canon": make_canon,
+            "choose_start": stub_choose_start, "factory_start": factory_start}
+
+
+def _stub_route(target):
+    def fresh(make, di32, x):
+        r = make()
+        try:
+            r.render(di32, SELECT, x)
+            return r.render(di32, SELECT, x)
+        finally:
+            r.close()
+
+    def take_up(path, p):
+        if path is None or not pathlib.Path(path).exists():
+            return None
+        rec = json.loads(pathlib.Path(path).read_text())
+        _stop(resume_refusal(rec, p["given_sha256"]))
+        return rec
+
+    def write(path, rec):
+        if path is not None:
+            path = pathlib.Path(path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(rec))
+        return rec
+
+    def judge_lag(lag, latency):
+        return int(lag) + MORGAN_LATENCY - int(latency)
+
+    def j0_judge(x32, ref_blank, lag, search, latency):
+        return stub_judge(target)
+
+    def half_judge(x32, ref, lag, latency):
+        return lambda y, half: _level_distance(y[:len(y) // 2] if half == "A" else y[len(y) // 2:], target)
+
+    def first_evaluation(start, factory):
+        return to_x(canon(to_s(start), factory["neutral"]))
+
+    def start_reference(p, x32, judge, make, factory, start, lag, config, path=None, keep=None):
+        old = take_up(path, p)
+        if old:
+            return old["value"], 0
+        y = fresh(make, x32, first_evaluation(start, factory))
+        if keep:
+            keep("start", y)
+        v, pk, sha = judge(y)
+        write(path, {"schema": SCHEMAS["start"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "input_sha256": "stub",
+                     "value": v, "peak_dbfs": pk, "render_sha256": sha, "lag": lag, "latency": config["latency"], "renders": 2})
+        return v, 2
+
+    def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None):
+        folder = pathlib.Path(folder)
+        ref, n = start_reference(p, x32, judge, make, factory, start, lag, config, folder / RUN_FILES["start"], keep)
+        old = take_up(folder / RUN_FILES["search"], p)
+        if old:
+            return old
+        s = to_s(start)
+        answer = {**s, EQ_BANDS[0]: far_end(EQ_BANDS[0], s[EQ_BANDS[0]], None)}        # one made-up move, no search
+        y = fresh(make, x32, to_x(answer))
+        if keep:
+            keep("final", y)
+        v, pk, sha = judge(y)
+        marks = {str(c): {"index": 0, "value": ref, "settings": s} for c in CHECKPOINTS}
+        return write(folder / RUN_FILES["search"], {
+            "schema": SCHEMAS["search"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
+            "mode": config["mode"], "dropped": config["dropped"], "budget": budget or BUDGETS["step1"], "start_settings": s,
+            "tolerance": SEARCH_TOL, "input_sha256": "stub", "lag": lag, "latency": config["latency"], "path": "stub",
+            "step1": {"evaluations": 1, "curve": [ref], "searched_keys": [EQ_BANDS[0]], "trials": [], "start": {"value": ref},
+                      "bound": None, "best_index": 0, "best_value": ref, "checkpoints": marks},
+            "step2": {"start_kind": "canonical", "first_start_miss": None, "trace": [], "best_value": v},
+            "final_fresh": {"value": v, "peak_dbfs": pk, "render_sha256": sha, "unusable": None}, "fallback": None,
+            "answer": {"settings": answer}, "searched_dims": [spec(EQ_BANDS[0])], "at_limit": [EQ_BANDS[0]],
+            "renders": n + 2, "refused": None})
+    return {"judge_lag": judge_lag, "j0_judge": j0_judge, "half_judge": half_judge, "first_evaluation": first_evaluation,
+            "start_reference": start_reference, "search": search}
+
+
+def _stub_fit(ds):
+    def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print):
+        if data is None:
+            raise SystemExit("the stub writes only under a test's own data root")
+        path = path_of("fit", data, **row)
+        if path.exists():
+            return json.loads(path.read_text())
+        d = ds.get(row["unit"], -0.2)
+        ok = d is not None and math.isfinite(d)
+        rec = {"schema": SCHEMAS["fit"][0], **row, "start": f"stub {row['cls']}", "search": {}, "checkpoints": {
+            str(c): 0.5 for c in CHECKPOINTS}, "held": {"start": 1.0, "final": math.exp(d) if ok else None, "d": d if ok else None},
+               "usable": ok, "why": None if ok else "stub", "renders": fit_renders()}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(rec))
+        return rec
+    return {"fit_one": fit_one}
+
+
+def stub_unit(name, gain=None, mode="reuse", latency=MORGAN_LATENCY, dropped=(), target=0.75, ds=None):
+    """A module standing in for tk_render, tk_route or tk_fit: what the other two call of it, with SIGNATURES' parameters,
+    the pure rules being the real ones. gain: StubRenderer's; mode, latency, dropped: `load_config`'s; target:
+    `stub_judge`'s; ds: {unit: d} of `fit_one`'s made-up fits (default -0.2)."""
+    body = {"tk_render": lambda: _stub_render(gain, mode, latency, dropped), "tk_route": lambda: _stub_route(target),
+            "tk_fit": lambda: _stub_fit(dict(ds or {}))}[name]()
+    m = types.ModuleType("learn." + name)
+    m.__dict__.update(body)
+    return m
+
+
+def install_stubs(monkeypatch, *names, phase=None, **kw):
+    """Puts `stub_unit(name, **kw)` where `from learn import <name>` finds it, for one test; phase: also answers the guards
+    with `stub_entry(phase)` instead of origin/main's ledger. -> {name: module}."""
+    import learn
+
+    out = {n: stub_unit(n, **kw) for n in names}
+    for n, m in out.items():
+        monkeypatch.setitem(sys.modules, "learn." + n, m)
+        monkeypatch.setattr(learn, n, m, raising=False)
+    if phase:
+        monkeypatch.setattr(sys.modules[__name__], "board_entry", lambda: stub_entry(phase))
+    return out
 
 
 # --- the declaration ----------------------------------------------------------------------------------------------------------------------
@@ -1116,7 +1844,7 @@ GATE_ANSWERS = {
     "product_change": ("none from this declaration. If a Tone King entry is heard above brd-tk-now, generate on Tone King X "
                        "searches its dry settings from the song; research's effects stay on top. The cost, named: a search "
                        "route on a second plugin"),
-    "cheapest": "this record costs zero renders and fixes the tables first; then about 970 renders of checks",
+    "cheapest": "this record costs zero renders and fixes the tables first; then about 1,000 renders of checks",
     "next": "independent review, U1-U3 against these signatures, the census and draw, A1, A2; every outcome by its table",
     "end_to_end": "brdtk-1, by ear against the song on released songs; Phases A and C are diagnostics",
 }
@@ -1139,15 +1867,33 @@ BRDI_FORK = {
 }
 
 
+ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19, by the orchestrator: none is the user's
+    "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
+    "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain",
+    "the wah goes back on with research's block (all 6 keys) and stays off in the search and the fits; noted in the records "
+    "and the hand-back only, so nothing on the page tells",
+    "only the number of mics left out is published",
+    "a dropped KEY_STOP_KEYS control is reported to the orchestrator before A2",
+    "centres are decided a class at a time",
+    "the user's choice after TKS-flat or TKS-open has its own key (" + KEY_TKS_GO + "); Phase B takes it with the go it already "
+    "needs",
+    "a start with a transpose is refused, with its own fallback reason",
+    "no gate-on threshold: a gate that has to be turned on always counts as audible",
+)
+
+
 def declaration():
     """`phase_board_tk`'s body (zero renders; deterministic: every phase refuses unless origin/main's ledger holds
     exactly this)."""
     d = {
         "declared": ("2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH "
-                     "AMENDMENTS, B1-B9 and M1-M7 folded in); zero renders"),
+                     "AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, "
+                     "F1-F12) and before any phase ran; zero renders"),
         "sources": {"plan": "handover tk-groundwork-plan.md, sha256 ae8d1bea1e22...",
                     "review": "handover tk-groundwork-plan-review.md",
-                    "u4_requirements": "handover tk-u4-requirements.md, 2026-12-19"},
+                    "u4_requirements": "handover tk-u4-requirements.md, 2026-12-19",
+                    "u0_review": "handover tk-u0-review.md, 2026-12-19"},
+        "orchestrator_calls": list(ORCHESTRATOR_CALLS),
         "gate": GATE_ANSWERS, "drift_signals": list(DRIFT_SIGNALS),
         "entries": {NOW: "today's Tone King X output, sealed per song", DIAL: "no training before brdi-1 is read",
                     TAME: "PROPOSED, conditional on the user's yes: brd-tame's steps from brd-tk-now's preset"},
@@ -1155,13 +1901,21 @@ def declaration():
                  "rule": READING_RULE, "same_sound": SAME_SOUND_RULE, "min_cards": MIN_CARDS, "power": POWER,
                  "power_note": POWER_NOTE, "route_cost": ROUTE_COST},
         "names": {"grepped_free": list(NAMES_GREPPED), "taken": NAMES_TAKEN, "data_folder": f"<data>/{ROOT_DIR}/"},
-        "keys": {"this": KEY, "in_order": list(KEYS[1:]), "user_answers": [KEY_B_GO, KEY_C_GO]},
+        "keys": {"this": KEY, "in_order": list(KEYS[1:]), "user_answers": list(USER_KEYS)},
         "controls": {"n": N_CONTROLS, "step1_dims": STEP1_DIMS, "groups": [
             {"group": g, "place": p, "keys": list(ks), "rule": r} for g, p, ks, r, _, _ in GROUPS]},
         "dims": {k: dim_text(k) for k in SPEC},
-        "rules": {"canon": CANON_RULE, "invisible": INVISIBLE_RULE, "mics": MIC_RULE, "eq_start": EQ_START_RULE,
+        "sounds_when": {k: " and ".join(f"{v} {'channel' if kind == 'channel' else 'on'}" for kind, v in c)
+                        for k, c in SOUNDS_WHEN.items()},
+        "section_members": {k: list(v) for k, v in SECTION_MEMBERS.items()}, "dry_off": DRY_OFF, "block_keys": list(BLOCK_KEYS),
+        "key_stop_keys": list(KEY_STOP_KEYS), "tkr_states": list(TKR_STATES), "a1_count": A1_COUNT,
+        "prompt_changes": [list(c) for c in PROMPT_CHANGES],
+        "guards": {u: {f: g if p is None else f"{g} {p}" for f, (g, p) in fs.items()} for u, fs in GUARDS.items()},
+        "rules": {"canon": CANON_RULE, "sound_form": SOUND_FORM_RULE, "invisible": INVISIBLE_RULE, "silence": SILENCE_RULE,
+                  "mics": MIC_RULE, "eq_start": EQ_START_RULE, "attempts": ATTEMPT_RULE, "fit_renders": FIT_RENDERS_RULE,
                   "lead_start": LEAD_START_RULE, "start_forms": START_FORM_RULE, "sections": SECTION_RULE,
                   "latency": LATENCY_RULE, "trial_order": TRIAL_ORDER_RULE, "leak": LEAK_RULE, "fit_units": FIT_UNIT_RULE,
+                  "distinct_units": DISTINCT_RULE,
                   "fit_draw": FIT_DRAW_RULE, "fit": FIT_RULE, "blindness": BLINDNESS_RULE, "launch": LAUNCH_RULE,
                   "route": list(ROUTE_STEPS), "fallbacks": FALLBACKS, "now": list(NOW_RULES), "page": list(PAGE_RULES),
                   "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE},
@@ -1210,8 +1964,11 @@ def lines():
     out += ["", "# the read", READING_RULE, SAME_SOUND_RULE, f"power: {json.dumps(POWER)}; {POWER_NOTE}", "", "# phases"]
     out += [f"{k}: {v['what']}; about {v['renders']} renders; {v['when']}" for k, v in PHASES.items()]
     out += [f"rates: {json.dumps(RATES)}", f"after brdi-1: {json.dumps(BRDI_FORK)}"]
-    out += ["", "# ledger keys, in order", *KEYS, f"the user's answers: {KEY_B_GO}, {KEY_C_GO}", "", "# files"]
+    out += ["", "# ledger keys, in order", *KEYS, f"the user's answers: {', '.join(USER_KEYS)}", "", "# files"]
     out += [f"{k}: <data>/{ROOT_DIR}/{v}" for k, v in FILES.items()]
+    out += [f"in song, check_song and fit_run: {', '.join(RUN_FILES.values())}", "", "# the guards"]
+    out += [f"{u}.{f}: {g}" for u, fs in d["guards"].items() for f, g in fs.items()]
+    out += ["", "# the orchestrator's technical calls", *ORCHESTRATOR_CALLS, "", "# the stand-ins", STUB_RULE]
     out += ["", "# record schemas"]
     for n, (sid, f) in SCHEMAS.items():
         out += [f"{n} ({sid})"] + [f"    {k}: {v or 'str'}" for k, v in f.items()]

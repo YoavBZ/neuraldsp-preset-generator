@@ -3586,8 +3586,10 @@ and carrier and keeps the best by its own score.
 ## Tone King X groundwork (T11, declared 2026-12-19)
 
 `board_tk.declaration()`, ledger `phase_board_tk`; code `learn/board_tk.py` (unit U0: the control table, the outcome
-tables, the record schemas and the interfaces U1–U5 code against). Zero renders so far. `python -m learn.board_tk table`
-prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept apart from the Morgan rows.
+tables, the pure preset rules, the guards, the record schemas, and the interfaces and stand-ins U1–U5 code against). Revised
+the same day after its independent review (PASS WITH FIXES, F1–F12), before any phase ran. Zero renders so far.
+`python -m learn.board_tk table` prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept
+apart from the Morgan rows.
 
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
@@ -3603,39 +3605,51 @@ prints everything. The user's go of 2026-12-18 covers preparation; a Tone King e
   [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
 - **The start rules.**
   - The EQ section is held on; a start with it off goes flat first.
+  - Two presets are compared in one form (`sound_form`): every section on with what was off kept silent. It decides the
+    start form and which songs get no card. On X's 128 factory files 127 have a start; one is refused (its cab section is
+    off).
+  - A preset that shifts the pitch, or plays a custom IR on a cab that is on, is refused with a named fallback.
+  - The wah is off in the search and the fits and comes back with research's other effects. A wah song is noted in the
+    records and the hand-back, never on the page.
   - The Lead start is the class's already measured Lead pick, made dry.
   - The mic short list is the 4 commonest factory mics a side with that cab on, plus the start's own. The list stays in the
-    data folder, sealed by hash.
+    data folder, sealed by hash; only the number of mics left out is published.
 - **The phases.**
 
 | Phase | What | Renders, about | Runs when |
 |---|---|---|---|
 | C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
-| A1 | Renderer check, latency, rate (TKR) | 110 | after the review |
-| A2 | Search check on two units and one song (TKS) | 860 | after A1 |
+| A1 | Renderer check, latency, rate (TKR) | 140 | after the review |
+| A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more | after A1 |
 | B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,700 and 11 to 22 agent runs | proposed: only on the user's yes |
 | C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides |
 
 - **The tables are ordered:** the first matching cell applies, and no cell switches the product.
   - **TKR** (renderer): TKR-fault, TKR-key-stop, TKR-carry, TKR-ok. Reuse of a process is decided by the score at 0.005,
-    not by dB. TKR-carry goes back to the user with the measured rate before B or C.
-  - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-open (one gains and one does not: one more unit of the lagging
-    class, one re-read).
+    not by dB. TKR-carry goes back to the user with the measured rate before B or C. Silence is a fault only on a process's
+    first render or a state's own render; a later silent trial scores as the worst.
+  - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-more (one class gained, the other is inside ±0.05: one more unit
+    of the class that did not gain, one re-read), TKS-open (any d above +0.05, or a re-read that does not work: undecided,
+    to the user, no more renders). After TKS-flat or TKS-open, Phase B needs the user's recorded choice and the user's go.
   - **BRDTK** (by ear): BRDTK-thin (under 6 cards differ), BRDTK-void (under 85% answered), BRDTK-above, BRDTK-below,
     BRDTK-level-newer (a share of 0.5 or more: brd-tk-tame by the tie rule, unless the user keeps brd-tk-now for the cost of
     a second plugin's route), BRDTK-level-keep.
-  - **TKC** (fits): TKC-thin, TKC-none, TKC-open, TKC-labels. Centres only at 15 or more usable fits a class and channel.
+  - **TKC** (fits): TKC-thin, TKC-none, TKC-open, TKC-labels. Centres are decided a class at a time, and only at 15 or more
+    usable fits a class and channel.
   - **The channel** (beside, zero renders): CH-pays, CH-small, CH-open.
 - **Power, stated before the read:** on 11 cards without ties, heard above needs 9. It is found 31% of the time at a true
   share of 0.7, 45% at 0.75, 62% at 0.8 and 91% at 0.9. "Not known" is the likeliest result.
 - **The fits' draw.** 15 units a class, each on both channels. The units are those behind brd-dial's kept labels (amp
-  captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs.
+  captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs. A unit is a capture,
+  whatever amp its label was made on: one row a capture, by rule, and none in both classes.
+- **The guards are code:** every function that renders, writes a phase's record or touches the page asks the ledger on main
+  first (`GUARDS`). A2's song runs in a folder of its own, so Phase B can never take its records up.
 - **While survey6 is open:** per-song results stay in hand-back files, the user gets totals only, and nothing is installed or
-  published.
+  published; `page_refusal` blocks the staged files, the cards and the install.
 - **The code path.** Five new modules (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`,
   `learn/board_tk_now.py`, `learn/board_tk_page.py`) that import shared functions and edit none. No Morgan render or search
   code changes.
 - **Seal order:** `phase_board_tk`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_released`, `phase_board_read_brdtk-1`, its
-  `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_b_go` and `_c_go`.
+  `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_tks_go`, `_b_go` and `_c_go`.
 - **Drift named:** true-DI rows (A2's two fits and Phase C); fits whose only consumer may be parked; a third hearing of the
   same 11 songs; groundwork that changes no board row until Phase B.
