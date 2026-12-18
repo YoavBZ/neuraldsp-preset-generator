@@ -34726,6 +34726,208 @@
    "phase_board_multi_built": {
     "sha256": "99b7ea7763d563b96c446dc1ebb50526190fdc1ea72652b85987b54c4c1db53e"
    },
+   "phase_board_dial_built_outcome": {
+    "sha256": "3c8f30d0433b1fc0e0542fed673d56ff314f13f2ddeedfcf5405e3ca66ff9a6b",
+    "codes": {
+     "clean": "DKS-undecided",
+     "crunch": "DKS-undecided"
+    },
+    "next": "page",
+    "sealed": "2026-12-18, DKS's outcome: written once by `board_dial_run read` at 5a04c55b after the records' seal (#751) and the run's audit; the cells by the sealed rule, not re-coded",
+    "records_sha256": "16019fefa43dd27bf2ea1f5e1ea6b283f5453c313c64847131d1f7617ed896ec",
+    "audit": {
+     "sha256": "e49501e3cf1fa69218eaf2cf62abfa701bc58d4ea4fd3d596d573dbbb725a1d3",
+     "file": "brd-dial-run-audit.md (2026-12-18)",
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "notes_report_only": {
+      "clean": "DKS-undecided +0.043 [-0.004, +0.090] on 19 songs (by session +0.041 [-0.008, +0.090], 13 sessions). Beside: clean leans worse by the score, undecided, 0.004 short of decided worse, and below the size the ear has tracked (about 0.1)",
+      "crunch": "DKS-undecided +0.058 [-0.072, +0.188] on 13 songs (by session +0.075 [-0.089, +0.238], 3 sessions). Beside: the lean comes from the 2 songs the class head called clean (+0.365, +0.373); without them +0.001 [-0.132, +0.135] on 11",
+      "next": "page (brdi-1); not re-coded"
+     }
+    },
+    "renders": 0,
+    "separations": 0
+   },
+   "phase_board_dial_released": {
+    "sealed": "brdi-1's key, level match and presets, before any install",
+    "read": "brdi-1",
+    "key_sha256": "3427119cbcacf46d0cc0a83a08b0a2f68a0e560a8ea939d5cf9e12269a541477",
+    "match_sha256": "07bcb17c632869b2fb3399f50eb9810f12c1abe76b4c5c2180ab8e3d23deec7b",
+    "diff_cards": 11,
+    "no_card": 0,
+    "page_db": "survey6",
+    "songs": {
+     "0aa35f8558e8": {
+      "title": "Cut It Out",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "6d5148973bb81a8d785930446de2319d4ee1240ba5a03ccfc69db09cb57236f9",
+       "brd-tame": "8082d8532e628ba4c17a1f2c9a497ca98916c5a14ae1cc534ee812ccc7044731"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0774,
+      "worst_null_db": -123.59441008909046
+     },
+     "259c124f27b8": {
+      "title": "Long Road Out of Eden",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "b0a38554a235f62ece3dec0e012559461ff02e6579d764d939755f995484cef3",
+       "brd-tame": "b552515667a8adab4d0ea4588dcccff54db05d1d6fe9f035c3cb08e07d458e55"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0473,
+      "worst_null_db": -127.57418268067647
+     },
+     "8442bb1833b0": {
+      "title": "Still Got the Blues",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "bfe0b97baae9100f7c004bdae46dae2b4ee3eaee8dfb6eeea28c09c528c1662c",
+       "brd-tame": "8e74078f87a18a9f6549f252657ac8a38b6d97740b7829ffb95f6feb3f519ebd"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0671,
+      "worst_null_db": -127.44716195369392
+     },
+     "cd46415907dd": {
+      "title": "Hotel California Felder 1",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "2c3ee7c13ced67408bf6064340fd7cd7f60401e7519c6bc9df7222af055da08e",
+       "brd-tame": "b5da17ad65f77f626f252120f5d7fb8144a58a152181f5a0b44287aa021a56d2"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0835,
+      "worst_null_db": -136.43757928928477
+     },
+     "d33017144a46": {
+      "title": "Frail Grasp Big Picture",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "e6a0bc6b6ae0404b505ae705aa1698e43844bfd18c18cc0cfdfeb196abd6ba09",
+       "brd-tame": "67ad1615e1dfdf0bee4f01ef9ce3c8d7b951b29b3e47e418d988aff1c1f585ed"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.052,
+      "worst_null_db": -129.00221445458294
+     },
+     "164f3095d02f": {
+      "title": "Sultans of Swing",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "db1cbb0a5c28b920e726cef93de2bd903d5bf40d4e3ca5a795312045ca6000ed",
+       "brd-tame": "7d92f193913ce97e1423a41b146abc69670133fde0531353b022914fc06bc756"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0016,
+      "worst_null_db": -133.2662855318427
+     },
+     "2f61d289fe40": {
+      "title": "How Long",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "73a28b5981ec14ddfe9374b374120908378a3800cae49440b183e3fd5d12a076",
+       "brd-tame": "675be8cbae9fe991953663e4f7270a190f3e92d13ca0c7a5d608ebfcdf993b20"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0322,
+      "worst_null_db": -127.79063496118772
+     },
+     "51ec2f53205c": {
+      "title": "Back In Black",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "9a53ced3e791634c863c1392e570d6989b7e8f39dd655bf0ee417fd90f25e540",
+       "brd-tame": "a246e7119ce02816c0920f5d1ca3a4da688bf45e25c8fc222ddca8a00ccdb6e3"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0025,
+      "worst_null_db": -128.68282256594475
+     },
+     "9ffda3cedbd3": {
+      "title": "Wonderful Tonight",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "d4187af960c157146d13c6331537decb11e717e58d05e2345410114dd4dd5fe2",
+       "brd-tame": "4fe2c7bcdcd819f7ec43de64d217d8823e9c71cd54bc37374387af64d74f4ec6"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0275,
+      "worst_null_db": -125.65368346034377
+     },
+     "cfc165f7b89d": {
+      "title": "Gravity",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "94cbeb343643624839bb7c438c0994e897db9fcc9326b7eb90eac1e2b3b7d5e9",
+       "brd-tame": "7716a4600c44077af031264ad2c0fb1320c7ad5f1bf96229572a4258e141183c"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0687,
+      "worst_null_db": -125.8574942563083
+     },
+     "e387c6e0ae1e": {
+      "title": "Autumn Leaves",
+      "card": true,
+      "letters": 2,
+      "presets": {
+       "brd-dial": "02ee1855df6fd5775e31aea3c6a19fedba51e278e27082f27397eb1ce1f6c021",
+       "brd-tame": "e16a585045e28634acd20a4c493be19b57b08a544a2cc558b5830d28c302c8e5"
+      },
+      "target_lufs": -8.53,
+      "spread_db": 0.0203,
+      "worst_null_db": -125.1180077358716
+     }
+    },
+    "kept": [
+     "blind letters, re-randomised per song by the read's own seed string",
+     "same sound (identical apart from the output gain) shares a letter: no card",
+     "level-matched by outputGain only, each final file nulled against its first render",
+     "the controls-seen checkbox",
+     "the regular layout, one card per differing song"
+    ],
+    "letters_dry": true,
+    "picks2_sha256": "ba4093a8a14474cf4deef681bbe2bdddccc61f6ff06ed8aac95a405c0b4daa18",
+    "agree": "the next plan's review, amendment 8: inside brdi-1, descriptive only, gating nothing. On brdi-1's cards, the two-start pick (sealed with the letters' key in phase_board_dial_released) is the dial letter or the product letter; agreement per card is 1 when the ear chose the picked letter, 0.5 on a tie, 0 otherwise. Reported beside its independence expectation from the same cards: p s + (1 - p)(1 - s), p the pick's dial rate, s the ear's dial share (ties half); the pick's split; 'not readable: one-sided pick' when the pick falls on one letter on all cards but at most one",
+    "notes_report_only": {
+     "class": "the dial's class differs from brd-tame's on 3 of the 11 songs, not 4: 259c124f27b8 and 164f3095d02f (dial crunch, brd-tame clean), cfc165f7b89d (dial clean, brd-tame crunch); the amp differs on 8",
+     "agree": "the two-start pick (picks2) falls dial 10, brd-model 1: by AGREE_RULE the agreement read is 'not readable: one-sided pick', recorded before the sitting",
+     "page": "both letters of every card are dry (stated on the page); class and amp per letter sit beside the cards, never on the page",
+     "audit_sha256": "e49501e3cf1fa69218eaf2cf62abfa701bc58d4ea4fd3d596d573dbbb725a1d3"
+    },
+    "renders": 88
+   },
+   "phase_board_multi_built_outcome": {
+    "sha256": "c4f9c398d026d677f10262b31944f5287d5b8747f329143f51a2238d7d082022",
+    "code": "MSB-level",
+    "then": "the single start stays (USER_DECISION, sealed in phase_board_multi)",
+    "sealed": "2026-12-18, MSB's outcome: written once by `board_multi outcome` at 5a04c55b after the records' seal (#751) and the run's audit; the cell by the sealed rule, not re-coded",
+    "records_sha256": "99b7ea7763d563b96c446dc1ebb50526190fdc1ea72652b85987b54c4c1db53e",
+    "audit": {
+     "sha256": "e49501e3cf1fa69218eaf2cf62abfa701bc58d4ea4fd3d596d573dbbb725a1d3",
+     "file": "brd-dial-run-audit.md (2026-12-18)",
+     "verdict": "CONFIRMED WITH CORRECTIONS",
+     "notes_report_only": {
+      "cells": "clean 0.000 [0, 0] on 19; crunch -0.017 [-0.039, +0.006] on 13; both inside +-0.05",
+      "design": "reads this design only: by the score, this multi-start (a random start trimmed back toward the dial, picked by the carrier at a 0.05 margin) is level with one start; brd-model's start was eligible on 6 of 32 songs",
+      "beside": "2 songs with no random start; 19 refused draws; the random start won 2 crunch songs (-0.056, -0.160); without the 2 no-random songs crunch is about -0.018 on 12",
+      "cost": "each extra searched start costs about 1.1-1.2x the dial's search: random renders per song mean 354, max 456 with the re-score and the true-DI render (349/451 in the search alone)"
+     }
+    },
+    "renders": 0,
+    "separations": 0
+   },
    "phase_board_dial_pilot_draw": {
     "sealed": "2026-12-17: the pilot's fan draw (dial_fans draw --part pilot at d68114fc, feedback_ok checking a delay that is on only); hashes only, zero renders",
     "sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
