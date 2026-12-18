@@ -107,6 +107,10 @@ def test_no_second_table_and_no_private_rule():
     assert R._controls() == set(T.stub_settings()) == set(MANIFEST) - set(T.keys_of(T.NEVER))
 
 
+def test_the_seals_fields_are_board_tks():
+    assert (R.SEAL_RECIPE, R.SEAL_FACTORY, R.SEAL_A1) == ("recipe_sha256", "factory_sha256", "a1_sha256")
+
+
 def test_nothing_private_is_in_the_module():
     src = (REPO / "learn" / "tk_render.py").read_text()
     assert "/Users/" not in src and not any(T.start_name(c, ch) in src for c in T.CLASSES for ch in T.CHANNELS)

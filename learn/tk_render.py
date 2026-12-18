@@ -15,8 +15,7 @@ record and log list them.
 command, so they would not wait for it. A1 waits for a separation that already runs; whoever launches A1 keeps new ones off
 until it ends (the orchestrator, with the ML session).
 
-**The seals.** KEY_RECIPE's body holds both files' sha256 as `recipe_sha256` and `factory_sha256` (the a1 record's names);
-KEY_CHECK's holds the a1 record's as `a1_sha256`.
+**The seals.** Each command prints its file's sha256 under the field board_tk.SEAL_FIELDS gives it in the ledger.
 
 Standard library at import (CI has no numpy). Tests: tests/test_tk_render.py (stand-ins, zero renders).
 """
@@ -43,7 +42,8 @@ from learn import board_tk as T  # noqa: E402
 SR = 48000
 FACTORY_FOLDERS = ("Neural DSP", "Artists")        # MIC_RULE's two folders; User is never opened
 DEFAULT = "Default"
-SEAL_RECIPE, SEAL_FACTORY, SEAL_A1 = "recipe_sha256", "factory_sha256", "a1_sha256"    # the seals' fields
+SEAL_RECIPE, SEAL_FACTORY = T.SEAL_FIELDS[T.KEY_RECIPE]
+*_, SEAL_A1 = T.SEAL_FIELDS[T.KEY_CHECK]
 ZERO_RUN = SR // 100                               # 10 ms: masx-only-plan's tk-arms bound on leading zeros
 GATE_CLEAR_DB = 6.0                                # this far over the threshold, the input has opened the gate
 IMPULSE_S, IMPULSE_AT, IMPULSE_WITHIN = 1.0, 0.5, 0.1    # the latency's input, the impulse's place, where its answer may start
