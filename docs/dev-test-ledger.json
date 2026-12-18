@@ -34928,6 +34928,1057 @@
     "renders": 0,
     "separations": 0
    },
+   "phase_board_tk": {
+    "declared": "2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, F1-F12; re-check R1-R3, N1-N4) and before any phase ran; zero renders",
+    "sources": {
+     "plan": "handover tk-groundwork-plan.md, sha256 ae8d1bea1e22...",
+     "review": "handover tk-groundwork-plan-review.md",
+     "u4_requirements": "handover tk-u4-requirements.md, 2026-12-19",
+     "u0_review": "handover tk-u0-review.md, 2026-12-19"
+    },
+    "orchestrator_calls": [
+     "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one re-read only when one class gained and the other is inside +-0.05, of the class that did not gain",
+     "the wah goes back on with research's block (all 6 keys) and stays off in the search and the fits; noted in the records and the hand-back only, so nothing on the page tells",
+     "only the number of mics left out is published",
+     "a dropped KEY_STOP_KEYS control is reported to the orchestrator before A2",
+     "centres are decided a class at a time",
+     "the user's choice after TKS-flat or TKS-open has its own key (phase_board_tk_tks_go), and Phases B and C take it in place of TKS-works. It opens neither alone: B still needs phase_board_tk_b_go, C still needs brdi-1's outcome and phase_board_tk_c_go",
+     "a start with a transpose is refused, with its own fallback reason",
+     "A1 is read on real recordings: the clean state on the draw's first clean unit, both crunch states on its first crunch unit; so it waits for the sealed draw",
+     "a third unit that faults is set aside and fitted once more; a second fault gives TKS-open, to the user, named",
+     "a rerun that was interrupted resumes: what was already moved aside stays",
+     "only `a2_song` runs in A2's song folder; Phases B and C need TKR-ok or TKR-carry",
+     "no gate-on threshold: a gate that has to be turned on always counts as audible"
+    ],
+    "gate": {
+     "board_entry": "puts brd-tk-now on the board and unblocks brd-tk-dial; proposes brd-tk-tame, conditional on the user's yes",
+     "product_change": "none from this declaration. If a Tone King entry is heard above brd-tk-now, generate on Tone King X searches its dry settings from the song; research's effects stay on top. The cost, named: a search route on a second plugin",
+     "cheapest": "this record costs zero renders and fixes the tables first; then about 1,000 renders of checks",
+     "next": "independent review, U1-U3 against these signatures, the census and draw, A1, A2; every outcome by its table",
+     "end_to_end": "brdtk-1, by ear against the song on released songs; Phases A and C are diagnostics"
+    },
+    "drift_signals": [
+     "true-DI rows: A2's two fits and all of Phase C; labels and one machinery check, no study of why a fit falls short",
+     "a parked consumer: the fits feed only brd-tk-dial, which parks by default if brdi-1 is heard below; so they wait",
+     "starting presets: no work is spent choosing or confirming starts",
+     "reused parts: the 11 released songs would be heard a third time",
+     "groundwork with no board change: Phase A changes no row; Phase B is the named task that does"
+    ],
+    "entries": {
+     "brd-tk-now": "today's Tone King X output, sealed per song",
+     "brd-tk-dial": "no training before brdi-1 is read",
+     "brd-tk-tame": "PROPOSED, conditional on the user's yes: brd-tame's steps from brd-tk-now's preset"
+    },
+    "read": {
+     "id": "brdtk-1",
+     "pair": [
+      "brd-tk-tame",
+      "brd-tk-now"
+     ],
+     "page_db": "survey8",
+     "opponent": "the board's rule: an entry is judged against the current best entry. brd-tk-tame faces brd-tk-now; brd-tk-dial faces the best Tone King entry at that time",
+     "songs": 11,
+     "rule": "board_dial.brdi_share's rule on the cards on the page: a preference 1 for brd-tk-tame, 0 for brd-tk-now, a listener's tie 0.5, each card one cluster, the 90% jackknife t interval on the mean; at least 6 cards. Same-sound songs get no card and are reported beside as ties on all songs",
+     "same_sound": "two presets have the same sound when `sound_form` gives the same settings for both, the output gain aside (the channel and research's effects compared as stored), so an EQ held on and flat equals an EQ that is off; such a song gets no card",
+     "min_cards": 6,
+     "power": {
+      "cards": 11,
+      "ties": 0.0,
+      "wins_needed": 9,
+      "by_true_share": {
+       "0.7": 0.31,
+       "0.75": 0.45,
+       "0.8": 0.62,
+       "0.9": 0.91
+      }
+     },
+     "power_note": "board.power, 11 cards, no ties: heard above needs 9 of 11. 'Not known' is the likeliest result. It is told to the user before the sitting",
+     "route_cost": "the cost of a second plugin's route, the stated reason that can keep brd-tk-now on a level read: six modules that mirror Morgan-wired staging, about 322 renders a song, new product pins and a parity check, and every later change to the Morgan search made twice"
+    },
+    "names": {
+     "grepped_free": [
+      "brd-tk-tame",
+      "brdtk-1",
+      "board_tk",
+      "tk_render",
+      "tk_route",
+      "tk_fit",
+      "board_tk_now",
+      "board_tk_page",
+      "phase_board_tk",
+      "TKR-",
+      "TKS-",
+      "TKC-",
+      "CH-pays",
+      "CH-small",
+      "CH-open",
+      "BRDTK",
+      "survey8",
+      "TKS-more",
+      "phase_board_tk_tks_go"
+     ],
+     "taken": {
+      "tk-stage1, tk-baseline": "October's Tone King work on the original plugin",
+      "tk_search": "taken",
+      "brdk-, brdx-, brdz-": "taken page ids",
+      "survey7": "brd-multi's page db (brdj-1)",
+      "_tk_renderer": "research/masx_checks.py's private function: not learn/tk_render.py"
+     },
+     "data_folder": "<data>/board-tk/"
+    },
+    "keys": {
+     "this": "phase_board_tk",
+     "in_order": [
+      "phase_board_tk_recipe",
+      "phase_board_tk_fit_draw",
+      "phase_board_tk_check",
+      "phase_board_tk_now",
+      "phase_board_tk_released",
+      "phase_board_read_brdtk-1",
+      "phase_board_read_brdtk-1_outcome",
+      "phase_board_tk_fit"
+     ],
+     "user_answers": [
+      "phase_board_tk_tks_go",
+      "phase_board_tk_b_go",
+      "phase_board_tk_c_go"
+     ]
+    },
+    "controls": {
+     "n": 111,
+     "step1_dims": {
+      "rhythm": 41,
+      "lead": 40
+     },
+     "groups": [
+      {
+       "group": "input",
+       "place": "step 1",
+       "keys": [
+        "parameters/inputGain"
+       ],
+       "rule": "every_control's Tone King range"
+      },
+      {
+       "group": "amp, both channels",
+       "place": "step 1",
+       "keys": [
+        "ampParameters/ampAttenuation",
+        "ampParameters/hfComp"
+       ],
+       "rule": "no Morgan twin. The attenuation's 6 ordered levels are one categorical dim (every_control's form), tried by coord_search at each new step size"
+      },
+      {
+       "group": "amp, Rhythm",
+       "place": "step 1",
+       "keys": [
+        "ampParameters/rhythmVolume",
+        "ampParameters/rhythmTreble",
+        "ampParameters/rhythmBass",
+        "ampParameters/rhythmChannelAttenuationBypass"
+       ],
+       "rule": "searched when the channel is Rhythm; on Lead held at the start's (silent)"
+      },
+      {
+       "group": "amp, Lead",
+       "place": "step 1",
+       "keys": [
+        "ampParameters/leadVolume",
+        "ampParameters/leadTone",
+        "ampParameters/leadMidBite"
+       ],
+       "rule": "searched when the channel is Lead; on Rhythm held at the start's (silent)"
+      },
+      {
+       "group": "cab placement",
+       "place": "step 1",
+       "keys": [
+        "cabParameters/leftCabPosition",
+        "cabParameters/leftCabDistance",
+        "cabParameters/rightCabPosition",
+        "cabParameters/rightCabDistance"
+       ],
+       "rule": "the left pair only when the start has the left cab on"
+      },
+      {
+       "group": "right cab",
+       "place": "step 1",
+       "keys": [
+        "cabParameters/rightCabMicLevel",
+        "cabParameters/rightCabActive"
+       ],
+       "rule": "as Morgan's"
+      },
+      {
+       "group": "EQ",
+       "place": "step 1",
+       "keys": [
+        "toneKingEQ/toneKingEQBand1",
+        "toneKingEQ/toneKingEQBand2",
+        "toneKingEQ/toneKingEQBand3",
+        "toneKingEQ/toneKingEQBand4",
+        "toneKingEQ/toneKingEQBand5",
+        "toneKingEQ/toneKingEQBand6",
+        "toneKingEQ/toneKingEQBand7",
+        "toneKingEQ/toneKingEQBand8",
+        "toneKingEQ/toneKingEQBand9",
+        "toneKingEQ/toneKingEQHpf",
+        "toneKingEQ/toneKingEQLpf"
+       ],
+       "rule": "searched in step 1 and again in step 2B, as Morgan's"
+      },
+      {
+       "group": "compressor",
+       "place": "step 1",
+       "keys": [
+        "compressor/compressorActive",
+        "compressor/compressorCompression",
+        "compressor/compressorVolume",
+        "compressor/compressorBlend",
+        "compressor/compressorSpeed"
+       ],
+       "rule": "as Morgan's pedals"
+      },
+      {
+       "group": "drives",
+       "place": "step 1",
+       "keys": [
+        "drive1/drive1Active",
+        "drive1/drive1Drive",
+        "drive1/drive1Level",
+        "drive1/drive1Bass",
+        "drive1/drive1Treble",
+        "drive2/drive2Active",
+        "drive2/drive2Drive",
+        "drive2/drive2Level",
+        "drive2/drive2Bass",
+        "drive2/drive2Treble"
+       ],
+       "rule": "as Morgan's pedals"
+      },
+      {
+       "group": "gate",
+       "place": "step 1",
+       "keys": [
+        "parameters/gateActive",
+        "parameters/gateThreshold"
+       ],
+       "rule": "as Morgan's: searched, then the written preset keeps the given preset's gate (board_tame.product_fixed, product_rebuild.GATE_FROM)"
+      },
+      {
+       "group": "left cab and rooms",
+       "place": "step 2",
+       "keys": [
+        "cabParameters/leftCabActive",
+        "cabParameters/leftCabMicLevel",
+        "cabParameters/leftRoomActive",
+        "cabParameters/leftRoomMicLevel",
+        "cabParameters/rightRoomActive",
+        "cabParameters/rightRoomMicLevel"
+       ],
+       "rule": "step 2A; with the right cab off the left room pair only"
+      },
+      {
+       "group": "relative phase",
+       "place": "step 2",
+       "keys": [
+        "cabParameters/rightCabPhase"
+       ],
+       "rule": "step 2A, right cab on; it sounds only with both cabs on (inert otherwise)"
+      },
+      {
+       "group": "mics",
+       "place": "step 2",
+       "keys": [
+        "cabParameters/leftMicType",
+        "cabParameters/rightMicType"
+       ],
+       "rule": "step 2B, each cab that is on, over MIC_RULE's short list"
+      },
+      {
+       "group": "channel",
+       "place": "held",
+       "keys": [
+        "ampParameters/ampChannel"
+       ],
+       "rule": "the start's"
+      },
+      {
+       "group": "EQ switch",
+       "place": "held",
+       "keys": [
+        "eqParameters/sectionActive"
+       ],
+       "rule": "on; a start with it off goes flat first (eq_start)"
+      },
+      {
+       "group": "sections",
+       "place": "held",
+       "keys": [
+        "ampParameters/sectionActive",
+        "cabParameters/sectionActive",
+        "preFXParameters/sectionActive"
+       ],
+       "rule": "on; a section the start has off comes on with its features off (SECTION_MEMBERS)"
+      },
+      {
+       "group": "wah",
+       "place": "held",
+       "keys": [
+        "wahParameters/sectionActive",
+        "wah/wahAutoWah",
+        "wah/wahPosition",
+        "wah/wahSensitivity",
+        "wah/wahAttack",
+        "wah/wahRelease"
+       ],
+       "rule": "section off in the search and the fits; research's block merged back, like the other effects. The amp is then tuned without it"
+      },
+      {
+       "group": "amp spring and tremolo",
+       "place": "held",
+       "keys": [
+        "ampParameters/reverb",
+        "ampParameters/tremoloDepth",
+        "ampParameters/tremoloSpeed"
+       ],
+       "rule": "level and depth 0 in the search, speed at the start's; research's values merged back"
+      },
+      {
+       "group": "time effects section",
+       "place": "held",
+       "keys": [
+        "postFXParameters/sectionActive"
+       ],
+       "rule": "the start's, every effect in it off in the search; research's merged back"
+      },
+      {
+       "group": "chorus",
+       "place": "held",
+       "keys": [
+        "chorus/chorusActive",
+        "chorus/chorusRate",
+        "chorus/chorusDepth",
+        "chorus/chorusMix"
+       ],
+       "rule": "off in the search; research's block merged back"
+      },
+      {
+       "group": "delay",
+       "place": "held",
+       "keys": [
+        "delay/delayActive",
+        "delay/delayMix",
+        "delay/delayFeedback",
+        "delay/delayHighPass",
+        "delay/delayLowPass",
+        "delay/delayMode",
+        "delay/delaySync",
+        "delay/delayNoteL",
+        "delay/delayNoteR",
+        "delay/delayTempo",
+        "delay/delayTimeL",
+        "delay/delayTimeR"
+       ],
+       "rule": "off in the search; research's block merged back"
+      },
+      {
+       "group": "reverb",
+       "place": "held",
+       "keys": [
+        "reverb/reverbActive",
+        "reverb/reverbMix",
+        "reverb/reverbDecay",
+        "reverb/reverbPreDelay",
+        "reverb/reverbLowCut",
+        "reverb/reverbHighCut"
+       ],
+       "rule": "off in the search; research's block merged back"
+      },
+      {
+       "group": "doubler",
+       "place": "held",
+       "keys": [
+        "parameters/doublerActive",
+        "parameters/doublerSpread"
+       ],
+       "rule": "off in the search; research's merged back"
+      },
+      {
+       "group": "stereo",
+       "place": "held",
+       "keys": [
+        "cabParameters/leftCabPan",
+        "cabParameters/rightCabPan",
+        "cabParameters/leftCabPhase"
+       ],
+       "rule": "the start's"
+      },
+      {
+       "group": "output",
+       "place": "held",
+       "keys": [
+        "parameters/outputGain"
+       ],
+       "rule": "the level step, last: the given preset's level on the class's stock DIs"
+      },
+      {
+       "group": "pitch",
+       "place": "held",
+       "keys": [
+        "parameters/transpose"
+       ],
+       "rule": "no shift; a given preset with a shift is refused ('transpose')"
+      },
+      {
+       "group": "not controls",
+       "place": "never",
+       "keys": [
+        "/name",
+        "/version",
+        "/selectedAmp",
+        "cabParameters/cabStereo",
+        "cabParameters/leftChosenIRFilePath",
+        "cabParameters/rightChosenIRFilePath",
+        "cabParameters/leftIsCustomIR",
+        "cabParameters/rightIsCustomIR",
+        "toneKingEQ/toneKingEQActive",
+        "parameters/doublerSpreadLocked",
+        "parameters/gateLocked",
+        "parameters/inputLocked",
+        "parameters/outputLocked",
+        "parameters/transposeLocked"
+       ],
+       "rule": "bookkeeping, a file path, or not writable"
+      }
+     ]
+    },
+    "dims": {
+     "parameters/inputGain": "cont -24 to 12",
+     "ampParameters/ampAttenuation": "cat 0/1/2/3/4/5",
+     "ampParameters/hfComp": "switch false/true",
+     "ampParameters/rhythmVolume": "cont 0 to 1",
+     "ampParameters/rhythmTreble": "cont 0 to 1",
+     "ampParameters/rhythmBass": "cont 0 to 1",
+     "ampParameters/leadVolume": "cont 0 to 1",
+     "ampParameters/leadTone": "cont 0 to 1",
+     "ampParameters/leadMidBite": "cont 0 to 1",
+     "ampParameters/rhythmChannelAttenuationBypass": "switch false/true",
+     "cabParameters/leftCabPosition": "cont 0 to 1",
+     "cabParameters/leftCabDistance": "cont 0 to 1",
+     "cabParameters/rightCabPosition": "cont 0 to 1",
+     "cabParameters/rightCabDistance": "cont 0 to 1",
+     "cabParameters/rightCabMicLevel": "cont -40 to 6",
+     "cabParameters/rightCabActive": "switch false/true",
+     "toneKingEQ/toneKingEQBand1": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand2": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand3": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand4": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand5": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand6": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand7": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand8": "cont -12 to 12",
+     "toneKingEQ/toneKingEQBand9": "cont -12 to 12",
+     "toneKingEQ/toneKingEQHpf": "log 20 to 500",
+     "toneKingEQ/toneKingEQLpf": "log 1000 to 20000",
+     "compressor/compressorActive": "switch false/true",
+     "compressor/compressorCompression": "cont 0 to 1",
+     "compressor/compressorVolume": "cont 0 to 1",
+     "compressor/compressorBlend": "cont 0 to 1",
+     "drive1/drive1Active": "switch false/true",
+     "drive1/drive1Drive": "cont 0 to 1",
+     "drive1/drive1Level": "cont 0 to 1",
+     "drive1/drive1Bass": "cont 0 to 1",
+     "drive1/drive1Treble": "cont 0 to 1",
+     "drive2/drive2Active": "switch false/true",
+     "drive2/drive2Drive": "cont 0 to 1",
+     "drive2/drive2Level": "cont 0 to 1",
+     "drive2/drive2Bass": "cont 0 to 1",
+     "drive2/drive2Treble": "cont 0 to 1",
+     "compressor/compressorSpeed": "switch false/true",
+     "parameters/gateActive": "switch false/true",
+     "parameters/gateThreshold": "cont -96 to 0",
+     "cabParameters/leftCabActive": "switch false/true",
+     "cabParameters/leftCabMicLevel": "cont -40 to 6",
+     "cabParameters/leftRoomActive": "switch false/true",
+     "cabParameters/rightRoomActive": "switch false/true",
+     "cabParameters/leftRoomMicLevel": "cont -40 to 6",
+     "cabParameters/rightRoomMicLevel": "cont -40 to 6",
+     "cabParameters/rightCabPhase": "switch false/true",
+     "cabParameters/leftMicType": "cat the short list",
+     "cabParameters/rightMicType": "cat the short list"
+    },
+    "sounds_when": {
+     "ampParameters/rhythmVolume": "rhythm channel",
+     "ampParameters/rhythmTreble": "rhythm channel",
+     "ampParameters/rhythmBass": "rhythm channel",
+     "ampParameters/leadVolume": "lead channel",
+     "ampParameters/leadTone": "lead channel",
+     "ampParameters/leadMidBite": "lead channel",
+     "ampParameters/rhythmChannelAttenuationBypass": "rhythm channel",
+     "compressor/compressorCompression": "compressor/compressorActive on",
+     "compressor/compressorVolume": "compressor/compressorActive on",
+     "compressor/compressorBlend": "compressor/compressorActive on",
+     "compressor/compressorSpeed": "compressor/compressorActive on",
+     "drive1/drive1Drive": "drive1/drive1Active on",
+     "drive1/drive1Level": "drive1/drive1Active on",
+     "drive1/drive1Bass": "drive1/drive1Active on",
+     "drive1/drive1Treble": "drive1/drive1Active on",
+     "drive2/drive2Drive": "drive2/drive2Active on",
+     "drive2/drive2Level": "drive2/drive2Active on",
+     "drive2/drive2Bass": "drive2/drive2Active on",
+     "drive2/drive2Treble": "drive2/drive2Active on",
+     "parameters/gateThreshold": "parameters/gateActive on",
+     "cabParameters/leftCabPosition": "cabParameters/leftCabActive on",
+     "cabParameters/leftCabDistance": "cabParameters/leftCabActive on",
+     "cabParameters/leftCabMicLevel": "cabParameters/leftCabActive on",
+     "cabParameters/leftMicType": "cabParameters/leftCabActive on",
+     "cabParameters/leftRoomActive": "cabParameters/leftCabActive on",
+     "cabParameters/rightCabPosition": "cabParameters/rightCabActive on",
+     "cabParameters/rightCabDistance": "cabParameters/rightCabActive on",
+     "cabParameters/rightCabMicLevel": "cabParameters/rightCabActive on",
+     "cabParameters/rightMicType": "cabParameters/rightCabActive on",
+     "cabParameters/rightRoomActive": "cabParameters/rightCabActive on",
+     "cabParameters/leftRoomMicLevel": "cabParameters/leftCabActive on and cabParameters/leftRoomActive on",
+     "cabParameters/rightRoomMicLevel": "cabParameters/rightCabActive on and cabParameters/rightRoomActive on",
+     "cabParameters/rightCabPhase": "cabParameters/leftCabActive on and cabParameters/rightCabActive on"
+    },
+    "section_members": {
+     "preFXParameters/sectionActive": [
+      "compressor/compressorActive",
+      "drive1/drive1Active",
+      "drive2/drive2Active"
+     ],
+     "ampParameters/sectionActive": [],
+     "cabParameters/sectionActive": []
+    },
+    "dry_off": {
+     "chorus/chorusActive": "false",
+     "delay/delayActive": "false",
+     "reverb/reverbActive": "false",
+     "parameters/doublerActive": "false",
+     "wahParameters/sectionActive": "false",
+     "ampParameters/reverb": "0",
+     "ampParameters/tremoloDepth": "0",
+     "parameters/transpose": "0"
+    },
+    "block_keys": [
+     "wahParameters/sectionActive",
+     "wah/wahAutoWah",
+     "wah/wahPosition",
+     "wah/wahSensitivity",
+     "wah/wahAttack",
+     "wah/wahRelease",
+     "ampParameters/reverb",
+     "ampParameters/tremoloDepth",
+     "ampParameters/tremoloSpeed",
+     "postFXParameters/sectionActive",
+     "chorus/chorusActive",
+     "chorus/chorusRate",
+     "chorus/chorusDepth",
+     "chorus/chorusMix",
+     "delay/delayActive",
+     "delay/delayMix",
+     "delay/delayFeedback",
+     "delay/delayHighPass",
+     "delay/delayLowPass",
+     "delay/delayMode",
+     "delay/delaySync",
+     "delay/delayNoteL",
+     "delay/delayNoteR",
+     "delay/delayTempo",
+     "delay/delayTimeL",
+     "delay/delayTimeR",
+     "reverb/reverbActive",
+     "reverb/reverbMix",
+     "reverb/reverbDecay",
+     "reverb/reverbPreDelay",
+     "reverb/reverbLowCut",
+     "reverb/reverbHighCut",
+     "parameters/doublerActive",
+     "parameters/doublerSpread"
+    ],
+    "key_stop_keys": [
+     "parameters/inputGain",
+     "ampParameters/rhythmVolume",
+     "ampParameters/rhythmTreble",
+     "ampParameters/rhythmBass",
+     "ampParameters/leadVolume",
+     "ampParameters/leadTone",
+     "ampParameters/leadMidBite",
+     "drive1/drive1Active",
+     "drive1/drive1Drive",
+     "drive1/drive1Level",
+     "drive1/drive1Bass",
+     "drive1/drive1Treble",
+     "drive2/drive2Active",
+     "drive2/drive2Drive",
+     "drive2/drive2Level",
+     "drive2/drive2Bass",
+     "drive2/drive2Treble"
+    ],
+    "tkr_states": [
+     "the clean Rhythm start, dry",
+     "the crunch Rhythm start, dry",
+     "the crunch Lead start, dry (driven)"
+    ],
+    "a1_count": {
+     "fresh": 12,
+     "reuse": 9,
+     "latency": 2,
+     "moves": 106
+    },
+    "prompt_changes": [
+     [
+      "I'd like a Morgan Amps Suite preset",
+      "I'd like a Tone King Imperial MKII X preset"
+     ],
+     [
+      "the pack is Morgan Amps Suite;",
+      "the pack is Tone King Imperial MKII X;"
+     ],
+     [
+      "\"amp\": \"pr12\", \"sw50r\" or \"ac20\",",
+      "\"channel\": \"Rhythm\" or \"Lead\","
+     ],
+     [
+      "on why this class and amp.",
+      "on why this class and channel."
+     ]
+    ],
+    "guards": {
+     "tk_render": {
+      "write_recipe": "require_phase C0",
+      "write_factory": "require_phase C0",
+      "check": "require_phase A1"
+     },
+     "tk_route": {
+      "check": "require_phase A2",
+      "song_route": "require_song"
+     },
+     "tk_fit": {
+      "census": "require_phase C0",
+      "write_draw": "require_phase C0",
+      "fit_one": "require_fit",
+      "fit": "require_phase C",
+      "report": "require_phase C"
+     },
+     "board_tk_now": {
+      "prepare": "require_phase B",
+      "check": "require_phase B",
+      "route": "require_phase B",
+      "collect": "require_phase B"
+     },
+     "board_tk_page": {
+      "run": "require_phase B",
+      "match": "require_phase B",
+      "seal_doc": "require_phase B",
+      "stage_files": "require_page",
+      "cards": "require_page",
+      "install": "require_page"
+     }
+    },
+    "rules": {
+     "canon": "the search's canonical form (`canon`): a searched key that cannot sound (`sounds` false) takes X's Default.xml value (every_control's rule for Tone King), read by U1 from the installed file into factory.json's `neutral`; the other channel's knobs stay at the start's",
+     "sound_form": "the form two presets are compared in (`sound_form`): every section on, one that was off with its members off (SECTION_MEMBERS) or, for the EQ, flat (eq_start); then CANON_RULE. An amp or cab section that is off has no such form",
+     "invisible": "A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. One that moves J0 by 0.005 or less leaves the space, is held at the start's value and is listed (`dropped`); the attenuation may be one, since J0 removes level. A moved key that is silent has moved (`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)",
+     "silence": "silence stops a run only where it means the plugin did not start: the first render of a process (knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every trial is a process's first render, so only the session's first trial stops it (`Session`)",
+     "a1_reading": "the input is a unit's true DI and the reference its real-amp recording (tk_fit.unit_inputs): the clean state on the sealed draw's first clean unit, both crunch states on its first crunch unit (`a1_units`), a key's twin and move on its state's. ln = ln(J0(this render) / J0(its twin)), both against that recording, half A, at the measured latency (`a1_ln`, judged by tk_route.half_judge); never one render against the other, whose J0 is 0 when they agree. The twin: of the second fresh repeat and of the reused render, the state's first fresh render; of a moved key, `move_plan`'s. A twin without a finite J0 is a named failure",
+     "guard_form": "a guarded function is a plain function whose first statement, after its docstring and its imports, is the call of its guard: unconditional, its own arguments passed on, its phase as a literal, and no ledger entry handed in",
+     "mics": "per side, the 4 mic types most common among X's factory presets with that side's cab on (the two factory folders, 'Neural DSP' and 'Artists', and Default.xml; never User), ties to the lower index, plus the start's own mic; the custom-IR slot never. Zero renders. The list is computed from the installed folder, kept in factory.json and sealed by hash. Only the number of mics left out is ever published: their list would give the kept one away",
+     "eq_start": "the EQ section is held on (toneKingEQActive is not writable). A start with the section off first goes flat, its bands to 0 dB and both filters to their open ends, so switching it on starts from no change (knob_ceiling.eq_start's rule)",
+     "attempts": "a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left alone, so a rerun that was interrupted resumes",
+     "fit_renders": "a fit, reused process: 2 for the start, 1 + 200 for step 1, 1 + 16 + 48 for step 2, 2 for the final = 270; fresh mode: 2 + 400 + 128 + 2 = 532. A song adds the trim-back, its reference and the two levels: about 322 as measured on Morgan's 11 songs",
+     "lead_start": "the Rhythm start is the class's factory start; the Lead start is the class's Lead pick already measured in docs/toneking-baseline-choice.json (`per_channel`), made dry; zero renders. The Lead picks were the best on Lead only, so the two starts are not equally good, and the channel cell says so",
+     "start_forms": "Morgan's two start forms (board_search_run.choose_start): the given preset made dry (DRY_OFF), then SOUND_FORM_RULE; first with the gate on, else with the gate as stored; the first with no audible change. An audible change is a key that can sound and differs between the start and `sound_form` of the dry preset. A gate that has to be turned on always counts as one, as on Morgan, so no threshold is set for it and an off gate starts as stored",
+     "sections": "a section the start has off comes on with its features off, the same sound: the pre-FX section with the compressor and both drives off; the EQ section by eq_start. An amp or cab section that is off has no such form (every_control.tk_start's rule): the start is refused, and the route falls back with 'start_forms'",
+     "latency": "A1 measures X's latency (board: Morgan 52 samples). The Tone King judge always passes its own value; beyond 10 samples from Morgan's it matters, inside it barely does (at most 0.08%). A lag stored against Morgan renders moves by the difference: lag + 52 - latency (every_control.tk_lag)",
+     "trial_order": "U2's mirror test: Morgan's stage runs on the stub renderer with full_controls.c1a_space, make_canon, full_controls_c1b.rooms_dims, mics_eq_dims, make_canon, c1b_start, raw_start, audible_change, dry_start_problems and plugin patched to the same stub dims as tk_render.step_dims, and must ask for the same settings in the same order",
+     "leak": "brd-dial's leak rule (board_dial.leak_hits) for the 32 built and the 11 released songs against the fits' units: no unit on a protected song's DI file, recording session or backing session, none whose stored label is a song's truth or was made on its DI file, none by a released song's band. Every hit is dropped and counted; the table on what is kept must be empty. Before any draw",
+     "fit_units": "the units behind brd-dial's 142 kept labels: 97 amp-capture rows and 45 GOAT rows, no BKS (a held-out set, unused). All clean references are amp captures. Supply before the leak rule: 26 clean captures and 64 crunch, 5 of them in both classes, so 59 crunch by DISTINCT_RULE. Clean is nearly one set (25 of 26, 15 creators): the capture creators are counted beside, a class and set. Recordings, DIs and lags from full_controls_c3r.read_units, matched through stem_pairs.labels_by_key (read only)",
+     "distinct_units": "a distinct unit is a capture: the unit id without its `#amp`. Rows of one capture can have different DIs, so the row is picked by rule: after LEAK_RULE, the first by sorted id. A capture with rows left in both classes is a clean unit (the scarcer class) and leaves crunch, so none is drawn twice. The full row id, with its amp, stays in every record and file name (`distinct_units`)",
+     "fit_draw": "15 units a class after LEAK_RULE and DISTINCT_RULE: within each class the units of each set in their own seeded order (random.Random(f'20261218|<class>|<set>') over sorted unit ids), then the sets in turn (sorted names) until spent, so every prefix stays balanced by set. The first 15 are the draw, the rest, in order, the reserve. Each drawn unit on both channels: 60 fits. The first unit of each class on Rhythm is A2's. Written once, sealed by hash before any fit",
+     "fit": "the same staged search with the real-amp recording as reference and the true DI as input, from LEAD_START_RULE's start for the class and channel; the search judges half A; the held half B is judged on the same fresh start and final renders, handed over by the search's `keep` hook, at zero extra renders; a resumed fit whose stored start or final has no kept audio renders it again, fresh, and counts it. The wah and every effect are off. No trim, no level step. The first 24 fits keep checkpoints at 50, 100 and 200; the rest use `fit_budget`'s. Centres: `centre_classes`, and only at 15 or more usable fits a class and channel",
+     "blindness": "while survey6 is unanswered: per-song results on the 11 released songs stay in the hand-back files, the user gets totals only, no page is published and nothing is installed in the Tone King X User folder. `page_refusal` blocks the staged files, the cards and the install until the orchestrator writes survey6-answered.json",
+     "launch": "before every Tone King launch: pgrep for render processes (3 at most on the machine, Tone King takes only free slots, Morgan first), ask the ML session, the 15 GB disk guard, the run's own PIDs recorded; each cell is written atomically and a run resumes",
+     "route": [
+      "inputs: the stored window, stem and rebuilt DI copied from the song's records (read only); the carrier re-levelled by the class (product_rebuild.do_carrier, LEVELLING) at zero renders",
+      "the class: the one brd-tk-now chose; it levels the carrier and picks the stock DIs. A clash with the class stored for the song is counted and shown beside",
+      "the start: `start_refusal`, then START_FORM_RULE on the given preset; research's block (BLOCK_KEYS, the wah included) kept aside",
+      "the staged search (BUDGETS: step 1, 2A, 2B) over `space`: J0 on the carrier against the stem, half A; the final fresh",
+      "the gate back to the given preset's, then the trim-back toward the start at 0.05 (board_tame.trim_back, tidy_inert), under brd-tame's level condition: the search's step-back is held to settings the output gain can bring to the given preset's level. The given preset's own level on the class's stock DIs is the reference (board_tame_run.level_dict with `w_model` the given output gain)",
+      "the trimmed preset's level measured on the same stock DIs (board_tame_run.level_ok); a miss is trimmed once more with the measured excess, and a second miss falls back ('tame_level')",
+      "research's block merged back, then the output gain that gives the given preset's level (loudness_step.matched_gain). Every stock-DI level is measured with the given preset's block on, for both presets",
+      "a given preset with the wah on is noted in the route record (`wah`) and the hand-back, nowhere else",
+      "every declared failure gives the given preset with a FALLBACKS reason"
+     ],
+     "fallbacks": {
+      "rebuild": "the rebuild is not usable",
+      "average": "the carrier's average guitar is not the pinned one",
+      "carrier": "the carrier failed its checks",
+      "reference": "the stem's search half is blank",
+      "custom_ir": "the given preset plays a custom IR on a cab that is on",
+      "transpose": "the given preset shifts the pitch, which the search does not do",
+      "start_forms": "no start form keeps the given preset's sound (its amp or cab section is off)",
+      "start_score": "the start's score is not finite",
+      "start_miss": "the start check missed, twice",
+      "time_effects": "a time effect is on in the searched answer",
+      "tame_replay": "the search's record does not replay for the trim-back",
+      "tame_reference": "the answer did not render back within the start tolerance, twice",
+      "tame_level": "the trimmed preset cannot reach the given preset's level with the output gain"
+     },
+     "now": [
+      "one headless generate run a song, by brd-now's audited runner rules (board_e0, real_song_exam), one rerun at most; the main preset only, never a second starting point; the plugin commit passed explicitly, the same for every run",
+      "a run that answers 'heavier', has no starting preset, or fails its one rerun: the entry is the crunch factory start made dry, on Rhythm, counted and shown beside its card",
+      "a new root of its own directly under the home folder, not ~/gtr-board (it holds brd-now's map and plugin copy)",
+      "no run may see the user's own presets (U4's requirements, 2026-12-19): reads of every plugin's preset User folder are denied for Read and for Bash; the runner check probes both and refuses to start if either gets through; the audit stops on any User-folder path and on any user preset's file name in a tool result; collect refuses a template outside X's factory folders",
+      "collect replays the recorded command and refuses a different preset; it mirrors board_e0's take_preset and cmd_collect, which are Morgan-wired",
+      "sealed as phase_board_tk_now before any search on a song"
+     ],
+     "page": [
+      "the regular card layout, one card a song whose two presets differ (SAME_SOUND_RULE), blind letters in a seeded order a song, level-matched by the output gain only, db survey8; no entry name on the page, and nothing on it tells that a preset uses a wah (the route records and the hand-back do)",
+      "each written file is parsed back before install; a letter that does not load voids its card",
+      "under 6 differing cards no page is built (BRDTK-thin)",
+      "the install waits for phase_board_tk_released and survey6-answered.json, writes only into the Tone King X User folder and never replaces a file (cp -n)"
+     ],
+     "TKR": "A1, about 140 renders (a fresh render is two: the priming one, with the same settings, then the one kept). Each state fresh twice (12); once in a reused process after a changed state (3 each, 9); each of the 53 searched keys moved once, fresh (106, INVISIBLE_RULE), against its state's fresh render or a fresh twin with the switches it needs on (2 for each distinct twin, `a1_renders`); an impulse for the latency (2), measured first. Read by J0 on half A of the judged window, as the fits are (A1_READING); the null in dB is reported beside, never deciding. `moved` is false when the moved key's render is bit-identical to its twin, or, where fresh repeats are not bit-exact, no further from it in dB than the two fresh repeats are from each other. Beside, in TKR-carry and TKR-ok: the keys dropped, fresh repeats not bit-exact but inside the tolerance, the latency",
+     "TKS": "A2, about 860 renders (`fit_renders`: 270 a fit, two fits; about 322 for the song): the draw's first clean and first crunch unit fitted on Rhythm (the first two units of Phase C's draw, not extra ones), and one released song (`a2_song`, named before it runs) through the whole route from its class's dry factory start (no brd-tk-now preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. A machinery check on two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: continuous controls left at a range end, before and after the trim (knob_ceiling.at_limit)",
+     "TKC": "labels, not a measurement. Per class, d = ln(final / start) on the held half B over both channels' usable fits, the mean's 90% interval clustered by unit (a unit's two channel fits share it). The pool takes the first cell, by order, that any class hits: it names the next step. The centres follow each class's own cell (`centre_classes`): a class on TKC-labels gets its two, whatever the other class reads; any other class gets none",
+     "CH": "beside, zero renders: per unit, the channel picked by the search half A against a blind pick (the mean of the two channels), as ln on the held half B; the mean's 90% interval by unit. It compares two starts of unequal quality as well as two channels (LEAD_START_RULE); its row says so"
+    },
+    "budgets": {
+     "step1": 200,
+     "rooms": 16,
+     "mics_eq": 48
+    },
+    "trim_eps": 0.05,
+    "tolerance": 0.005,
+    "not_readable": 0.05,
+    "fits": {
+     "units_a_class": 15,
+     "fits": 60,
+     "min_cell": 15,
+     "usable_share": 0.8,
+     "checkpoints": [
+      50,
+      100,
+      200
+     ],
+     "first": 24,
+     "seed": 20261218
+    },
+    "tables": {
+     "TKR": [
+      {
+       "order": 1,
+       "code": "TKR-fault",
+       "match": {
+        "fault": true
+       },
+       "when": "silence (SILENCE_RULE), a crash, zeros past the pre-roll, or two fresh renders of one state more than 0.005 apart by J0",
+       "then": "fix, rerun once (a1-rerun), then stop",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "TKR-key-stop",
+       "match": {
+        "key_stop": true
+       },
+       "when": "input gain, a channel knob or a drive control does not move the render",
+       "then": "stop; tell the product session (the pack's mapping). No pack edit here",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "TKR-carry",
+       "match": {
+        "carry": true
+       },
+       "when": "a reused render more than 0.005 by J0 from its fresh twin, on any state",
+       "then": "every search evaluation is fresh and primed: two renders each plus a process start. A2 runs at about 1.7k renders; Phase B would be about 7.2k and a fit about 540. Back to the user with the measured rate before B or C",
+       "product": "unchanged"
+      },
+      {
+       "order": 4,
+       "code": "TKR-ok",
+       "match": {},
+       "when": "otherwise",
+       "then": "A2",
+       "product": "unchanged"
+      }
+     ],
+     "TKS": [
+      {
+       "order": 1,
+       "code": "TKS-fault",
+       "match": {
+        "fault": true
+       },
+       "when": "a start miss, an unusable render, a route error, or the song route writes neither a preset nor a named fallback",
+       "then": "fix, rerun once (a2-rerun), then stop",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "TKS-works",
+       "match": {
+        "works": true
+       },
+       "when": "both units' d below -0.05; on the re-read, each class has a unit below -0.05 and no d is above +0.05",
+       "then": "Phase B may be asked for (the user's yes)",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "TKS-flat",
+       "match": {
+        "flat": true
+       },
+       "when": "both units' d inside +-0.05",
+       "then": "no more renders. Report; the user picks: stop the Tone King search, or one reviewed change to the space",
+       "product": "unchanged"
+      },
+      {
+       "order": 4,
+       "code": "TKS-more",
+       "match": {
+        "more": true
+       },
+       "when": "the first read: one class's d below -0.05, the other's inside +-0.05",
+       "then": "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one re-read on all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)",
+       "product": "unchanged"
+      },
+      {
+       "order": 5,
+       "code": "TKS-open",
+       "match": {},
+       "when": "anything else: a d above +0.05, or a re-read that is not TKS-works, a third unit that faulted twice included",
+       "then": "undecided, not failed: reported to the user as it is, a fault by its name; no more renders",
+       "product": "unchanged"
+      }
+     ],
+     "BRDTK": [
+      {
+       "order": 1,
+       "code": "BRDTK-thin",
+       "match": {
+        "thin": true
+       },
+       "when": "under 6 cards differ",
+       "then": "no page, no sitting; brd-tk-now stays",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 2,
+       "code": "BRDTK-void",
+       "match": {
+        "read": false
+       },
+       "when": "under 85% answered (board.min_read)",
+       "then": "no read; the sitting is asked for once more",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 3,
+       "code": "BRDTK-above",
+       "match": {
+        "reading": "heard above"
+       },
+       "when": "the share's 90% interval above 0.5",
+       "then": "brd-tk-tame is Tone King's current best and brd-tk-dial's opponent",
+       "product": "unchanged",
+       "best": "brd-tk-tame"
+      },
+      {
+       "order": 4,
+       "code": "BRDTK-below",
+       "match": {
+        "reading": "heard below"
+       },
+       "when": "the share's 90% interval below 0.5",
+       "then": "brd-tk-now stays. brd-tk-dial's design (network, then search) goes to the user before any fan",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 5,
+       "code": "BRDTK-level-newer",
+       "match": {
+        "share_ge_half": true
+       },
+       "when": "the interval spans 0.5, the share 0.5 or more",
+       "then": "default by the standing tie rule (2026-12-16): brd-tk-tame becomes current best. The reason that could keep brd-tk-now is the cost of a second plugin's route. The user confirms either way",
+       "product": "unchanged",
+       "best": "brd-tk-tame"
+      },
+      {
+       "order": 6,
+       "code": "BRDTK-level-keep",
+       "match": {},
+       "when": "the interval spans 0.5, the share under 0.5",
+       "then": "brd-tk-now stays. Stated reason: the ear leans against and it would add a route",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      }
+     ],
+     "TKC": [
+      {
+       "order": 1,
+       "code": "TKC-thin",
+       "match": {
+        "thin": true
+       },
+       "when": "under 80% of a class's fits usable",
+       "then": "fix the refusals, rerun those once; still thin after it: no centre for that class, stop and report",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "TKC-none",
+       "match": {
+        "none": true
+       },
+       "when": "a class's held half decided not below its start (interval above 0, or inside +-0.05)",
+       "then": "no fitted centre for that class. The user is told; factory-centred draws are the named fallback, with October's failure beside it",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "TKC-open",
+       "match": {
+        "open": true
+       },
+       "when": "a class undecided, or a cell under 15 usable fits",
+       "then": "no centre for that class yet. More units of it from the reserve until decided or the supply ends, then to the user",
+       "product": "unchanged"
+      },
+      {
+       "order": 4,
+       "code": "TKC-labels",
+       "match": {},
+       "when": "every cell has 15 or more usable fits and both classes are decided below their start",
+       "then": "both classes' centres written",
+       "product": "unchanged"
+      }
+     ],
+     "CH": [
+      {
+       "order": 1,
+       "code": "CH-pays",
+       "match": {
+        "below": true
+       },
+       "when": "the interval below 0",
+       "then": "brd-tk-dial treats the channel as Morgan's amp",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "CH-small",
+       "match": {
+        "small": true
+       },
+       "when": "the interval inside +-0.05, or above 0",
+       "then": "the channel is one more switch",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "CH-open",
+       "match": {},
+       "when": "otherwise",
+       "then": "undecided: both per-channel answers are kept and the channel stays research's; re-read when more units are in",
+       "product": "unchanged"
+      }
+     ]
+    },
+    "phases": {
+     "C0": {
+      "what": "the unit census; the fits' draw sealed",
+      "renders": 0,
+      "when": "after the declaration's review"
+     },
+     "A1": {
+      "what": "the renderer check, the latency, the rate",
+      "renders": 140,
+      "when": "after the review and the sealed draw: it reads on the draw's first unit of each class"
+     },
+     "A2": {
+      "what": "the search check: two units on Rhythm, one released song through the route",
+      "renders": 860,
+      "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"
+     },
+     "B": {
+      "what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1",
+      "renders": 3700,
+      "agent_runs": "11, up to 22",
+      "when": "PROPOSED: only on the user's yes (phase_board_tk_b_go)"
+     },
+     "C": {
+      "what": "the other 58 fits",
+      "renders": 15700,
+      "when": "HELD until brdi-1 is read (phase_board_read_brdi-1_outcome) and the user decides (phase_board_tk_c_go)"
+     }
+    },
+    "rates": {
+     "seconds_per_render": 1.49,
+     "note": "one 34-render smoke on the original plugin, 2026-10-22; replaced by A1's",
+     "renders_per_song": 322,
+     "renders_per_fit": 270,
+     "fresh_mode": {
+      "A2": 1700,
+      "B": 7200,
+      "fit": 540
+     }
+    },
+    "brdi_1_fork": {
+     "heard above": "Phase C, then brd-tk-dial by brd-dial's recipe under its own plan and review",
+     "level": "the user's tie call; on a switch as above, on keep Phase C and brd-tk-dial are the user's call",
+     "heard below": "no fans and no fits by default; brd-tk-tame stands as the Tone King candidate"
+    },
+    "schemas": {
+     "recipe": "tk-recipe-1",
+     "factory": "tk-factory-1",
+     "a1": "tk-a1-1",
+     "dropped_seen": "tk-dropped-seen-1",
+     "survey6_flag": "tk-survey6-1",
+     "start": "tk-start-1",
+     "search": "tk-search-1",
+     "route": "tk-route-1",
+     "a2": "tk-a2-1",
+     "census": "tk-census-1",
+     "draw": "tk-draw-1",
+     "fit": "tk-fit-1",
+     "fit_report": "tk-fit-report-1",
+     "centres": "tk-centres-1",
+     "preset": "tk-preset-1",
+     "entry": "tk-entry-1",
+     "key": "tk-key-1",
+     "read": "tk-read-1"
+    },
+    "signatures": "learn/board_tk.py SIGNATURES (interfaces, not sealed)",
+    "mirrored_not_imported": [
+     "board_search_run.stage (its step 2 dims come from full_controls_c1b, not from its space argument)",
+     "board_search_run.first_evaluation",
+     "board_rebuild_run.start_reference",
+     "board_tame.replay",
+     "board_search_run.j0_judge (Morgan's latency)",
+     "board_e0.take_preset and cmd_collect",
+     "board_tame_page's User folder"
+    ],
+    "renders": 0,
+    "code": [
+     "learn/board_tk.py",
+     "learn/tk_render.py",
+     "learn/tk_route.py",
+     "learn/tk_fit.py",
+     "learn/board_tk_now.py",
+     "learn/board_tk_page.py"
+    ]
+   },
    "phase_board_dial_pilot_draw": {
     "sealed": "2026-12-17: the pilot's fan draw (dial_fans draw --part pilot at d68114fc, feedback_ok checking a delay that is on only); hashes only, zero renders",
     "sha256": "c045a82f2b1d3ba0ebb1ea0fcea4edef8374d98edecd4bb875902996de7d33ac",
