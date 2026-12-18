@@ -1,0 +1,1033 @@
+"""Tone King X's search route (`learn/tk_route.py`, unit U2) on the stand-ins of `learn/board_tk.py`: no plugin, no real
+song, every value and tag made up, every file under a temp folder. The staging is proven equal to Morgan's `stage` on the
+same dims; the judge to Morgan's at its latency; then the records, the trim, the song route and Phase A2. numpy behind
+importorskip (CI has none)."""
+
+import ast
+import importlib.util
+import itertools
+import json
+import math
+import pathlib
+import re
+
+import pytest
+
+from learn import board_tk as T
+from learn import tk_route as TK
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = (REPO / "learn" / "tk_route.py").read_text()
+QUIET = {"log": lambda m: None}
+FACTORY = T.stub_factory()
+VOLUME, TREBLE, BASS = T.CHANNEL_KNOBS["rhythm"]
+MORGAN = T.MORGAN_LATENCY
+
+
+def need_audio():
+    for m in ("numpy", "scipy", "pyloudnorm"):
+        pytest.importorskip(m)
+    import numpy as np
+
+    return np
+
+
+# --- the contract ---------------------------------------------------------------------------------------------------------------
+
+def test_the_module_is_its_declared_interface_and_holds_its_guards():
+    assert T.signature_problems(TK) == [] and T.guard_problems(TK) == []
+
+
+def test_the_module_imports_only_the_standard_library_at_module_level():
+    mods = set()
+    for node in ast.parse(SOURCE).body:
+        if isinstance(node, ast.Import):
+            mods |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            mods.add(node.module if node.module != "learn" else "learn." + node.names[0].name)
+    assert mods == {"__future__", "argparse", "json", "math", "os", "pathlib", "shutil", "sys", "time", "learn.board_tk"}
+
+
+def test_no_rule_of_board_tk_is_written_again():
+    """No control key, cell, fallback text or threshold of the declaration appears as a literal."""
+    tree = ast.parse(SOURCE)
+    docs = {ast.get_docstring(n, clean=False) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))}
+    texts = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value not in docs]
+    keys = json.loads((REPO / "packs" / "toneking_x" / "manifest.json").read_text())["parameters"]
+    codes = [c["code"] for table, _ in T.TABLES.values() for c in table]
+    for text in texts:
+        assert text not in keys and not any(k in text for k in keys if len(k) > 8), text
+        assert not any(c in text for c in codes) and text not in T.FALLBACKS.values(), text
+    numbers = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and type(n.value) in (int, float)}
+    assert not numbers & {T.TRIM_EPS, T.SEARCH_TOL, MORGAN, *T.BUDGETS.values(), *T.CHECKPOINTS}
+
+
+def test_nothing_private_is_published():
+    both = SOURCE + pathlib.Path(__file__).read_text()
+    assert "/" + "Users/" not in both and not re.search(r"\.(flac|mp3|wav|m4a)\b", both)
+
+
+# --- the judge ---------------------------------------------------------------------------------------------------------------------
+
+def guitar(seed=0, seconds=10.25):
+    """Decaying made-up notes over a little noise, at the judge's rate."""
+    np = need_audio()
+    r, sr, n = np.random.default_rng(seed), 48000, int(seconds * 48000)
+    y = 1e-4 * r.standard_normal(n)
+    for i in range(int(seconds * 2)):
+        a, f = i * sr // 2, float(r.choice([110, 147, 196, 247, 330]))
+        t = np.arange(min(sr, n - a)) / sr
+        y[a:a + len(t)] += 0.2 * np.exp(-3 * t) * sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 8))
+    return y
+
+
+def coloured(y, a=0.6):
+    from scipy.signal import lfilter
+
+    return lfilter([1 - a], [1, -a], y)
+
+
+@pytest.mark.parametrize("lag,half", [(0, "A"), (37, "B"), (-120, "A")])
+def test_the_judge_is_morgans_at_its_latency(lag, half):
+    np = need_audio()
+    from learn import board_search_run as BSR
+
+    x, y = guitar().astype(np.float32), coloured(guitar())
+    ref = coloured(guitar(), 0.2)[12000:]
+    mine, morgan = TK.j0_judge(x, ref, lag, half, MORGAN), BSR.j0_judge(x, ref, lag, half)
+    got = mine(y)
+    assert got == morgan(y) and 0 < got[0] < math.inf
+    assert TK.half_judge(x, ref, lag, MORGAN)(y, half) == got[0]
+    for bad in (np.zeros(len(y)), np.full(len(y), np.nan)):
+        assert mine(bad) == morgan(bad) and mine(bad)[0] == math.inf == TK.half_judge(x, ref, lag, MORGAN)(bad, half)
+
+
+def test_the_judge_follows_the_plugins_own_latency():
+    """A render 11 samples later from a plugin whose latency is 11 more reads the same; at Morgan's latency it does not."""
+    np = need_audio()
+    x, y, ref = guitar().astype(np.float32), coloured(guitar()), coloured(guitar(), 0.2)[12000:]
+    late = np.concatenate([np.zeros(11), y[:-11]])
+    want = TK.j0_judge(x, ref, 5, "A", MORGAN)(y)[0]
+    assert TK.j0_judge(x, ref, 5, "A", MORGAN + 11)(late)[0] == pytest.approx(want, rel=1e-9)
+    assert TK.j0_judge(x, ref, 5, "A", MORGAN)(late)[0] != pytest.approx(want, rel=1e-4)
+    assert TK.half_judge(x, ref, 5, MORGAN + 11)(late, "B") == pytest.approx(TK.half_judge(x, ref, 5, MORGAN)(y, "B"), rel=1e-9)
+    assert TK.judge_lag(5, MORGAN) == 5 and TK.judge_lag(5, 51) == 6 and TK.judge_lag(0, MORGAN + 11) == -11
+
+
+# --- stub renderers ------------------------------------------------------------------------------------------------------------------
+
+def unit_of(x, key):
+    return float(x[tuple(key.rsplit("/", 1))])
+
+
+def smooth(x):
+    """A level with one broad peak over a few knobs and two switches, so sweeps improve and pattern moves run."""
+    s = T.to_s(x)
+    d = sum((float(s[k]) - u) ** 2 for k, u in ((VOLUME, 0.9), (TREBLE, 0.1), (BASS, 0.8), (T.CAB_PLACE["right"][0], 0.2)))
+    d += sum((float(s[k]) / 24 - u) ** 2 for k, u in ((T.EQ_BANDS[2], 0.3), (T.EQ_BANDS[6], -0.2)))
+    return 0.2 + 0.5 * math.exp(-d) + 0.04 * T.is_on(s, T.DRIVES[0]) + 0.03 * T.is_on(s, T.ROOMS["left"][0]) + (
+        0.02 * (s[T.MIC_KEYS["left"]] == "7"))
+
+
+def maker(gain=None, off=lambda n: 1.0):
+    """-> (make, the renderers made). off(n): a factor on every render of the n-th process."""
+    made = []
+
+    def make():
+        n = len(made)
+        made.append(T.StubRenderer(lambda x: (gain or T.StubRenderer.hashed)(x) * off(n)))
+        return made[-1]
+    return make, made
+
+
+def ones():
+    return need_audio().ones(64, "float32")
+
+
+def start_of(channel="rhythm", **over):
+    return T.to_x(T.choose_start(T.stub_settings(channel, **over), FACTORY["neutral"])[1])
+
+
+CONFIG = {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": []}
+P = {"pkey": "made-up", "channel": "rhythm", "given_sha256": "given"}
+
+
+# --- the staging is Morgan's ---------------------------------------------------------------------------------------------------------
+
+def morgans_stage(monkeypatch, start, ref, judge, make, dropped, budget):
+    """`board_search_run.stage` with its Morgan-wired names patched to the same stub dims (TRIAL_ORDER_RULE)."""
+    from learn import board_search_run as BSR
+    from learn import full_controls as F
+    from learn import full_controls_c1b as C
+    from learn import tk_render as R
+
+    canon = R.make_canon(FACTORY)
+    for module, name, stand_in in (
+            (F, "c1a_space", lambda amp, x: R.step_dims("1", x, FACTORY, dropped)), (F, "make_canon", lambda amp: canon),
+            (C, "rooms_dims", lambda x: R.step_dims("2A", x, FACTORY, dropped)), (C, "make_canon", lambda amp: canon),
+            (C, "mics_eq_dims", lambda x, amp, lists: R.step_dims("2B", x, FACTORY, dropped)),
+            (C, "c1b_start", lambda label, amp: canon(T.to_x(label))), (C, "raw_start", lambda label, amp: T.to_x(label)),
+            (C, "audible_change", lambda *a: []), (C, "dry_start_problems", lambda *a: []), (C, "plugin", lambda x, amp: x)):
+        monkeypatch.setattr(module, name, stand_in)
+    return BSR.stage({"pkey": "made-up", "amp": "made-up", "select": T.SELECT}, ones(), judge, make, None, start, ref,
+                     T.SEARCH_TOL, log=lambda m: None, budget=budget)
+
+
+CASES = {
+    "hashed": {}, "smooth": {"gain": smooth}, "lead": {"channel": "lead"},
+    "pedals and rooms on": {"gain": smooth, "over": {T.COMP[0]: "true", T.DRIVES[5]: "true", T.ROOMS["right"][0]: "true"}},
+    "left cab off": {"over": {T.CAB_ON["left"]: "false"}}, "right cab off": {"over": {T.CAB_ON["right"]: "false"}},
+    "dropped": {"gain": smooth, "dropped": (T.ATTENUATION, T.EQ_BANDS[0], T.ROOMS["left"][1])},
+    "a short budget": {"gain": smooth, "budget": 30},
+    "step 2 misses once": {"off": lambda n: 1.5 if n == 1 else 1.0}, "step 2 misses twice": {"off": lambda n: 1.5 if n in (1, 2) else 1.0},
+    "the final is too quiet": {"off": lambda n: 1e-4 if n == 2 else 1.0},
+    "both": {"off": lambda n: 1.5 if n in (1, 2) else 1e-4 if n == 3 else 1.0},
+    "a start miss": {"off": lambda n: 1.5},
+}
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_the_trial_order_is_morgans(monkeypatch, name):
+    need_audio()
+    case = CASES[name]
+    T.install_stubs(monkeypatch, "tk_render")
+    gain, off, dropped, budget = case.get("gain"), case.get("off", lambda n: 1.0), case.get("dropped", ()), case.get("budget", 200)
+    start, judge = start_of(case.get("channel", "rhythm"), **case.get("over", {})), T.stub_judge()
+    ref = judge((gain or T.StubRenderer.hashed)(start) * ones())[0]
+    make, mine = maker(gain, off)
+    got = TK.stage(P, ones(), judge, make, FACTORY, start, ref, T.SEARCH_TOL, {**CONFIG, "dropped": list(dropped)}, budget=budget,
+                   **QUIET)
+    make, theirs = maker(gain, off)
+    want = morgans_stage(monkeypatch, start, ref, judge, make, dropped, budget)
+    assert [r.calls for r in mine] == [r.calls for r in theirs] and all(r.closed for r in mine)  # every setting, every process
+    assert got["renders"] == want["renders"] == sum(r.renders for r in mine)
+    if name == "a start miss":
+        assert got["refused"] == want["refused"] and set(got["refused"]) == {"start"}
+        assert all(got[f] is None for f in TK.REFUSED_FIELDS)
+        return
+    for f in ("step1", "step2", "final_fresh", "fallback", "searched_dims", "budget", "start_settings", "tolerance"):
+        assert got[f] == want[f], f
+    assert got["answer"]["settings"] == want["answer"]["settings"] and got["refused"] is None
+    assert got["step1"]["evaluations"] == budget or name in ("hashed", "lead", "left cab off", "right cab off")
+    kind = {"step 2 misses once": "raw_after_miss", "step 2 misses twice": "refused", "both": "refused"}.get(name, "canonical")
+    assert got["step2"]["start_kind"] == kind
+    assert got["fallback"] == {"the final is too quiet": "step1", "both": "start"}.get(name)
+    if dropped:
+        asked = {k for k in T.SEARCHED if len({r[tuple(k.rsplit("/", 1))] for m in mine for r in m.calls}) > 1}
+        assert not asked & set(dropped) and asked
+
+
+def test_a_wet_start_is_refused(monkeypatch):
+    T.install_stubs(monkeypatch, "tk_render")
+    wet = {**start_of(), tuple("reverb/reverbActive".rsplit("/", 1)): "true"}
+    with pytest.raises(SystemExit, match="starts dry"):
+        TK.stage(P, ones(), T.stub_judge(), maker()[0], FACTORY, wet, 1.0, T.SEARCH_TOL, CONFIG)
+
+
+# --- one search, its records and the two fresh renders ------------------------------------------------------------------------------------
+
+def run(folder, make, start=None, p=P, config=CONFIG, judge=None, x=None, lag=0, **kw):
+    return TK.search(p, ones() if x is None else x, judge or T.stub_judge(), make, FACTORY, start or start_of(), config, folder,
+                     lag, **QUIET, **kw)
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_a_search_hands_over_its_two_fresh_renders_and_nothing_renders_again(monkeypatch, tmp_path, mode):
+    np = need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    make, made = maker(smooth)
+    kept, config, folder = [], {**CONFIG, "mode": mode}, tmp_path / T.ROOT_DIR / "fit" / "run"
+    rec = run(folder, make, config=config, keep=lambda which, y: kept.append((which, y)))
+    used = sum(r.renders for r in made)
+    assert [w for w, _ in kept] == ["start", "final"]                            # U3 reads its held half from these two
+    judge, (first, last) = T.stub_judge(), (y for _, y in kept)
+    assert judge(first)[0] == rec["step1"]["start"]["ref_value"] and judge(last)[0] == rec["final_fresh"]["value"]
+    assert judge(last)[2] == rec["final_fresh"]["render_sha256"] and judge(last[32:])[0] < judge(first[32:])[0]
+    assert rec["renders"] == used <= T.fit_renders(mode) and used > 0.9 * T.fit_renders(mode)
+    assert (made[0].calls[0], made[-1].calls[-1]) == (start_of(), T.to_x(rec["answer"]["settings"]))
+    assert T.record_problems("search", rec) == [] and rec["path"] == "fit/run/search.json"
+    start_rec = json.loads((folder / "start.json").read_text())
+    assert T.record_problems("start", start_rec) == [] and start_rec["renders"] == 2
+    assert json.loads((folder / "search.json").read_text()) == json.loads(json.dumps(rec))
+    assert run(folder, make, config=config, keep=lambda *a: kept.append(a)) == json.loads(json.dumps(rec))
+    assert sum(r.renders for r in made) == used and len(kept) == 2               # taken up: no render, no call
+    assert rec["at_limit"] == TK.range_ends(rec["searched_dims"], rec["answer"]["settings"], rec["start_settings"])
+    assert np.isfinite(rec["step1"]["curve"]).all()
+
+
+@pytest.mark.parametrize("budget", [60, 200])
+def test_what_tk_fit_reads_of_a_search(monkeypatch, tmp_path, budget):
+    """U3's contract: the checkpoints' and the start's values, the hashes of the very audio `keep` is given (float64 on
+    disk, as a fit stores it), and `renders` with the start's in it."""
+    np = need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    make, made = maker(smooth)
+    judge = T.stub_judge()
+    rec = run(tmp_path, make, budget=budget, judge=judge,
+              keep=lambda which, y: np.save(tmp_path / f"{which}.npy", np.asarray(y, np.float64)))
+    rec = json.loads(json.dumps(rec))
+    curve, start = rec["step1"]["curve"], json.loads((tmp_path / "start.json").read_text())
+    assert set(rec["step1"]["checkpoints"]) >= {str(c) for c in T.CHECKPOINTS}
+    for c in T.CHECKPOINTS:
+        assert rec["step1"]["checkpoints"][str(c)]["value"] == min(curve[:c])    # the best so far; no trial is unusable here
+    assert rec["step1"]["start"]["value"] == curve[0] == pytest.approx(start["value"], rel=T.SEARCH_TOL)
+    for which, held in (("start", start), ("final", rec["final_fresh"])):
+        assert judge(np.load(tmp_path / f"{which}.npy"))[2] == held["render_sha256"]
+    assert start["renders"] == 2 and rec["renders"] == 2 + rec["stage_renders"] == sum(r.renders for r in made)
+
+
+def test_the_real_judges_hash_survives_the_fits_float64_copy(tmp_path):
+    """The plugin renders float32; a fit keeps float64. The judge's sha256 is of the judged section either way."""
+    np = need_audio()
+    x, y = guitar().astype(np.float32), coloured(guitar()).astype(np.float32)
+    judge = TK.j0_judge(x, guitar()[12000:], 0, "A", MORGAN)
+    np.save(tmp_path / "start.npy", np.asarray(y, np.float64))
+    assert judge(np.load(tmp_path / "start.npy")) == judge(y)
+
+
+def test_a_stored_record_of_anything_else_is_not_taken_up(monkeypatch, tmp_path):
+    np = need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    run(tmp_path, maker(smooth)[0], budget=10)
+    for change in ({"p": {**P, "given_sha256": "another"}}, {"x": 2 * np.ones(64, np.float32)}, {"lag": 3}, {"budget": 11},
+                   {"config": {**CONFIG, "latency": 61}}, {"config": {**CONFIG, "mode": "fresh"}},
+                   {"config": {**CONFIG, "dropped": [T.ATTENUATION]}}):
+        with pytest.raises(SystemExit, match="another"):
+            run(tmp_path, maker(smooth)[0], **{"budget": 10, **change})
+
+
+def test_an_interrupted_search_takes_up_its_start(monkeypatch, tmp_path):
+    need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+
+    def stop(x):
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path, maker(lambda x, n=itertools.count(): smooth(x) if next(n) < 9 else stop(x))[0])
+    assert [f.name for f in tmp_path.iterdir()] == ["start.json"]
+    kept = {}
+    make, made = maker(smooth)
+    rec = run(tmp_path, make, budget=10, keep=kept.__setitem__)
+    assert set(kept) == {"final"} and rec["renders"] == 2 + sum(r.renders for r in made)     # the stored start is counted
+
+
+def test_a_start_miss_is_run_once_more_and_only_once(monkeypatch, tmp_path):
+    need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    make, made = maker(smooth, lambda n: 1.5 if n == 1 else 1.0)                  # the first attempt's step 1 is off
+    rec = run(tmp_path / "a", make, budget=10)
+    first = json.loads((tmp_path / "a" / "search.json").read_text())
+    assert set(first["refused"]) == {"start"} and rec["refused"] is None and rec["path"] == "a/search-rerun.json"
+    assert rec["renders"] == sum(r.renders for r in made) and (tmp_path / "a" / "search-rerun.json").exists()
+    assert run(tmp_path / "a", make, budget=10)["answer"] == rec["answer"]       # taken up
+    make, made = maker(smooth, lambda n: 1.0 if n == 0 else 1.5)
+    rec = run(tmp_path / "b", make, budget=10)
+    assert set(rec["refused"]) == {"start"} and len(made) == 3 and T.record_problems("search", rec) == []
+    run(tmp_path / "b", make, budget=10)
+    assert len(made) == 3                                                        # never a third
+
+
+def test_a_start_without_a_score_is_refused(monkeypatch, tmp_path):
+    need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    make, made = maker(smooth)
+    rec = run(tmp_path, make, judge=lambda y, xs=None: (math.inf, -1.0, "x"))
+    assert rec["refused"] == {"start_score": math.inf} and rec["renders"] == 2 == sum(r.renders for r in made)
+    assert run(tmp_path, make) == rec
+
+
+def test_a_plugin_that_does_not_start_stops_the_search(monkeypatch, tmp_path):
+    need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    with pytest.raises(T.Silent):
+        run(tmp_path, maker(lambda x: 0.0)[0])
+    assert not (tmp_path / "start.json").exists()
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_a_silent_trial_is_the_worst_not_the_end(monkeypatch, tmp_path, mode):
+    need_audio()
+    T.install_stubs(monkeypatch, "tk_render")
+    rec = run(tmp_path, maker(lambda x: smooth(x) if unit_of(x, TREBLE) < 0.6 else 0.0)[0], config={**CONFIG, "mode": mode},
+              budget=60)
+    curve = json.loads((tmp_path / "search.json").read_text())["step1"]["curve"]
+    assert math.inf in curve and rec["fallback"] is None and rec["final_fresh"]["value"] < curve[0]
+
+
+# --- the replay ----------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("gain", [None, smooth])
+def test_the_replay_walks_the_searchs_own_path(monkeypatch, tmp_path, gain):
+    need_audio()
+    from learn import board_tame as BT
+
+    T.install_stubs(monkeypatch, "tk_render")
+    run(tmp_path, maker(gain)[0], config={**CONFIG, "dropped": [T.ATTENUATION]})
+    rec = json.loads((tmp_path / "search.json").read_text())
+    got = TK.replay(rec, FACTORY)
+    assert got["answer_matches"] is True and got["path"][0] == rec["start_settings"]
+    assert got["path_values"] == BT.path_values(got["path"]) and len(got["path"]) > 2
+    assert got["path"][-1] == rec["answer"]["settings"] or got["step2"]["xb"] == got["step2"]["xa"]
+    for spoil in (lambda r: r["step1"]["trials"][3]["t"].update({VOLUME: "0.123"}), lambda r: r["step1"]["trials"].pop(),
+                  lambda r: r["step1"]["searched_keys"].pop(), lambda r: r["dropped"].clear(),
+                  lambda r: r["step2"]["trace"].pop(), lambda r: r["answer"]["settings"].update({VOLUME: "0.123"})):
+        bad = json.loads(json.dumps(rec))
+        spoil(bad)
+        with pytest.raises(BT.ReplayMismatch):
+            TK.replay(bad, FACTORY)
+    loose = TK.replay({**rec, "answer": {"settings": {}}}, FACTORY, strict=False)
+    assert loose["step2"] is None and "stored one" in loose["step2_error"] and loose["path"]
+
+
+def test_the_replay_is_morgans_on_the_same_dims(monkeypatch, tmp_path):
+    need_audio()
+    from learn import board_tame as BT
+
+    T.install_stubs(monkeypatch, "tk_render")
+    rec = run(tmp_path, maker(smooth)[0])
+    with monkeypatch.context() as m:
+        morgans_stage(m, start_of(), 1.0, T.stub_judge(), maker(smooth)[0], (), 1)                # patches Morgan's names
+        want = BT.replay({**rec, "amp": "made-up"}, None)
+    got = TK.replay(rec, FACTORY)
+    assert got["path"] == want["path"] and got["path_values"] == want["path_values"]
+    assert got["step2"]["xb"] == want["step2"]["xb"] and got["step1"]["accepted"] == want["step1"]["accepted"]
+
+
+# --- the trim-back and the level ------------------------------------------------------------------------------------------------------------
+
+def noise(n=60000, seed=3):
+    np = need_audio()
+    return (0.1 * np.random.default_rng(seed).standard_normal(n)).astype(np.float32)
+
+
+def db(v):
+    return 10 ** (v / 20)
+
+
+def loud(x):
+    """The smooth level behind an output gain, 6 dB quieter with the reverb on."""
+    s = T.to_s(x)
+    return smooth(x) * db(float(s[T.OUTPUT]) - 6 * T.is_on(s, "reverb/reverbActive"))
+
+
+def faint(x):
+    """`loud` with one pedal that hardly matters: the search turns it on, the trim can give it back."""
+    return loud(x) * (1 + 0.0005 * T.is_on(T.to_s(x), T.DRIVES[5]))
+
+
+def by_level(x32, share):
+    """A judge whose best render plays at `share` of the input's level."""
+    np = need_audio()
+    return T.stub_judge(share * float(np.sqrt(np.mean(np.square(np.asarray(x32, np.float64))))))
+
+
+WET = {"reverb/reverbActive": "true", "reverb/reverbMix": "0.3", "wahParameters/sectionActive": "true", "delay/delayMix": "0.2",
+       T.GATE[0]: "true", T.GATE[1]: "-70"}
+
+
+@pytest.fixture
+def stock(monkeypatch):
+    need_audio()
+    from learn import board_tame_run as TR
+
+    monkeypatch.setattr(TR, "stock_dis", lambda cls: (["made-up 1", "made-up 2"], [noise(seed=11), noise(seed=12)]))
+
+
+def searched(monkeypatch, folder, gain, given, share=0.8, config=CONFIG, budget=60, stock_gain=None):
+    """A search and its trim on the same stub. stock_gain(x): a factor on the stock DIs only.
+    -> (record, the trim's answer, the renderers the trim made, make)."""
+    T.install_stubs(monkeypatch, "tk_render")
+    x32, made = noise(), []
+
+    class Renderer(T.StubRenderer):
+        def render(self, di, select, x):
+            y = super().render(di, select, x)
+            return y if stock_gain is None or di[0] == x32[0] else y * stock_gain(x)
+
+    def make():
+        made.append(Renderer(gain))
+        return made[-1]
+    judge, start = by_level(x32, share), T.to_x(T.choose_start(given, FACTORY["neutral"])[1])
+    rec = run(folder, make, start, {**P, "given_sha256": T.settings_sha(given)}, config, judge, x32, budget=budget)
+    given_lufs = TK.stock_lufs(make, given, "clean")
+    made.clear()
+    return rec, TK.trim(rec, given, "clean", given_lufs, x32, judge, make, FACTORY, config, **QUIET), made, make
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_the_trim_goes_back_toward_the_start_and_keeps_the_given_gate(monkeypatch, tmp_path, stock, mode):
+    given = T.stub_settings(**WET)
+    rec, got, made, make = searched(monkeypatch, tmp_path, faint, given, config={**CONFIG, "mode": mode})
+    last = got["record"]["passes"][-1]
+    assert got["fallback"] is None and got["record"]["kept"] == "trim" and last["level_ok"]
+    assert got["renders"] == sum(r.renders for r in made) and last["final_fresh"]["loss"] <= T.TRIM_EPS + T.SEARCH_TOL
+    assert {k: got["settings"][k] for k in T.GATE} == {k: given[k] for k in T.GATE}
+    assert TK.not_dry(got["settings"]) == [] and got["settings"][T.OUTPUT] == given[T.OUTPUT]
+    start, answer = rec["start_settings"], rec["answer"]["settings"]
+    moved, left = ({k for k in T.SEARCHED if s[k] != start[k]} - set(T.GATE) for s in (answer, got["settings"]))
+    assert moved - left == {T.DRIVES[5]} and left < moved and last["trim"]["steps"] and "result" not in last["trim"]
+    assert json.loads(json.dumps(got["record"]))["eps"] == T.TRIM_EPS
+    settings, level, used = TK.set_level(make, T.merge_block(got["settings"], T.dry(given)[1]), TK.stock_lufs(make, given, "clean"),
+                                         "clean", got["lufs"])
+    assert used == 0 and {"from", "to", "wanted", "shortfall"} <= set(level) and level["shortfall"] == 0
+    assert {k: v for k, v in settings.items() if k in T.BLOCK_KEYS} == {k: given[k] for k in T.BLOCK_KEYS}     # the wah too
+    played, asked = (TK.stock_lufs(make, s, "clean") for s in (settings, given))
+    assert sum(played) / 2 == pytest.approx(sum(asked) / 2, abs=0.06)            # the plugin's 0.1 dB steps
+    assert TK.set_level(make, settings, asked, "clean")[2] == 4                  # measured when it is not handed over
+
+
+def volume_only(floor_db):
+    """The level is the volume's alone, down to floor_db at 0."""
+    return lambda x: db(floor_db * (1 - unit_of(x, VOLUME)) + float(x[tuple(T.OUTPUT.rsplit("/", 1))]))
+
+
+def test_the_level_condition_holds_the_trim_to_what_the_output_gain_can_reach(monkeypatch, tmp_path, stock):
+    """The judge wants a render 56 dB down; the output control has 24 dB."""
+    from learn import loudness_step as L
+
+    given = T.stub_settings(**{VOLUME: "1"})
+    rec, got, made, _ = searched(monkeypatch, tmp_path, volume_only(-56), given, share=db(-56))
+    trim = got["record"]["passes"][0]["trim"]
+    assert 56 * (1 - float(rec["answer"]["settings"][VOLUME])) > L.RANGE[1] + 1 and trim["level"]["repaired"]
+    assert got["fallback"] is None and len(got["record"]["passes"]) == 1
+    down = 56 * (1 - float(got["settings"][VOLUME]))
+    assert down <= L.RANGE[1] + 1 + 1e-6 and abs(got["record"]["passes"][0]["level"]["shortfall"]) <= 1
+
+
+def test_a_miss_on_the_stock_dis_is_repaired_once_with_the_measured_excess(monkeypatch, tmp_path, stock):
+    given = T.stub_settings(**{VOLUME: "1"})
+
+    def quieter(x):
+        return db(-12 * (1 - unit_of(x, VOLUME)))
+    rec, got, made, _ = searched(monkeypatch, tmp_path, volume_only(-30), given, share=db(-24), stock_gain=quieter)
+    one, two = got["record"]["passes"]
+    assert one["level_ok"] is False and two["level_ok"] is True and got["fallback"] is None
+    assert one["level_extra"] == 0 and two["level_extra"] == pytest.approx(one["level"]["shortfall"] - 1)
+    assert got["renders"] == sum(r.renders for r in made)
+
+
+def test_a_second_miss_falls_back(monkeypatch, tmp_path, stock):
+    given = T.stub_settings(**{T.EQ_SWITCH: "false"})
+
+    def far(x):                                                                  # every form the search can write is 45 dB down
+        return db(-45 * T.is_on(T.to_s(x), T.EQ_SWITCH))
+    rec, got, made, _ = searched(monkeypatch, tmp_path, loud, given, stock_gain=far)
+    assert got["fallback"] == "tame_level" and got["settings"] is None and len(got["record"]["passes"]) == 2
+    assert got["record"]["passes"][0]["level_ok"] is False
+    assert got["record"]["kept"] == "fallback" and got["renders"] == sum(r.renders for r in made)
+
+
+def test_an_answer_that_does_not_render_back_falls_back_after_two_tries(monkeypatch, tmp_path, stock):
+    given = T.stub_settings()
+    rec, got, _, make = searched(monkeypatch, tmp_path, loud, given)
+    x32 = noise()
+    args = (given, "clean", [-20.0, -20.0], x32, by_level(x32, 0.8), make, FACTORY, CONFIG)
+    off = {**rec, "final_fresh": {**rec["final_fresh"], "value": 1.02 * rec["final_fresh"]["value"]}}
+    got = TK.trim(off, *args, **QUIET)
+    assert got["fallback"] == "tame_reference" and got["renders"] == 4 and got["record"]["reference"]["attempt"] == 1
+    for kind in ("step1", "start"):                                              # the search's own fallback: no fresh final of it
+        got = TK.trim({**rec, "fallback": kind, "final_fresh": {**rec["final_fresh"], "value": math.inf}}, *args, **QUIET)
+        assert got["fallback"] == "tame_reference" and got["renders"] == 0
+    got = TK.trim({**rec, "budget": rec["budget"] + 1}, *args, **QUIET)
+    assert got["fallback"] == "tame_replay" and got["renders"] == 0 and got["record"]["replay_error"]
+
+
+def test_an_unusable_trimmed_render_leaves_the_searchs_answer(monkeypatch, tmp_path, stock):
+    from learn import scratch_search as SS
+
+    given = T.stub_settings(**WET)
+    rec, got, _, make = searched(monkeypatch, tmp_path, loud, given)
+    x32, asked = noise(), []
+    judge = by_level(x32, 0.8)
+
+    def fails_on_the_trimmed(y, xs=None):
+        asked.append(xs)
+        fresh = T.to_s(xs) == got["settings"] and sum(T.to_s(a) == got["settings"] for a in asked) > 1
+        return (math.inf, None, "x") if fresh else judge(y, xs)
+    out = TK.trim(rec, given, "clean", TK.stock_lufs(make, given, "clean"), x32, fails_on_the_trimmed, make, FACTORY, CONFIG, **QUIET)
+    if out["record"]["kept"] == "trim":                                          # the trimmed setting was first asked fresh
+        pytest.fail("the fresh render was not the second one of that setting")
+    assert out["record"]["kept"] == "search_answer" and SS.usable(math.inf, None, -57)
+    assert out["settings"] == {**rec["answer"]["settings"], **{k: given[k] for k in T.GATE}}
+
+
+def test_a_silent_stock_render_stops(monkeypatch, stock):
+    with pytest.raises(T.Silent):
+        TK.stock_lufs(maker(lambda x: 0.0)[0], T.stub_settings(), "clean")
+    with pytest.raises(RuntimeError, match="silent"):
+        TK.stock_lufs(maker(lambda x: 1e-9)[0], T.stub_settings(), "clean")
+
+
+# --- one song --------------------------------------------------------------------------------------------------------------------------------
+
+SONG, OTHER = T.STUB_TAGS[0], T.STUB_TAGS[5]
+N_STEM = 266000                                                                  # 5.5 s and a little: half A whole
+
+
+def stored_song(data, tag, cls="crunch", carrier=True, blank=False):
+    """A made-up stored run where the released songs' are."""
+    np = need_audio()
+    from learn import board_rebuild_run as RR
+    from learn import board_tame as BT
+    from learn import product_rebuild as PR
+    from learn import scratch_search as SS
+
+    d = data / BT.SONG_SETS["released"]["dir"] / tag
+    d.mkdir(parents=True)
+    di = guitar(len(tag), N_STEM / 48000).astype(np.float32)
+    stem = np.zeros(N_STEM, np.float32) if blank else coloured(di, 0.3).astype(np.float32)
+    np.savez(d / "window.npz", stem=stem)
+    np.save(d / "rebuilt.npy", di.astype(np.float64))
+    (d / "rebuild.json").write_text(json.dumps({"fallback": None, "stem_sha256": SS.npy_sha(np.asarray(stem, np.float64)),
+                                                "di_sha256": PR.file_sha(d / "rebuilt.npy")}))
+    (d / "preset.json").write_text(json.dumps({"cls": cls}))
+    sha = SS.npy_sha(RR.silence_plus(di)) if carrier else "another"
+    (d / "carrier.json").write_text(json.dumps({"carrier_sha256": sha}))
+    return d
+
+
+@pytest.fixture
+def songs(monkeypatch, tmp_path, stock):
+    """Two stored songs, a small budget, a judge that hears level, and the guards open for `phase`."""
+    need_audio()
+    from learn import board_build as BB
+    from learn import board_dial_run as DR
+    from learn import product_rebuild as PR
+
+    def checks(x, gin):
+        return x, {"why": None}
+    monkeypatch.setattr(BB, "carrier_checks", checks)
+    monkeypatch.setattr(PR, "lufs_carrier_checks", checks)
+    monkeypatch.setattr(PR, "average_refusal", lambda path=None: None)
+    monkeypatch.setattr(DR, "released_songs", lambda: [["released", t] for t in T.STUB_TAGS])
+    monkeypatch.setattr(T, "BUDGETS", {"step1": 25, "rooms": 6, "mics_eq": 10})
+    real = TK.j0_judge
+    monkeypatch.setattr(TK, "j0_judge", lambda x32, *a: by_level(x32, 0.8))
+    for tag in (SONG, OTHER):
+        stored_song(tmp_path, tag)
+    T.stub_draw(tmp_path)
+
+    def phase(name, **kw):
+        T.install_stubs(monkeypatch, "tk_render", "tk_fit", phase=name, data=tmp_path, **kw)
+    phase("B")
+    return type("Songs", (), {"data": tmp_path, "phase": staticmethod(phase), "judge": staticmethod(real), "made": None})
+
+
+def route(songs, given, tag=SONG, cls="crunch", gain=loud, off=lambda n: 1.0, **kw):
+    make, songs.made = maker(gain, off)
+    return TK.song_route(tag, given, cls, data=songs.data, make=make, **{**QUIET, **kw})
+
+
+def folder_of(songs, tag=SONG):
+    return T.path_of("song", songs.data, tag=tag)
+
+
+def test_a_song_goes_through_the_whole_route(songs):
+    given = T.stub_settings(**WET)
+    rec = route(songs, given)
+    assert T.record_problems("route", rec) == [] and (rec["route"], rec["code"], rec["reason"]) == ("search", None, None)
+    assert rec["wah"] is True and rec["start_form"] == T.START_FORMS[0] and rec["levelling"] == "lufs" and not rec["class_clash"]
+    assert all(rec["settings"][k] == given[k] for k in T.BLOCK_KEYS + T.GATE) and rec["block"] == T.dry(given)[1]
+    assert set(rec["settings"]) == set(given) and rec["settings"] != given
+    assert rec["renders"] == sum(r.renders for r in songs.made) and rec["trim"]["passes"] and rec["level"]["to"] is not None
+    assert set(rec["at_limit"]["after"]) <= set(rec["at_limit"]["before"]) and all(rec["hashes"].values())
+    wet = [r for r in songs.made for c in r.calls if T.to_s(c)["reverb/reverbActive"] == "true"]
+    assert len(wet) == 8                                                         # the 4 stock-DI renders of each preset only
+    assert json.loads((folder_of(songs) / "route.json").read_text()) == json.loads(json.dumps(rec))
+    made = len(songs.made)
+    again = TK.song_route(SONG, given, "crunch", data=songs.data, make=lambda: pytest.fail("rendered"), **QUIET)
+    assert again == json.loads(json.dumps(rec)) and len(songs.made) == made
+    for other, cls in (({**given, VOLUME: "0.9"}, "crunch"), (given, "clean")):
+        with pytest.raises(SystemExit, match="another"):
+            route(songs, other, cls=cls)
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_every_render_of_the_route_names_every_writable_control(songs, mode):
+    """TkRenderer.render's contract: `x` holds each key that is not NEVER, as text: trials, trim and stock DIs alike."""
+    whole = {tuple(k.rsplit("/", 1)) for g in T.GROUPS if g[1] != T.NEVER for k in g[2]}
+    rec = route(songs, T.stub_settings(**WET), config={**CONFIG, "mode": mode})
+    assert rec["route"] == "search" and sum(len(r.calls) for r in songs.made) == rec["renders"]
+    for x in (x for r in songs.made for x in r.calls):
+        assert whole <= set(x) and all(isinstance(v, str) for v in x.values())
+
+
+def test_an_interrupted_song_takes_up_its_search(songs):
+    def broken(n):
+        if n == 6:
+            raise KeyboardInterrupt
+        return 1.0
+    given = T.stub_settings()
+    with pytest.raises(KeyboardInterrupt):
+        route(songs, given, off=broken)
+    assert (folder_of(songs) / "search.json").exists() and not (folder_of(songs) / "route.json").exists()
+    before = json.loads((folder_of(songs) / "search.json").read_text())["renders"]
+    rec = route(songs, given)
+    assert rec["route"] == "search" and rec["renders"] == before + sum(r.renders for r in songs.made)
+
+
+def test_a_clash_with_the_stored_class_is_counted_and_levels_by_its_own(songs):
+    rec = route(songs, T.stub_settings(), cls="clean")
+    assert rec["class_clash"] and rec["stored_cls"] == "crunch" and rec["levelling"] == "rule" == json.loads(
+        (folder_of(songs) / "carrier.json").read_text())["levelling"]
+
+
+def no_route(songs, given, code, **kw):
+    """The declared failure: the given preset, unchanged, with its name. -> the record."""
+    rec = route(songs, given, **kw)
+    assert (rec["route"], rec["code"], rec["reason"]) == ("fallback", code, T.FALLBACKS[code])
+    assert rec["settings"] == given and rec["level"] is None and rec["given_sha256"] == T.settings_sha(rec["settings"])
+    assert T.record_problems("route", rec) == [] and rec["renders"] == sum(r.renders for r in songs.made)
+    return rec
+
+
+@pytest.mark.parametrize("code,over", [
+    ("custom_ir", {T.MIC_KEYS["right"]: T.CUSTOM_IR}), ("transpose", {"parameters/transpose": "2"}),
+    ("start_forms", {"ampParameters/sectionActive": "false"})])
+def test_a_given_preset_the_search_cannot_start_from(songs, code, over):
+    assert no_route(songs, T.stub_settings(**{**WET, **over}), code)["renders"] == 0
+
+
+def test_no_start_form(songs, monkeypatch):
+    from learn import tk_render as R
+
+    monkeypatch.setattr(R, "choose_start", lambda s, f: (None, None, {"gate on": ["x"]}))
+    assert no_route(songs, T.stub_settings(), "start_forms")["start_form_changes"] == {"gate on": ["x"]}
+
+
+@pytest.mark.parametrize("named,code", [("rebuild", "rebuild"), ("assets", "rebuild"), ("carrier", "carrier"), ("average", "average")])
+def test_a_carrier_that_failed(songs, monkeypatch, named, code):
+    from learn import board_build as BB
+    from learn import product_rebuild as PR
+
+    if named in ("rebuild", "assets"):
+        p = T.data_root(songs.data) / "auditions" / "product-2026-12-08" / SONG / "rebuild.json"
+        p.write_text(json.dumps({**json.loads(p.read_text()), "fallback": named}))
+    elif named == "carrier":
+        monkeypatch.setattr(BB, "carrier_checks", lambda x, gin: (None, {"why": "made up"}))
+    else:
+        monkeypatch.setattr(PR, "average_refusal", lambda path=None: "another average")
+    assert no_route(songs, T.stub_settings(**WET), code, cls="clean")["renders"] == 0
+
+
+def test_a_blank_reference(songs):
+    stored_song(songs.data, "stub-07", blank=True)
+    no_route(songs, T.stub_settings(), "reference", tag="stub-07")
+
+
+def test_the_searchs_own_refusals(songs, monkeypatch):
+    rec = no_route(songs, T.stub_settings(), "start_miss", off=lambda n: 1.0 if n == 0 else 1.5)
+    assert (folder_of(songs) / "search-rerun.json").exists() and rec["trim"] is None
+    monkeypatch.setattr(TK, "j0_judge", lambda *a: lambda y, xs=None: (math.inf, -1.0, "x"))
+    no_route(songs, T.stub_settings(), "start_score", tag=OTHER)
+
+
+def test_an_effect_in_the_answer(songs, monkeypatch):
+    real = TK.search
+
+    def wet(*a, **kw):
+        rec = real(*a, **kw)
+        rec["answer"]["settings"]["chorus/chorusActive"] = "true"
+        return rec
+    monkeypatch.setattr(TK, "search", wet)
+    no_route(songs, T.stub_settings(), "time_effects")
+
+
+@pytest.mark.parametrize("code", ["tame_replay", "tame_reference", "tame_level"])
+def test_the_trims_fallbacks(songs, monkeypatch, code):
+    real, seen = TK.trim, {}
+
+    def spoiled(rec, *a, **kw):
+        if code == "tame_replay":
+            rec = {**rec, "budget": rec["budget"] + 1}
+        if code == "tame_reference":
+            rec = {**rec, "final_fresh": {**rec["final_fresh"], "value": 2 * rec["final_fresh"]["value"]}}
+        if code == "tame_level":
+            a = (*a[:2], [v + 60 for v in a[2]], *a[3:])                         # a level no output gain reaches
+        seen.update(real(rec, *a, **kw))
+        return seen
+    monkeypatch.setattr(TK, "trim", spoiled)
+    rec = no_route(songs, T.stub_settings(**WET), code)
+    assert seen["fallback"] == code and rec["trim"] == seen["record"] and rec["at_limit"]["after"] == []
+
+
+def test_every_declared_fallback_is_tested_here():
+    text = pathlib.Path(__file__).read_text()
+    assert all(text.count(f'"{code}"') >= 1 for code in T.FALLBACKS)
+    used = set(re.findall(r'write\(given, "(\w+)"\)', SOURCE)) | set(re.findall(r'fallback="(\w+)"', SOURCE))
+    assert used <= set(T.FALLBACKS) and set(TK.CARRIER_CODES.values()) <= set(T.FALLBACKS)
+
+
+def test_a_carrier_off_the_stored_run_is_refused_not_a_fallback(songs):
+    stored_song(songs.data, "stub-08", carrier=False)
+    with pytest.raises(SystemExit, match="is not the stored"):
+        route(songs, T.stub_settings(), tag="stub-08")
+    assert not (folder_of(songs, "stub-08") / "route.json").exists()
+
+
+def test_a_changed_copy_is_refused(songs):
+    TK.prepare_song(SONG, "crunch", songs.data)
+    (folder_of(songs) / "window.npz").write_bytes(b"x")
+    with pytest.raises(SystemExit, match="stored run"):
+        TK.prepare_song(SONG, "crunch", songs.data)
+
+
+def test_the_real_judge_through_the_route(songs, monkeypatch):
+    """The stored carrier, the blanked stem and the lag reach the real J0: a stub that darkens with the treble finds it."""
+    np = need_audio()
+    monkeypatch.setattr(TK, "j0_judge", songs.judge)
+
+    class Dark(T.StubRenderer):
+        def render(self, di, select, x):
+            return coloured(np.asarray(super().render(di, select, x), np.float64), 0.9 * (1 - unit_of(x, TREBLE)))
+    seen = []
+    given = T.stub_settings(**{TREBLE: "0"})
+    rec = TK.song_route(SONG, given, "crunch", data=songs.data, make=lambda: Dark(lambda x: 1.0), **{
+        "log": seen.append, "config": {**CONFIG, "latency": MORGAN}})
+    found = json.loads((folder_of(songs) / "search.json").read_text())
+    assert rec["route"] == "search" and found["final_fresh"]["value"] < 0.8 * found["step1"]["start"]["value"]
+    assert float(rec["settings"][TREBLE]) > 0 and not any(str(found["final_fresh"]["value"])[:6] in m for m in seen)
+
+
+# --- what may run ---------------------------------------------------------------------------------------------------------------------------
+
+def test_only_a2s_song_runs_before_the_users_yes(songs):
+    given, where = T.stub_settings(), T.path_of("check_song", songs.data, tag=SONG)
+    songs.phase("A2")
+    for tag, folder in ((SONG, None), (SONG, folder_of(songs)), (OTHER, None), (OTHER, T.path_of("check_song", songs.data, tag=OTHER)),
+                        (OTHER, where), (SONG, songs.data / "elsewhere")):
+        with pytest.raises(SystemExit):
+            route(songs, given, tag=tag, folder=folder)
+        assert not songs.made and not T.path_of("song", songs.data, tag=tag).exists()
+    with pytest.raises(SystemExit):
+        TK.main(["song", OTHER, "--data-dir", str(songs.data)])
+    assert not where.exists() and not T.path_of("check_song", songs.data, tag=OTHER).exists()
+    assert route(songs, given, folder=where)["route"] == "search" and not folder_of(songs).exists()
+    songs.phase("B")                                                             # the yes: each song in its own folder
+    assert route(songs, {**given, VOLUME: "0.4"})["given_sha256"] != json.loads((where / "route.json").read_text())["given_sha256"]
+
+
+def test_the_command_takes_the_song_from_brd_tk_nows_entry(songs, monkeypatch, capsys):
+    import sys
+    import types
+
+    import learn
+
+    now, got = types.ModuleType("learn.board_tk_now"), []
+    now.load_entry = lambda data=None, entry=None: {SONG: {"settings": T.stub_settings(), "cls": "crunch"}}
+    monkeypatch.setitem(sys.modules, "learn.board_tk_now", now)
+    monkeypatch.setattr(learn, "board_tk_now", now, raising=False)
+    monkeypatch.setattr(TK, "song_route", lambda tag, given, cls, **kw: got.append((tag, cls, kw["data"])))
+    TK.main(["song", SONG, "--data-dir", str(songs.data)])
+    assert got == [(SONG, "crunch", str(songs.data))]
+    with pytest.raises(SystemExit, match="holds no preset"):
+        TK.main(["song", OTHER, "--data-dir", str(songs.data)])
+
+
+def test_the_machine_is_checked_only_for_the_real_plugin(monkeypatch):
+    from learn import product_parity as PP
+
+    seen = []
+    monkeypatch.setattr(PP, "disk_guard", lambda: seen.append("disk"))
+    monkeypatch.setattr(PP, "machine_check", lambda: seen.append("machine"))
+    TK.before_renders(lambda: None)
+    assert seen == []
+    TK.before_renders(None)
+    assert seen == ["disk", "machine"]
+
+
+# --- Phase A2 ----------------------------------------------------------------------------------------------------------------------------------
+
+CLEAN, CRUNCH = "stub/clean00#x1", "stub/crunch00#x1"
+THIRD = {"unit": "stub/crunch01#x1", "cls": "crunch", "channel": "rhythm"}
+WORKS, MORE = {CLEAN: -0.2, CRUNCH: -0.2}, {CLEAN: -0.2, CRUNCH: 0.0}
+
+
+def a2(songs, ds=WORKS, gain=loud, stop=None, **kw):
+    """Runs the check with fits that answer `ds`; stop: interrupted before that fit (0 is the first).
+    -> (its record, the units fitted)."""
+    songs.phase("A2", ds=ds)
+    from learn import tk_fit
+
+    real, asked = tk_fit.fit_one, []
+
+    def fit_one(row, **kws):
+        if len(asked) == stop:
+            raise KeyboardInterrupt
+        asked.append(row["unit"])
+        T.path_of("fit_run", songs.data, **row).mkdir(parents=True, exist_ok=True)
+        return real(row, **kws)
+    tk_fit.fit_one = fit_one
+    make, songs.made = maker(gain)
+    return TK.check(data=songs.data, make=make, **{**QUIET, **kw}), asked
+
+
+def stored(songs, name):
+    return json.loads(T.path_of(name, songs.data).read_text())
+
+
+def test_a2_reads_its_cell_from_the_stored_records(songs):
+    rec, asked = a2(songs)
+    assert rec == stored(songs, "a2") and T.record_problems("a2", rec) == [] and T.a2_code(rec) == "TKS-works"
+    assert asked == [CLEAN, CRUNCH] and [u["d"] for u in rec["units"]] == [pytest.approx(-0.2)] * 2
+    route_ = json.loads((T.path_of("check_song", songs.data, tag=SONG) / "route.json").read_text())
+    assert rec["song"]["tag"] == SONG and rec["song"]["route"] == route_["route"] == "search" and rec["song"]["wah"] is False
+    assert rec["renders"] == 2 * T.fit_renders() + route_["renders"] and rec["at_limit"][CLEAN]["after"] is None
+    assert rec["at_limit"][SONG] == {k: len(v) for k, v in route_["at_limit"].items()} and rec["seconds"] > 0
+    given = T.dry(T.stub_settings())[0]                                          # its class's factory start, dry, on Rhythm
+    assert route_["given_sha256"] == T.settings_sha(given) and not folder_of(songs).exists()
+    assert TK.a2_doc(stored(songs, "draw")["a2"], SONG, songs.data) == rec       # nothing but the files
+    with pytest.raises(SystemExit, match="written once"):
+        a2(songs)
+    for kw in ({"rerun": True}, {"reread": True}, {"rerun": True, "reread": True}):
+        with pytest.raises(SystemExit):
+            a2(songs, **kw)
+
+
+@pytest.mark.parametrize("ds,code", [(MORE, "TKS-more"), ({CLEAN: 0.0, CRUNCH: 0.0}, "TKS-flat"), ({CLEAN: 0.1, CRUNCH: -0.2}, "TKS-open")])
+def test_a2s_other_cells(songs, ds, code):
+    assert T.a2_code(a2(songs, ds)[0]) == code == TK.a2_codes(songs.data)["a2"]
+
+
+def test_a2_is_shut_without_its_guards(songs, monkeypatch):
+    songs.phase("C0")
+    with monkeypatch.context() as m:
+        m.setattr(T, "board_entry", lambda: {})
+        with pytest.raises(SystemExit):
+            TK.check(data=songs.data, make=maker()[0], **QUIET)
+    with pytest.raises(SystemExit, match="not yet seen"):
+        T.install_stubs(monkeypatch, "tk_render", "tk_fit", phase="A2", data=songs.data, dropped=[VOLUME])
+        TK.check(data=songs.data, make=maker()[0], **QUIET)
+    assert not T.path_of("check_song", songs.data, tag=SONG).exists() and not T.path_of("a2", songs.data).exists()
+    seen = T.path_of("dropped_seen", songs.data)
+    seen.parent.mkdir(parents=True, exist_ok=True)
+    seen.write_text(json.dumps({"keys": [VOLUME]}))
+    make, songs.made = maker(loud)
+    assert T.a2_code(TK.check(data=songs.data, make=make, **QUIET)) == "TKS-works"
+    assert len({c[tuple(VOLUME.rsplit("/", 1))] for r in songs.made for c in r.calls}) == 1       # dropped: never moved
+
+
+def test_an_interrupted_a2_resumes(songs):
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, stop=1)
+    assert not T.path_of("a2", songs.data).exists()
+
+    def stops(x, n=itertools.count()):
+        if next(n) == 30:
+            raise KeyboardInterrupt
+        return loud(x)
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, gain=stops)
+    first = T.path_of("fit", songs.data, unit=CLEAN, cls="clean", channel="rhythm").read_bytes()
+    rec, _ = a2(songs)
+    assert T.a2_code(rec) == "TKS-works" and T.path_of("fit", songs.data, unit=CLEAN, cls="clean", channel="rhythm").read_bytes() == first
+
+
+def test_a_route_that_raises_is_the_songs_fault_and_is_not_tried_again(songs):
+    """Recorded by name; a resumed check reads it; the one rerun moves it aside."""
+    rec, _ = a2(songs, gain=lambda x: 0.0)
+    where = T.path_of("check_song", songs.data, tag=SONG)
+    assert T.a2_code(rec) == "TKS-fault" and rec["song"]["route"] is None and "Silent" in rec["faults"][0]
+    assert rec["faults"][0].startswith("the song: ") and rec["song"]["record_sha256"]
+    T.path_of("a2", songs.data).unlink()                                         # as if stopped before the record was written
+    assert a2(songs)[0] == rec and songs.made == []
+    again, asked = a2(songs, rerun=True)
+    assert T.a2_code(again) == "TKS-works" and again["song"]["route"] == "search" and again == stored(songs, "a2_rerun")
+    assert (T.aside_path(where) / TK.FAULT_FILE).exists() and [u["record_sha256"] for u in again["units"]] == [
+        u["record_sha256"] for u in rec["units"]] and stored(songs, "a2") == rec
+    with pytest.raises(SystemExit):
+        a2(songs, rerun=True)
+
+
+def test_a_refusal_is_not_a_fault(songs, monkeypatch):
+    def refuses(*a, **kw):
+        raise SystemExit("DISK GUARD")
+    monkeypatch.setattr(TK, "song_route", refuses)
+    with pytest.raises(SystemExit, match="DISK GUARD"):
+        a2(songs)
+    assert not T.path_of("a2", songs.data).exists() and not T.path_of("check_song", songs.data, tag=SONG).exists()
+
+
+def test_a_route_record_without_a_preset_or_a_named_fallback_is_a_fault(songs):
+    a2(songs)
+    path = T.path_of("check_song", songs.data, tag=SONG) / "route.json"
+    good, rows = json.loads(path.read_text()), stored(songs, "draw")["a2"]
+    for change, fault in (({"route": "fallback", "code": "start_miss"}, False), ({"route": "fallback", "code": "x"}, True),
+                          ({"settings": None}, True), ({"route": None}, True)):
+        path.write_text(json.dumps({**good, **change}))
+        doc = TK.a2_doc(rows, SONG, songs.data)
+        assert bool(doc["faults"]) is fault and (T.a2_code(doc) == "TKS-fault") is fault
+    path.unlink()
+    with pytest.raises(SystemExit, match="missing"):
+        TK.a2_doc(rows, SONG, songs.data)
+
+
+def test_a2s_rerun_fits_again_only_what_faulted_and_resumes(songs):
+    first, _ = a2(songs, {CLEAN: None, CRUNCH: -0.2})
+    assert T.a2_code(first) == "TKS-fault" and first["faults"] == [f"{CLEAN}: stub"] and first["units"][0]["d"] is None
+    with pytest.raises(SystemExit):
+        a2(songs, reread=True)
+    good, where = {CLEAN: -0.3, CRUNCH: -0.9}, {"unit": CLEAN, "cls": "clean", "channel": "rhythm"}
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, good, rerun=True, stop=0)                                      # moved aside, not yet fitted
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, good, rerun=True, stop=1)                                      # fitted, the rest not yet read
+    rec, _ = a2(songs, {CLEAN: -0.7, CRUNCH: -0.9}, rerun=True)
+    assert [u["d"] for u in rec["units"]] == [pytest.approx(-0.3), pytest.approx(-0.2)]         # its own work kept, the good one too
+    assert rec["units"][1] == first["units"][1] and rec["song"] == first["song"] and T.a2_code(rec) == "TKS-works"
+    for name in ("fit", "fit_run"):
+        assert T.aside_path(T.path_of(name, songs.data, **where)).exists()
+    assert T.last_record("a2", songs.data) == T.path_of("a2_rerun", songs.data)
+
+
+def test_a_kept_record_that_changed_is_refused(songs):
+    a2(songs, {CLEAN: None, CRUNCH: -0.2})
+    path = T.path_of("fit", songs.data, unit=CRUNCH, cls="crunch", channel="rhythm")
+    path.write_text(path.read_text() + " ")
+    with pytest.raises(SystemExit, match="not the record a2.json read"):
+        a2(songs, rerun=True)
+    assert not T.path_of("a2_rerun", songs.data).exists()
+
+
+@pytest.mark.parametrize("d,code", [(-0.3, "TKS-works"), (0.0, "TKS-open")])
+def test_the_third_unit(songs, d, code):
+    first, _ = a2(songs, MORE)
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, {**MORE, THIRD["unit"]: d}, reread=True, stop=0)
+    rec, asked = a2(songs, {**MORE, THIRD["unit"]: d}, reread=True)
+    assert asked == [THIRD["unit"]] and songs.made == [] and T.a2_code(rec) == code and rec == stored(songs, "a2_reread")
+    assert rec["units"][:2] == first["units"] and rec["units"][2]["unit"] == THIRD["unit"] and rec["song"] == first["song"]
+    assert rec["renders"] == first["renders"] + T.fit_renders()
+    for kw in ({"reread": True}, {"rerun": True}, {}):
+        with pytest.raises(SystemExit):
+            a2(songs, MORE, **kw)
+
+
+@pytest.mark.parametrize("second,code", [(-0.3, "TKS-works"), (None, "TKS-open")])
+def test_the_third_unit_is_fitted_once_more_after_a_fault(songs, second, code):
+    a2(songs, MORE)
+    with pytest.raises(KeyboardInterrupt):
+        a2(songs, {**MORE, THIRD["unit"]: None}, reread=True, stop=1)            # faulted, moved aside, not yet fitted again
+    assert T.aside_path(T.path_of("fit", songs.data, **THIRD)).exists()
+    rec, asked = a2(songs, {**MORE, THIRD["unit"]: second}, reread=True)
+    assert asked == [THIRD["unit"]] and T.a2_code(rec) == code
+    assert rec["faults"] == ([] if second else [f"{THIRD['unit']}: stub"])
+
+
+def test_a_reread_follows_a_rerun(songs):
+    a2(songs, {CLEAN: None, CRUNCH: 0.0})
+    a2(songs, MORE, rerun=True)
+    rec, _ = a2(songs, {**MORE, THIRD["unit"]: -0.3}, reread=True)
+    assert T.a2_code(rec) == "TKS-works" and TK.a2_codes(songs.data) == {
+        "a2": "TKS-fault", "a2_rerun": "TKS-more", "a2_reread": "TKS-works"}
+
+
+def test_the_check_command(monkeypatch):
+    got = []
+    monkeypatch.setattr(TK, "check", lambda data, **kw: got.append((data, kw["rerun"], kw["reread"])))
+    for flags in ([], ["--rerun"], ["--reread"]):
+        TK.main(["check", *flags, "--data-dir", "d"])
+    assert got == [("d", False, False), ("d", True, False), ("d", False, True)]
+    with pytest.raises(SystemExit):
+        TK.main(["check", "--rerun", "--reread"])
+    assert importlib.util.find_spec("learn.tk_route")
