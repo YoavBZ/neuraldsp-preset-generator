@@ -5,6 +5,7 @@ staged search (`board_search_run.stage`), then the trim-back and the output leve
     $MAIN -u -m learn.tk_route check                   # Phase A2: two fits and one song through the whole route
     $MAIN -u -m learn.tk_route check --rerun           # after TKS-fault, once: what faulted, again
     $MAIN -u -m learn.tk_route check --reread          # after TKS-more, once: one more unit
+    $MAIN -u -m learn.tk_route check --song-again      # after hold_b and its recorded fix, once: the song's route alone
     $MAIN -u -m learn.tk_route song TAG                # Phase B, on the user's yes: one song from its brd-tk-now preset
 
 **What is mirrored and what is imported.** Morgan-wired functions are mirrored here (`board_tk.MORGAN_WIRED`): `stage`,
@@ -29,7 +30,10 @@ song (`fault.json`, so a resumed check reads it and does not try again). Any oth
 passes on, and no record is written.
 
 **What the orchestrator sees after A2**, beside the TKS cell and never deciding it (`beside`): the mean d and each unit's with its
-class; and `hold_b`, when the song fell back: the cell stands, and Phase B is not asked for until the cause is known.
+class; `mixed`, when it reads that the search works although a unit did not gain; and `hold_b`, when the song fell back: the cell
+stands, and Phase B stays shut until its cause and fix are on main, and after them the record of the song's one more run
+(`--song-again`), which must reach the search with no new hold (`board_tk.hold_b_refusal`). That run has a folder and a record of
+its own: nothing is moved or replaced.
 
 Standard library at import. Tests: tests/test_tk_route.py.
 """
@@ -55,6 +59,7 @@ PLAN_DOC = "the tk-groundwork plan, unit U2 (ledger " + T.KEY + ")"
 COPIED = ("window.npz", "rebuilt.npy", "rebuild.json")    # what do_carrier reads of a stored run
 FAULT_FILE = "fault.json"                                 # A2's song only: why its route raised
 FAULT_SCHEMA = "tk-song-fault-1"
+AGAIN_SCHEMA = "tk-a2-song-again-1"                       # FILES' `song_again`: the song's one more run after a hold
 REFUSED_FIELDS = ("step1", "step2", "final_fresh", "fallback", "answer", "searched_dims", "at_limit")
 CARRIER_CODES = {"assets": "rebuild"}                     # product_rebuild's codes that board_tk names otherwise
 
@@ -814,23 +819,34 @@ def a2_doc(rows, tag, data=None):
             faults.append(f"{row['unit']}: {rec['why'] or 'no finite d'}")
         ends[row["unit"]] = {"before": len(found.get("at_limit") or []), "after": None}
         renders, seconds = renders + int(rec["renders"]), seconds + float(found.get("seconds") or 0.0)
-    folder = T.path_of("check_song", data, tag=tag)
+    song, fault, end, used, took = song_row(T.path_of("check_song", data, tag=tag), tag)
+    if fault:
+        faults.append(fault)
+    if end:
+        ends[tag] = end
+    return {"schema": T.SCHEMAS["a2"][0], "units": units, "song": song, "faults": faults, "at_limit": ends,
+            "mean": T.tks_mean(units), "mixed": None if faults else T.tks_mixed(units), "hold_b": hold_b(song),
+            "renders": renders + used, "seconds": seconds + took}
+
+
+def song_row(folder, tag):
+    """A2's song as its folder's records have it. -> (the a2 record's `song`, its fault as text or None, its controls at a range
+    end or None, renders, seconds)."""
+    from learn import product_rebuild as PR
+
     song = {"tag": tag, "route": None, "code": None, "record_sha256": None, "wah": None}
     fault = read_json(folder / FAULT_FILE)
     if fault is not None:
         song["record_sha256"] = PR.file_sha(folder / FAULT_FILE)
-        faults.append(f"the song: {fault['why']}")
+        return song, f"the song: {fault['why']}", None, 0, 0.0
+    rec, song["record_sha256"] = _read_record(folder / T.RUN_FILES["route"], "route", tag=tag)
+    named, why = rec["route"] == "search" or (rec["route"] == "fallback" and rec["code"] in T.FALLBACKS), None
+    if named and rec["settings"]:
+        song.update(route=rec["route"], code=rec["code"], wah=rec["wah"])
     else:
-        rec, song["record_sha256"] = _read_record(folder / T.RUN_FILES["route"], "route", tag=tag)
-        named = rec["route"] == "search" or (rec["route"] == "fallback" and rec["code"] in T.FALLBACKS)
-        if named and rec["settings"]:
-            song.update(route=rec["route"], code=rec["code"], wah=rec["wah"])
-        else:
-            faults.append("the song: its route wrote neither a preset nor a named fallback")
-        ends[tag] = {k: len(rec["at_limit"][k]) for k in ("before", "after")}
-        renders, seconds = renders + int(rec["renders"]), seconds + float(rec.get("seconds") or 0.0)
-    return {"schema": T.SCHEMAS["a2"][0], "units": units, "song": song, "faults": faults, "at_limit": ends,
-            "mean": T.tks_mean(units), "hold_b": hold_b(song), "renders": renders, "seconds": seconds}
+        why = "the song: its route wrote neither a preset nor a named fallback"
+    return (song, why, {k: len(rec["at_limit"][k]) for k in ("before", "after")}, int(rec["renders"]),
+            float(rec.get("seconds") or 0.0))
 
 
 def hold_b(song):
@@ -844,7 +860,7 @@ def hold_b(song):
 
 def beside(rec):
     """(Pure.) -> [text]: what is printed with an A2 record's cell and never decides it."""
-    return T.tks_notes(rec["units"]) + ([rec["hold_b"]] if rec["hold_b"] else [])
+    return T.tks_notes(rec["units"]) + [rec[k] for k in ("mixed", "hold_b") if rec[k]]
 
 
 def _changed(old, new):
@@ -855,12 +871,12 @@ def _changed(old, new):
     return out + ([was["tag"]] if was["route"] and was["record_sha256"] != now["record_sha256"] else [])
 
 
-def _check_song(tag, data, make, factory, config, log):
-    """A2's song from its class's dry factory start, in the check's own folder. A RuntimeError (the plugin's, as in
+def _check_song(tag, data, make, factory, config, log, where="check_song"):
+    """A2's song from its class's dry factory start, in the check's own folder (where: its FILES name). A RuntimeError (the plugin's, as in
     `tk_fit.fit_one`) is its fault, kept in `fault.json`; a refusal (SystemExit) or any other error is not one and passes on."""
     from learn import tk_render as R
 
-    folder = T.path_of("check_song", data, tag=tag)
+    folder = T.path_of(where, data, tag=tag)
     if (folder / FAULT_FILE).exists():
         return
     cls = stored_run(tag, data)["cls"]
@@ -882,22 +898,50 @@ def a1_hold(data=None, seen=None):
     return T.hold_refusal(read_json(path), PR.file_sha(path), seen)
 
 
-def check(data=None, make=None, rerun=False, reread=False, log=print):
+def run_song_again(data, make, factory, config, log):
+    """The song's route alone, once more after a hold whose cause and fix are on main (`board_tk.song_again_refusal`), in a
+    folder of its own from the same start. A2's records are read, never changed. An interrupted run resumes. -> its record."""
+    from learn import product_rebuild as PR
+
+    done, last, entry = T.path_of("song_again", data), T.last_record("a2", data), T.board_entry()
+    old = None if last is None else read_json(last)
+    T._stop(T.song_again_refusal(old, entry, done.exists()))
+    tag = old["song"]["tag"]
+    if song_row(T.path_of("check_song", data, tag=tag), tag)[0] != old["song"]:
+        raise SystemExit(f"{tag}: not the record {last.name} read")
+    _check_song(tag, data, make, factory, config, log, "check_song_again")
+    song, fault, end, used, took = song_row(T.path_of("check_song_again", data, tag=tag), tag)
+    held = "the song's route faulted again" if fault else hold_b(song)
+    doc = save_once(done, {"schema": AGAIN_SCHEMA, "a2": {"record": last.name, "sha256": PR.file_sha(last)}, "first": old["song"],
+                           "song": song, "fault": fault, "hold_b": held, "at_limit": end, "renders": used, "seconds": took,
+                           "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    log(f"A2's song, once more: {song['route'] or 'fault'}; {used} renders, {took:.0f} s")
+    for line in (fault, held):
+        if line:
+            log(line)
+    log(f"for the ledger's {T.KEY_SONG_AGAIN}: {json.dumps({'sha256': PR.file_sha(done), 'route': song['route'], 'hold_b': held})}")
+    return doc
+
+
+def check(data=None, make=None, rerun=False, reread=False, log=print, song_again=False):
     """Phase A2 -> the a2 record, written once (a2, a2-rerun or a2-reread, ATTEMPT_RULE), its cell read from the stored
     records only. The first read: the sealed draw's two units and `a2_song`. rerun: what faulted, moved aside and run
-    again. reread: one more unit, the draw's next (`next_row`), by `reread_step`. An interrupted run resumes. Never
-    start a separation beside it (the module's docstring)."""
+    again. reread: one more unit, the draw's next (`next_row`), by `reread_step`. song_again: after a hold,
+    the song alone (`run_song_again`'s record is returned, A2's stands). An interrupted run resumes. Never start a separation beside it (the module's docstring)."""
     from learn import tk_fit
     from learn import tk_render as R
     T.require_phase("A2")
-    if rerun and reread:
-        raise SystemExit("a rerun or a re-read, not both")
+    if rerun + reread + song_again > 1:
+        raise SystemExit("a rerun, a re-read or the song again: one at a time")
     name = "a2_rerun" if rerun else "a2_reread" if reread else "a2"
-    T._stop(T.attempt_refusal(name, a2_codes(data)))
+    if not song_again:
+        T._stop(T.attempt_refusal(name, a2_codes(data)))
     config, factory = R.load_config(data), R.load_factory(data)
     seen = read_json(T.path_of("dropped_seen", data))
     T._stop(T.a2_refusal(config, seen))
     T._stop(a1_hold(data, seen))
+    if song_again:
+        return run_song_again(data, make, factory, config, log)
     draw, tag, done = T.sealed_draw(data), T.a2_song(T.released_tags(T.board_entry())), T.path_of(name, data)
     last = T.last_record("a2", data)
     old, rows = None if last is None else read_json(last), list(draw["a2"])
@@ -936,6 +980,7 @@ def check(data=None, make=None, rerun=False, reread=False, log=print):
     log(f"A2 ({done.name}): {code}; {doc['renders']} renders, {doc['seconds']:.0f} s")
     for line in beside(doc):
         log(line)
+    log(f"for the ledger's {T.KEY_CHECK}: {json.dumps({'tks': code, 'hold_b': doc['hold_b']})}")
     return doc
 
 
@@ -950,6 +995,7 @@ def main(argv=None):
     which = c.add_mutually_exclusive_group()
     which.add_argument("--rerun", action="store_true")
     which.add_argument("--reread", action="store_true")
+    which.add_argument("--song-again", action="store_true", help="once, after hold_b and its fix recorded on main")
     s = sub.add_parser("song", help=f"Phase B, one song. {alone}", description=f"Phase B, one song. {alone}")
     s.add_argument("tag")
     for q in (c, s):
@@ -959,7 +1005,7 @@ def main(argv=None):
     def log(m):
         print(m, flush=True)
     if a.cmd == "check":
-        check(a.data_dir, rerun=a.rerun, reread=a.reread, log=log)
+        check(a.data_dir, rerun=a.rerun, reread=a.reread, log=log, song_again=a.song_again)
         return
     T.require_song(a.tag, None, a.data_dir)        # before the entry is read
     from learn import board_tk_now as N

@@ -3597,8 +3597,16 @@ amp are never a result or a gate. A2's table now reads the mean over all the uni
 next, whatever its class. Nothing had been rendered.
 
 **Code state, 2026-12-23:** the renderer and A1 (`learn/tk_render.py`), the search route and A2 (`learn/tk_route.py`) and the
-census, draw and fits (`learn/tk_fit.py`) are in, each reviewed, with the reviews' fixes. Still zero renders. Next, in order:
-the census, the draw, the factory record and the recipe; their hashes sealed; A1; then A2.
+census, draw and fits (`learn/tk_fit.py`) are in, each reviewed, with the reviews' fixes. The census, the draw, the factory
+record and the recipe are written, and their hashes sealed (`phase_board_tk_recipe`, `phase_board_tk_fit_draw`). The plugin was
+opened for its version only: still zero renders. Next: A1, then A2.
+
+**Amended again 2026-12-23** (`phase_board_tk_amend_2`, from the re-check of the merged code; both earlier rows unchanged; every
+phase needs all three on main). When A2's song falls back to its given preset (`hold_b`), Phase B is now shut in code until the
+cause and the fix are on main (`phase_board_tk_hold_b`), and `phase_board_tk_check` must say whether there is such a hold. After
+the fix the song's route alone must run once more (`tk_route check --song-again`), in a folder and a record of its own. Phase B
+opens only when that result is on main too (`phase_board_tk_song_again`), with the route `search` and no new hold. There is no
+third run. A2's own record and cell stand.
 
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
@@ -3647,7 +3655,9 @@ the census, the draw, the factory record and the recipe; their hashes sealed; A1
     TKS-works (the mean below −0.05), TKS-flat (both units inside ±0.05), TKS-more (the mean inside ±0.05, a unit outside
     it: one more unit, the draw's next whatever its class, and one re-read of all three), TKS-open (not known: the mean above
     +0.05, or a re-read that does not work, its unit having faulted twice included: undecided, to the user, no more renders).
-    When A2's song falls back to its given preset the cell stands, but Phase B is not asked for until the cause is known.
+    TKS-works with a unit that did not gain is called mixed, in the record and in any request for Phase B; the cell stands.
+    When A2's song falls back to its given preset the cell stands, but Phase B is shut until its cause and fix are recorded
+    and the song has run once more to the search.
     After TKS-flat or TKS-open the user's
     recorded choice stands in for TKS-works, for Phases B and C; each still needs TKR-ok or TKR-carry and its own
     go, and C brdi-1's outcome.

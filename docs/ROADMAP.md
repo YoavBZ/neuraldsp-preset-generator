@@ -338,8 +338,9 @@ lives in the linked documents. Last updated 2026-12-13.
   fixed before anything runs, and revised after an independent review; zero renders. Amended 2026-12-23 (`phase_board_tk_amend`):
   the search check reads one mean over all its units, never a class at a time. Entries: **brd-tk-now** (today's Tone King output), **brd-tk-tame** (proposed:
   that preset, then brd-tame's search; only on the user's yes) and **brd-tk-dial** (no training before brdi-1 is read). The code
-  is in (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`). Next: the census, draw, factory and recipe records and
-  their seals, then the renderer check A1 (139 renders) and the search check A2 (about 860). The deciding read is brdtk-1, by ear. The fits on
+  is in (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`), and the census, draw, factory and recipe records are
+  written and sealed. A second amendment of the same day (`phase_board_tk_amend_2`) shuts Phase B in code while the search check's
+  song did not finish. Next: the renderer check A1 (139 renders), then the search check A2 (about 860). The deciding read is brdtk-1, by ear. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
