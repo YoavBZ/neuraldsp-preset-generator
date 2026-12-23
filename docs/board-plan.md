@@ -3591,6 +3591,15 @@ the same day after its independent review (PASS WITH FIXES, F1–F12; re-check R
 `python -m learn.board_tk table` prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept
 apart from the Morgan rows.
 
+**Amended 2026-12-23** (ledger `phase_board_tk_amend`; the sealed row is unchanged and every phase needs both on main). The
+reason is the user's rule of 2026-12-19: only how close the sound is counts, over all songs together; the class and a matched
+amp are never a result or a gate. A2's table now reads the mean over all the units fitted, and its third unit is the draw's
+next, whatever its class. Nothing had been rendered.
+
+**Code state, 2026-12-23:** the renderer and A1 (`learn/tk_render.py`), the search route and A2 (`learn/tk_route.py`) and the
+census, draw and fits (`learn/tk_fit.py`) are in, each reviewed, with the reviews' fixes. Still zero renders. Next, in order:
+the census, the draw, the factory record and the recipe; their hashes sealed; A1; then A2.
+
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
   - **brd-tk-tame, proposed:** brd-tame's steps started from brd-tk-now's preset, with no training. Nothing of it runs
@@ -3620,9 +3629,9 @@ apart from the Morgan rows.
 |---|---|---|---|
 | C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
 | A1 | Renderer check, latency, rate (TKR) | 140 | after the review and the sealed draw |
-| A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more (once again if that fit faults) | after A1 |
+| A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more (once again if that fit faults) | after A1, and any hold A1 sets is seen first |
 | B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,700 and 11 to 22 agent runs | proposed: only on the user's yes |
-| C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides |
+| C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides; also shut in code until TKC and the channel cell stop deciding by class |
 
 - **The tables are ordered:** the first matching cell applies, and no cell switches the product.
   - **TKR** (renderer): TKR-fault, TKR-key-stop, TKR-carry, TKR-ok. Reuse of a process is decided by the score at 0.005,
@@ -3630,22 +3639,31 @@ apart from the Morgan rows.
     real-amp recording, and each reading is the log ratio of two such scores. TKR-carry goes back to the user with the
     measured rate before B or C. Silence is a fault only on a process's first render or a state's own render; a later silent
     trial scores as the worst.
-  - **TKS** (search): TKS-fault, TKS-works, TKS-flat, TKS-more (one class gained, the other is inside ±0.05: one more unit
-    of the class that did not gain, one re-read), TKS-open (any d above +0.05, or a re-read that does not work, its unit
-    having faulted twice included: undecided, to the user, no more renders). After TKS-flat or TKS-open the user's
+  - **What holds A2 after A1**, beside the cell: an output gain that is not heard as asked, or a dropped control that did
+    change the sound. A1 drops a control whose move leaves the score against the recording where it was; the sound can still
+    have changed, and end as far from the recording as before. So each moved render is also scored against its own twin, as a
+    share of the twin's score, at no extra render. A dropped control above 0.005 there holds A2 until the rule is looked at.
+  - **TKS** (search), read from the mean d over all the units fitted, each unit's class printed beside it: TKS-fault,
+    TKS-works (the mean below −0.05), TKS-flat (both units inside ±0.05), TKS-more (the mean inside ±0.05, a unit outside
+    it: one more unit, the draw's next whatever its class, and one re-read of all three), TKS-open (not known: the mean above
+    +0.05, or a re-read that does not work, its unit having faulted twice included: undecided, to the user, no more renders).
+    When A2's song falls back to its given preset the cell stands, but Phase B is not asked for until the cause is known.
+    After TKS-flat or TKS-open the user's
     recorded choice stands in for TKS-works, for Phases B and C; each still needs TKR-ok or TKR-carry and its own
     go, and C brdi-1's outcome.
   - **BRDTK** (by ear): BRDTK-thin (under 6 cards differ), BRDTK-void (under 85% answered), BRDTK-above, BRDTK-below,
     BRDTK-level-newer (a share of 0.5 or more: brd-tk-tame by the tie rule, unless the user keeps brd-tk-now for the cost of
     a second plugin's route), BRDTK-level-keep.
   - **TKC** (fits): TKC-thin, TKC-none, TKC-open, TKC-labels. Centres are decided a class at a time, and only at 15 or more
-    usable fits a class and channel.
+    usable fits a class and channel. This, and the channel cell, still decide by class or channel; both need an amendment of
+    their own before Phase C can start (`C_FIXES_OWED`).
   - **The channel** (beside, zero renders): CH-pays, CH-small, CH-open.
 - **Power, stated before the read:** on 11 cards without ties, heard above needs 9. It is found 31% of the time at a true
   share of 0.7, 45% at 0.75, 62% at 0.8 and 91% at 0.9. "Not known" is the likeliest result.
 - **The fits' draw.** 15 units a class, each on both channels. The units are those behind brd-dial's kept labels (amp
   captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs. A unit is a capture,
-  whatever amp its label was made on: one row a capture, by rule, and none in both classes.
+  whatever amp its label was made on: one row a capture, by rule, and none in both classes. The clean pool is nearly all one set
+  of amp captures; the rule stays as it is, and the limit is printed beside the centres.
 - **The guards are code:** every function that renders, writes a phase's record or touches the page asks the ledger on main
   first (`GUARDS`), as its first statement; each unit's tests check that (`guard_problems`). A2's one song, named by rule,
   runs in a folder of its own, so Phase B can never take its records up and no other song runs there.
@@ -3655,7 +3673,7 @@ apart from the Morgan rows.
 - **The code path.** Five new modules (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`,
   `learn/board_tk_now.py`, `learn/board_tk_page.py`) that import shared functions and edit none. No Morgan render or search
   code changes.
-- **Seal order:** `phase_board_tk`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_released`, `phase_board_read_brdtk-1`, its
+- **Seal order:** `phase_board_tk`, `_amend`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_released`, `phase_board_read_brdtk-1`, its
   `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_tks_go`, `_b_go` and `_c_go`.
 - **Drift named:** true-DI rows (A2's two fits and Phase C); fits whose only consumer may be parked; a third hearing of the
   same 11 songs; groundwork that changes no board row until Phase B.

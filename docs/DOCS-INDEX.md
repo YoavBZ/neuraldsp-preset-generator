@@ -232,8 +232,9 @@ are now available through Git history. Commands in their plans describe the orig
   `phase_board_multi`): the product's search from three starts, the best kept by its own score; MSB by the score on the
   built songs, brdj-1 by ear only if MSB earns it.
 
-  **Tone King X groundwork** (T11, declared 2026-12-19, its own section of the same plan; code `learn/board_tk.py`; ledger
-  `phase_board_tk`): the entries brd-tk-now, brd-tk-tame (proposed) and brd-tk-dial, the control table, the outcome tables,
+  **Tone King X groundwork** (T11, declared 2026-12-19, its own section of the same plan; code `learn/board_tk.py`,
+  `learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`; ledger `phase_board_tk`, amended 2026-12-23 by
+  `phase_board_tk_amend`): the entries brd-tk-now, brd-tk-tame (proposed) and brd-tk-dial, the control table, the outcome tables,
   the guards and the interfaces; zero renders, nothing run. A row per control is in
   [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
 

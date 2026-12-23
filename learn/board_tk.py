@@ -4,7 +4,7 @@ PASS WITH FIXES, F1-F12): the declaration, the control table, the pure preset ru
 the interfaces and stand-ins U1-U5 code against. Zero renders.
 
     $MAIN -m learn.board_tk table              # everything below, printed (zero renders)
-    $MAIN -m learn.board_tk declare            # phase_board_tk's body, as JSON (zero renders)
+    $MAIN -m learn.board_tk declare            # phase_board_tk's and phase_board_tk_amend's bodies, as JSON (zero renders)
     $MAIN -m learn.board_tk coverage           # the coverage rows of docs/full-controls-plan.md, as markdown
 
 **The entries.** `brd-tk-now`: today's Tone King output, sealed per song. `brd-tk-tame` (PROPOSED: nothing of it runs
@@ -57,16 +57,28 @@ ROOT_DIR = "board-tk"                              # <data>/board-tk/: the only 
 KEY = "phase_board_tk"                             # this declaration (zero renders)
 KEY_RECIPE = KEY + "_recipe"                       # recipe.json's and factory.json's sha256, before A1
 KEY_FIT_DRAW = KEY + "_fit_draw"                   # draw.json's sha256, before A1 (it reads on two units)
-KEY_CHECK = KEY + "_check"                         # Phase A's cells (TKR, TKS) and A1's render configuration
+KEY_CHECK = KEY + "_check"                         # Phase A's cells (TKR, TKS) and A1's record by hash
 KEY_NOW = KEY + "_now"                             # brd-tk-now's entry, before any search on a song
 KEY_RELEASED = KEY + "_released"                   # both letters' presets and the letters' key, before any install
 KEY_READ = "phase_board_read_" + READ              # board.READ_KEY_PREFIX + READ: the answers' sha256
 KEY_READ_OUT = KEY_READ + "_outcome"               # the BRDTK cell, after the audit
 KEY_FIT = KEY + "_fit"                             # Phase C's outcome (TKC, the channel cell)
+KEY_AMEND = KEY + "_amend"                         # C1's amendment of KEY (`amendment`, 2026-12-23): both must be on main
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
 USER_KEYS = (KEY_TKS_GO, KEY_B_GO, KEY_C_GO)
+C_FIXES_OWED = (                                   # TODO before Phase C: while one is listed no fit of it, and no report, runs
+    "C2: TKC and tk_fit's thin_classes, more_rows, still_to_run decide by class (thin, none, open, the centres); the user's "
+    "rule of 2026-12-19 is one read of closeness, pooled",
+    "C3: the channel cell (CH) reads as a result on picking the channel; it may stay as a diagnostic only",
+)                                                  # each is fixed by an amendment of its own, then taken off this list
+SEAL_FIELDS = {                                    # the fields these keys hold, as the guards and loaders read them; a sha256
+    KEY_RECIPE: ("recipe_sha256", "factory_sha256"),   # is of the stored file's bytes (an interface, like SIGNATURES: not in
+    KEY_FIT_DRAW: ("sha256",),                     # the declaration's body). A key may hold more.
+    KEY_CHECK: ("tkr", "tks", "a1_sha256"),        # the two cells; the a1 record that counts (`last_record`)
+    KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
+}
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
 KEY_BRDI_OUT = "phase_board_read_brdi-1_outcome"   # board_dial.KEY_READ_OUT: Phase C waits for it
 NAMES_GREPPED = ("brd-tk-tame", "brdtk-1", "board_tk", "tk_render", "tk_route", "tk_fit", "board_tk_now", "board_tk_page",
@@ -696,6 +708,16 @@ def a2_refusal(config, seen=None):
     return f"dropped by J0 and not yet seen by the orchestrator: {', '.join(told)}" if told else None
 
 
+def hold_refusal(rec, sha256, seen=None):
+    """(Pure.) Why A2 waits on A1's own hold (`hold_a2`: an output gain not heard as asked, or a dropped key whose sound
+    changed), or None. rec, sha256: A1's last record and its file's; seen: FILES['dropped_seen'], whose `hold_a2_seen` is
+    that sha256 once the orchestrator has looked at it. A record that does not say it holds nothing is a hold."""
+    if rec.get("hold_a2") is False or (seen or {}).get("hold_a2_seen") == sha256:
+        return None
+    return "A1 holds A2 and the orchestrator has not recorded that it was seen: " + (
+        "; ".join(rec.get("before_a2") or ()) or "its record does not say why")
+
+
 ATTENUATION, ATT_OFF, ATT_ON = "ampParameters/ampAttenuation", "5", "3"    # the manifest's members: "0 dB" and "-9 dB"
 
 
@@ -747,24 +769,49 @@ def a1_renders(plan, states):
 TKS_RULE = ("A2, about 860 renders (`fit_renders`: 270 a fit, two fits; about 322 for the song): the draw's first clean and "
             "first crunch unit fitted on Rhythm (the first two units of Phase C's draw, not extra ones), and one released song "
             "(`a2_song`, named before it runs) through the whole route from its class's dry factory start (no brd-tk-now "
-            "preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. A machinery check "
-            "on two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: "
-            "continuous controls left at a range end, before and after the trim (knob_ceiling.at_limit)")
+            "preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. The cell is read "
+            f"from the mean d over all the units fitted, two or three, whatever their class ({KEY_AMEND}). A machinery check "
+            "on two units and one song: it claims only that the search runs and moves the score. Beside, never deciding: "
+            "each unit's d with its class, and, at zero renders, continuous controls left at a range end, before and after the "
+            "trim (knob_ceiling.at_limit)")
 TKS_TABLE = _cells(
     ("TKS-fault", {"fault": True},
      "a start miss, an unusable render, a route error, or the song route writes neither a preset nor a named fallback",
      "fix, rerun once (a2-rerun), then stop"),
-    ("TKS-works", {"works": True},
-     "both units' d below -0.05; on the re-read, each class has a unit below -0.05 and no d is above +0.05",
+    ("TKS-works", {"works": True}, "the mean d over all the units fitted below -0.05: two, or three on the re-read",
      "Phase B may be asked for (the user's yes)"),
-    ("TKS-flat", {"flat": True}, "both units' d inside +-0.05",
+    ("TKS-flat", {"flat": True}, "the first read: both units' d inside +-0.05, so their mean too",
      "no more renders. Report; the user picks: stop the Tone King search, or one reviewed change to the space"),
-    ("TKS-more", {"more": True}, "the first read: one class's d below -0.05, the other's inside +-0.05",
-     "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one "
-     "re-read on all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)"),
-    ("TKS-open", {}, "anything else: a d above +0.05, or a re-read that is not TKS-works, a third unit that "
-     "faulted twice included", "undecided, not failed: reported to the user as it is, a fault by its name; no more renders"),
+    ("TKS-more", {"more": True}, "the first read: the mean inside +-0.05 and a unit outside it",
+     "undecided: one more unit, the draw's next whatever its class (`next_row`, about 270 renders), and one re-read on the "
+     "mean of all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)"),
+    ("TKS-open", {}, "anything else: the mean above +0.05, or a re-read whose mean is not below -0.05, a third unit that "
+     "faulted twice included", "not known: undecided, not failed. Reported to the user as it is, a fault by its name; no more "
+     "renders"),
 )
+TKS_V1 = {                                         # the same places as KEY sealed them on 2026-12-19 (`declaration(v1=True)`)
+    "rules.TKS": ("A2, about 860 renders (`fit_renders`: 270 a fit, two fits; about 322 for the song): the draw's first clean and "
+                  "first crunch unit fitted on Rhythm (the first two units of Phase C's draw, not extra ones), and one released song "
+                  "(`a2_song`, named before it runs) through the whole route from its class's dry factory start (no brd-tk-now "
+                  "preset exists yet), in a folder of its own. Per unit d = ln(final / start) on the held half B. A machinery check "
+                  "on two units and one song: it claims only that the search runs and moves the score. Beside, at zero renders: "
+                  "continuous controls left at a range end, before and after the trim (knob_ceiling.at_limit)"),
+    "tables.TKS": _cells(
+        ("TKS-fault", {"fault": True},
+         "a start miss, an unusable render, a route error, or the song route writes neither a preset nor a named fallback",
+         "fix, rerun once (a2-rerun), then stop"),
+        ("TKS-works", {"works": True},
+         "both units' d below -0.05; on the re-read, each class has a unit below -0.05 and no d is above +0.05",
+         "Phase B may be asked for (the user's yes)"),
+        ("TKS-flat", {"flat": True}, "both units' d inside +-0.05",
+         "no more renders. Report; the user picks: stop the Tone King search, or one reviewed change to the space"),
+        ("TKS-more", {"more": True}, "the first read: one class's d below -0.05, the other's inside +-0.05",
+         "undecided: one more unit, the draw's next of the class that did not gain (`tks_more`, about 270 renders), and one "
+         "re-read on all three (a2-reread). If that fit faults it is set aside and fitted once more first (`reread_step`)"),
+        ("TKS-open", {}, "anything else: a d above +0.05, or a re-read that is not TKS-works, a third unit that "
+         "faulted twice included", "undecided, not failed: reported to the user as it is, a fault by its name; no more renders")
+    ),
+}
 FIT_RENDERS_RULE = ("a fit, reused process: 2 for the start, 1 + 200 for step 1, 1 + 16 + 48 for step 2, 2 for the final = 270; "
                     "fresh mode: 2 + 400 + 128 + 2 = 532. A song adds the trim-back, its reference and the two levels: about 322 "
                     "as measured on Morgan's 11 songs")
@@ -789,23 +836,35 @@ def tks_states():
             if s["works"] + s["flat"] + s["more"] <= 1]
 
 
+def tks_mean(units):
+    """(Pure.) The mean d over the units fitted, None while one has no finite d."""
+    ds = [u["d"] for u in units]
+    if not ds or any(isinstance(d, bool) or not isinstance(d, (int, float)) or not math.isfinite(d) for d in ds):
+        return None
+    return math.fsum(ds) / len(ds)
+
+
 def tks_state(units, fault=False):
-    """(Pure.) units: [{"unit", "cls", "d"}], two (one a class), or three on the one re-read, the added one last. fault: the
-    record names one. On the first read a fault is TKS-fault; on the re-read it is the third unit's second one, so nothing
-    is decided and the state is TKS-open's."""
-    ds = {c: [u["d"] for u in units if u["cls"] == c] for c in CLASSES}
-    if len(units) not in (2, 3) or not all(ds.values()):
-        raise SystemExit("TKS reads one unit a class, or three on the re-read")
-    every = [u["d"] for u in units]
-    bad = [not isinstance(d, (int, float)) or not math.isfinite(d) for d in every]
-    if any(bad[:2]) and len(units) == 3:
+    """(Pure.) units: [{"unit", "cls", "d"}], the first read's two, or three on the one re-read, the added one last; the class
+    is not read. fault: the record names one. On the first read a fault is TKS-fault; on the re-read it is the third unit's
+    second one, so nothing is decided and the state is TKS-open's."""
+    if len(units) not in (2, 3):
+        raise SystemExit("TKS reads two units, or three on the re-read")
+    first, mean = len(units) == 2, tks_mean(units)
+    if not first and tks_mean(units[:2]) is None:
         raise SystemExit("a re-read keeps the first two units' d, and one of them is missing")
-    if fault or any(bad):
-        return {"fault": len(units) == 2, "works": False, "flat": False, "more": False}
-    gained, worse = [c for c in CLASSES if min(ds[c]) < -NOT_READABLE], max(every) > NOT_READABLE
-    first = len(units) == 2 and not worse
-    return {"fault": False, "works": len(gained) == 2 and not worse, "flat": first and not gained,
-            "more": first and len(gained) == 1}
+    if fault or mean is None:
+        return {"fault": first, "works": False, "flat": False, "more": False}
+    flat = all(abs(u["d"]) <= NOT_READABLE for u in units)
+    return {"fault": False, "works": mean < -NOT_READABLE, "flat": first and flat,
+            "more": first and not flat and abs(mean) <= NOT_READABLE}
+
+
+def tks_notes(units):
+    """(Pure.) What is printed beside the cell and never decides it: the mean, then each unit's d with its class."""
+    mean = tks_mean(units)
+    return [f"mean d over {len(units)} units: {'none' if mean is None else f'{mean:+.3f}'}"] + [
+        f"beside, {u['cls']} {u['unit']}: d {'none' if u['d'] is None else format(u['d'], '+.3f')}" for u in units]
 
 
 def a2_code(rec):
@@ -825,10 +884,15 @@ def reread_step(fit, moved):
 
 
 def tks_more(units):
-    """(Pure.) TKS-more's class, the one that did not gain; None in any other cell."""
-    if not tks_state(units)["more"]:
-        return None
-    return next(u["cls"] for u in units if u["d"] >= -NOT_READABLE)
+    """(Pure.) Does A2's first read ask for one more unit (TKS-more)?"""
+    return tks_state(units)["more"]
+
+
+def next_row(draw):
+    """(Pure.) TKS-more's third fit: the first unit in the draw's own order of fits that A2 has not fitted, whatever its class,
+    on Rhythm. It is fixed by the sealed draw, so no result picks it."""
+    done = {r["unit"] for r in draw["a2"]}
+    return {**next(r for r in draw["fits"] if r["unit"] not in done), "channel": CHANNELS[0]}
 
 
 ATTEMPT_RULE = ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's "
@@ -1054,14 +1118,17 @@ def _gave(entry, key):
 
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`board_entry`). Every phase waits for the merged declaration; A1 and A2 for the recipe and the draw; B and C for
+    (`board_entry`). Every phase waits for the merged declaration and its amendment; A1 and A2 for the recipe and the draw; B and C for
     TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
-    neither alone: B then waits for the user's yes (KEY_B_GO), C for brdi-1's outcome and the user's go (KEY_C_GO)."""
+    neither alone: B then waits for the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
+    an empty C_FIXES_OWED."""
     e = entry or {}
     if phase not in PHASES:
         raise ValueError(f"no phase {phase!r}")
-    if e.get(KEY) != declaration():
+    if e.get(KEY) != declaration(v1=True):
         return f"origin/main's ledger does not hold this {KEY}"
+    if e.get(KEY_AMEND) != amendment():
+        return f"origin/main's ledger does not hold this {KEY_AMEND}"
     if phase == "C0":
         return None
     if not e.get(KEY_RECIPE):
@@ -1085,6 +1152,8 @@ def phase_refusal(phase, entry):
         return f"Phase {phase} is {'proposed' if phase == 'B' else 'held'}: no user's yes ({go})"
     if check.get("tkr") == "TKR-carry" and e[go].get("rate_seen") is not True:
         return f"TKR-carry: {go} does not say the user saw the measured rate"
+    if phase == "C" and C_FIXES_OWED:
+        return f"Phase C is shut until these are fixed: {'; '.join(C_FIXES_OWED)}"
     return None
 
 
@@ -1171,16 +1240,14 @@ def sealed_draw(data=None, entry=None):
 
 
 def fit_phase(row, draw, a2=None):
-    """(Pure.) The phase one fit runs under: A2 for the draw's two, and after TKS-more for the draw's next unit of that
-    class on Rhythm; else C. row: {"unit", "cls", "channel"}; draw: the draw record; a2: A2's last record or None."""
+    """(Pure.) The phase one fit runs under: A2 for the draw's two, and after TKS-more for `next_row`; else C. row: {"unit",
+    "cls", "channel"}; draw: the draw record; a2: A2's last record or None."""
     def same(r):
         return all(r[k] == row[k] for k in ("unit", "cls", "channel"))
     if any(same(r) for r in draw["a2"]):
         return "A2"
-    if a2 is not None and not a2["faults"] and len(a2["units"]) == 2:
-        cls = tks_more(a2["units"])
-        if cls and same({"unit": draw["drawn"][cls][1], "cls": cls, "channel": "rhythm"}):
-            return "A2"
+    if a2 is not None and not a2["faults"] and len(a2["units"]) == 2 and tks_more(a2["units"]) and same(next_row(draw)):
+        return "A2"
     if not any(same(r) for r in draw["fits"]) and row["unit"] not in draw["reserve"][row["cls"]]:
         raise SystemExit(f"{row} is not in the draw")
     return "C"
@@ -1438,10 +1505,15 @@ SCHEMAS = {
         "failures": "[text]: SILENCE_RULE's, crashes, zeros past the pre-roll, a twin without a finite J0",
         "fresh": "[{'state', 'ln', 'db', 'bit_exact'}] the second fresh render of each state against the first; ln `a1_ln`'s",
         "reuse": "[{'state', 'ln', 'db'}] the reused render against the state's first fresh one",
-        "keys": "[{'key', 'state', 'to', 'moved', 'ln', 'db'}] `move_plan`'s, every searched key once; ln and db None when the "
-                "moved render is silent", "latency": "samples, an int",
+        "keys": "[{'key', 'state', 'to', 'moved', 'ln', 'db', 'apart'}] `move_plan`'s, every searched key once; ln, db and apart "
+                "None when the moved render is silent. apart: its J0 with its twin as the reference (`tk_route.apart_judge`) over "
+                "the twin's J0 against the recording",
+        "hold_a2": "bool: the orchestrator looks before A2 (`hold_refusal`)", "before_a2": "[text], why",
+        "latency": "samples, an int",
         "seconds_per_render": "{'reuse', 'fresh'}", "renders": "int"}),
-    "dropped_seen": ("tk-dropped-seen-1", {"keys": "[KEY_STOP_KEYS dropped], written by the orchestrator"}),
+    "dropped_seen": ("tk-dropped-seen-1", {
+        "keys": "[KEY_STOP_KEYS dropped], written by the orchestrator. Beside, `hold_a2_seen`: the sha256 of the a1 record "
+                "whose hold it has looked at (`hold_refusal`)"}),
     "survey6_flag": ("tk-survey6-1", {"answered": "true, written by the orchestrator"}),
     "start": ("tk-start-1", {
         "part": "the song or unit id", "given_sha256": "settings_sha of the given preset (a fit: its factory start's)",
@@ -1466,6 +1538,8 @@ SCHEMAS = {
         "hashes": "{'stem', 'di', 'carrier', 'answer'}", "renders": "int"}),
     "a2": ("tk-a2-1", {
         "units": "[{'unit', 'cls', 'd', 'record_sha256'}], three on the re-read, the added one last; d None when the fit faulted",
+        "mean": "`tks_mean`'s: what the cell is read from; None when a unit has no d",
+        "hold_b": "None, or text: the song fell back, so Phase B is not asked for until the cause is known. Never the cell",
         "song": "{'tag', 'route', 'code', 'record_sha256', 'wah'}, the tag `a2_song`'s; route None when it faulted",
         "faults": "[text], each naming its unit or the song; on the re-read the third unit's second fault", "at_limit": "{id: {'before': n, 'after': n}}", "renders": "int", "seconds": "float"}),
     "census": ("tk-census-1", {
@@ -1530,8 +1604,9 @@ SIGNATURES = {
         "TkRenderer.__init__(self, binary=None, preroll_s=1.5)":
             "opens Tone King X through learn's bounded server, one isolating process; `.r` the AudioUnitRenderer, `.renders`",
         "TkRenderer.render(self, di32, select, x)":
-            "-> the render of X `x`; `select` ignored (SELECT). Edits are differences from Default.xml. `heard(y, first)` on "
-            "every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
+            "-> the render of X `x`; `select` ignored (SELECT). Every writable control (each key that is not "
+            "NEVER; `x` holds them all) is sent explicitly on every render, the priming one included: nothing proves which "
+            "state the plugin starts in. `heard(y, first)` on every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
             "crash or zeros past the pre-roll raises RuntimeError",
         "TkRenderer.close(self)": "ends its own process only",
         "new_renderer()": "-> TkRenderer, recipe checked: the default `make`",
@@ -1540,11 +1615,12 @@ SIGNATURES = {
         "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render). Refuses by C0",
         "write_factory(data=None, root=None)": "-> the factory record of factory_doc, written once. Refuses by C0",
         "check_recipe(rr, data=None, entry=None)":
-            "refuses another plugin version, server or average, a non-isolating renderer, or a file that is not KEY_RECIPE's",
+            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe.json that is not "
+            "KEY_RECIPE's recipe_sha256",
         "read_preset(path)": "-> S of an X preset file, NEVER keys left out",
         "write_preset(settings, out, name, template)": "-> the file's sha256; parsed back equal to S or refused; never overwrites",
         "factory_doc(root=None)": "-> the factory record from X's preset folder (pure reading; User never opened)",
-        "load_factory(data=None, entry=None)": "-> the stored factory record, its sha256 equal to KEY_RECIPE's",
+        "load_factory(data=None, entry=None)": "-> the stored factory record, its sha256 equal to KEY_RECIPE's factory_sha256",
         "step_dims(step, x, factory, dropped=())": "-> [knob_ceiling.Dim] of board_tk.space('1' | '2A' | '2B') for X `x`",
         "make_canon(factory)": "-> canon(X) -> X: board_tk.canon with the factory record's neutral, through to_s and to_x",
         "choose_start(settings, factory)": "-> board_tk.choose_start's answer with the start as X",
@@ -1555,7 +1631,8 @@ SIGNATURES = {
             "fresh, read by A1_READING on sealed_draw's `a1_units` (tk_fit.unit_inputs and tk_route.half_judge, imported in the "
             "call). Refuses by A1",
         "load_config(data=None, entry=None)":
-            "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that key's",
+            "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that "
+            "key's a1_sha256",
         "main(argv=None)": "recipe, factory, check",
     },
     "tk_route": {                                  # U2
@@ -1563,6 +1640,8 @@ SIGNATURES = {
         "j0_judge(x32, ref_blank, lag, search, latency)":
             "-> judge(y, xs=None) -> (J0, peak dBFS, sha256); equals board_search_run.j0_judge at latency 52",
         "half_judge(x32, ref, lag, latency)": "-> judge(y, half) -> J0 on half 'A' or 'B' (the fits' held half)",
+        "apart_judge(x32, latency)": "-> judge(y, twin) -> J0 on half A of one render with another as its reference, no lag between "
+            "them: A1's `apart`, beside A1_READING and never its ln",
         "first_evaluation(start, factory)": "-> the X the search renders first: the canonical start, as rendered",
         "start_reference(p, x32, judge, make, factory, start, lag, config, path=None, keep=None)":
             "-> (J0, renders used) of the first evaluation, fresh; the start record written once to path (resume_refusal on one "
@@ -1591,8 +1670,8 @@ SIGNATURES = {
         "check(data=None, make=None, rerun=False, reread=False, log=print)":
             "Phase A2 -> the a2 record, written once (attempt_refusal): the draw's two units (tk_fit.fit_one, imported in the "
             "call) and a2_song in check/song/{tag}; rerun: the faulted ones again, after set_aside(.., done=a2-rerun); reread: "
-            "TKS-more's one more unit by reread_step, set_aside(.., done=a2-reread). Its cell: a2_code. Refuses by A2, and by "
-            "a2_refusal",
+            "TKS-more's one more unit (next_row) by reread_step, set_aside(.., done=a2-reread). Its cell: a2_code. Refuses by A2, "
+            "by a2_refusal and by hold_refusal",
         "main(argv=None)": "check (A2), song (B: no folder option)",
     },
     "tk_fit": {                                    # U3
@@ -1837,10 +1916,11 @@ def stub_entry(phase, data=None):
     whose draw.json is then the sealed one."""
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
-    e = {KEY: declaration(), KEY_RECIPE: {"sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
+    e = {KEY: declaration(v1=True), KEY_AMEND: amendment(),
+         KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
-        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works"}, KEY_B_GO: {"go": True}})
+        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "a1_sha256": "0"}, KEY_B_GO: {"go": True}})
     if phase == "C":
         e.update({KEY_BRDI_OUT: {"code": "-"}, KEY_C_GO: {"go": True}})
     return e
@@ -1914,6 +1994,13 @@ def _stub_route(target):
     def half_judge(x32, ref, lag, latency):
         return lambda y, half: _level_distance(y[:len(y) // 2] if half == "A" else y[len(y) // 2:], target)
 
+    def apart_judge(x32, latency):                 # the level between the two: 0 when they agree, inf for silence
+        def judge(y, twin):
+            import numpy as np
+
+            return _level_distance(y, float(np.sqrt(np.mean(np.square(twin))))) - 0.01
+        return judge
+
     def first_evaluation(start, factory):
         return to_x(canon(to_s(start), factory["neutral"]))
 
@@ -1952,7 +2039,8 @@ def _stub_route(target):
             "final_fresh": {"value": v, "peak_dbfs": pk, "render_sha256": sha, "unusable": None}, "fallback": None,
             "answer": {"settings": answer}, "searched_dims": [spec(EQ_BANDS[0])], "at_limit": [EQ_BANDS[0]],
             "renders": n + 2, "refused": None})
-    return {"judge_lag": judge_lag, "j0_judge": j0_judge, "half_judge": half_judge, "first_evaluation": first_evaluation,
+    return {"judge_lag": judge_lag, "j0_judge": j0_judge, "half_judge": half_judge, "apart_judge": apart_judge,
+            "first_evaluation": first_evaluation,
             "start_reference": start_reference, "search": search}
 
 
@@ -2038,8 +2126,8 @@ BRDI_FORK = {
 
 
 ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19, by the orchestrator: none is the user's
-    "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
-    "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain",
+    "TKS: one more unit and one re-read only when the first two units' mean d is inside +-0.05 and one of them is not; it is the "
+    "draw's next, whatever its class. Any other undecided mean goes to the user, with no more renders",
     "the wah goes back on with research's block (all 6 keys) and stays off in the search and the fits; noted in the records "
     "and the hand-back only, so nothing on the page tells",
     "only the number of mics left out is published",
@@ -2057,9 +2145,51 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
 )
 
 
-def declaration():
-    """`phase_board_tk`'s body (zero renders; deterministic: every phase refuses unless origin/main's ledger holds
-    exactly this)."""
+TKS_V1["orchestrator_calls.0"] = (
+    "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
+    "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain")
+AMENDED = tuple(TKS_V1)                            # the places KEY_AMEND changes, as paths into the declaration's body
+
+
+def _place(d, path):
+    """(Pure.) The holder and the key or index of a dotted path."""
+    *way, last = path.split(".")
+    for k in way:
+        d = d[int(k)] if isinstance(d, list) else d[k]
+    return d, int(last) if isinstance(d, list) else last
+
+
+def _ordered(table):
+    return [{"order": i + 1, **{k: c[k] for k in ("code", "match", "when", "then", "product", "best") if k in c}}
+            for i, c in enumerate(table)]
+
+
+def amendment():
+    """`phase_board_tk_amend`'s body: KEY's row stays as it was sealed, and this one holds the new text of each place in
+    AMENDED. Every phase refuses unless origin/main's ledger holds both exactly."""
+    now = {}
+    for path in AMENDED:
+        d, k = _place(declaration(), path)
+        now[path] = d[k]
+    return {
+        "declared": "2026-12-23, after the review of units U2 and U3 (PASS WITH FIXES, C1); a technical amendment by the orchestrator",
+        "amends": KEY,
+        "reason": ("the user's rule of 2026-12-19: only how close the sound is to the target counts, over all songs together; the "
+                   "class and a matched amp are never a result or a gate. A2's table asked for a gain in each class and "
+                   "picked its third unit by class"),
+        "state": "nothing had been rendered: no Tone King phase had run, and no recipe, draw or check was sealed",
+        "note": (f"{KEY} stays as declared; `board_tk.declaration(v1=True)` is that row and `declaration()` the two read together. "
+                 "The class still picks the inputs (the two first units, the carrier's levelling, the stock guitars, the "
+                 "factory start) and is printed beside each unit's d"),
+        "still_owed": ("TKC and the channel cell keep their sealed text for now. Phase C is shut in code (C_FIXES_OWED) until each "
+                       "has an amendment of its own"),
+        "now": now, "renders": 0,
+    }
+
+
+def declaration(v1=False):
+    """The declaration (zero renders; deterministic). v1: `phase_board_tk`'s row as it was sealed on 2026-12-19; else with
+    `amendment`'s places as they read now."""
     d = {
         "declared": ("2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH "
                      "AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, "
@@ -2097,8 +2227,7 @@ def declaration():
         "budgets": BUDGETS, "trim_eps": TRIM_EPS, "tolerance": SEARCH_TOL, "not_readable": NOT_READABLE,
         "fits": {"units_a_class": FITS_PER_CLASS, "fits": 4 * FITS_PER_CLASS, "min_cell": MIN_CELL,
                  "usable_share": USABLE_SHARE, "checkpoints": list(CHECKPOINTS), "first": FIRST_FITS, "seed": TK_SEED},
-        "tables": {name: [{"order": i + 1, **{k: c[k] for k in ("code", "match", "when", "then", "product", "best") if k in c}}
-                          for i, c in enumerate(t)] for name, (t, _) in TABLES.items()},
+        "tables": {name: _ordered(t) for name, (t, _) in TABLES.items()},
         "phases": PHASES, "rates": RATES, "brdi_1_fork": BRDI_FORK,
         "schemas": {n: sid for n, (sid, _) in SCHEMAS.items()},
         "signatures": "learn/board_tk.py SIGNATURES (interfaces, not sealed)",
@@ -2106,7 +2235,12 @@ def declaration():
         "renders": 0,
         "code": ["learn/board_tk.py"] + [f"learn/{m}.py" for m in UNITS.values()],
     }
-    return json.loads(json.dumps(d, ensure_ascii=False))
+    d = json.loads(json.dumps(d, ensure_ascii=False))
+    for path in AMENDED if v1 else ():
+        at, k = _place(d, path)
+        at[k] = json.loads(json.dumps(_ordered(TKS_V1[path]) if isinstance(TKS_V1[path], tuple) else TKS_V1[path],
+                                      ensure_ascii=False))
+    return d
 
 
 # --- the coverage rows and the command line (zero renders) -----------------------------------------------------------------------------------
@@ -2139,6 +2273,8 @@ def lines():
     out += ["", "# the read", READING_RULE, SAME_SOUND_RULE, f"power: {json.dumps(POWER)}; {POWER_NOTE}", "", "# phases"]
     out += [f"{k}: {v['what']}; about {v['renders']} renders; {v['when']}" for k, v in PHASES.items()]
     out += [f"rates: {json.dumps(RATES)}", f"after brdi-1: {json.dumps(BRDI_FORK)}"]
+    out += ["", f"# {KEY_AMEND}: what it changes of {KEY}", *AMENDED, amendment()["reason"], "", "# Phase C is shut until",
+            *C_FIXES_OWED]
     out += ["", "# ledger keys, in order", *KEYS, f"the user's answers: {', '.join(USER_KEYS)}", "", "# files"]
     out += [f"{k}: <data>/{ROOT_DIR}/{v}" for k, v in FILES.items()]
     out += [f"in song, check_song and fit_run: {', '.join(RUN_FILES.values())}", "", "# the guards"]
@@ -2163,7 +2299,7 @@ def main(argv=None):
     elif a.cmd == "coverage":
         print("\n".join(coverage_rows()))
     else:
-        print(json.dumps({KEY: declaration()}, indent=1, ensure_ascii=False))
+        print(json.dumps({KEY: declaration(v1=True), KEY_AMEND: amendment()}, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":
