@@ -82,7 +82,7 @@ SEAL_FIELDS = {                                    # the fields these keys hold,
     KEY_FIT_DRAW: ("sha256",),                     # the declaration's body). A key may hold more.
     KEY_CHECK: ("tkr", "tks", "hold_b", "a1_sha256"),    # the two cells; A2's `hold_b`, null when none; last, as tk_render reads
                                                    # it (SEAL_A1): the a1 record that counts (`last_record`)
-    KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "hold_b"),
+    KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "route", "hold_b"),
     KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
 }
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
@@ -920,8 +920,9 @@ ATTEMPT_RULE = ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-
                 "Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left "
                 "alone, so a rerun that was interrupted resumes. "
                 f"After a song that fell back (`hold_b`), once its cause and fix are on main ({KEY_HOLD_B}), the song's route alone "
-                "may run once more (`tk_route check --song-again`), in a folder and a record of its own: both runs are kept, A2's "
-                "record and cell stand, and a second hold keeps Phase B shut")
+                "runs once more (`tk_route check --song-again`), in a folder and a record of its own: both runs are kept, and A2's "
+                f"record and cell stand. Phase B opens only when that run's record is on main ({KEY_SONG_AGAIN}) with the route "
+                "`search` and no new hold; there is no third run")
 HOLD_V1 = {                                        # KEY_AMEND_2's places as KEY sealed them on 2026-12-19
     "rules.attempts": ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's "
                 "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit "
@@ -1134,8 +1135,9 @@ PHASES = {
     "A2": {"what": "the search check: two units on Rhythm, one released song through the route", "renders": 860,
            "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"},
     "B": {"what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1", "renders": 3700, "agent_runs": "11, up to 22",
-          "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + "), and while A2's song fell back (`hold_b`) not before its "
-                  "cause and fix are on main (" + KEY_HOLD_B + ")"},
+          "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + "), and while A2's song fell back (`hold_b`) not before "
+                  "its cause and fix (" + KEY_HOLD_B + ") and its one more run (" + KEY_SONG_AGAIN + ": route `search`, no new "
+                  "hold) are on main"},
     "C": {"what": "the other 58 fits", "renders": 15700,
           "when": "HELD until brdi-1 is read (" + KEY_BRDI_OUT + ") and the user decides (" + KEY_C_GO + ")"},
 }
@@ -1148,18 +1150,23 @@ def _gave(entry, key):
 
 
 def hold_b_refusal(entry):
-    """(Pure.) R2: why Phase B is held by A2's song, or None. KEY_CHECK must say whether it is (`hold_b`, null when not); a hold is
-    lifted by its cause and its fix (KEY_HOLD_B), and set again by a second run that did not finish either (KEY_SONG_AGAIN)."""
+    """(Pure.) R2: why Phase B is held by A2's song, or None. KEY_CHECK must say whether it is (`hold_b`, null when not). A hold is
+    lifted only by both its cause and fix (KEY_HOLD_B) and the song's one more run (KEY_SONG_AGAIN), which reached the search and
+    set no new hold."""
     e = entry or {}
-    check, fixed, again = e.get(KEY_CHECK) or {}, e.get(KEY_HOLD_B), e.get(KEY_SONG_AGAIN)
+    check, again = e.get(KEY_CHECK) or {}, e.get(KEY_SONG_AGAIN)
     if "hold_b" not in check:
         return f"{KEY_CHECK} does not say whether A2's song holds Phase B (hold_b)"
     if check["hold_b"] is None:
         return None
     if not fix_recorded(e):
         return f"A2's song holds Phase B and {KEY_HOLD_B} does not hold its cause and fix: {check['hold_b']}"
-    if KEY_SONG_AGAIN in e and not (isinstance(again, dict) and "hold_b" in again and again["hold_b"] is None):
-        return f"the song's second run holds Phase B ({KEY_SONG_AGAIN}), whatever was fixed ({fixed['fix']})"
+    if again is None:
+        return f"A2's song holds Phase B until it has run once more ({KEY_SONG_AGAIN}): {check['hold_b']}"
+    if not isinstance(again, dict) or not set(SEAL_FIELDS[KEY_SONG_AGAIN]) <= set(again) or not again["sha256"]:
+        return f"{KEY_SONG_AGAIN} does not hold {', '.join(SEAL_FIELDS[KEY_SONG_AGAIN])}"
+    if again["route"] != "search" or again["hold_b"] is not None:
+        return f"the song's second run holds Phase B ({KEY_SONG_AGAIN}): route {again['route']}, hold {again['hold_b']}"
     return None
 
 

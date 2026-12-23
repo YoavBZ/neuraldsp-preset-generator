@@ -31,8 +31,9 @@ passes on, and no record is written.
 
 **What the orchestrator sees after A2**, beside the TKS cell and never deciding it (`beside`): the mean d and each unit's with its
 class; `mixed`, when it reads that the search works although a unit did not gain; and `hold_b`, when the song fell back: the cell
-stands, and Phase B stays shut until its cause and fix are on main (`board_tk.hold_b_refusal`). Then the song's route alone may
-run once more (`--song-again`), in a folder and a record of its own: nothing is moved or replaced.
+stands, and Phase B stays shut until its cause and fix are on main, and after them the record of the song's one more run
+(`--song-again`), which must reach the search with no new hold (`board_tk.hold_b_refusal`). That run has a folder and a record of
+its own: nothing is moved or replaced.
 
 Standard library at import. Tests: tests/test_tk_route.py.
 """
@@ -918,7 +919,7 @@ def run_song_again(data, make, factory, config, log):
     for line in (fault, held):
         if line:
             log(line)
-    log(f"for the ledger's {T.KEY_SONG_AGAIN}: {json.dumps({'sha256': PR.file_sha(done), 'hold_b': held})}")
+    log(f"for the ledger's {T.KEY_SONG_AGAIN}: {json.dumps({'sha256': PR.file_sha(done), 'route': song['route'], 'hold_b': held})}")
     return doc
 
 

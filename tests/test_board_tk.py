@@ -920,10 +920,11 @@ def test_every_phase_needs_the_amendment_as_it_is():
 
 WHY = "orchestrator: do not ask for Phase B. The song's route did not finish"
 FIXED = {"cause": "made up", "fix": "made up too"}
+AGAIN = {"sha256": "0" * 64, "route": "search", "hold_b": None}
 
 
 @pytest.mark.parametrize("tks", ["TKS-works", "TKS-flat", "TKS-open"])
-def test_phase_b_is_held_by_a2s_song_until_its_cause_and_fix_are_recorded(tks):
+def test_phase_b_is_held_by_a2s_song_until_its_fix_and_its_one_more_run_are_recorded(tks):
     """R2: whatever the user said, and whatever the cell. Only Phase B: A1, A2 and the census do not ask."""
     e = {**T.stub_entry("B"), T.KEY_TKS_GO: {"go": True, "code": tks}}
 
@@ -934,13 +935,18 @@ def test_phase_b_is_held_by_a2s_song_until_its_cause_and_fix_are_recorded(tks):
     for held in (WHY, "", False, 0):                                             # only null says that nothing holds it
         e2 = check(hold_b=held)
         assert T.KEY_HOLD_B in T.phase_refusal("B", e2)
+        lifted = {**e2, T.KEY_HOLD_B: FIXED, T.KEY_SONG_AGAIN: AGAIN}
+        assert T.phase_refusal("B", lifted) is None and "proposed" in T.phase_refusal("B", {**lifted, T.KEY_B_GO: {"go": False}})
+        assert T.KEY_HOLD_B in T.phase_refusal("B", {**e2, T.KEY_SONG_AGAIN: AGAIN})                  # the run without the fix
         for no in (None, "fixed", True, {}, {"cause": "x"}, {"fix": "x"}, {"cause": "x", "fix": " "}, {"cause": True, "fix": True}):
-            assert T.KEY_HOLD_B in T.phase_refusal("B", {**e2, T.KEY_HOLD_B: no}), no
-        fixed = {**e2, T.KEY_HOLD_B: FIXED}
-        assert T.phase_refusal("B", fixed) is None and "proposed" in T.phase_refusal("B", {**fixed, T.KEY_B_GO: {"go": False}})
-        assert T.phase_refusal("B", {**fixed, T.KEY_SONG_AGAIN: {"sha256": "0", "hold_b": None}}) is None
-        for again in ({"sha256": "0", "hold_b": WHY}, {"sha256": "0"}, None, "ok"):       # a second hold, or one not said
-            assert T.KEY_SONG_AGAIN in T.phase_refusal("B", {**fixed, T.KEY_SONG_AGAIN: again})
+            assert T.KEY_HOLD_B in T.phase_refusal("B", {**lifted, T.KEY_HOLD_B: no}), no
+        assert "until it has run once more" in T.phase_refusal("B", {**e2, T.KEY_HOLD_B: FIXED})      # the fix without the run
+        assert "until it has run once more" in T.phase_refusal("B", {**lifted, T.KEY_SONG_AGAIN: None})
+        for no in ("ok", True, {}, {**AGAIN, "sha256": ""}, {**AGAIN, "sha256": None}, *({k: v for k, v in AGAIN.items() if k != gone}
+                                                                                          for gone in AGAIN)):
+            assert "does not hold sha256, route, hold_b" in T.phase_refusal("B", {**lifted, T.KEY_SONG_AGAIN: no}), no
+        for no in ({"route": "fallback"}, {"route": None}, {"hold_b": WHY}, {"hold_b": ""}, {"route": "fallback", "hold_b": WHY}):
+            assert "second run holds Phase B" in T.phase_refusal("B", {**lifted, T.KEY_SONG_AGAIN: {**AGAIN, **no}}), no
         assert T.phase_refusal("A2", e2) is None and T.page_refusal(e2, True)
     assert WHY in T.phase_refusal("B", check(hold_b=WHY))
 
@@ -1540,7 +1546,8 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert "2026-12-19" in T.amendment()["reason"] and "how close the sound is" in T.amendment()["reason"]
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
-    assert "--song-again" in second["now"]["rules.attempts"] and T.KEY_HOLD_B in second["now"]["phases.B.when"]
+    assert "--song-again" in second["now"]["rules.attempts"] and all(
+        k in second["now"][place] for k in (T.KEY_HOLD_B, T.KEY_SONG_AGAIN) for place in second["now"])
 
 
 def test_nothing_private_is_declared():

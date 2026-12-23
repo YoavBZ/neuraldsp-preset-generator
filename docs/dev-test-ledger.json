@@ -36061,12 +36061,13 @@
      ],
      "phase_board_tk_song_again": [
       "sha256",
+      "route",
       "hold_b"
      ]
     },
     "now": {
-     "rules.attempts": "a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left alone, so a rerun that was interrupted resumes. After a song that fell back (`hold_b`), once its cause and fix are on main (phase_board_tk_hold_b), the song's route alone may run once more (`tk_route check --song-again`), in a folder and a record of its own: both runs are kept, A2's record and cell stand, and a second hold keeps Phase B shut",
-     "phases.B.when": "PROPOSED: only on the user's yes (phase_board_tk_b_go), and while A2's song fell back (`hold_b`) not before its cause and fix are on main (phase_board_tk_hold_b)"
+     "rules.attempts": "a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left alone, so a rerun that was interrupted resumes. After a song that fell back (`hold_b`), once its cause and fix are on main (phase_board_tk_hold_b), the song's route alone runs once more (`tk_route check --song-again`), in a folder and a record of its own: both runs are kept, and A2's record and cell stand. Phase B opens only when that run's record is on main (phase_board_tk_song_again) with the route `search` and no new hold; there is no third run",
+     "phases.B.when": "PROPOSED: only on the user's yes (phase_board_tk_b_go), and while A2's song fell back (`hold_b`) not before its cause and fix (phase_board_tk_hold_b) and its one more run (phase_board_tk_song_again: route `search`, no new hold) are on main"
     },
     "renders": 0
    },

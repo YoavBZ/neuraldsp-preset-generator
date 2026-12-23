@@ -1124,6 +1124,9 @@ def test_the_song_runs_once_more_alone_after_a_recorded_fix_and_both_runs_are_ke
     assert T.last_record("a2", songs.data) == T.path_of("a2", songs.data) and TK.a2_codes(songs.data) == {"a2": "TKS-works"}
     seal = json.loads(lines[-1].split(": ", 1)[1])
     assert T.KEY_SONG_AGAIN in lines[-1] and set(seal) == set(T.SEAL_FIELDS[T.KEY_SONG_AGAIN]) and seal["hold_b"] is None
+    whole = {**T.stub_entry("B"), T.KEY_HOLD_B: {"cause": "x", "fix": "x"}, T.KEY_SONG_AGAIN: seal}
+    whole[T.KEY_CHECK] = {**whole[T.KEY_CHECK], "hold_b": rec["hold_b"]}
+    assert T.phase_refusal("B", whole) is None                                   # the printed line, sealed, is what opens B
     n = len(songs.made)
     with pytest.raises(SystemExit, match="never a third"):
         again(held, monkeypatch)
@@ -1139,8 +1142,12 @@ def test_a_second_hold_or_a_fault_of_the_second_run_is_written_and_holds(held, m
 
     shutil.rmtree(T.path_of("check_song_again", songs.data, tag=SONG))
     lines = []
+    whole = {**T.stub_entry("B"), T.KEY_HOLD_B: {"cause": "x", "fix": "x"}}
+    whole[T.KEY_CHECK] = {**whole[T.KEY_CHECK], "hold_b": rec["hold_b"]}
     doc = again(held, monkeypatch, gain=lambda x: 0.0, log=lines.append)         # the plugin does not start
     assert doc["song"]["route"] is None and "Silent" in doc["fault"] and doc["hold_b"] == "the song's route faulted again"
+    seal = json.loads(lines[-1].split(": ", 1)[1])
+    assert seal["route"] is None and "second run holds" in T.phase_refusal("B", {**whole, T.KEY_SONG_AGAIN: seal})
     assert "Silent" not in lines[-1] and stored(songs, "a2") == rec              # the ledger's line has no error text
 
 
