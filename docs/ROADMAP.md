@@ -341,8 +341,9 @@ lives in the linked documents. Last updated 2026-12-13.
   is in (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`), and the census, draw, factory and recipe records are
   written and sealed. A second amendment of the same day (`phase_board_tk_amend_2`) shuts Phase B in code while the search check's
   song did not finish. A1's first run read TKR-fault (11 renders, 2026-12-24): X is silent
-  after a channel change. Tone King now has a render server of its own and a new sealed recipe (`phase_board_tk_amend_3`). Next:
-  A1's one rerun (139 renders), then the search check A2 (about 860). The deciding read is brdtk-1, by ear. The fits on
+  after a channel change. Tone King now has a render server of its own and a new sealed recipe (`phase_board_tk_amend_3`). A1's
+  rerun read TKR-ok (139 renders). A 20-render check found no control that arrives a render late. The search keeps 52 of 53
+  controls (`phase_board_tk_amend_4`). Next: the search check A2 (about 900 renders). The deciding read is brdtk-1, by ear. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB

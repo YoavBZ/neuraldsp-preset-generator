@@ -358,7 +358,7 @@ def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, l
     path = T.path_of("fit", data, **row)
     if path.exists():
         return load_fit(row, path)
-    config = tk_render.load_config(data) if config is None else config
+    config = T.search_config(data) if config is None else config
     factory = tk_render.load_factory(data) if factory is None else factory
     SP.disk_guard(T.root(data), "fit")
     made, open_one = [], T.silence_stops(make or tk_render.new_renderer, log)
@@ -511,7 +511,7 @@ def fit(data=None, shard=(0, 1), make=None, log=print, rerun=False, more=None):
                 T.set_aside(T.path_of("fit", data, **r))
     todo = [r for r in mine if stored_fit(r, data) is None]
     if todo:
-        config, factory = tk_render.load_config(data), tk_render.load_factory(data)
+        config, factory = T.search_config(data), tk_render.load_factory(data)
         if make is None:
             LO._wait_cap()
     log(f"FIT shard {k}/{n}, pid {os.getpid()}: {len(todo)} of {len(mine)} to run")

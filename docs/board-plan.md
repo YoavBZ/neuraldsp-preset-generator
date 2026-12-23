@@ -3616,6 +3616,15 @@ explanations, a turn alone and a throwaway render, were tested and wrong). Tone 
 (`phase_board_tk_recipe_2`). Silence is never scored: in A2, the fits and the search a silent render stops the run. Next: A1's one
 rerun, then A2.
 
+**A1's rerun, the late check and the fourth amendment, 2026-12-24** (`phase_board_tk_amend_4`; unaudited; all by the score).
+A1 read TKR-ok on 139 renders: fresh repeats are bit-exact and a reused process carries nothing over. A check of 20 renders then
+moved the 23 controls that are the same in A1's three starts, in one reused process: none arrives a render late. By the sealed rule four
+controls would have left the search, the compressor's switch among them, although it changes the sound (0.27 of the score). The
+rule was changed after those readings were seen, and before any search ran: a control leaves only when every stored reading of it
+is inside 0.005 on both scales, against the recording and against its own twin. One leaves, EQ band 9; 52 of 53 are searched.
+Both records are sealed by hash (`phase_board_tk_key_readings`), and A2, the fits and the songs read them from there
+(`board_tk.search_config`). Next: A2.
+
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
   - **brd-tk-tame, proposed:** brd-tame's steps started from brd-tk-now's preset, with no training. Nothing of it runs
@@ -3659,6 +3668,7 @@ rerun, then A2.
     change the sound. A1 drops a control whose move leaves the score against the recording where it was; the sound can still
     have changed, and end as far from the recording as before. So each moved render is also scored against its own twin, as a
     share of the twin's score, at no extra render. A dropped control above 0.005 there holds A2 until the rule is looked at.
+    It did, and the rule now reads both (`phase_board_tk_amend_4`).
   - **TKS** (search), read from the mean d over all the units fitted, each unit's class printed beside it: TKS-fault,
     TKS-works (the mean below −0.05), TKS-flat (both units inside ±0.05), TKS-more (the mean inside ±0.05, a unit outside
     it: one more unit, the draw's next whatever its class, and one re-read of all three), TKS-open (not known: the mean above

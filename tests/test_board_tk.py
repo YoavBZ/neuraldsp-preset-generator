@@ -440,7 +440,8 @@ def test_a_silent_moved_key_has_moved_and_stays():
 
 def test_a_dropped_stop_key_is_reported_before_a2():
     k, other = T.KEY_STOP_KEYS[0], "ampParameters/ampAttenuation"
-    config = T.render_config(a1(keys=[{"key": q, "moved": True, "ln": 0.0 if q in (k, other) else 0.1} for q in T.SEARCHED]))
+    config = T.render_config(a1(keys=[{"key": q, "moved": True, "ln": 0.0 if q in (k, other) else 0.1, "apart": 0.0}
+                                    for q in T.SEARCHED]))
     assert config["dropped"] == sorted([k, other])
     assert k in T.a2_refusal(config) and other not in T.a2_refusal(config) and T.a2_refusal(config, {"keys": []})
     assert T.a2_refusal(config, {"keys": [k]}) is None and T.a2_refusal({"dropped": [other]}) is None
@@ -569,8 +570,106 @@ def test_the_key_stop_keys_are_input_gain_the_channel_knobs_and_the_drives():
     assert len(T.KEY_STOP_KEYS) == len(set(T.KEY_STOP_KEYS)) == 17 and set(T.KEY_STOP_KEYS) <= set(T.SEARCHED)
 
 
+COMP_ON, HF, GATE_ON, DEAD = T.COMP[0], "ampParameters/hfComp", T.GATE[0], T.EQ_BANDS[8]
+
+
+def readings(**over):
+    """A1's rows and the late check's record with four keys quiet in A1 (made-up values): one far from its twin there, two that
+    act only in the late check, one dead in both."""
+    quiet = {COMP_ON: (0.001, 0.27), HF: (0.0, 0.0), GATE_ON: (0.0, 0.0001), DEAD: (0.0005, 0.0009), **over.pop("a1", {})}
+    keys = [{"key": k, "moved": True, "ln": quiet.get(k, (0.1, 0.1))[0], "apart": quiet.get(k, (0.1, 0.1))[1]} for k in T.SEARCHED]
+    late = {"verdict": "PASS", "key_put_back": {"hfComp": {"ln": 0.036, "apart": 0.066}, "gateActive": {"ln": -0.0006, "apart": 0.023}},
+            "rows": [{"state": "S0", "previous": None, "to_previous": None},
+                     {"state": "S1", "previous": "S0", "to_previous": {"ln": 0.7, "apart": 1.4}},
+                     {"state": "S3", "previous": "S0", "to_previous": {"ln": 0.3, "apart": 0.5}},
+                     {"state": "V0", "previous": "S0", "to_previous": {"ln": 0.5, "apart": 0.8}}]}
+    return a1(keys=keys), {**late, **over}
+
+
+def test_a_key_leaves_only_when_every_reading_of_it_is_inside_both_limits():
+    """KEY_AMEND_4's rule: no list of exceptions."""
+    rec, late = readings()
+    assert T.dropped_keys(rec) == sorted([HF, GATE_ON, DEAD])                    # a small ln with a large apart stays
+    assert T.dropped_keys(rec, late) == T.render_config(rec, late)["dropped"] == [DEAD]    # one that acts only in the late check too
+    dead = {"hfComp": {"ln": 0.0, "apart": 0.005}, "gateActive": {"ln": -0.0006, "apart": 0.023}}
+    assert T.dropped_keys(rec, {**late, "key_put_back": dead}) == sorted([HF, DEAD])       # dead in both: it goes
+    for ln, apart, goes in ((0.005, 0.005, True), (-0.005, 0.0, True), (0.0051, 0.0, False), (-0.0051, 0.0, False), (0.0, 0.0051, False),
+                            (None, None, False), (0.0, None, False), (0.0, float("nan"), False)):
+        assert (DEAD in T.dropped_keys(readings(a1={DEAD: (ln, apart)})[0], late)) is goes, (ln, apart)
+
+
+def test_the_late_checks_readings_are_of_one_key_alone():
+    got = {r["key"]: (r["ln"], r["apart"]) for r in T.late_readings(readings()[1])}
+    assert got == {HF: (0.036, 0.066), GATE_ON: (-0.0006, 0.023), T.PHASE: (0.3, 0.5), "ampParameters/rhythmVolume": (0.5, 0.8)}
+    with pytest.raises(ValueError):                                              # a name that is no searched key, never skipped
+        T.late_readings({"key_put_back": {"another": {"ln": 0.0, "apart": 0.0}}, "rows": []})
+
+
+@pytest.fixture
+def sealed_readings(monkeypatch, tmp_path):
+    """The two records on disk and the entry that seals them. -> (data, entry, write(name, record), asked)."""
+    import hashlib
+    import sys
+
+    import learn
+
+    asked = []
+    module = types.SimpleNamespace(load_config=lambda data=None, entry=None: asked.append((data, entry)))
+    monkeypatch.setitem(sys.modules, "learn.tk_render", module)
+    monkeypatch.setattr(learn, "tk_render", module, raising=False)
+    entry = {T.KEY_READINGS: {}}
+
+    def write(name, rec, seal=True):
+        path = T.path_of(name, tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(rec))
+        if seal:
+            field = T.SEAL_FIELDS[T.KEY_READINGS][name == "late_check"]
+            entry[T.KEY_READINGS][field] = hashlib.sha256(path.read_bytes()).hexdigest()
+    rec, late = readings()
+    write("a1", a1(failures=["silence"]), seal=False)                            # the first run: the rerun is the one that counts
+    write("a1_rerun", rec)
+    write("late_check", late)
+    return types.SimpleNamespace(data=tmp_path, entry=entry, write=write, asked=asked)
+
+
+def test_the_searchs_configuration_reads_the_two_sealed_records(sealed_readings, monkeypatch):
+    s = sealed_readings
+    want = {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": [DEAD]}
+    assert T.search_config(s.data, s.entry) == want and s.asked == [(s.data, s.entry)]     # KEY_CHECK's refusal is asked too
+    monkeypatch.setattr(T, "board_entry", lambda: s.entry)
+    assert T.search_config(s.data) == want
+    for entry in ({}, {T.KEY_READINGS: {**s.entry[T.KEY_READINGS], "a1_sha256": "0"}}, {T.KEY_READINGS: {
+            "a1_sha256": s.entry[T.KEY_READINGS]["a1_sha256"]}}):
+        with pytest.raises(SystemExit, match=T.KEY_READINGS):
+            T.search_config(s.data, entry)
+    s.write("late_check", {**readings()[1], "key_put_back": {}}, seal=False)     # another file than the sealed one
+    with pytest.raises(SystemExit, match="late_check_sha256"):
+        T.search_config(s.data, s.entry)
+    T.path_of("late_check", s.data).unlink()
+    with pytest.raises(SystemExit, match="no record"):
+        T.search_config(s.data, s.entry)
+
+
+def test_a_late_check_that_failed_opens_no_reused_process(sealed_readings):
+    s = sealed_readings
+    s.write("late_check", readings(verdict="FAIL")[1])
+    with pytest.raises(SystemExit, match="did not pass"):
+        T.search_config(s.data, s.entry)
+    rec, _ = readings()
+    s.write("a1_rerun", {**rec, "reuse": [{"state": q, "ln": 0.006} for q in T.TKR_STATES]})
+    assert T.search_config(s.data, s.entry)["mode"] == "fresh"
+
+
+def test_no_search_takes_a1s_own_dropped_keys():
+    """tk_render.load_config knows A1's readings only, and its file is hashed by the recipe: one caller, `search_config`."""
+    for name in ("tk_route", "tk_fit"):
+        src = (REPO / "learn" / f"{name}.py").read_text()
+        assert ".load_config(" not in src and ".render_config(" not in src and src.count("T.search_config(data)") == 2, name
+
+
 def test_the_render_configuration():
-    keys = [{"key": k, "moved": True, "ln": 0.005 if k == "ampParameters/ampAttenuation" else 0.1} for k in T.SEARCHED]
+    keys = [{"key": k, "moved": True, "ln": 0.005 if k == "ampParameters/ampAttenuation" else 0.1, "apart": -0.005} for k in T.SEARCHED]
     assert T.render_config(a1(keys=keys)) == {"code": "TKR-ok", "mode": "reuse", "latency": 60,
                                               "dropped": ["ampParameters/ampAttenuation"]}
     assert T.render_config(a1(reuse=[{"state": s, "ln": float("nan")} for s in T.TKR_STATES]))["mode"] == "fresh"
@@ -912,7 +1011,7 @@ def test_phase_c_is_shut_until_its_two_class_reads_are_fixed(tmp_path, rate):
 def test_every_phase_needs_the_amendment_as_it_is():
     for phase in T.PHASES:
         e = T.stub_entry("C")
-        for key in (T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3):
+        for key in T.AMENDED:
             for wrong in ({k: v for k, v in e.items() if k != key}, {**e, key: {**e[key], "renders": 1}}, {**e, key: e[T.KEY]}):
                 assert T.phase_refusal(phase, wrong) == f"origin/main's ledger does not hold this {key}"
         assert T.KEY in T.phase_refusal(phase, {**e, T.KEY: T.declaration()})    # the sealed row stays as it was
@@ -974,7 +1073,7 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
     e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
-         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3)}
+         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
@@ -983,6 +1082,8 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_f
     e[T.KEY_RECIPE_2] = {"recipe_sha256": "r2"}
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
     e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
+    assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) == f"{T.KEY_READINGS} is not sealed" == T.phase_refusal("B", e)
+    e[T.KEY_READINGS] = {"a1_sha256": "a", "late_check_sha256": "l"}
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
     e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None}
     assert "proposed" in T.phase_refusal("B", e) and "brdi-1" in T.phase_refusal("C", e)
@@ -1535,7 +1636,7 @@ def test_what_a_unit_could_change_unseen_is_sealed():
 def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     was, now = T.declaration(v1=True), T.declaration()
     places = {T.KEY_AMEND: {"rules.TKS", "tables.TKS", "orchestrator_calls.0"}, T.KEY_AMEND_2: {"rules.attempts", "phases.B.when"},
-              T.KEY_AMEND_3: {"rules.silence"}}
+              T.KEY_AMEND_3: {"rules.silence"}, T.KEY_AMEND_4: {"rules.invisible"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
     for key, paths in places.items():
         amend = T.amendment(key)
@@ -1545,7 +1646,7 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
             assert b[k] == text != a[k]
             a[k] = b[k]                                                          # put in, the sealed row is the code's
         assert amend["amends"] == T.KEY
-        if key != T.KEY_AMEND_3:
+        if key in (T.KEY_AMEND, T.KEY_AMEND_2):
             assert amend["declared"].startswith("2026-12-23") and "nothing had been rendered" in amend["state"] and amend["renders"] == 0
     assert was == now
     assert "2026-12-19" in T.amendment()["reason"] and "how close the sound is" in T.amendment()["reason"]
@@ -1553,6 +1654,11 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert third["declared"].startswith("2026-12-24") and third["renders"] == {"a1": 11, "diagnostic": 54}
     assert "11 A1 renders" in third["state"] and "54 diagnostic" in third["state"] and "No search and no fit" in third["state"]
     assert "the first two were wrong" in third["first_explanations"] and "relaxed it to 0.005" in third["relaxed_after_the_data"]
+    fourth = T.amendment(T.KEY_AMEND_4)
+    assert fourth["renders"] == {"a1": 11, "a1_rerun": 139, "diagnostic": 54, "late_check": 20}
+    assert f"{sum(fourth['renders'].values())} in all" in fourth["state"] and "No search and no fit had run" in fourth["state"]
+    assert "changed after A1's readings" in fourth["changed_after_the_data"] and f"{len(T.SEARCHED) - 1} of the {len(T.SEARCHED)}" in fourth["result"]
+    assert fourth["fields"] == {T.KEY_READINGS: list(T.SEAL_FIELDS[T.KEY_READINGS])}
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(
@@ -1569,14 +1675,14 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 4] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3]
+    assert list(board)[at + 1:at + 5] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3, T.KEY_AMEND_4]
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 
 def test_the_seals_before_a1_hold_hashes_only():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
-    for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW):
+    for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW, T.KEY_READINGS):
         assert set(board[key]) == set(T.SEAL_FIELDS[key]) and all(re.fullmatch("[0-9a-f]{64}", v) for v in board[key].values())
     assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None and T.phase_refusal("B", board)
 
