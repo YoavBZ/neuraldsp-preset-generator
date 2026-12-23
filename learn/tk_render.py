@@ -1,7 +1,8 @@
 """Tone King Imperial MKII X's renderer for learn, and Phase A1's check of it (unit U1 of the tk-groundwork plan; every rule,
 table, schema and signature is learn/board_tk.py's, named `T` here).
 
-    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe.json, prints its sha256
+    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe.json, prints its sha256.
+                                                # It hashes this code (CODE): run it after the last merge that edits it
     $MAIN -m learn.tk_render factory            # reads X's factory presets; writes factory.json, prints its sha256
     $MAIN -m learn.tk_render check [--rerun]    # A1 (TKR): about 140 renders, only once its seals are on main
 
@@ -9,7 +10,11 @@ table, schema and signature is learn/board_tk.py's, named `T` here).
 render, the priming one too, sends all 97 controls in X's own keys, whatever state the plugin starts in, plays 1.5 s of
 silence first and cuts it off, and returns the two channels' mean. The manifest's other 14 keys (board_tk's NEVER: the name,
 two IR file paths, 11 the pack marks read-only) are not sent and stay as the plugin starts; `unsent` names them, and A1's
-record and log list them.
+record and log list them, with the values the plugin starts them at (`starting_values`).
+
+**What the orchestrator sees before A2** (`before_a2`, beside the TKR cell, never deciding it): an output gain that did not
+move the level as asked (or was not measured), "orchestrator: hold A2"; the HF compensation, not tested with the attenuation
+on; and the keys that went silent when moved.
 
 **Never run a separation beside A1.** The separation jobs' own check for renders (local_objective.RENDERS) does not know this
 command, so they would not wait for it. A1 waits for a separation that already runs; whoever launches A1 keeps new ones off
@@ -23,12 +28,16 @@ Standard library at import (CI has no numpy). Tests: tests/test_tk_render.py (st
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import html
 import json
 import math
 import os
 import pathlib
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -49,6 +58,11 @@ GATE_CLEAR_DB = 6.0                                # this far over the threshold
 IMPULSE_S, IMPULSE_AT, IMPULSE_WITHIN = 1.0, 0.5, 0.1    # the latency's input, the impulse's place, where its answer may start
 IMPULSE_CLEAR, ARRIVAL_SHARE = 10.0, 0.1           # peak over the noise before it; the arrival's share of the peak
 NULL_FLOOR_DB = -300.0                             # `db` of two bit-identical renders (JSON holds no -inf)
+HF_COMP = T.group_keys("amp, both channels")[1]
+GAIN_STEP_DB, GAIN_NEAR_DB = -6.0, 0.5             # A1's output gain reading: the step asked for, how near the level must come
+PROBE_TIMEOUT_S = 120.0                            # renderer_au.REPLY_TIMEOUT_S: the plugin's own start
+LOG_TAIL = 1500                                    # the characters of a server's log that a failure keeps
+CODE = ("match/renderer_au.py", "packs/layout.py", "learn/tk_render.py")   # what else turns settings into a render
 STATE_STARTS = dict(zip(T.TKR_STATES, (("clean", "rhythm"), ("crunch", "rhythm"), ("crunch", "lead"))))
 
 
@@ -297,6 +311,59 @@ def _au_class():
     return _R
 
 
+@contextlib.contextmanager
+def _server_said(au):
+    """A RuntimeError raised inside keeps its type and gains the last lines of the server's log, which `close` deletes."""
+    try:
+        yield
+    except RuntimeError as e:
+        try:
+            said = (au._workdir / "server.log").read_text(errors="replace").strip()[-LOG_TAIL:]
+        except (AttributeError, OSError):          # no server was started
+            said = ""
+        if not said:
+            raise
+        raise type(e)(f"{e}\nThe end of server.log: {said}") from e
+
+
+def held_in(blob, keys):
+    """(Pure.) The values a plugin's state holds for `keys`, found as the server finds what it edits: {key: text, or None for
+    one that is not there}. A key without a module that the first element lacks is looked for in the whole document."""
+    at = blob.find(b"<?xml")
+    if at < 0:
+        raise ValueError("the plugin's state is not XML")
+    doc, out = blob[at:].rstrip(b"\0").decode("utf-8", "replace"), {}
+    for full in keys:
+        module, key = full.rsplit("/", 1)
+        tag = re.search(rf"<{re.escape(module)}(?=[\s/>])[^>]*>" if module else r"<[A-Za-z_][^>]*>", doc)
+        value = rf'(?<=\s){re.escape(key)}="([^"]*)"'
+        got = re.search(value, tag.group()) if tag else None
+        got = got or (None if module else re.search(value, doc))
+        out[full] = html.unescape(got.group(1)) if got else None
+    return out
+
+
+def starting_values(keys):
+    """-> ({key: what the plugin starts it at}, None), or ({}, why it could not be read): `au_probe dumpraw`'s state, no
+    render. It opens the plugin in a process of its own, so only inside a render slot; that process may crash or hang (it is
+    then stopped), which is no fault of A1's."""
+    from match.renderer_au import PROBE_SOURCE
+
+    au = _au_class()(T.PACK)
+    try:
+        binary, prefix, triple = au._workdir / "au_probe", au._workdir / "base", au._au_triple()
+        au._compile(PROBE_SOURCE, binary)
+        done = subprocess.run([str(binary), triple["type"], triple["subtype"], triple["manufacturer"], "dumpraw", str(prefix)],
+                              capture_output=True, text=True, errors="replace", timeout=PROBE_TIMEOUT_S)
+        if done.returncode:
+            raise RuntimeError(f"au_probe ended with status {done.returncode}: {done.stderr.strip()[-LOG_TAIL:]}")
+        return held_in(prefix.with_suffix(".jucePluginState.bin").read_bytes(), keys), None
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:
+        return {}, f"{type(e).__name__}: {e}"
+    finally:
+        au.close()
+
+
 class TkRenderer:
     """One reused, isolating process of Tone King X. binary: a server already built; its source is then unknown, so
     `check_recipe` refuses it."""
@@ -322,11 +389,15 @@ class TkRenderer:
             self._bin_dir = None
 
     def render(self, di32, select, x):
+        edits = edits_of(x)
+        self.renders += 1
+        with _server_said(self.r):
+            return self._played(di32, edits, T.to_s(x))
+
+    def _played(self, di32, edits, settings):
         import numpy as np
 
-        edits = edits_of(x)
         pre = round(self.preroll_s * SR)
-        self.renders += 1
         audio = self.r.render(np.concatenate([np.zeros(pre, np.float32), np.asarray(di32, np.float32)]), {"edits": edits}).audio
         y = np.asarray(audio, np.float64)
         y = (y.mean(axis=1) if y.ndim == 2 else y)[pre:]
@@ -334,7 +405,7 @@ class TkRenderer:
             raise RuntimeError(f"the render holds {len(y)} samples past the pre-roll, the input {len(di32)}")
         first, self._heard_in = self.r._process is not self._heard_in, self.r._process
         T.heard(di32, y, first)
-        late = muted_until(di32, y, T.to_s(x))
+        late = muted_until(di32, y, settings)
         if late is not None:
             raise RuntimeError(f"exact zeros until {1000 * late / SR:.0f} ms past the pre-roll: the plugin was still muted")
         return y
@@ -359,10 +430,13 @@ def recipe_of(rr):
 
     pack, triple = _pack(), rr.r._au_triple()
     own = all(triple.get(k) == pack.audio_unit[k] for k in ("type", "subtype", "manufacturer"))
+    with _server_said(rr.r):
+        version = rr.r.metadata().plugin_version
     return {"schema": T.SCHEMAS["recipe"][0],
             "bundle": f"{pack.display_name}.component" if own else " ".join(str(v) for v in triple.values()),
-            "plugin_version": rr.r.metadata().plugin_version, "server_sha256": getattr(rr, "server_sha256", None),
-            "isolate": rr.r.isolate is True, "preroll_s": getattr(rr, "preroll_s", None), "average_sha256": _sha(CR.AVERAGE)}
+            "plugin_version": version, "server_sha256": getattr(rr, "server_sha256", None),
+            "isolate": rr.r.isolate is True, "preroll_s": getattr(rr, "preroll_s", None), "average_sha256": _sha(CR.AVERAGE),
+            "code_sha256": {f: _sha(PLUGIN_ROOT / f) for f in CODE}}
 
 
 def recipe_refusal(recipe, got):
@@ -370,14 +444,18 @@ def recipe_refusal(recipe, got):
     if got["isolate"] is not True:
         return "the renderer is not isolating renders"
     off = [f"{k} {got.get(k)!r}, not {recipe.get(k)!r}" for k in T.SCHEMAS["recipe"][1] if got.get(k) != recipe.get(k)]
+    was, now = recipe.get("code_sha256") or {}, got.get("code_sha256") or {}
+    off += [f"{f} is another file" for f in CODE if not now.get(f) or now[f] != was.get(f)]
     return f"not the sealed Tone King recipe: {'; '.join(off)}" if off else None
 
 
 def write_recipe(data=None):
-    """-> the recipe record of `TkRenderer` as it is, written once (opens one renderer, no render)."""
+    """-> the recipe record of `TkRenderer` as it is, written once. It opens the plugin (no render), so LAUNCH_RULE comes
+    first."""
     T.require_phase("C0")
     path = T.path_of("recipe", data)
     _stop(f"{path.name} is written once" if path.exists() else None)
+    _launch(print)
     rr = TkRenderer()
     try:
         rec = recipe_of(rr)
@@ -389,8 +467,8 @@ def write_recipe(data=None):
 
 
 def check_recipe(rr, data=None, entry=None):
-    """Refuses a renderer that is not the sealed recipe's: another plugin, version, server, pre-roll or average, or one that
-    does not isolate; and a recipe file that is not KEY_RECIPE's. Morgan's own check is direct_stems.check_recipe."""
+    """Refuses a renderer that is not the sealed recipe's: another plugin, version, server, pre-roll, average or CODE, or
+    one that does not isolate; and a recipe file that is not KEY_RECIPE's. Morgan's own check is direct_stems.check_recipe."""
     _stop(recipe_refusal(_sealed("recipe", SEAL_RECIPE, data, entry)[0], recipe_of(rr)))
 
 
@@ -413,13 +491,22 @@ def new_renderer(data=None):
 
 # --- the latency -----------------------------------------------------------------------------------------------------------
 
+def _finite(y):
+    """`y`, or RuntimeError. Only A1's: in a search the judge scores such a render as the worst and goes on."""
+    import numpy as np
+
+    if not np.isfinite(y).all():
+        raise RuntimeError("the render holds NaN or infinity")
+    return y
+
+
 def arrival(y, at):
     """(numpy.) An impulse at sample `at` in render `y` -> (latency, peak): the samples to its first arrival, where it reaches
     ARRIVAL_SHARE of the peak (a cab's response peaks later than it arrives), and to the peak. RuntimeError when it does not
     stand out."""
     import numpy as np
 
-    a = np.abs(np.asarray(y, np.float64))
+    a = np.abs(_finite(np.asarray(y, np.float64)))
     noise, after = float(a[:at].max()), a[at:at + round(IMPULSE_WITHIN * SR)]
     top = float(after.max())
     if top <= IMPULSE_CLEAR * noise:
@@ -462,6 +549,14 @@ def relative_db(y, twin):
     return max(20 * math.log10(d / ref), NULL_FLOOR_DB) if d > 0 else NULL_FLOOR_DB
 
 
+def level_db(y, ref):
+    """(numpy.) `y`'s level against `ref`'s, None when either is silent or not finite."""
+    import numpy as np
+
+    a, b = (float(np.sqrt(np.mean(np.square(v)))) for v in (y, ref))
+    return 20 * math.log10(a / b) if math.isfinite(a) and math.isfinite(b) and a > 0 and b > 0 else None
+
+
 def has_moved(same, db, repeat):
     """(Pure.) TKR_RULE's `moved` of a render that sounds: not bit-identical to its twin and, where the state's fresh
     repeats are not bit-exact, further from it than they are from each other. repeat: the state's `fresh` row."""
@@ -471,8 +566,8 @@ def has_moved(same, db, repeat):
 class _A1:
     """A1's renders and readings. `make` is counted through every renderer it opens."""
 
-    def __init__(self, make, starts, units, inputs, guard):
-        self.starts, self.units, self.inputs, self.guard = starts, units, inputs, guard
+    def __init__(self, make, starts, units, inputs, guard, log):
+        self.starts, self.units, self.inputs, self.guard, self.log = starts, units, inputs, guard, log
         self.opened, self._make, self.spent, self.judges = [], make, {"fresh": [0.0, 0], "reuse": [0.0, 0]}, {}
         self.what = "the latency"
 
@@ -502,17 +597,19 @@ class _A1:
         self.guard()
         di32 = self.inputs[self.units[state]][0]
         try:
-            return self._timed("fresh", lambda: open_session(self.make, di32, x, "fresh").render(x))
-        except T.Silent:
+            return _finite(self._timed("fresh", lambda: open_session(self.make, di32, x, "fresh").render(x)))
+        except T.Silent as e:
+            self.log(f"{self.what}: {e}")
             return np.zeros(len(di32))
 
-    def reused(self, state, other):
-        """The state's render in a process that was primed with it and then played another state."""
+    def reused(self, state, between):
+        """(the render of X `between`, the state's after it) in a process that was primed with the state."""
         self.guard()
         x = self.starts[state]
         session = open_session(self.make, self.inputs[self.units[state]][0], x, "reuse")
         try:
-            return self._timed("reuse", lambda: (session.render(self.starts[other]), session.render(x))[1])
+            other, y = self._timed("reuse", lambda: (session.render(between), session.render(x)))
+            return other, _finite(y)
         finally:
             session.close()
 
@@ -530,9 +627,17 @@ class _A1:
             raise RuntimeError(str(e)) from None
 
 
+def output_step(x):
+    """(Pure.) X `x` with its output gain GAIN_STEP_DB away."""
+    key = tuple(T.OUTPUT.rsplit("/", 1))
+    return {**x, key: f"{float(x[key]) + GAIN_STEP_DB:g}"}
+
+
 def a1_rows(run, plan, rec, judge_of, log):
     """Fills A1's record in order: the latency, each state fresh twice, each reused after a changed state (the next of the
-    three), each key moved. The first failure is named and ends it: the cell is then TKR-fault however much more is rendered."""
+    three), each key moved. The crunch Lead that the crunch Rhythm is reused after plays with its output gain lowered: both
+    play one unit, so its level against the Lead's own render reads the output gain. The first failure is named and ends it:
+    the cell is then TKR-fault however much more is rendered."""
     import numpy as np
 
     first, by_sha, names = {}, {}, list(T.TKR_STATES)
@@ -548,7 +653,12 @@ def a1_rows(run, plan, rec, judge_of, log):
             log(f"fresh: {rec['fresh'][-1]}")
         for s, other in zip(names, names[1:] + names[:1]):
             run.what = f"{s}, reused after {other}"
-            y = run.own(run.reused(s, other))
+            stepped = (s, other) == tuple(names[1:])
+            between, y = run.reused(s, output_step(run.starts[other]) if stepped else run.starts[other])
+            if stepped:
+                rec["output_gain"]["db"] = level_db(between, first[other])
+                log(f"output gain: {rec['output_gain']}")
+            run.own(y)
             rec["reuse"].append({"state": s, "ln": run.ln(s, y, first[s]), "db": relative_db(y, first[s]), "after": other})
             log(f"reuse: {rec['reuse'][-1]}")
         repeats = {r["state"]: r for r in rec["fresh"]}
@@ -584,6 +694,31 @@ def _launch(log):
     return disk
 
 
+def silent_keys(rec):
+    """(Pure.) The keys whose moved render was silent (SILENCE_RULE: moved)."""
+    return [r["key"] for r in rec["keys"] if r["db"] is None]
+
+
+def holds_a2(rec):
+    """(Pure.) Whether the output gain's step was not heard as asked, or not measured."""
+    g = rec["output_gain"]
+    return g["db"] is None or abs(g["db"] - g["asked_db"]) > GAIN_NEAR_DB
+
+
+def before_a2(rec):
+    """(Pure.) -> [text]: what the orchestrator sees before A2, beside `a2_refusal`. None of it changes the cell."""
+    g, out = rec["output_gain"], []
+    if holds_a2(rec):
+        told = "was not measured" if g["db"] is None else f"moved the level by {g['db']:.2f} dB"
+        out.append(f"orchestrator: hold A2. The output gain {told}, asked for {g['asked_db']:g} dB")
+    if any(r["key"] == HF_COMP and not r["moved"] for r in rec["keys"]):
+        out.append(f"{HF_COMP}: not tested with attenuation on. It changed nothing without, so it leaves the space untested")
+    if silent_keys(rec):
+        out.append(f"silent when moved: {', '.join(silent_keys(rec))}. To be expected of a volume, a drive's level, the "
+                   "compressor's volume and the gate's threshold; look at any other first")
+    return out
+
+
 def a1_code(rec):
     """(Pure.) The TKR cell of an A1 record."""
     return T.code_of(T.tkr_state(rec), T.TKR_TABLE)
@@ -614,15 +749,20 @@ def check(data=None, make=None, rerun=False, log=print):
     log(f"A1: {T.a1_renders(plan, plain)} renders")
     log(f"not sent, left as the plugin starts: {', '.join(left)}")
     guard = (lambda: None) if make else _launch(log)
-    run = _A1(make or (lambda: new_renderer(data)), starts, units, inputs, guard)
+    values, why = ({}, "a test's renderer") if make else starting_values(left)
+    log(f"the plugin starts them at: {values}" if why is None else f"their starting values were not read: {why}")
+    run = _A1(make or (lambda: new_renderer(data)), starts, units, inputs, guard, log)
     rec = {"schema": T.SCHEMAS["a1"][0], "recipe_sha256": recipe_sha, "factory_sha256": factory_sha,
            "draw_sha256": _sha(T.path_of("draw", data)), "units": units, "failures": [], "fresh": [], "reuse": [], "keys": [],
-           "latency": None, "latency_peak": None, "not_sent": left}
+           "latency": None, "latency_peak": None, "not_sent": left,
+           "not_sent_start": {"values": values, "error": why}, "output_gain": {"asked_db": GAIN_STEP_DB, "db": None}}
     a1_rows(run, plan, rec, lambda u, latency: tk_route.half_judge(*inputs[u], latency), log)
-    rec.update(seconds_per_render=run.seconds(), renders=run.renders)
+    rec.update(seconds_per_render=run.seconds(), renders=run.renders, hold_a2=holds_a2(rec), before_a2=before_a2(rec))
     _write_once(T.path_of(name, data), rec, "a1")
     log(f"{a1_code(rec)}: {rec['renders']} renders, latency {rec['latency']} (peak {rec['latency_peak']}), "
         f"{rec['seconds_per_render']} s a render")
+    for line in rec["before_a2"]:
+        log(line)
     return rec
 
 
@@ -653,7 +793,8 @@ def main(argv=None):
         code = a1_code(rec)
         told = T.a2_refusal(T.render_config(rec)) if code in ("TKR-ok", "TKR-carry") else f"{code}: no search runs"
         print(json.dumps({"tkr": code, SEAL_A1: _sha(T.last_record("a1", a.data_dir)), "failures": rec["failures"],
-                          "before_a2": told}))
+                          "hold_a2": rec["hold_a2"], "before_a2": ([told] if told else []) + rec["before_a2"],
+                          "silent": silent_keys(rec)}))
         return
     write, field = (write_recipe, SEAL_RECIPE) if a.cmd == "recipe" else (write_factory, SEAL_FACTORY)
     write(a.data_dir)

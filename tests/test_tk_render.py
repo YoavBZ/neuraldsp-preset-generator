@@ -202,6 +202,7 @@ X0 = T.to_x(T.stub_settings())
 def test_every_control_is_sent_in_one_order():
     edits = R.edits_of(X0)
     assert {f"{m}/{key}": v for m, key, v in edits} == T.stub_settings() and len(edits) == 97 == len(T.stub_settings())
+    assert [*k(T.OUTPUT), "-3.5"] in R.edits_of({**X0, k(T.OUTPUT): "-3.5"})        # the stand-in preset's own is 0
     assert edits == sorted(edits) == R.edits_of(dict(reversed(list(X0.items()))))
     for bad in ({k(T.OUTPUT): "0"}, {**X0, ("parameters", "unknown"): "1"}, {**X0, ("cabParameters", "cabStereo"): "true"}):
         with pytest.raises(ValueError, match="whole"):
@@ -297,7 +298,7 @@ def test_a_plugin_that_starts_in_another_state_ends_in_the_settings_asked(server
     """Through the real `AudioUnitRenderer`: every render of a session, the priming ones too, plays exactly its settings."""
     np = pytest.importorskip("numpy")
     di = np.linspace(0.1, 0.5, 3000, dtype=np.float32)
-    asked = [T.to_x(T.stub_settings("lead", **{T.EQ_BANDS[0]: "3.5", T.DRIVES[0]: "true"})), X0]
+    asked = [T.to_x(T.stub_settings("lead", **{T.EQ_BANDS[0]: "3.5", T.DRIVES[0]: "true", T.OUTPUT: "-3.5"})), X0]
     session = R.open_session(lambda: R.TkRenderer(binary=server.path), di, X0, mode)
     try:
         for x in asked:
@@ -327,6 +328,40 @@ def test_a_control_the_plugin_does_not_have_stops_the_render(server):
             r.render(np.ones(600, np.float32), T.SELECT, X0)
     finally:
         r.close()
+
+
+def test_a_failure_keeps_the_end_of_the_servers_log(server, tmp_path, monkeypatch):
+    """`close` deletes server.log, so a crash, a refused render, a silent start and a server that never came up all carry its
+    last lines in their text."""
+    np = pytest.importorskip("numpy")
+    from match.renderer_au import AudioUnitError
+
+    di, whole = np.ones(600, np.float32), server.path.read_text()
+    last = 'print("the plugin gave up", file=sys.stderr, flush=True)'
+
+    def fails(source, kind, work=lambda r: r.render(di, T.SELECT, X0)):
+        server.path.write_text(source)
+        r = R.TkRenderer(binary=server.path)
+        folder = r.r._workdir
+        try:
+            with pytest.raises(kind) as e:
+                work(r)
+        finally:
+            r.close()
+        assert type(e.value) is kind and "the plugin gave up" in str(e.value) and not folder.exists()
+        return str(e.value)
+    crash = whole.replace("    c = json.loads(line)\n", f"    {last}\n    sys.exit(3)\n")
+    assert "stopped replying" in fails(crash, AudioUnitError)
+    assert len(fails(crash.replace("the plugin gave up", "x" * 9000 + " the plugin gave up"), AudioUnitError)) < 2 * R.LOG_TAIL
+    fails(whole.replace("np.stack([y, 0.5 * y]", "np.stack([0 * y, 0 * y]").replace("for line in sys.stdin", last + "\nfor line in sys.stdin"),
+          T.Silent)
+    never = whole.replace("boot = json", f"{last}\nsys.exit(1)\nboot = json")
+    fails(never, AudioUnitError, R.recipe_of)                    # `new_renderer` and `write_recipe` start it there
+    r = R.TkRenderer(binary=server.path)
+    with pytest.raises(AudioUnitError) as e, R._server_said(r.r):
+        raise AudioUnitError("before any server")
+    r.close()
+    assert str(e.value) == "before any server"
 
 
 def test_silence_stops_a_process_only_on_its_first_render(au, monkeypatch):
@@ -427,19 +462,27 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     from learn import confirm_run as CR
     from learn import morgan_edition as ME
 
-    avg = tmp_path / "avg.npy"
+    avg, waited = tmp_path / "avg.npy", []
     avg.write_bytes(b"avg")
+    real = R.TkRenderer
+    monkeypatch.setattr(R, "_launch", lambda log: waited.append("launch"))
+    monkeypatch.setattr(R, "TkRenderer", lambda *a, **kw: waited.append("open") or real(*a, **kw))
     monkeypatch.setattr(CR, "AVERAGE", avg)
     monkeypatch.setattr(T, "board_entry", lambda: None)
     with pytest.raises(SystemExit, match=T.KEY):
         R.write_recipe(tmp_path)
+    assert waited == []
     monkeypatch.setattr(T, "board_entry", lambda: T.stub_entry("C0"))
     rec = R.write_recipe(tmp_path)
+    assert waited == ["launch", "open"]                          # LAUNCH_RULE, then the plugin
     assert rec == json.loads(T.path_of("recipe", tmp_path).read_text()) and T.record_problems("recipe", rec) == []
     assert rec["bundle"] == "Tone King Imperial MKII X.component" and rec["server_sha256"] == ME.server_sha256()
     assert (rec["plugin_version"], rec["isolate"], rec["preroll_s"]) == ("1.0.0", True, T.PREROLL_S)
     with pytest.raises(SystemExit, match="written once"):
         R.write_recipe(tmp_path)
+    assert waited == ["launch", "open"]
+    assert rec["code_sha256"] == {f: R._sha(REPO / f) for f in (
+        "match/renderer_au.py", "packs/layout.py", "learn/tk_render.py")}
 
     entry = {T.KEY_RECIPE: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
     R.check_recipe(R.TkRenderer(), tmp_path, entry)
@@ -456,6 +499,14 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     refused("preroll_s", rr=R.TkRenderer(preroll_s=0.5))
     refused("sealed", entry={T.KEY_RECIPE: {R.SEAL_RECIPE: "0"}})
     refused("sealed", entry=T.stub_entry("A1"))
+    sha = R._sha
+    for f in R.CODE:
+        monkeypatch.setattr(R, "_sha", lambda p, f=f: "edited" if pathlib.Path(p) == REPO / f else sha(p))
+        refused(f"{f} is another file")
+    monkeypatch.setattr(R, "_sha", sha)
+    got = R.recipe_of(R.TkRenderer())
+    assert R.recipe_refusal(rec, got) is None
+    assert "another file" in R.recipe_refusal({n: v for n, v in rec.items() if n != "code_sha256"}, got)
     avg.write_bytes(b"another")
     refused("average_sha256")
 
@@ -507,13 +558,21 @@ def test_the_latency_is_the_impulses_first_arrival():
         R.arrival(np.full(48000, 0.1), 24000)
     with pytest.raises(RuntimeError, match="stand out"):
         R.arrival(np.zeros(48000), 24000)
+    for bad in (np.nan, np.inf):
+        for at in (100, 24060):
+            z = y.copy()
+            z[at] = bad
+            with pytest.raises(RuntimeError, match="NaN or infinity"):
+                R.arrival(z, 24000)
 
 
 class Plugin:
-    """A made-up plugin for A1: a delay, and every render scaled by `gain(settings)`; `carry` adds the last setting's."""
+    """A made-up plugin for A1: a delay, and every render scaled by `gain(settings)` and its output gain in dB (`out`: how
+    much of it is heard); `carry` adds the last setting's."""
 
-    def __init__(self, gain, delay=60, carry=0.0):
+    def __init__(self, gain, delay=60, carry=0.0, out=1.0):
         self.gain, self.delay, self.carry, self.last, self.renders, self.closed, self.calls = gain, delay, carry, None, 0, False, []
+        self.out = out
 
     def render(self, di32, select, x):
         import numpy as np
@@ -521,7 +580,8 @@ class Plugin:
         s = T.to_s(x)
         g, self.renders = self.gain(s, self.renders), self.renders + 1
         self.calls.append(s)
-        g, self.last = g + self.carry * abs((g if self.last is None else self.last) - g), g
+        g, self.last = g + (self.carry and self.carry * abs((g if self.last is None else self.last) - g)), g
+        g = g * 10 ** (self.out * float(s[T.OUTPUT]) / 20)
         y = g * np.concatenate([np.zeros(self.delay), np.asarray(di32, np.float64)])[:len(di32)]
         return T.heard(di32, y, self.renders == 1)
 
@@ -598,7 +658,9 @@ def test_a1s_record_from_made_up_renders(a1):
     assert rec["renders"] == T.a1_renders(plan, starts) == sum(p.renders for p in a1.opened)
     assert all(p.closed for p in a1.opened) and set(rec["seconds_per_render"]) == {"reuse", "fresh"}
     assert R.load_config(a1.data) == {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": []}
-    assert rec["not_sent"] == R.unsent()
+    assert rec["not_sent"] == R.unsent() and rec["not_sent_start"]["values"] == {} and rec["not_sent_start"]["error"]
+    assert rec["output_gain"]["asked_db"] == -6 == round(rec["output_gain"]["db"], 9)
+    assert (rec["hold_a2"], rec["before_a2"]) == (False, [])
 
 
 def test_a1_names_what_it_does_not_send_and_refuses_an_unknown_control(a1, monkeypatch):
@@ -617,8 +679,10 @@ def test_a1_renders_in_the_declared_form(a1):
     a1.run()
     starts = starts_of(a1.data)
     assert [p.calls for p in a1.opened[1:7]] == [[starts[s]] * 2 for s in T.TKR_STATES for _ in range(2)]
+    quieter = {**starts[LEAD], T.OUTPUT: f"{float(starts[LEAD][T.OUTPUT]) - 6:g}"}      # the output gain's reading
     assert [p.calls for p in a1.opened[7:10]] == [
-        [starts[s], starts[o], starts[s]] for s, o in ((CLEAN, CRUNCH), (CRUNCH, LEAD), (LEAD, CLEAN))]
+        [starts[CLEAN], starts[CRUNCH], starts[CLEAN]], [starts[CRUNCH], quieter, starts[CRUNCH]],
+        [starts[LEAD], starts[CLEAN], starts[LEAD]]]
     assert all(len(p.calls) == 2 and p.calls[0] == p.calls[1] for p in a1.opened[10:])
 
 
@@ -680,6 +744,85 @@ def test_a_silent_state_or_a_crash_is_a_named_fault_and_one_rerun_follows(a1):
         T.path_of("a1", a1.data).read_text()) == rec
     with pytest.raises(SystemExit, match="written once"):
         a1.run(rerun=True)
+
+
+@pytest.mark.parametrize("out, db", [(0.0, 0.0), (0.9, -5.4), (1.1, -6.6)])
+def test_an_output_gain_that_is_not_heard_as_asked_holds_a2(a1, out, db):
+    """Beside the cell: TKR stays ok, and the orchestrator is told."""
+    rec = a1.run(out=out)
+    assert R.a1_code(rec) == "TKR-ok" and rec["renders"] == 2 * 6 + 9 + 2 + 106 + 2 * twins_of(a1.data)
+    assert math.isclose(rec["output_gain"]["db"], db, abs_tol=1e-9) and rec["hold_a2"] is True
+    assert [line for line in rec["before_a2"] if line.startswith("orchestrator: hold A2")] == rec["before_a2"]
+    assert R.load_config(a1.data)["code"] == "TKR-ok"
+
+
+def twins_of(data):
+    starts = starts_of(data)
+    return (T.a1_renders(T.move_plan(starts, R.load_factory(data)["lists"]), starts) - sum(T.A1_COUNT.values())) // 2
+
+
+@pytest.mark.parametrize("level", [0.0, math.nan])
+def test_an_output_gain_that_could_not_be_measured_holds_a2(a1, level):
+    low = f"{float(starts_of(a1.data)[LEAD][T.OUTPUT]) - 6:g}"
+    rec = a1.run(lambda s, n: level if s[T.OUTPUT] == low else hears_all(s))
+    assert rec["output_gain"]["db"] is None and rec["hold_a2"] is True and "was not measured" in rec["before_a2"][0]
+    assert R.a1_code(rec) == "TKR-ok"
+
+
+def test_the_output_gains_step_is_near_enough_to_half_a_db():
+    def hold(db):
+        return R.holds_a2({"output_gain": {"asked_db": -6.0, "db": db}})
+    assert not hold(-6.49) and not hold(-5.51) and hold(-6.51) and hold(-5.49) and hold(None)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_audio_that_is_not_finite_is_a_named_fault(a1, bad):
+    """On a moved key, in a reused process and in the latency's render. The record is written: no inf or NaN reaches it."""
+    key = T.EQ_BANDS[2]
+    at = starts_of(a1.data)[CLEAN][key]
+    path = T.path_of("a1", a1.data)
+    seen = []
+
+    def once(s, n):                                    # the third render of a process: only a reused one has it
+        return bad if n == 2 else hears_all(s)
+    for gain, where in ((lambda s, n: bad if s[key] != at else hears_all(s), None), (once, "reused after"),
+                        (lambda s, n: bad, "the latency")):
+        rec = a1.run(gain)
+        assert len(rec["failures"]) == 1 and "NaN or infinity" in rec["failures"][0] and R.a1_code(rec) == "TKR-fault"
+        assert where is None or where in rec["failures"][0]
+        assert json.loads(path.read_text()) == rec
+        seen.append(rec["failures"][0])
+        path.unlink()
+    assert all(p.closed for p in a1.opened) and len(set(seen)) == 3
+
+
+def test_a_silent_reused_state_is_a_fault(a1):
+    rec = a1.run(lambda s, n: 0.0 if n == 2 else hears_all(s))
+    assert "silent" in rec["failures"][0] and "reused after" in rec["failures"][0] and R.a1_code(rec) == "TKR-fault"
+    assert len(rec["fresh"]) == 3 and rec["reuse"] == []
+
+
+def test_silent_moved_keys_and_the_untested_switch_are_shown_before_a2(a1, monkeypatch, capsys):
+    """Beside the cell, through the command: a dropped key-stop key, the silent keys, the HF compensation."""
+    silent, deaf, hf = T.CHANNEL_KNOBS["rhythm"][0], T.DRIVES[2], "ampParameters/hfComp"
+    assert R.HF_COMP == hf
+    at = starts_of(a1.data)[CLEAN]
+    real = R.check
+
+    def gain(s, n):
+        g = hears_all(s, but=(deaf, hf)) * (s[silent] == at[silent] or T.channel_of(s) == "lead")
+        return g * (1 + 1e-5 * (s[deaf] != at[deaf]))
+    lines = []
+    monkeypatch.setattr(R, "check", lambda data, rerun=False: real(data, make=lambda: Plugin(gain), log=lines.append))
+    R.main(["--data-dir", str(a1.data), "check"])
+    told = json.loads(capsys.readouterr().out)
+    rec = json.loads(T.path_of("a1", a1.data).read_text())
+    assert told["tkr"] == "TKR-ok" and told["silent"] == [silent] and told["hold_a2"] is False
+    assert deaf in told["before_a2"][0] and told["before_a2"][1:] == rec["before_a2"] and len(rec["before_a2"]) == 2
+    assert hf in rec["before_a2"][0] and "not tested with attenuation on" in rec["before_a2"][0]
+    assert silent in rec["before_a2"][1] and set(rec["before_a2"]) <= set(lines)
+    assert any(line.startswith(f"{silent} moved: ") and "did not start" in line for line in lines)
+    assert next(r for r in rec["keys"] if r["key"] == hf)["db"] == R.NULL_FLOOR_DB
 
 
 def test_fresh_repeats_that_differ_are_a_fault(a1):
@@ -758,9 +901,83 @@ def test_a1_refuses_a_changed_factory_folder(a1, folder):
 def test_the_plugins_own_run_waits_for_the_machine(a1, monkeypatch):
     seen = []
     monkeypatch.setattr(R, "_launch", lambda log: seen.append("launch") or (lambda: seen.append("disk")))
+    monkeypatch.setattr(R, "starting_values", lambda keys: seen.append("probe") or ({key: "boot" for key in keys}, None))
+    monkeypatch.setattr(R, "new_renderer", lambda data=None: seen.append("open") or Plugin(hears_all))
+    rec = R.check(a1.data, log=lambda line: None)
+    assert seen[:2] == ["launch", "probe"] and seen.count("launch") == seen.count("probe") == 1 and seen.count("disk") > 53
+    assert rec["not_sent_start"] == {"values": {key: "boot" for key in T.keys_of(T.NEVER)}, "error": None}
+
+
+def test_a_probe_that_fails_is_logged_and_is_no_fault(a1, monkeypatch):
+    lines = []
+    monkeypatch.setattr(R, "_launch", lambda log: lambda: None)
+    monkeypatch.setattr(R, "starting_values", lambda keys: ({}, "TimeoutExpired: 120 s"))
     monkeypatch.setattr(R, "new_renderer", lambda data=None: Plugin(hears_all))
-    R.check(a1.data, log=lambda line: None)
-    assert seen[0] == "launch" and seen.count("launch") == 1 and seen.count("disk") > 53
+    rec = R.check(a1.data, log=lines.append)
+    assert R.a1_code(rec) == "TKR-ok" and rec["failures"] == [] and rec["not_sent_start"] == {
+        "values": {}, "error": "TimeoutExpired: 120 s"}
+    assert any("not read" in line and "TimeoutExpired" in line for line in lines)
+
+
+def test_the_launch_waits_for_the_disk_a_separation_and_a_slot(monkeypatch):
+    """LAUNCH_RULE's machine part, its body run: each wait is made, and the disk is checked again by what it returns."""
+    pytest.importorskip("numpy")
+    from learn import board as B
+    from learn import direct_stems as DS
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+
+    seen, free = [], {"gb": B.DISK_GUARD_GB}
+    monkeypatch.setattr(PS, "free_gb", lambda *a: seen.append("disk") or free["gb"])
+    monkeypatch.setattr(LO, "_wait_cap", lambda *a: seen.append("separation"))
+    monkeypatch.setattr(DS, "wait_render_slot", lambda cap=None: seen.append(("slot", cap)))
+    disk = R._launch(lambda line: seen.append(line))
+    assert seen == ["disk", "separation", ("slot", LO.CAP), f"pid {R.os.getpid()}"]
+    assert disk() is None
+    free["gb"] = B.DISK_GUARD_GB - 0.1
+    seen.clear()
+    for check in (disk, lambda: R._launch(print)):
+        with pytest.raises(SystemExit, match="DISK GUARD"):
+            check()
+    assert seen == ["disk", "disk"]                              # a full disk waits for nothing
+
+
+STATE = (b'\x00\x01frame<?xml version="1.0"?><root version="1.0.0" name="A &amp; B"><appModel selectedAmp="0"/>'
+         b'<parameters-x gateLocked="no"/><parameters gateLocked="true" outputLockedOld="no"/></root>\x00\x00')
+
+
+def test_the_starting_values_are_found_as_the_server_finds_what_it_edits():
+    keys = ("/name", "/version", "/selectedAmp", "parameters/gateLocked", "parameters/outputLocked", "cabParameters/cabStereo")
+    assert R.held_in(STATE, keys) == dict(zip(keys, ("A & B", "1.0.0", "0", "true", None, None)))
+    with pytest.raises(ValueError, match="not XML"):
+        R.held_in(b"bplist00", keys)
+
+
+def test_the_starting_values_come_from_a_probe_that_may_fail(tmp_path, monkeypatch):
+    """The real class and command, au_probe itself a stand-in: what it is asked, its crash, its hang, a missing file."""
+    pytest.importorskip("numpy")
+    from match import renderer_au as RA
+
+    body, asked, made = {}, tmp_path / "asked", []
+
+    def build(self, source, output):
+        assert source == RA.PROBE_SOURCE
+        made.append(self._workdir)
+        output.write_text(f"#!{sys.executable}\nimport json, sys, time\njson.dump(sys.argv[1:], open({str(asked)!r}, 'w'))\n"
+                          + body["run"])
+        output.chmod(0o755)
+    monkeypatch.setattr(RA.AudioUnitRenderer, "_compile", build)
+    body["run"] = f"open(sys.argv[5] + '.jucePluginState.bin', 'wb').write({STATE!r})\n"
+    assert R.starting_values(("/version", "parameters/gateLocked")) == ({"/version": "1.0.0", "parameters/gateLocked": "true"}, None)
+    assert json.loads(asked.read_text())[:4] == ["aumf", "NTKX", "NDSP", "dumpraw"]
+    for run, why in (("sys.stderr.write('it gave up')\nsys.exit(5)\n", "status 5: it gave up"),
+                     ("import os, signal\nos.kill(os.getpid(), signal.SIGSEGV)\n", "status -11"),
+                     ("", "FileNotFoundError"), ("time.sleep(60)\n", "TimeoutExpired")):
+        body["run"] = run
+        monkeypatch.setattr(R, "PROBE_TIMEOUT_S", 1.0 if "sleep" in run else 60.0)
+        values, told = R.starting_values(("/version",))
+        assert values == {} and why in told
+    assert len(made) == 5 and not any(d.exists() for d in made)
 
 
 def test_the_config_is_the_sealed_records(a1):
