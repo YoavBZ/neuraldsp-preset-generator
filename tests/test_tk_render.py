@@ -1,0 +1,774 @@
+"""Tone King X's renderer and Phase A1's check (learn/tk_render.py; unit U1 of the tk-groundwork plan), on stand-ins: no
+plugin, no render, no installed preset. Every preset value here is made up."""
+
+import json
+import math
+import pathlib
+import sys
+import types
+
+import pytest
+
+from learn import board_tk as T
+from learn import tk_render as R
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+MANIFEST = json.loads((REPO / "packs" / T.PACK / "manifest.json").read_text())["parameters"]
+CLEAN, CRUNCH, LEAD = T.TKR_STATES
+NEVER_HELD = {"cabParameters/cabStereo": "false", "toneKingEQ/toneKingEQActive": "true"}
+
+
+def k(key):
+    return tuple(key.rsplit("/", 1))
+
+
+# --- stand-ins ------------------------------------------------------------------------------------------------------------------
+
+def x_file(path, settings, name="Stub"):
+    """A file in X's layout, built here."""
+    from tests.test_toneking_x import _text
+    from tests.test_valuetree import _write
+
+    mods = {}
+    for key, v in sorted({**settings, **NEVER_HELD}.items()):
+        mods.setdefault(key.rsplit("/", 1)[0], []).append((key.rsplit("/", 1)[1], _text(v)))
+    app = ("appModel", [("selectedAmp", _text("false"))], [("subModels", [], [(m, p, []) for m, p in mods.items()])])
+    tags = ("tags", [], [("tag", [("value", _text(t))], []) for t in ("one", "two")])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"toneking" + _write(("", [("version", _text("0.3.2")), ("name", _text(name))], [app, tags])))
+    return path
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    """X's preset folder as a stand-in: Default.xml, the starts of both classes and channels, and a User folder that must
+    never be opened."""
+    root = tmp_path / "presets"
+    x_file(root / "Default.xml", T.stub_settings())
+    for i, cls in enumerate(T.CLASSES):
+        for ch in T.CHANNELS:
+            x_file(root / f"{T.start_name(cls, ch)}.xml", T.stub_settings(ch, **{T.EQ_BANDS[1]: str(1 + 6 * i)}))
+    for m in ("5", "8"):
+        x_file(root / "Neural DSP" / f"Mic {m}.xml", T.stub_settings(**{key: m for key in T.MIC_KEYS.values()}))
+    (root / "User").mkdir()
+    (root / "User" / "Mine.xml").write_text("not a preset: reading this fails")
+    monkeypatch.setattr(R, "factory_root", lambda r=None: pathlib.Path(r or root))
+    return root
+
+
+class FakeAU:
+    """AudioUnitRenderer's surface that TkRenderer uses. play(x32, edits) -> (frames, 2)."""
+
+    def __init__(self, pack_id, **kw):
+        self.pack_id, self.kw, self.isolate, self._process, self.asked, self.closed = pack_id, kw, kw.get("isolate"), None, [], False
+        self.version, self.triple = "1.0.0", {"type": "aumf", "subtype": "NTKX", "manufacturer": "NDSP"}
+
+    def render(self, x32, settings):
+        self._process = self._process or object()
+        self.asked.append((x32, settings["edits"]))
+        return types.SimpleNamespace(audio=self.play(x32, settings["edits"]))
+
+    def play(self, x32, edits):
+        import numpy as np
+
+        return np.stack([x32, 0.5 * x32], axis=1)
+
+    def metadata(self):
+        return types.SimpleNamespace(plugin_version=self.version)
+
+    def _au_triple(self):
+        return self.triple
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def au(monkeypatch, folder):
+    """The renderer class with the Audio Unit and the server's build taken out."""
+    pytest.importorskip("numpy")
+    from learn import morgan_edition as ME
+
+    monkeypatch.setattr(R, "_au_class", lambda: FakeAU)
+    monkeypatch.setattr(ME, "build_bounded_server", lambda d: pathlib.Path(d) / "server")
+
+
+# --- what the coordinator's spec asks ---------------------------------------------------------------------------------------------
+
+def test_the_module_is_u1s():
+    assert T.signature_problems(R) == [] and T.guard_problems(R) == []
+
+
+def test_no_second_table_and_no_private_rule():
+    """The module names no control but the two it reads for the gate's rule and the output's name, and holds no mic index."""
+    src = (REPO / "learn" / "tk_render.py").read_text()
+    assert {key for key in MANIFEST if key in src and key.count("/") and not key.startswith("/")} <= {"parameters/inputGain"}
+    assert R.TkRenderer.__init__.__defaults__ == (None, T.PREROLL_S) and set(R.STATE_STARTS) == set(T.TKR_STATES)
+    assert R._controls() == set(T.stub_settings()) == set(MANIFEST) - set(T.keys_of(T.NEVER))
+
+
+def test_the_seals_fields_are_board_tks():
+    assert (R.SEAL_RECIPE, R.SEAL_FACTORY, R.SEAL_A1) == ("recipe_sha256", "factory_sha256", "a1_sha256")
+
+
+def test_nothing_private_is_in_the_module():
+    src = (REPO / "learn" / "tk_render.py").read_text()
+    assert "/Users/" not in src and not any(T.start_name(c, ch) in src for c in T.CLASSES for ch in T.CHANNELS)
+
+
+# --- the presets ------------------------------------------------------------------------------------------------------------------
+
+def test_a_preset_is_read_whole_and_without_the_never_keys(folder, tmp_path):
+    assert R.read_preset(folder / "Default.xml") == T.stub_settings()
+    short = {key: v for key, v in T.stub_settings().items() if key != T.OUTPUT}
+    with pytest.raises(SystemExit, match="outputGain"):
+        R.read_preset(x_file(tmp_path / "short.xml", short))
+    with pytest.raises(SystemExit, match="not a Tone King"):
+        R.read_preset(REPO / "samples" / "Example_Clean_PR12.xml")
+
+
+def test_a_written_preset_parses_back_and_is_never_overwritten(folder, tmp_path, monkeypatch):
+    s, out = T.stub_settings("lead", **{T.OUTPUT: "-3.25"}), tmp_path / "out" / "A.xml"
+    sha = R.write_preset(s, out, "Letter A", folder / "Default.xml")
+    assert sha == R._sha(out) and R.read_preset(out) == s and R._parsed(out)[1]["/name"] == "Letter A"
+    with pytest.raises(SystemExit, match="never overwritten"):
+        R.write_preset(s, out, "Letter A", folder / "Default.xml")
+    assert R._sha(out) == sha
+    with pytest.raises(SystemExit, match="no preset name"):
+        R.write_preset(s, tmp_path / "out" / "B.xml", "B: ?", folder / "Default.xml")
+    with pytest.raises(ValueError, match="whole"):
+        R.write_preset({T.OUTPUT: "0"}, tmp_path / "out" / "B.xml", "Letter B", folder / "Default.xml")
+    real = R.read_preset
+    monkeypatch.setattr(R, "read_preset", lambda p: {**real(p), T.OUTPUT: "9"})
+    with pytest.raises(SystemExit, match="parse back"):
+        R.write_preset(s, tmp_path / "out" / "B.xml", "Letter B", folder / "Default.xml")
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["A.xml"]           # a refused file leaves nothing
+
+
+def test_the_factory_record_from_a_stub_folder(tmp_path):
+    """MIC_RULE: the commonest with that side's cab on, ties to the lower index, the custom slot never; User never opened."""
+    root = tmp_path / "X"
+    mics = ["9", "9", "9", "4", "4", "12", "3", "7", T.CUSTOM_IR, T.CUSTOM_IR, T.CUSTOM_IR, T.CUSTOM_IR]
+    x_file(root / "Default.xml", T.stub_settings(**{T.CAB_ON["left"]: "false", T.CAB_ON["right"]: "false"}))
+    for i, m in enumerate(mics):
+        x_file(root / ("Neural DSP" if i % 2 else "Artists/Someone") / f"P{i:02d}.xml",
+               T.stub_settings(**{T.MIC_KEYS["left"]: m, T.MIC_KEYS["right"]: m, T.CAB_ON["right"]: str(m == "7").lower()}))
+    x_file(root / "User" / "Mine.xml", T.stub_settings(**{T.MIC_KEYS["left"]: "1"}))
+    doc = R.factory_doc(root)
+    assert T.record_problems("factory", doc) == [] and doc["lists"] == {"left": ["9", "4", "3", "7"], "right": ["7"]}
+    assert doc["left_out"] == {"left": 12, "right": 15} and len(doc["files"]) == 1 + len(mics)
+    assert not any("User" in f for f in doc["files"]) and set(doc["neutral"]) == set(T.SEARCHED)
+    with pytest.raises(SystemExit, match="not installed"):
+        R.factory_doc(tmp_path / "nowhere")
+
+
+def test_the_starts_come_from_the_folder(folder):
+    name, s = R.factory_start("crunch", "lead")
+    assert name == T.start_name("crunch", "lead") and T.channel_of(s) == "lead" and s[T.EQ_BANDS[1]] == "7"
+
+
+# --- the table's rules, as X ---------------------------------------------------------------------------------------------------------
+
+def test_the_dims_are_the_tables():
+    pytest.importorskip("numpy")
+    from learn.knob_ceiling import Dim
+
+    f = T.stub_factory()
+    for ch, n in T.STEP1_DIMS.items():
+        x = T.to_x(T.stub_settings(ch))
+        dims = R.step_dims("1", x, f)
+        assert len(dims) == n and all(type(d) is Dim for d in dims) and [d.name for d in dims] == list(T.step1_keys(T.to_s(x)))
+        assert len(R.step_dims("1", x, f, dropped=(T.EQ_BANDS[0],))) == n - 1
+    mic = R.step_dims("2B", x, f)[0]
+    assert mic.name == T.MIC_KEYS["left"] and mic.values == T.mic_values(f["lists"]["left"], T.to_s(x)[mic.name])
+
+
+def test_the_eq_start_rule_and_the_canonical_form():
+    f, band, hpf = T.stub_factory(), T.EQ_BANDS[3], T.EQ_KEYS[9]
+    off = T.stub_settings(**{T.EQ_SWITCH: "false", band: "7", hpf: "90"})
+    form, x, _ = R.choose_start(off, f)
+    assert form in T.START_FORMS and (x[k(T.EQ_SWITCH)], x[k(band)], x[k(hpf)]) == ("true", "0", "20")
+    on = R.choose_start({**off, T.EQ_SWITCH: "true"}, f)[1]
+    assert (on[k(band)], on[k(hpf)]) == ("7", "90")
+    assert all(x[k(key)] == v for key, v in T.DRY_OFF.items()) and R.make_canon(f)(x) == x
+    assert R.choose_start({**off, "ampParameters/sectionActive": "false"}, f)[:2] == (None, None)
+
+
+# --- the renderer -------------------------------------------------------------------------------------------------------------------
+
+X0 = T.to_x(T.stub_settings())
+
+
+def test_every_control_is_sent_in_one_order():
+    edits = R.edits_of(X0)
+    assert {f"{m}/{key}": v for m, key, v in edits} == T.stub_settings() and len(edits) == 97 == len(T.stub_settings())
+    assert edits == sorted(edits) == R.edits_of(dict(reversed(list(X0.items()))))
+    for bad in ({k(T.OUTPUT): "0"}, {**X0, ("parameters", "unknown"): "1"}, {**X0, ("cabParameters", "cabStereo"): "true"}):
+        with pytest.raises(ValueError, match="whole"):
+            R.edits_of(bad)
+
+
+def test_what_is_not_sent_is_named():
+    from packs.loader import ParamSpec, load_pack
+
+    got = R.unsent()
+    assert set(got) == set(T.keys_of(T.NEVER)) == set(MANIFEST) - set(T.stub_settings()) and all(got.values())
+    can = {key for key in got if MANIFEST[key].get("writable", True)}
+    assert can == {"/name", "cabParameters/leftChosenIRFilePath", "cabParameters/rightChosenIRFilePath"}
+    params = dict(load_pack(T.PACK).parameters)
+    with pytest.raises(SystemExit, match="drive1/drive1New"):
+        R.unsent({**params, "drive1/drive1New": ParamSpec("drive1", "drive1New", "rotation")})
+
+
+def test_a_render_is_prerolled_cut_and_folded(au):
+    import numpy as np
+
+    r, di = R.TkRenderer(), np.arange(1, 2001, dtype=np.float32) / 2000
+    x = {**X0, k(T.EQ_BANDS[0]): "3.5"}
+    y = r.render(di, "ignored", x)
+    asked, edits = r.r.asked[0]
+    pre = int(T.PREROLL_S * R.SR)
+    assert len(asked) == pre + 2000 and not asked[:pre].any() and (asked[pre:] == di).all() and asked.dtype == np.float32
+    assert edits == R.edits_of(x) and r.renders == 1
+    assert y.dtype == np.float64 and y.shape == di.shape and np.allclose(y, 0.75 * di, atol=1e-7)
+    assert r.r.pack_id == T.PACK and r.r.kw["isolate"] is True and r.r.kw["process_policy"] == "reuse"
+    built = r._bin_dir
+    assert built.is_dir()
+    r.close()
+    assert r.r.closed and not built.exists()
+
+
+def test_the_audio_unit_gets_the_stored_strings():
+    pytest.importorskip("numpy")
+    from match.renderer_au import AudioUnitRenderer
+
+    r = R._au_class()(T.PACK, process_policy="reuse", isolate=True, binary=pathlib.Path("never-run"))
+    try:
+        assert isinstance(r, AudioUnitRenderer) and r.change_warmup_s == 0 and r._process is None
+        with pytest.raises(RuntimeError, match="not XML"):
+            r._state_command({"edits": []})
+        r._xml_state = True
+        assert r._state_command({"edits": [["drive1", "drive1Active", "true"]]}) == {
+            "edits": [{"module": "drive1", "key": "drive1Active", "value": "true"}]}
+    finally:
+        r.close()
+
+
+FAKE_SERVER = """#!{python}
+import json, sys
+import numpy as np
+import soundfile as sf
+boot = json.load(open({boot!r}))
+print(json.dumps({{"ready": True, "xml_state": True, "version": "1.0.0"}}), flush=True)
+for line in sys.stdin:
+    c = json.loads(line)
+    if c.get("quit"):
+        break
+    state, bad = dict(boot), None                  # each command edits the starting state, as the real server does
+    for e in c["edits"]:
+        key = e["module"] + "/" + e["key"]
+        bad = bad or (None if key in state else "no " + e["key"] + " attribute on <" + e["module"] + ">")
+        state[key] = e["value"]
+    if bad:
+        print(json.dumps({{"ok": False, "error": bad}}), flush=True)
+        continue
+    with open({log!r}, "a") as fh:
+        fh.write(json.dumps({{"command": c, "state": state}}) + "\\n")
+    x, sr = sf.read(c["input"], dtype="float32")
+    y = np.concatenate([x, np.zeros(-len(x) % 512, np.float32)])
+    sf.write(c["out"], np.stack([y, 0.5 * y], axis=1), sr, subtype="FLOAT")
+    print(json.dumps({{"ok": True}}), flush=True)
+"""
+
+
+@pytest.fixture
+def server(tmp_path):
+    """A stand-in plugin process that starts with `boot`, another value than any test asks for in every key."""
+    pytest.importorskip("soundfile")
+    log, boot, path = tmp_path / "commands", tmp_path / "boot.json", tmp_path / "server"
+    boot.write_text(json.dumps({key: "as it started" for key in MANIFEST}))
+    path.write_text(FAKE_SERVER.format(python=sys.executable, log=str(log), boot=str(boot)))
+    path.chmod(0o755)
+    return types.SimpleNamespace(path=path, boot=boot, seen=lambda: [json.loads(line) for line in log.read_text().splitlines()])
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_a_plugin_that_starts_in_another_state_ends_in_the_settings_asked(server, mode):
+    """Through the real `AudioUnitRenderer`: every render of a session, the priming ones too, plays exactly its settings."""
+    np = pytest.importorskip("numpy")
+    di = np.linspace(0.1, 0.5, 3000, dtype=np.float32)
+    asked = [T.to_x(T.stub_settings("lead", **{T.EQ_BANDS[0]: "3.5", T.DRIVES[0]: "true"})), X0]
+    session = R.open_session(lambda: R.TkRenderer(binary=server.path), di, X0, mode)
+    try:
+        for x in asked:
+            y = session.render(x)
+            assert y.shape == di.shape and np.allclose(y, 0.75 * di, atol=1e-6)
+    finally:
+        session.close()
+    want = [X0, *asked] if mode == "reuse" else [asked[0]] * 2 + [asked[1]] * 2
+    seen = server.seen()
+    assert len(seen) == len(want)
+    for got, x in zip(seen, want):
+        state = got["state"]
+        assert {key: state[key] for key in T.to_s(x)} == T.to_s(x)
+        assert {key for key, v in state.items() if v == "as it started"} == set(R.unsent())
+        assert got["command"]["isolate"] is True and got["command"]["amplitude"] == 1.0
+        assert not {"selectAmp", "warmup", "state", "gateOff"} & set(got["command"])
+
+
+def test_a_control_the_plugin_does_not_have_stops_the_render(server):
+    np = pytest.importorskip("numpy")
+    boot = json.loads(server.boot.read_text())
+    del boot[T.PHASE]
+    server.boot.write_text(json.dumps(boot))
+    r = R.TkRenderer(binary=server.path)
+    try:
+        with pytest.raises(RuntimeError, match="no rightCabPhase attribute"):
+            r.render(np.ones(600, np.float32), T.SELECT, X0)
+    finally:
+        r.close()
+
+
+def test_silence_stops_a_process_only_on_its_first_render(au, monkeypatch):
+    import numpy as np
+
+    di, level = np.ones(2000, np.float32), {"v": 0.0}
+    monkeypatch.setattr(FakeAU, "play", lambda self, x32, edits: level["v"] * np.stack([x32, x32], axis=1))
+    r = R.TkRenderer()
+    with pytest.raises(T.Silent):
+        r.render(di, 0, X0)
+    assert r.renders == 1
+    r, level["v"] = R.TkRenderer(), 1.0
+    r.render(di, 0, X0)
+    level["v"] = 0.0
+    assert not r.render(di, 0, X0).any()                  # later: returned, the judge says inf
+    r.r._process = None                                          # a process that was started again has a first render too
+    with pytest.raises(T.Silent):
+        r.render(di, 0, X0)
+
+
+def test_a_crash_and_a_muted_start_are_runtime_errors(au, monkeypatch):
+    import numpy as np
+    from match.renderer_au import AudioUnitError
+
+    assert issubclass(AudioUnitError, RuntimeError)
+    di, pre, zeros = np.ones(R.SR, np.float32), int(T.PREROLL_S * R.SR), {"n": 0}
+
+    def play(self, x32, edits):
+        y = np.stack([x32, x32], axis=1)
+        y[:pre + zeros["n"]] = 0
+        return y
+    monkeypatch.setattr(FakeAU, "play", play)
+    r = R.TkRenderer()
+    for zeros["n"] in (0, T.MORGAN_LATENCY, R.ZERO_RUN):
+        r.render(di, 0, X0)
+    zeros["n"] = R.ZERO_RUN + 1
+    with pytest.raises(RuntimeError, match="muted"):
+        r.render(di, 0, X0)
+    monkeypatch.setattr(FakeAU, "play", lambda self, x32, edits: np.ones((pre + 10, 2)))
+    with pytest.raises(RuntimeError, match="samples"):
+        r.render(di, 0, X0)
+
+
+def test_a_closed_gate_is_not_a_muted_start():
+    np = pytest.importorskip("numpy")
+    di = np.full(R.SR, 1e-4, np.float32)                         # -80 dBFS, then a note at -20
+    di[24000:] = 0.1
+    y = np.where(np.arange(R.SR) < 24100, 0.0, 1.0)
+    s = T.stub_settings()
+    assert R.muted_until(di, y, s) == 24100                      # no gate: nothing explains the zeros
+    gate = {**s, T.GATE[0]: "true", T.GATE[1]: "-60", "parameters/inputGain": "0"}
+    assert R.muted_until(di, y, gate) is None
+    assert R.muted_until(di, y, {**gate, T.GATE[1]: "-96"}) == 24100    # the input was over the threshold all along
+    assert R.muted_until(di, y, {**gate, T.GATE[1]: "0"}) is None        # a gate that never opens explains any of it
+    assert R.muted_until(di, np.zeros(R.SR), s) is None                  # silence is the other rule's
+
+
+def test_a_session_in_both_modes(au, monkeypatch):
+    import numpy as np
+
+    made = []
+
+    def make():
+        made.append(R.TkRenderer())
+        return made[-1]
+    di = np.ones(600, np.float32)
+    x = {**X0, k(T.EQ_BANDS[0]): "1"}
+    s = R.open_session(make, di, x)
+    assert type(s) is T.Session and s.render(x).all() and s.render(x).all()
+    s.close()
+    assert [r.renders for r in made] == [3] and made[0].r.closed
+    made.clear()
+    s = R.open_session(make, di, x, "fresh")
+    s.render(x), s.render(x)
+    assert [r.renders for r in made] == [2, 2] and s.renders == 4 and all(r.r.closed for r in made)
+
+
+# --- the recipe and the seals ---------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def sealed(tmp_path, monkeypatch, folder):
+    """The draw, the recipe, the factory record and a ledger entry that seals them, under a test's own data root."""
+    monkeypatch.setattr(R, "_ENTRY", None)
+    data, book = tmp_path / "data", {}
+    T.stub_draw(data)
+    monkeypatch.setattr(T, "board_entry", lambda: book.get("entry"))
+    book["entry"] = T.stub_entry("C0")
+    R.write_factory(data)
+    T.path_of("recipe", data).write_text(json.dumps({
+        "schema": "tk-recipe-1", "bundle": "Tone King Imperial MKII X.component", "plugin_version": "1.0.0", "server_sha256": "s",
+        "isolate": True, "preroll_s": 1.5, "average_sha256": "a"}))
+    book["entry"] = {**T.stub_entry("A1", data), T.KEY_RECIPE: {
+        R.SEAL_RECIPE: R._sha(T.path_of("recipe", data)), R.SEAL_FACTORY: R._sha(T.path_of("factory", data))}}
+    return types.SimpleNamespace(data=data, book=book)
+
+
+def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch, au):
+    from learn import confirm_run as CR
+    from learn import morgan_edition as ME
+
+    avg = tmp_path / "avg.npy"
+    avg.write_bytes(b"avg")
+    monkeypatch.setattr(CR, "AVERAGE", avg)
+    monkeypatch.setattr(T, "board_entry", lambda: None)
+    with pytest.raises(SystemExit, match=T.KEY):
+        R.write_recipe(tmp_path)
+    monkeypatch.setattr(T, "board_entry", lambda: T.stub_entry("C0"))
+    rec = R.write_recipe(tmp_path)
+    assert rec == json.loads(T.path_of("recipe", tmp_path).read_text()) and T.record_problems("recipe", rec) == []
+    assert rec["bundle"] == "Tone King Imperial MKII X.component" and rec["server_sha256"] == ME.server_sha256()
+    assert (rec["plugin_version"], rec["isolate"], rec["preroll_s"]) == ("1.0.0", True, T.PREROLL_S)
+    with pytest.raises(SystemExit, match="written once"):
+        R.write_recipe(tmp_path)
+
+    entry = {T.KEY_RECIPE: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
+    R.check_recipe(R.TkRenderer(), tmp_path, entry)
+
+    def refused(match, change=lambda rr: None, entry=entry, rr=None):
+        rr = rr or R.TkRenderer()
+        change(rr)
+        with pytest.raises(SystemExit, match=match):
+            R.check_recipe(rr, tmp_path, entry)
+    refused("isolating", lambda rr: setattr(rr.r, "isolate", False))
+    refused("plugin_version", lambda rr: setattr(rr.r, "version", "1.0.1"))
+    refused("bundle", lambda rr: setattr(rr.r, "triple", dict(ME.X_AUDIO_UNIT)))
+    refused("server_sha256", rr=R.TkRenderer(binary="another server"))
+    refused("preroll_s", rr=R.TkRenderer(preroll_s=0.5))
+    refused("sealed", entry={T.KEY_RECIPE: {R.SEAL_RECIPE: "0"}})
+    refused("sealed", entry=T.stub_entry("A1"))
+    avg.write_bytes(b"another")
+    refused("average_sha256")
+
+
+def test_morgans_recipe_check_is_another_one(monkeypatch, au, tmp_path):
+    """A Tone King renderer never passes as Morgan's: direct_stems.check_recipe is as it was."""
+    from learn import direct_stems as DS
+    from learn import pretrain_set as PS
+
+    monkeypatch.setattr(PS, "OUT", tmp_path)
+    with pytest.raises(SystemExit):
+        DS.check_recipe(R.TkRenderer())
+
+
+def test_the_default_make_checks_every_renderer_and_reads_the_ledger_once(sealed, au, monkeypatch):
+    reads, checked = [], []
+    monkeypatch.setattr(T, "board_entry", lambda: reads.append(1) or sealed.book["entry"])
+    monkeypatch.setattr(R, "check_recipe", lambda rr, data, entry: checked.append((rr, data, entry)))
+    a, b = R.new_renderer(), R.new_renderer()
+    assert len(reads) == 1 and [c[0] for c in checked] == [a, b] and checked[0][2] is sealed.book["entry"]
+    made = []
+    monkeypatch.setattr(R, "check_recipe", lambda rr, data, entry: made.append(rr) or R._stop("not the recipe"))
+    with pytest.raises(SystemExit, match="not the recipe"):
+        R.new_renderer()
+    assert made[0].r.closed
+
+
+def test_the_factory_record_is_written_once_and_read_sealed(sealed):
+    f = R.load_factory(sealed.data)
+    assert f == R.factory_doc()
+    with pytest.raises(SystemExit, match="written once"):
+        R.write_factory(sealed.data)
+    T.path_of("factory", sealed.data).write_text(json.dumps({**f, "left_out": {}}))
+    with pytest.raises(SystemExit, match="sealed"):
+        R.load_factory(sealed.data)
+    sealed.book["entry"] = None
+    with pytest.raises(SystemExit, match=T.KEY):
+        R.write_factory(sealed.data / "other")
+
+
+# --- the latency -------------------------------------------------------------------------------------------------------------------
+
+def test_the_latency_is_the_impulses_first_arrival():
+    np = pytest.importorskip("numpy")
+    y = np.full(48000, 1e-4)
+    y[24000 + 57:24000 + 70] = np.linspace(0.2, 1.0, 13)
+    assert R.arrival(y, 24000) == (57, 69) and R.arrival(-y, 24000) == (57, 69)
+    with pytest.raises(RuntimeError, match="stand out"):
+        R.arrival(np.full(48000, 0.1), 24000)
+    with pytest.raises(RuntimeError, match="stand out"):
+        R.arrival(np.zeros(48000), 24000)
+
+
+class Plugin:
+    """A made-up plugin for A1: a delay, and every render scaled by `gain(settings)`; `carry` adds the last setting's."""
+
+    def __init__(self, gain, delay=60, carry=0.0):
+        self.gain, self.delay, self.carry, self.last, self.renders, self.closed, self.calls = gain, delay, carry, None, 0, False, []
+
+    def render(self, di32, select, x):
+        import numpy as np
+
+        s = T.to_s(x)
+        g, self.renders = self.gain(s, self.renders), self.renders + 1
+        self.calls.append(s)
+        g, self.last = g + self.carry * abs((g if self.last is None else self.last) - g), g
+        y = g * np.concatenate([np.zeros(self.delay), np.asarray(di32, np.float64)])[:len(di32)]
+        return T.heard(di32, y, self.renders == 1)
+
+    def close(self):
+        self.closed = True
+
+
+def place(key, v):
+    """A searched key's value on 0 to 1."""
+    kind, lo, hi, vals = T.SPEC[key]
+    if kind == "switch":
+        return float(v == "true")
+    if kind == "cat":
+        return int(v) / 5
+    return math.log(float(v) / lo) / math.log(hi / lo) if kind == "log" else (float(v) - lo) / (hi - lo)
+
+
+def hears_all(s, n=0, but=()):
+    """A gain that every searched key moves by enough for `stub_judge`, except those in `but`."""
+    base = T.stub_settings()
+    return 0.3 * math.exp(sum(0.06 * (place(key, s[key]) - place(key, base[key])) for key in T.SEARCHED if key not in but))
+
+
+def test_the_latency_is_read_through_the_gateless_start(sealed):
+    pytest.importorskip("numpy")
+    made = []
+
+    def make():
+        made.append(Plugin(hears_all, delay=61))
+        return made[-1]
+    start = {**R._start_of(CLEAN, R.load_factory(sealed.data)), k(T.GATE[0]): "true"}
+    assert R._latency(make, start) == (61, 61) and [p.renders for p in made] == [2]
+    assert {s[T.GATE[0]] for s in made[0].calls} == {"false"}
+
+
+# --- A1 ------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def a1(sealed, monkeypatch):
+    """check() on U2's and U3's stand-ins and a made-up plugin. -> run(gain, delay, carry, rerun) and what it opened."""
+    pytest.importorskip("numpy")
+    stubs = T.install_stubs(monkeypatch, "tk_route", "tk_fit")
+    opened, lags = [], []
+    judge = stubs["tk_route"].half_judge
+    monkeypatch.setattr(stubs["tk_route"], "half_judge", lambda x32, ref, lag, latency: lags.append(latency) or judge(
+        x32, ref, lag, latency))
+
+    def run(gain=hears_all, rerun=False, **kw):
+        opened.clear()
+
+        def make():
+            opened.append(Plugin(gain, **kw))
+            return opened[-1]
+        return R.check(sealed.data, make=make, rerun=rerun, log=lambda line: None)
+    return types.SimpleNamespace(run=run, opened=opened, lags=lags, data=sealed.data, book=sealed.book)
+
+
+def starts_of(data):
+    return {s: T.to_s(R._start_of(s, R.load_factory(data))) for s in T.TKR_STATES}
+
+
+def test_a1s_record_from_made_up_renders(a1):
+    rec = a1.run()
+    assert T.record_problems("a1", rec) == [] and rec == json.loads(T.path_of("a1", a1.data).read_text())
+    assert R.a1_code(rec) == "TKR-ok" and rec["failures"] == [] and rec["latency"] == 60 and set(a1.lags) == {60}
+    assert [r["state"] for r in rec["fresh"]] == list(T.TKR_STATES) == [r["state"] for r in rec["reuse"]]
+    assert all(r["ln"] == 0 and r["bit_exact"] and r["db"] == R.NULL_FLOOR_DB for r in rec["fresh"])
+    assert sorted(r["key"] for r in rec["keys"]) == sorted(T.SEARCHED) and all(r["moved"] for r in rec["keys"])
+    draw = json.loads(T.path_of("draw", a1.data).read_text())
+    assert rec["units"] == T.a1_units(draw) and rec["draw_sha256"] == R._sha(T.path_of("draw", a1.data))
+    assert rec["recipe_sha256"] == a1.book["entry"][T.KEY_RECIPE][R.SEAL_RECIPE]
+    starts = starts_of(a1.data)
+    plan = T.move_plan(starts, R.load_factory(a1.data)["lists"])
+    assert rec["renders"] == T.a1_renders(plan, starts) == sum(p.renders for p in a1.opened)
+    assert all(p.closed for p in a1.opened) and set(rec["seconds_per_render"]) == {"reuse", "fresh"}
+    assert R.load_config(a1.data) == {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": []}
+    assert rec["not_sent"] == R.unsent()
+
+
+def test_a1_names_what_it_does_not_send_and_refuses_an_unknown_control(a1, monkeypatch):
+    lines = []
+    R.check(a1.data, make=lambda: Plugin(hears_all), log=lines.append)
+    assert any(line.startswith("not sent") and all(key in line for key in T.keys_of(T.NEVER)) for line in lines)
+    T.path_of("a1", a1.data).unlink()
+    monkeypatch.setattr(R, "unsent", lambda: R._stop("a control that no render sends"))
+    with pytest.raises(SystemExit, match="no render sends"):
+        a1.run()
+    assert a1.opened == [] and T.last_record("a1", a1.data) is None
+
+
+def test_a1_renders_in_the_declared_form(a1):
+    """Fresh: the same settings twice in a process of its own. Reused: the state, another state, the state again."""
+    a1.run()
+    starts = starts_of(a1.data)
+    assert [p.calls for p in a1.opened[1:7]] == [[starts[s]] * 2 for s in T.TKR_STATES for _ in range(2)]
+    assert [p.calls for p in a1.opened[7:10]] == [
+        [starts[s], starts[o], starts[s]] for s, o in ((CLEAN, CRUNCH), (CRUNCH, LEAD), (LEAD, CLEAN))]
+    assert all(len(p.calls) == 2 and p.calls[0] == p.calls[1] for p in a1.opened[10:])
+
+
+def test_a_key_the_judge_does_not_hear_is_dropped(a1):
+    """Dropped: J0 does not move. Moved and dropped are read apart: one is the plugin's, the other the judge's."""
+    quiet, deaf = T.EQ_BANDS[4], T.PHASE
+
+    def gain(s, n):
+        return hears_all(s, but=(quiet, deaf)) * (1 + 1e-5 * (s[quiet] != starts[CLEAN][quiet]))
+    starts = starts_of(a1.data)
+    rec = a1.run(gain)
+    by = {r["key"]: r for r in rec["keys"]}
+    assert by[quiet]["moved"] and 0 < abs(by[quiet]["ln"]) <= T.SEARCH_TOL and by[quiet]["db"] > R.NULL_FLOOR_DB
+    assert not by[deaf]["moved"] and by[deaf]["ln"] == 0 and by[deaf]["db"] == R.NULL_FLOOR_DB
+    assert R.a1_code(rec) == "TKR-ok" and R.load_config(a1.data)["dropped"] == sorted([quiet, deaf])
+
+
+def test_a_dead_drive_stops(a1):
+    dead = T.KEY_STOP_KEYS[-1]
+    rec = a1.run(lambda s, n: hears_all(s, but=(dead,)))
+    assert R.a1_code(rec) == "TKR-key-stop"
+    with pytest.raises(SystemExit, match="TKR-key-stop"):
+        R.load_config(a1.data)
+
+
+def test_a_carried_setting_makes_every_evaluation_fresh(a1):
+    rec = a1.run(carry=2.0)
+    assert any(abs(r["ln"]) > T.SEARCH_TOL for r in rec["reuse"]) and all(r["ln"] == 0 for r in rec["fresh"])
+    assert R.a1_code(rec) == "TKR-carry" and R.load_config(a1.data)["mode"] == "fresh"
+
+
+def test_a_moved_key_that_goes_silent_has_moved(a1):
+    key = T.CHANNEL_KNOBS["rhythm"][0]
+    at = starts_of(a1.data)[CLEAN][key]
+    rec = a1.run(lambda s, n: hears_all(s) * (s[key] == at or T.channel_of(s) == "lead"))
+    row = next(r for r in rec["keys"] if r["key"] == key)
+    assert (row["moved"], row["ln"], row["db"]) == (True, None, None) and R.a1_code(rec) == "TKR-ok"
+    assert key not in R.load_config(a1.data)["dropped"]
+
+
+def test_a_silent_state_or_a_crash_is_a_named_fault_and_one_rerun_follows(a1):
+    with pytest.raises(SystemExit, match="follows TKR-fault"):
+        a1.run(rerun=True)
+    rec = a1.run(lambda s, n: hears_all(s) * (T.channel_of(s) != "lead"))
+    assert len(rec["failures"]) == 1 and LEAD in rec["failures"][0] and "silent" in rec["failures"][0] and rec["keys"] == []
+    assert R.a1_code(rec) == "TKR-fault" and T.record_problems("a1", rec) == []
+    with pytest.raises(SystemExit, match="TKR-fault"):
+        R.load_config(a1.data)
+    with pytest.raises(SystemExit, match="written once"):
+        a1.run()
+
+    def crash(s, n):
+        if s[T.PHASE] == "true":
+            raise RuntimeError("the server stopped replying")
+        return hears_all(s)
+    again = a1.run(crash, rerun=True)
+    assert "server stopped" in again["failures"][0] and T.PHASE in again["failures"][0] and 0 < len(again["keys"]) < 53
+    assert T.last_record("a1", a1.data) == T.path_of("a1_rerun", a1.data) and json.loads(
+        T.path_of("a1", a1.data).read_text()) == rec
+    with pytest.raises(SystemExit, match="written once"):
+        a1.run(rerun=True)
+
+
+def test_fresh_repeats_that_differ_are_a_fault(a1):
+    count = iter(range(10 ** 6))
+    rec = a1.run(lambda s, n: hears_all(s) * (1 + 0.05 * (next(count) % 4 > 1)))
+    assert rec["failures"] == [] and any(abs(r["ln"]) > T.SEARCH_TOL for r in rec["fresh"]) and R.a1_code(rec) == "TKR-fault"
+
+
+def test_a_run_stopped_from_outside_writes_nothing(a1):
+    def stop(s, n):
+        if T.channel_of(s) == "lead":
+            raise SystemExit("DISK GUARD")
+        return hears_all(s)
+    with pytest.raises(SystemExit, match="DISK"):
+        a1.run(stop)
+    assert T.last_record("a1", a1.data) is None and all(p.closed for p in a1.opened)
+    assert R.a1_code(a1.run()) == "TKR-ok"
+
+
+def test_what_counts_as_moved():
+    exact, loose = {"bit_exact": True, "db": R.NULL_FLOOR_DB}, {"bit_exact": False, "db": -90.0}
+    assert not R.has_moved(True, R.NULL_FLOOR_DB, exact) and R.has_moved(False, -140.0, exact)
+    assert R.has_moved(False, -80.0, loose) and not R.has_moved(False, -90.0, loose) and not R.has_moved(True, -300.0, loose)
+
+
+def test_the_difference_in_db():
+    np = pytest.importorskip("numpy")
+    y = np.ones(100)
+    assert R.relative_db(y, y) == R.NULL_FLOOR_DB and math.isclose(R.relative_db(1.1 * y, y), -20, abs_tol=1e-9)
+
+
+def test_a1_refuses_until_its_seals_are_on_main(a1):
+    good = a1.book["entry"]
+
+    def refused(entry, match):
+        a1.book["entry"] = entry
+        with pytest.raises(SystemExit, match=match):
+            a1.run()
+        assert a1.opened == [] and T.last_record("a1", a1.data) is None
+    refused(None, T.KEY)
+    refused({}, T.KEY)
+    refused({**good, T.KEY: {**good[T.KEY], "declared": "another"}}, T.KEY)
+    for key in (T.KEY_RECIPE, T.KEY_FIT_DRAW):
+        refused({n: v for n, v in good.items() if n != key}, key)
+    for field in (R.SEAL_RECIPE, R.SEAL_FACTORY):
+        refused({**good, T.KEY_RECIPE: {**good[T.KEY_RECIPE], field: "0"}}, field)
+    refused({**good, T.KEY_FIT_DRAW: {"sha256": "0"}}, T.KEY_FIT_DRAW)
+    a1.book["entry"] = good
+    assert R.a1_code(a1.run()) == "TKR-ok"
+
+
+def test_the_command_says_no_separation_beside_it(capsys):
+    with pytest.raises(SystemExit) as e:
+        R.main(["check", "--help"])
+    assert e.value.code == 0 and "Never start a separation" in " ".join(capsys.readouterr().out.split())
+    assert "Never run a separation beside A1" in R.__doc__
+
+
+def test_the_command_refuses_too(a1, monkeypatch):
+    """`python -m learn.tk_render check`, with no test renderer: nothing is opened, nor the machine waited for."""
+    monkeypatch.setattr(R, "TkRenderer", lambda *a, **kw: pytest.fail("the plugin was opened"))
+    monkeypatch.setattr(R, "_launch", lambda log: pytest.fail("it waited for a slot"))
+    a1.book["entry"] = None
+    for argv in (["check"], ["check", "--rerun"], ["recipe"], ["factory"]):
+        with pytest.raises(SystemExit, match=T.KEY):
+            R.main(["--data-dir", str(a1.data), *argv])
+
+
+def test_a1_refuses_a_changed_factory_folder(a1, folder):
+    x_file(folder / "Artists" / "New" / "One.xml", T.stub_settings())
+    with pytest.raises(SystemExit, match="changed"):
+        a1.run()
+    assert a1.opened == []
+
+
+def test_the_plugins_own_run_waits_for_the_machine(a1, monkeypatch):
+    seen = []
+    monkeypatch.setattr(R, "_launch", lambda log: seen.append("launch") or (lambda: seen.append("disk")))
+    monkeypatch.setattr(R, "new_renderer", lambda data=None: Plugin(hears_all))
+    R.check(a1.data, log=lambda line: None)
+    assert seen[0] == "launch" and seen.count("launch") == 1 and seen.count("disk") > 53
+
+
+def test_the_config_is_the_sealed_records(a1):
+    with pytest.raises(SystemExit, match="not run"):
+        R.load_config(a1.data)
+    a1.run()
+    e, sha = a1.book["entry"], R._sha(T.path_of("a1", a1.data))
+    assert R.load_config(a1.data, {**e, T.KEY_CHECK: {"tkr": "TKR-ok", R.SEAL_A1: sha}})["mode"] == "reuse"
+    for check in ({"tkr": "TKR-ok"}, {R.SEAL_A1: "0"}):
+        with pytest.raises(SystemExit, match=T.KEY_CHECK):
+            R.load_config(a1.data, {**e, T.KEY_CHECK: check})
