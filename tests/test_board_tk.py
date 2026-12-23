@@ -912,7 +912,7 @@ def test_phase_c_is_shut_until_its_two_class_reads_are_fixed(tmp_path, rate):
 def test_every_phase_needs_the_amendment_as_it_is():
     for phase in T.PHASES:
         e = T.stub_entry("C")
-        for key in (T.KEY_AMEND, T.KEY_AMEND_2):
+        for key in (T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3):
             for wrong in ({k: v for k, v in e.items() if k != key}, {**e, key: {**e[key], "renders": 1}}, {**e, key: e[T.KEY]}):
                 assert T.phase_refusal(phase, wrong) == f"origin/main's ledger does not hold this {key}"
         assert T.KEY in T.phase_refusal(phase, {**e, T.KEY: T.declaration()})    # the sealed row stays as it was
@@ -973,11 +973,14 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 
 
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
-    e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2)}
+    e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
+         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
     e[T.KEY_RECIPE] = {"recipe_sha256": "r", "factory_sha256": "f"}
+    assert T.phase_refusal("A1", e) == f"{T.KEY_RECIPE_2} is not sealed" == T.phase_refusal("A2", e)
+    e[T.KEY_RECIPE_2] = {"recipe_sha256": "r2"}
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
     e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
@@ -1531,7 +1534,8 @@ def test_what_a_unit_could_change_unseen_is_sealed():
 
 def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     was, now = T.declaration(v1=True), T.declaration()
-    places = {T.KEY_AMEND: {"rules.TKS", "tables.TKS", "orchestrator_calls.0"}, T.KEY_AMEND_2: {"rules.attempts", "phases.B.when"}}
+    places = {T.KEY_AMEND: {"rules.TKS", "tables.TKS", "orchestrator_calls.0"}, T.KEY_AMEND_2: {"rules.attempts", "phases.B.when"},
+              T.KEY_AMEND_3: {"rules.silence"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
     for key, paths in places.items():
         amend = T.amendment(key)
@@ -1540,10 +1544,15 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
             (a, k), (b, _) = T._place(was, path), T._place(now, path)
             assert b[k] == text != a[k]
             a[k] = b[k]                                                          # put in, the sealed row is the code's
-        assert amend["amends"] == T.KEY and amend["declared"].startswith("2026-12-23")
-        assert "nothing had been rendered" in amend["state"] and amend["renders"] == 0
+        assert amend["amends"] == T.KEY
+        if key != T.KEY_AMEND_3:
+            assert amend["declared"].startswith("2026-12-23") and "nothing had been rendered" in amend["state"] and amend["renders"] == 0
     assert was == now
     assert "2026-12-19" in T.amendment()["reason"] and "how close the sound is" in T.amendment()["reason"]
+    third = T.amendment(T.KEY_AMEND_3)
+    assert third["declared"].startswith("2026-12-24") and third["renders"] == {"a1": 11, "diagnostic": 54}
+    assert "11 A1 renders" in third["state"] and "54 diagnostic" in third["state"] and "No search and no fit" in third["state"]
+    assert "the first two were wrong" in third["first_explanations"] and "relaxed it to 0.005" in third["relaxed_after_the_data"]
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(
@@ -1560,14 +1569,14 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 3] == [T.KEY_AMEND, T.KEY_AMEND_2]
+    assert list(board)[at + 1:at + 4] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3]
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 
 def test_the_seals_before_a1_hold_hashes_only():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
-    for key in (T.KEY_RECIPE, T.KEY_FIT_DRAW):
+    for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW):
         assert set(board[key]) == set(T.SEAL_FIELDS[key]) and all(re.fullmatch("[0-9a-f]{64}", v) for v in board[key].values())
     assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None and T.phase_refusal("B", board)
 

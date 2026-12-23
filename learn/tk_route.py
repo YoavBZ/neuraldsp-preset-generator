@@ -24,6 +24,9 @@ again only for the same given preset, render input and render configuration. `re
 behind it: a rerun's includes the start's and the missed attempt's. Renders lost to an interruption before a record was
 written are not counted.
 
+**Silence is never scored.** Once the plugin has sounded, a render that is exact zeros stops the run (`board_tk.silence_stops`): no
+record of it is written and no rerun is spent.
+
 **What stops and what is a fault.** A refusal (a guard, a missing or changed input, the disk) raises SystemExit and
 writes nothing. A crash, a silent plugin or a silent stock-DI render raises a RuntimeError: `check` records it for A2's
 song (`fault.json`, so a resumed check reads it and does not try again). Any other error is the set-up's, not the plugin's: it
@@ -380,7 +383,7 @@ def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, 
     calls nothing. -> the record in force; its `renders` hold the start's and a missed attempt's too."""
     from learn import scratch_search as SS
 
-    folder, sha, lag = pathlib.Path(folder), SS.npy_sha(x32), int(lag)
+    folder, sha, lag, make = pathlib.Path(folder), SS.npy_sha(x32), int(lag), T.silence_stops(make, log)
     budget = T.BUDGETS["step1"] if budget is None else int(budget)
     same = {"lag": lag, "latency": int(config["latency"]), "mode": config["mode"], "dropped": sorted(config["dropped"]),
             "budget": budget}
@@ -757,7 +760,7 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
 
     stock_ready(cls)
     before_renders(make)
-    make = R.new_renderer if make is None else make
+    make = T.silence_stops(R.new_renderer if make is None else make, log)
     judge = j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF, config["latency"])
     rec = search(p, x32, judge, make, factory, start, config, folder, RB.LAG, log)
     body.update(renders=rec["renders"], search={"path": rec["path"], "fallback": rec["fallback"]})

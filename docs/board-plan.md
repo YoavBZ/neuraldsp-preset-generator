@@ -3608,6 +3608,14 @@ the fix the song's route alone must run once more (`tk_route check --song-again`
 opens only when that result is on main too (`phase_board_tk_song_again`), with the route `search` and no new hold. There is no
 third run. A2's own record and cell stand.
 
+**A1's first run and the third amendment, 2026-12-24** (`phase_board_tk_amend_3`; unaudited). A1 read TKR-fault after 11
+renders: its Lead start was exact silence. After any change of the amp's channel X's engine stays stopped until the host's main
+run loop has turned and the state has then been written and the resources allocated again (54 diagnostic renders; the first two
+explanations, a turn alone and a throwaway render, were tested and wrong). Tone King now renders through its own server,
+`learn/au_render_server_tkx.swift`; the shared one and Morgan's seals are unchanged. The recipe is sealed again
+(`phase_board_tk_recipe_2`). Silence is never scored: in A2, the fits and the search a silent render stops the run. Next: A1's one
+rerun, then A2.
+
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
   - **brd-tk-tame, proposed:** brd-tame's steps started from brd-tk-now's preset, with no training. Nothing of it runs

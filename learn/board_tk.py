@@ -65,9 +65,11 @@ KEY_READ_OUT = KEY_READ + "_outcome"               # the BRDTK cell, after the a
 KEY_FIT = KEY + "_fit"                             # Phase C's outcome (TKC, the channel cell)
 KEY_AMEND = KEY + "_amend"                         # C1's amendment of KEY (`amendment`, 2026-12-23): both must be on main
 KEY_AMEND_2 = KEY_AMEND + "_2"                     # R2's (2026-12-23): Phase B's hold, and the song's one more run
+KEY_AMEND_3 = KEY_AMEND + "_3"                     # 2026-12-24: X's silence after a channel change, the server of our own
 KEY_HOLD_B = KEY + "_hold_b"                       # the cause and the fix of A2's `hold_b`, written by the orchestrator
 KEY_SONG_AGAIN = KEY + "_song_again"               # what the song's one more run read, after KEY_HOLD_B
-LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_HOLD_B, KEY_SONG_AGAIN)    # not in KEYS, which KEY's row holds as sealed
+KEY_RECIPE_2 = KEY + "_recipe_2"                   # recipe-2.json's sha256: Tone King's own server (2026-12-24)
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
@@ -83,6 +85,7 @@ SEAL_FIELDS = {                                    # the fields these keys hold,
     KEY_CHECK: ("tkr", "tks", "hold_b", "a1_sha256"),    # the two cells; A2's `hold_b`, null when none; last, as tk_render reads
                                                    # it (SEAL_A1): the a1 record that counts (`last_record`)
     KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "route", "hold_b"),
+    KEY_RECIPE_2: ("recipe_sha256",),              # KEY_RECIPE's own recipe_sha256 is the first one's; its factory_sha256 holds
     KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
 }
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
@@ -122,7 +125,7 @@ def root(data=None):
 
 # Files under <data>/board-tk/ ({tag}, {unit}, {channel}: one per cell). Each is written once and atomically.
 FILES = {
-    "recipe": "recipe.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
+    "recipe_first": "recipe.json", "recipe": "recipe-2.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
     "a2": "check/a2.json", "a2_rerun": "check/a2-rerun.json", "a2_reread": "check/a2-reread.json",
     "dropped_seen": "check/dropped-seen.json", "check_song": "check/song/{tag}",
     "song_again": "check/a2-song-again.json", "check_song_again": "check/song-again/{tag}",
@@ -639,10 +642,16 @@ A1_READING = ("the input is a unit's true DI and the reference its real-amp reco
               "latency (`a1_ln`, judged by tk_route.half_judge); never one render against the other, whose J0 is 0 when they "
               "agree. The twin: of the second fresh repeat and of the reused render, the state's first fresh render; of a moved "
               "key, `move_plan`'s. A twin without a finite J0 is a named failure")
-SILENCE_RULE = ("silence stops a run only where it means the plugin did not start: the first render of a process "
+SILENCE_RULE = ("exact silence is never scored. In A1 a state's own render that is silent is a fault, the first of a process and one "
+                "played between two states alike; a moved key that goes silent has moved, its `ln` null (a volume at 0 may do that). "
+                "In A2, the fits and every search, a render that is silent before the plugin has sounded is the plugin's fault, "
+                "as before; once it has sounded, a silent render stops the run where it is (`silence_stops`): it is counted and "
+                "said, no record is written and no rerun is spent. A silent trial used to be judged the worst and the search went on")
+# KEY_AMEND_3's place as KEY sealed it on 2026-12-19
+SILENCE_V1 = {"rules.silence": ("silence stops a run only where it means the plugin did not start: the first render of a process "
                 "(knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned "
                 "and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every "
-                "trial is a process's first render, so only the session's first trial stops it (`Session`)")
+                "trial is a process's first render, so only the session's first trial stops it (`Session`)")}
 LATENCY_RULE = (f"A1 measures X's latency (board: Morgan {MORGAN_LATENCY} samples). The Tone King judge always passes its own "
                 f"value; beyond {LATENCY_NEAR} samples from Morgan's it matters, inside it barely does (at most 0.08%). A lag "
                 "stored against Morgan renders moves by the difference: lag + 52 - latency (every_control.tk_lag)")
@@ -1205,8 +1214,9 @@ def phase_refusal(phase, entry):
             return f"origin/main's ledger does not hold this {key}"
     if phase == "C0":
         return None
-    if not e.get(KEY_RECIPE):
-        return f"{KEY_RECIPE} is not sealed"
+    for key in (KEY_RECIPE, KEY_RECIPE_2):
+        if not e.get(key):
+            return f"{key} is not sealed"
     if not e.get(KEY_FIT_DRAW):
         return f"{KEY_FIT_DRAW} is not sealed"
     if phase in ("A1", "A2"):
@@ -1570,7 +1580,7 @@ PAGE_RULES = (
 _SETTINGS = "settings {'module/key': stored string}"
 SCHEMAS = {
     "recipe": ("tk-recipe-1", {
-        "bundle": "the component's name", "plugin_version": "its own version", "server_sha256": "learn's bounded server source",
+        "bundle": "the component's name", "plugin_version": "its own version", "server_sha256": "tk_render.SERVER's, Tone King's own",
         "isolate": "true", "preroll_s": "PREROLL_S", "average_sha256": "the average guitar the carrier rule reads"}),
     "factory": ("tk-factory-1", {
         "files": "{path below X's folder: sha256}, the two factory folders and Default.xml",
@@ -1679,11 +1689,11 @@ def settings_sha(settings):
 SIGNATURES = {
     "tk_render": {                                 # U1
         "TkRenderer.__init__(self, binary=None, preroll_s=1.5)":
-            "opens Tone King X through learn's bounded server, one isolating process; `.r` the AudioUnitRenderer, `.renders`",
+            "opens Tone King X through its own server (tk_render.SERVER), one isolating process; `.r` the AudioUnitRenderer, `.renders`",
         "TkRenderer.render(self, di32, select, x)":
             "-> the render of X `x`; `select` ignored (SELECT). Every writable control (each key that is not "
             "NEVER; `x` holds them all) is sent explicitly on every render, the priming one included: nothing proves which "
-            "state the plugin starts in. `heard(y, first)` on every render: silence raises Silent on the process's first render only, and is returned later (SILENCE_RULE). A "
+            "state the plugin starts in. `heard(y, first)` on every render: silence raises Silent on the process's first render only, and is returned later (what then: SILENCE_RULE). A "
             "crash or zeros past the pre-roll raises RuntimeError",
         "TkRenderer.close(self)": "ends its own process only",
         "new_renderer()": "-> TkRenderer, recipe checked: the default `make`",
@@ -1692,8 +1702,8 @@ SIGNATURES = {
         "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render). Refuses by C0",
         "write_factory(data=None, root=None)": "-> the factory record of factory_doc, written once. Refuses by C0",
         "check_recipe(rr, data=None, entry=None)":
-            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe.json that is not "
-            "KEY_RECIPE's recipe_sha256",
+            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe-2.json that is "
+            "not KEY_RECIPE_2's recipe_sha256",
         "read_preset(path)": "-> S of an X preset file, NEVER keys left out",
         "write_preset(settings, out, name, template)": "-> the file's sha256; parsed back equal to S or refused; never overwrites",
         "factory_doc(root=None)": "-> the factory record from X's preset folder (pure reading; User never opened)",
@@ -1838,6 +1848,50 @@ class Silent(RuntimeError):
     """A process's first render was silent: the plugin did not start (SILENCE_RULE)."""
 
 
+class SilentTrial(SystemExit):
+    """A2 or a search kept an exactly silent render after the plugin had sounded: the run stops, nothing is scored or written."""
+
+
+def silence_stops(make, log=print):
+    """`make` for A2, a fit and a search: once any of its renderers has sounded, a render that is exact zeros for an input that is
+    not stops the run (SilentTrial), whatever render of its process it is. Before that it is Silent, the plugin's fault, as it
+    was. The renders so far and the silent one's settings sha256 are said. Wrapped once: a wrapped make comes back as it is."""
+    if getattr(make, "stops_on_silence", False):
+        return make
+    told = {"renders": 0, "sounded": False}
+
+    class Heard:
+        def __init__(self, r):
+            self._r = r
+
+        def __getattr__(self, name):
+            return getattr(self._r, name)
+
+        def render(self, di32, select, x):
+            import numpy as np
+
+            told["renders"] += 1
+            try:
+                y = self._r.render(di32, select, x)
+            except Silent:
+                if not told["sounded"]:
+                    raise
+                y = np.zeros(1)
+            if np.any(di32) and not np.any(y):
+                why = (f"SILENT RENDER: 1 of {told['renders']} renders, the last, is exact silence (settings "
+                       f"{settings_sha(to_s(x))}). The run stops here: silence is never scored, no record is written and no rerun "
+                       "is spent")
+                log(why)
+                raise SilentTrial(why)
+            told["sounded"] = told["sounded"] or bool(np.any(y))
+            return y
+
+    def wrapped():
+        return Heard(make())
+    wrapped.stops_on_silence = True
+    return wrapped
+
+
 def heard(di32, y, first):
     """SILENCE_RULE in a renderer: raises Silent when its process's first render is exact zeros for an input that is not;
     returns y otherwise, a later silent render included."""
@@ -1853,7 +1907,7 @@ class Session:
     primed once with `prime`; 'fresh': every render in its own process, primed with the same settings
     (`audibility_measure.fresh_render`'s form), two renders each. Silence by SILENCE_RULE: in fresh mode a trial's own
     process starts with it, so a silent trial comes back as zeros once any render of this session was heard; a silent first
-    trial raises Silent. `renders` counts every render, the priming ones too."""
+    trial raises Silent. A2, the fits and the search never see those zeros: their `make` stops first (`silence_stops`). `renders` counts every render, the priming ones too."""
 
     def __init__(self, make, di32, prime, mode="reuse"):
         if mode not in ("reuse", "fresh"):
@@ -1994,8 +2048,8 @@ def stub_entry(phase, data=None):
     whose draw.json is then the sealed one."""
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
-    e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2),
-         KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_FIT_DRAW: {"sha256": sha},
+    e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2), KEY_AMEND_3: amendment(KEY_AMEND_3),
+         KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
         e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": "0"}, KEY_B_GO: {"go": True}})
@@ -2226,7 +2280,7 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
 TKS_V1["orchestrator_calls.0"] = (
     "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
     "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain")
-V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1}     # {an amendment's key: {place: its text as KEY sealed it}}
+V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1}     # {an amendment's key: {place: its text as KEY sealed it}}
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
 
@@ -2262,6 +2316,37 @@ def amendment(key=KEY_AMEND):
             "note": f"{KEY} and {KEY_AMEND} stay as declared",
             "fields": {k: list(SEAL_FIELDS[k]) for k in (KEY_CHECK, KEY_HOLD_B, KEY_SONG_AGAIN)},
             "now": now, "renders": 0,
+        }
+    if key == KEY_AMEND_3:
+        return {
+            "declared": "2026-12-24, after A1 read TKR-fault; a technical amendment by the orchestrator",
+            "amends": KEY,
+            "reason": ("Tone King X rendered exact silence whenever the amp's channel had just changed, in either direction. X starts "
+                       "on Rhythm, so A1's Lead start was silent. Its engine starts again only after a turn of the host's main run "
+                       "loop and then the state written and the resources allocated once more; the turn alone or the repeat alone leaves "
+                       "it silent. Whether the state or the allocation is what must be repeated is not known: the fix repeats both"),
+            "first_explanations": ("the first two were wrong. First: a main-loop turn after the state write is enough (tested: it is "
+                                   "not, nor are two). Second: one throwaway render on the shared server is enough (tested: Lead "
+                                   "stays silent there however often it is rendered)"),
+            "fix": ("Tone King renders through a server of its own, learn/au_render_server_tkx.swift: the shared one plus a second "
+                    "whole state write after the turn, on every render. The shared server is unchanged, and so is every Morgan "
+                    "seal that holds its hash. The new file's header comment still tells the first explanation; the file is kept "
+                    "byte for byte as it was checked, and this row is the right one"),
+            "relaxed_after_the_data": ("Rhythm on the new server was first to be bit-exact with the shared server's. After the "
+                                       "first changed server missed that (a difference at -72 dB of the render; ln J0 at most "
+                                       "0.000015) the orchestrator relaxed it to 0.005 by the score, and bit-exact against "
+                                       "itself. The reason: no Tone King render is "
+                                       "sealed, so nothing depends on the shared server's exact bits"),
+            "check": ("17 renders on the new server, conditions set before the first: all sound; Lead and Rhythm each repeat "
+                      "bit-exact in fresh processes; Rhythm, Lead, Rhythm in one process within 0.005 by the score of the fresh "
+                      "renders, twice; Lead is no copy of Rhythm on the same settings"),
+            "state": ("11 A1 renders (TKR-fault; the record is kept, its one rerun unused) and 54 diagnostic renders had been made, "
+                      "the 17 included. No search and no fit had run; the score had only compared renders with each other"),
+            "recipe": (f"recipe-2.json, sealed as {KEY_RECIPE_2}. recipe.json and {KEY_RECIPE} stay as written, and its factory_sha256 "
+                       "still holds. A1's one rerun uses the new recipe"),
+            "note": f"{KEY}, {KEY_AMEND} and {KEY_AMEND_2} stay as declared. No table, threshold, unit or start changes",
+            "fields": {KEY_RECIPE_2: list(SEAL_FIELDS[KEY_RECIPE_2])},
+            "now": now, "renders": {"a1": 11, "diagnostic": 54},
         }
     return {
         "declared": "2026-12-23, after the review of units U2 and U3 (PASS WITH FIXES, C1); a technical amendment by the orchestrator",
