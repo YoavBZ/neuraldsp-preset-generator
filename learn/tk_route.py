@@ -13,14 +13,23 @@ Morgan's table. Everything that takes its space or numbers as arguments is impor
 `at_limit`, `step1_choice`, `best_index`, `usable`, `trim_back`, `tidy_inert`, `level_ok`, `level_record`, `do_carrier`.
 `_dry_stages` is both the search's step 2 and the replay's, so the two cannot drift.
 
+**Never start a separation beside A2.** The separation jobs' own check for renders (`local_objective.RENDERS`) does not know
+this command, so they would not wait for it, and this command looks for a separation once a process, before its first
+render. A2 waits for one that already runs; whoever launches it keeps new ones off until it ends (the orchestrator, with the
+ML session). The same holds for `song`.
+
 **Records.** Every record is written once, atomically, in the search's own folder (`board_tk.RUN_FILES`), and is taken up
 again only for the same given preset, render input and render configuration. `renders` in a record counts everything
 behind it: a rerun's includes the start's and the missed attempt's. Renders lost to an interruption before a record was
 written are not counted.
 
 **What stops and what is a fault.** A refusal (a guard, a missing or changed input, the disk) raises SystemExit and
-writes nothing. A crash, a silent plugin or a silent stock-DI render raises another exception: `check` records it for A2's
-song (`fault.json`, so a resumed check reads it and does not try again), everything else passes it on.
+writes nothing. A crash, a silent plugin or a silent stock-DI render raises a RuntimeError: `check` records it for A2's
+song (`fault.json`, so a resumed check reads it and does not try again). Any other error is the set-up's, not the plugin's: it
+passes on, and no record is written.
+
+**What the orchestrator sees after A2**, beside the TKS cell and never deciding it (`beside`): the mean d and each unit's with its
+class; and `hold_b`, when the song fell back: the cell stands, and Phase B is not asked for until the cause is known.
 
 Standard library at import. Tests: tests/test_tk_route.py.
 """
@@ -149,6 +158,19 @@ def half_judge(x32, ref, lag, latency):
     def judge(y, half):
         y = np.asarray(y, np.float64)[cut]
         return _half_distance(ref, y, dj, lag, half, latency) if np.isfinite(y).all() else math.inf
+    return judge
+
+
+def apart_judge(x32, latency):
+    """A1's `apart`: one render read against another as its reference, both of the same input and latency, so with no lag between
+    them. -> judge(y, twin) -> J0 on the search's half; inf when it cannot be read."""
+    import numpy as np
+
+    from learn import board as B
+
+    def judge(y, twin):
+        ref = np.asarray(twin, np.float64)[_section()]
+        return half_judge(x32, ref, int(latency) - T.MORGAN_LATENCY, latency)(y, B.SEARCH_HALF)
     return judge
 
 
@@ -653,6 +675,17 @@ def prepare_song(tag, cls, data=None, folder=None):
     return folder
 
 
+def stock_ready(cls):
+    """The class's stock DIs read once before anything of a song renders. A missing list or a recording that does not read (soundfile's
+    errors are RuntimeErrors) stops here: it is not the plugin's fault."""
+    from learn import board_tame_run as TR
+
+    try:
+        TR.stock_dis(cls)
+    except Exception as e:                         # noqa: BLE001
+        raise SystemExit(f"the {cls} stock DIs do not read: {type(e).__name__}: {e}") from e
+
+
 def before_renders(make):
     """LAUNCH_RULE's machine checks, when the plugin itself is about to render (no `make` handed in): the disk guard, no
     separation beside, a render slot."""
@@ -717,6 +750,7 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
     if start is None:
         return write(given, "start_forms")
 
+    stock_ready(cls)
     before_renders(make)
     make = R.new_renderer if make is None else make
     judge = j0_judge(x32, ref, RB.LAG, B.SEARCH_HALF, config["latency"])
@@ -796,7 +830,21 @@ def a2_doc(rows, tag, data=None):
         ends[tag] = {k: len(rec["at_limit"][k]) for k in ("before", "after")}
         renders, seconds = renders + int(rec["renders"]), seconds + float(rec.get("seconds") or 0.0)
     return {"schema": T.SCHEMAS["a2"][0], "units": units, "song": song, "faults": faults, "at_limit": ends,
-            "renders": renders, "seconds": seconds}
+            "mean": T.tks_mean(units), "hold_b": hold_b(song), "renders": renders, "seconds": seconds}
+
+
+def hold_b(song):
+    """(Pure.) Why Phase B is not asked for yet although the cell may allow it, or None: A2's song came back with its given preset, and
+    in Phase B every song might. song: the a2 record's. A faulted one is TKS-fault's."""
+    if song["route"] in (None, "search"):
+        return None
+    return (f"orchestrator: do not ask for Phase B. The song's route did not finish: {song['route']} '{song['code']}' "
+            f"({T.FALLBACKS[song['code']]}). Find the cause first")
+
+
+def beside(rec):
+    """(Pure.) -> [text]: what is printed with an A2 record's cell and never decides it."""
+    return T.tks_notes(rec["units"]) + ([rec["hold_b"]] if rec["hold_b"] else [])
 
 
 def _changed(old, new):
@@ -808,8 +856,8 @@ def _changed(old, new):
 
 
 def _check_song(tag, data, make, factory, config, log):
-    """A2's song from its class's dry factory start, in the check's own folder. An exception is its fault, kept in
-    `fault.json`; a refusal (SystemExit) is not one and passes on."""
+    """A2's song from its class's dry factory start, in the check's own folder. A RuntimeError (the plugin's, as in
+    `tk_fit.fit_one`) is its fault, kept in `fault.json`; a refusal (SystemExit) or any other error is not one and passes on."""
     from learn import tk_render as R
 
     folder = T.path_of("check_song", data, tag=tag)
@@ -819,15 +867,26 @@ def _check_song(tag, data, make, factory, config, log):
     given, _ = T.dry(R.factory_start(cls, "rhythm")[1])
     try:
         song_route(tag, given, cls, data=data, make=make, factory=factory, config=config, log=log, folder=folder)
-    except Exception as e:                         # noqa: BLE001  (a route error is TKS-fault, recorded by its name)
+    except RuntimeError as e:                      # TKS-fault, recorded by its name
         save_once(folder / FAULT_FILE, {"schema": FAULT_SCHEMA, "tag": tag, "why": f"{type(e).__name__}: {e}"[:500],
                                         "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+
+
+def a1_hold(data=None, seen=None):
+    """`board_tk.hold_refusal` on A1's last record as stored."""
+    from learn import product_rebuild as PR
+
+    path = T.last_record("a1", data)
+    if path is None:
+        return "A1 has no record: whether it holds A2 is not known"
+    return T.hold_refusal(read_json(path), PR.file_sha(path), seen)
 
 
 def check(data=None, make=None, rerun=False, reread=False, log=print):
     """Phase A2 -> the a2 record, written once (a2, a2-rerun or a2-reread, ATTEMPT_RULE), its cell read from the stored
     records only. The first read: the sealed draw's two units and `a2_song`. rerun: what faulted, moved aside and run
-    again. reread: one more unit of `tks_more`'s class, by `reread_step`. An interrupted run resumes."""
+    again. reread: one more unit, the draw's next (`next_row`), by `reread_step`. An interrupted run resumes. Never
+    start a separation beside it (the module's docstring)."""
     from learn import tk_fit
     from learn import tk_render as R
     T.require_phase("A2")
@@ -836,7 +895,9 @@ def check(data=None, make=None, rerun=False, reread=False, log=print):
     name = "a2_rerun" if rerun else "a2_reread" if reread else "a2"
     T._stop(T.attempt_refusal(name, a2_codes(data)))
     config, factory = R.load_config(data), R.load_factory(data)
-    T._stop(T.a2_refusal(config, read_json(T.path_of("dropped_seen", data))))
+    seen = read_json(T.path_of("dropped_seen", data))
+    T._stop(T.a2_refusal(config, seen))
+    T._stop(a1_hold(data, seen))
     draw, tag, done = T.sealed_draw(data), T.a2_song(T.released_tags(T.board_entry())), T.path_of(name, data)
     last = T.last_record("a2", data)
     old, rows = None if last is None else read_json(last), list(draw["a2"])
@@ -857,8 +918,7 @@ def check(data=None, make=None, rerun=False, reread=False, log=print):
         if old["song"]["route"] is None:
             T.set_aside(T.path_of("check_song", data, tag=tag), done)
     if name == "a2_reread":
-        cls = T.tks_more(old["units"])
-        third = {"unit": draw["drawn"][cls][1], "cls": cls, "channel": "rhythm"}
+        third = T.next_row(draw)
         path = T.path_of("fit", data, **third)
         while (step := T.reread_step(read_json(path), T.aside_path(path).exists())) != "write":
             (aside if step == "again" else fit)(third)
@@ -874,6 +934,8 @@ def check(data=None, make=None, rerun=False, reread=False, log=print):
     code = T.a2_code(doc)
     save_once(done, doc, "a2")
     log(f"A2 ({done.name}): {code}; {doc['renders']} renders, {doc['seconds']:.0f} s")
+    for line in beside(doc):
+        log(line)
     return doc
 
 
@@ -882,11 +944,13 @@ def check(data=None, make=None, rerun=False, reread=False, log=print):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="learn.tk_route", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check")
+    alone = ("Never start a separation while this runs: the separation jobs do not see this command and would not wait for it. "
+             "Agree it with the ML session first.")
+    c = sub.add_parser("check", help=f"A2, about 860 renders. {alone}", description=f"Phase A2, about 860 renders. {alone}")
     which = c.add_mutually_exclusive_group()
     which.add_argument("--rerun", action="store_true")
     which.add_argument("--reread", action="store_true")
-    s = sub.add_parser("song")
+    s = sub.add_parser("song", help=f"Phase B, one song. {alone}", description=f"Phase B, one song. {alone}")
     s.add_argument("tag")
     for q in (c, s):
         q.add_argument("--data-dir", default=None)

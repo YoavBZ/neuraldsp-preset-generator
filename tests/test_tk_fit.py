@@ -225,6 +225,12 @@ def test_the_draw_is_written_once(monkeypatch, tmp_path):
 # --- one fit ------------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
+def c_fixed(monkeypatch):
+    """As if C2 and C3 were fixed: Phase C's machinery behind them."""
+    monkeypatch.setattr(T, "C_FIXES_OWED", ())
+
+
+@pytest.fixture
 def stubs(monkeypatch, tmp_path):
     """U1's and U2's stand-ins, the sealed stub draw and 10 s of made-up audio. -> (phase(name), the opened renderers)."""
     np = pytest.importorskip("numpy")
@@ -287,6 +293,9 @@ def test_the_search_gets_half_a_only(stubs, tmp_path, monkeypatch):
     F.fit_one(A2_ROW, tmp_path, log=quiet)
     assert BC.blank_refusal(seen["ref"]) is None and np.any(F.unit_inputs("u")[1] != seen["ref"])
     assert (seen["lag"], seen["search"], seen["latency"]) == (-20, "A", 60)
+    folder = T.path_of("fit_run", tmp_path, **A2_ROW)                            # and the records say the lag it was judged at
+    kept = [json.loads((folder / T.RUN_FILES[n]).read_text())["lag"] for n in ("start", "search")]
+    assert kept == [-20, -20] and json.loads(T.path_of("fit", tmp_path, **A2_ROW).read_text())["search"]["lag"] == -20
 
 
 def test_a_fit_resumes_from_its_stored_search(stubs, tmp_path):
@@ -425,7 +434,21 @@ def test_a_start_the_rules_refuse_is_a_fault_before_any_render(stubs, tmp_path):
 
 # --- the guards: nothing runs without its seals ----------------------------------------------------------------------------
 
-def test_the_58_held_fits_need_both_brdi_1_and_the_users_go(stubs, monkeypatch, tmp_path):
+def test_phase_c_is_shut_until_its_class_reads_are_fixed(stubs, tmp_path):
+    """With every key on the ledger: no held fit, no `fit`, no report (board_tk.C_FIXES_OWED); A2's own two still run."""
+    phase, made = stubs
+    phase("C")
+    d = json.loads(T.path_of("draw", tmp_path).read_text())
+    held = next(r for r in d["fits"] if r not in d["a2"])
+    assert T.C_FIXES_OWED
+    for call in (lambda: F.fit_one(held, tmp_path, log=quiet), lambda: F.fit(tmp_path), lambda: F.report(tmp_path)):
+        with pytest.raises(SystemExit, match="shut until these are fixed: C2"):
+            call()
+    assert made == [] and not (T.root(tmp_path) / "fit" / "fits").exists()
+    assert F.fit_one(d["a2"][0], tmp_path, log=quiet)["usable"]
+
+
+def test_the_58_held_fits_need_both_brdi_1_and_the_users_go(stubs, c_fixed, monkeypatch, tmp_path):
     phase, made = stubs
     phase("C")
     d = json.loads(T.path_of("draw", tmp_path).read_text())
@@ -506,7 +529,7 @@ def seal(data, d):
 
 
 @pytest.fixture
-def phase_c(monkeypatch, tmp_path):
+def phase_c(monkeypatch, c_fixed, tmp_path):
     d = T.stub_draw(tmp_path)
     d["reserve"] = {c: [f"stub/{c}{i}#x1" for i in range(15, 20)] for c in T.CLASSES}
     d["fits"] = F.fit_rows(d["drawn"])

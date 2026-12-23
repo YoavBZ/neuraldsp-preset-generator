@@ -698,6 +698,65 @@ def test_a_key_the_judge_does_not_hear_is_dropped(a1):
     assert by[quiet]["moved"] and 0 < abs(by[quiet]["ln"]) <= T.SEARCH_TOL and by[quiet]["db"] > R.NULL_FLOOR_DB
     assert not by[deaf]["moved"] and by[deaf]["ln"] == 0 and by[deaf]["db"] == R.NULL_FLOOR_DB
     assert R.a1_code(rec) == "TKR-ok" and R.load_config(a1.data)["dropped"] == sorted([quiet, deaf])
+    assert 0 < by[quiet]["apart"] <= T.SEARCH_TOL and by[deaf]["apart"] == 0          # neither changed the sound: no hold
+    assert rec["hold_a2"] is False and R.dropped_apart(rec) == {}
+
+
+def reflected(a1, key):
+    """A gain under which `key`'s move, and only it, takes the render to the other side of what `stub_judge` wants, as far from it."""
+    import numpy as np
+
+    from learn import tk_fit
+
+    at, unit = starts_of(a1.data)[CLEAN], T.a1_units(json.loads(T.path_of("draw", a1.data).read_text()))[CLEAN]
+    di = np.asarray(tk_fit.unit_inputs(unit)[0], np.float64)
+    half = np.concatenate([np.zeros(60), di])[:len(di) // 2] * hears_all(at, but=(key,)) * 10 ** (float(at[T.OUTPUT]) / 20)
+    over = (0.75 / math.sqrt(float(np.mean(half ** 2)))) ** 2
+    return over, lambda s, n: hears_all(s, but=(key,)) * (over if s[key] != at[key] and T.channel_of(s) == "rhythm" else 1)
+
+
+def test_a_dropped_key_that_changed_the_sound_holds_a2(a1):
+    """N1: the move lands as far from the recording as its twin. The key is dropped by the sealed rule, and A2 is held."""
+    key = T.EQ_BANDS[5]
+    over, gain = reflected(a1, key)
+    renders = T.a1_renders(T.move_plan(starts_of(a1.data), R.load_factory(a1.data)["lists"]), starts_of(a1.data))
+    rec = a1.run(gain)
+    row = next(r for r in rec["keys"] if r["key"] == key)
+    assert abs(row["ln"]) < 1e-9 and row["moved"] and R.load_config(a1.data)["dropped"] == [key]
+    assert row["apart"] == pytest.approx(abs(math.log(over)) / (0.01 + abs(math.log(over)) / 2), rel=1e-6) and row["apart"] > 1
+    assert R.a1_code(rec) == "TKR-ok" and rec["renders"] == renders                   # beside the cell, no render more
+    assert rec["hold_a2"] is True and R.dropped_apart(rec) == {key: row["apart"]}
+    assert len(rec["before_a2"]) == 1 and rec["before_a2"][0].startswith("orchestrator: hold A2") and key in rec["before_a2"][0]
+    path = T.path_of("a1", a1.data)
+    assert key in T.hold_refusal(json.loads(path.read_text()), R._sha(path))
+    assert all(r["apart"] > T.SEARCH_TOL for r in rec["keys"])                        # each other key's too: relative to its own twin
+
+
+def test_apart_is_read_against_the_twin_on_the_same_input_at_the_measured_latency(a1, monkeypatch):
+    np = pytest.importorskip("numpy")
+    from learn import tk_fit, tk_route
+
+    real, asked = tk_route.apart_judge, []
+
+    def apart_judge(x32, latency):
+        judge = real(x32, latency)
+        return lambda y, twin: asked.append((x32, latency, np.array_equal(y, twin))) or judge(y, twin)
+    monkeypatch.setattr(tk_route, "apart_judge", apart_judge)
+    rec = a1.run(lambda s, n: hears_all(s, but=(T.PHASE,)), delay=71)
+    assert len(asked) == len(rec["keys"]) == 53 and {latency for _, latency, _ in asked} == {71} == {rec["latency"]}
+    for (x32, _, same), row in zip(asked, rec["keys"]):
+        assert np.array_equal(x32, tk_fit.unit_inputs(rec["units"][row["state"]])[0])
+        assert same is (row["key"] == T.PHASE) and (row["apart"] == 0) is same
+
+
+def test_what_a_dropped_key_needs_not_to_hold():
+    def rec(ln, apart):
+        return {"output_gain": {"asked_db": -6.0, "db": -6.0}, "keys": [{"key": "k", "ln": ln, "apart": apart, "moved": True, "db": -9.0}]}
+    tol = T.SEARCH_TOL
+    assert not R.holds_a2(rec(tol, tol)) and R.holds_a2(rec(-tol, 1.01 * tol)) and not R.holds_a2(rec(1.01 * tol, 0.5))
+    assert R.holds_a2(rec(0.0, None)) and "k not read" in R.before_a2(rec(0.0, None))[0]
+    assert not R.holds_a2(rec(None, None))                                            # silent: moved, not dropped
+    assert R.apart_of(0.1, 0.5) == 0.2 and R.apart_of(math.inf, 0.5) is R.apart_of(0.1, math.inf) is R.apart_of(0.1, 0.0) is None
 
 
 def test_a_dead_drive_stops(a1):
@@ -719,6 +778,7 @@ def test_a_moved_key_that_goes_silent_has_moved(a1):
     at = starts_of(a1.data)[CLEAN][key]
     rec = a1.run(lambda s, n: hears_all(s) * (s[key] == at or T.channel_of(s) == "lead"))
     row = next(r for r in rec["keys"] if r["key"] == key)
+    assert (row["moved"], row["ln"], row["db"], row["apart"]) == (True, None, None, None) and not rec["hold_a2"]
     assert (row["moved"], row["ln"], row["db"]) == (True, None, None) and R.a1_code(rec) == "TKR-ok"
     assert key not in R.load_config(a1.data)["dropped"]
 
@@ -771,7 +831,7 @@ def test_an_output_gain_that_could_not_be_measured_holds_a2(a1, level):
 
 def test_the_output_gains_step_is_near_enough_to_half_a_db():
     def hold(db):
-        return R.holds_a2({"output_gain": {"asked_db": -6.0, "db": db}})
+        return R.holds_a2({"output_gain": {"asked_db": -6.0, "db": db}, "keys": []})
     assert not hold(-6.49) and not hold(-5.51) and hold(-6.51) and hold(-5.49) and hold(None)
 
 

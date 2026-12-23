@@ -13,6 +13,10 @@ code is a stop to look at: 1 a refusal or REPEATS faults in a row with one cause
 The fits are labels, not a measurement. Only the draw's first unit of each class on Rhythm (and TKS-more's one) runs before
 brdi-1 is read, as part of A2 (`tk_route.check` calls `fit_one`); `board_tk.require_fit` holds every other one.
 
+TODO before Phase C (`board_tk.C_FIXES_OWED`, which shuts it whatever the ledger says): TKC and the channel cell, so
+`thin_classes`, `more_rows`, `still_to_run`, `report` and `centres` here, decide by class or channel; the user's rule of
+2026-12-19 is closeness, pooled.
+
 The census's inputs are read only: brd-dial's sealed census (its kept labels), `stem_pairs.labels_by_key` and
 `full_controls_c3r.read_units`, which read one data root, `pipeline_fix.DATA`; another `data` is refused. The draw is
 rebuilt whenever its command runs again: the same body is accepted, another one refused, and nothing is overwritten.

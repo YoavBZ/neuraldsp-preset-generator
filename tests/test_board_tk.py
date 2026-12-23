@@ -578,37 +578,76 @@ def test_the_render_configuration():
         T.render_config(a1(failures=["crash"]))
 
 
+def test_a1s_hold_is_lifted_only_for_the_record_that_was_seen():
+    held = {"hold_a2": True, "before_a2": ["orchestrator: hold A2. The output gain"]}
+    assert T.hold_refusal({"hold_a2": False}, "sha") is None
+    assert "The output gain" in T.hold_refusal(held, "sha") and T.hold_refusal(held, "sha", {"keys": []})
+    assert T.hold_refusal(held, "sha", {"keys": [], "hold_a2_seen": "sha"}) is None
+    assert T.hold_refusal(held, "sha", {"keys": [], "hold_a2_seen": "an earlier record"})
+    for unsaid in ({}, {"hold_a2": None}, {"hold_a2": 0}):
+        assert "does not say why" in T.hold_refusal(unsaid, "sha")
+
+
 def units(*ds):
     return [{"unit": f"u{i}", "cls": c, "d": d} for i, (c, d) in enumerate(ds)]
 
 
 @pytest.mark.parametrize("ds,code", [
-    ([("clean", -0.2), ("crunch", -0.051)], "TKS-works"),
-    ([("clean", 0.05), ("crunch", -0.05)], "TKS-flat"),
-    ([("clean", -0.2), ("crunch", 0.0)], "TKS-more"),
-    ([("clean", 0.05), ("crunch", -0.2)], "TKS-more"),
-    ([("clean", -0.2), ("crunch", 0.06)], "TKS-open"),                                        # straight to the user
-    ([("clean", 0.06), ("crunch", 0.0)], "TKS-open"),
-    ([("clean", -0.2), ("crunch", float("inf"))], "TKS-fault"),
-    ([("clean", -0.2), ("crunch", None)], "TKS-fault"),
-    ([("clean", -0.2), ("crunch", 0.0), ("crunch", -0.3)], "TKS-works"),                      # the re-read
-    ([("clean", -0.2), ("crunch", 0.0), ("crunch", 0.0)], "TKS-open"),
-    ([("clean", 0.0), ("crunch", 0.0), ("crunch", 0.0)], "TKS-open"),                         # flat is not read twice
-    ([("clean", -0.2), ("crunch", 0.06), ("crunch", -0.3)], "TKS-open"),
+    ((-0.2, -0.051), "TKS-works"),
+    ((-0.2, 0.0), "TKS-works"),                                                  # one of them flat: the mean decides
+    ((-0.2, 0.06), "TKS-works"),                                                 # one of them worse: the mean decides
+    ((0.06, -0.2), "TKS-works"),
+    ((0.05, -0.05), "TKS-flat"),
+    ((-0.05, -0.05), "TKS-flat"),
+    ((-0.07, 0.0), "TKS-more"),                                                  # the mean inside +-0.05, a unit outside
+    ((0.3, -0.3), "TKS-more"),
+    ((0.09, 0.0), "TKS-more"),
+    ((0.2, 0.0), "TKS-open"),                                                    # the mean above +0.05: straight to the user
+    ((-0.2, float("inf")), "TKS-fault"),
+    ((-0.2, None), "TKS-fault"),
+    ((-0.2, 0.15, -0.3), "TKS-works"),                                           # the re-read: the mean of all three
+    ((-0.2, 0.15, 0.0), "TKS-open"),
+    ((-0.07, 0.0, 0.0), "TKS-open"),                                             # flat is not read twice
+    ((0.3, -0.3, 0.3), "TKS-open"),
 ])
-def test_tks_from_the_units(ds, code):
-    assert T.code_of(T.tks_state(units(*ds)), T.TKS_TABLE) == code
+def test_tks_reads_the_mean_whatever_the_classes(ds, code):
+    """C1: the same d give the same cell under every labelling of the units, one class alone included."""
+    for classes in itertools.product(T.CLASSES, repeat=len(ds)):
+        assert T.code_of(T.tks_state(units(*zip(classes, ds))), T.TKS_TABLE) == code
+    assert T.code_of(T.tks_state([{"unit": "u", "d": d} for d in ds]), T.TKS_TABLE) == code      # the class is not read at all
 
 
-def test_tks_a_route_fault_and_the_class_that_did_not_gain():
+def test_tks_a_route_fault_and_when_a_third_unit_is_asked_for():
     assert T.code_of(T.tks_state(units(("clean", -0.2), ("crunch", -0.2)), fault=True), T.TKS_TABLE) == "TKS-fault"
-    assert T.tks_more(units(("clean", -0.2), ("crunch", 0.0))) == "crunch"
-    assert T.tks_more(units(("clean", -0.05), ("crunch", -0.2))) == "clean"
-    for ds in ([("clean", -0.2), ("crunch", 0.06)], [("clean", 0.0), ("crunch", 0.0)], [("clean", -0.2), ("crunch", -0.2)],
-               [("clean", -0.2), ("crunch", 0.0), ("crunch", 0.0)]):
-        assert T.tks_more(units(*ds)) is None
-    with pytest.raises(SystemExit):
-        T.tks_state(units(("clean", -0.2), ("clean", -0.2)))
+    assert T.tks_more(units(("clean", -0.07), ("crunch", 0.0))) and T.tks_more(units(("clean", 0.0), ("crunch", -0.07)))
+    for ds in ((-0.2, 0.0), (0.0, 0.0), (-0.2, -0.2), (0.2, 0.2), (-0.07, 0.0, 0.0)):
+        assert not T.tks_more(units(*(("clean", d) for d in ds)))
+    for n in (0, 1, 4):
+        with pytest.raises(SystemExit):
+            T.tks_state(units(*[("clean", -0.2)] * n))
+
+
+def test_the_third_unit_is_the_draws_next_whatever_its_class():
+    d = draw()
+    assert T.next_row(d) == {"unit": "clean1", "cls": "clean", "channel": "rhythm"}
+    turned = {**d, "fits": [r for r in d["fits"] if r["cls"] == "crunch"] + [r for r in d["fits"] if r["cls"] == "clean"]}
+    assert T.next_row(turned) == {"unit": "crunch1", "cls": "crunch", "channel": "rhythm"}
+    lead = {**d, "fits": [r for r in d["fits"] if (r["unit"], r["channel"]) != ("clean1", "rhythm")]}
+    assert T.next_row(lead)["channel"] == "rhythm" and T.next_row(lead)["unit"] == "clean1"
+    from learn import tk_fit
+
+    real = {**d, "fits": tk_fit.fit_rows(d["drawn"])}                            # the draw's own order: the classes in turn
+    assert T.next_row(real)["unit"] == "clean1" and real["fits"][2]["unit"] == "crunch0"
+
+
+def test_the_classes_are_printed_beside_and_only_there():
+    notes = T.tks_notes(units(("clean", -0.2), ("crunch", None)))
+    assert notes == ["mean d over 2 units: none", "beside, clean u0: d -0.200", "beside, crunch u1: d none"]
+    assert T.tks_notes(units(("clean", -0.2), ("crunch", 0.1)))[0] == "mean d over 2 units: -0.050"
+    assert T.tks_mean([]) is None and T.tks_mean(units(("clean", True), ("clean", 0.1))) is None
+    said = [c[f] for c in T.TKS_TABLE for f in ("when", "then")] + [T.ORCHESTRATOR_CALLS[0]]
+    assert not [x for x in said if re.search(r"each class|one class|class that|a class", x)]
+    assert "not known" in T.TKS_TABLE[-1]["then"] and T.TKS_TABLE[-1]["code"] == "TKS-open"
 
 
 def test_only_tks_more_asks_for_renders():
@@ -709,8 +748,8 @@ def test_the_third_unit_is_fitted_once_more_after_a_fault(tmp_path):
 
 
 def test_a_second_fault_of_the_third_unit_is_open_and_named():
-    two = units(("clean", -0.2), ("crunch", 0.0))
-    three = [*two, {"unit": "u2", "cls": "crunch", "d": None}]
+    two = units(("clean", -0.2), ("crunch", 0.15))
+    three = [*two, {"unit": "u2", "cls": "clean", "d": None}]
     named = ["u2: a start miss, twice"]
     assert T.a2_code({"units": two, "faults": []}) == "TKS-more"
     assert T.a2_code({"units": three, "faults": named}) == "TKS-open"
@@ -825,10 +864,46 @@ def test_the_fit_budget():
 
 # --- what may run -----------------------------------------------------------------------------------------------------------------
 
-def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user():
-    e = {T.KEY: T.declaration()}
+OWED = T.C_FIXES_OWED
+
+
+@pytest.fixture
+def c_fixed(monkeypatch):
+    """As if C2 and C3 were fixed: what else holds Phase C."""
+    monkeypatch.setattr(T, "C_FIXES_OWED", ())
+
+
+@pytest.mark.parametrize("rate", ["TKR-ok", "TKR-carry"])
+def test_phase_c_is_shut_until_its_two_class_reads_are_fixed(tmp_path, rate):
+    """C2 and C3, whatever the ledger says; A2's own fits and Phase B are not held by it."""
+    assert [x[:2] for x in OWED] == ["C2", "C3"] and T.C_FIXES_OWED is OWED
+    d = T.stub_draw(tmp_path)
+    e = T.stub_entry("C", tmp_path)
+    e[T.KEY_CHECK]["tkr"] = rate
+    e[T.KEY_B_GO]["rate_seen"] = e[T.KEY_C_GO]["rate_seen"] = True
+    why = T.phase_refusal("C", e)
+    assert "shut until these are fixed" in why and all(x in why for x in OWED)
+    with pytest.raises(SystemExit, match="shut until"):
+        T.require_phase("C", e)
+    with pytest.raises(SystemExit, match="shut until"):
+        T.require_fit(d["fits"][5], tmp_path, e)
+    T.require_fit(d["a2"][0], tmp_path, e)
+    assert [T.phase_refusal(p, e) for p in ("C0", "A1", "A2", "B")] == [None] * 4
+
+
+def test_every_phase_needs_the_amendment_as_it_is():
+    for phase in T.PHASES:
+        e = T.stub_entry("C")
+        for wrong in ({k: v for k, v in e.items() if k != T.KEY_AMEND}, {**e, T.KEY_AMEND: {**e[T.KEY_AMEND], "renders": 1}},
+                      {**e, T.KEY_AMEND: e[T.KEY]}):
+            assert T.phase_refusal(phase, wrong) == f"origin/main's ledger does not hold this {T.KEY_AMEND}"
+        assert T.KEY in T.phase_refusal(phase, {**e, T.KEY: T.declaration()})    # the sealed row stays as it was
+
+
+def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
+    e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment()}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
-        "C0", {T.KEY: {**T.declaration(), "renders": 1}})
+        "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
     e[T.KEY_RECIPE] = {"recipe_sha256": "r", "factory_sha256": "f"}
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
@@ -852,7 +927,7 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user():
 
 @pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
 @pytest.mark.parametrize("cell", ["TKS-flat", "TKS-open"])
-def test_phases_b_and_c_take_the_users_choice_after_flat_or_open_with_their_own_go(phase, go, cell):
+def test_phases_b_and_c_take_the_users_choice_after_flat_or_open_with_their_own_go(c_fixed, phase, go, cell):
     e = T.stub_entry("C")
     assert T.phase_refusal(phase, e) is None                                     # TKS-works
     e[T.KEY_CHECK]["tks"] = cell
@@ -868,7 +943,7 @@ def test_phases_b_and_c_take_the_users_choice_after_flat_or_open_with_their_own_
 
 
 @pytest.mark.parametrize("tks", ["TKS-works", "TKS-flat", "TKS-open"])
-def test_phase_c_stays_shut_without_brdi_1_or_its_own_go(tks):
+def test_phase_c_stays_shut_without_brdi_1_or_its_own_go(c_fixed, tks):
     e = {**T.stub_entry("C"), T.KEY_CHECK: {"tkr": "TKR-ok", "tks": tks}, T.KEY_TKS_GO: {"go": True, "code": tks}}
     assert T.phase_refusal("C", e) is None
     assert "brdi-1" in T.phase_refusal("C", {k: v for k, v in e.items() if k != T.KEY_BRDI_OUT})
@@ -902,7 +977,7 @@ def test_survey6s_flag_is_read_from_its_file(tmp_path):
     assert T.survey6_done(tmp_path) is True and T.require_page(tmp_path, e) is None
 
 
-def test_the_guards_read_origin_mains_ledger(monkeypatch):
+def test_the_guards_read_origin_mains_ledger(monkeypatch, c_fixed):
     for phase in T.PHASES:
         monkeypatch.setattr(T, "board_entry", lambda: None)
         with pytest.raises(SystemExit):
@@ -948,29 +1023,29 @@ def test_a_fit_runs_under_a2_only_for_the_checks_units():
 
     def a2(*ds, faults=()):
         return {"units": units(*ds), "faults": list(faults)}
-    more = a2(("clean", -0.2), ("crunch", 0.0))
+    more = a2(("clean", -0.07), ("crunch", 0.0))
     assert T.fit_phase(row("clean0"), d) == "A2" and T.fit_phase(row("clean0", "lead"), d) == "C"
-    assert T.fit_phase(row("crunch1"), d) == "C" and T.fit_phase(row("crunch1"), d, more) == "A2"
-    assert T.fit_phase(row("clean1"), d, more) == T.fit_phase(row("crunch1", "lead"), d, more) == "C"
-    assert T.fit_phase(row("crunch1"), d, a2(("clean", -0.2), ("crunch", 0.06))) == "C"           # TKS-open: no more renders
-    assert T.fit_phase(row("crunch1"), d, a2(("clean", -0.2), ("crunch", 0.0), faults=["x"])) == "C"
+    assert T.fit_phase(row("clean1"), d) == "C" and T.fit_phase(row("clean1"), d, more) == "A2"
+    assert T.fit_phase(row("crunch1"), d, more) == T.fit_phase(row("clean1", "lead"), d, more) == "C"
+    assert T.fit_phase(row("clean1"), d, a2(("clean", 0.2), ("crunch", 0.06))) == "C"             # TKS-open: no more renders
+    assert T.fit_phase(row("clean1"), d, a2(("clean", -0.07), ("crunch", 0.0), faults=["x"])) == "C"
     assert T.fit_phase(row("clean15"), d) == "C"
     with pytest.raises(SystemExit):
         T.fit_phase(row("crunch99"), d)
 
 
-def test_the_fits_guard_reads_the_sealed_draw_and_a2s_last_record(tmp_path):
+def test_the_fits_guard_reads_the_sealed_draw_and_a2s_last_record(c_fixed, tmp_path):
     with pytest.raises(SystemExit, match="no draw"):
         T.sealed_draw(tmp_path, T.stub_entry("A2"))
     d = T.stub_draw(tmp_path)
-    e, third = T.stub_entry("A2", tmp_path), {"unit": d["drawn"]["crunch"][1], "cls": "crunch", "channel": "rhythm"}
+    e, third = T.stub_entry("A2", tmp_path), T.next_row(d)
     assert T.sealed_draw(tmp_path, e) == d
     T.require_fit(d["a2"][0], tmp_path, e)
     with pytest.raises(SystemExit):
         T.require_fit(third, tmp_path, e)                                        # held until brdi-1 and the user's go
     a2 = T.path_of("a2", tmp_path)
     a2.parent.mkdir(parents=True)
-    a2.write_text(json.dumps({"units": units(("clean", -0.2), ("crunch", 0.0)), "faults": []}))
+    a2.write_text(json.dumps({"units": units(("clean", -0.07), ("crunch", 0.0)), "faults": []}))
     T.require_fit(third, tmp_path, e)                                            # TKS-more
     T.require_fit(d["fits"][5], tmp_path, T.stub_entry("C", tmp_path))
     with pytest.raises(SystemExit, match="sealed"):
@@ -1074,7 +1149,7 @@ def test_a_function_that_passes_refuses_before_it_writes(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
-def test_only_a_true_go_opens_a_phase(phase, go):
+def test_only_a_true_go_opens_a_phase(c_fixed, phase, go):
     e = T.stub_entry("C")
     for no in ("yes", 1, "true", None, [True]):
         assert go in T.phase_refusal(phase, {**e, go: {"go": no}}), no
@@ -1084,7 +1159,7 @@ def test_only_a_true_go_opens_a_phase(phase, go):
 
 
 @pytest.mark.parametrize("phase,go", [("B", T.KEY_B_GO), ("C", T.KEY_C_GO)])
-def test_b_and_c_need_a_renderer_that_passed(phase, go):
+def test_b_and_c_need_a_renderer_that_passed(c_fixed, phase, go):
     e = T.stub_entry("C")
     for tkr_ in ("TKR-fault", "TKR-key-stop", None, "x"):
         for tks in ("TKS-works", "TKS-open"):
@@ -1331,7 +1406,7 @@ def test_u2_and_u3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
     fits_ = [tk_fit.fit_one({"unit": u, "cls": c, "channel": "rhythm"}, data=tmp_path) for u, c in (("u1", "clean"), ("u2", "crunch"))]
     assert all(T.record_problems("fit", f) == [] for f in fits_)
     rows = [{"unit": f["unit"], "cls": f["cls"], "d": f["held"]["d"]} for f in fits_]
-    assert T.code_of(T.tks_state(rows), T.TKS_TABLE) == "TKS-more"
+    assert T.code_of(T.tks_state(rows), T.TKS_TABLE) == "TKS-works" and T.tks_mean(rows) == pytest.approx(-0.1)
     with pytest.raises(SystemExit):
         tk_fit.fit_one({"unit": "u1", "cls": "clean", "channel": "rhythm"})      # never outside a test's root
 
@@ -1375,16 +1450,31 @@ def test_what_a_unit_could_change_unseen_is_sealed():
     assert d["guards"]["board_tk_page"]["install"] == "require_page" and d["guards"]["tk_route"]["check"] == "require_phase A2"
 
 
+def test_the_amendment_changes_only_a2s_table_and_leaves_the_sealed_row():
+    was, now, amend = T.declaration(v1=True), T.declaration(), T.amendment()
+    assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == set(T.AMENDED) == {
+        "rules.TKS", "tables.TKS", "orchestrator_calls.0"}
+    for path, text in amend["now"].items():
+        (a, k), (b, _) = T._place(was, path), T._place(now, path)
+        assert b[k] == text != a[k]
+        a[k] = b[k]                                                              # put in, the sealed row is the code's
+    assert was == now
+    assert amend["amends"] == T.KEY and amend["declared"].startswith("2026-12-23") and "2026-12-19" in amend["reason"]
+    assert "closeness" in amend["reason"] or "how close the sound is" in amend["reason"]
+    assert "nothing had been rendered" in amend["state"] and amend["renders"] == 0
+
+
 def test_nothing_private_is_declared():
-    text = json.dumps(T.declaration()) + (REPO / "learn" / "board_tk.py").read_text() + "\n".join(T.lines())
+    text = json.dumps(T.declaration()) + json.dumps(T.amendment()) + (REPO / "learn" / "board_tk.py").read_text() + "\n".join(T.lines())
     assert not re.search(r"/Users/|Downloads|\.(wav|flac|mp3|m4a)\b", text)
 
 
 def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
-    assert board[T.KEY] == T.declaration()
-    assert {k for k in board if k.startswith(T.KEY)} <= set(T.KEYS) | set(T.USER_KEYS)
+    assert board[T.KEY] == T.declaration(v1=True) and board[T.KEY_AMEND] == T.amendment()
+    assert list(board).index(T.KEY_AMEND) == list(board).index(T.KEY) + 1
+    assert {k for k in board if k.startswith(T.KEY)} <= {T.KEY_AMEND} | set(T.KEYS) | set(T.USER_KEYS)
 
 
 def test_the_coverage_rows_are_in_the_docs():
@@ -1400,4 +1490,4 @@ def test_the_table_command_prints_everything(capsys):
         assert k in out, k
     assert all(s in out for sigs in T.SIGNATURES.values() for s in sigs) and "passes its guard" in out
     T.main(["declare"])
-    assert json.loads(capsys.readouterr().out) == {T.KEY: T.declaration()}
+    assert json.loads(capsys.readouterr().out) == {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment()}

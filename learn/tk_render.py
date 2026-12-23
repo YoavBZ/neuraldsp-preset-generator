@@ -13,8 +13,9 @@ two IR file paths, 11 the pack marks read-only) are not sent and stay as the plu
 record and log list them, with the values the plugin starts them at (`starting_values`).
 
 **What the orchestrator sees before A2** (`before_a2`, beside the TKR cell, never deciding it): an output gain that did not
-move the level as asked (or was not measured), "orchestrator: hold A2"; the HF compensation, not tested with the attenuation
-on; and the keys that went silent when moved.
+move the level as asked (or was not measured), and a key that leaves the space, its move having left the score against the
+recording where it was, although it changed the sound (`apart`), each "orchestrator: hold A2" (`hold_a2`: A2 refuses until it
+is recorded as seen); the HF compensation, not tested with the attenuation on; and the keys that went silent when moved.
 
 **Never run a separation beside A1.** The separation jobs' own check for renders (local_objective.RENDERS) does not know this
 command, so they would not wait for it. A1 waits for a separation that already runs; whoever launches A1 keeps new ones off
@@ -563,6 +564,12 @@ def has_moved(same, db, repeat):
     return not same and (repeat["bit_exact"] or db > repeat["db"])
 
 
+def apart_of(j0, j0_twin):
+    """(Pure.) A moved render's J0 against its own twin over the twin's J0 against the recording: how far the move took the sound, on
+    the score's own scale (0: not at all). None when it cannot be read."""
+    return j0 / j0_twin if math.isfinite(j0) and math.isfinite(j0_twin) and j0_twin > 0 else None
+
+
 class _A1:
     """A1's renders and readings. `make` is counted through every renderer it opens."""
 
@@ -626,6 +633,16 @@ class _A1:
         except ValueError as e:
             raise RuntimeError(str(e)) from None
 
+    def apart(self, state, y, twin, latency):
+        """`apart_of` the move from `twin` to `y`; None for a silent render. Beside A1_READING: it decides no cell."""
+        from learn import tk_route
+
+        if not y.any():
+            return None
+        unit = self.units[state]
+        between = tk_route.apart_judge(self.inputs[unit][0], latency)
+        return apart_of(float(between(y, twin)), float(self.judges[unit](twin, "A")))
+
 
 def output_step(x):
     """(Pure.) X `x` with its output gain GAIN_STEP_DB away."""
@@ -670,8 +687,9 @@ def a1_rows(run, plan, rec, judge_of, log):
             ln, sounds = run.ln(s, y, twin), bool(y.any())
             db = relative_db(y, twin) if sounds else None
             moved = not sounds or has_moved(bool(np.array_equal(y, twin)), db, repeats[s])
-            rec["keys"].append({"key": m["key"], "state": s, "to": m["to"], "moved": moved, "ln": ln, "db": db})
-            log(f"{m['key']}: moved {moved}, ln {ln}, {db} dB")
+            apart = run.apart(s, y, twin, rec["latency"])
+            rec["keys"].append({"key": m["key"], "state": s, "to": m["to"], "moved": moved, "ln": ln, "db": db, "apart": apart})
+            log(f"{m['key']}: moved {moved}, ln {ln}, {db} dB, apart {apart}")
     except RuntimeError as e:                      # T.Silent and every AudioUnitError are RuntimeErrors
         rec["failures"].append(f"{run.what}: {type(e).__name__}: {e}")
         log(f"FAILED {rec['failures'][-1]}")
@@ -699,18 +717,32 @@ def silent_keys(rec):
     return [r["key"] for r in rec["keys"] if r["db"] is None]
 
 
-def holds_a2(rec):
+def gain_unheard(rec):
     """(Pure.) Whether the output gain's step was not heard as asked, or not measured."""
     g = rec["output_gain"]
     return g["db"] is None or abs(g["db"] - g["asked_db"]) > GAIN_NEAR_DB
 
 
+def dropped_apart(rec):
+    """(Pure.) {key: `apart`} of the keys INVISIBLE_RULE drops although the move changed the sound: it landed as far from the
+    recording as before, which is not the same as not being heard. One whose `apart` was not read counts."""
+    return {r["key"]: r["apart"] for r in rec["keys"] if not T.beyond(r["ln"]) and T.beyond(r["apart"])}
+
+
+def holds_a2(rec):
+    """(Pure.) `hold_a2`: A2 waits until the orchestrator has recorded that it saw why (`board_tk.hold_refusal`)."""
+    return gain_unheard(rec) or bool(dropped_apart(rec))
+
+
 def before_a2(rec):
     """(Pure.) -> [text]: what the orchestrator sees before A2, beside `a2_refusal`. None of it changes the cell."""
     g, out = rec["output_gain"], []
-    if holds_a2(rec):
+    if gain_unheard(rec):
         told = "was not measured" if g["db"] is None else f"moved the level by {g['db']:.2f} dB"
         out.append(f"orchestrator: hold A2. The output gain {told}, asked for {g['asked_db']:g} dB")
+    if dropped_apart(rec):
+        out.append(f"orchestrator: hold A2. Dropped although the sound changed by more than {T.SEARCH_TOL} of the score (amend the rule "
+                   "first): " + ", ".join(f"{k} {'not read' if v is None else f'{v:.3f}'}" for k, v in dropped_apart(rec).items()))
     if any(r["key"] == HF_COMP and not r["moved"] for r in rec["keys"]):
         out.append(f"{HF_COMP}: not tested with attenuation on. It changed nothing without, so it leaves the space untested")
     if silent_keys(rec):
