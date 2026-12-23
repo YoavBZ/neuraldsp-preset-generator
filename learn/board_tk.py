@@ -647,10 +647,11 @@ SILENCE_RULE = ("exact silence is never scored. In A1 a state's own render that 
                 "In A2, the fits and every search, a render that is silent before the plugin has sounded is the plugin's fault, "
                 "as before; once it has sounded, a silent render stops the run where it is (`silence_stops`): it is counted and "
                 "said, no record is written and no rerun is spent. A silent trial used to be judged the worst and the search went on")
+# KEY_AMEND_3's place as KEY sealed it on 2026-12-19
 SILENCE_V1 = {"rules.silence": ("silence stops a run only where it means the plugin did not start: the first render of a process "
                 "(knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned "
                 "and judged inf, the worst; in A1 a moved key that goes silent has moved, its `ln` null. In fresh mode every "
-                "trial is a process's first render, so only the session's first trial stops it (`Session`)")}          # KEY_AMEND_3's place as KEY sealed it on 2026-12-19
+                "trial is a process's first render, so only the session's first trial stops it (`Session`)")}
 LATENCY_RULE = (f"A1 measures X's latency (board: Morgan {MORGAN_LATENCY} samples). The Tone King judge always passes its own "
                 f"value; beyond {LATENCY_NEAR} samples from Morgan's it matters, inside it barely does (at most 0.08%). A lag "
                 "stored against Morgan renders moves by the difference: lag + 52 - latency (every_control.tk_lag)")
@@ -2322,22 +2323,25 @@ def amendment(key=KEY_AMEND):
             "amends": KEY,
             "reason": ("Tone King X rendered exact silence whenever the amp's channel had just changed, in either direction. X starts "
                        "on Rhythm, so A1's Lead start was silent. Its engine starts again only after a turn of the host's main run "
-                       "loop and then the state written and the resources allocated once more; either alone leaves it silent"),
+                       "loop and then the state written and the resources allocated once more; the turn alone or the repeat alone leaves "
+                       "it silent. Whether the state or the allocation is what must be repeated is not known: the fix repeats both"),
             "first_explanations": ("the first two were wrong. First: a main-loop turn after the state write is enough (tested: it is "
                                    "not, nor are two). Second: one throwaway render on the shared server is enough (tested: Lead "
                                    "stays silent there however often it is rendered)"),
             "fix": ("Tone King renders through a server of its own, learn/au_render_server_tkx.swift: the shared one plus a second "
                     "whole state write after the turn, on every render. The shared server is unchanged, and so is every Morgan "
-                    "seal that holds its hash"),
+                    "seal that holds its hash. The new file's header comment still tells the first explanation; the file is kept "
+                    "byte for byte as it was checked, and this row is the right one"),
             "relaxed_after_the_data": ("Rhythm on the new server was first to be bit-exact with the shared server's. After the "
-                                       "first changed server missed that (-72 dB, by the score level) the orchestrator relaxed it to "
-                                       "0.005 by the score, and bit-exact against itself. The reason: no Tone King render is "
+                                       "first changed server missed that (a difference at -72 dB of the render; ln J0 at most "
+                                       "0.000015) the orchestrator relaxed it to 0.005 by the score, and bit-exact against "
+                                       "itself. The reason: no Tone King render is "
                                        "sealed, so nothing depends on the shared server's exact bits"),
             "check": ("17 renders on the new server, conditions set before the first: all sound; Lead and Rhythm each repeat "
                       "bit-exact in fresh processes; Rhythm, Lead, Rhythm in one process within 0.005 by the score of the fresh "
                       "renders, twice; Lead is no copy of Rhythm on the same settings"),
             "state": ("11 A1 renders (TKR-fault; the record is kept, its one rerun unused) and 54 diagnostic renders had been made, "
-                      "the 17 included. No search and no fit had run"),
+                      "the 17 included. No search and no fit had run; the score had only compared renders with each other"),
             "recipe": (f"recipe-2.json, sealed as {KEY_RECIPE_2}. recipe.json and {KEY_RECIPE} stay as written, and its factory_sha256 "
                        "still holds. A1's one rerun uses the new recipe"),
             "note": f"{KEY}, {KEY_AMEND} and {KEY_AMEND_2} stay as declared. No table, threshold, unit or start changes",
