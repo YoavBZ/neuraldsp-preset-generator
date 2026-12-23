@@ -367,13 +367,64 @@ def test_a_plugin_that_does_not_start_stops_the_search(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("mode", ["reuse", "fresh"])
-def test_a_silent_trial_is_the_worst_not_the_end(monkeypatch, tmp_path, mode):
+def test_a_silent_trial_stops_the_search_and_is_never_scored(monkeypatch, tmp_path, mode):
+    """2026-12-24: X's stopped engine renders exact zeros. No search record, so nothing took the silence as a score."""
     need_audio()
     T.install_stubs(monkeypatch, "tk_render")
-    rec = run(tmp_path, maker(lambda x: smooth(x) if unit_of(x, TREBLE) < 0.6 else 0.0)[0], config={**CONFIG, "mode": mode},
-              budget=60)
-    curve = json.loads((tmp_path / "search.json").read_text())["step1"]["curve"]
-    assert math.inf in curve and rec["fallback"] is None and rec["final_fresh"]["value"] < curve[0]
+    said, config = [], {**CONFIG, "mode": mode}
+    make, made = maker(lambda x: smooth(x) if unit_of(x, TREBLE) < 0.6 else 0.0)
+    with pytest.raises(T.SilentTrial, match="SILENT RENDER: 1 of"):
+        TK.search(P, ones(), T.stub_judge(), make, FACTORY, start_of(), config, tmp_path, 0, log=said.append, budget=60)
+    assert not (tmp_path / "search.json").exists() and any("SILENT RENDER" in line for line in said) and all(r.closed for r in made)
+    n = sum(r.renders for r in made)
+    assert f"1 of {n} renders" in said[-1]
+
+
+def test_a_silent_render_stops_a2_with_no_record_and_no_rerun_spent(songs):
+    """Not a fault of the song: `fault.json` would spend A2's only rerun on it."""
+    n = itertools.count()
+    with pytest.raises(T.SilentTrial):
+        a2(songs, gain=lambda x: loud(x) if next(n) < 12 else 0.0)
+    folder = T.path_of("check_song", songs.data, tag=SONG)
+    assert folder.exists() and not (folder / TK.FAULT_FILE).exists() and not (folder / "route.json").exists()
+    assert TK.a2_codes(songs.data) == {} and T.a2_code(a2(songs)[0]) == "TKS-works"      # it resumes once that is settled
+
+
+def test_silence_after_the_search_stops_the_song_too(songs):
+    """The steps after the search (the level on the stock guitars, the trim) stop on it as the search does."""
+    with pytest.raises(T.SilentTrial):
+        route(songs, T.stub_settings(**WET), gain=lambda x: 0.0 if T.to_s(x)["reverb/reverbActive"] == "true" else loud(x))
+    assert (folder_of(songs) / "search.json").exists() and not (folder_of(songs) / "route.json").exists()
+
+
+def test_a_song_renders_through_the_default_renderer_only(songs, monkeypatch):
+    from match import renderer_au
+
+    from learn import tk_render
+
+    make, made = maker(loud)
+    monkeypatch.setattr(tk_render, "new_renderer", make)
+    monkeypatch.setattr(TK, "before_renders", lambda make: None)
+    monkeypatch.setattr(renderer_au.AudioUnitRenderer, "__init__", lambda *a, **kw: pytest.fail("another renderer was opened"))
+    rec = TK.song_route(SONG, T.stub_settings(**WET), "crunch", data=songs.data, **QUIET)
+    assert rec["route"] == "search" and rec["renders"] == sum(r.renders for r in made) > 0
+
+
+def test_silence_before_any_sound_is_the_plugins_fault_and_after_it_a_stop():
+    np = need_audio()
+    level, quiet, loud_ = {"g": 0.0}, start_of(), ones()
+    make = T.silence_stops(lambda: T.StubRenderer(lambda x: level["g"]), log=lambda m: None)
+    assert T.silence_stops(make) is make
+    with pytest.raises(T.Silent):
+        make().render(loud_, 0, quiet)
+    level["g"] = 1.0
+    r = make()
+    assert np.array_equal(r.render(loud_, 0, quiet), loud_) and r.renders == 1
+    assert not r.render(np.zeros(8), 0, quiet).any()                             # a silent input is no fault
+    level["g"] = 0.0
+    for one in (r, make()):                                                      # a later render, and another process's first
+        with pytest.raises(T.SilentTrial):
+            one.render(loud_, 0, quiet)
 
 
 # --- the replay ----------------------------------------------------------------------------------------------------------------------------

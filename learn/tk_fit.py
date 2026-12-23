@@ -361,7 +361,7 @@ def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, l
     config = tk_render.load_config(data) if config is None else config
     factory = tk_render.load_factory(data) if factory is None else factory
     SP.disk_guard(T.root(data), "fit")
-    made, open_one = [], make or tk_render.new_renderer
+    made, open_one = [], T.silence_stops(make or tk_render.new_renderer, log)
 
     def counted():
         made.append(open_one())

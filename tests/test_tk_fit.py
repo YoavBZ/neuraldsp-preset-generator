@@ -327,6 +327,14 @@ def test_a_render_that_does_not_come_back_is_a_fault(stubs, tmp_path):
     assert not rec["usable"] and "final did not render back" in rec["why"] and rec["held"]["d"] is None
 
 
+def test_a_silent_render_after_a_sounding_one_stops_the_fit_and_writes_no_record(stubs, tmp_path):
+    phase, made = stubs
+    phase("A2", gain=lambda x: 1.0 if sum(r.renders for r in made) < 3 else 0.0)
+    with pytest.raises(T.SilentTrial, match="SILENT RENDER"):
+        F.fit_one(A2_ROW, tmp_path, log=quiet)
+    assert not T.path_of("fit", tmp_path, **A2_ROW).exists()
+
+
 def test_a_fault_is_a_record_and_a_refusal_is_not(stubs, tmp_path):
     phase, _ = stubs
     phase("A2", gain=lambda x: 0.0)                                              # a silent first render: Silent

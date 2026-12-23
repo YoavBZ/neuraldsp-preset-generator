@@ -4,6 +4,7 @@ plugin, no render, no installed preset. Every preset value here is made up."""
 import json
 import math
 import pathlib
+import re
 import sys
 import types
 
@@ -90,7 +91,8 @@ def au(monkeypatch, folder):
     from learn import morgan_edition as ME
 
     monkeypatch.setattr(R, "_au_class", lambda: FakeAU)
-    monkeypatch.setattr(ME, "build_bounded_server", lambda d: pathlib.Path(d) / "server")
+    monkeypatch.setattr(R, "build_server", lambda d: pathlib.Path(d) / "server")
+    monkeypatch.setattr(ME, "build_bounded_server", lambda d: pytest.fail("the shared server was built"))
 
 
 # --- what the coordinator's spec asks ---------------------------------------------------------------------------------------------
@@ -453,8 +455,8 @@ def sealed(tmp_path, monkeypatch, folder):
     T.path_of("recipe", data).write_text(json.dumps({
         "schema": "tk-recipe-1", "bundle": "Tone King Imperial MKII X.component", "plugin_version": "1.0.0", "server_sha256": "s",
         "isolate": True, "preroll_s": 1.5, "average_sha256": "a"}))
-    book["entry"] = {**T.stub_entry("A1", data), T.KEY_RECIPE: {
-        R.SEAL_RECIPE: R._sha(T.path_of("recipe", data)), R.SEAL_FACTORY: R._sha(T.path_of("factory", data))}}
+    book["entry"] = {**T.stub_entry("A1", data), T.KEY_RECIPE: {"recipe_sha256": "the first", R.SEAL_FACTORY: R._sha(T.path_of(
+        "factory", data))}, T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", data))}}
     return types.SimpleNamespace(data=data, book=book)
 
 
@@ -476,7 +478,8 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     rec = R.write_recipe(tmp_path)
     assert waited == ["launch", "open"]                          # LAUNCH_RULE, then the plugin
     assert rec == json.loads(T.path_of("recipe", tmp_path).read_text()) and T.record_problems("recipe", rec) == []
-    assert rec["bundle"] == "Tone King Imperial MKII X.component" and rec["server_sha256"] == ME.server_sha256()
+    assert rec["bundle"] == "Tone King Imperial MKII X.component" and rec["server_sha256"] == R._sha(R.SERVER) != ME.server_sha256()
+    assert T.path_of("recipe", tmp_path).name == "recipe-2.json" and not T.path_of("recipe_first", tmp_path).exists()
     assert (rec["plugin_version"], rec["isolate"], rec["preroll_s"]) == ("1.0.0", True, T.PREROLL_S)
     with pytest.raises(SystemExit, match="written once"):
         R.write_recipe(tmp_path)
@@ -484,7 +487,7 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     assert rec["code_sha256"] == {f: R._sha(REPO / f) for f in (
         "match/renderer_au.py", "packs/layout.py", "learn/tk_render.py")}
 
-    entry = {T.KEY_RECIPE: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
+    entry = {T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
     R.check_recipe(R.TkRenderer(), tmp_path, entry)
 
     def refused(match, change=lambda rr: None, entry=entry, rr=None):
@@ -497,7 +500,9 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     refused("bundle", lambda rr: setattr(rr.r, "triple", dict(ME.X_AUDIO_UNIT)))
     refused("server_sha256", rr=R.TkRenderer(binary="another server"))
     refused("preroll_s", rr=R.TkRenderer(preroll_s=0.5))
-    refused("sealed", entry={T.KEY_RECIPE: {R.SEAL_RECIPE: "0"}})
+    refused("sealed", entry={T.KEY_RECIPE_2: {R.SEAL_RECIPE: "0"}})
+    refused("sealed", entry={T.KEY_RECIPE: entry[T.KEY_RECIPE_2]})               # the first recipe's key opens nothing
+    refused("server_sha256", lambda rr: setattr(rr, "server_sha256", ME.server_sha256()))
     refused("sealed", entry=T.stub_entry("A1"))
     sha = R._sha
     for f in R.CODE:
@@ -509,6 +514,99 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     assert "another file" in R.recipe_refusal({n: v for n, v in rec.items() if n != "code_sha256"}, got)
     avg.write_bytes(b"another")
     refused("average_sha256")
+
+
+# --- Tone King's own server (2026-12-24) -----------------------------------------------------------------------------------------------
+
+SHARED = REPO / "learn" / "au_render_server_bounded.swift"
+SHARED_SHA = "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"     # Morgan's sealed render path (phase_product_render_path)
+STATE_BLOCK = re.compile(r"[ \t]*// TK-STATE-PRIME BEGIN\n.*?// TK-STATE-PRIME END\n", re.S)
+
+
+def test_the_shared_server_is_untouched_and_ours_is_it_plus_the_marked_blocks():
+    from learn import morgan_edition as ME
+
+    assert R._sha(SHARED) == SHARED_SHA == ME.server_sha256() and ME.BOUNDED_SERVER_SOURCE == SHARED != R.SERVER
+    ours = R.SERVER.read_text()
+    head, rest = ours.split("// END OF TONE KING HEADER\n")
+    assert all(line.startswith("//") for line in head.splitlines()) and len(STATE_BLOCK.findall(rest)) == 2
+    assert STATE_BLOCK.sub("", rest) == SHARED.read_text()
+
+
+def test_the_server_turns_the_main_loop_and_writes_the_state_again_after_each_state_write():
+    """What the silence needed, read from the source: turn, then free, state, allocate, then turn; on every command, before its
+    input is read or its render starts. No plugin."""
+    ours = R.SERVER.read_text()
+    setting, block = STATE_BLOCK.findall(ours)
+    assert "let STATE_WRITES = 2\n" in setting and "for write in 0..<STATE_WRITES {" in block and ours.count("STATE_WRITES") == 2
+    steps = ["if write > 0 {", "unit.deallocateRenderResources()", "unit.fullState = state", "unit.allocateRenderResources()",
+             "unit.reset()", "unit.renderBlock(", "CFRunLoopRunInMode(CFRunLoopMode.defaultMode, deadline", "unit.reset()"]
+    at = -1
+    for step in steps:
+        at = block.index(step, at + 1)
+    loop, write, here = ours.index("while let line = readLine("), ours.index("    unit.fullState = state\n"), ours.index(block)
+    assert loop < write < here < ours.index("// --- excitation ---", here) < ours.index("// --- render ---", here)
+    assert ours[write:here].count("\n") <= 6 and "continue" not in block and "if command" not in block      # no command skips it
+
+
+@pytest.fixture
+def built(monkeypatch, folder):
+    """The renderer with the Audio Unit taken out but its server's build left in. -> the sources compiled."""
+    pytest.importorskip("numpy")
+    sys.path.insert(0, str(REPO / "scripts"))
+    import _swift
+    from match import renderer_au
+
+    sources = []
+
+    def compile_swift(source, output):
+        sources.append(pathlib.Path(source))
+        pathlib.Path(output).write_text("binary")
+        return types.SimpleNamespace(returncode=0), None
+    monkeypatch.setattr(_swift, "compile_swift", compile_swift)
+    monkeypatch.setattr(R, "_au_class", lambda: FakeAU)
+    monkeypatch.setattr(renderer_au.AudioUnitRenderer, "__init__", lambda *a, **kw: pytest.fail("another renderer was opened"))
+    return sources
+
+
+def test_the_default_renderer_runs_our_server_only(built, monkeypatch, tmp_path):
+    from learn import confirm_run as CR
+
+    avg = tmp_path / "avg.npy"
+    avg.write_bytes(b"avg")
+    monkeypatch.setattr(CR, "AVERAGE", avg)
+    monkeypatch.setattr(R, "_ENTRY", None)
+    rec = R.recipe_of(R.TkRenderer())
+    path = T.path_of("recipe", tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(rec))
+    monkeypatch.setattr(T, "board_entry", lambda: {T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(path)}})
+    rr = R.new_renderer(tmp_path)
+    assert built == [R.SERVER] * 2 and rec["server_sha256"] == R._sha(R.SERVER)
+    assert pathlib.Path(rr.r.kw["binary"]).name == R.SERVER.stem and pathlib.Path(rr.r.kw["binary"]).exists()
+    rr.close()
+    assert not pathlib.Path(rr.r.kw["binary"]).parent.exists()
+
+
+def test_a1_renders_through_the_default_renderer_only(sealed, built, monkeypatch):
+    T.install_stubs(monkeypatch, "tk_route", "tk_fit")
+    opened = []
+    monkeypatch.setattr(R, "_launch", lambda log: lambda: None)
+    monkeypatch.setattr(R, "starting_values", lambda keys: ({}, None))
+    monkeypatch.setattr(R, "check_recipe", lambda rr, data, entry: opened.append(rr))
+    rec = R.check(sealed.data, log=lambda m: None)
+    assert opened and all(isinstance(rr, R.TkRenderer) for rr in opened) and rec["renders"] == sum(rr.renders for rr in opened)
+    assert set(built) == {R.SERVER} and len(built) == len(opened)
+
+
+def test_no_tone_king_module_names_another_renderer():
+    """A1, A2, the search and the fits have one way to the plugin: `new_renderer`."""
+    others = ("AudioUnitRenderer(", "EditionRenderer", "renderer_class", "build_bounded_server", "au_render_server_bounded", "K.Renderer",
+              "knob_ceiling.Renderer", "ToneKingRenderer", "server_sha256()")
+    for name in ("tk_render", "tk_route", "tk_fit"):
+        src = (REPO / "learn" / f"{name}.py").read_text()
+        assert [o for o in others if o in src] == [], name
+        assert len(re.findall(r"\bTkRenderer\(", src)) == (2 if name == "tk_render" else 0)     # new_renderer and write_recipe
 
 
 def test_morgans_recipe_check_is_another_one(monkeypatch, au, tmp_path):
@@ -652,7 +750,7 @@ def test_a1s_record_from_made_up_renders(a1):
     assert sorted(r["key"] for r in rec["keys"]) == sorted(T.SEARCHED) and all(r["moved"] for r in rec["keys"])
     draw = json.loads(T.path_of("draw", a1.data).read_text())
     assert rec["units"] == T.a1_units(draw) and rec["draw_sha256"] == R._sha(T.path_of("draw", a1.data))
-    assert rec["recipe_sha256"] == a1.book["entry"][T.KEY_RECIPE][R.SEAL_RECIPE]
+    assert rec["recipe_sha256"] == a1.book["entry"][T.KEY_RECIPE_2][R.SEAL_RECIPE]
     starts = starts_of(a1.data)
     plan = T.move_plan(starts, R.load_factory(a1.data)["lists"])
     assert rec["renders"] == T.a1_renders(plan, starts) == sum(p.renders for p in a1.opened)
@@ -821,10 +919,16 @@ def twins_of(data):
     return (T.a1_renders(T.move_plan(starts, R.load_factory(data)["lists"]), starts) - sum(T.A1_COUNT.values())) // 2
 
 
-@pytest.mark.parametrize("level", [0.0, math.nan])
-def test_an_output_gain_that_could_not_be_measured_holds_a2(a1, level):
+def test_a_silent_lead_between_two_states_is_a_fault(a1):
+    """A reused process that goes silent when the channel changes (2026-12-24): not a hold on the output gain only."""
     low = f"{float(starts_of(a1.data)[LEAD][T.OUTPUT]) - 6:g}"
-    rec = a1.run(lambda s, n: level if s[T.OUTPUT] == low else hears_all(s))
+    rec = a1.run(lambda s, n: 0.0 if s[T.OUTPUT] == low else hears_all(s))
+    assert R.a1_code(rec) == "TKR-fault" and "reused after" in rec["failures"][0] and "silent" in rec["failures"][0]
+
+
+def test_an_output_gain_that_could_not_be_measured_holds_a2(a1):
+    low = f"{float(starts_of(a1.data)[LEAD][T.OUTPUT]) - 6:g}"
+    rec = a1.run(lambda s, n: math.nan if s[T.OUTPUT] == low else hears_all(s))
     assert rec["output_gain"]["db"] is None and rec["hold_a2"] is True and "was not measured" in rec["before_a2"][0]
     assert R.a1_code(rec) == "TKR-ok"
 
@@ -925,10 +1029,10 @@ def test_a1_refuses_until_its_seals_are_on_main(a1):
     refused(None, T.KEY)
     refused({}, T.KEY)
     refused({**good, T.KEY: {**good[T.KEY], "declared": "another"}}, T.KEY)
-    for key in (T.KEY_RECIPE, T.KEY_FIT_DRAW):
+    for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW):
         refused({n: v for n, v in good.items() if n != key}, key)
-    for field in (R.SEAL_RECIPE, R.SEAL_FACTORY):
-        refused({**good, T.KEY_RECIPE: {**good[T.KEY_RECIPE], field: "0"}}, field)
+    for key, field in ((T.KEY_RECIPE_2, R.SEAL_RECIPE), (T.KEY_RECIPE, R.SEAL_FACTORY)):
+        refused({**good, key: {**good[key], field: "0"}}, field)
     refused({**good, T.KEY_FIT_DRAW: {"sha256": "0"}}, T.KEY_FIT_DRAW)
     a1.book["entry"] = good
     assert R.a1_code(a1.run()) == "TKR-ok"

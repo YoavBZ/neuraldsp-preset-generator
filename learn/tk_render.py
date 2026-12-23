@@ -1,12 +1,18 @@
 """Tone King Imperial MKII X's renderer for learn, and Phase A1's check of it (unit U1 of the tk-groundwork plan; every rule,
 table, schema and signature is learn/board_tk.py's, named `T` here).
 
-    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe.json, prints its sha256.
+    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe-2.json, prints its sha256.
                                                 # It hashes this code (CODE): run it after the last merge that edits it
     $MAIN -m learn.tk_render factory            # reads X's factory presets; writes factory.json, prints its sha256
     $MAIN -m learn.tk_render check [--rerun]    # A1 (TKR): about 140 renders, only once its seals are on main
 
-**A render.** `TkRenderer` holds one isolating process of learn's bounded server (it primes NTKX: MAIN-LOOP-PRIME). Each
+**The server is Tone King's own** (`SERVER`): learn's bounded server with one more step, TK-STATE-PRIME. After a change of the
+amp's channel, X's engine renders exact zeros until the host's main run loop has turned and the state has then been written
+and the resources allocated again; either alone leaves it silent (measured 2026-12-24, 54 renders; the ledger's
+phase_board_tk_amend_3). X starts on Rhythm, so every Lead render is such a change. The shared server does neither after its
+start, and is not edited: Morgan's sealed render path holds its hash. No Tone King render may go through it.
+
+**A render.** `TkRenderer` holds one isolating process of that server. Each
 render, the priming one too, sends all 97 controls in X's own keys, whatever state the plugin starts in, plays 1.5 s of
 silence first and cuts it off, and returns the two channels' mean. The manifest's other 14 keys (board_tk's NEVER: the name,
 two IR file paths, 11 the pack marks read-only) are not sent and stay as the plugin starts; `unsent` names them, and A1's
@@ -52,7 +58,10 @@ from learn import board_tk as T  # noqa: E402
 SR = 48000
 FACTORY_FOLDERS = ("Neural DSP", "Artists")        # MIC_RULE's two folders; User is never opened
 DEFAULT = "Default"
-SEAL_RECIPE, SEAL_FACTORY = T.SEAL_FIELDS[T.KEY_RECIPE]
+_, SEAL_FACTORY = T.SEAL_FIELDS[T.KEY_RECIPE]
+(SEAL_RECIPE,) = T.SEAL_FIELDS[T.KEY_RECIPE_2]
+SEALED_IN = {"recipe": T.KEY_RECIPE_2, "factory": T.KEY_RECIPE}    # the first recipe's own hash stays in KEY_RECIPE, unused
+SERVER = PLUGIN_ROOT / "learn" / "au_render_server_tkx.swift"
 *_, SEAL_A1 = T.SEAL_FIELDS[T.KEY_CHECK]
 ZERO_RUN = SR // 100                               # 10 ms: masx-only-plan's tk-arms bound on leading zeros
 GATE_CLEAR_DB = 6.0                                # this far over the threshold, the input has opened the gate
@@ -93,15 +102,15 @@ def _write_once(path, rec, name):
 
 
 def _sealed(name, field, data, entry):
-    """The stored record and its sha256, its file the one KEY_RECIPE sealed under `field`."""
+    """The stored record and its sha256, its file the one its key (SEALED_IN) sealed under `field`."""
     path = T.path_of(name, data)
     if not path.exists():
         raise SystemExit(f"there is no {path.name}")
     raw = path.read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
-    entry = T.board_entry() if entry is None else entry
-    if sha != ((entry or {}).get(T.KEY_RECIPE) or {}).get(field):
-        raise SystemExit(f"{path.name} is not the one {T.KEY_RECIPE} sealed ({field})")
+    entry, key = T.board_entry() if entry is None else entry, SEALED_IN[name]
+    if sha != ((entry or {}).get(key) or {}).get(field):
+        raise SystemExit(f"{path.name} is not the one {key} sealed ({field})")
     return json.loads(raw), sha
 
 
@@ -365,20 +374,33 @@ def starting_values(keys):
         au.close()
 
 
+def build_server(directory):
+    """Compiles Tone King's own server (SERVER) into `directory` -> the binary."""
+    from match.renderer_au import AudioUnitError
+
+    if str(PLUGIN_ROOT / "scripts") not in sys.path:
+        sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
+    from _swift import compile_swift
+
+    output = pathlib.Path(directory) / SERVER.stem
+    built, error = compile_swift(SERVER, output)
+    if built is None or built.returncode != 0:
+        raise AudioUnitError(f"could not build {SERVER.name}:\n{error}")
+    return output
+
+
 class TkRenderer:
     """One reused, isolating process of Tone King X. binary: a server already built; its source is then unknown, so
     `check_recipe` refuses it."""
 
     def __init__(self, binary=None, preroll_s=T.PREROLL_S):
-        from learn import morgan_edition as ME
-
         self.preroll_s, self.renders, self._heard_in = float(preroll_s), 0, None
-        self.server_sha256 = ME.server_sha256() if binary is None else None
+        self.server_sha256 = _sha(SERVER) if binary is None else None
         self._bin_dir = None
         try:
             if binary is None:
                 self._bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-tkx-"))
-                binary = ME.build_bounded_server(self._bin_dir)
+                binary = build_server(self._bin_dir)
             self.r = _au_class()(T.PACK, process_policy="reuse", isolate=True, binary=binary)
         except BaseException:
             self._drop_binary()
@@ -469,7 +491,7 @@ def write_recipe(data=None):
 
 def check_recipe(rr, data=None, entry=None):
     """Refuses a renderer that is not the sealed recipe's: another plugin, version, server, pre-roll, average or CODE, or
-    one that does not isolate; and a recipe file that is not KEY_RECIPE's. Morgan's own check is direct_stems.check_recipe."""
+    one that does not isolate; and a recipe file that is not KEY_RECIPE_2's. Morgan's own check is direct_stems.check_recipe."""
     _stop(recipe_refusal(_sealed("recipe", SEAL_RECIPE, data, entry)[0], recipe_of(rr)))
 
 
@@ -672,6 +694,7 @@ def a1_rows(run, plan, rec, judge_of, log):
             run.what = f"{s}, reused after {other}"
             stepped = (s, other) == tuple(names[1:])
             between, y = run.reused(s, output_step(run.starts[other]) if stepped else run.starts[other])
+            run.own(between)                       # a state's own render too: silent after a channel change is the fault to find
             if stepped:
                 rec["output_gain"]["db"] = level_db(between, first[other])
                 log(f"output gain: {rec['output_gain']}")
