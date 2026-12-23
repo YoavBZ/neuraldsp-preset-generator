@@ -1053,7 +1053,13 @@ def test_a2_prints_the_mean_and_each_units_class_beside_its_cell(songs):
     lines = []
     rec, _ = a2(songs, {CLEAN: 0.06, CRUNCH: -0.2}, log=lines.append)
     assert rec["mean"] == pytest.approx(-0.07) and rec["hold_b"] is None
-    assert lines[-3:] == ["mean d over 2 units: -0.070", f"beside, clean {CLEAN}: d +0.060", f"beside, crunch {CRUNCH}: d -0.200"]
+    assert lines[-5:-2] == ["mean d over 2 units: -0.070", f"beside, clean {CLEAN}: d +0.060", f"beside, crunch {CRUNCH}: d -0.200"]
+    assert lines[-2] == rec["mixed"] == stored(songs, "a2")["mixed"] and "1 of 2 units gained" in rec["mixed"]      # R1
+    assert lines[-1] == f'for the ledger\'s {T.KEY_CHECK}: {{"tks": "TKS-works", "hold_b": null}}'
+
+
+def test_a_gain_of_every_unit_is_not_mixed(songs):
+    assert a2(songs)[0]["mixed"] is None
 
 
 @pytest.mark.parametrize("code", ["tame_replay", "start_miss"])
@@ -1072,7 +1078,109 @@ def test_a_song_that_fell_back_keeps_the_cell_and_holds_phase_b(songs, monkeypat
         rec, _ = a2(songs, log=lines.append)
     assert T.a2_code(rec) == "TKS-works" and rec["faults"] == [] and (rec["song"]["route"], rec["song"]["code"]) == ("fallback", code)
     assert "do not ask for Phase B" in rec["hold_b"] and code in rec["hold_b"] and T.FALLBACKS[code] in rec["hold_b"]
-    assert lines[-1] == rec["hold_b"] and stored(songs, "a2")["hold_b"] == rec["hold_b"]
+    assert lines[-2] == rec["hold_b"] and json.loads(lines[-1].split(": ", 1)[1]) == {"tks": "TKS-works", "hold_b": rec["hold_b"]}
+    assert stored(songs, "a2")["hold_b"] == rec["hold_b"]
+
+
+@pytest.fixture
+def held(songs, monkeypatch):
+    """A2 with a song that fell back because of a made-up fault in the route, `fault["on"]`. -> (songs, its record, fault, entry)."""
+    from learn import board_tame as BT
+
+    real, fault, entry = TK.replay, {"on": True}, {}
+
+    def replay(*a, **kw):
+        if fault["on"]:
+            raise BT.ReplayMismatch("made up")
+        return real(*a, **kw)
+    monkeypatch.setattr(TK, "replay", replay)
+    rec, _ = a2(songs)
+    assert rec["hold_b"]
+    entry.update(T.board_entry())
+    return songs, rec, fault, entry
+
+
+def again(held, monkeypatch, fix=True, gain=loud, log=lambda m: None):
+    songs, _, _, entry = held
+    monkeypatch.setattr(T, "board_entry", lambda: {**entry, **({T.KEY_HOLD_B: {"cause": "made up", "fix": "made up"}} if fix else {})})
+    make, songs.made = maker(gain)
+    return TK.check(data=songs.data, make=make, log=log, song_again=True)
+
+
+def test_the_song_runs_once_more_alone_after_a_recorded_fix_and_both_runs_are_kept(held, monkeypatch):
+    songs, rec, fault, entry = held
+    first, second = (T.path_of(n, songs.data, tag=SONG) for n in ("check_song", "check_song_again"))
+    before = {p: p.read_bytes() for p in T.root(songs.data).rglob("*") if p.is_file()}
+    with pytest.raises(SystemExit, match=T.KEY_HOLD_B):                          # not before the cause and the fix are on main
+        again(held, monkeypatch, fix=False)
+    assert songs.made == [] and not second.exists()
+    fault["on"], lines = False, []
+    doc = again(held, monkeypatch, log=lines.append)
+    assert doc == stored(songs, "song_again") and doc["song"]["route"] == "search" and doc["hold_b"] is None and doc["fault"] is None
+    assert doc["first"] == rec["song"] and doc["a2"]["record"] == "a2.json" and doc["renders"] == sum(r.renders for r in songs.made)
+    assert {p: p.read_bytes() for p in before} == before                         # A2's records, the fits and the first run: untouched
+    one, two = (json.loads((f / "route.json").read_text()) for f in (first, second))
+    assert (one["route"], two["route"]) == ("fallback", "search") and one["given_sha256"] == two["given_sha256"]
+    assert T.last_record("a2", songs.data) == T.path_of("a2", songs.data) and TK.a2_codes(songs.data) == {"a2": "TKS-works"}
+    seal = json.loads(lines[-1].split(": ", 1)[1])
+    assert T.KEY_SONG_AGAIN in lines[-1] and set(seal) == set(T.SEAL_FIELDS[T.KEY_SONG_AGAIN]) and seal["hold_b"] is None
+    n = len(songs.made)
+    with pytest.raises(SystemExit, match="never a third"):
+        again(held, monkeypatch)
+    assert n and songs.made == []
+
+
+def test_a_second_hold_or_a_fault_of_the_second_run_is_written_and_holds(held, monkeypatch):
+    songs, rec, fault, entry = held
+    doc = again(held, monkeypatch)                                               # the fix did not help
+    assert doc["song"]["route"] == "fallback" and "tame_replay" in doc["hold_b"] and doc["fault"] is None
+    T.path_of("song_again", songs.data).unlink()
+    import shutil
+
+    shutil.rmtree(T.path_of("check_song_again", songs.data, tag=SONG))
+    lines = []
+    doc = again(held, monkeypatch, gain=lambda x: 0.0, log=lines.append)         # the plugin does not start
+    assert doc["song"]["route"] is None and "Silent" in doc["fault"] and doc["hold_b"] == "the song's route faulted again"
+    assert "Silent" not in lines[-1] and stored(songs, "a2") == rec              # the ledger's line has no error text
+
+
+def test_the_song_again_resumes_and_refuses_a_changed_first_run(held, monkeypatch):
+    songs, rec, fault, entry = held
+    fault["on"] = False
+
+    def stops(x, n=itertools.count()):
+        if next(n) == 30:
+            raise KeyboardInterrupt
+        return loud(x)
+    with pytest.raises(KeyboardInterrupt):
+        again(held, monkeypatch, gain=stops)
+    assert (T.path_of("check_song_again", songs.data, tag=SONG) / "start.json").exists()
+    assert not T.path_of("song_again", songs.data).exists()
+    first = T.path_of("check_song", songs.data, tag=SONG) / "route.json"
+    good = first.read_text()
+    first.write_text(good + " ")
+    with pytest.raises(SystemExit, match="not the record a2.json read"):
+        again(held, monkeypatch)
+    first.write_text(good)
+    assert again(held, monkeypatch)["song"]["route"] == "search"
+
+
+def test_a1s_hold_stops_the_song_again_too(held, monkeypatch):
+    songs, _, fault, _ = held
+    fault["on"] = False
+    a1_record(songs, "a1_rerun", hold_a2=True, before_a2=["made up: not seen"])
+    with pytest.raises(SystemExit, match="made up: not seen"):
+        again(held, monkeypatch)
+    assert songs.made == [] and not T.path_of("check_song_again", songs.data, tag=SONG).exists()
+
+
+def test_the_song_again_needs_a_hold_and_goes_alone(songs):
+    a2(songs)
+    with pytest.raises(SystemExit, match="only after A2 held"):
+        a2(songs, song_again=True)
+    for other in ("rerun", "reread"):
+        with pytest.raises(SystemExit, match="one at a time"):
+            a2(songs, song_again=True, **{other: True})
 
 
 def test_a1s_hold_stops_a2_until_it_is_recorded_as_seen(songs):
@@ -1312,10 +1420,11 @@ def test_a_reread_follows_a_rerun(songs):
 
 def test_the_check_command(monkeypatch):
     got = []
-    monkeypatch.setattr(TK, "check", lambda data, **kw: got.append((data, kw["rerun"], kw["reread"])))
-    for flags in ([], ["--rerun"], ["--reread"]):
+    monkeypatch.setattr(TK, "check", lambda data, **kw: got.append((data, kw["rerun"], kw["reread"], kw["song_again"])))
+    for flags in ([], ["--rerun"], ["--reread"], ["--song-again"]):
         TK.main(["check", *flags, "--data-dir", "d"])
-    assert got == [("d", False, False), ("d", True, False), ("d", False, True)]
-    with pytest.raises(SystemExit):
-        TK.main(["check", "--rerun", "--reread"])
+    assert got == [("d", False, False, False), ("d", True, False, False), ("d", False, True, False), ("d", False, False, True)]
+    for two in (["--rerun", "--reread"], ["--song-again", "--rerun"]):
+        with pytest.raises(SystemExit):
+            TK.main(["check", *two])
     assert importlib.util.find_spec("learn.tk_route")

@@ -607,7 +607,9 @@ def units(*ds):
     ((-0.2, None), "TKS-fault"),
     ((-0.2, 0.15, -0.3), "TKS-works"),                                           # the re-read: the mean of all three
     ((-0.2, 0.15, 0.0), "TKS-open"),
-    ((-0.07, 0.0, 0.0), "TKS-open"),                                             # flat is not read twice
+    ((-0.07, 0.0, 0.0), "TKS-open"),
+    ((0.0, 0.0, 0.0), "TKS-open"),                                               # flat is not read twice (R3)
+    ((-0.05, 0.05, 0.02), "TKS-open"),
     ((0.3, -0.3, 0.3), "TKS-open"),
 ])
 def test_tks_reads_the_mean_whatever_the_classes(ds, code):
@@ -648,6 +650,22 @@ def test_the_classes_are_printed_beside_and_only_there():
     said = [c[f] for c in T.TKS_TABLE for f in ("when", "then")] + [T.ORCHESTRATOR_CALLS[0]]
     assert not [x for x in said if re.search(r"each class|one class|class that|a class", x)]
     assert "not known" in T.TKS_TABLE[-1]["then"] and T.TKS_TABLE[-1]["code"] == "TKS-open"
+
+
+def test_a_gain_that_one_unit_carries_is_called_mixed():
+    """R1: beside the cell, whatever the classes; None when every unit gained, and in every other cell."""
+    for ds, said in (((-0.2, 0.06), ("1 of 2", "1 got worse", "0 not readable", "rests on the 1")),
+                     ((-0.5, 0.39), ("1 of 2", "1 got worse", "0 not readable", "rests on the 1")),
+                     ((-0.2, 0.0), ("1 of 2", "0 got worse", "1 not readable", "rests on the 1")),
+                     ((-0.2, -0.05), ("1 of 2", "0 got worse", "1 not readable")),         # -0.05 itself is not a gain
+                     ((-0.2, 0.05), ("1 of 2", "0 got worse", "1 not readable")),          # and +0.05 itself no loss
+                     ((-0.2, 0.15, -0.3), ("2 of 3", "1 got worse", "0 not readable", "rests on the 2"))):
+        for classes in itertools.product(T.CLASSES, repeat=len(ds)):
+            line = T.tks_mixed(units(*zip(classes, ds)))
+            assert line.startswith("mixed: ") and all(x in line for x in said) and "Phase B" in line
+        assert T.code_of(T.tks_state(units(*zip(classes, ds))), T.TKS_TABLE) == "TKS-works"
+    for ds in ((-0.2, -0.051), (0.0, 0.0), (0.3, -0.3), (0.2, 0.0), (-0.2, None), (-0.2, 0.15, 0.0), (-0.1, -0.2, -0.3)):
+        assert T.tks_mixed(units(*(("clean", d) for d in ds))) is None
 
 
 def test_only_tks_more_asks_for_renders():
@@ -762,7 +780,7 @@ def test_a_second_fault_of_the_third_unit_is_open_and_named():
     with pytest.raises(SystemExit):                                              # the first two keep their d
         T.tks_state([two[0], dict(two[1], d=None), dict(three[2], d=-0.3)], True)
     e = T.stub_entry("B")                                                        # so the user's choice can go on from it
-    e.update({T.KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-open"}, T.KEY_TKS_GO: {"go": True, "code": "TKS-open"}})
+    e.update({T.KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-open", "hold_b": None}, T.KEY_TKS_GO: {"go": True, "code": "TKS-open"}})
     assert T.phase_refusal("B", e) is None
 
 
@@ -894,14 +912,62 @@ def test_phase_c_is_shut_until_its_two_class_reads_are_fixed(tmp_path, rate):
 def test_every_phase_needs_the_amendment_as_it_is():
     for phase in T.PHASES:
         e = T.stub_entry("C")
-        for wrong in ({k: v for k, v in e.items() if k != T.KEY_AMEND}, {**e, T.KEY_AMEND: {**e[T.KEY_AMEND], "renders": 1}},
-                      {**e, T.KEY_AMEND: e[T.KEY]}):
-            assert T.phase_refusal(phase, wrong) == f"origin/main's ledger does not hold this {T.KEY_AMEND}"
+        for key in (T.KEY_AMEND, T.KEY_AMEND_2):
+            for wrong in ({k: v for k, v in e.items() if k != key}, {**e, key: {**e[key], "renders": 1}}, {**e, key: e[T.KEY]}):
+                assert T.phase_refusal(phase, wrong) == f"origin/main's ledger does not hold this {key}"
         assert T.KEY in T.phase_refusal(phase, {**e, T.KEY: T.declaration()})    # the sealed row stays as it was
 
 
+WHY = "orchestrator: do not ask for Phase B. The song's route did not finish"
+FIXED = {"cause": "made up", "fix": "made up too"}
+
+
+@pytest.mark.parametrize("tks", ["TKS-works", "TKS-flat", "TKS-open"])
+def test_phase_b_is_held_by_a2s_song_until_its_cause_and_fix_are_recorded(tks):
+    """R2: whatever the user said, and whatever the cell. Only Phase B: A1, A2 and the census do not ask."""
+    e = {**T.stub_entry("B"), T.KEY_TKS_GO: {"go": True, "code": tks}}
+
+    def check(**hold):
+        return {**e, T.KEY_CHECK: {"tkr": "TKR-ok", "tks": tks, "a1_sha256": "0", **hold}}
+    assert T.phase_refusal("B", check(hold_b=None)) is None
+    assert "does not say whether" in T.phase_refusal("B", check())
+    for held in (WHY, "", False, 0):                                             # only null says that nothing holds it
+        e2 = check(hold_b=held)
+        assert T.KEY_HOLD_B in T.phase_refusal("B", e2)
+        for no in (None, "fixed", True, {}, {"cause": "x"}, {"fix": "x"}, {"cause": "x", "fix": " "}, {"cause": True, "fix": True}):
+            assert T.KEY_HOLD_B in T.phase_refusal("B", {**e2, T.KEY_HOLD_B: no}), no
+        fixed = {**e2, T.KEY_HOLD_B: FIXED}
+        assert T.phase_refusal("B", fixed) is None and "proposed" in T.phase_refusal("B", {**fixed, T.KEY_B_GO: {"go": False}})
+        assert T.phase_refusal("B", {**fixed, T.KEY_SONG_AGAIN: {"sha256": "0", "hold_b": None}}) is None
+        for again in ({"sha256": "0", "hold_b": WHY}, {"sha256": "0"}, None, "ok"):       # a second hold, or one not said
+            assert T.KEY_SONG_AGAIN in T.phase_refusal("B", {**fixed, T.KEY_SONG_AGAIN: again})
+        assert T.phase_refusal("A2", e2) is None and T.page_refusal(e2, True)
+    assert WHY in T.phase_refusal("B", check(hold_b=WHY))
+
+
+def test_the_hold_is_said_before_the_users_yes_is_asked_for():
+    e = T.stub_entry("B")
+    e[T.KEY_CHECK]["hold_b"] = WHY
+    assert WHY in T.phase_refusal("B", {k: v for k, v in e.items() if k != T.KEY_B_GO})
+
+
+def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
+    def rec(*ds, faults=(), hold_b=WHY):
+        return {"units": units(*(("clean", d) for d in ds)), "faults": list(faults), "hold_b": hold_b}
+    e = {T.KEY_HOLD_B: FIXED}
+    for ds in ((-0.2, -0.2), (0.0, 0.0), (0.2, 0.0), (-0.07, 0.0, 0.0)):
+        assert T.song_again_refusal(rec(*ds), e) is None
+    assert "already" in T.song_again_refusal(rec(-0.2, -0.2), e, done=True)
+    for none in (None, rec(-0.2, -0.2, hold_b=None), {**rec(-0.2, -0.2), "hold_b": None}):
+        assert "only after A2 held" in T.song_again_refusal(none, e)
+    assert "TKS-more" in T.song_again_refusal(rec(-0.07, 0.0), e)
+    assert "TKS-fault" in T.song_again_refusal(rec(-0.07, None, faults=["x"]), e)
+    for no in ({}, None, {T.KEY_HOLD_B: {"cause": "x", "fix": ""}}):
+        assert T.KEY_HOLD_B in T.song_again_refusal(rec(-0.2, -0.2), no)
+
+
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
-    e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment()}
+    e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
@@ -909,7 +975,7 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_f
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
     e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
-    e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works"}
+    e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None}
     assert "proposed" in T.phase_refusal("B", e) and "brdi-1" in T.phase_refusal("C", e)
     e[T.KEY_B_GO] = {"go": False}
     assert "proposed" in T.phase_refusal("B", e)
@@ -993,6 +1059,10 @@ def test_only_a2s_song_runs_under_a2_and_only_in_the_checks_folder(tmp_path):
         return T.path_of(name, tmp_path, tag=tag)
     assert T.song_phase(mine, None, tmp_path, mine) == T.song_phase(mine, folder("song", mine), tmp_path) == "B"
     assert T.song_phase(mine, folder("check_song", mine), tmp_path, mine) == "A2"
+    assert T.song_phase(mine, folder("check_song_again", mine), tmp_path, mine) == "A2"
+    for tag, named in ((other, mine), (mine, None)):
+        with pytest.raises(SystemExit, match="not A2's song"):
+            T.song_phase(tag, folder("check_song_again", tag), tmp_path, named)
     for tag, where, named in ((other, folder("check_song", other), mine), (mine, folder("check_song", mine), None),
                               (mine, folder("check_song", other), mine), (mine, tmp_path, mine)):
         with pytest.raises(SystemExit):
@@ -1166,7 +1236,7 @@ def test_b_and_c_need_a_renderer_that_passed(c_fixed, phase, go):
             assert "TKR-ok" in T.phase_refusal(phase, {
                 **e, T.KEY_CHECK: {"tkr": tkr_, "tks": tks}, T.KEY_TKS_GO: {"go": True, "code": tks}})
     assert "TKR-ok" in T.phase_refusal(phase, {**e, T.KEY_CHECK: {"tks": "TKS-works"}})
-    carry = {**e, T.KEY_CHECK: {"tkr": "TKR-carry", "tks": "TKS-works"}, go: {"go": True, "rate_seen": True}}
+    carry = {**e, T.KEY_CHECK: {"tkr": "TKR-carry", "tks": "TKS-works", "hold_b": None}, go: {"go": True, "rate_seen": True}}
     assert T.phase_refusal(phase, carry) is None
 
 
@@ -1255,8 +1325,11 @@ def test_a_record_from_another_start_is_not_taken_up():
 
 def test_the_seals_fields_are_named_once():
     assert T.SEAL_FIELDS[T.KEY_RECIPE] == ("recipe_sha256", "factory_sha256")
-    assert T.SEAL_FIELDS[T.KEY_CHECK] == ("tkr", "tks", "a1_sha256")
-    assert set(T.SEAL_FIELDS) <= set(T.KEYS) | set(T.USER_KEYS)
+    assert T.SEAL_FIELDS[T.KEY_CHECK] == ("tkr", "tks", "hold_b", "a1_sha256")
+    from learn import tk_render
+
+    assert tk_render.SEAL_A1 == "a1_sha256"                                      # tk_render reads the last field, and is hashed
+    assert set(T.SEAL_FIELDS) <= set(T.KEYS) | set(T.USER_KEYS) | set(T.LATER_KEYS)
     e = T.stub_entry("C")                                                        # the made-up entry has what the units read
     assert all(f in e[k] for k, fields in T.SEAL_FIELDS.items() if k in e for f in fields)
     assert "a1_sha256" not in json.dumps(T.declaration())                        # an interface: main's sealed row stays valid
@@ -1450,31 +1523,46 @@ def test_what_a_unit_could_change_unseen_is_sealed():
     assert d["guards"]["board_tk_page"]["install"] == "require_page" and d["guards"]["tk_route"]["check"] == "require_phase A2"
 
 
-def test_the_amendment_changes_only_a2s_table_and_leaves_the_sealed_row():
-    was, now, amend = T.declaration(v1=True), T.declaration(), T.amendment()
-    assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == set(T.AMENDED) == {
-        "rules.TKS", "tables.TKS", "orchestrator_calls.0"}
-    for path, text in amend["now"].items():
-        (a, k), (b, _) = T._place(was, path), T._place(now, path)
-        assert b[k] == text != a[k]
-        a[k] = b[k]                                                              # put in, the sealed row is the code's
+def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
+    was, now = T.declaration(v1=True), T.declaration()
+    places = {T.KEY_AMEND: {"rules.TKS", "tables.TKS", "orchestrator_calls.0"}, T.KEY_AMEND_2: {"rules.attempts", "phases.B.when"}}
+    assert {k: set(v) for k, v in T.AMENDED.items()} == places
+    for key, paths in places.items():
+        amend = T.amendment(key)
+        assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == paths
+        for path, text in amend["now"].items():
+            (a, k), (b, _) = T._place(was, path), T._place(now, path)
+            assert b[k] == text != a[k]
+            a[k] = b[k]                                                          # put in, the sealed row is the code's
+        assert amend["amends"] == T.KEY and amend["declared"].startswith("2026-12-23")
+        assert "nothing had been rendered" in amend["state"] and amend["renders"] == 0
     assert was == now
-    assert amend["amends"] == T.KEY and amend["declared"].startswith("2026-12-23") and "2026-12-19" in amend["reason"]
-    assert "closeness" in amend["reason"] or "how close the sound is" in amend["reason"]
-    assert "nothing had been rendered" in amend["state"] and amend["renders"] == 0
+    assert "2026-12-19" in T.amendment()["reason"] and "how close the sound is" in T.amendment()["reason"]
+    second = T.amendment(T.KEY_AMEND_2)
+    assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
+    assert "--song-again" in second["now"]["rules.attempts"] and T.KEY_HOLD_B in second["now"]["phases.B.when"]
 
 
 def test_nothing_private_is_declared():
-    text = json.dumps(T.declaration()) + json.dumps(T.amendment()) + (REPO / "learn" / "board_tk.py").read_text() + "\n".join(T.lines())
+    text = json.dumps(T.declaration()) + json.dumps([T.amendment(k) for k in T.AMENDED]) + (REPO / "learn" / "board_tk.py").read_text() + "\n".join(T.lines())
     assert not re.search(r"/Users/|Downloads|\.(wav|flac|mp3|m4a)\b", text)
 
 
 def test_the_ledger_holds_the_declaration():
     doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
-    assert board[T.KEY] == T.declaration(v1=True) and board[T.KEY_AMEND] == T.amendment()
-    assert list(board).index(T.KEY_AMEND) == list(board).index(T.KEY) + 1
-    assert {k for k in board if k.startswith(T.KEY)} <= {T.KEY_AMEND} | set(T.KEYS) | set(T.USER_KEYS)
+    assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
+    at = list(board).index(T.KEY)
+    assert list(board)[at + 1:at + 3] == [T.KEY_AMEND, T.KEY_AMEND_2]
+    assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
+
+
+def test_the_seals_before_a1_hold_hashes_only():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    for key in (T.KEY_RECIPE, T.KEY_FIT_DRAW):
+        assert set(board[key]) == set(T.SEAL_FIELDS[key]) and all(re.fullmatch("[0-9a-f]{64}", v) for v in board[key].values())
+    assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None and T.phase_refusal("B", board)
 
 
 def test_the_coverage_rows_are_in_the_docs():
@@ -1490,4 +1578,4 @@ def test_the_table_command_prints_everything(capsys):
         assert k in out, k
     assert all(s in out for sigs in T.SIGNATURES.values() for s in sigs) and "passes its guard" in out
     T.main(["declare"])
-    assert json.loads(capsys.readouterr().out) == {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment()}
+    assert json.loads(capsys.readouterr().out) == {T.KEY: T.declaration(v1=True), **{k: T.amendment(k) for k in T.AMENDED}}

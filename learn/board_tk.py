@@ -4,7 +4,7 @@ PASS WITH FIXES, F1-F12): the declaration, the control table, the pure preset ru
 the interfaces and stand-ins U1-U5 code against. Zero renders.
 
     $MAIN -m learn.board_tk table              # everything below, printed (zero renders)
-    $MAIN -m learn.board_tk declare            # phase_board_tk's and phase_board_tk_amend's bodies, as JSON (zero renders)
+    $MAIN -m learn.board_tk declare            # phase_board_tk's and its amendments' bodies, as JSON (zero renders)
     $MAIN -m learn.board_tk coverage           # the coverage rows of docs/full-controls-plan.md, as markdown
 
 **The entries.** `brd-tk-now`: today's Tone King output, sealed per song. `brd-tk-tame` (PROPOSED: nothing of it runs
@@ -64,6 +64,10 @@ KEY_READ = "phase_board_read_" + READ              # board.READ_KEY_PREFIX + REA
 KEY_READ_OUT = KEY_READ + "_outcome"               # the BRDTK cell, after the audit
 KEY_FIT = KEY + "_fit"                             # Phase C's outcome (TKC, the channel cell)
 KEY_AMEND = KEY + "_amend"                         # C1's amendment of KEY (`amendment`, 2026-12-23): both must be on main
+KEY_AMEND_2 = KEY_AMEND + "_2"                     # R2's (2026-12-23): Phase B's hold, and the song's one more run
+KEY_HOLD_B = KEY + "_hold_b"                       # the cause and the fix of A2's `hold_b`, written by the orchestrator
+KEY_SONG_AGAIN = KEY + "_song_again"               # what the song's one more run read, after KEY_HOLD_B
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_HOLD_B, KEY_SONG_AGAIN)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
@@ -76,7 +80,9 @@ C_FIXES_OWED = (                                   # TODO before Phase C: while 
 SEAL_FIELDS = {                                    # the fields these keys hold, as the guards and loaders read them; a sha256
     KEY_RECIPE: ("recipe_sha256", "factory_sha256"),   # is of the stored file's bytes (an interface, like SIGNATURES: not in
     KEY_FIT_DRAW: ("sha256",),                     # the declaration's body). A key may hold more.
-    KEY_CHECK: ("tkr", "tks", "a1_sha256"),        # the two cells; the a1 record that counts (`last_record`)
+    KEY_CHECK: ("tkr", "tks", "hold_b", "a1_sha256"),    # the two cells; A2's `hold_b`, null when none; last, as tk_render reads
+                                                   # it (SEAL_A1): the a1 record that counts (`last_record`)
+    KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "hold_b"),
     KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
 }
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
@@ -119,6 +125,7 @@ FILES = {
     "recipe": "recipe.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
     "a2": "check/a2.json", "a2_rerun": "check/a2-rerun.json", "a2_reread": "check/a2-reread.json",
     "dropped_seen": "check/dropped-seen.json", "check_song": "check/song/{tag}",
+    "song_again": "check/a2-song-again.json", "check_song_again": "check/song-again/{tag}",
     "census": "fit/census.json", "draw": "fit/draw.json", "fit": "fit/fits/{cls}__{unit}__{channel}.json",
     "fit_run": "fit/runs/{cls}__{unit}__{channel}", "fit_report": "fit/report.json", "centres": "fit/centres.json",
     "now_map": "now/map.json", "now_collect": "now/collect.json", "now_entry": "now/entry.json",
@@ -860,6 +867,18 @@ def tks_state(units, fault=False):
             "more": first and not flat and abs(mean) <= NOT_READABLE}
 
 
+def tks_mixed(units):
+    """(Pure.) R1: TKS-works with a unit that did not gain, said in one line; None in any other case. It never moves the cell."""
+    if code_of(tks_state(units), TKS_TABLE) != "TKS-works":
+        return None
+    gained, worse = (sum(f(u["d"]) for u in units) for f in (lambda d: d < -NOT_READABLE, lambda d: d > NOT_READABLE))
+    if gained == len(units):
+        return None
+    return (f"mixed: {gained} of {len(units)} units gained (d below -{NOT_READABLE}), {worse} got worse (d above +{NOT_READABLE}), "
+            f"{len(units) - gained - worse} not readable. The result rests on the {gained} that gained. Any request for Phase B "
+            "repeats this line")
+
+
 def tks_notes(units):
     """(Pure.) What is printed beside the cell and never decides it: the mean, then each unit's d with its class."""
     mean = tks_mean(units)
@@ -899,7 +918,18 @@ ATTEMPT_RULE = ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-
                 "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit "
                 "or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, "
                 "Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left "
-                "alone, so a rerun that was interrupted resumes")
+                "alone, so a rerun that was interrupted resumes. "
+                f"After a song that fell back (`hold_b`), once its cause and fix are on main ({KEY_HOLD_B}), the song's route alone "
+                "may run once more (`tk_route check --song-again`), in a folder and a record of its own: both runs are kept, A2's "
+                "record and cell stand, and a second hold keeps Phase B shut")
+HOLD_V1 = {                                        # KEY_AMEND_2's places as KEY sealed them on 2026-12-19
+    "rules.attempts": ("a rerun only after a fault, once: a1-rerun after TKR-fault, a2-rerun after TKS-fault; a2-reread only when A2's "
+                "last reading is TKS-more. Each is written once; the last one written is the one read and sealed. A faulted fit "
+                "or song is fitted again only after its records are moved aside (`set_aside`: A2's rerun, TKS-more's third unit, "
+                "Phase C's refused fits), so none is taken up again and none is deleted. An item that was already moved is left "
+                "alone, so a rerun that was interrupted resumes"),
+    "phases.B.when": "PROPOSED: only on the user's yes (" + KEY_B_GO + ")",
+}
 
 
 def attempt_refusal(name, codes):
@@ -1104,7 +1134,8 @@ PHASES = {
     "A2": {"what": "the search check: two units on Rhythm, one released song through the route", "renders": 860,
            "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"},
     "B": {"what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1", "renders": 3700, "agent_runs": "11, up to 22",
-          "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + ")"},
+          "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + "), and while A2's song fell back (`hold_b`) not before its "
+                  "cause and fix are on main (" + KEY_HOLD_B + ")"},
     "C": {"what": "the other 58 fits", "renders": 15700,
           "when": "HELD until brdi-1 is read (" + KEY_BRDI_OUT + ") and the user decides (" + KEY_C_GO + ")"},
 }
@@ -1116,19 +1147,55 @@ def _gave(entry, key):
     return isinstance((entry or {}).get(key), dict) and (entry or {})[key].get("go") is True
 
 
+def hold_b_refusal(entry):
+    """(Pure.) R2: why Phase B is held by A2's song, or None. KEY_CHECK must say whether it is (`hold_b`, null when not); a hold is
+    lifted by its cause and its fix (KEY_HOLD_B), and set again by a second run that did not finish either (KEY_SONG_AGAIN)."""
+    e = entry or {}
+    check, fixed, again = e.get(KEY_CHECK) or {}, e.get(KEY_HOLD_B), e.get(KEY_SONG_AGAIN)
+    if "hold_b" not in check:
+        return f"{KEY_CHECK} does not say whether A2's song holds Phase B (hold_b)"
+    if check["hold_b"] is None:
+        return None
+    if not fix_recorded(e):
+        return f"A2's song holds Phase B and {KEY_HOLD_B} does not hold its cause and fix: {check['hold_b']}"
+    if KEY_SONG_AGAIN in e and not (isinstance(again, dict) and "hold_b" in again and again["hold_b"] is None):
+        return f"the song's second run holds Phase B ({KEY_SONG_AGAIN}), whatever was fixed ({fixed['fix']})"
+    return None
+
+
+def fix_recorded(entry):
+    """(Pure.) Does the ledger hold the cause and the fix of A2's hold, both in words?"""
+    fixed = (entry or {}).get(KEY_HOLD_B)
+    return isinstance(fixed, dict) and all(isinstance(fixed.get(f), str) and fixed[f].strip() for f in SEAL_FIELDS[KEY_HOLD_B])
+
+
+def song_again_refusal(rec, entry, done=False):
+    """(Pure.) ATTEMPT_RULE: why A2's song may not run once more, or None. rec: A2's last record or None; done: that run's own
+    record is written."""
+    if done:
+        return "the song ran once more already: never a third time"
+    if rec is None or not rec.get("hold_b"):
+        return "the song runs once more only after A2 held Phase B (hold_b)"
+    code = a2_code(rec)
+    if code in ("TKS-fault", "TKS-more"):
+        return f"{code}: A2's own next step comes first"
+    return None if fix_recorded(entry) else f"{KEY_HOLD_B} does not hold the cause and the fix of the hold"
+
+
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`board_entry`). Every phase waits for the merged declaration and its amendment; A1 and A2 for the recipe and the draw; B and C for
+    (`board_entry`). Every phase waits for the merged declaration and its amendments; A1 and A2 for the recipe and the draw; B and C for
     TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
-    neither alone: B then waits for the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
+    neither alone: B then waits for `hold_b_refusal` and the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
     an empty C_FIXES_OWED."""
     e = entry or {}
     if phase not in PHASES:
         raise ValueError(f"no phase {phase!r}")
     if e.get(KEY) != declaration(v1=True):
         return f"origin/main's ledger does not hold this {KEY}"
-    if e.get(KEY_AMEND) != amendment():
-        return f"origin/main's ledger does not hold this {KEY_AMEND}"
+    for key in AMENDED:
+        if e.get(key) != amendment(key):
+            return f"origin/main's ledger does not hold this {key}"
     if phase == "C0":
         return None
     if not e.get(KEY_RECIPE):
@@ -1145,6 +1212,8 @@ def phase_refusal(phase, entry):
     if tks != "TKS-works" and not chose:
         return (f"{KEY_CHECK} does not hold TKS-works and {KEY_TKS_GO} does not hold the user's choice to go on after "
                 f"TKS-flat or TKS-open (it holds {tks})")
+    if phase == "B" and hold_b_refusal(e):
+        return hold_b_refusal(e)
     if phase == "C" and not e.get(KEY_BRDI_OUT):
         return "Phase C is held until brdi-1 is read"
     go = KEY_B_GO if phase == "B" else KEY_C_GO
@@ -1207,17 +1276,17 @@ def released_tags(entry):
 
 
 def song_phase(tag, folder=None, data=None, a2_tag=None):
-    """(Pure.) The phase a song's route runs under, by its folder: A2 in check/song/, for `a2_tag` (`a2_song`'s) only; else
-    B."""
-    own, check = path_of("song", data, tag=tag), path_of("check_song", data, tag=tag)
+    """(Pure.) The phase a song's route runs under, by its folder: A2 in check/song/ and, once more, in check/song-again/, for
+    `a2_tag` (`a2_song`'s) only; else B."""
+    own, check = path_of("song", data, tag=tag), [path_of(n, data, tag=tag) for n in ("check_song", "check_song_again")]
     folder = own if folder is None else pathlib.Path(folder)
-    if folder == check:
+    if folder in check:
         if a2_tag is None or tag != a2_tag:
-            raise SystemExit(f"{tag} is not A2's song: only `a2_song`'s runs in check/song/")
+            raise SystemExit(f"{tag} is not A2's song: only `a2_song`'s runs in the check's folders")
         return "A2"
     if folder == own:
         return "B"
-    raise SystemExit(f"{folder} is neither {own} nor {check}")
+    raise SystemExit(f"{folder} is neither {own} nor {' nor '.join(map(str, check))}")
 
 
 def require_song(tag, folder=None, data=None, entry=None):
@@ -1539,6 +1608,7 @@ SCHEMAS = {
     "a2": ("tk-a2-1", {
         "units": "[{'unit', 'cls', 'd', 'record_sha256'}], three on the re-read, the added one last; d None when the fit faulted",
         "mean": "`tks_mean`'s: what the cell is read from; None when a unit has no d",
+        "mixed": "`tks_mixed`'s line or None: TKS-works with a unit that did not gain. Never the cell",
         "hold_b": "None, or text: the song fell back, so Phase B is not asked for until the cause is known. Never the cell",
         "song": "{'tag', 'route', 'code', 'record_sha256', 'wah'}, the tag `a2_song`'s; route None when it faulted",
         "faults": "[text], each naming its unit or the song; on the re-read the third unit's second fault", "at_limit": "{id: {'before': n, 'after': n}}", "renders": "int", "seconds": "float"}),
@@ -1671,8 +1741,9 @@ SIGNATURES = {
             "Phase A2 -> the a2 record, written once (attempt_refusal): the draw's two units (tk_fit.fit_one, imported in the "
             "call) and a2_song in check/song/{tag}; rerun: the faulted ones again, after set_aside(.., done=a2-rerun); reread: "
             "TKS-more's one more unit (next_row) by reread_step, set_aside(.., done=a2-reread). Its cell: a2_code. Refuses by A2, "
-            "by a2_refusal and by hold_refusal",
-        "main(argv=None)": "check (A2), song (B: no folder option)",
+            "by a2_refusal and by hold_refusal. One more parameter, song_again=False: the song's route alone once more after a hold "
+            "(song_again_refusal), in check/song-again/{tag}; its record is a2-song-again's, and A2's stands",
+        "main(argv=None)": "check (A2; --rerun, --reread, --song-again), song (B: no folder option)",
     },
     "tk_fit": {                                    # U3
         "kept_units(data=None)": "-> [unit row of the census] before the leak rule: FIT_UNIT_RULE, read only",
@@ -1916,11 +1987,11 @@ def stub_entry(phase, data=None):
     whose draw.json is then the sealed one."""
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
-    e = {KEY: declaration(v1=True), KEY_AMEND: amendment(),
+    e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2),
          KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
-        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "a1_sha256": "0"}, KEY_B_GO: {"go": True}})
+        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": "0"}, KEY_B_GO: {"go": True}})
     if phase == "C":
         e.update({KEY_BRDI_OUT: {"code": "-"}, KEY_C_GO: {"go": True}})
     return e
@@ -2148,7 +2219,8 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
 TKS_V1["orchestrator_calls.0"] = (
     "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
     "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain")
-AMENDED = tuple(TKS_V1)                            # the places KEY_AMEND changes, as paths into the declaration's body
+V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1}     # {an amendment's key: {place: its text as KEY sealed it}}
+AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
 
 def _place(d, path):
@@ -2164,13 +2236,26 @@ def _ordered(table):
             for i, c in enumerate(table)]
 
 
-def amendment():
-    """`phase_board_tk_amend`'s body: KEY's row stays as it was sealed, and this one holds the new text of each place in
-    AMENDED. Every phase refuses unless origin/main's ledger holds both exactly."""
+def amendment(key=KEY_AMEND):
+    """An amendment's body: KEY's row stays as it was sealed, and this one holds the new text of each of its places (AMENDED). Every
+    phase refuses unless origin/main's ledger holds the row and each amendment exactly."""
     now = {}
-    for path in AMENDED:
+    for path in AMENDED[key]:
         d, k = _place(declaration(), path)
         now[path] = d[k]
+    if key == KEY_AMEND_2:
+        return {
+            "declared": "2026-12-23, after the re-check of the merged code (PASS WITH FIXES, R2); a technical amendment by the "
+                        "orchestrator",
+            "amends": KEY,
+            "reason": ("when A2's song falls back to its given preset, every song of Phase B might: until now that was only printed. "
+                       "And a repaired route had no way to be checked again before Phase B, because a fallback is not a fault"),
+            "state": ("nothing had been rendered. The census, the draw, the factory record and the recipe were written and their "
+                      "hashes sealed with this; A1 and A2 had not run"),
+            "note": f"{KEY} and {KEY_AMEND} stay as declared",
+            "fields": {k: list(SEAL_FIELDS[k]) for k in (KEY_CHECK, KEY_HOLD_B, KEY_SONG_AGAIN)},
+            "now": now, "renders": 0,
+        }
     return {
         "declared": "2026-12-23, after the review of units U2 and U3 (PASS WITH FIXES, C1); a technical amendment by the orchestrator",
         "amends": KEY,
@@ -2189,7 +2274,7 @@ def amendment():
 
 def declaration(v1=False):
     """The declaration (zero renders; deterministic). v1: `phase_board_tk`'s row as it was sealed on 2026-12-19; else with
-    `amendment`'s places as they read now."""
+    the amendments' places as they read now."""
     d = {
         "declared": ("2026-12-19, unit U0 of the tk-groundwork plan (2026-12-18, revised after its review: PASS WITH "
                      "AMENDMENTS, B1-B9 and M1-M7 folded in), revised the same day after its own review (PASS WITH FIXES, "
@@ -2236,10 +2321,9 @@ def declaration(v1=False):
         "code": ["learn/board_tk.py"] + [f"learn/{m}.py" for m in UNITS.values()],
     }
     d = json.loads(json.dumps(d, ensure_ascii=False))
-    for path in AMENDED if v1 else ():
+    for path, was in ((p, w) for places in V1.values() for p, w in places.items()) if v1 else ():
         at, k = _place(d, path)
-        at[k] = json.loads(json.dumps(_ordered(TKS_V1[path]) if isinstance(TKS_V1[path], tuple) else TKS_V1[path],
-                                      ensure_ascii=False))
+        at[k] = json.loads(json.dumps(_ordered(was) if isinstance(was, tuple) else was, ensure_ascii=False))
     return d
 
 
@@ -2273,8 +2357,9 @@ def lines():
     out += ["", "# the read", READING_RULE, SAME_SOUND_RULE, f"power: {json.dumps(POWER)}; {POWER_NOTE}", "", "# phases"]
     out += [f"{k}: {v['what']}; about {v['renders']} renders; {v['when']}" for k, v in PHASES.items()]
     out += [f"rates: {json.dumps(RATES)}", f"after brdi-1: {json.dumps(BRDI_FORK)}"]
-    out += ["", f"# {KEY_AMEND}: what it changes of {KEY}", *AMENDED, amendment()["reason"], "", "# Phase C is shut until",
-            *C_FIXES_OWED]
+    for key, places in AMENDED.items():
+        out += ["", f"# {key}: what it changes of {KEY}", *places, amendment(key)["reason"]]
+    out += ["", "# Phase C is shut until", *C_FIXES_OWED, "", "# ledger keys beside the row's", *LATER_KEYS]
     out += ["", "# ledger keys, in order", *KEYS, f"the user's answers: {', '.join(USER_KEYS)}", "", "# files"]
     out += [f"{k}: <data>/{ROOT_DIR}/{v}" for k, v in FILES.items()]
     out += [f"in song, check_song and fit_run: {', '.join(RUN_FILES.values())}", "", "# the guards"]
@@ -2299,7 +2384,7 @@ def main(argv=None):
     elif a.cmd == "coverage":
         print("\n".join(coverage_rows()))
     else:
-        print(json.dumps({KEY: declaration(v1=True), KEY_AMEND: amendment()}, indent=1, ensure_ascii=False))
+        print(json.dumps({KEY: declaration(v1=True), **{k: amendment(k) for k in AMENDED}}, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":
