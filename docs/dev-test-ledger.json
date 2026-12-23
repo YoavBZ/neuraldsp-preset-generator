@@ -36095,12 +36095,44 @@
      "diagnostic": 54
     }
    },
+   "phase_board_tk_amend_4": {
+    "declared": "2026-12-24, after A1's rerun read TKR-ok and before A2; a technical amendment by the orchestrator",
+    "amends": "phase_board_tk",
+    "changed_after_the_data": "the rule for which keys leave the search was changed after A1's readings and the late check's were seen. A2 had not run, so no search result could have led to it",
+    "a1": "TKR-ok, 139 renders: every fresh repeat bit-exact, every reused start within 0.00002 of its fresh render by the score. By the sealed rule (ln alone) four keys left: the compressor's switch, HF Comp, the gate's switch and EQ band 9. The cell and the record stay as they are",
+    "late_check": "20 renders, conditions set before the first: PASS. The 23 keys that are the same in A1's three starts, moved in a reused process, each state within 0.0001 of its own fresh render: no control arrives a render late. Two keys were put back alone in a changed state",
+    "reason": "ln alone drops a key that changes the sound and lands as far from the recording as before. The compressor's switch read ln 0.001 and apart 0.266; without it its four other controls do nothing. And one reading on one state is not every state: HF Comp did nothing with the attenuation off and read apart 0.066 with it on; the gate's switch read apart 0.0001 at A1's threshold and 0.023 at a high one. So: both scales, every stored reading, one rule and no list of exceptions",
+    "result": "one key leaves, EQ band 9 (ln 0.0005, apart 0.0009); 52 of the 53 are searched",
+    "limits": "HF Comp and the gate's switch stay on one reading each, one render against a fresh one. EQ band 9 has one reading, on the clean start",
+    "state": "A1 had rendered 11 (TKR-fault) and 139 (TKR-ok); 54 silence diagnostics and the late check's 20 were made besides: 224 in all. No search and no fit had run",
+    "stays": "A1's cell and record; the silence rule; the reused process, as A1's cell says; every recipe file. A1's own hold on A2 stands until the orchestrator records that it was seen",
+    "note": "phase_board_tk and its three earlier amendments stay as declared. phase_board_tk_check is sealed after A2, with both cells; until then phase_board_tk_key_readings holds A1's record by hash",
+    "fields": {
+     "phase_board_tk_key_readings": [
+      "a1_sha256",
+      "late_check_sha256"
+     ]
+    },
+    "now": {
+     "rules.invisible": "A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. A key leaves the space only when every stored reading of it is inside 0.005 twice: `ln`, how much closer to or further from the recording it lands, and `apart`, how far it moves the sound from its own twin. Its readings are A1's row and each one of the late check's that changes it alone (`late_readings`), both records sealed in phase_board_tk_key_readings; one that could not be read keeps the key. A key that leaves is held at the start's value and is listed (`dropped`); the attenuation may be one, since J0 removes level. A moved key that is silent has moved (`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)"
+    },
+    "renders": {
+     "a1": 11,
+     "a1_rerun": 139,
+     "diagnostic": 54,
+     "late_check": 20
+    }
+   },
    "phase_board_tk_recipe": {
     "recipe_sha256": "27985d162491aa12f7fee8c82b0a889b17b0bade6b5b140caad4da473377d77d",
     "factory_sha256": "9f3c09b03924affb6f49dccaa036f28d8db689e8249dbb6028946cd63171eac4"
    },
    "phase_board_tk_recipe_2": {
     "recipe_sha256": "c3ec59a82f1d58dbdc93caf735c40fffd1bc8521b28218e53efc57cb2bbb3e7d"
+   },
+   "phase_board_tk_key_readings": {
+    "a1_sha256": "4bcddd26bedc25a6ec856d08961f6d4298f99359a1b6dd11898cf49b82f0c09a",
+    "late_check_sha256": "8954234a81c901e983f71afca8c35114968a1256b7a5e38e1f03aec6d47391b5"
    },
    "phase_board_tk_fit_draw": {
     "sha256": "2d9257d630ef26c0521bf6a73bcb27a68116ddc65315ec6136f30f3b39c9f33e"

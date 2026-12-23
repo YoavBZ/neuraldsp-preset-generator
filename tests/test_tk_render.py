@@ -820,7 +820,7 @@ def test_a_dropped_key_that_changed_the_sound_holds_a2(a1):
     renders = T.a1_renders(T.move_plan(starts_of(a1.data), R.load_factory(a1.data)["lists"]), starts_of(a1.data))
     rec = a1.run(gain)
     row = next(r for r in rec["keys"] if r["key"] == key)
-    assert abs(row["ln"]) < 1e-9 and row["moved"] and R.load_config(a1.data)["dropped"] == [key]
+    assert abs(row["ln"]) < 1e-9 and row["moved"] and R.load_config(a1.data)["dropped"] == []    # KEY_AMEND_4: it stays
     assert row["apart"] == pytest.approx(abs(math.log(over)) / (0.01 + abs(math.log(over)) / 2), rel=1e-6) and row["apart"] > 1
     assert R.a1_code(rec) == "TKR-ok" and rec["renders"] == renders                   # beside the cell, no render more
     assert rec["hold_a2"] is True and R.dropped_apart(rec) == {key: row["apart"]}

@@ -66,10 +66,13 @@ KEY_FIT = KEY + "_fit"                             # Phase C's outcome (TKC, the
 KEY_AMEND = KEY + "_amend"                         # C1's amendment of KEY (`amendment`, 2026-12-23): both must be on main
 KEY_AMEND_2 = KEY_AMEND + "_2"                     # R2's (2026-12-23): Phase B's hold, and the song's one more run
 KEY_AMEND_3 = KEY_AMEND + "_3"                     # 2026-12-24: X's silence after a channel change, the server of our own
+KEY_AMEND_4 = KEY_AMEND + "_4"                     # 2026-12-24: which keys leave the search, changed after A1's rerun
+KEY_READINGS = KEY + "_key_readings"               # the two records the key rule reads, by hash: A1's and the late check's
 KEY_HOLD_B = KEY + "_hold_b"                       # the cause and the fix of A2's `hold_b`, written by the orchestrator
 KEY_SONG_AGAIN = KEY + "_song_again"               # what the song's one more run read, after KEY_HOLD_B
 KEY_RECIPE_2 = KEY + "_recipe_2"                   # recipe-2.json's sha256: Tone King's own server (2026-12-24)
-LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2)    # not in KEYS, which KEY's row holds as sealed
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
+              KEY_READINGS)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
 KEY_TKS_GO = KEY + "_tks_go"                       # the user's choice to go on after TKS-flat or TKS-open ({"go", "code"})
@@ -86,6 +89,7 @@ SEAL_FIELDS = {                                    # the fields these keys hold,
                                                    # it (SEAL_A1): the a1 record that counts (`last_record`)
     KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "route", "hold_b"),
     KEY_RECIPE_2: ("recipe_sha256",),              # KEY_RECIPE's own recipe_sha256 is the first one's; its factory_sha256 holds
+    KEY_READINGS: ("a1_sha256", "late_check_sha256"),    # KEY_CHECK holds A1's again, with A2's cells
     KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
 }
 KEY_DIAL_RELEASED = "phase_board_dial_released"   # board_dial.KEY_RELEASED: the 11 released songs' tags (`released_tags`)
@@ -126,6 +130,7 @@ def root(data=None):
 # Files under <data>/board-tk/ ({tag}, {unit}, {channel}: one per cell). Each is written once and atomically.
 FILES = {
     "recipe_first": "recipe.json", "recipe": "recipe-2.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
+    "late_check": "diag-lag/lag.json",             # 2026-12-24: does a control arrive a render late? 20 renders, between A1 and A2
     "a2": "check/a2.json", "a2_rerun": "check/a2-rerun.json", "a2_reread": "check/a2-reread.json",
     "dropped_seen": "check/dropped-seen.json", "check_song": "check/song/{tag}",
     "song_again": "check/a2-song-again.json", "check_song_again": "check/song-again/{tag}",
@@ -391,9 +396,20 @@ CANON_RULE = ("the search's canonical form (`canon`): a searched key that cannot
 INVISIBLE_RULE = (f"A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the "
                   "short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass "
                   "with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. "
+                  "A key leaves the space only when every stored reading of it is inside "
+                  f"{SEARCH_TOL} twice: `ln`, how much closer to or further from the recording it lands, and `apart`, how far it "
+                  "moves the sound from its own twin. Its readings are A1's row and each one of the late check's that changes it "
+                  f"alone (`late_readings`), both records sealed in {KEY_READINGS}; one that could not be read keeps the key. A key "
+                  "that leaves is held at the start's value and is listed (`dropped`); the attenuation may be one, since J0 "
+                  "removes level. A moved key that is silent has moved "
+                  "(`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)")
+# KEY_AMEND_4's place as KEY sealed it on 2026-12-19
+INVISIBLE_V1 = {"rules.invisible": (f"A1 moves each searched key once (`move_plan`): to the far end of its range, a switch flipped, another mic of the "
+                  "short list, on a state where it can sound (the switches it needs on in both renders; the Rhythm bypass "
+                  "with the attenuation on). Both renders are fresh, so nothing carried over can make a dead key look moved. "
                   f"One that moves J0 by {SEARCH_TOL} or less leaves the space, is held at the start's value and is listed "
                   "(`dropped`); the attenuation may be one, since J0 removes level. A moved key that is silent has moved "
-                  "(`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)")
+                  "(`ln` null). A dropped key of KEY_STOP_KEYS is reported to the orchestrator before A2 (`a2_refusal`)")}
 
 
 # --- the preset rules (pure, on settings {"module/key": stored}) ------------------------------------------------------------------
@@ -706,14 +722,59 @@ def a1_ln(j0, j0_twin):
     return math.log(j0 / j0_twin)
 
 
-def render_config(rec):
+LATE_ALONE = {"S3": PHASE, "V0": CHANNEL_KNOBS["rhythm"][0]}    # the late check's states that are its S0 with one key moved
+
+
+def late_readings(late):
+    """(Pure.) The late check's readings of one key alone -> [{"key", "ln", "apart"}]: a key put back in a changed state
+    (`key_put_back`, by its short name), and LATE_ALONE's states against S0."""
+    out = []
+    for name, r in late["key_put_back"].items():
+        key, = [k for k in SEARCHED if k.rsplit("/", 1)[1] == name]
+        out.append({"key": key, "ln": r["ln"], "apart": r["apart"]})
+    for row in late["rows"]:
+        if row["state"] in LATE_ALONE and row["previous"] == "S0":
+            out.append({"key": LATE_ALONE[row["state"]], "ln": row["to_previous"]["ln"], "apart": row["to_previous"]["apart"]})
+    return out
+
+
+def dropped_keys(rec, late=None):
+    """(Pure.) INVISIBLE_RULE -> the searched keys that leave the space, sorted. rec: A1's record; late: the late check's."""
+    rows = list(rec["keys"]) + (late_readings(late) if late else [])
+    acts = {r["key"] for r in rows if beyond(r["ln"]) or beyond(r.get("apart"))}
+    return sorted({r["key"] for r in rows} - acts)
+
+
+def render_config(rec, late=None):
     """(Pure.) What A1 fixes for every later render: the evaluation mode, the dropped keys and the judge's latency.
-    Refuses on a stop cell."""
+    Refuses on a stop cell. Without late, A1's readings alone: no search runs on that (`search_config`)."""
     code = code_of(tkr_state(rec), TKR_TABLE)
     if code not in ("TKR-carry", "TKR-ok"):
         raise SystemExit(f"{code}: no search runs")
     return {"code": code, "mode": "fresh" if code == "TKR-carry" else "reuse", "latency": int(rec["latency"]),
-            "dropped": sorted({r["key"] for r in rec["keys"] if not beyond(r["ln"])})}
+            "dropped": dropped_keys(rec, late)}
+
+
+def search_config(data=None, entry=None):
+    """`render_config` of the two records KEY_READINGS sealed: the one config A2, a fit and a song search by. It refuses a record
+    that is not the sealed one, and a reused process unless the late check passed. tk_render.load_config cannot read the late
+    check (the recipe hashes that file), so only this calls it, for KEY_CHECK's own refusal."""
+    from learn import tk_render
+
+    entry = (board_entry() if entry is None else entry) or {}
+    seal, docs = entry.get(KEY_READINGS) or {}, []
+    for path, field in zip((last_record("a1", data), path_of("late_check", data)), SEAL_FIELDS[KEY_READINGS]):
+        if path is None or not path.exists():
+            raise SystemExit(f"no record for {KEY_READINGS}'s {field}")
+        raw = path.read_bytes()
+        if seal.get(field) != hashlib.sha256(raw).hexdigest():
+            raise SystemExit(f"{path.name} is not the one {KEY_READINGS} sealed ({field})")
+        docs.append(json.loads(raw))
+    tk_render.load_config(data, entry)
+    config = render_config(*docs)
+    if config["mode"] == "reuse" and docs[1]["verdict"] != "PASS":
+        raise SystemExit("the late check did not pass: no search in a reused process")
+    return config
 
 
 def a2_refusal(config, seen=None):
@@ -1200,7 +1261,8 @@ def song_again_refusal(rec, entry, done=False):
 
 def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
-    (`board_entry`). Every phase waits for the merged declaration and its amendments; A1 and A2 for the recipe and the draw; B and C for
+    (`board_entry`). Every phase waits for the merged declaration and its amendments; A1 and A2 for the recipe and the draw; A2, B and C
+    for the records the key rule reads (KEY_READINGS); B and C for
     TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
     neither alone: B then waits for `hold_b_refusal` and the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
     an empty C_FIXES_OWED."""
@@ -1219,7 +1281,11 @@ def phase_refusal(phase, entry):
             return f"{key} is not sealed"
     if not e.get(KEY_FIT_DRAW):
         return f"{KEY_FIT_DRAW} is not sealed"
-    if phase in ("A1", "A2"):
+    if phase == "A1":
+        return None
+    if not e.get(KEY_READINGS):
+        return f"{KEY_READINGS} is not sealed"
+    if phase == "A2":
         return None
     check = e.get(KEY_CHECK) or {}
     if check.get("tkr") not in ("TKR-ok", "TKR-carry"):
@@ -1719,7 +1785,7 @@ SIGNATURES = {
             "call). Refuses by A1",
         "load_config(data=None, entry=None)":
             "-> board_tk.render_config of last_record('a1'); once KEY_CHECK is sealed, refused unless its sha256 is that "
-            "key's a1_sha256",
+            "key's a1_sha256. No search runs on it: board_tk.search_config",
         "main(argv=None)": "recipe, factory, check",
     },
     "tk_route": {                                  # U2
@@ -2049,6 +2115,7 @@ def stub_entry(phase, data=None):
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
     e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2), KEY_AMEND_3: amendment(KEY_AMEND_3),
+         KEY_AMEND_4: amendment(KEY_AMEND_4), KEY_READINGS: {f: "0" for f in SEAL_FIELDS[KEY_READINGS]},
          KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
@@ -2221,6 +2288,8 @@ def install_stubs(monkeypatch, *names, phase=None, data=None, **kw):
     for n, m in out.items():
         monkeypatch.setitem(sys.modules, "learn." + n, m)
         monkeypatch.setattr(learn, n, m, raising=False)
+    if "tk_render" in out:                         # `search_config` reads real records: the stand-in's answer instead
+        monkeypatch.setattr(sys.modules[__name__], "search_config", out["tk_render"].load_config)
     if phase:
         monkeypatch.setattr(sys.modules[__name__], "board_entry", lambda: stub_entry(phase, data))
     return out
@@ -2280,7 +2349,7 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
 TKS_V1["orchestrator_calls.0"] = (
     "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
     "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain")
-V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1}     # {an amendment's key: {place: its text as KEY sealed it}}
+V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1, KEY_AMEND_4: INVISIBLE_V1}     # {an amendment's key: {place: its text as KEY sealed it}}
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
 
@@ -2347,6 +2416,35 @@ def amendment(key=KEY_AMEND):
             "note": f"{KEY}, {KEY_AMEND} and {KEY_AMEND_2} stay as declared. No table, threshold, unit or start changes",
             "fields": {KEY_RECIPE_2: list(SEAL_FIELDS[KEY_RECIPE_2])},
             "now": now, "renders": {"a1": 11, "diagnostic": 54},
+        }
+    if key == KEY_AMEND_4:
+        return {
+            "declared": "2026-12-24, after A1's rerun read TKR-ok and before A2; a technical amendment by the orchestrator",
+            "amends": KEY,
+            "changed_after_the_data": ("the rule for which keys leave the search was changed after A1's readings and the late check's "
+                                       "were seen. A2 had not run, so no search result could have led to it"),
+            "a1": ("TKR-ok, 139 renders: every fresh repeat bit-exact, every reused start within 0.00002 of its fresh render by "
+                   "the score. By the sealed rule (ln alone) four keys left: the compressor's switch, HF Comp, the gate's switch "
+                   "and EQ band 9. The cell and the record stay as they are"),
+            "late_check": ("20 renders, conditions set before the first: PASS. The 23 keys that are the same in A1's three starts, "
+                           "moved in a reused process, each state within 0.0001 of its own fresh render: no control arrives a "
+                           "render late. Two keys were put back alone in a changed state"),
+            "reason": ("ln alone drops a key that changes the sound and lands as far from the recording as before. The compressor's "
+                       "switch read ln 0.001 and apart 0.266; without it its four other controls do nothing. And one reading on "
+                       "one state is not every state: HF Comp did nothing with the attenuation off and read apart 0.066 with "
+                       "it on; the gate's switch read apart 0.0001 at A1's threshold and 0.023 at a high one. So: both scales, "
+                       "every stored reading, one rule and no list of exceptions"),
+            "result": "one key leaves, EQ band 9 (ln 0.0005, apart 0.0009); 52 of the 53 are searched",
+            "limits": ("HF Comp and the gate's switch stay on one reading each, one render against a fresh one. EQ band 9 has one "
+                       "reading, on the clean start"),
+            "state": ("A1 had rendered 11 (TKR-fault) and 139 (TKR-ok); 54 silence diagnostics and the late check's 20 were made "
+                      "besides: 224 in all. No search and no fit had run"),
+            "stays": ("A1's cell and record; the silence rule; the reused process, as A1's cell says; every recipe file. A1's own "
+                      "hold on A2 stands until the orchestrator records that it was seen"),
+            "note": (f"{KEY} and its three earlier amendments stay as declared. {KEY_CHECK} is sealed after A2, with both cells; until "
+                     f"then {KEY_READINGS} holds A1's record by hash"),
+            "fields": {KEY_READINGS: list(SEAL_FIELDS[KEY_READINGS])},
+            "now": now, "renders": {"a1": 11, "a1_rerun": 139, "diagnostic": 54, "late_check": 20},
         }
     return {
         "declared": "2026-12-23, after the review of units U2 and U3 (PASS WITH FIXES, C1); a technical amendment by the orchestrator",

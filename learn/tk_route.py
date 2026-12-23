@@ -728,7 +728,7 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
     if old is not None:
         return old
     factory = R.load_factory(data) if factory is None else factory
-    config = R.load_config(data) if config is None else config
+    config = T.search_config(data) if config is None else config
     stored_cls = stored_run(tag, data)["cls"]
     prepare_song(tag, cls, data, folder)
     cj, rb = read_json(folder / PR.FILES["carrier_json"]), read_json(folder / PR.FILES["rebuild"])
@@ -939,7 +939,7 @@ def check(data=None, make=None, rerun=False, reread=False, log=print, song_again
     name = "a2_rerun" if rerun else "a2_reread" if reread else "a2"
     if not song_again:
         T._stop(T.attempt_refusal(name, a2_codes(data)))
-    config, factory = R.load_config(data), R.load_factory(data)
+    config, factory = T.search_config(data), R.load_factory(data)
     seen = read_json(T.path_of("dropped_seen", data))
     T._stop(T.a2_refusal(config, seen))
     T._stop(a1_hold(data, seen))
