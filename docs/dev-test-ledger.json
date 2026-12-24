@@ -36674,6 +36674,10 @@
     "tkr": "TKR-ok",
     "same_config": true,
     "a1_sha256": "a5b8d16aef4b4e7cfd436cd31bd948966b4f9ce5510602e5c06bb2f1479cdb12"
+   },
+   "phase_board_tk_pre": {
+    "tkp": "TKP-ok",
+    "sha256": "9270e1dd628756035d803c3ca15d0e7ef44249ef663a16872bb8171f50b83ba1"
    }
   }
  ],
