@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neuraldsp-preset-generator"
-version = "0.7.143"
+version = "0.7.144"
 description = "Generate, match, and edit Neural DSP amp-sim preset files."
 requires-python = ">=3.10"
 license = "MIT"
@@ -51,7 +51,7 @@ packages = ["format", "packs", "analysis", "match", "scripts"]
 [tool.setuptools.package-data]
 analysis = ["loss_profiles.json", "loss_profiles-v2.json", "loss_profiles-v3.json"]
 packs = ["*/manifest.json", "*/recipes.json", "*/tone.md", "*/eq_basis.json", "*/drive_curve.json"]
-scripts = ["au_probe.swift", "au_render.swift", "au_render_server.swift", "au_silence_check.swift"]
+scripts = ["au_probe.swift", "au_render.swift", "au_render_server.swift", "au_render_server_offline.swift", "au_silence_check.swift"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

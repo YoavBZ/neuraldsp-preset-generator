@@ -402,6 +402,15 @@ lives in the linked documents. Last updated 2026-12-13.
   presets through CC-BY riffs, with a one-file phone version. Whether a real ear
   picks better with it was tested once and came out inconclusive
   ([results](listening-check-results.md)).
+  - Tone King X on the listening tools (0.7.144): `scripts/audition.py` and `scripts/render_listening_guitar.py` render it
+    through `scripts/au_render_server_offline.swift`, a byte-for-byte copy of learn's offline server
+    (`phase_board_tk_amend_7`). The shared server never tells the plugin that it renders offline; on learn's copy of it a
+    Lead preset, or one with the effects section off, came out as exact silence. On learn's side 127 of the 128 factory
+    presets were rendered (`Default.xml` was not), on the prototype of this server: all sound, bit-identical in a fresh and
+    a reused process (nobody has listened to them). A render the plugin or its server fails is now reported as their
+    fault, never as a silent preset. Morgan's renderer and all preset files are unchanged.
+    The two tools themselves, 2026-12-25: 6 renders of 4 factory presets (Lead and Rhythm, effects section on and off) all
+    sound from the first kept sample, and the two presets sent through both tools are bit-identical. Unheard.
 - **`match`** without a DI describes the recording and keeps the starting preset: no
   song-only search has been shown to get closer
   ([re-check: void](no-di-rule-under-the-judge-results.md)). With the same take's DI it

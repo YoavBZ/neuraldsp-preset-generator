@@ -11,12 +11,15 @@ in (`packs/layout.py`), and rendered as knob edits on the plugin's own state.
 Morgan renders on Morgan Amps Suite X and Tone King on Tone King Imperial MKII X
 (`--pack toneking_x`); the original Tone King's pack is retired, so its files are
 refused here. For a plugin that omits opening notes while starting, --preroll-s
-renders silence before the DI and crops exactly those frames from the output.
-The sidecar records both the audible DI and the longer render-input hash.
+renders silence before the DI and crops exactly those frames from the output;
+Tone King X opens every render with 27 ms of exact zeros, so it refuses less.
+The sidecar records both the audible DI and the longer render-input hash, and for
+Tone King X the render server it used.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import pathlib
@@ -194,8 +197,9 @@ def main():
     pack = load_pack(args.pack)
     from analysis import io
     from match.renderer import _hash_audio
-    from match.renderer_au import AudioUnitRenderer
+    from _listening_renderer import check_preroll, listening_renderer, render_server, stop_on_plugin_fault
 
+    check_preroll(args.pack, args.preroll_s)
     source_sha = _sha(source_path)
     di_sha = _sha(di_path)
     source_warnings = []
@@ -205,8 +209,8 @@ def main():
     amp = _amp(mapped, pack)
     di_audio = io.load(di_path)
     di = di_audio.mono()
-    renderer = AudioUnitRenderer(args.pack, process_policy="fresh")
-    try:
+    with (stop_on_plugin_fault(args.pack, source_path.name),
+          contextlib.closing(listening_renderer(args.pack)) as renderer):
         metadata = renderer.metadata()
         if "process=fresh" not in metadata.quality_mode:
             raise ValueError("renderer did not report a fresh process")
@@ -245,12 +249,11 @@ def main():
                   "state_preflight": None,
                   "applied_settings": mapped,
                   "source_warnings": source_warnings,
-                  "renderer": metadata.as_dict()}
+                  "renderer": metadata.as_dict(),
+                  **render_server(args.pack)}
         _write_text(sidecar, json.dumps(record, indent=2, allow_nan=False) + "\n")
         print(json.dumps({"audio": str(out), "record": str(sidecar),
                           "amp_model": amp, "process_policy": "fresh"}))
-    finally:
-        renderer.close()
 
 
 if __name__ == "__main__":
