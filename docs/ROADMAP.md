@@ -345,7 +345,7 @@ lives in the linked documents. Last updated 2026-12-13.
   rerun read TKR-ok (139 renders). A 20-render check found no control that arrives a render late. The search keeps 52 of 53
   controls (`phase_board_tk_amend_4`). The search check A2 read TKS-works (870 renders, by the score, three recordings on Rhythm; unheard).
   The fifth amendment (`phase_board_tk_amend_5`) sets Phase B: about 3.9k renders, the first song as its own check, 7 cards. Next:
-  UB1 to UB3's code, then the runs. The deciding read is brdtk-1, by ear, after survey6. The fits on
+  UB1 to UB3's code (UB1, the route, is in; `phase_board_tk_amend_6` says what a song that stops does), then the runs. The deciding read is brdtk-1, by ear, after survey6. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB

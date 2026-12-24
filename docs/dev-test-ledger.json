@@ -36400,6 +36400,38 @@
      "a2": 870
     }
    },
+   "phase_board_tk_amend_6": {
+    "declared": "2026-12-24, after the review of the fifth amendment (PASS) and before anything of Phase B ran; a technical amendment by the orchestrator, on the reviewer's advice",
+    "amends": "phase_board_tk",
+    "reason": "a song that is not a check and stops on a crash or a silent render had no declared ending: it came back to the orchestrator, and a repeat would have stopped at the same place",
+    "changed_after_the_data": "no: no brd-tk-now preset, no song and no page of Phase B existed",
+    "check_text": {
+     "phase_board_tk_check": "one point of the audit that the row leaves out: on the same three targets Tone King ended slightly farther than Morgan, by the score. That is too few to say which plugin is better. The row stays as sealed"
+    },
+    "supersedes": "in phase_board_tk_amend_5's calls, that such a stop on a song that is no check comes back to the orchestrator: it still does, once, for its cause",
+    "stays": "the check songs' rule and TKP, the silence rule (a silent render is never scored), every table, count of cards and render rule, every recipe file",
+    "note": "phase_board_tk and its five earlier amendments stay as declared. A place that is new has no text in phase_board_tk",
+    "new_places": [
+     "rules.stopped_song",
+     "schemas.cause"
+    ],
+    "now": {
+     "rules.now": [
+      "one headless generate run a song, by brd-now's audited runner rules (board_e0, real_song_exam), one rerun at most; the main preset only, never a second starting point; the plugin commit passed explicitly, the same for every run",
+      "a run that answers 'heavier', has no starting preset, or fails its one rerun: the entry is the crunch factory start made dry, on Rhythm, counted and shown beside its card",
+      "a new root of its own directly under the home folder, not ~/gtr-board (it holds brd-now's map and plugin copy)",
+      "no run may see the user's own presets (U4's requirements, 2026-12-19): reads of every plugin's preset User folder are denied for Read and for Bash; the runner check probes both and refuses to start if either gets through; the audit stops on any User-folder path and on any user preset's file name in a tool result; collect refuses a template outside X's factory folders",
+      "collect replays the recorded command and refuses a different preset; it mirrors board_e0's take_preset and cmd_collect, which are Morgan-wired",
+      "sealed as phase_board_tk_now before any search on a song",
+      "its record (now/entry.json, sealed by hash) also holds the tags whose preset is on Lead, the pooled count of presets a channel, and how many of the 11 presets are different once the effects are off (`distinct_dry`). The orchestrator is told that count before the page; it is not in the ledger and not told to the user before the page is answered, unless he asks",
+      "the Morgan X User folder is hashed before the first run (SURVEY6_RULE)",
+      "the user is told, before he answers the page, that something about it is being held back, and that he gets it if he asks"
+     ],
+     "rules.stopped_song": "a song that is not a check and stops on a crash or a silent render: the stop is recorded in its folder (fault.json), nothing of it is scored, and the run ends there. Once its cause is recorded beside the checks' records (songs-check/, kept outside git, naming that stop by its sha256), the song runs once more, in songs-pass2/. A second stop gives it no card: it is reported with its reason, it counts as its given preset in the beside score, as a song that fell back does, and the other songs go on. There is no third run. One more run is up to 346 renders beyond Phase B's total",
+     "schemas.cause": "tk-cause-1"
+    },
+    "renders": 0
+   },
    "phase_board_tk_recipe": {
     "recipe_sha256": "27985d162491aa12f7fee8c82b0a889b17b0bade6b5b140caad4da473377d77d",
     "factory_sha256": "9f3c09b03924affb6f49dccaa036f28d8db689e8249dbb6028946cd63171eac4"

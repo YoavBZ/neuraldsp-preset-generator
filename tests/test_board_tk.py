@@ -1284,7 +1284,8 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
     e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
-         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4), T.KEY_AMEND_5: T.amendment(T.KEY_AMEND_5)}
+         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4), T.KEY_AMEND_5: T.amendment(T.KEY_AMEND_5),
+         T.KEY_AMEND_6: T.amendment(T.KEY_AMEND_6)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
@@ -1384,6 +1385,53 @@ def test_no_render_starts_while_the_user_is_at_the_plugin(tmp_path):
             T.require_quiet(tmp_path)
     path.write_text('{"quiet": false}')
     T.require_song(T.STUB_TAGS[3], None, tmp_path, e)
+
+
+def test_a_song_that_is_no_check_has_one_more_run_only_after_a_stop_with_its_cause():
+    tags, other = T.STUB_TAGS, T.STUB_TAGS[3]
+    seal, passes = {T.KEY_PRE: {"tkp": OK, "sha256": SHA}}, {("first", 1): (OK, SHA)}
+
+    def why(stop, pass2=True, entry=seal):
+        return T.song_refusal(other, tags, (), entry, passes, pass2, stop)
+    stop = {"fault_sha256": "0", "cause": True, "again": False, "second": False}
+    assert why(stop) is None and why({**stop, "again": True}) is None            # a run that resumes reads it
+    assert "did not stop" in why(None) and "is not recorded" in why({**stop, "cause": False}) and "stopped twice" in why({**stop, "second": True})
+    assert "does not hold TKP-ok" in why(stop, entry={})                         # the check comes first, whatever stopped
+    assert "one more pass follows" in T.song_refusal(tags[0], tags, (), seal, passes, True, stop)    # a check's is TKP's
+
+
+def test_a_stop_and_its_cause_are_read_from_the_files(tmp_path):
+    tag = T.STUB_TAGS[3]
+    one, two = (T.path_of(n, tmp_path, tag=tag) for n in ("song", "song_pass2"))
+
+    def put(folder, name, text="{}"):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / T.RUN_FILES[name]).write_text(text)
+
+    def reads():
+        return T.run_state(tag, tmp_path), T.counted_folder(tag, tmp_path)
+    assert T.stored_stop(tag, tmp_path) is None and reads() == ("open", one)
+    put(one, "fault")
+    assert reads() == ("stopped", one)
+    cause = T.path_of("cause", tmp_path, tag=tag)
+    cause.parent.mkdir(parents=True)
+    good = T.cause_doc(tag, tmp_path, "made up")
+    assert T.record_problems("cause", good) == []
+    for doc in ("", "[]", json.dumps({**good, "cause": " "}), json.dumps({**good, "cause": None}), json.dumps({**good, "tag": "x"}),
+                json.dumps({**good, "fault_sha256": "0"}), json.dumps(T.cause_doc(tag, tmp_path))):
+        cause.write_text(doc)
+        assert T.stored_stop(tag, tmp_path)["cause"] is False, doc
+    cause.write_text(json.dumps(good))
+    assert T.stored_stop(tag, tmp_path) == {"fault_sha256": good["fault_sha256"], "cause": True, "again": False, "second": False}
+    put(two, "route")
+    assert reads() == ("done", two)
+    (two / T.RUN_FILES["route"]).unlink()
+    put(two, "fault")
+    assert reads() == ("no_card", two)
+    for f in (one, two):
+        (f / T.RUN_FILES["fault"]).unlink()
+    put(one, "route")
+    assert reads() == ("done", one)
 
 
 def test_the_song_guard_reads_the_sealed_files(tmp_path):
@@ -1854,7 +1902,7 @@ def test_ub1s_interface_is_kept_apart_until_it_is_in():
 def test_ub3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
     """UB3's runner and page, written as they would be, on the stand-ins alone: the first song, its check, the Lead check, the rest."""
     lead = T.STUB_TAGS[6]
-    does = {T.STUB_TAGS[2]: "tame_level", T.STUB_TAGS[3]: "same", T.STUB_TAGS[0]: "fault"}
+    does = {T.STUB_TAGS[2]: "tame_level", T.STUB_TAGS[3]: "same", T.STUB_TAGS[0]: "fault", T.STUB_TAGS[8]: "fault"}
     T.install_stubs(monkeypatch, "tk_route", "board_tk_now", phase="B", data=tmp_path, songs=does)
     from learn import board_tk_now, tk_route
 
@@ -1879,12 +1927,22 @@ def test_ub3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
     from learn import tk_route
 
     assert check("first", True)[1] == "TKP-ok" and check("lead")[1] == "TKP-ok"
-    recs = {t: tk_route.song_route(t, entry[t]["settings"], entry[t]["cls"], data=tmp_path, folder=T.counted_folder(t, tmp_path))
-            for t in T.run_order(T.STUB_TAGS, [lead])}
+    def one(t, pass2=False):
+        return tk_route.checked_route(t, entry[t]["settings"], entry[t]["cls"], data=tmp_path, pass2=pass2)
+    rest = [t for t in T.run_order(T.STUB_TAGS, [lead]) if t not in checks.values()]
+    for t in rest:                                                               # STOPPED_RULE: a stop, its cause, one more run, and on
+        if one(t) is None:
+            assert T.run_state(t, tmp_path) == "stopped" and t == T.STUB_TAGS[8]
+            with pytest.raises(SystemExit, match="the cause of its stop"):
+                one(t, True)
+            T._stub_write(T.path_of("cause", tmp_path, tag=t), T.cause_doc(t, tmp_path, "made up"))
+            assert one(t, True) is None
+    assert [t for t in rest if T.run_state(t, tmp_path) == "no_card"] == [T.STUB_TAGS[8]]
+    recs = {t: json.loads((T.counted_folder(t, tmp_path) / T.RUN_FILES["route"]).read_text()) for t in T.STUB_TAGS if t != T.STUB_TAGS[8]}
     assert all(T.record_problems("route", r) == [] for r in recs.values()) and recs[T.STUB_TAGS[2]]["code"] == "tame_level"
     differ = [t for t, r in recs.items() if not T.same_sound(r["settings"], entry[t]["settings"], T.stub_factory()["neutral"])]
-    assert set(T.STUB_TAGS) - set(differ) == {T.STUB_TAGS[2], T.STUB_TAGS[3]}
-    assert len(T.page_songs(T.STUB_TAGS, differ)) == 7 and len(T.page_songs(T.STUB_TAGS, differ, more=True)) == 2
+    assert set(T.STUB_TAGS) - set(differ) == {T.STUB_TAGS[i] for i in (2, 3, 8)}
+    assert len(T.page_songs(T.STUB_TAGS, differ)) == 7 and len(T.page_songs(T.STUB_TAGS, differ, more=True)) == 1
 
 
 def test_u2_and_u3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
@@ -1969,15 +2027,17 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
                               "rates.renders_per_song", "phases.B.renders", "phases.B.order", "controls.groups.5.rule",
                               "guards.board_tk_page", "schemas.pre", "schemas.folder_hashes", *(f"rules.{k}" for k in (
                                   "route", "fallbacks.reference", "fallbacks.both_cabs_off", "now", "page", "both_cabs_off", "window",
-                                  "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))}}
+                                  "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))},
+              T.KEY_AMEND_6: {"rules.now", "rules.stopped_song", "schemas.cause"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
+    assert list(T.AMENDED) == list(places)                                       # in order: rules.now is changed twice
     for key, paths in places.items():
         amend = T.amendment(key)
         assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == paths
         for path, text in amend["now"].items():
-            (a, k), (b, _) = T._place(was, path), T._place(now, path)
-            assert b[k] == text and (k not in a if T.V1[key][path] is T.ABSENT else text != a[k])
-            a[k] = b[k]                                                          # put in, the sealed row is the code's
+            a, k = T._place(was, path)
+            assert k not in a if T.V1[key][path] is T.ABSENT else text != a[k]
+            a[k] = text                                                          # all put in, in order, the sealed row is the code's
         assert amend["amends"] == T.KEY
         if key in (T.KEY_AMEND, T.KEY_AMEND_2):
             assert amend["declared"].startswith("2026-12-23") and "nothing had been rendered" in amend["state"] and amend["renders"] == 0
@@ -1991,6 +2051,10 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert fifth["renders"] == {"before": 224, "a2": 870} and "1,094 renders so far: 224" in fifth["state"] and 224 + 870 == 1094
     assert set(fifth["new_places"]) == {p for p in places[T.KEY_AMEND_5] if T.V1[T.KEY_AMEND_5][p] is T.ABSENT} and "tables.TKP" in fifth["new_places"]
     assert now["controls"]["groups"][5]["group"] == "right cab" and T.KEY_PRE in fifth["now"]["rules.first_song"]
+    sixth = T.amendment(T.KEY_AMEND_6)
+    assert sixth["renders"] == 0 and set(sixth["new_places"]) == {"rules.stopped_song", "schemas.cause"}
+    assert sixth["now"]["rules.now"][:-1] == fifth["now"]["rules.now"] and "held back" in sixth["now"]["rules.now"][-1]
+    assert "slightly farther than Morgan" in sixth["check_text"][T.KEY_CHECK] and "too few" in sixth["check_text"][T.KEY_CHECK]
     fourth = T.amendment(T.KEY_AMEND_4)
     assert fourth["renders"] == {"a1": 11, "a1_rerun": 139, "diagnostic": 54, "late_check": 20}
     assert f"{sum(fourth['renders'].values())} in all" in fourth["state"] and "No search and no fit had run" in fourth["state"]
@@ -2012,7 +2076,7 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 6] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3, T.KEY_AMEND_4, T.KEY_AMEND_5]
+    assert list(board)[at + 1:at + 7] == list(T.AMENDED) and len(T.AMENDED) == 6
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 

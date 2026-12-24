@@ -3643,6 +3643,12 @@ page, and not the 4 more cards, a product switch, the fits or any training. The 
 
 Next: the route's changes, brd-tk-now's runner and the page (UB1 to UB3), in parallel; then the runs.
 
+**The sixth amendment and the route's changes, 2026-12-24** (`phase_board_tk_amend_6`, before anything of Phase B ran; zero
+renders). A song that is not a check and stops on a crash or a silent render runs once more after its cause is recorded; a second
+stop gives it no card, it is reported with its reason, and the other songs go on. `learn/tk_route.py` now has Phase B's form
+(UB1): the judge on both halves, the one guard against both cabs off, the three kept renders, and the check song's record. A2's
+folders keep A2's form.
+
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
   - **brd-tk-tame:** brd-tame's steps started from brd-tk-now's preset, with no training (the user's yes, 2026-12-24).
