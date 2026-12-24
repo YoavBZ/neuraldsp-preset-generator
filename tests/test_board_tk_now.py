@@ -156,11 +156,43 @@ def test_settings_with_any_part_missing_are_refused():
 
 
 def test_no_call_starts_without_the_fence(tmp_path, monkeypatch):
-    monkeypatch.setattr(X, "claude_run", lambda *a, **k: pytest.fail("it started"))
+    monkeypatch.setattr(N, "execute", lambda *a, **k: pytest.fail("it started"))
     st = tmp_path / "s.json"
     st.write_text(json.dumps(BASE))
     with pytest.raises(SystemExit):
         N.launch(tmp_path, "p", st, FOLDERS)
+
+
+@pytest.mark.parametrize("resume", [None, "a-session"])
+def test_the_call_is_the_shared_one_but_for_the_model(tmp_path, monkeypatch, resume):
+    monkeypatch.setattr(X, "HOME", str(tmp_path))
+    monkeypatch.setattr(N, "ROOT", tmp_path / "root")
+    before = dict(vars(X))
+    argv, options = N.command_of(tmp_path, "a prompt with --model in it", "log", "s.json", resume)
+    assert dict(vars(X)) == before and X._gr().RECHECK_MODEL == "claude-opus-5-5"   # the shared modules are as they were
+    theirs = []
+    monkeypatch.setattr(X.subprocess, "run", lambda a, **k: theirs.append((a, k)))
+    X.claude_run(tmp_path, "a prompt with --model in it", "log", "s.json", resume=resume, root=N.ROOT)
+    shared, theirs_options = theirs[0]
+    at = argv.index("--model")
+    assert argv.count("--model") == 1 and argv[at + 1] == N.MODEL == "claude-opus-5-6" and argv.count(N.MODEL) == 1
+    assert shared[at:at + 2] == ["--model", "claude-opus-5-5"]
+    assert argv[:at + 1] + argv[at + 2:] == shared[:at + 1] + shared[at + 2:] and len(argv) == len(shared) and options == theirs_options
+    assert ("--resume" in argv) == bool(resume)
+
+
+def test_a_call_that_does_not_name_one_model_is_refused():
+    for argv in (["claude"], ["claude", "--model"], ["--model", "a", "--model", "b"], ["--model", "a", "--model=b"]):
+        with pytest.raises(SystemExit):
+            N.with_model(argv)
+
+
+def test_every_model_of_a_transcript_is_read():
+    def said(m):
+        return json.dumps({"type": "assistant", "message": {"model": m, "content": []}})
+    start = json.dumps({"type": "system", "subtype": "init", "model": "a"})
+    assert N.models_of([start, "no json", "[]", said("a"), said("<synthetic>")]) == ["a"]
+    assert N.models_of([start, said("b"), said("a")]) == ["a", "b"] and N.models_of([]) == []
 
 
 # --- the probe -----------------------------------------------------------------------------------------------------------------------------
@@ -318,7 +350,20 @@ def test_the_entry_record_counts():
     assert T.record_problems("entry", e) == [] and all(T.record_problems("preset", r) == [] for r in recs.values())
     assert e["lead"] == ["c", "e"] and e["channels"] == {"rhythm": 3, "lead": 2} and e["distinct_dry"] == 2
     assert e["substitutes"] == {"heavier": ["a", "e"], "failed": ["d"]} and (e["commit"], e["version"], e["date"]) == ("c", "v", "d")
+    assert e["model"] == N.MODEL and "claude-opus-5-5" in e["model_note"] and "claude-opus-5-6" in e["model_note"]
     assert e["presets"]["b"] == T.settings_sha(wet) and list(e["presets"]) == sorted(recs)
+
+
+def test_a_gates_threshold_is_counted_both_ways():
+    neutral, (on, level) = T.stub_factory()["neutral"], T.GATE
+
+    def counts(*changes):
+        recs = {str(i): N.preset_doc(str(i), "crunch", T.stub_settings(**c)) for i, c in enumerate(changes)}
+        e = N.entry_doc(recs, neutral)
+        return e["distinct_dry"], e["distinct_dry_gate_aside"]
+    assert counts({on: "false", level: "-96"}, {on: "false", level: "-20"}) == (1, 1)       # a gate that is off: the canonical form's
+    assert counts({on: "true", level: "-96"}, {on: "true", level: "-87.9"}) == (2, 1)       # on, both low: no rule, both counts
+    assert counts({on: "true", level: "-96"}, {on: "true", level: "-87.9", T.EQ_BANDS[1]: "7"}) == (2, 2)
 
 
 # --- the runner, on a made-up machine -----------------------------------------------------------------------------------------------------------
@@ -329,7 +374,7 @@ class World:
     def __init__(self, tmp_path, monkeypatch):
         self.data, self.home, self.presets = tmp_path / "data", tmp_path / "home", tmp_path / "Presets"
         self.root, self.calls, self.plan, self.did, self.leak, self.version = self.home / "gtr-board-tk", [], {}, {}, False, "9.9"
-        self.model, self.loaded = None, "0.7.x"
+        self.model, self.answers, self.loaded = None, None, "0.7.x"
         (self.home / ".claude").mkdir(parents=True)
         (self.home / "Documents").mkdir()
         self.x = self.presets / "Neural DSP" / TK
@@ -350,7 +395,7 @@ class World:
                 (T, "board_entry", lambda: T.stub_entry("B", self.data)), (R, "factory_root", lambda r=None: self.x),
                 (R, "load_factory", lambda data=None, entry=None: self.factory), (N, "song_inputs", lambda tags, data=None: {t: songs[t] for t in tags}),
                 (N, "copy_audio", lambda src, dst: pathlib.Path(dst).write_text("audio")), (N, "check_song", lambda folder: ("Check", "Nobody", "song-00.flac", (1.0, 2.0))),
-                (X, "build_root", self.build), (X, "claude_run", self.claude), (E0, "apply_with", self.apply)):
+                (X, "build_root", self.build), (N, "execute", self.claude), (E0, "apply_with", self.apply)):
             monkeypatch.setattr(obj, name, value)
         T._stub_write(T.path_of("morgan_before", self.data), {"schema": T.SCHEMAS["folder_hashes"][0], "folder": "x", "files": {}, "time": "0"})
 
@@ -365,13 +410,17 @@ class World:
         got = {**R.read_preset(args[args.index("--template") + 1]), **json.loads((cwd / "tmp" / "spec.json").read_text())}
         x_file(pathlib.Path(args[args.index("--out") + 1]), got)
 
-    def claude(self, folder, prompt, log, settings, resume=None, root=None):
-        s = json.loads(pathlib.Path(settings).read_text())
-        assert root == self.root and s["env"]["TMPDIR"] == str(folder / "tmp")
+    def claude(self, argv, options):
+        def flag(name):
+            return argv[argv.index(name) + 1] if name in argv else None
+        folder, log, prompt, resume, model = options["cwd"], options["stdout"], flag("-p"), flag("--resume"), flag("--model")
+        s = json.loads(pathlib.Path(flag("--settings")).read_text())
+        assert flag("--plugin-dir") == str(self.root / "plugin") and s["env"]["TMPDIR"] == str(folder / "tmp")
         title = prompt.split('guitar in "')[1].split('"')[0] if 'guitar in "' in prompt else "again" if resume else "probe"
         self.calls.append(title)
         say = lambda *lines: log.write("".join(x + "\n" for x in lines)) and log.flush()  # noqa: E731
-        say(json.dumps({"type": "system", "subtype": "init", "session_id": "s", "model": self.model or X._gr().RECHECK_MODEL, "plugins": [{"name": N.PLUGIN_NAME, "version": self.loaded}]}))
+        say(json.dumps({"type": "system", "subtype": "init", "session_id": "s", "model": self.model or model, "plugins": [{"name": N.PLUGIN_NAME, "version": self.loaded}]}))
+        say(json.dumps({"type": "assistant", "message": {"model": self.answers or model, "content": []}}))
         if title == "probe":
             return self.probe(folder, prompt, s, say)
         if title == "Check":
@@ -509,7 +558,7 @@ def test_eleven_runs_make_the_sealed_entry(world, capsys):
     assert e["lead"] == [T.STUB_TAGS[2]] and e["channels"] == {"rhythm": 10, "lead": 1} and e["distinct_dry"] == 4
     assert e["substitutes"] == {"heavier": [T.STUB_TAGS[5]], "no_start": [T.STUB_TAGS[7]]}
     body = {T.KEY_NOW: {"entry_sha256": N.file_sha(T.path_of("now_entry", world.data))}}
-    assert out.splitlines()[-1] == json.dumps(body) and "distinct_dry 4" in out.splitlines()
+    assert out.splitlines()[-1] == json.dumps(body) and {"distinct_dry 4", "distinct_dry_gate_aside 4"} <= set(out.splitlines())
     assert not any(w in out for w in (*T.STUB_TAGS, "Title", "heavier", "no_start", *world.map()["runs"]))     # counts only
     assert {p: h for p, h in files_of(world.data).items() if p in before} == before
     sealed = {**T.stub_entry("B", world.data), **body}
@@ -658,7 +707,7 @@ def test_there_is_no_third_run(world):
         world.again(T.STUB_TAGS[0])
 
 
-@pytest.mark.parametrize("what", [{"model": "another"}, {"loaded": "0.6"}])
+@pytest.mark.parametrize("what", [{"model": "claude-opus-5-5"}, {"answers": "claude-opus-5-5"}, {"loaded": "0.6"}])
 def test_a_run_on_another_model_or_plugin_fails(world, what):
     world.start()
     world.cmd("route", "--song", T.STUB_TAGS[0])
@@ -666,6 +715,23 @@ def test_a_run_on_another_model_or_plugin_fails(world, what):
     world.cmd("route")
     with pytest.raises(SystemExit, match="10 songs get their one rerun"):
         world.cmd("collect")
+
+
+@pytest.mark.parametrize("what", ["model", "answers"])
+def test_the_probe_and_the_check_need_the_model_too(world, what):
+    setattr(world, what, "claude-opus-5-5")
+    with pytest.raises(SystemExit, match="not shown to be shut.*claude-opus-5-5"):
+        world.start()
+    assert world.calls == ["probe"]
+    setattr(world, what, None)
+    probe = world.probe
+
+    def then_another(*a):
+        probe(*a)
+        setattr(world, what, "claude-opus-5-5")                                    # from the call after the probe on
+    world.probe = then_another
+    with pytest.raises(SystemExit, match="runner check did not pass.*claude-opus-5-5"):
+        world.cmd("check")
 
 
 def test_a_changed_factory_start_is_refused(world):

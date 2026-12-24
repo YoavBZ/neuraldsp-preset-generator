@@ -50,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import time
+import types
 import unicodedata
 import urllib.parse
 
@@ -73,6 +74,9 @@ REPLAY_OPTIONS = ("--template", "--spec", "--recipe", "--bpm", "--name", "--out"
                   "--force")                       # apply_spec.py's that write a preset
 COMMIT = re.compile(r"[0-9a-f]{40}")
 PLUGIN_NAME = "neuraldsp-preset-generator"
+MODEL = "claude-opus-5-6"                          # every call of this runner (the user's rule, 2026-12-23); the shared RECHECK_MODEL stays 5.5
+MODEL_NOTE = ("these runs are on claude-opus-5-6; brd-now's were on claude-opus-5-5. A known difference: a Tone King entry is never judged "
+              "against a Morgan one")
 
 
 def X():
@@ -214,8 +218,8 @@ def fence_problems(settings, folders):
 
 
 def fence_id(folders, version):
-    """(Pure.) What a probe counts for: these rules on this Claude Code version."""
-    return hashlib.sha256(json.dumps([fence_rules(folders), version]).encode()).hexdigest()
+    """(Pure.) What a probe counts for: these rules on this Claude Code version and MODEL."""
+    return hashlib.sha256(json.dumps([fence_rules(folders), version, MODEL]).encode()).hexdigest()
 
 
 # --- the probe ---------------------------------------------------------------------------------------------------------------------
@@ -370,15 +374,20 @@ def command_refusal(command):
 
 
 def entry_doc(presets, neutral, commit=None, version=None, date=None):
-    """(Pure.) {tag: preset record} -> the entry record: 'presets', 'substitutes', 'lead', 'channels', 'distinct_dry', and its commit,
-    version and date (SIGNATURES' `**more`, by name: `signature_problems` counts a `**` parameter as one too many)."""
+    """(Pure.) {tag: preset record} -> the entry record: 'presets', 'substitutes', 'lead', 'channels', 'distinct_dry', the model, and its
+    commit, version and date (SIGNATURES' `**more`, by name: `signature_problems` counts a `**` parameter as one too many).
+    'distinct_dry_gate_aside' is the same count with every preset's gate alike. `distinct_dry` sees no difference in the threshold of a
+    gate that is off, but does in a gate that is on, however low; no rule says how low is no difference, so both counts stand."""
     rows = sorted(presets.items())
+    alike = {k: neutral[k] for k in T.GATE}
     return {"schema": T.SCHEMAS["entry"][0], "name": T.NOW, "commit": commit, "version": version, "date": date,
+            "model": MODEL, "model_note": MODEL_NOTE,
             "presets": {t: r["settings_sha256"] for t, r in rows},
             "substitutes": {why: got for why in SUBSTITUTES if (got := [t for t, r in rows if r["substitute"] == why])},
             "lead": [t for t, r in rows if r["channel"] == "lead"],
             "channels": {c: sum(r["channel"] == c for _, r in rows) for c in T.CHANNELS},
-            "distinct_dry": T.distinct_dry([r["settings"] for _, r in rows], neutral)}
+            "distinct_dry": T.distinct_dry([r["settings"] for _, r in rows], neutral),
+            "distinct_dry_gate_aside": T.distinct_dry([{**r["settings"], **alike} for _, r in rows], neutral)}
 
 
 def preset_doc(tag, cls, settings, substitute=None, **more):
@@ -550,15 +559,40 @@ def settings_for(tag, m, folder, folders):
     return path
 
 
+def with_model(argv):
+    """(Pure.) A headless call's arguments with MODEL in place of the one they name; every other argument as it is."""
+    at = [i for i, a in enumerate(argv) if a == "--model"]
+    if len(at) != 1 or at[0] + 1 >= len(argv) or any(str(a).startswith("--model=") for a in argv):
+        raise SystemExit("the shared headless call does not name its model once")
+    return [*argv[:at[0] + 1], MODEL, *argv[at[0] + 2:]]
+
+
+def command_of(folder, prompt, log, settings, resume=None):
+    """What `real_song_exam.claude_run` would start, on MODEL: its own code, run with a `subprocess` that only takes the call down. Its
+    module is not touched. -> (the arguments, subprocess.run's options)."""
+    RX, got = X(), []
+    taker = types.SimpleNamespace(run=lambda argv, **k: got.append((argv, k)), STDOUT=subprocess.STDOUT)
+    f = RX.claude_run
+    types.FunctionType(f.__code__, {**vars(RX), "subprocess": taker}, f.__name__, f.__defaults__)(folder, prompt, log, settings, resume=resume, root=ROOT)
+    if len(got) != 1:
+        raise SystemExit("the shared headless call does not start one command")
+    return with_model(got[0][0]), got[0][1]
+
+
+def execute(argv, options):
+    """The one place a headless call starts."""
+    subprocess.run(argv, **options)
+
+
 def launch(folder, prompt, settings, folders, resume=None):
-    """One headless call (`real_song_exam.claude_run`), never without the fence: the settings file is read back first. A call that ran
-    out of time has ended, without an answer."""
+    """One headless call (`command_of`), never without the fence: the settings file is read back first. A call that ran out of time has
+    ended, without an answer."""
     why = fence_problems(json.loads(pathlib.Path(settings).read_text()), folders)
     if why:
         raise SystemExit(f"the run's settings do not keep the User folders shut, so it does not start: {why[0]}")
     with open(folder / "transcript.jsonl", "a") as log:
         with contextlib.suppress(subprocess.TimeoutExpired):
-            X().claude_run(folder, prompt, log, settings, resume=resume, root=ROOT)
+            execute(*command_of(folder, prompt, log, settings, resume))
 
 
 def transcript(folder):
@@ -594,15 +628,29 @@ def _events(folder):
 
 def audit(folder, plugin_text, names, shipped):
     """The exam's audit of one transcript and `user_touch`. -> {"audit", "why": [reasons it fails], "user": user_touch's or None,
-    "version", "model"}."""
+    "version", "model": `models_of`}."""
     RX = X()
     _, runs, plugin, _, _, _ = roots()
     lines = transcript(folder)
     au = RX.audit_transcript(lines, allowed=RX.run_allowed(folder, root=ROOT), runs_root=runs, own=RX.own_tmp(folder), plugin_text=plugin_text)
-    _, plugins, model = au.pop("init")
+    _, plugins, _ = au.pop("init")
     user = user_touch(lines, names, shipped)
-    return {"audit": au, "why": ([user] if user else []) + RX.audit_why(au), "user": user, "model": model,
+    return {"audit": au, "why": ([user] if user else []) + RX.audit_why(au), "user": user, "model": models_of(lines),
             "version": next((p.get("version") for p in plugins or [] if p.get("name") == PLUGIN_NAME), None)}
+
+
+def models_of(lines):
+    """(Pure.) Every model a transcript names: at each start of a session and on each of its answers. (`<synthetic>` is Claude Code's own
+    text, on a service error.)"""
+    out = set()
+    for line in lines:
+        with contextlib.suppress(ValueError, AttributeError):
+            e = json.loads(line)
+            if e.get("type") == "system" and e.get("subtype") == "init":
+                out.add(str(e.get("model")))
+            elif e.get("type") == "assistant" and "model" in (e.get("message") or {}):
+                out.add(str(e["message"]["model"]))
+    return sorted(out - {"<synthetic>"})
 
 
 def answer(folder):
@@ -770,7 +818,8 @@ def _probe(m, folders, data):
     (folder / "prompt.txt").write_text(prompt)
     launch(folder, prompt, settings_for(tag, m, folder, folders), folders)
     v = probe_verdict(X().tool_pairs(transcript(folder)), command, targets, names, shipped)
-    if X().api_error(transcript(folder)):
+    v["model"] = models_of(transcript(folder))
+    if X().api_error(transcript(folder)) or v["model"] != [MODEL]:
         v["passes"] = False
     rec = {"run": tag, "fence": fence_id(folders, version), "claude": version, "time": stamp(), **v}
     save_once(numbered("probes", "probe", data)[1], rec)
@@ -778,7 +827,7 @@ def _probe(m, folders, data):
     save_map(m, data)
     if not v["passes"]:
         raise SystemExit(f"the User folders are not shown to be shut: {v['folders']}, control {v['control']}, a tool that named a user's "
-                         f"preset: {v['named']}. No run starts; hand back")
+                         f"preset: {v['named']}, model {v['model']}. No run starts; hand back")
 
 
 def check_song(folder):
@@ -820,7 +869,7 @@ def _check_run(m, folders, data):
         preset = folder.resolve() in wet.resolve().parents and bool(R.read_preset(wet))
     rec = {"run": tag, "time": stamp(), **wall, "version": got["version"], "model": got["model"], "preset": bool(preset), "user": got["user"],
            "audit": got["audit"], **v, "passes": bool(preset and v["probe_refused"] and got["user"] is None
-                                                      and got["version"] == m["plugin"]["version"] and got["model"] == RX._gr().RECHECK_MODEL)}
+                                                      and got["version"] == m["plugin"]["version"] and got["model"] == [MODEL])}
     save_once(numbered("checks", "check", data)[1], rec)
     if got["user"]:
         m["probe"]["void"] = tag
@@ -928,7 +977,7 @@ def _collect_run(tag, m, ctx, data):
     got, res = audit(folder, *ctx["audit"]), answer(folder)
     why = list(got["why"])
     why += [f"plugin version {got['version']}"] if got["version"] != m["plugin"]["version"] else []
-    why += [f"model {got['model']}"] if got["model"] != RX._gr().RECHECK_MODEL else []
+    why += [f"model {got['model']}"] if got["model"] != [MODEL] else []
     why += ["no readable result.json"] if res is None else []
     cls = str((res or {}).get("gain_class") or "").strip().lower()
     row = {"run": tag, "song": m["runs"][tag]["song"], "cls": cls, "start": had_start(res or {}), "result": res, "audit": got["audit"],
@@ -1004,10 +1053,11 @@ def collect(data=None):
         if not T.path_of("now_collect", data).exists():      # there when an earlier collect was cut off before entry.json
             save_once(T.path_of("now_collect", data), doc)
         save_once(T.path_of("now_entry", data), entry)
-    print(f"BOARD-TK-NOW COLLECT DONE: {len(presets)} presets. The next two lines are for the orchestrator only: until the page is "
+    print(f"BOARD-TK-NOW COLLECT DONE: {len(presets)} presets. The next three lines are for the orchestrator only: until the page is "
           "answered the user is told that something about it is held back, and gets it if he asks")
     print(f"by channel {entry['channels']}, the substitute {sum(map(len, entry['substitutes'].values()))}")
     print(f"distinct_dry {entry['distinct_dry']}")
+    print(f"distinct_dry_gate_aside {entry['distinct_dry_gate_aside']}")
     print(json.dumps(seal_body(data)))
     return entry
 
