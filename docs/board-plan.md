@@ -3654,6 +3654,9 @@ folders keep A2's form.
   run's settings deny the preset User folders to the file tools and to the shell. A probe has to show that this holds before any
   song's run may start, and each transcript is read for a touch afterwards. The runs are on a newer model than brd-now's
   (`claude-opus-5-6` against `claude-opus-5-5`), one more reason a Tone King entry is never judged against a Morgan one.
+  Every run's settings also hold Claude Code's largest limit for a command's output (`bashOutputMaxChars`, 128,000 characters). Past
+  the default, 30,000, a long output is saved outside the run's folder, and the audit fails the run for that path; two factory
+  presets shown in one command pass it. Two song runs were made before the setting; each run's record says which limit it had.
 - **`learn/board_tk_page.py` (UB3), the songs' runner and brdtk-1's page:** the check song alone, then the others; the key, the
   letters' files, the level match, the cards, the install and the read, each once and each behind its key on main.
   `phase_board_tk_songs` holds a hash a song and counts over all 11, so it tells nothing of one song.

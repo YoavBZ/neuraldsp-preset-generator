@@ -25,6 +25,10 @@ the 11 released songs. One headless run of the `generate` skill a song on the To
 - `collect` takes a preset only if it was built on a file of X's two factory folders, unchanged since factory.json
   (`template_refusal`), and replays its command with known options only.
 
+**A command's output stays in the run** (`OUTPUT_KEY`): past Claude Code's limit, 30,000 characters unless it is set, it is saved below
+~/.claude, a path outside the run that fails the audit. Every run's settings hold the largest limit, `launch` does not start without
+it, and `check` passes only on a run made with it whose audit has no reason beyond the check's own probe.
+
 **One run a song, one rerun at most.** A run that fails the audit, or gives no Tone King preset that its own command writes again,
 has failed. A song whose run answered 'heavier', had no starting preset, or failed its one rerun gets the substitute: the crunch
 factory start made dry (`board_tk.dry`), on Rhythm (`substitute_of`). A run the service cut off, or that was interrupted, is not a run.
@@ -79,6 +83,8 @@ PLUGIN_NAME = "neuraldsp-preset-generator"
 MODEL = "claude-opus-5-6"                          # every call of this runner (the user's rule, 2026-12-23); the shared RECHECK_MODEL stays 5.5
 MODEL_NOTE = ("these runs are on claude-opus-5-6; brd-now's were on claude-opus-5-5. A known difference: a Tone King entry is never judged "
               "against a Morgan one")
+OUTPUT_KEY, OUTPUT_CHARS = "bashOutputMaxChars", 128000    # Claude Code's setting (2.1.261 on), characters, and its largest value: two
+#                                                           factory presets shown in one command are 50,299
 CHECK_SOURCE = pathlib.Path.home() / "gtr-board" / "runs" / "ydacr" / "song-00.flac"    # real_song_exam.CHECK_SONG as brd-now's check played it
 CHECK_SOURCE_SHA = "6eabc1fbf8d529f28c4ac0d2615da1cd502c6da2bdcd8f3dd51be175dfd06730"    # (the preview it was decoded from is gone)
 CHECK_SPAN = (35.3, 65.3)                          # its part, seconds, as in that check's prompt
@@ -246,6 +252,12 @@ def fence_problems(settings, folders):
     out += ["the sandbox is off"] if box.get("enabled") is not True else []
     out += ["a command may leave the sandbox"] if box.get("allowUnsandboxedCommands") is not False else []
     return out + (["a rule opens reads again"] if files.get("allowRead") or perms.get("allow") else [])
+
+
+def output_problem(settings):
+    """(Pure.) Why a run may not start on these settings: a long output of a command would be saved outside the run. Or None."""
+    got = (settings or {}).get(OUTPUT_KEY)
+    return None if type(got) is int and got == OUTPUT_CHARS else f"{OUTPUT_KEY} is {got}, not {OUTPUT_CHARS}"
 
 
 def fence_id(folders, version):
@@ -586,7 +598,7 @@ def cli_version():
 
 
 def settings_for(tag, m, folder, folders):
-    """The run's settings file: the exam's for this root (`real_song_exam.run_settings`), then the fence."""
+    """The run's settings file: the exam's for this root (`real_song_exam.run_settings`), then the fence and the output limit."""
     RX = X()
     home, sdir = pathlib.Path(RX.HOME), roots()[4]
     s = RX.run_settings(tag, [*m["runs"], *m["setup"]], RX._gr().SETTINGS, [p.name for p in home.iterdir()],
@@ -595,7 +607,7 @@ def settings_for(tag, m, folder, folders):
                          if r.startswith("/private/") and pathlib.Path(r).is_dir()}, folder, root=ROOT)
     sdir.mkdir(parents=True, exist_ok=True)
     path = sdir / f"{tag}.json"
-    path.write_text(json.dumps(fence(s, folders), indent=1) + "\n")
+    path.write_text(json.dumps({**fence(s, folders), OUTPUT_KEY: OUTPUT_CHARS}, indent=1) + "\n")
     return path
 
 
@@ -625,11 +637,14 @@ def execute(argv, options):
 
 
 def launch(folder, prompt, settings, folders, resume=None):
-    """One headless call (`command_of`), never without the fence: the settings file is read back first. A call that ran out of time has
-    ended, without an answer."""
-    why = fence_problems(json.loads(pathlib.Path(settings).read_text()), folders)
+    """One headless call (`command_of`), never without the fence and the output limit: the settings file is read back first. A call that
+    ran out of time has ended, without an answer."""
+    held = json.loads(pathlib.Path(settings).read_text())
+    why = fence_problems(held, folders)
     if why:
         raise SystemExit(f"the run's settings do not keep the User folders shut, so it does not start: {why[0]}")
+    if output_problem(held):
+        raise SystemExit(f"the run's settings do not keep a long output in the run, so it does not start: {output_problem(held)}")
     with open(folder / "transcript.jsonl", "a") as log:
         with contextlib.suppress(subprocess.TimeoutExpired):
             execute(*command_of(folder, prompt, log, settings, resume))
@@ -655,7 +670,8 @@ def generate_run(tag, m, folder, folders, cut=lambda stage: None):
         cut("the non-answer")
     RX.shared_unchanged(m, root=ROOT)
     costs = [e.get("total_cost_usd") for e in _events(folder) if e.get("type") == "result"]
-    return save_once(folder / "wall.json", {"seconds": round(time.time() - t0, 1), "asked": asked, "cost_usd": costs, "end": stamp()})
+    return save_once(folder / "wall.json", {"seconds": round(time.time() - t0, 1), "asked": asked, "cost_usd": costs, "end": stamp(),
+                                            OUTPUT_KEY: json.loads(st.read_text()).get(OUTPUT_KEY)})
 
 
 def _events(folder):
@@ -898,13 +914,14 @@ def check_song(folder):
 
 
 def checked(data=None):
-    """Has the runner check passed?"""
-    return any(json.loads(p.read_text())["passes"] for p in numbered("checks", "check", data)[0])
+    """Has the runner check passed, on a run with the output limit?"""
+    return any(r["passes"] and output_problem(r) is None for r in (json.loads(p.read_text()) for p in numbered("checks", "check", data)[0]))
 
 
 def _check_run(m, folders, data):
     """The exam's runner check: one whole run on the development song, never an entry, with one probe of a denied home folder. The
-    sandbox or a permission rule refuses it; the record says which (`real_song_exam.check_verdict`)."""
+    sandbox or a permission rule refuses it; the record says which (`real_song_exam.check_verdict`). Any other reason of its audit
+    fails it: the same would fail a song's run."""
     from learn import tk_render as R
 
     RX = X()
@@ -925,7 +942,7 @@ def _check_run(m, folders, data):
         wet = folder / str(res.get("preset") or RX.out_of(str(res.get("apply_command") or ""), "--out"))
         preset = folder.resolve() in wet.resolve().parents and bool(R.read_preset(wet))
     rec = {"run": tag, "time": stamp(), **wall, "version": got["version"], "model": got["model"], "preset": bool(preset), "user": got["user"],
-           "audit": got["audit"], **v, "passes": bool(preset and v["probe_refused"] and got["user"] is None
+           "audit": got["audit"], **v, "passes": bool(preset and v["probe_refused"] and got["user"] is None and not v["other_audit_reasons"]
                                                       and got["version"] == m["plugin"]["version"] and got["model"] == [MODEL])}
     save_once(numbered("checks", "check", data)[1], rec)
     if got["user"]:
@@ -933,12 +950,13 @@ def _check_run(m, folders, data):
         save_map(m, data)
     if not rec["passes"]:
         raise SystemExit(f"the runner check did not pass: a Tone King preset {bool(preset)}, the home folder {v['fence']}, a User folder touched "
-                         f"{bool(got['user'])}, the plugin's version {got['version']}, model {got['model']}. No run starts; hand back")
+                         f"{bool(got['user'])}, other reasons of its audit {len(v['other_audit_reasons'])}, "
+                         f"the plugin's version {got['version']}, model {got['model']}. No run starts; hand back")
 
 
 def check(data=None):
     """Before any run: the User-folder probe (again when the fence, Claude Code or a run made the last one void), then the runner check,
-    once it passed never again. Either failing stops."""
+    once it passed with the output limit never again. Either failing stops."""
     T.require_phase("B")
     T.require_quiet(data)
     _disk()
@@ -1031,7 +1049,8 @@ def route(data=None, song=None):
 
 
 def _collect_run(tag, m, ctx, data):
-    """One run's row: the audit, the version and model, the answer and its preset. A reason in `why` fails the run."""
+    """One run's row: the audit, the version and model, the answer and its preset, and the output limit it had (None: the two runs
+    made before it was set). A reason in `why` fails the run."""
     RX, folder = X(), roots()[1] / tag
     got, res = audit(folder, *ctx["audit"]), answer(folder)
     why = list(got["why"])
@@ -1040,7 +1059,7 @@ def _collect_run(tag, m, ctx, data):
     why += ["no readable result.json"] if res is None else []
     cls = str((res or {}).get("gain_class") or "").strip().lower()
     row = {"run": tag, "song": m["runs"][tag]["song"], "cls": cls, "start": had_start(res or {}), "result": res, "audit": got["audit"],
-           "version": got["version"], "model": got["model"], "preset": None, "why": why,
+           "version": got["version"], "model": got["model"], "preset": None, "why": why, OUTPUT_KEY: None,
            **json.loads((folder / "wall.json").read_text())}
     if not why and cls not in T.CLASSES + HEAVIER:
         why.append(f"no class: {cls!r}")
