@@ -36666,6 +36666,9 @@
    },
    "phase_board_tk_now": {
     "entry_sha256": "3bbb327ab29fed14ac2aedc400b7329cfbe1bc66a083ea838d6f629b98d5f2b9"
+   },
+   "phase_board_tk_recipe_3": {
+    "recipe_sha256": "0afe37778eacc8084cce264b55c29a14714797349a352aa7bf51fb66b833c9d4"
    }
   }
  ],
