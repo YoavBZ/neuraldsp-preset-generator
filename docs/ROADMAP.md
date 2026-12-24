@@ -336,14 +336,16 @@ lives in the linked documents. Last updated 2026-12-13.
 - **Tone King X groundwork (T11), declared 2026-12-19** ([plan section](board-plan.md#tone-king-x-groundwork-t11-declared-2026-12-19);
   ledger `phase_board_tk`; code `learn/board_tk.py`). The control table (111 keys), the outcome tables and the interfaces are
   fixed before anything runs, and revised after an independent review; zero renders. Amended 2026-12-23 (`phase_board_tk_amend`):
-  the search check reads one mean over all its units, never a class at a time. Entries: **brd-tk-now** (today's Tone King output), **brd-tk-tame** (proposed:
-  that preset, then brd-tame's search; only on the user's yes) and **brd-tk-dial** (no training before brdi-1 is read). The code
+  the search check reads one mean over all its units, never a class at a time. Entries: **brd-tk-now** (today's Tone King output), **brd-tk-tame** (that
+  preset, then brd-tame's search; the user's yes, 2026-12-24) and **brd-tk-dial** (no training before brdi-1 is read). The code
   is in (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`), and the census, draw, factory and recipe records are
   written and sealed. A second amendment of the same day (`phase_board_tk_amend_2`) shuts Phase B in code while the search check's
   song did not finish. A1's first run read TKR-fault (11 renders, 2026-12-24): X is silent
   after a channel change. Tone King now has a render server of its own and a new sealed recipe (`phase_board_tk_amend_3`). A1's
   rerun read TKR-ok (139 renders). A 20-render check found no control that arrives a render late. The search keeps 52 of 53
-  controls (`phase_board_tk_amend_4`). Next: the search check A2 (about 900 renders). The deciding read is brdtk-1, by ear. The fits on
+  controls (`phase_board_tk_amend_4`). The search check A2 read TKS-works (870 renders, by the score, three recordings on Rhythm; unheard).
+  The fifth amendment (`phase_board_tk_amend_5`) sets Phase B: about 3.9k renders, the first song as its own check, 7 cards. Next:
+  UB1 to UB3's code, then the runs. The deciding read is brdtk-1, by ear, after survey6. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB

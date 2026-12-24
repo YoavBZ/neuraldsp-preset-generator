@@ -86,7 +86,8 @@ def test_step_1_has_41_dims_on_rhythm_and_40_on_lead():
         assert len(got) == len(set(got)) == T.STEP1_DIMS[ch]
         assert set(T.CHANNEL_KNOBS[ch]) <= set(got) and not set(T.CHANNEL_KNOBS[other]) & set(got)
         assert all(T.place_of(k) == T.STEP1 for k in got)
-        assert len(T.space("1", start(ch, left="false"))) == T.STEP1_DIMS[ch] - 2
+        off = names(T.space("1", start(ch, left="false")))                       # the left pair, and the switch that would end all sound
+        assert len(off) == T.STEP1_DIMS[ch] - 3 and set(got) - set(off) == {*T.CAB_PLACE["left"], RIGHT}
     both = set(names(T.space("1", start("rhythm")))) | set(names(T.space("1", start("lead"))))
     assert both == set(T.keys_of(T.STEP1)) and T.STEP1_DIMS == {"rhythm": 41, "lead": 40}
 
@@ -150,6 +151,44 @@ def test_step_2_follows_the_cabs():
     assert names(T.space("2B", start(left="false"), lists))[0] == T.MIC_KEYS["right"]
     with pytest.raises(ValueError):
         T.space("3", start())
+
+
+@pytest.mark.parametrize("left,right", itertools.product(("true", "false"), repeat=2))
+def test_no_step_can_reach_both_cabs_off(left, right):
+    """BOTH_OFF_RULE: from each start that is not refused, over every setting of the cab switches a step can move."""
+    def reach(s, step):
+        moved = [k for k in names(T.space(step, s, {"left": [], "right": []})) if k in (LEFT, RIGHT)]
+        return [{**s, **dict(zip(moved, v))} for v in itertools.product(("true", "false"), repeat=len(moved))]
+    s = start(left=left, right=right, **{T.MIC_KEYS["left"]: "3"})
+    assert T.both_cabs_off(s) == (left == right == "false")
+    assert (T.start_refusal(T.stub_settings(**{LEFT: left, RIGHT: right})) == "both_cabs_off") == T.both_cabs_off(s)
+    if T.both_cabs_off(s):
+        return
+    one = reach(s, "1")
+    two = [y for x in one for y in reach(x, "2A")]
+    # step 1 may turn the right cab off only with the left on; step 2A may turn the left off only with the right on
+    assert one and two and not any(T.both_cabs_off(x) for x in one + two + [y for x in two for y in reach(x, "2B")])
+
+
+def test_the_trim_back_can_ask_for_both_cabs_off_and_lives_with_the_worst_value():
+    """Why the guard stands before every render: start left on, right off; answer left off, right on. `trim_back`, as it is, asks for
+    both off; given the worst value and no level there, it finishes and never returns it."""
+    pytest.importorskip("numpy")
+    from learn import board_tame as BT
+
+    s = T.sound_form(T.dry(T.stub_settings(**{RIGHT: "false"}))[0], N)
+    answer, asked = {**s, LEFT: "false", RIGHT: "true", T.EQ_BANDS[0]: "6"}, []
+
+    def evaluate(x):
+        asked.append(T.both_cabs_off(x))
+        if asked[-1]:
+            return {"value": math.inf, "peak_dbfs": None, "lufs": -math.inf}
+        return {"value": 1.0 + 0.001 * T.is_on(x, LEFT), "peak_dbfs": -3.0, "lufs": -20.0}
+    specs = T.space("1", s) + T.space("2A", {**s, RIGHT: "true"})
+    for level in (None, {"w_model": 0.0, "lo": -24.0, "hi": 24.0, "tol": 1.0}):
+        asked.clear()
+        got = BT.trim_back(answer, s, specs, {}, evaluate, T.TRIM_EPS, None, level, lambda x: T.canon(x, N))
+        assert any(asked) and not T.both_cabs_off(got["result"]) and math.isfinite(got["loss"])
 
 
 def test_the_eq_is_the_only_family_searched_twice():
@@ -294,7 +333,8 @@ def test_what_a_given_preset_is_refused_by():
     assert T.start_refusal(T.stub_settings(**{"parameters/transpose": "-2"})) == "transpose"
     assert T.start_refusal(T.stub_settings(**{"parameters/transpose": "0.0"})) is None
     assert T.start_refusal(T.stub_settings(**{"ampParameters/sectionActive": "false"})) == "start_forms"
-    assert {"custom_ir", "transpose", "start_forms"} <= set(T.FALLBACKS)
+    assert T.start_refusal(T.stub_settings(**{LEFT: "false", RIGHT: "false"})) == "both_cabs_off"
+    assert {"custom_ir", "transpose", "start_forms", "both_cabs_off"} <= set(T.FALLBACKS)
 
 
 def test_the_same_sound_rule():
@@ -356,7 +396,7 @@ def test_the_lead_start_is_the_measured_pick():
 
 def test_every_table_passes_its_guard():
     assert T.table_report() == {k: [] for k in T.TABLES}
-    assert set(T.TABLES) == {"TKR", "TKS", "BRDTK", "TKC", "CH"}
+    assert set(T.TABLES) == {"TKR", "TKS", "TKP", "BRDTK", "TKC", "CH"}
 
 
 def test_the_guard_catches_a_gap_a_dead_cell_and_a_switch():
@@ -380,6 +420,7 @@ EXPECTED = {
                       else "TKR-ok"),
     "TKS": lambda s: ("TKS-fault" if s["fault"] else "TKS-works" if s["works"] else "TKS-flat" if s["flat"]
                       else "TKS-more" if s["more"] else "TKS-open"),
+    "TKP": lambda s: "TKP-fault" if s["fault"] else "TKP-hold" if s["hold"] else "TKP-ok" if s["ok"] else "TKP-open",
     "BRDTK": lambda s: ("BRDTK-thin" if s["thin"] else "BRDTK-void" if not s["read"] else
                         {"heard above": "BRDTK-above", "heard below": "BRDTK-below"}.get(
                             s["reading"], "BRDTK-level-newer" if s["share_ge_half"] else "BRDTK-level-keep")),
@@ -399,7 +440,7 @@ def test_every_state_hits_exactly_one_cell(name):
 
 def test_undecided_has_its_own_cell():
     codes = {c["code"] for t, _ in T.TABLES.values() for c in t}
-    assert {"TKS-open", "BRDTK-level-newer", "BRDTK-level-keep", "TKC-open", "CH-open"} <= codes
+    assert {"TKS-open", "TKP-open", "BRDTK-level-newer", "BRDTK-level-keep", "TKC-open", "CH-open"} <= codes
 
 
 def a1(**over):
@@ -562,7 +603,8 @@ def test_the_render_counts():
     assert T.a1_renders(plan, STATES) == 129 + 2 * len(distinct)
     assert abs(T.a1_renders(plan, STATES) - T.PHASES["A1"]["renders"]) <= 10
     assert (T.fit_renders(), T.fit_renders("fresh")) == (270, 532)
-    assert abs(2 * T.fit_renders() + T.RATES["renders_per_song"] - T.PHASES["A2"]["renders"]) <= 5
+    assert abs(2 * T.fit_renders() + T.V1[T.KEY_AMEND_5]["rates.renders_per_song"] - T.PHASES["A2"]["renders"]) <= 5
+    assert T.RATES["renders_per_song"] == T.SONG_RENDERS == 269 + 77 and T.PHASES["B"]["renders"] == 11 * 346 + 7 * 2 * 4 == 3862
     assert T.RATES["renders_per_fit"] == T.fit_renders()
 
 
@@ -890,6 +932,93 @@ def test_a2s_song_is_named_by_rule():
         T.a2_song(tags[1:])
 
 
+def pre(**over):
+    rec = T.stub_pre("t")
+    return T.tkp_code({**rec, **over})
+
+
+def test_tkp_from_a_record():
+    for code in ("TKP-ok", "TKP-fault", "TKP-hold", "TKP-open"):
+        rec = T.stub_pre("t", code=code)
+        assert T.tkp_code(rec) == code and T.record_problems("pre", rec) == []
+    assert pre(fault="x") == pre(route=None) == pre(route="other") == pre(route="search", code="tame_level") == "TKP-fault"
+    assert pre(route="fallback", code=None) == pre(route="fallback", code="no such code") == "TKP-fault"     # not a named fallback
+    for code in T.FALLBACKS:
+        assert pre(route="fallback", code=code) == ("TKP-fault" if code in ("start_miss", "start_score") else "TKP-hold")
+    whole = {"trials": 9, "both": 9, "blank": []}
+    for halves in (None, {}, {**whole, "both": 8}, {**whole, "blank": ["B"]}, {**whole, "trials": 0, "both": 0}, {"trials": 9, "both": 9},
+                   {**whole, "trials": True, "both": True}):
+        assert pre(halves=halves) == "TKP-open", halves
+    for kept in (None, [], ["start", "trimmed"], ["start", "untrimmed", "trimmed", "more"]):
+        assert pre(kept=kept) == "TKP-open"
+    for ln, code in ((0.005, "TKP-ok"), (-0.005, "TKP-ok"), (0.0051, "TKP-open"), (None, "TKP-open"), (math.nan, "TKP-open"), (math.inf, "TKP-open")):
+        assert pre(final_ln=ln) == code
+    assert T.tkp_code({}) == "TKP-fault"
+
+
+def test_the_songs_run_in_the_declared_order():
+    tags = list(T.STUB_TAGS)
+    assert T.check_tags(tags) == {"first": tags[0], "lead": None} and T.run_order(tags) == tags
+    assert T.check_tags(tags, [tags[7], tags[4]]) == {"first": tags[0], "lead": tags[4]}
+    assert T.run_order(reversed(tags), [tags[7], tags[4]]) == [tags[0], tags[4]] + [t for t in tags if t not in (tags[0], tags[4])]
+    assert T.check_tags(tags, [tags[4], tags[0]]) == {"first": tags[0], "lead": None}                      # the first song is both
+    with pytest.raises(SystemExit):
+        T.check_tags(tags, ["another"])
+
+
+OK, SHA = "TKP-ok", "f" * 64
+
+
+def test_the_other_songs_wait_for_the_first_ones_check():
+    tags, first, other = T.STUB_TAGS, T.STUB_TAGS[0], T.STUB_TAGS[3]
+
+    def why(tag, entry=None, passes=None, lead=(), pass2=False):
+        return T.song_refusal(tag, tags, lead, entry, passes or {}, pass2)
+    assert why(first) is None and "is not one of" in why("another")
+    good, seal = {("first", 1): (OK, SHA)}, {T.KEY_PRE: {"tkp": OK, "sha256": SHA}}
+    assert why(other, seal, good) is None
+    for entry in (None, {}, {T.KEY_PRE: OK}, {T.KEY_PRE: {"tkp": "TKP-open", "sha256": SHA}}, {T.KEY_PRE: {"tkp": "TKP-hold", "sha256": SHA}}):
+        assert "does not hold TKP-ok" in why(other, entry, good), entry
+    for passes in ({}, {("first", 1): (OK, "0")}, {("first", 1): ("TKP-open", SHA)}, {**good, ("first", 2): ("TKP-hold", SHA)}):
+        assert "is not the one" in why(other, seal, passes), passes
+    assert "is not the one" in why(other, {T.KEY_PRE: {"tkp": OK}}, {("first", 1): (OK, None)})
+    again = {("first", 1): ("TKP-fault", "0"), ("first", 2): (OK, SHA)}                                    # the last pass counts
+    assert why(other, seal, again) is None
+
+
+def test_the_first_lead_song_is_a_second_check():
+    tags, lead = T.STUB_TAGS, (T.STUB_TAGS[6], T.STUB_TAGS[2])
+    passes = {("first", 1): (OK, SHA)}
+    seal = {T.KEY_PRE: {"tkp": OK, "sha256": SHA}}
+    assert "first check" in T.song_refusal(tags[2], tags, lead, {}, {})
+    assert T.song_refusal(tags[2], tags, lead, seal, passes) is None
+    for tag in (tags[1], tags[6]):                                               # Rhythm or Lead: the rest wait
+        assert T.KEY_PRE_LEAD in T.song_refusal(tag, tags, lead, seal, passes)
+        both = {**seal, T.KEY_PRE_LEAD: {"tkp": OK, "sha256": "1"}}
+        assert T.song_refusal(tag, tags, lead, both, {**passes, ("lead", 1): (OK, "1")}) is None
+        assert T.song_refusal(tag, tags, (), seal, passes) is None
+
+
+@pytest.mark.parametrize("check", T.CHECKS)
+def test_a_check_song_has_one_more_pass_only_after_a_fault_or_a_recorded_hold(check):
+    tags, lead = T.STUB_TAGS, (T.STUB_TAGS[2],)
+    tag = tags[0] if check == "first" else tags[2]
+    seal, base = ({}, {}) if check == "first" else ({T.KEY_PRE: {"tkp": OK, "sha256": SHA}}, {("first", 1): (OK, SHA)})
+
+    def why(cell, entry=None, tag=tag):
+        return T.song_refusal(tag, tags, lead, {**seal, **(entry or {})}, {**base, **({(check, 1): (cell, "0")} if cell else {})}, True)
+    fixed = {T.KEY_PRE_FIX[check]: {"cause": "x", "fix": "y"}}
+    assert why("TKP-fault") is None and why("TKP-hold", fixed) is None
+    assert T.KEY_PRE_FIX[check] in why("TKP-hold") and T.KEY_PRE_FIX[check] in why("TKP-hold", {T.KEY_PRE_FIX[check]: {"cause": "x", "fix": " "}})
+    for cell in (OK, "TKP-open", None):
+        assert "follows TKP-fault or TKP-hold only" in why(cell, fixed)
+    for cell in ("TKP-fault", "TKP-hold", "TKP-open", OK):                       # one that is ok is only read again
+        got = T.song_refusal(tag, tags, lead, {**seal, **fixed}, {**base, (check, 1): ("TKP-fault", "0"), (check, 2): (cell, "1")}, True)
+        assert (got is None) if cell == OK else "no third" in got
+    other = {T.KEY_PRE: {"tkp": OK, "sha256": SHA}, T.KEY_PRE_LEAD: {"tkp": OK, "sha256": "1"}}
+    assert "not a check's song" in T.song_refusal(tags[5], tags, lead, other, {("first", 1): (OK, SHA), ("lead", 1): (OK, "1")}, True)
+
+
 def brdtk(n_cards, answered, reading="not known by ear", share=0.5):
     return T.code_of(T.brdtk_state(n_cards, answered, {"reading": reading, "share": share}), T.BRDTK_TABLE)
 
@@ -930,15 +1059,97 @@ def test_the_reading_rule_is_brdis_and_nine_of_eleven_is_heard_above():
         return T.code_of(T.brdtk_state(11, 11, row), T.BRDTK_TABLE)
     assert [code(w) for w in (2, 3, 5, 6, 8, 9)] == ["BRDTK-below", "BRDTK-level-keep", "BRDTK-level-keep",
                                                      "BRDTK-level-newer", "BRDTK-level-newer", "BRDTK-above"]
-    assert T.POWER["wins_needed"] == 9
+    assert T.POWER["with_the_4_more"]["wins_needed"] == 9
+
+    def page(wins, n=T.PAGE_CARDS):
+        row = T.brdtk_share([(f"s{i}", 1.0 if i < wins else 0.0) for i in range(n)])
+        return T.code_of(T.brdtk_state(n, n, row), T.BRDTK_TABLE)
+    assert [page(w) for w in (1, 2, 3, 4, 5, 6, 7)] == ["BRDTK-below"] + 2 * ["BRDTK-level-keep"] + 2 * ["BRDTK-level-newer"] + 2 * ["BRDTK-above"]
+    assert T.POWER["wins_needed"] == 6 and [page(w, 6) for w in (5, 6)] == ["BRDTK-level-newer", "BRDTK-above"]      # 6: a clean sweep
 
 
 def test_the_power_figures():
-    pytest.importorskip("numpy")
-    from learn import board as B
+    """Computed exactly, not simulated: a card is a tie at rate `tie`, else brd-tk-tame's with chance `share`."""
+    above = {}
 
-    for share, p in T.POWER["by_true_share"].items():
-        assert abs(B.power(T.POWER["cards"], float(share), T.POWER["ties"]) - p) <= B.POWER_TOL
+    def reads(w, l, n):
+        if (w, l, n) not in above:
+            above[w, l, n] = T.brdtk_share([(i, 1.0) for i in range(w)] + [(w + i, 0.0) for i in range(l)]
+                                           + [(w + l + i, 0.5) for i in range(n - w - l)])["reading"]
+        return above[w, l, n]
+
+    def cells(n, share, tie):
+        for w in range(n + 1):
+            for l in range(n + 1 - w):
+                t = n - w - l
+                yield w, l, math.comb(n, w) * math.comb(n - w, l) * ((1 - tie) * share) ** w * ((1 - tie) * (1 - share)) ** l * tie ** t
+
+    def one(n, share, tie):
+        return sum(p for w, l, p in cells(n, share, tie) if p and reads(w, l, n) == "heard above")
+
+    def more(share, tie):
+        n, m, out = T.PAGE_CARDS, T.MORE_CARDS, one(T.PAGE_CARDS, share, tie)
+        for w, l, p in cells(n, share, tie):
+            if p and reads(w, l, n) == "not known by ear":
+                out += p * sum(q for w2, l2, q in cells(m, share, tie) if q and reads(w + w2, l + l2, n + m) == "heard above")
+        return out
+    pooled = T.POWER["with_the_4_more"]
+    for row, power in ((T.POWER, lambda s, t: one(T.PAGE_CARDS, s, t)), (pooled, more)):
+        assert abs(power(0.5, 0) - row["above_when_equal"]) < 0.006
+        for tie, field in ((0, "by_true_share"), (0.2, "tie_one_in_five")):
+            for share, p in row[field].items():
+                assert abs(power(float(share), tie) - p) < 0.006, (field, share)
+    assert (T.POWER["cards"], pooled["cards"]) == (7, 11) and "6 times in 100" in T.POWER_NOTE
+
+
+def test_the_pages_songs_are_drawn_from_the_tags_alone():
+    tags = [f"t{i:02d}" for i in range(11)]
+    order = T.song_order(tags)
+    assert sorted(order) == tags != order and order == T.song_order(reversed(tags))
+    assert T.page_songs(tags, tags) == order[:7] and T.page_songs(tags, tags, more=True) == order[7:]
+    gone = set(order[1:3])
+    has = [t for t in order if t not in gone]
+    assert T.page_songs(tags, has) == has[:7] and T.page_songs(tags, has, more=True) == has[7:] and len(has) == 9
+    assert T.page_songs(tags, order[:6]) == order[:6] and T.page_songs(tags, order[:6], more=True) == []
+    with pytest.raises(SystemExit, match="BRDTK-thin"):
+        T.page_songs(tags, order[:5])
+    with pytest.raises(SystemExit):
+        T.song_order(tags[1:])
+
+
+def test_the_more_cards_wait_for_a_sealed_not_known_read_and_the_users_own_yes():
+    for code in T.NOT_KNOWN_CELLS:
+        e = {T.KEY_READ_OUT: {"code": code}, T.KEY_MORE_GO: {"go": True}}
+        assert T.more_refusal(e, {"code": code}) is None
+        assert T.KEY_MORE_GO in T.more_refusal({**e, T.KEY_MORE_GO: {"go": False}}, {"code": code})
+        assert T.KEY_MORE_GO in T.more_refusal({T.KEY_READ_OUT: {"code": code}, T.KEY_B_GO: {"go": True}}, {"code": code})
+        assert "once" in T.more_refusal({**e, T.KEY_READ_MORE: {"sha256": "0"}}, {"code": code})
+        assert T.KEY_READ_OUT in T.more_refusal({T.KEY_MORE_GO: {"go": True}}, {"code": code})
+        for read in (None, {}, {"code": "BRDTK-above"}, {"code": "BRDTK-void"}):
+            assert "not known" in T.more_refusal(e, read)
+    assert set(T.NOT_KNOWN_CELLS) == {c["code"] for c in T.BRDTK_TABLE if c["when"].startswith("not known")}
+
+
+def test_the_boxes_leave_the_beside_share_only():
+    a = {"a": {"closer": "A"}, "b": {"closer": "B", "controls_seen": True}, "c": {"closer": "tie", "preset_recognised": True},
+         "d": {"closer": None}, "e": {"closer": "tie", "controls_seen": False}}
+    assert T.unticked(a) == ["a", "e"]
+    assert set(T.PAGE_ANSWER) == {"closer", "close", "enough", "controls_seen", "preset_recognised", "note"}
+
+
+def test_the_rating_is_the_earlier_pages():
+    pytest.importorskip("numpy")
+    from learn import ear_vreal
+
+    assert T.CLOSE_VALUES == ear_vreal.CLOSE_VALUE
+
+
+def test_the_distinct_dry_presets():
+    a = T.stub_settings()
+    same = [a, {**a, T.OUTPUT: "3"}, {**a, "delay/delayActive": "true", "delay/delayMix": "0.4"}, {**a, T.COMP[1]: "0.9"}]     # an off knob
+    assert T.distinct_dry(same, N) == 1 and T.distinct_dry([*same, {**a, T.EQ_BANDS[0]: "3"}], N) == 2
+    odd = {**a, "cabParameters/sectionActive": "false"}                           # no such form: compared dry, as it is
+    assert T.distinct_dry([odd, a], N) == 2 and T.distinct_dry([odd, {**odd, "delay/delayActive": "true"}], N) == 1
 
 
 def fits(lo, hi, usable=30, rhythm=15, lead=15):
@@ -1073,7 +1284,7 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
     e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
-         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4)}
+         T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4), T.KEY_AMEND_5: T.amendment(T.KEY_AMEND_5)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
@@ -1140,17 +1351,82 @@ def test_survey6_blocks_the_page():
     assert "does not hold this" in T.page_refusal({}, True)
 
 
-def test_survey6s_flag_is_read_from_its_file(tmp_path):
-    e, flag = T.stub_entry("B"), T.path_of("survey6_flag", tmp_path)
+def test_survey6s_flag_follows_its_sealed_answers(tmp_path):
+    sealed = {**T.stub_entry("B"), T.KEY_BRDI_ANSWERS: {"sha256": SHA}}
+    flag = T.path_of("survey6_flag", tmp_path)
     flag.parent.mkdir(parents=True)
-    for text in (None, "", "[]", "{}", '{"answered": false}', '{"answered": "true"}'):
+    good = {"answered": True, "answers_sha256": SHA}
+    for text in (None, "", "[]", "{}", '{"answered": true}', json.dumps({**good, "answered": False}), json.dumps({**good, "answered": "true"}),
+                 json.dumps({**good, "answers_sha256": "0"})):
         if text is not None:
             flag.write_text(text)
-        assert T.survey6_done(tmp_path) is False
+        assert T.survey6_done(tmp_path, sealed) is False
         with pytest.raises(SystemExit, match="survey6"):
-            T.require_page(tmp_path, e)
-    flag.write_text('{"answered": true}')
-    assert T.survey6_done(tmp_path) is True and T.require_page(tmp_path, e) is None
+            T.require_page(tmp_path, sealed)
+    flag.write_text(json.dumps(good))
+    assert T.survey6_done(tmp_path, sealed) is True and T.require_page(tmp_path, sealed) is None
+    for no in (None, {}, {"sha256": None}, {"sha256": "0"}, SHA):                # his word that he is done is not enough
+        assert T.survey6_done(tmp_path, {**sealed, T.KEY_BRDI_ANSWERS: no}) is False
+    flag.write_text('{"answered": true, "answers_sha256": null}')
+    assert T.survey6_done(tmp_path, {**sealed, T.KEY_BRDI_ANSWERS: {"sha256": None}}) is False
+
+
+def test_no_render_starts_while_the_user_is_at_the_plugin(tmp_path):
+    assert T.quiet_refusal(tmp_path) is None
+    T.stub_songs(tmp_path)
+    e, path = T.stub_entry("B", tmp_path), T.path_of("quiet", tmp_path)
+    T.require_song(T.STUB_TAGS[3], None, tmp_path, e)
+    for text in ('{"quiet": true}', "", "[]", "{}", '{"quiet": "false"}', '{"quiet": null}'):
+        path.write_text(text)
+        with pytest.raises(SystemExit, match="quiet.json"):
+            T.require_song(T.STUB_TAGS[3], None, tmp_path, e)
+        with pytest.raises(SystemExit, match="quiet.json"):
+            T.require_quiet(tmp_path)
+    path.write_text('{"quiet": false}')
+    T.require_song(T.STUB_TAGS[3], None, tmp_path, e)
+
+
+def test_the_song_guard_reads_the_sealed_files(tmp_path):
+    first, lead, other = T.STUB_TAGS[0], T.STUB_TAGS[4], T.STUB_TAGS[2]
+
+    def ask(tag, **kw):
+        T.require_song(tag, data=tmp_path, entry=T.stub_entry("B", tmp_path), **kw)
+    with pytest.raises(SystemExit, match="now_entry"):
+        ask(first)
+    T.stub_songs(tmp_path, [lead], None, None)
+    ask(first)
+    with pytest.raises(SystemExit, match="the first check"):
+        ask(lead)
+    T.stub_songs(tmp_path, [lead], "TKP-hold", None)
+    with pytest.raises(SystemExit, match=T.KEY_PRE_FIX["first"]):
+        ask(first, folder=T.path_of("song_pass2", tmp_path, tag=first))
+    T.stub_songs(tmp_path, [lead], "TKP-fault", None)
+    assert T.counted_folder(first, tmp_path) == T.path_of("song", tmp_path, tag=first)
+    ask(first, folder=T.path_of("song_pass2", tmp_path, tag=first))
+    two = T.path_of("pre_pass2", tmp_path, tag=first)
+    two.write_text(json.dumps(T.stub_pre(first, "first", OK, 2)))
+    assert T.counted_folder(first, tmp_path) == T.path_of("song_pass2", tmp_path, tag=first)
+    ask(lead)
+    with pytest.raises(SystemExit, match="the lead check"):
+        ask(other)
+    T.stub_songs(tmp_path, [lead], None, OK)
+    ask(other)
+    e = T.stub_entry("B", tmp_path)
+    two.write_text(json.dumps({**T.stub_pre(first, "first", OK, 2), "renders": 10}))                       # changed after the seal
+    with pytest.raises(SystemExit, match="is not the one"):
+        T.require_song(other, None, tmp_path, e)
+    for wrong in ((first, "first", OK, 1), (first, "lead", OK, 2), (other, "first", OK, 2)):               # another pass, check or song
+        two.write_text(json.dumps(T.stub_pre(*wrong)))
+        with pytest.raises(SystemExit, match=r"json: its (pass|check|tag) is"):
+            ask(other)
+    two.unlink()
+    now = T.path_of("now_entry", tmp_path)
+    now.write_text(now.read_text() + " ")
+    with pytest.raises(SystemExit, match=f"not the one {T.KEY_NOW} sealed"):
+        T.require_song(first, None, tmp_path, e)
+    now.write_text("{}")
+    with pytest.raises(SystemExit, match="on Lead"):
+        T.sealed_now(tmp_path, {T.KEY_NOW: {"entry_sha256": __import__("hashlib").sha256(b"{}").hexdigest()}})
 
 
 def test_the_guards_read_origin_mains_ledger(monkeypatch, c_fixed):
@@ -1185,7 +1461,11 @@ def test_only_a2s_song_runs_under_a2_and_only_in_the_checks_folder(tmp_path):
                 T.require_song(tag, folder("check_song", tag), tmp_path, e)
     with pytest.raises(SystemExit, match="proposed|TKR-ok"):
         T.require_song(mine, None, tmp_path, T.stub_entry("A2"))
-    T.require_song(other, None, tmp_path, T.stub_entry("B"))
+    T.stub_songs(tmp_path)
+    T.require_song(other, None, tmp_path, T.stub_entry("B", tmp_path))
+    assert T.song_phase(other, folder("song_pass2", other), tmp_path) == "B"
+    with pytest.raises(SystemExit, match="not a check's song"):
+        T.require_song(other, folder("song_pass2", other), tmp_path, T.stub_entry("B", tmp_path))
 
 
 def draw():
@@ -1239,7 +1519,7 @@ def test_every_guarded_function_is_declared_and_says_its_phase():
             assert callable(getattr(T, guard))
             assert f"Refuses by {phase or ''}" in sigs[f], f"{unit}.{f}"
         assert {f for f, w in sigs.items() if "Refuses by" in w} == set(funcs)
-    assert {"stage_files", "cards", "install"} == {
+    assert {"write_key", "stage_files", "match", "cards", "seal_doc", "install"} == {
         f for f, (g, _) in T.GUARDS["board_tk_page"].items() if g == "require_page"}
 
 
@@ -1353,7 +1633,7 @@ def test_b_and_c_need_a_renderer_that_passed(c_fixed, phase, go):
 def test_brdi_1s_outcome_key_is_its_own():
     from learn import board_dial as D
 
-    assert T.KEY_BRDI_OUT == D.KEY_READ_OUT and T.KEY_DIAL_RELEASED == D.KEY_RELEASED
+    assert T.KEY_BRDI_OUT == D.KEY_READ_OUT and T.KEY_DIAL_RELEASED == D.KEY_RELEASED and T.KEY_BRDI_ANSWERS == D.KEY_READ
 
 
 def test_the_released_tags_are_the_ledgers():
@@ -1552,11 +1832,59 @@ def test_the_stub_preset_is_whole():
     assert T.record_problems("factory", f) == [] and set(f["neutral"]) == set(T.SEARCHED)
 
 
-@pytest.mark.parametrize("unit", ["tk_render", "tk_route", "tk_fit"])
+@pytest.mark.parametrize("unit", ["tk_render", "tk_route", "tk_fit", "board_tk_now"])
 def test_the_stand_ins_have_the_declared_parameters(unit):
-    m = T.stub_unit(unit)
-    assert all(p.startswith("no ") for p in T.signature_problems(m))
-    assert {k for k, v in vars(m).items() if callable(v)} <= {s.split("(")[0].split(".")[0] for s in T.SIGNATURES[unit]}
+    m, tables = T.stub_unit(unit), [t for t in (T.SIGNATURES, T.SIGNATURES_B) if unit in t]
+    assert all(p.startswith("no ") for t in tables for p in T.signature_problems(m, t))
+    assert {k for k, v in vars(m).items() if callable(v)} <= {s.split("(")[0].split(".")[0] for t in tables for s in t[unit]}
+
+
+def test_ub1s_interface_is_kept_apart_until_it_is_in():
+    assert set(T.SIGNATURES_B) == {"tk_route"}
+    for s, what in T.SIGNATURES_B["tk_route"].items():
+        ast.parse(f"def {s}: pass")
+        assert what and "Refuses by" not in what
+    changed = {s.split("(")[0]: s for s in T.SIGNATURES_B["tk_route"]}
+    for s in T.SIGNATURES["tk_route"]:                                           # a changed function only gains parameters with a default
+        if s.split("(")[0] in changed:
+            was, now = T._params("(" + s.split("(", 1)[1]), T._params("(" + changed[s.split("(")[0]].split("(", 1)[1])
+            assert now[:len(was)] == was
+
+
+def test_ub3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
+    """UB3's runner and page, written as they would be, on the stand-ins alone: the first song, its check, the Lead check, the rest."""
+    lead = T.STUB_TAGS[6]
+    does = {T.STUB_TAGS[2]: "tame_level", T.STUB_TAGS[3]: "same", T.STUB_TAGS[0]: "fault"}
+    T.install_stubs(monkeypatch, "tk_route", "board_tk_now", phase="B", data=tmp_path, songs=does)
+    from learn import board_tk_now, tk_route
+
+    checks = T.stub_songs(tmp_path, [lead], None, None)
+    entry = board_tk_now.load_entry(tmp_path, T.board_entry())
+    assert set(entry) == set(T.STUB_TAGS) and [t for t in entry if entry[t]["channel"] == "lead"] == [lead]
+    assert all(T.record_problems("preset", r) == [] for r in entry.values())
+
+    def check(name, pass2=False):
+        tag = checks[name]
+        rec = tk_route.checked_route(tag, entry[tag]["settings"], entry[tag]["cls"], data=tmp_path, pass2=pass2)
+        doc = tk_route.pre_doc(tag, name, tmp_path, pass2)
+        assert T.record_problems("pre", doc) == []
+        T._stub_write(T.path_of("pre_pass2" if pass2 else "pre", tmp_path, tag=tag), doc)
+        return rec, T.tkp_code(doc)
+    with pytest.raises(SystemExit):
+        check("lead")
+    assert check("first") == (None, "TKP-fault") == check("first")               # never tried again in that folder
+    with pytest.raises(SystemExit):
+        check("lead")
+    T.install_stubs(monkeypatch, "tk_route", phase="B", data=tmp_path, songs={**does, T.STUB_TAGS[0]: None})
+    from learn import tk_route
+
+    assert check("first", True)[1] == "TKP-ok" and check("lead")[1] == "TKP-ok"
+    recs = {t: tk_route.song_route(t, entry[t]["settings"], entry[t]["cls"], data=tmp_path, folder=T.counted_folder(t, tmp_path))
+            for t in T.run_order(T.STUB_TAGS, [lead])}
+    assert all(T.record_problems("route", r) == [] for r in recs.values()) and recs[T.STUB_TAGS[2]]["code"] == "tame_level"
+    differ = [t for t, r in recs.items() if not T.same_sound(r["settings"], entry[t]["settings"], T.stub_factory()["neutral"])]
+    assert set(T.STUB_TAGS) - set(differ) == {T.STUB_TAGS[2], T.STUB_TAGS[3]}
+    assert len(T.page_songs(T.STUB_TAGS, differ)) == 7 and len(T.page_songs(T.STUB_TAGS, differ, more=True)) == 2
 
 
 def test_u2_and_u3_can_be_coded_on_the_stand_ins(monkeypatch, tmp_path):
@@ -1636,14 +1964,19 @@ def test_what_a_unit_could_change_unseen_is_sealed():
 def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     was, now = T.declaration(v1=True), T.declaration()
     places = {T.KEY_AMEND: {"rules.TKS", "tables.TKS", "orchestrator_calls.0"}, T.KEY_AMEND_2: {"rules.attempts", "phases.B.when"},
-              T.KEY_AMEND_3: {"rules.silence"}, T.KEY_AMEND_4: {"rules.invisible"}}
+              T.KEY_AMEND_3: {"rules.silence"}, T.KEY_AMEND_4: {"rules.invisible"},
+              T.KEY_AMEND_5: {"read.power", "read.power_note", "read.route_cost", "read.page_answer", "tables.BRDTK", "tables.TKP",
+                              "rates.renders_per_song", "phases.B.renders", "phases.B.order", "controls.groups.5.rule",
+                              "guards.board_tk_page", "schemas.pre", "schemas.folder_hashes", *(f"rules.{k}" for k in (
+                                  "route", "fallbacks.reference", "fallbacks.both_cabs_off", "now", "page", "both_cabs_off", "window",
+                                  "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
     for key, paths in places.items():
         amend = T.amendment(key)
         assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == paths
         for path, text in amend["now"].items():
             (a, k), (b, _) = T._place(was, path), T._place(now, path)
-            assert b[k] == text != a[k]
+            assert b[k] == text and (k not in a if T.V1[key][path] is T.ABSENT else text != a[k])
             a[k] = b[k]                                                          # put in, the sealed row is the code's
         assert amend["amends"] == T.KEY
         if key in (T.KEY_AMEND, T.KEY_AMEND_2):
@@ -1654,6 +1987,10 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert third["declared"].startswith("2026-12-24") and third["renders"] == {"a1": 11, "diagnostic": 54}
     assert "11 A1 renders" in third["state"] and "54 diagnostic" in third["state"] and "No search and no fit" in third["state"]
     assert "the first two were wrong" in third["first_explanations"] and "relaxed it to 0.005" in third["relaxed_after_the_data"]
+    fifth = T.amendment(T.KEY_AMEND_5)
+    assert fifth["renders"] == {"before": 224, "a2": 870} and "1,094 renders so far: 224" in fifth["state"] and 224 + 870 == 1094
+    assert set(fifth["new_places"]) == {p for p in places[T.KEY_AMEND_5] if T.V1[T.KEY_AMEND_5][p] is T.ABSENT} and "tables.TKP" in fifth["new_places"]
+    assert now["controls"]["groups"][5]["group"] == "right cab" and T.KEY_PRE in fifth["now"]["rules.first_song"]
     fourth = T.amendment(T.KEY_AMEND_4)
     assert fourth["renders"] == {"a1": 11, "a1_rerun": 139, "diagnostic": 54, "late_check": 20}
     assert f"{sum(fourth['renders'].values())} in all" in fourth["state"] and "No search and no fit had run" in fourth["state"]
@@ -1675,7 +2012,7 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 5] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3, T.KEY_AMEND_4]
+    assert list(board)[at + 1:at + 6] == [T.KEY_AMEND, T.KEY_AMEND_2, T.KEY_AMEND_3, T.KEY_AMEND_4, T.KEY_AMEND_5]
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 
@@ -1684,7 +2021,21 @@ def test_the_seals_before_a1_hold_hashes_only():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW, T.KEY_READINGS):
         assert set(board[key]) == set(T.SEAL_FIELDS[key]) and all(re.fullmatch("[0-9a-f]{64}", v) for v in board[key].values())
-    assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None and T.phase_refusal("B", board)
+    assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None
+
+
+def test_the_users_yes_and_its_limits_are_sealed(tmp_path):
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    go, check = board[T.KEY_B_GO], board[T.KEY_CHECK]
+    assert go["go"] is True and go["answer"] == "Yes" and go["date"] == "2026-12-24" and re.fullmatch("[0-9a-f]{64}", go["plan_sha256"])
+    assert "about 3,900 renders" in go["question"] and len(go["does_not_cover"]) == 4
+    assert (check["tkr"], check["tks"], check["hold_b"]) == ("TKR-ok", "TKS-works", None)
+    assert check["a1_sha256"] == board[T.KEY_READINGS]["a1_sha256"]
+    assert T.phase_refusal("B", board) is None and "brdi-1" in T.phase_refusal("C", board)
+    if T.KEY_NOW not in board:                                                   # brd-tk-now is sealed before any search on a song
+        with pytest.raises(SystemExit, match="now_entry"):
+            T.require_song(T.a2_song(T.released_tags(board)), None, tmp_path, board)
 
 
 def test_the_coverage_rows_are_in_the_docs():
@@ -1698,6 +2049,6 @@ def test_the_table_command_prints_everything(capsys):
     out = capsys.readouterr().out
     for k in list(MANIFEST) + [c["code"] for t, _ in T.TABLES.values() for c in t] + list(T.KEYS) + list(T.SCHEMAS):
         assert k in out, k
-    assert all(s in out for sigs in T.SIGNATURES.values() for s in sigs) and "passes its guard" in out
+    assert all(s in out for t in (T.SIGNATURES, T.SIGNATURES_B) for sigs in t.values() for s in sigs) and "passes its guard" in out
     T.main(["declare"])
     assert json.loads(capsys.readouterr().out) == {T.KEY: T.declaration(v1=True), **{k: T.amendment(k) for k in T.AMENDED}}
