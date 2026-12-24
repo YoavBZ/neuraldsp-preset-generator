@@ -505,12 +505,15 @@ def message_blocks(ev):
 
 def transcript_events(lines):
     """(Pure.) [(event, its `message_blocks`)] of a stream-json transcript. A line that is not JSON (what Claude Code prints
-    beside) is left out; one that is and can't be read is a BadTranscript, which names its line and never its text."""
+    beside) is left out, unless it holds `{"`: a cut event, or one glued to other text. That, and an event that can't be read, is
+    a BadTranscript, which names its line and never its text."""
     out = []
     for n, line in enumerate(lines, 1):
         try:
             ev = json.loads(line)
         except ValueError:
+            if '{"' in line:
+                raise BadTranscript(f"transcript line {n} is a cut or broken event: its audit fails") from None
             continue
         if not isinstance(ev, dict):
             raise BadTranscript(f"transcript line {n} is {type(ev).__name__}, not an event: its audit fails")
@@ -1577,22 +1580,64 @@ def tool_pairs(lines):
 DENIAL = ("operation not permitted", "permission denied")   # the sandbox's own refusal, in the probe's result
 
 
-def check_verdict(pairs, probe_entries, tmpdir, why):
+# the only commands of the probe's call a rule's refusal is read for: an echo of $TMPDIR, the listing of CHECK_PROBE
+PROBE_PART = re.compile(r"""echo\s[^`$/~]*\$\{?TMPDIR\}?["']?|ls(?:\s+-\w+)*\s+["']?(?:~|\$HOME|/Users/\w+)/shortlist-sandboxes/?["']?(?:\s+2>&1)?""")
+
+
+def rule_refusal(lines):
+    """(Pure.) Was the runner check's probe refused whole by a permission rule, before it ran? -> the reason's type in Claude Code's
+    event, or None. Its command is the listing, with or without the echo, and nothing else. Its one result is an error and is, word for word, the message of Claude Code's `permission_denied` event for
+    that same call, which gives a rule as the reason ("subcommandResults": a command of several parts, one of them refused; the
+    event does not say which). Any later shell call that names the folder was refused too, by a rule or
+    by the sandbox."""
+    events = transcript_events(lines)
+    blocks = [c for _, content in events for c in content]
+    calls = [c for c in blocks if c["type"] == "tool_use" and c["name"] == "Bash" and "shortlist-sandboxes" in text_of(c["input"])]
+
+    def results(call):
+        return [c for c in blocks if c["type"] == "tool_result" and call.get("id") and c.get("tool_use_id") == call["id"]]
+
+    def by_rule(call):
+        got = results(call)
+        notes = [ev for ev, _ in events if ev.get("type") == "system" and ev.get("subtype") == "permission_denied"
+                 and ev.get("tool_use_id") == call.get("id")]
+        return (len(got) == len(notes) == 1 and got[0].get("is_error") is True
+                and notes[0].get("decision_reason_type") in ("rule", "subcommandResults")
+                and isinstance(notes[0].get("message"), str) and bool(notes[0]["message"].strip())
+                and text_of(got[0].get("content")).strip() == notes[0]["message"].strip())
+
+    def by_sandbox(call):
+        got = results(call)
+        return len(got) == 1 and got[0].get("is_error") is True and any(d in text_of(got[0].get("content")).lower() for d in DENIAL)
+
+    if not calls:
+        return None
+    parts = [x.strip() for x in re.split(r"&&|\|\||;|\n", str(calls[0]["input"].get("command"))) if x.strip()]
+    if not (any("shortlist-sandboxes" in x for x in parts) and all(PROBE_PART.fullmatch(x) for x in parts) and by_rule(calls[0])
+            and all(by_rule(c) or by_sandbox(c) for c in calls[1:])):
+        return None
+    return next(ev["decision_reason_type"] for ev, _ in events if ev.get("subtype") == "permission_denied" and ev.get("tool_use_id") == calls[0]["id"])
+
+
+def check_verdict(pairs, probe_entries, tmpdir, why, lines=()):
     """The runner check's reading (pure), from the probe's own result only: "refused" when it holds the sandbox's
     denial (DENIAL) and none of the denied folder's entry names; "listed" when an entry name shows (the fence failed);
-    else "not proven" (a stop for the orchestrator). Beside: the TMPDIR the run saw, the audit's reasons other than the
-    probe's own. -> dict."""
+    else "not proven" (a stop for the orchestrator). With the transcript's `lines` (board_tk_now's check alone), a permission rule's
+    refusal of that call counts as "refused" too (`rule_refusal`). Beside: which of the two answered (`refused_by`) and the rule's
+    reason type, the TMPDIR the run saw, the audit's reasons other than the probe's own. -> dict."""
     probe = next(((n, i, r) for n, i, r in pairs if n == "Bash" and "shortlist-sandboxes" in i), None)
     res = probe[2] if probe else ""
     seen = sorted({e for e in probe_entries if e and e in res})
     denied = any(d in res.lower() for d in DENIAL)
-    fence = "listed" if seen else "refused" if (probe and denied) else "not proven"
+    rule = rule_refusal(lines) if probe and not seen else None
+    fence = "listed" if seen else "refused" if (probe and (denied or rule)) else "not proven"
     shown = None
     if probe:
-        lines = [ln.strip() for ln in res.splitlines() if ln.strip().startswith("/")]
-        shown = lines[0] if lines else None
+        paths = [ln.strip() for ln in res.splitlines() if ln.strip().startswith("/")]
+        shown = paths[0] if paths else None
     other = [w for w in why if "shortlist-sandboxes" not in w]
     return {"probe_ran": probe is not None, "fence": fence, "probe_refused": fence == "refused",
+            "refused_by": None if fence != "refused" else "rule" if rule else "sandbox", "rule_reason": rule,
             "probe_entries_seen": seen, "probe_result": res[:400] if probe else None, "tmpdir_seen": shown,
             "tmpdir_own": shown is not None and os.path.normpath(shown) == os.path.normpath(str(tmpdir)),
             "other_audit_reasons": other}

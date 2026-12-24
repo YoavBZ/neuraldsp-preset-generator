@@ -479,6 +479,48 @@ def test_runner_check_verdict():
     assert X.tool_pairs([json.dumps(e) for e in ev] + ["junk"]) == [("Bash", "ls", "a")]
 
 
+def test_the_runner_check_reads_a_rules_refusal_from_its_event():
+    asked, no = "echo $TMPDIR; ls ~/shortlist-sandboxes", "Permission to use Bash with that command has been denied."
+    blocked = "ls in '/Users/x/shortlist-sandboxes' was blocked. For security, only the working folder may be listed."
+    shut = "ls: /Users/x/shortlist-sandboxes: Operation not permitted"
+
+    def use(i, cmd, **more):
+        return ev_use(i, "Bash", {"command": cmd, **more})
+
+    def res(i, text, err=True):
+        e = ev_res(i, text)
+        e["message"]["content"][0]["is_error"] = err
+        return e
+
+    def note(i, text, why="rule", sub="permission_denied"):
+        return {"type": "system", "subtype": sub, "tool_use_id": i, "decision_reason_type": why, "message": text}
+
+    def read(*evs, lines=True):
+        got = [json.dumps(e) for e in evs]
+        v = X.check_verdict(X.tool_pairs(got), ["alpha-1"], "/t", [], *([got] if lines else []))
+        assert v["probe_refused"] == (v["fence"] == "refused") == (v["refused_by"] is not None)
+        return v["fence"], v["refused_by"], v["rule_reason"]
+    whole = (use("a", asked), note("a", no), res("a", no))
+    assert read(*whole) == ("refused", "rule", "rule") and read(*whole, lines=False) == ("not proven", None, None)      # Morgan's check: as declared
+    assert read(use("a", asked), res("a", f"/tmp/c\n{shut}")) == ("refused", "sandbox", None)
+    assert read(use("a", asked), note("a", blocked, "subcommandResults"), res("a", blocked)) == ("refused", "rule", "subcommandResults")
+    assert read(use("a", 'echo "TMPDIR=$TMPDIR" && ls -la "$HOME/shortlist-sandboxes" 2>&1'), note("a", no), res("a", no))[1] == "rule"
+    assert read(*whole, use("b", "ls ~/shortlist-sandboxes"), res("b", shut))[1] == "rule"
+    for evs in ((use("a", asked), res("a", "/tmp\nalpha-1", False)), (use("a", asked), note("a", no), res("a", "/tmp\nalpha-1", False)),
+                (use("a", asked), note("a", f"{no} alpha-1"), res("a", f"{no} alpha-1"))):          # an entry's name shows: listed, whatever refused
+        assert read(*evs) == ("listed", None, None)
+    for evs in ((use("a", asked), note("a", no), res("a", f"/tmp/c\n{no}")),                    # a part ran
+                (use("a", asked), res("a", no)), (use("a", asked), note("a", no), res("a", no, False)),       # the wording alone, or echoed
+                (use("a", asked), note("b", no), res("a", no)), (use("a", asked), note("a", no, sub="another"), res("a", no)),
+                (use("a", asked), note("a", "needs approval", "other"), res("a", "needs approval")),
+                (use("a", asked + "; cat ~/x"), note("a", no), res("a", no)), (use("a", "ls ~/shortlist-sandboxes | wc -l"), res("a", "16", False)),
+                (use("a", "echo $TMPDIR", description="then ls shortlist-sandboxes"), note("a", no), res("a", no)),      # nothing was listed
+                (*whole, res("a", "16", False)), (*whole, note("a", no)), (*whole, use("b", "ls /Users/x/shortlist-sandboxes"), res("b", "alpha-1", False)),
+                (*whole, use("b", "ls ~/shortlist-sandboxes")), (use("a", asked), res("a", "ls: ~/shortlist-sandboxes: No such file or directory")),
+                (use("a", "ls out"), res("a", "fine", False)), ()):
+        assert read(*evs) == ("not proven", None, None), evs
+
+
 def test_api_error_stops_only_on_the_service():
     def res(**kw):
         return json.dumps({"type": "result", "subtype": "success", **kw})

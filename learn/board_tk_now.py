@@ -903,7 +903,8 @@ def checked(data=None):
 
 
 def _check_run(m, folders, data):
-    """The exam's runner check: one whole run on the development song, never an entry, with one probe of a denied home folder."""
+    """The exam's runner check: one whole run on the development song, never an entry, with one probe of a denied home folder. The
+    sandbox or a permission rule refuses it; the record says which (`real_song_exam.check_verdict`)."""
     from learn import tk_render as R
 
     RX = X()
@@ -917,7 +918,8 @@ def _check_run(m, folders, data):
     wall = generate_run(tag, m, folder, folders)
     got, res = audit(folder, RX.plugin_paths(roots()[2]), names, shipped), answer(folder) or {}
     denied = pathlib.Path(RX.CHECK_PROBE.replace("~", RX.HOME, 1))
-    v = RX.check_verdict(RX.tool_pairs(transcript(folder)), [p.name for p in denied.iterdir()] if denied.is_dir() else [], folder / "tmp", got["why"])
+    lines = transcript(folder)
+    v = RX.check_verdict(RX.tool_pairs(lines), [p.name for p in denied.iterdir()] if denied.is_dir() else [], folder / "tmp", got["why"], lines)
     preset = None
     with contextlib.suppress(Exception):           # any fault here reads as: no preset
         wet = folder / str(res.get("preset") or RX.out_of(str(res.get("apply_command") or ""), "--out"))

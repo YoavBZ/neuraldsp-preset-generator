@@ -160,7 +160,7 @@ def test_a_refusals_own_note_is_read_and_is_no_touch_by_itself():
     assert N.user_touch([ask, denied(f"Permission to read {F}/User has been denied."), result("no")], [MINE]) is None      # the folder it refused
     asked = use("Read", {"file_path": f"/r/{MINE}"})                                                                         # a name the call itself held
     assert N.user_touch([asked, denied(f"Permission to read /r/{MINE} has been denied.")], [MINE]) is None
-    for event in (denied(f"{no} {MINE}"), denied(no, detail=[MINE]), denied(f"{F}/User/Default.xml"), denied(f"/r/{MINE}", i="another")):
+    for event in (denied(f"{no} {MINE}"), denied(no, detail=[MINE]), denied([MINE]), denied(None, decision_reason=MINE), denied(MINE, subtype="another"), denied(f"{F}/User/Default.xml"), denied(f"/r/{MINE}", i="another")):
         assert N.user_touch([ask, event, result(no)], [MINE])
     assert N.user_touch([asked, denied("/r/Other.xml")], [MINE, "Other.xml"]) and N.user_touch([denied(MINE), ask], [MINE])
     for call in (use("Grep", {"pattern": "a", "path": f"{F}/User"}), use("Bash", {"command": f'ls "{F}/User"'})):
@@ -173,6 +173,7 @@ BAD_EVENTS = [json.dumps(e) for e in (
     {"type": "system", "message": {"content": "a text"}}, {"type": "user", "message": {"content": ["a text"]}},
     {"type": "assistant", "message": {"content": [{"type": "new_tool_use", "name": "Grep", "input": {}}]}},
     {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": "ls"}]}}, [1], "a text")]
+BAD_EVENTS += [result("a text")[:-3], use("Bash", {"command": "ls"})[:-9] + result("a text"), "Warning: " + result("a text")]    # cut, glued, after a notice
 
 
 @pytest.mark.parametrize("bad", BAD_EVENTS)
@@ -905,6 +906,37 @@ def test_a_refusals_note_goes_through_the_whole_chain(world, monkeypatch):
     world.cmd("route")
     world.cmd("collect")
     assert world.entry()["substitutes"] == {} and not any(r["touched"] for r in world.map()["runs"].values())
+    rec = json.loads(N.numbered("checks", "check", world.data)[0][0].read_text())
+    assert rec["passes"] and rec["refused_by"] == "sandbox" and rec["rule_reason"] is None
+
+
+@pytest.mark.parametrize("ruled", [True, False])
+def test_the_runner_check_takes_a_rules_refusal_by_its_event_only(world, monkeypatch, ruled):
+    claude, no = world.claude, "Permission to use Bash has been denied."
+
+    def instead(argv, options):
+        """The made-up run, its probe's answer a rule's refusal; without the event it is a wording and no more."""
+        log, end = options["stdout"], options["stdout"].tell()
+        claude(argv, options)
+        text = pathlib.Path(log.name).read_text()
+        if "shortlist-sandboxes" not in text:
+            return
+        out = []
+        for line in text[end:].splitlines():
+            if "Operation not permitted" in line:
+                out += [denied(no, "c", "Bash")] if ruled else []
+                line = json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "c", "is_error": True, "content": no}]}})
+            out.append(line)
+        pathlib.Path(log.name).write_text(text[:end] + "".join(x + "\n" for x in out))
+    monkeypatch.setattr(N, "execute", instead)
+    world.cmd("prepare", "--commit", COMMIT)
+    if not ruled:
+        with pytest.raises(SystemExit, match="not proven"):
+            world.cmd("check")
+    else:
+        world.cmd("check")
+    rec = json.loads(N.numbered("checks", "check", world.data)[0][0].read_text())
+    assert rec["passes"] is ruled and (rec["refused_by"], rec["rule_reason"]) == (("rule", "rule") if ruled else (None, None))
 
 
 def test_a_refusals_note_that_names_a_preset_fails_the_probe(world, monkeypatch):
