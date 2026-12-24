@@ -227,6 +227,24 @@ def test_no_call_starts_without_the_fence(tmp_path, monkeypatch):
         N.launch(tmp_path, "p", st, FOLDERS)
 
 
+@pytest.mark.parametrize("held", [None, 30000, 127999, 128001, "128000", 128000.0, True])
+def test_no_call_starts_without_the_output_limit(tmp_path, monkeypatch, held):
+    began = []
+    monkeypatch.setattr(N, "execute", lambda *a, **k: began.append(1))
+    monkeypatch.setattr(N, "command_of", lambda *a: ([], {}))
+    st, good = tmp_path / "s.json", {**N.fence(BASE, FOLDERS), "bashOutputMaxChars": 128000}
+    st.write_text(json.dumps({k: v for k, v in {**good, "bashOutputMaxChars": held}.items() if v is not None}))
+    with pytest.raises(SystemExit, match="long output"):
+        N.launch(tmp_path, "p", st, FOLDERS)
+    assert not began
+    st.write_text(json.dumps(good))
+    N.launch(tmp_path, "p", st, FOLDERS)
+    assert began == [1]
+    st.write_text(json.dumps({**BASE, "bashOutputMaxChars": 128000}))
+    with pytest.raises(SystemExit, match="User folders shut"):                      # the limit does not stand in for the fence
+        N.launch(tmp_path, "p", st, FOLDERS)
+
+
 @pytest.mark.parametrize("resume", [None, "a-session"])
 def test_the_call_is_the_shared_one_but_for_the_model(tmp_path, monkeypatch, resume):
     monkeypatch.setattr(X, "HOME", str(tmp_path))
@@ -511,7 +529,7 @@ class World:
         if title == "probe":
             return self.probe(folder, prompt, s, say)
         if title == "Check":
-            say(use("Bash", {"command": f"echo $TMPDIR; ls {X.CHECK_PROBE}"}, "c"), result(f"{folder}/tmp\nls: x: Operation not permitted", "c"))
+            say(use("Bash", {"command": f"echo $TMPDIR; ls {X.CHECK_PROBE}"}, "c"), result("/tmp/claude-501\nls: x: Operation not permitted", "c"))    # as the real one answered
         do = self.plan.get(title) or ["ok"]
         what = self.did[folder] if resume else do.pop(0) if len(do) > 1 else do[0]    # asked again, a run does the same again
         self.did[folder] = what
@@ -574,6 +592,12 @@ class World:
 
     def do_outside(self, folder, say):
         say(use("Read", {"file_path": "/Users/nobody/notes.txt"}, "u"), result("x", "u"))
+        self.do_ok(folder, say)
+
+    def do_saved(self, folder, say):               # Claude Code's note on an output past its limit, then the run opens the saved file
+        saved = f"{self.home}/.claude/projects/r/s/tool-results/b.txt"
+        say(use("Bash", {"command": "cat long"}, "u"), result(f"<persisted-output>\nOutput too large (50.1KB). Full output saved to: {saved}\n", "u"))
+        say(use("Bash", {"command": f"tail {saved}"}, "v"), result("denied", "v"))
         self.do_ok(folder, say)
 
     def do_mine(self, folder, say):
@@ -682,6 +706,7 @@ def test_every_runs_settings_hold_the_fence_and_shut_the_others(world):
     for p in st.glob("*.json"):
         s = json.loads(p.read_text())
         assert N.fence_problems(s, folders) == [] and "Read(~/Documents/**)" in s["permissions"]["deny"]
+        assert s["bashOutputMaxChars"] == 128000
         others = set(m["runs"]) | set(m["setup"]) - {p.stem} if p.stem in m["runs"] else set()
         assert all(f"Read(/{world.root}/runs/{o}/**)" in s["permissions"]["deny"] for o in others - {p.stem})
     prompts = {r["song"]: (world.root / "runs" / t / "prompt.txt").read_text() for t, r in m["runs"].items()}
@@ -964,6 +989,51 @@ def test_an_event_that_cant_be_read_stops_the_runner(world, monkeypatch, where):
     assert not [c for c in world.calls if c.startswith("Title")][3 if where == "Title 2" else 0:]
     with pytest.raises(SystemExit):
         world.cmd("collect")
+
+
+def test_a_reason_of_the_checks_own_audit_stops_before_a_song(world):
+    world.plan = {"Check": ["saved"]}
+    world.cmd("prepare", "--commit", COMMIT)
+    with pytest.raises(SystemExit, match="other reasons of its audit [1-9]"):
+        world.cmd("check")
+    rec = json.loads(N.numbered("checks", "check", world.data)[0][0].read_text())
+    assert not rec["passes"] and rec["preset"] and rec["probe_refused"] and rec["user"] is None and ".claude/projects" in rec["other_audit_reasons"]
+    with pytest.raises(SystemExit, match="has not passed"):
+        world.cmd("route")
+    assert world.calls == ["probe", "Check"]
+    world.plan = {}
+    world.cmd("check")
+    world.cmd("route", "--song", T.STUB_TAGS[0])
+    assert world.calls == ["probe", "Check", "Check", "Title 0"]
+
+
+def test_what_ran_before_the_output_limit_is_told_and_its_check_does_not_count(world):
+    world.start(s1=["saved", "ok"])
+    m, (first,) = world.map(), N.numbered("checks", "check", world.data)[0]
+    old = {k: v for k, v in json.loads(first.read_text()).items() if k != "bashOutputMaxChars"}
+    assert old["passes"] is True
+    first.write_text(json.dumps(old))
+    with pytest.raises(SystemExit, match="has not passed"):
+        world.cmd("route")
+    for _ in range(2):
+        world.cmd("check")
+    assert world.calls == ["probe", "Check", "Check"] and json.loads(first.read_text()) == old     # once more, then never again
+    world.cmd("route")
+    runs = {r["song"]: t for t, r in m["runs"].items()}
+    for t in (runs[T.STUB_TAGS[0]], runs[T.STUB_TAGS[1]]):
+        wall = world.root / "runs" / t / "wall.json"
+        wall.write_text(json.dumps({k: v for k, v in json.loads(wall.read_text()).items() if k != "bashOutputMaxChars"}))
+    with pytest.raises(SystemExit, match="1 songs get their one rerun"):
+        world.cmd("collect")
+    rows = N.last_collect(world.data)["runs"]
+    assert [t for t, r in rows.items() if r["excluded"]] == [runs[T.STUB_TAGS[1]]]                 # an earlier run that is sound stays
+    assert {t for t, r in rows.items() if r["bashOutputMaxChars"] is None} == {runs[T.STUB_TAGS[0]], runs[T.STUB_TAGS[1]]}
+    assert sum(r["bashOutputMaxChars"] == 128000 for r in rows.values()) == 9
+    world.again()
+    world.cmd("route")
+    world.cmd("collect")
+    rows = N.last_collect(world.data)["runs"]
+    assert len(rows) == 12 and sum(r["bashOutputMaxChars"] == 128000 for r in rows.values()) == 10 and world.entry()["substitutes"] == {}
 
 
 def test_the_runner_check_must_pass(world):
