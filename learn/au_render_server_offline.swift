@@ -1,18 +1,24 @@
-// PROTOTYPE (2026-12-24, board-tk-root): the bounded render server for Tone King Imperial MKII X, without repeated state
-// writes, main-loop turns or waits. Sealed nowhere. It replaces both PRIME blocks of learn/au_render_server_tkx.swift.
+// The render server for Tone King Imperial MKII X (learn/tk_render.py). Morgan has its own, learn/au_render_server_bounded.swift.
 //
-// Why that server fell silent. When a state changes the amp's channel, or switches the post-FX section off, the running
-// plugin mutes itself on the audio thread and waits for its main thread to finish the change. In a live host that takes a
-// few milliseconds. This process renders faster than real time with its main thread busy, so the change never finished.
-// The plugin has a mode for hosts like that, and Audio Units have the property that asks for it: a host that renders
-// offline says so (AUAudioUnit.isRenderingOffline, kAudioUnitProperty_OfflineRender). Told so, the plugin finishes the change
-// inside its own render calls. No server here had ever said so.
+// How it works. Three things make the running plugin mute itself on the audio thread and wait for its main thread to finish: a new
+// instance's own start, a state that changes the amp's channel, and a state that switches the post-FX section off. In a live host
+// that takes a few milliseconds. This process renders faster than real time with its main thread busy, so the change would never
+// finish and every render would be silent.
+// Audio Units have a property for a host like this: a host that renders offline says so before it allocates
+// (AUAudioUnit.isRenderingOffline, kAudioUnitProperty_OfflineRender). Told so, the plugin finishes the change inside its own
+// render calls. So one state write is enough, with no repeats, no main-loop turns and no waits (measured 2026-12-24, 626 renders).
 //
-// The order of one command (`open`, `load`): a new instance, offline; the state, once; allocate; quiet blocks until the
-// plugin sounds (its own sign that the change is done; none within READY_LIMIT blocks is an error, never a render); then
-// allocate again, so that every modulator starts with the whole new setup and not a few blocks into it.
-// The new instance is what makes a render independent of the ones before: X's chorus, doubler, delay and reverb run on
-// through reset() and through a reallocation. `--reuse` keeps one instance, for measuring that.
+// The order of one command (`open`, `load`): a new instance, offline; the state, once; allocate; a quiet tone until the plugin
+// sounds, its own sign that the change is done; then allocate again, so that every modulator starts with the whole new setup and
+// not a few blocks into it. The new instance is what makes a render independent of the ones before: the chorus, doubler, delay
+// and reverb run on through reset() and through a reallocation. `--reuse` keeps one instance, for measuring that.
+//
+// A plugin that does not sound within READY_LIMIT blocks is not ready: the error starts with NOT READY, and there is no render. That
+// is the plugin's or this server's fault, whatever the settings: with the amp on its own hiss is enough, and no setting tried stays
+// silent on the tone (13 extremes, 2026-12-24).
+//
+// A caller must keep a pre-roll: every render starts with 1,280 exact zeros (27 ms), because the plugin does after each allocation.
+// The tone and the block that ends it are part of the sound with delay, reverb or chorus on: a change to them is another server.
 //
 // Protocol, state editing, excitation and output are the bounded server's. `isolate` and `realloc` are accepted and mean nothing.
 
@@ -183,9 +189,14 @@ let outBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
 let READY_LIMIT = 94
 let QUIET: Float = 0.001
 
-/// Loads `state` and leaves the unit ready to render it from its first sample. -> how many blocks the plugin took to sound,
-/// or nil: it never did, and must not be rendered.
-func load(_ state: [String: Any]) -> Int? {
+enum Loaded {
+    case sounds(Int)             // after so many blocks
+    case notReady                // no sound within READY_LIMIT blocks
+    case failed(OSStatus)        // a block did not render
+}
+
+/// Loads `state` and leaves the unit ready to render it. The render's first 1,280 samples are zeros all the same (the header).
+func load(_ state: [String: Any]) -> Loaded {
     unit.deallocateRenderResources()
     unit.fullState = state
     try! unit.allocateRenderResources()
@@ -205,17 +216,18 @@ func load(_ state: [String: Any]) -> Int? {
     for block in 1...READY_LIMIT {
         var flags = AudioUnitRenderActionFlags()
         outBuffer.frameLength = frames
-        guard unit.renderBlock(&flags, &time, frames, 0, outBuffer.mutableAudioBufferList, tone) == noErr else { return nil }
+        let status = unit.renderBlock(&flags, &time, frames, 0, outBuffer.mutableAudioBufferList, tone)
+        if status != noErr { return .failed(status) }
         time.mSampleTime += Double(frames)
         let sounds = (0..<Int(format.channelCount)).contains { c in (0..<Int(frames)).contains { outBuffer.floatChannelData![c][$0] != 0 } }
         if sounds {
             unit.deallocateRenderResources()
             try! unit.allocateRenderResources()
             unit.reset()
-            return block
+            return .sounds(block)
         }
     }
-    return nil
+    return .notReady
 }
 
 // --- excitation -------------------------------------------------------------
@@ -411,8 +423,15 @@ while let line = readLine(strippingNewline: true) {
         unit = nil
         unit = open()
     }
-    guard let readyBlocks = load(state) else {
-        reply(["\"ok\":false", "\"error\":\"the plugin stayed silent for \(READY_LIMIT) blocks after its state was written\""])
+    let readyBlocks: Int
+    switch load(state) {
+    case .sounds(let blocks):
+        readyBlocks = blocks
+    case .failed(let status):
+        reply(["\"ok\":false", "\"error\":\"the plugin did not render after its state was written: \(status)\""])
+        continue
+    case .notReady:
+        reply(["\"ok\":false", "\"error\":\"NOT READY: no sound in \(READY_LIMIT) blocks after the state was written\""])
         continue
     }
     let stateMs = ms(stateStart, DispatchTime.now())

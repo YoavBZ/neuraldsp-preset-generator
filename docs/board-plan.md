@@ -3664,7 +3664,30 @@ folders keep A2's form.
   both letters together and still within 0.5 dB of each other. A final that peaks over 0 dBFS makes no page.
 
 `tests/test_board_tk_chain.py` runs the three units together by their commands, from the folder's hash to the read, on made-up
-songs and a made-up plugin. Next: brd-tk-now's runs, the first song, then the rest.
+songs and a made-up plugin.
+
+**brd-tk-now is sealed, 2026-12-24** (`phase_board_tk_now`, the entry file's hash alone). All 11 presets are collected, from 16 of the
+22 runs allowed; one of them is the declared substitute. Nobody has listened to them.
+
+**Why Tone King X fell silent, the offline server and the seventh amendment, 2026-12-24** (`phase_board_tk_amend_7`; zero renders in
+the change itself). The third amendment's explanation and its second state write were wrong; the user turned repeated writes down as
+a workaround and asked for the cause. Three things make the plugin mute itself until its main thread has finished them: a new
+instance's own start, a change of the amp's channel, and switching the effects section off. Our server renders faster than real time
+with that thread busy, and never told the plugin that it renders offline. `learn/au_render_server_offline.swift` says so before it
+allocates, and the plugin then finishes the change inside its own render calls: one state write, no repeats, no waits. The two-write
+server is removed. The cause was reviewed independently (confirmed with corrections): with only that property changed, 20 of 20
+predictions were right.
+- **Not ready is not silent.** A plugin that never sounds is its own or the server's fault (`board_tk.NotReady`): a named failure in A1,
+  and everywhere else a stop that writes no record and spends no rerun. Exact zeros from a plugin that was ready are the settings' own silence.
+- **The recipe is sealed a third time** (`phase_board_tk_recipe_3`), after this change is on main, because it hashes the code.
+- **A1 runs once more in full** (139 renders) into a record of its own. Phases B and C wait for its reading (`phase_board_tk_a1_recheck`).
+- **The late check is not repeated:** every render now has a plugin instance of its own, so nothing can be left over from the one before.
+- **A2 stands, by the score, and is not rendered again:** the reviewer's renders of its seven states on the new server score the same
+  (within 0.00005).
+- **The first song renders its start once more** at the end of the search's first step, in the same process. A single bit of difference
+  holds the other songs. That is one render more: 347 for that song, 3,863 for Phase B.
+
+Next: the recipe's seal, A1's recheck, the first song, then the rest.
 
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
@@ -3693,9 +3716,9 @@ songs and a made-up plugin. Next: brd-tk-now's runs, the first song, then the re
 | Phase | What | Renders, about | Runs when |
 |---|---|---|---|
 | C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
-| A1 | Renderer check, latency, rate (TKR) | 140 | after the review and the sealed draw |
+| A1 | Renderer check, latency, rate (TKR) | 140, and 139 once more on the offline server | after the review and the sealed draw |
 | A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more (once again if that fit faults) | after A1, and any hold A1 sets is seen first |
-| B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,862 and 11 to 22 agent runs | the user's yes, 2026-12-24; the first song's check before the other 10; the page after survey6 |
+| B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,863 and 11 to 22 agent runs | the user's yes, 2026-12-24; the first song's check before the other 10; the page after survey6 |
 | C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides; also shut in code until TKC and the channel cell stop deciding by class |
 
 - **The tables are ordered:** the first matching cell applies, and no cell switches the product.

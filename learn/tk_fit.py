@@ -347,9 +347,9 @@ def _run_fit(row, data, make, factory, config, budget, log, out):
 
 
 def fit_one(row, data=None, make=None, factory=None, config=None, budget=None, log=print):
-    """FIT_RULE for one {'unit', 'cls', 'channel'}. A RuntimeError (a renderer's crash or silence, a Fault) is written as
-    an unusable record, its `why` led by the error's type; a refusal (SystemExit), a recording that does not read and any
-    other error stop the run and write none."""
+    """FIT_RULE for one {'unit', 'cls', 'channel'}. A RuntimeError (a renderer's crash, a Fault) is written as
+    an unusable record, its `why` led by the error's type; a refusal (SystemExit; a silent render and a plugin that was not
+    ready among them), a recording that does not read and any other error stop the run and write none."""
     T.require_fit(row, data)
     from learn import stem_pairs as SP
     from learn import tk_render

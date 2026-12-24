@@ -335,13 +335,31 @@ def test_a_silent_render_after_a_sounding_one_stops_the_fit_and_writes_no_record
     assert not T.path_of("fit", tmp_path, **A2_ROW).exists()
 
 
+def never_ready(x):
+    raise T.NotReady("the plugin or its server failed, whatever the settings: made up")
+
+
+@pytest.mark.parametrize("gain,stop", [(lambda x: 0.0, T.SilentTrial), (never_ready, T.NotReady)])
+def test_a_silent_start_and_a_plugin_that_is_not_ready_spend_no_fit(stubs, tmp_path, gain, stop):
+    """SILENCE_RULE: neither is the fit's fault, so there is no record and the same fit runs once the cause is known."""
+    phase, _ = stubs
+    phase("A2", gain=gain)
+    with pytest.raises(stop):
+        F.fit_one(A2_ROW, tmp_path, log=quiet)
+    assert not T.path_of("fit", tmp_path, **A2_ROW).exists()
+    phase("A2")
+    assert F.fit_one(A2_ROW, tmp_path, log=quiet)["usable"]
+
+
 def test_a_fault_is_a_record_and_a_refusal_is_not(stubs, tmp_path):
     phase, _ = stubs
-    phase("A2", gain=lambda x: 0.0)                                              # a silent first render: Silent
+
+    def crash(x):
+        raise RuntimeError("the plugin died")
+    phase("A2", gain=crash)
     rec = F.fit_one(A2_ROW, tmp_path, log=quiet)
-    assert T.record_problems("fit", rec) == [] and not rec["usable"]
-    assert rec["why"].startswith("Silent: ") and "silence" in rec["why"]
-    assert rec["held"] == {"start": None, "final": None, "d": None} and rec["renders"] == 1
+    assert T.record_problems("fit", rec) == [] and not rec["usable"] and rec["why"] == "RuntimeError: the plugin died"
+    assert rec["held"] == {"start": None, "final": None, "d": None}
     other = {**A2_ROW, "unit": "stub/crunch00#x1", "cls": "crunch"}
     m = phase("A2")
     search = m["tk_route"].search

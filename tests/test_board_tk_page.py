@@ -654,6 +654,24 @@ def test_the_level_match(world, monkeypatch):
         P.match(w.data, make=make)
 
 
+@pytest.mark.parametrize("stop", [T.NotReady, T.SilentTrial])
+def test_a_level_match_that_is_not_ready_or_silent_writes_nothing_of_that_song(world, monkeypatch, stop):
+    w = world()
+    w.key()
+    make, _ = level_world(w, monkeypatch)
+    P.stage_files(w.data)
+
+    class Off(T.StubRenderer):
+        def render(self, di32, select, x):
+            if stop is T.NotReady:
+                raise T.NotReady("made up")
+            return super().render(di32, select, x)
+    with pytest.raises(stop):
+        P.match(w.data, make=lambda: Off(lambda x: 0.0), log=w.log)
+    assert not T.path_of("match", w.data).exists() and not list((P._page(w.data) / "match-songs").glob("*"))
+    assert P.match(w.data, make=make, log=w.log)["renders"] == 56
+
+
 @pytest.mark.parametrize("over, plays", [(-12, 0), *((-0.01, x) for x in (0, 0.03, 0.06, 0.09)), (0.02, 0), (4, 0.03), (12, 0)])
 def test_a_card_that_would_peak_over_the_limit_plays_lower_both_letters(world, monkeypatch, over, plays):
     """The searched preset plays the noise with one spike in it, so its peak is higher for its level. over: the page's level above the one

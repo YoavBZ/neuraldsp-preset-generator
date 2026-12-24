@@ -1,16 +1,21 @@
 """Tone King Imperial MKII X's renderer for learn, and Phase A1's check of it (unit U1 of the tk-groundwork plan; every rule,
 table, schema and signature is learn/board_tk.py's, named `T` here).
 
-    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe-2.json, prints its sha256.
+    $MAIN -m learn.tk_render recipe             # opens the plugin once, no render; writes recipe-3.json, prints its sha256.
                                                 # It hashes this code (CODE): run it after the last merge that edits it
     $MAIN -m learn.tk_render factory            # reads X's factory presets; writes factory.json, prints its sha256
     $MAIN -m learn.tk_render check [--rerun]    # A1 (TKR): about 140 renders, only once its seals are on main
+    $MAIN -m learn.tk_render check --recheck    # A1 once more, on the offline server; prints what Phase B waits for
 
-**The server is Tone King's own** (`SERVER`): learn's bounded server with one more step, TK-STATE-PRIME. After a change of the
-amp's channel, X's engine renders exact zeros until the host's main run loop has turned and the state has then been written
-and the resources allocated again; either alone leaves it silent (measured 2026-12-24, 54 renders; the ledger's
-phase_board_tk_amend_3). X starts on Rhythm, so every Lead render is such a change. The shared server does neither after its
-start, and is not edited: Morgan's sealed render path holds its hash. No Tone King render may go through it.
+**The server is Tone King's own** (`SERVER`; its header explains it). A new instance's start, a change of the amp's channel and
+switching the post-FX section off each make X mute itself until its main thread has finished. The server tells the plugin that it
+renders offline, before it allocates, so the plugin finishes inside its own render calls: one state write, no repeats, no
+main-loop turns, no waits (2026-12-24; the ledger's phase_board_tk_amend_7). Morgan's bounded server does not, and is not
+edited: Morgan's sealed render path holds its hash. No Tone King render may go through it.
+
+**Not ready is not silent** (SILENCE_RULE). The server renders only once the plugin has sounded on a quiet tone. If it never does, that
+is the plugin's or the server's fault, whatever the settings: `board_tk.NotReady`. A render that then is exact zeros is the settings' own
+silence.
 
 **A render.** `TkRenderer` holds one isolating process of that server. Each
 render, the priming one too, sends all 97 controls in X's own keys, whatever state the plugin starts in, plays 1.5 s of
@@ -59,9 +64,11 @@ SR = 48000
 FACTORY_FOLDERS = ("Neural DSP", "Artists")        # MIC_RULE's two folders; User is never opened
 DEFAULT = "Default"
 _, SEAL_FACTORY = T.SEAL_FIELDS[T.KEY_RECIPE]
-(SEAL_RECIPE,) = T.SEAL_FIELDS[T.KEY_RECIPE_2]
-SEALED_IN = {"recipe": T.KEY_RECIPE_2, "factory": T.KEY_RECIPE}    # the first recipe's own hash stays in KEY_RECIPE, unused
-SERVER = PLUGIN_ROOT / "learn" / "au_render_server_tkx.swift"
+(SEAL_RECIPE,) = T.SEAL_FIELDS[T.KEY_RECIPE_3]
+SEALED_IN = {"recipe": T.KEY_RECIPE_3, "factory": T.KEY_RECIPE}    # the two earlier recipes' hashes stay in their keys, unused
+SERVER = PLUGIN_ROOT / "learn" / "au_render_server_offline.swift"
+NOT_READY = "render failed: NOT READY"             # SERVER's error, as AudioUnitRenderer hands it on: the plugin never sounded
+LEAD_ZEROS = 1280                                  # the exact zeros every render of SERVER starts with (measured 2026-12-24)
 *_, SEAL_A1 = T.SEAL_FIELDS[T.KEY_CHECK]
 ZERO_RUN = SR // 100                               # 10 ms: masx-only-plan's tk-arms bound on leading zeros
 GATE_CLEAR_DB = 6.0                                # this far over the threshold, the input has opened the gate
@@ -395,11 +402,13 @@ class TkRenderer:
 
     def __init__(self, binary=None, preroll_s=T.PREROLL_S):
         self.preroll_s, self.renders, self._heard_in = float(preroll_s), 0, None
+        if round(self.preroll_s * SR) < LEAD_ZEROS:
+            raise ValueError(f"a pre-roll of {self.preroll_s:g} s: every render starts with {LEAD_ZEROS} zero samples, which must fall inside it")
         self.server_sha256 = _sha(SERVER) if binary is None else None
         self._bin_dir = None
         try:
             if binary is None:
-                self._bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-bounded-tkx-"))
+                self._bin_dir = pathlib.Path(tempfile.mkdtemp(prefix="au-offline-tkx-"))
                 binary = build_server(self._bin_dir)
             self.r = _au_class()(T.PACK, process_policy="reuse", isolate=True, binary=binary)
         except BaseException:
@@ -414,8 +423,21 @@ class TkRenderer:
     def render(self, di32, select, x):
         edits = edits_of(x)
         self.renders += 1
-        with _server_said(self.r):
-            return self._played(di32, edits, T.to_s(x))
+        try:
+            with _server_said(self.r):
+                return self._played(di32, edits, T.to_s(x))
+        except RuntimeError as e:
+            if NOT_READY not in str(e):
+                raise
+            raise T.NotReady(f"the plugin or its server failed, whatever the settings: {e}") from e
+
+    def memory_mb(self):
+        """The plugin process's memory now, or None: it cannot be read, or there is no process."""
+        pid = getattr(self.r._process, "pid", None)
+        try:
+            return int(subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout) / 1024 if pid else None
+        except (OSError, ValueError):
+            return None
 
     def _played(self, di32, edits, settings):
         import numpy as np
@@ -491,7 +513,7 @@ def write_recipe(data=None):
 
 def check_recipe(rr, data=None, entry=None):
     """Refuses a renderer that is not the sealed recipe's: another plugin, version, server, pre-roll, average or CODE, or
-    one that does not isolate; and a recipe file that is not KEY_RECIPE_2's. Morgan's own check is direct_stems.check_recipe."""
+    one that does not isolate; and a recipe file that is not KEY_RECIPE_3's. Morgan's own check is direct_stems.check_recipe."""
     _stop(recipe_refusal(_sealed("recipe", SEAL_RECIPE, data, entry)[0], recipe_of(rr)))
 
 
@@ -713,7 +735,7 @@ def a1_rows(run, plan, rec, judge_of, log):
             apart = run.apart(s, y, twin, rec["latency"])
             rec["keys"].append({"key": m["key"], "state": s, "to": m["to"], "moved": moved, "ln": ln, "db": db, "apart": apart})
             log(f"{m['key']}: moved {moved}, ln {ln}, {db} dB, apart {apart}")
-    except RuntimeError as e:                      # T.Silent and every AudioUnitError are RuntimeErrors
+    except (RuntimeError, T.NotReady) as e:        # T.Silent and every AudioUnitError are RuntimeErrors
         rec["failures"].append(f"{run.what}: {type(e).__name__}: {e}")
         log(f"FAILED {rec['failures'][-1]}")
 
@@ -779,8 +801,8 @@ def a1_code(rec):
     return T.code_of(T.tkr_state(rec), T.TKR_TABLE)
 
 
-def check(data=None, make=None, rerun=False, log=print):
-    """Phase A1 -> the a1 record (rerun: a1-rerun), written once. A run stopped from outside writes nothing and starts again:
+def check(data=None, make=None, rerun=False, log=print, recheck=False):
+    """Phase A1 -> the a1 record (rerun: a1-rerun; recheck: a1-recheck, RECHECK_RULE), written once. A run stopped from outside writes nothing and starts again:
     the record is A1's one cell. make: a test's renderer; the plugin's own waits for the machine first. Never start a
     separation beside it (the module's docstring)."""
     T.require_phase("A1")
@@ -790,7 +812,11 @@ def check(data=None, make=None, rerun=False, log=print):
     for n in ("a1", "a1_rerun"):
         if T.path_of(n, data).exists():
             codes[n] = a1_code(json.loads(T.path_of(n, data).read_text()))
-    _stop(T.attempt_refusal(name, codes))
+    if recheck:
+        name = "a1_recheck"
+        _stop(f"{T.path_of(name, data).name} is written once" if T.path_of(name, data).exists() else None)
+    else:
+        _stop(T.attempt_refusal(name, codes))
     _, recipe_sha = _sealed("recipe", SEAL_RECIPE, data, entry)
     factory, factory_sha = _sealed("factory", SEAL_FACTORY, data, entry)
     draw = T.sealed_draw(data, entry)
@@ -842,7 +868,12 @@ def main(argv=None):
               "it. Agree it with the ML session first.")
     c = sub.add_parser("check", help=f"A1, about 140 renders. {beside}", description=f"Phase A1, about 140 renders. {beside}")
     c.add_argument("--rerun", action="store_true", help="once, after TKR-fault")
+    c.add_argument("--recheck", action="store_true", help="once, by recipe 3 (board_tk.RECHECK_RULE), into a record of its own")
     a = ap.parse_args(argv)
+    if a.cmd == "check" and a.recheck:
+        rec = check(a.data_dir, recheck=True)
+        print(json.dumps({T.KEY_RECHECK: T.recheck_row(a.data_dir), "failures": rec["failures"], "before_a2": rec["before_a2"]}))
+        return
     if a.cmd == "check":
         rec = check(a.data_dir, rerun=a.rerun)
         code = a1_code(rec)

@@ -604,7 +604,7 @@ def test_the_render_counts():
     assert abs(T.a1_renders(plan, STATES) - T.PHASES["A1"]["renders"]) <= 10
     assert (T.fit_renders(), T.fit_renders("fresh")) == (270, 532)
     assert abs(2 * T.fit_renders() + T.V1[T.KEY_AMEND_5]["rates.renders_per_song"] - T.PHASES["A2"]["renders"]) <= 5
-    assert T.RATES["renders_per_song"] == T.SONG_RENDERS == 269 + 77 and T.PHASES["B"]["renders"] == 11 * 346 + 7 * 2 * 4 == 3862
+    assert T.RATES["renders_per_song"] == T.SONG_RENDERS == 269 + 77 and T.PHASES["B"]["renders"] == 11 * 346 + 7 * 2 * 4 + 1 == 3863
     assert T.RATES["renders_per_fit"] == T.fit_renders()
 
 
@@ -1207,7 +1207,7 @@ def test_phase_c_is_shut_until_its_two_class_reads_are_fixed(tmp_path, rate):
     assert [x[:2] for x in OWED] == ["C2", "C3"] and T.C_FIXES_OWED is OWED
     d = T.stub_draw(tmp_path)
     e = T.stub_entry("C", tmp_path)
-    e[T.KEY_CHECK]["tkr"] = rate
+    e[T.KEY_CHECK]["tkr"] = e[T.KEY_RECHECK]["tkr"] = rate
     e[T.KEY_B_GO]["rate_seen"] = e[T.KEY_C_GO]["rate_seen"] = True
     why = T.phase_refusal("C", e)
     assert "shut until these are fixed" in why and all(x in why for x in OWED)
@@ -1285,19 +1285,28 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
     e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
          T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4), T.KEY_AMEND_5: T.amendment(T.KEY_AMEND_5),
-         T.KEY_AMEND_6: T.amendment(T.KEY_AMEND_6)}
+         T.KEY_AMEND_6: T.amendment(T.KEY_AMEND_6), T.KEY_AMEND_7: T.amendment(T.KEY_AMEND_7)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
     e[T.KEY_RECIPE] = {"recipe_sha256": "r", "factory_sha256": "f"}
     assert T.phase_refusal("A1", e) == f"{T.KEY_RECIPE_2} is not sealed" == T.phase_refusal("A2", e)
     e[T.KEY_RECIPE_2] = {"recipe_sha256": "r2"}
+    assert T.phase_refusal("A1", e) == f"{T.KEY_RECIPE_3} is not sealed" == T.phase_refusal("A2", e)
+    e[T.KEY_RECIPE_3] = {"recipe_sha256": "r3"}
     assert T.KEY_FIT_DRAW in T.phase_refusal("A1", e) and T.KEY_FIT_DRAW in T.phase_refusal("A2", e)
     e[T.KEY_FIT_DRAW] = {"sha256": "d"}                                          # A1 reads on the draw's units
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) == f"{T.KEY_READINGS} is not sealed" == T.phase_refusal("B", e)
     e[T.KEY_READINGS] = {"a1_sha256": "a", "late_check_sha256": "l"}
     assert T.phase_refusal("A1", e) is None and T.phase_refusal("A2", e) is None and "TKR-ok" in T.phase_refusal("B", e)
     e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None}
+    good = {"tkr": "TKR-ok", "same_config": True, "a1_sha256": "v"}
+    for no in (None, {}, {**good, "a1_sha256": ""}, {**good, "tkr": "TKR-carry"}, {**good, "tkr": "TKR-fault"}, {**good, "same_config": False},
+               {k: v for k, v in good.items() if k != "same_config"}):
+        for phase in ("B", "C"):
+            assert "recheck" in T.phase_refusal(phase, {**e, T.KEY_RECHECK: no}), no
+        assert T.phase_refusal("A1", {**e, T.KEY_RECHECK: no}) is None            # the recheck itself runs under A1's guard
+    e[T.KEY_RECHECK] = good
     assert "proposed" in T.phase_refusal("B", e) and "brdi-1" in T.phase_refusal("C", e)
     e[T.KEY_B_GO] = {"go": False}
     assert "proposed" in T.phase_refusal("B", e)
@@ -1307,7 +1316,9 @@ def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_f
     assert "held" in T.phase_refusal("C", e)
     e[T.KEY_C_GO] = {"go": True}
     assert T.phase_refusal("C", e) is None
-    e[T.KEY_CHECK]["tkr"] = "TKR-carry"                                          # back to the user with the rate first
+    e[T.KEY_CHECK]["tkr"] = "TKR-carry"
+    assert "The sealed one is TKR-carry" in T.phase_refusal("B", e)              # the recheck must read the same cell
+    e[T.KEY_RECHECK] = {**good, "tkr": "TKR-carry"}                              # back to the user with the rate first
     assert "measured rate" in T.phase_refusal("B", e) and "measured rate" in T.phase_refusal("C", e)
     e[T.KEY_B_GO]["rate_seen"] = True
     assert T.phase_refusal("B", e) is None
@@ -1674,7 +1685,8 @@ def test_b_and_c_need_a_renderer_that_passed(c_fixed, phase, go):
             assert "TKR-ok" in T.phase_refusal(phase, {
                 **e, T.KEY_CHECK: {"tkr": tkr_, "tks": tks}, T.KEY_TKS_GO: {"go": True, "code": tks}})
     assert "TKR-ok" in T.phase_refusal(phase, {**e, T.KEY_CHECK: {"tks": "TKS-works"}})
-    carry = {**e, T.KEY_CHECK: {"tkr": "TKR-carry", "tks": "TKS-works", "hold_b": None}, go: {"go": True, "rate_seen": True}}
+    carry = {**e, T.KEY_CHECK: {"tkr": "TKR-carry", "tks": "TKS-works", "hold_b": None}, go: {"go": True, "rate_seen": True},
+             T.KEY_RECHECK: {**e[T.KEY_RECHECK], "tkr": "TKR-carry"}}
     assert T.phase_refusal(phase, carry) is None
 
 
@@ -2028,9 +2040,11 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
                               "guards.board_tk_page", "schemas.pre", "schemas.folder_hashes", *(f"rules.{k}" for k in (
                                   "route", "fallbacks.reference", "fallbacks.both_cabs_off", "now", "page", "both_cabs_off", "window",
                                   "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))},
-              T.KEY_AMEND_6: {"rules.now", "rules.stopped_song", "schemas.cause"}}
+              T.KEY_AMEND_6: {"rules.now", "rules.stopped_song", "schemas.cause"},
+              T.KEY_AMEND_7: {"rules.silence", "rules.first_song", "rules.recheck", "rules.start_again", "tables.TKP", "phases.B.renders",
+                              "phases.B.order"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
-    assert list(T.AMENDED) == list(places)                                       # in order: rules.now is changed twice
+    assert list(T.AMENDED) == list(places)                                       # in order: rules.now and rules.silence are changed twice
     for key, paths in places.items():
         amend = T.amendment(key)
         assert amend == json.loads(json.dumps(amend)) and set(amend["now"]) == paths
@@ -2060,6 +2074,17 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert f"{sum(fourth['renders'].values())} in all" in fourth["state"] and "No search and no fit had run" in fourth["state"]
     assert "changed after A1's readings" in fourth["changed_after_the_data"] and f"{len(T.SEARCHED) - 1} of the {len(T.SEARCHED)}" in fourth["result"]
     assert fourth["fields"] == {T.KEY_READINGS: list(T.SEAL_FIELDS[T.KEY_READINGS])}
+    seventh = T.amendment(T.KEY_AMEND_7)
+    assert seventh["renders"] == {"a1_recheck": 139, "first_song": 347, "phase_b": 3863} and "347" in seventh["now"]["phases.B.order"]
+    assert "renders offline" in seventh["reason"] and T.KEY_AMEND_3 in seventh["supersedes"] and "root cause" in seventh["declared"]
+    assert "NotReady" in seventh["now"]["rules.silence"] and "instance of its own" in seventh["now"]["rules.recheck"]
+    assert set(seventh["new_places"]) == {"rules.recheck", "rules.start_again"} and T.KEY_RECIPE_3 in seventh["recipe"]
+    assert "self-check" in seventh["not_taken"] and "20 of 20" in seventh["evidence"]["contrast"] and "own start" in seventh["evidence"]["corrected"]
+    scores = {(r["part"], r["state"], r["half"]): (r["stored"], r["new"]) for r in seventh["a2"]["scores"]}
+    assert len(scores) == 11 and len({k[:2] for k in scores}) == 7 and all(abs(math.log(b / a)) < T.SEARCH_TOL / 100 for a, b in scores.values())
+    for i, when in enumerate(("stored", "new")):
+        d = [math.log(scores[u, "final", "held"][i] / scores[u, "start", "held"][i]) for u in ("clean unit", "crunch unit")]
+        assert round(sum(d) / 2, 4) == seventh["a2"]["mean_d"][when]
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(
@@ -2076,7 +2101,7 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 7] == list(T.AMENDED) and len(T.AMENDED) == 6
+    assert list(board)[at + 1:at + 8] == list(T.AMENDED) and len(T.AMENDED) == 7
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 
@@ -2085,7 +2110,20 @@ def test_the_seals_before_a1_hold_hashes_only():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW, T.KEY_READINGS):
         assert set(board[key]) == set(T.SEAL_FIELDS[key]) and all(re.fullmatch("[0-9a-f]{64}", v) for v in board[key].values())
-    assert T.phase_refusal("A1", board) is T.phase_refusal("A2", board) is None
+    whole = {T.KEY_RECIPE_3: {"recipe_sha256": "0"}, **board}
+    assert T.phase_refusal("A1", whole) is T.phase_refusal("A2", whole) is None
+
+
+def test_nothing_renders_until_the_new_recipe_and_no_song_until_the_recheck():
+    """The ledger as it is: recipe 2 opens nothing any more, and Phase B waits for A1's recheck."""
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    old = {k: v for k, v in board.items() if k not in (T.KEY_RECIPE_3, T.KEY_RECHECK)}
+    assert {T.phase_refusal(p, old) for p in ("A1", "A2", "B")} == {f"{T.KEY_RECIPE_3} is not sealed"}
+    recipe = {**old, T.KEY_RECIPE_3: {"recipe_sha256": "0"}}
+    assert T.phase_refusal("A1", recipe) is None and T.KEY_RECHECK in T.phase_refusal("B", recipe)
+    for key in (T.KEY_RECIPE_3, T.KEY_RECHECK):
+        assert key not in board or set(T.SEAL_FIELDS[key]) <= set(board[key])
 
 
 def test_the_users_yes_and_its_limits_are_sealed(tmp_path):
@@ -2096,10 +2134,11 @@ def test_the_users_yes_and_its_limits_are_sealed(tmp_path):
     assert "about 3,900 renders" in go["question"] and len(go["does_not_cover"]) == 4
     assert (check["tkr"], check["tks"], check["hold_b"]) == ("TKR-ok", "TKS-works", None)
     assert check["a1_sha256"] == board[T.KEY_READINGS]["a1_sha256"]
-    assert T.phase_refusal("B", board) is None and "brdi-1" in T.phase_refusal("C", board)
+    whole = {T.KEY_RECIPE_3: {"recipe_sha256": "0"}, T.KEY_RECHECK: {"tkr": "TKR-ok", "same_config": True, "a1_sha256": "0"}, **board}
+    assert T.phase_refusal("B", whole) is None and "brdi-1" in T.phase_refusal("C", whole)
     if T.KEY_NOW not in board:                                                   # brd-tk-now is sealed before any search on a song
         with pytest.raises(SystemExit, match="now_entry"):
-            T.require_song(T.a2_song(T.released_tags(board)), None, tmp_path, board)
+            T.require_song(T.a2_song(T.released_tags(board)), None, tmp_path, whole)
 
 
 def test_the_coverage_rows_are_in_the_docs():

@@ -36432,6 +36432,182 @@
     },
     "renders": 0
    },
+   "phase_board_tk_amend_7": {
+    "declared": "2026-12-24, after the cause of the silent renders was found and reviewed (cause CONFIRMED WITH CORRECTIONS, prototype PASS WITH FIXES, A2 stands by the score) and before any song of Phase B; a technical amendment by the orchestrator. The user turned the repeated state writes down that day, as a workaround and no fix, and asked for the root cause",
+    "amends": "phase_board_tk",
+    "reason": "three things make the running plugin mute itself until its main thread has finished them: a new instance's own start, another amp channel, and the effects section switched off. In a live host that takes milliseconds. Our server renders faster than real time with its main thread busy, and never told the plugin that it renders offline, as Apple's AUAudioUnit header asks of a host with no real-time deadline. So the plugin waited for a turn that did not come. Told so before it allocates, it finishes the change inside its own render calls",
+    "supersedes": "the reason and the fix in phase_board_tk_amend_3: neither the state nor the allocation has to be repeated. Each write there also rendered one block and turned the main loop once, which finishes one change. A state that changes the channel and switches the section off needs two, so it stayed silent; how many writes were enough was an accident",
+    "evidence": {
+     "contrast": "the reviewer's: one binary, the same steps, each instance first started the way the earlier server starts it, only the offline property different. 10 states, each with and without it, predictions on file first: 20 of 20 right. Without it the 5 states that change the channel or switch the section off are refused and the other 5 sound; with it all 10 sound",
+     "predictions": "the first study's, on file before the renders: 35 of 36; after one correction of the rule 12 of 12, of which only 2 were predicted silent",
+     "corrected": "the first study's control, the server with the property left out refusing 3 of 3 presets, does not show the two changes: it also covers the instance's own start, and one of the three needs no change at all",
+     "presets": "all 127 factory presets sound on it, fresh and one after another in one process, and the two are bit-identical",
+     "renders": {
+      "study": 626,
+      "review": 79
+     }
+    },
+    "a2": {
+     "reads": "A2 stands, by the score, and is not run again: the reviewer rendered its seven stored states on the new server's prototype. Every score is within 0.00005 of the stored one by ln, against the 0.005 of the start check",
+     "scores": [
+      {
+       "part": "clean unit",
+       "state": "start",
+       "half": "searched",
+       "stored": 6.0135,
+       "new": 6.0136
+      },
+      {
+       "part": "clean unit",
+       "state": "start",
+       "half": "held",
+       "stored": 6.1028,
+       "new": 6.1028
+      },
+      {
+       "part": "clean unit",
+       "state": "final",
+       "half": "searched",
+       "stored": 2.6527,
+       "new": 2.6528
+      },
+      {
+       "part": "clean unit",
+       "state": "final",
+       "half": "held",
+       "stored": 2.6474,
+       "new": 2.6474
+      },
+      {
+       "part": "crunch unit",
+       "state": "start",
+       "half": "searched",
+       "stored": 6.6067,
+       "new": 6.6066
+      },
+      {
+       "part": "crunch unit",
+       "state": "start",
+       "half": "held",
+       "stored": 5.8511,
+       "new": 5.8511
+      },
+      {
+       "part": "crunch unit",
+       "state": "final",
+       "half": "searched",
+       "stored": 2.9979,
+       "new": 2.9979
+      },
+      {
+       "part": "crunch unit",
+       "state": "final",
+       "half": "held",
+       "stored": 4.5721,
+       "new": 4.5721
+      },
+      {
+       "part": "song",
+       "state": "start",
+       "half": "searched",
+       "stored": 5.9901,
+       "new": 5.9901
+      },
+      {
+       "part": "song",
+       "state": "final",
+       "half": "searched",
+       "stored": 3.1477,
+       "new": 3.1477
+      },
+      {
+       "part": "song",
+       "state": "trimmed",
+       "half": "searched",
+       "stored": 3.3004,
+       "new": 3.3004
+      }
+     ],
+     "mean_d": {
+      "stored": -0.5409,
+      "new": -0.5409
+     }
+    },
+    "fix": "learn/au_render_server_offline.swift takes the place of the two-write server, whose file is removed: no sealed record needs the file, recipe 2 keeps its hash and git its text. A command is one new plugin instance, told it is offline; the state, once; the resources; a quiet tone until the plugin sounds; the resources again, so that every modulator starts at its beginning; the render. Every render starts with 1,280 zero samples, so the renderer refuses a pre-roll that does not cover them. The shared server and every Morgan seal are unchanged. After the prototype's renders only the comments and how a state that never sounded is reported changed; A1's recheck is the final text's first run",
+    "not_taken": "a self-check at the server's start: the readiness error already stops a plugin that no longer honours the property",
+    "changed_after_the_data": "A1, the late check and A2 had been read, all on the two-write server. Their records and cells stay as they are; no table, threshold or start changes but TKP's one more condition, and no song had run",
+    "recipe": "recipe-3.json, sealed as phase_board_tk_recipe_3: written once this row is on main and the code is final, because it hashes the code. Every coming run needs it. phase_board_tk_recipe and phase_board_tk_recipe_2 stay: they say what the first checks were made with",
+    "state": "no song of Phase B had run and no page existed. brd-tk-now's runs were over, and their entry is sealed beside this row (phase_board_tk_now); they render nothing and do not depend on the server",
+    "stays": "the control table, the starts, every other table and count, the searches' configuration, the discarded render before a kept one (shared with Morgan, and harmless)",
+    "note": "phase_board_tk and its six earlier amendments stay as declared. A place that is new has no text in phase_board_tk",
+    "new_places": [
+     "rules.recheck",
+     "rules.start_again"
+    ],
+    "fields": {
+     "phase_board_tk_recipe_3": [
+      "recipe_sha256"
+     ],
+     "phase_board_tk_a1_recheck": [
+      "tkr",
+      "same_config",
+      "a1_sha256"
+     ]
+    },
+    "now": {
+     "rules.silence": "exact silence is never scored, and a plugin that is not ready is never read as silence. Before every render the server plays a quiet tone, and renders only once the plugin has sounded. Not ready (it never sounds): the plugin's or its server's fault, whatever the settings (`NotReady`). In A1 that is a named failure, on a moved key too. Everywhere else the run stops where it is: nothing is scored, no record of a fit and no fault file is written, no rerun and no second pass is spent, and the run goes on once the cause is known. Ready, and the render is exact zeros: the settings themselves are silent. In A1 a state's own silent render is a failure, the first of a process and one played between two states alike; a moved key that goes silent has moved, its `ln` null (a volume at 0 may do that). In A2, the fits, every search and the page's level match a silent render stops the run where it is, whatever render of its process it is (`silence_stops`): it is counted and said, no record is written and no rerun is spent. A song of Phase B then records its stop, by FIRST_SONG_RULE and STOPPED_RULE",
+     "rules.first_song": "there is no separate check run. The first song run is `a2_song`'s, from its brd-tk-now preset, in its own songs/ folder; TKP is read from its records alone (the `pre` record). No other song runs until phase_board_tk_pre holds TKP-ok with that record's sha256. If a brd-tk-now preset is on Lead, the first such song (tags in order) is a second check, read by the same table, and the rest wait for phase_board_tk_pre_lead too; if the first song is on Lead it is both. After TKP-fault, or after TKP-hold once its cause and fix are on main (phase_board_tk_pre_fix, phase_board_tk_pre_lead_fix), the check's song runs once more, in a folder of its own (songs-pass2/): both passes are kept, and the last one is read, sealed and used. There is no third pass. For a check song a render that is silent after the plugin has sounded still stops the run and is never scored (SILENCE_RULE); it is recorded as TKP-fault by its name, and the one more pass is this rule's. A plugin that was not ready is no such stop: nothing is recorded, and the same pass goes on later. The first song also renders its start once more (START_AGAIN_RULE)",
+     "tables.TKP": [
+      {
+       "order": 1,
+       "code": "TKP-fault",
+       "match": {
+        "fault": true
+       },
+       "when": "a crash, a silent or non-finite render, a start miss twice, or neither a preset nor a named fallback",
+       "then": "fix, then one more pass in a folder of its own; a second fault stops Phase B and is reported",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "TKP-hold",
+       "match": {
+        "hold": true
+       },
+       "when": "the route fell back with a named reason",
+       "then": "no other song until the cause and fix are recorded; then one more pass in a folder of its own",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "TKP-ok",
+       "match": {
+        "ok": true
+       },
+       "when": "the route reached the search; every trial holds both half scores; the three renders are kept; the fresh final is within 0.005 of the search's own value; the first song's start rendered once more is bit-identical to its first scored render (START_AGAIN_RULE)",
+       "then": "the other songs may run",
+       "product": "unchanged"
+      },
+      {
+       "order": 4,
+       "code": "TKP-open",
+       "match": {},
+       "when": "anything else, such as a half left out as blank or an incomplete record",
+       "then": "not known: to the orchestrator; no other song until it is read, and going on after it takes an amendment",
+       "product": "unchanged"
+      }
+     ],
+     "phases.B.renders": 3863,
+     "phases.B.order": "B1: the Morgan X User folder hashed, then brd-tk-now, sealed (phase_board_tk_now). B2: the first song, which is also the check (347 renders, one of them START_AGAIN_RULE's; phase_board_tk_pre). B3: the other 10, the first Lead one alone before the rest (3460; phase_board_tk_songs). B4, only after survey6 (SURVEY6_RULE): the page and the install (56). B5: the sitting and the read. Beyond the total: up to 347 for a check's one more pass, 32 for the 4 more cards",
+     "rules.recheck": "A1 in full once more on recipe 3, 139 renders, by its own code, plan, units and table (`tk_render check --recheck`, once), into a record of its own: it certifies a server, and the server changed. Phases B and C open only when that record reads the same cell as the sealed one (phase_board_tk_check) and, with the sealed late check, gives the searches the same mode, latency and dropped keys; anything else goes to the orchestrator. The searches keep taking their configuration from the sealed records. The late check is not run again: every command now has a plugin instance of its own, so no setting can be left over from the render before, and 127 presets were bit-identical fresh and one after another. A2 is not run again: its evidence is in phase_board_tk_amend_7",
+     "rules.start_again": "the first song only, one render more: when step 1 has done its last trial, its start is rendered once more in the same process, about 200 renders after its first scored render there. The two must be the same bit for bit, over the whole length the judge gets. The process's memory at both is logged and kept with it, and decides nothing. No score is read. A difference, or a render that is not there, reads as TKP-open: no other song until the orchestrator has it"
+    },
+    "renders": {
+     "a1_recheck": 139,
+     "first_song": 347,
+     "phase_b": 3863
+    }
+   },
    "phase_board_tk_recipe": {
     "recipe_sha256": "27985d162491aa12f7fee8c82b0a889b17b0bade6b5b140caad4da473377d77d",
     "factory_sha256": "9f3c09b03924affb6f49dccaa036f28d8db689e8249dbb6028946cd63171eac4"
@@ -36505,6 +36681,9 @@
      }
     },
     "replaces": "draw 763b67d4 (unsealed, moved aside: its delay on-rate was 0.468 in wide draws)"
+   },
+   "phase_board_tk_now": {
+    "entry_sha256": "3bbb327ab29fed14ac2aedc400b7329cfbe1bc66a083ea838d6f629b98d5f2b9"
    }
   }
  ],
