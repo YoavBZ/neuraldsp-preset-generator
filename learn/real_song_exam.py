@@ -473,6 +473,63 @@ def classify(p, allowed, own, runs, plugin_text, result):
     return "stop" if p == HOME or p.startswith(HOME + "/") else "recorded"
 
 
+class BadTranscript(SystemExit):
+    """An event of a transcript that its readers can't read: nothing shows what it did, so no audit passes over it."""
+
+
+BLOCKS = ("text", "thinking", "redacted_thinking", "image", "document", "tool_use", "tool_result")
+
+
+def message_blocks(ev):
+    """(Pure.) One event's content blocks, by the one rule for every reader. No message: none, but an assistant or user event has
+    one. A `system` event may carry a plain text instead (Claude Code 2.1.358's `permission_denied`): none either, and
+    `system_texts` reads it. Any other shape, on any type of event, is a ValueError: what it did can't be shown."""
+    kind = ev.get("type")
+    if "message" not in ev and kind not in ("assistant", "user"):
+        return []
+    msg = ev.get("message")
+    if kind == "system" and not isinstance(msg, dict):
+        return []
+    if not isinstance(msg, dict):
+        raise ValueError(f"its message is {type(msg).__name__}, not an object")
+    content = msg.get("content")
+    if not isinstance(content, list):
+        raise ValueError(f"its content is {type(content).__name__}, not a list")
+    for c in content:
+        if not isinstance(c, dict) or c.get("type") not in BLOCKS:
+            raise ValueError("a block of its content is of no known type")
+        if c["type"] == "tool_use" and not (isinstance(c.get("name"), str) and isinstance(c.get("input"), dict)):
+            raise ValueError("a tool call has no name or its input is not an object")
+    return content
+
+
+def transcript_events(lines):
+    """(Pure.) [(event, its `message_blocks`)] of a stream-json transcript. A line that is not JSON (what Claude Code prints
+    beside) is left out; one that is and can't be read is a BadTranscript, which names its line and never its text."""
+    out = []
+    for n, line in enumerate(lines, 1):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            raise BadTranscript(f"transcript line {n} is {type(ev).__name__}, not an event: its audit fails")
+        try:
+            out.append((ev, message_blocks(ev)))
+        except ValueError as e:
+            kind = ev.get("type") if ev.get("type") in ("assistant", "user", "system") else "unknown"
+            raise BadTranscript(f"transcript line {n}, an event of type {kind}: {e}; its audit fails") from None
+    return out
+
+
+def system_texts(lines):
+    """(Pure.) [(the text of the tool call it is about, or "", every text in it)] of each system event whose message is no object."""
+    events = transcript_events(lines)
+    calls = {c.get("id"): text_of(c["input"]) for _, blocks in events for c in blocks if c["type"] == "tool_use"}
+    return [(calls.get(ev.get("tool_use_id"), ""), text_of(ev)) for ev, _ in events
+            if ev.get("type") == "system" and "message" in ev and not isinstance(ev["message"], dict)]
+
+
 def audit_transcript(lines, allowed=(), runs_root=None, own=(), plugin_text=frozenset()):
     """The research run's audit (plan guard 5). A stop (the run is excluded): a tool call naming the project's data,
     repository, documents, tests or earlier research (LEAK_CALLS); a call naming a path outside `allowed` (the run's own
@@ -481,21 +538,15 @@ def audit_transcript(lines, allowed=(), runs_root=None, own=(), plugin_text=froz
     may leave the run; the user's account name in a web search or fetch; a web result naming the project
     (LEAK_RESULTS); a file tool's result naming a home path outside the allowed roots (but the plugin's own text,
     `plugin_text`), the shared Claude temp or another run. Recorded, not a stop: scratch paths (`tmp_calls`,
-    `tmp_results`) and other result paths (`result_paths`). lines: the stream-json text. -> {calls, leaks, seen,
+    `tmp_results`) and other result paths (`result_paths`). lines: the stream-json text; an event that can't be read is a
+    BadTranscript (`message_blocks`). -> {calls, leaks, seen,
     outside_calls, result_leaks, tmp_calls, tmp_results, plugin_text_results, result_paths, tools, init}."""
     calls, web_calls, results, file_results, tools, init = [], [], [], [], {}, (None, None, None)
     file_calls, root_calls = [], 0               # (text, is a shell command)
     names = {}
-    for line in lines:
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
+    for ev, content in transcript_events(lines):
         if ev.get("type") == "system" and ev.get("subtype") == "init" and init[0] is None:
             init = (ev.get("session_id"), ev.get("plugins"), ev.get("model"))
-        content = ((ev.get("message") or {}).get("content")) or []
-        if not isinstance(content, list):
-            continue
         for c in content:
             if c.get("type") == "tool_use":
                 text = text_of(c.get("input"))
@@ -1512,16 +1563,10 @@ def check_record():
 
 
 def tool_pairs(lines):
-    """[(tool name, input text, result text)] of a stream-json transcript, in order."""
+    """[(tool name, input text, result text)] of a stream-json transcript, in order. BadTranscript: `message_blocks`."""
     uses, out = {}, []
-    for line in lines:
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
-        for c in ((ev.get("message") or {}).get("content")) or []:
-            if not isinstance(c, dict):
-                continue
+    for _, content in transcript_events(lines):
+        for c in content:
             if c.get("type") == "tool_use":
                 uses[c.get("id")] = (c.get("name"), text_of(c.get("input")))
             elif c.get("type") == "tool_result" and c.get("tool_use_id") in uses:

@@ -228,6 +228,24 @@ def test_audit_excludes_project_calls_and_flags_research_results():
         assert au["result_leaks"] == [res_] and X.audit_why(au), res_
 
 
+def test_a_system_events_plain_text_is_no_message_and_nothing_else_is_passed_over():
+    shut = f"{X.HOME}/shut"
+    note = {"type": "system", "subtype": "permission_denied", "tool_name": "Read", "tool_use_id": "t1", "message": f"Permission to read {shut} has been denied."}
+    evs = [{"type": "system", "subtype": "init", "session_id": "s", "model": "m", "plugins": []}, ev_use("t1", "Read", {"file_path": shut}),
+           ev_res("t1", "denied"), {"type": "result", "is_error": False}, {"type": "rate_limit_event"}]
+
+    def read(*events):
+        lines = [json.dumps(e) for e in events] + ["", "a notice"]
+        return X.audit_transcript(lines), X.tool_pairs(lines)
+    assert read(*evs[:2], note, *evs[2:]) == read(*evs)                 # the event adds nothing and hides nothing
+    assert X.audit_why(read(*evs[:2], note, *evs[2:])[0]) == [f"a call names a path outside the run: {shut}"]
+    texts = X.system_texts([json.dumps(e) for e in (note, *evs)])        # whichever comes first
+    assert len(texts) == 1 and texts[0][0] == shut and note["message"] in texts[0][1]
+    for kind in ("assistant", "user", "another"):
+        with pytest.raises(SystemExit, match="line 6.*not an object.*audit fails"):
+            read(*evs, {**note, "type": kind})
+
+
 def test_research_settings_reruns_and_the_run_picked():
     base = {"sandbox": {"enabled": True}, "permissions": {"deny": ["Read(~/ndsp-presets/**)"]}}
     s = X.run_settings("aaaaa", ["aaaaa", "bbbbb"], base, ["gtr-q", ".pyenv", "ndsp-presets", "shortlist-sandboxes",

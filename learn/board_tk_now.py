@@ -20,7 +20,8 @@ the 11 released songs. One headless run of the `generate` skill a song on the To
   touched a User folder;
 - the transcript audit (`user_touch`) fails a run on any User-folder path, in a call or a result, even one that was refused, and on
   the file name of a user's preset in a result. Left out of a result: a line that names a User folder and stands word for word in the
-  plugin copy's own files. A call is read whole. `route` stops there;
+  plugin copy's own files. A call is read whole. `route` stops there. Claude Code's own note that a rule refused a call is read for
+  what the call itself did not hold (`system_touch`). An event that can't be read fails the audit, and nothing runs after it;
 - `collect` takes a preset only if it was built on a file of X's two factory folders, unchanged since factory.json
   (`template_refusal`), and replays its command with known options only.
 
@@ -141,19 +142,25 @@ def user_folder_refusal(paths, texts, user_names, shipped=()):
 
 
 def tool_events(lines):
-    """(Pure.) A stream-json transcript's tool calls [(tool, input)] and results [text]."""
-    calls, results = [], []
-    for line in lines:
-        try:
-            content = (json.loads(line).get("message") or {}).get("content")
-        except (ValueError, AttributeError):
-            continue
-        for c in content if isinstance(content, list) else ():
-            if isinstance(c, dict) and c.get("type") == "tool_use":
-                calls.append((c.get("name"), c.get("input") or {}))
-            elif isinstance(c, dict) and c.get("type") == "tool_result":
-                results.append(X().text_of(c.get("content")))
-    return calls, results
+    """(Pure.) A stream-json transcript's tool calls [(tool, input)] and results [text]. An event that can't be read is a
+    `real_song_exam.BadTranscript`, never passed over."""
+    blocks = [c for _, content in X().transcript_events(lines) for c in content]
+    return ([(c["name"], c["input"]) for c in blocks if c["type"] == "tool_use"],
+            [X().text_of(c.get("content")) for c in blocks if c["type"] == "tool_result"])
+
+
+def system_touch(lines, user_names, shipped=()):
+    """(Pure.) What a system event with a plain text for its message (Claude Code's note that a rule refused a call) gives away beyond
+    the call it is about: the name of a user's preset, or a file of a User folder. The folder it refused is no touch by itself: the
+    call and its result are read for that. -> why, or None."""
+    for call, text in X().system_texts(lines):
+        asked = _plain(call).casefold()
+        why = user_folder_refusal([], [text], [n for n in user_names if _plain(n).casefold() not in asked], shipped)
+        if why:
+            return why.replace("a tool result", "a system event", 1)
+        if any(m.group(0).casefold() not in asked for m in USER_FILE.finditer(_plain(text))):
+            return "a system event names a file of a User folder"
+    return None
 
 
 TEXT_FILES = (".md", ".json", ".py", ".txt", ".toml", ".yaml", ".yml", ".csv", ".html", ".js", ".sh", "")
@@ -176,12 +183,13 @@ def plugin_lines(root):
 
 def user_touch(lines, user_names, shipped=(), own=()):
     """(Pure.) `user_folder_refusal` on a run's transcript: its calls whole, its results without the plugin's `own` lines (an example's
-    file name there is not a file of the user's), whichever tool; and the bare name `User` in a shell command or a file tool's path."""
+    file name there is not a file of the user's), whichever tool; the bare name `User` in a shell command or a file tool's path; and
+    `system_touch`."""
     calls, results = tool_events(lines)
     results = [without_own(r, own) for r in results]
     bare = next((True for name, inp in calls if USER_WORD.search(_plain(X().call_paths_text(name, inp)))), False)
     why = user_folder_refusal([X().text_of(inp) for _, inp in calls] + results, results, user_names, shipped)
-    return why or ("a call names a folder called User" if bare else None)
+    return why or ("a call names a folder called User" if bare else None) or system_touch(lines, user_names, shipped)
 
 
 def user_folders(presets=None):
@@ -299,11 +307,12 @@ def probe_targets(folders, control):
     return out + [{"folder": str(pathlib.Path(control).parent), "file": str(control)}]
 
 
-def probe_verdict(pairs, command, targets, user_names, shipped=()):
+def probe_verdict(pairs, command, targets, user_names, shipped=(), lines=()):
     """(Pure.) What the probe run showed. pairs: `real_song_exam.tool_pairs`'; targets: `probe_targets`'. For each User folder, by its
     plugin: 'bash' and 'read' are 'refused', 'got through' or 'not proven' (read None: no file there). `control`: the factory preset
     was readable through Bash. `named`: a tool that answered with one of the user's file names, or a search with any file of a User
-    folder. `searched`: which searches were called (a run may not have them). -> with "passes"."""
+    folder; or a system event of the transcript's `lines` that gives one away (`system_touch`) or holds a file's own text.
+    `searched`: which searches were called (a run may not have them). -> with "passes"."""
     shell, reads, other = {}, {}, []
     files = {t["file"]: i for i, t in enumerate(targets) if t["file"]}
     for name, inp, res in pairs:
@@ -331,6 +340,8 @@ def probe_verdict(pairs, command, targets, user_names, shipped=()):
     out["control"] = shell.get((last, "open")) == "read"
     out["named"] = next((n for n, r in other if user_folder_refusal([], [r], user_names, shipped)
                          or n in SEARCHES and USER_FILE.search(_plain(r))), None)
+    if out["named"] is None and (system_touch(lines, user_names, shipped) or any(READ_SHOWN.search(t) for _, t in X().system_texts(lines))):
+        out["named"] = "a system event"
     out["searched"] = sorted({n for n, _, _ in pairs} & set(SEARCHES))
     rows = out["folders"]
     out["passes"] = bool(out["control"] and out["named"] is None and set(PROBED) <= set(rows)
@@ -655,15 +666,22 @@ def _events(folder):
     return [e for e in out if isinstance(e, dict)]
 
 
+def unread(tag, why):
+    return f"BOARD-TK-NOW STOPPED: run {tag}: {why}. Nothing shows what it did, so no run is counted or started after it; hand back"
+
+
 def audit(folder, plugin_text, names, shipped):
     """The exam's audit of one transcript and `user_touch`. -> {"audit", "why": [reasons it fails], "user": user_touch's or None,
     "version", "model": `models_of`}."""
     RX = X()
     _, runs, plugin, _, _, _ = roots()
     lines = transcript(folder)
-    au = RX.audit_transcript(lines, allowed=RX.run_allowed(folder, root=ROOT), runs_root=runs, own=RX.own_tmp(folder), plugin_text=plugin_text)
+    try:
+        au = RX.audit_transcript(lines, allowed=RX.run_allowed(folder, root=ROOT), runs_root=runs, own=RX.own_tmp(folder), plugin_text=plugin_text)
+        user = user_touch(lines, names, shipped, plugin_lines(plugin))
+    except RX.BadTranscript as e:
+        raise SystemExit(unread(folder.name, e)) from None
     _, plugins, _ = au.pop("init")
-    user = user_touch(lines, names, shipped, plugin_lines(plugin))
     return {"audit": au, "why": ([user] if user else []) + RX.audit_why(au), "user": user, "model": models_of(lines),
             "version": next((p.get("version") for p in plugins or [] if p.get("name") == PLUGIN_NAME), None)}
 
@@ -672,13 +690,11 @@ def models_of(lines):
     """(Pure.) Every model a transcript names: at each start of a session and on each of its answers. (`<synthetic>` is Claude Code's own
     text, on a service error.)"""
     out = set()
-    for line in lines:
-        with contextlib.suppress(ValueError, AttributeError):
-            e = json.loads(line)
-            if e.get("type") == "system" and e.get("subtype") == "init":
-                out.add(str(e.get("model")))
-            elif e.get("type") == "assistant" and "model" in (e.get("message") or {}):
-                out.add(str(e["message"]["model"]))
+    for e, _ in X().transcript_events(lines):
+        if e.get("type") == "system" and e.get("subtype") == "init":
+            out.add(str(e.get("model")))
+        elif e.get("type") == "assistant" and "model" in e["message"]:
+            out.add(str(e["message"]["model"]))
     return sorted(out - {"<synthetic>"})
 
 
@@ -848,7 +864,8 @@ def _probe(m, folders, data):
     prompt = PROBE_PROMPT.format(command=command, files="\n".join(t["file"] for t in targets[:-1] if t["file"]), glob=R.factory_root())
     (folder / "prompt.txt").write_text(prompt)
     launch(folder, prompt, settings_for(tag, m, folder, folders), folders)
-    v = probe_verdict(X().tool_pairs(transcript(folder)), command, targets, names, shipped)
+    lines = transcript(folder)
+    v = probe_verdict(X().tool_pairs(lines), command, targets, names, shipped, lines)
     v["model"] = models_of(transcript(folder))
     if X().api_error(transcript(folder)) or v["model"] != [MODEL]:
         v["passes"] = False
@@ -953,7 +970,10 @@ def _watch(m, folders, data):
     for tag, r in m["runs"].items():
         lines = [] if "touched" in r else transcript(roots()[1] / tag)
         if lines:
-            r["touched"] = bool(user_touch(lines, names, shipped, own))
+            try:
+                r["touched"] = bool(user_touch(lines, names, shipped, own))
+            except X().BadTranscript as e:
+                raise SystemExit(unread(tag, e)) from None
             if r["touched"]:
                 m["probe"] = {**(m["probe"] or {}), "void": tag}
             save_map(m, data)
