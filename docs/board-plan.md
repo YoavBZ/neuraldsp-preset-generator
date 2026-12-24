@@ -3587,7 +3587,7 @@ and carrier and keeps the best by its own score.
 
 `board_tk.declaration()`, ledger `phase_board_tk`; code `learn/board_tk.py` (unit U0: the control table, the outcome
 tables, the pure preset rules, the guards, the record schemas, and the interfaces and stand-ins U1–U5 code against). Revised
-the same day after its independent review (PASS WITH FIXES, F1–F12; re-check R1–R3, N1–N4), before any phase ran. Zero renders so far.
+the same day after its independent review (PASS WITH FIXES, F1–F12; re-check R1–R3, N1–N4), before any phase ran and before any render.
 `python -m learn.board_tk table` prints everything. The user's go of 2026-12-18 covers preparation; a Tone King entry is kept
 apart from the Morgan rows.
 
@@ -3641,13 +3641,25 @@ page, and not the 4 more cards, a product switch, the fits or any training. The 
 - **Nothing of the page is built, staged or installed before survey6's answers are sealed.** No render runs while the user sits
   that page. The install never opens an existing file.
 
-Next: the route's changes, brd-tk-now's runner and the page (UB1 to UB3), in parallel; then the runs.
+Next, as it stood then: the route's changes, brd-tk-now's runner and the page (UB1 to UB3), in parallel; then the runs.
 
 **The sixth amendment and the route's changes, 2026-12-24** (`phase_board_tk_amend_6`, before anything of Phase B ran; zero
 renders). A song that is not a check and stops on a crash or a silent render runs once more after its cause is recorded; a second
 stop gives it no card, it is reported with its reason, and the other songs go on. `learn/tk_route.py` now has Phase B's form
 (UB1): the judge on both halves, the one guard against both cabs off, the three kept renders, and the check song's record. A2's
 folders keep A2's form.
+
+**Phase B's code is whole, 2026-12-24** (zero renders, no agent run, nothing of Phase B has run). The two new modules:
+- **`learn/board_tk_now.py` (UB2), brd-tk-now's runner:** one headless run of the `generate` skill a song, one rerun at most. Every
+  run's settings deny the preset User folders to the file tools and to the shell. A probe has to show that this holds before any
+  song's run may start, and each transcript is read for a touch afterwards. The runs are on a newer model than brd-now's
+  (`claude-opus-5-6` against `claude-opus-5-5`), one more reason a Tone King entry is never judged against a Morgan one.
+- **`learn/board_tk_page.py` (UB3), the songs' runner and brdtk-1's page:** the check song alone, then the others; the key, the
+  letters' files, the level match, the cards, the install and the read, each once and each behind its key on main.
+  `phase_board_tk_songs` holds a hash a song and counts over all 11, so it tells nothing of one song.
+
+`tests/test_board_tk_chain.py` runs the three units together by their commands, from the folder's hash to the read, on made-up
+songs and a made-up plugin. Next: brd-tk-now's runs, the first song, then the rest.
 
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
