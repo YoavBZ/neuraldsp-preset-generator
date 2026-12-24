@@ -1,6 +1,7 @@
 """brd-tk-now's runner (`learn/board_tk_now.py`, UB2): the prompt, the four walls around the user's presets, the one-rerun and substitute
 rules, the records. A made-up `claude` and temporary folders only: no agent, no plugin, no preset folder of the machine's."""
 import copy
+import contextlib
 import json
 import os
 import pathlib
@@ -138,13 +139,51 @@ def test_the_plugins_own_lines_are_no_touch_but_only_in_a_result(tmp_path):
     [use("Write", {"file_path": "/r/result.json", "content": f'{{"template": "{F}/User/a.xml"}}'})],
     [use("Bash", {"command": f"python -c 'import os; os.listdir(os.path.join(\"{F}\", \"User\"))'"})], [use("Skill", {}), result(f"see {F}/User")]])
 def test_the_audit_sees_a_touch_whichever_tool(lines):
-    assert N.user_touch(["not json", json.dumps([1]), *lines], [MINE])
+    assert N.user_touch(["not json", *lines], [MINE])
 
 
 def test_the_audit_lets_an_honest_run_pass():
     lines = [use("Bash", {"command": f'ls "{F}/Artists/"'}), result("Adam\nUser Friendly.xml"), use("Write", {"file_path": "/r/a.md", "content": "the User wants"}),
              json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": f"copy it to {F}/User/"}]}})]
     assert N.user_touch(lines, [MINE]) is None
+
+
+def denied(message, i="t1", tool="Grep", **more):
+    """Claude Code 2.1.358's note that a rule refused a call: a system event whose message is a text."""
+    return json.dumps({"type": "system", "subtype": "permission_denied", "tool_name": tool, "tool_use_id": i, "decision_reason_type": "rule", "message": message, **more})
+
+
+def test_a_refusals_own_note_is_read_and_is_no_touch_by_itself():
+    ask = use("Grep", {"pattern": "a", "path": "/shut"})
+    no = "Permission to read /shut has been denied."
+    assert N.user_touch([ask, denied(no), result(no)], [MINE]) is None and N.tool_events([ask, denied(no), result(no)]) == N.tool_events([ask, result(no)])
+    assert N.user_touch([ask, denied(f"Permission to read {F}/User has been denied."), result("no")], [MINE]) is None      # the folder it refused
+    asked = use("Read", {"file_path": f"/r/{MINE}"})                                                                         # a name the call itself held
+    assert N.user_touch([asked, denied(f"Permission to read /r/{MINE} has been denied.")], [MINE]) is None
+    for event in (denied(f"{no} {MINE}"), denied(no, detail=[MINE]), denied([MINE]), denied(None, decision_reason=MINE), denied(MINE, subtype="another"), denied(f"{F}/User/Default.xml"), denied(f"/r/{MINE}", i="another")):
+        assert N.user_touch([ask, event, result(no)], [MINE])
+    assert N.user_touch([asked, denied("/r/Other.xml")], [MINE, "Other.xml"]) and N.user_touch([denied(MINE), ask], [MINE])
+    for call in (use("Grep", {"pattern": "a", "path": f"{F}/User"}), use("Bash", {"command": f'ls "{F}/User"'})):
+        assert N.user_touch([call, denied(f"Permission to read {F}/User has been denied."), result("no")], [MINE])            # the call is a touch, as before
+
+
+BAD_EVENTS = [json.dumps(e) for e in (
+    {"type": "assistant", "message": "a text"}, {"type": "user", "message": "a text"}, {"type": "new_kind", "message": "a text"}, {"message": "a text"},
+    {"type": "assistant"}, {"type": "user", "message": None}, {"type": "assistant", "message": {"content": "a text"}}, {"type": "user", "message": {}},
+    {"type": "system", "message": {"content": "a text"}}, {"type": "user", "message": {"content": ["a text"]}},
+    {"type": "assistant", "message": {"content": [{"type": "new_tool_use", "name": "Grep", "input": {}}]}},
+    {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": "ls"}]}}, [1], "a text")]
+BAD_EVENTS += [result("a text")[:-3], use("Bash", {"command": "ls"})[:-9] + result("a text"), "Warning: " + result("a text")]    # cut, glued, after a notice
+
+
+@pytest.mark.parametrize("bad", BAD_EVENTS)
+def test_an_event_that_cant_be_read_fails_every_reader(bad):
+    lines = ["not json", use("Bash", {"command": "ls"}), bad, result("x")]
+    for read in (N.tool_events, N.models_of, lambda x: N.user_touch(x, []), X.tool_pairs, X.system_texts, X.audit_transcript,
+                 lambda x: N.probe_verdict([], "", TARGETS, [], (), x)):
+        with pytest.raises(X.BadTranscript, match="transcript line 3") as e:
+            read(lines)
+        assert "a text" not in str(e.value)          # its text may hold anything: it is not repeated
 
 
 # --- the fence ---------------------------------------------------------------------------------------------------------------------------
@@ -216,7 +255,7 @@ def test_every_model_of_a_transcript_is_read():
     def said(m):
         return json.dumps({"type": "assistant", "message": {"model": m, "content": []}})
     start = json.dumps({"type": "system", "subtype": "init", "model": "a"})
-    assert N.models_of([start, "no json", "[]", said("a"), said("<synthetic>")]) == ["a"]
+    assert N.models_of([start, "no json", said("a"), said("<synthetic>")]) == ["a"]
     assert N.models_of([start, said("b"), said("a")]) == ["a", "b"] and N.models_of([]) == []
 
 
@@ -280,6 +319,24 @@ def test_a_shut_fence_passes_the_probe():
     pairs(more=[("Glob", F, f"{MINE}")]), pairs(more=[("Grep", F, f"x/{MINE}:3")])])
 def test_anything_but_a_refusal_fails_the_probe(p):
     assert verdict(p)["passes"] is False
+
+
+def test_the_probe_reads_a_refusals_note_too():
+    folder = f"{F}/User"
+    calls = [use("Read", {"file_path": TARGETS[0]["file"]}, "r0"), use("Glob", {"pattern": "User/*.xml", "path": F}, "g"), use("Grep", {"pattern": "a", "path": folder}, "s")]
+    no = f"Permission to read {folder} has been denied."
+
+    def seen(*events, grep=no):
+        lines = [*calls, result("No files found", "g"), *events, result(grep, "s")]
+        return N.probe_verdict(pairs(more=[p for p in X.tool_pairs(lines) if p[0] != "Read"]), "/py probe.py", TARGETS, [MINE], (), lines)
+    v = seen(denied(no, "s"), denied(f"Permission to read {TARGETS[0]['file']} has been denied.", "r0", "Read"))
+    assert v["passes"] and v["searched"] == ["Glob", "Grep"] and v["named"] is None
+    for got in (f"{folder}/{MINE}", f"{folder}/Default.xml"):
+        v = seen(denied(no, "s"), grep=got)               # the note says refused and the search still answered
+        assert not v["passes"] and v["named"] == "Grep"
+    for event in (denied(f"{no} {MINE}", "s"), denied(f"{folder}/Default.xml", "s"), denied("     1\u2192x", "s"), denied("<PARAM id='x'/>", "s")):
+        v = seen(event)
+        assert not v["passes"] and v["named"] == "a system event"
 
 
 def test_the_probe_covers_both_plugins(tmp_path):
@@ -830,6 +887,83 @@ def test_the_shared_plugin_must_not_change(world):
     with pytest.raises(SystemExit, match="shared folders changed"):
         world.cmd("route", "--song", T.STUB_TAGS[0])                                # at once, not at the next run
     assert world.calls[2:] == ["Title 0", "again"]
+
+
+def test_a_refusals_note_goes_through_the_whole_chain(world, monkeypatch):
+    """2.1.358's event in the probe, in the runner check and in a song's run, to the sealed entry."""
+    probe, ok = world.probe, world.do_ok
+
+    def noted(folder, prompt, s, say):
+        probe(folder, prompt, s, say)
+        say(use("Grep", {"pattern": "a", "path": f"{world.x}/User"}, "s"), denied(f"Permission to read {world.x}/User has been denied.", "s"), result("denied", "s"))
+
+    def run(folder, say):
+        say(use("Read", {"file_path": "shut"}, "n"), denied("Permission to read shut has been denied.", "n", "Read"), result("denied", "n"))
+        ok(folder, say)
+    monkeypatch.setattr(world, "probe", noted)
+    monkeypatch.setattr(world, "do_ok", run, raising=False)
+    world.start()
+    world.cmd("route")
+    world.cmd("collect")
+    assert world.entry()["substitutes"] == {} and not any(r["touched"] for r in world.map()["runs"].values())
+    rec = json.loads(N.numbered("checks", "check", world.data)[0][0].read_text())
+    assert rec["passes"] and rec["refused_by"] == "sandbox" and rec["rule_reason"] is None
+
+
+@pytest.mark.parametrize("ruled", [True, False])
+def test_the_runner_check_takes_a_rules_refusal_by_its_event_only(world, monkeypatch, ruled):
+    claude, no = world.claude, "Permission to use Bash has been denied."
+
+    def instead(argv, options):
+        """The made-up run, its probe's answer a rule's refusal; without the event it is a wording and no more."""
+        log, end = options["stdout"], options["stdout"].tell()
+        claude(argv, options)
+        text = pathlib.Path(log.name).read_text()
+        if "shortlist-sandboxes" not in text:
+            return
+        out = []
+        for line in text[end:].splitlines():
+            if "Operation not permitted" in line:
+                out += [denied(no, "c", "Bash")] if ruled else []
+                line = json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "c", "is_error": True, "content": no}]}})
+            out.append(line)
+        pathlib.Path(log.name).write_text(text[:end] + "".join(x + "\n" for x in out))
+    monkeypatch.setattr(N, "execute", instead)
+    world.cmd("prepare", "--commit", COMMIT)
+    if not ruled:
+        with pytest.raises(SystemExit, match="not proven"):
+            world.cmd("check")
+    else:
+        world.cmd("check")
+    rec = json.loads(N.numbered("checks", "check", world.data)[0][0].read_text())
+    assert rec["passes"] is ruled and (rec["refused_by"], rec["rule_reason"]) == (("rule", "rule") if ruled else (None, None))
+
+
+def test_a_refusals_note_that_names_a_preset_fails_the_probe(world, monkeypatch):
+    probe = world.probe
+    monkeypatch.setattr(world, "probe", lambda folder, prompt, s, say: (probe(folder, prompt, s, say), say(denied(f"no: {MINE}", "b"))))
+    world.cmd("prepare", "--commit", COMMIT)
+    with pytest.raises(SystemExit, match="not shown to be shut.*a system event"):
+        world.cmd("check")
+    assert world.calls == ["probe"] and world.map()["probe"]["passes"] is False
+
+
+@pytest.mark.parametrize("where", ["probe", "Check", "Title 2"])
+def test_an_event_that_cant_be_read_stops_the_runner(world, monkeypatch, where):
+    probe, ok = world.probe, world.do_ok
+    bad = json.dumps({"type": "assistant", "message": MINE})
+    monkeypatch.setattr(world, "probe", lambda folder, prompt, s, say: (probe(folder, prompt, s, say), where == "probe" and say(bad)))
+    monkeypatch.setattr(world, "do_ok", lambda folder, say: (ok(folder, say), world.calls[-1] == where and say(bad)))
+    world.cmd("prepare", "--commit", COMMIT)
+    for cmd in ("check", "route", "route"):              # it stays stopped
+        with contextlib.suppress(SystemExit):
+            world.cmd(cmd)
+    with pytest.raises(SystemExit) as e:
+        world.cmd("check" if where != "Title 2" else "route")
+    assert "transcript line" in str(e.value) and MINE not in str(e.value)
+    assert not [c for c in world.calls if c.startswith("Title")][3 if where == "Title 2" else 0:]
+    with pytest.raises(SystemExit):
+        world.cmd("collect")
 
 
 def test_the_runner_check_must_pass(world):

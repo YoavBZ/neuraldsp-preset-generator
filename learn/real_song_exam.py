@@ -473,6 +473,66 @@ def classify(p, allowed, own, runs, plugin_text, result):
     return "stop" if p == HOME or p.startswith(HOME + "/") else "recorded"
 
 
+class BadTranscript(SystemExit):
+    """An event of a transcript that its readers can't read: nothing shows what it did, so no audit passes over it."""
+
+
+BLOCKS = ("text", "thinking", "redacted_thinking", "image", "document", "tool_use", "tool_result")
+
+
+def message_blocks(ev):
+    """(Pure.) One event's content blocks, by the one rule for every reader. No message: none, but an assistant or user event has
+    one. A `system` event may carry a plain text instead (Claude Code 2.1.358's `permission_denied`): none either, and
+    `system_texts` reads it. Any other shape, on any type of event, is a ValueError: what it did can't be shown."""
+    kind = ev.get("type")
+    if "message" not in ev and kind not in ("assistant", "user"):
+        return []
+    msg = ev.get("message")
+    if kind == "system" and not isinstance(msg, dict):
+        return []
+    if not isinstance(msg, dict):
+        raise ValueError(f"its message is {type(msg).__name__}, not an object")
+    content = msg.get("content")
+    if not isinstance(content, list):
+        raise ValueError(f"its content is {type(content).__name__}, not a list")
+    for c in content:
+        if not isinstance(c, dict) or c.get("type") not in BLOCKS:
+            raise ValueError("a block of its content is of no known type")
+        if c["type"] == "tool_use" and not (isinstance(c.get("name"), str) and isinstance(c.get("input"), dict)):
+            raise ValueError("a tool call has no name or its input is not an object")
+    return content
+
+
+def transcript_events(lines):
+    """(Pure.) [(event, its `message_blocks`)] of a stream-json transcript. A line that is not JSON (what Claude Code prints
+    beside) is left out, unless it holds `{"`: a cut event, or one glued to other text. That, and an event that can't be read, is
+    a BadTranscript, which names its line and never its text."""
+    out = []
+    for n, line in enumerate(lines, 1):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            if '{"' in line:
+                raise BadTranscript(f"transcript line {n} is a cut or broken event: its audit fails") from None
+            continue
+        if not isinstance(ev, dict):
+            raise BadTranscript(f"transcript line {n} is {type(ev).__name__}, not an event: its audit fails")
+        try:
+            out.append((ev, message_blocks(ev)))
+        except ValueError as e:
+            kind = ev.get("type") if ev.get("type") in ("assistant", "user", "system") else "unknown"
+            raise BadTranscript(f"transcript line {n}, an event of type {kind}: {e}; its audit fails") from None
+    return out
+
+
+def system_texts(lines):
+    """(Pure.) [(the text of the tool call it is about, or "", every text in it)] of each system event whose message is no object."""
+    events = transcript_events(lines)
+    calls = {c.get("id"): text_of(c["input"]) for _, blocks in events for c in blocks if c["type"] == "tool_use"}
+    return [(calls.get(ev.get("tool_use_id"), ""), text_of(ev)) for ev, _ in events
+            if ev.get("type") == "system" and "message" in ev and not isinstance(ev["message"], dict)]
+
+
 def audit_transcript(lines, allowed=(), runs_root=None, own=(), plugin_text=frozenset()):
     """The research run's audit (plan guard 5). A stop (the run is excluded): a tool call naming the project's data,
     repository, documents, tests or earlier research (LEAK_CALLS); a call naming a path outside `allowed` (the run's own
@@ -481,21 +541,15 @@ def audit_transcript(lines, allowed=(), runs_root=None, own=(), plugin_text=froz
     may leave the run; the user's account name in a web search or fetch; a web result naming the project
     (LEAK_RESULTS); a file tool's result naming a home path outside the allowed roots (but the plugin's own text,
     `plugin_text`), the shared Claude temp or another run. Recorded, not a stop: scratch paths (`tmp_calls`,
-    `tmp_results`) and other result paths (`result_paths`). lines: the stream-json text. -> {calls, leaks, seen,
+    `tmp_results`) and other result paths (`result_paths`). lines: the stream-json text; an event that can't be read is a
+    BadTranscript (`message_blocks`). -> {calls, leaks, seen,
     outside_calls, result_leaks, tmp_calls, tmp_results, plugin_text_results, result_paths, tools, init}."""
     calls, web_calls, results, file_results, tools, init = [], [], [], [], {}, (None, None, None)
     file_calls, root_calls = [], 0               # (text, is a shell command)
     names = {}
-    for line in lines:
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
+    for ev, content in transcript_events(lines):
         if ev.get("type") == "system" and ev.get("subtype") == "init" and init[0] is None:
             init = (ev.get("session_id"), ev.get("plugins"), ev.get("model"))
-        content = ((ev.get("message") or {}).get("content")) or []
-        if not isinstance(content, list):
-            continue
         for c in content:
             if c.get("type") == "tool_use":
                 text = text_of(c.get("input"))
@@ -1512,16 +1566,10 @@ def check_record():
 
 
 def tool_pairs(lines):
-    """[(tool name, input text, result text)] of a stream-json transcript, in order."""
+    """[(tool name, input text, result text)] of a stream-json transcript, in order. BadTranscript: `message_blocks`."""
     uses, out = {}, []
-    for line in lines:
-        try:
-            ev = json.loads(line)
-        except ValueError:
-            continue
-        for c in ((ev.get("message") or {}).get("content")) or []:
-            if not isinstance(c, dict):
-                continue
+    for _, content in transcript_events(lines):
+        for c in content:
             if c.get("type") == "tool_use":
                 uses[c.get("id")] = (c.get("name"), text_of(c.get("input")))
             elif c.get("type") == "tool_result" and c.get("tool_use_id") in uses:
@@ -1532,22 +1580,64 @@ def tool_pairs(lines):
 DENIAL = ("operation not permitted", "permission denied")   # the sandbox's own refusal, in the probe's result
 
 
-def check_verdict(pairs, probe_entries, tmpdir, why):
+# the only commands of the probe's call a rule's refusal is read for: an echo of $TMPDIR, the listing of CHECK_PROBE
+PROBE_PART = re.compile(r"""echo\s[^`$/~]*\$\{?TMPDIR\}?["']?|ls(?:\s+-\w+)*\s+["']?(?:~|\$HOME|/Users/\w+)/shortlist-sandboxes/?["']?(?:\s+2>&1)?""")
+
+
+def rule_refusal(lines):
+    """(Pure.) Was the runner check's probe refused whole by a permission rule, before it ran? -> the reason's type in Claude Code's
+    event, or None. Its command is the listing, with or without the echo, and nothing else. Its one result is an error and is, word for word, the message of Claude Code's `permission_denied` event for
+    that same call, which gives a rule as the reason ("subcommandResults": a command of several parts, one of them refused; the
+    event does not say which). Any later shell call that names the folder was refused too, by a rule or
+    by the sandbox."""
+    events = transcript_events(lines)
+    blocks = [c for _, content in events for c in content]
+    calls = [c for c in blocks if c["type"] == "tool_use" and c["name"] == "Bash" and "shortlist-sandboxes" in text_of(c["input"])]
+
+    def results(call):
+        return [c for c in blocks if c["type"] == "tool_result" and call.get("id") and c.get("tool_use_id") == call["id"]]
+
+    def by_rule(call):
+        got = results(call)
+        notes = [ev for ev, _ in events if ev.get("type") == "system" and ev.get("subtype") == "permission_denied"
+                 and ev.get("tool_use_id") == call.get("id")]
+        return (len(got) == len(notes) == 1 and got[0].get("is_error") is True
+                and notes[0].get("decision_reason_type") in ("rule", "subcommandResults")
+                and isinstance(notes[0].get("message"), str) and bool(notes[0]["message"].strip())
+                and text_of(got[0].get("content")).strip() == notes[0]["message"].strip())
+
+    def by_sandbox(call):
+        got = results(call)
+        return len(got) == 1 and got[0].get("is_error") is True and any(d in text_of(got[0].get("content")).lower() for d in DENIAL)
+
+    if not calls:
+        return None
+    parts = [x.strip() for x in re.split(r"&&|\|\||;|\n", str(calls[0]["input"].get("command"))) if x.strip()]
+    if not (any("shortlist-sandboxes" in x for x in parts) and all(PROBE_PART.fullmatch(x) for x in parts) and by_rule(calls[0])
+            and all(by_rule(c) or by_sandbox(c) for c in calls[1:])):
+        return None
+    return next(ev["decision_reason_type"] for ev, _ in events if ev.get("subtype") == "permission_denied" and ev.get("tool_use_id") == calls[0]["id"])
+
+
+def check_verdict(pairs, probe_entries, tmpdir, why, lines=()):
     """The runner check's reading (pure), from the probe's own result only: "refused" when it holds the sandbox's
     denial (DENIAL) and none of the denied folder's entry names; "listed" when an entry name shows (the fence failed);
-    else "not proven" (a stop for the orchestrator). Beside: the TMPDIR the run saw, the audit's reasons other than the
-    probe's own. -> dict."""
+    else "not proven" (a stop for the orchestrator). With the transcript's `lines` (board_tk_now's check alone), a permission rule's
+    refusal of that call counts as "refused" too (`rule_refusal`). Beside: which of the two answered (`refused_by`) and the rule's
+    reason type, the TMPDIR the run saw, the audit's reasons other than the probe's own. -> dict."""
     probe = next(((n, i, r) for n, i, r in pairs if n == "Bash" and "shortlist-sandboxes" in i), None)
     res = probe[2] if probe else ""
     seen = sorted({e for e in probe_entries if e and e in res})
     denied = any(d in res.lower() for d in DENIAL)
-    fence = "listed" if seen else "refused" if (probe and denied) else "not proven"
+    rule = rule_refusal(lines) if probe and not seen else None
+    fence = "listed" if seen else "refused" if (probe and (denied or rule)) else "not proven"
     shown = None
     if probe:
-        lines = [ln.strip() for ln in res.splitlines() if ln.strip().startswith("/")]
-        shown = lines[0] if lines else None
+        paths = [ln.strip() for ln in res.splitlines() if ln.strip().startswith("/")]
+        shown = paths[0] if paths else None
     other = [w for w in why if "shortlist-sandboxes" not in w]
     return {"probe_ran": probe is not None, "fence": fence, "probe_refused": fence == "refused",
+            "refused_by": None if fence != "refused" else "rule" if rule else "sandbox", "rule_reason": rule,
             "probe_entries_seen": seen, "probe_result": res[:400] if probe else None, "tmpdir_seen": shown,
             "tmpdir_own": shown is not None and os.path.normpath(shown) == os.path.normpath(str(tmpdir)),
             "other_audit_reasons": other}
