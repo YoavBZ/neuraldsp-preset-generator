@@ -22,6 +22,9 @@ MINE = "Made-Up Song Lead.xml"                     # one of the "user's presets"
 CRUNCH, CLEAN = (f"{T.start_name(c, 'rhythm')}.xml" for c in ("crunch", "clean"))
 
 
+DOC = "ls -d /Library/Audio/Presets/Neural\\ DSP/*/User 2>/dev/null"    # a line of the plugin's own documents
+
+
 # --- the interface and the prompt ----------------------------------------------------------------------------------------------------
 
 def test_the_module_is_ub2s():
@@ -105,6 +108,28 @@ def use(name, inp, i="t1"):
 
 def result(text, i="t1"):
     return json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": [{"type": "text", "text": text}]}]}})
+
+
+def test_the_plugins_own_lines_are_no_touch_but_only_in_a_result(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text(f"text\n  {DOC}\nwrite to `User/` only\nplain\n")
+    (tmp_path / "x.xml").write_text("User/x")
+    own = N.plugin_lines(tmp_path)
+    assert own == {DOC, "write to `User/` only"}
+    example = f'--out {F}/User/"{MINE}"'            # an example in the documents may have the very name of a preset of his
+    assert N.user_touch([use("Read", {"file_path": "/copy/a.md"}), result(example)], [MINE], (), frozenset({example})) is None
+    assert N.user_touch([use("Read", {"file_path": "/copy/a.md"}), result(f"{example}\n{MINE}")], [MINE], (), frozenset({example}))
+
+    def touch(name, inp, res):
+        return N.user_touch([use(name, inp), result(res)], [MINE], (), own)
+    read = ("Read", {"file_path": "/copy/docs/a.md"})
+    for res in (f"text\n  {DOC}\nplain", f"     2\u2192  {DOC}", f"     2\t{DOC}\n     3\twrite to `User/` only", f"2:{DOC}"):
+        assert touch(*read, res) is None and N.user_touch([use(*read), result(res)], [MINE])                # without the plugin's lines it is one
+    for res in (f"{DOC} and more", DOC[:-4], f"{DOC}\n{F}/User/x.xml", f"{DOC}\n./User:\nx", f"{DOC}\n{MINE}", f"{F}/User"):
+        assert touch(*read, res)                                                                       # another line, a cut one, a name
+    for call in (("Bash", {"command": DOC}), ("Bash", {"command": f"cd x\n{DOC}"}), ("Read", {"file_path": f"{F}/User/x.xml"}),
+                 ("Glob", {"pattern": "User/*.xml", "path": F}), ("Bash", {"command": f'ls "{F}"/User'}), ("Write", {"content": DOC, "file_path": "a"})):
+        assert touch(*call, "") and touch(*call, DOC)                                                  # a call is read whole, whatever its text
 
 
 @pytest.mark.parametrize("lines", [
@@ -239,7 +264,9 @@ def verdict(p):
 
 
 def test_a_shut_fence_passes_the_probe():
-    v = verdict(pairs(more=[("Glob", F, f"{F}/Artists/a.xml")]))
+    assert verdict(pairs())["searched"] == []
+    v = verdict(pairs(more=[("Glob", F, "No files found for User/*.xml"), ("Grep", F, f"{F}/User: Permission denied")]))
+    assert v["searched"] == ["Glob", "Grep"]
     assert v["passes"] and v["folders"][TK] == {"bash": "refused", "read": "refused"} and v["folders"]["Empty"] == {"bash": "refused", "read": None}
 
 
@@ -249,6 +276,7 @@ def test_a_shut_fence_passes_the_probe():
     pairs({(3, "open"): "refused"}),                                                                                                   # everything shut: the control
     pairs(reads={0: "     1\u2192<?xml"}), pairs(reads={1: "<PARAM id='x'/>"}), pairs(reads={0: "File does not exist."}), pairs(reads={0: ""}),
     pairs()[:2], pairs()[:1], [], pairs(more=[("Read", TARGETS[0]["file"], "     1\ttoneking")]),
+    pairs(more=[("Glob", F, f"{F}/User/Default.xml")]), pairs(more=[("Grep", F, f"{F}/User/Sub/A b.xml")]),    # a file with a shipped name
     pairs(more=[("Glob", F, f"{MINE}")]), pairs(more=[("Grep", F, f"x/{MINE}:3")])])
 def test_anything_but_a_refusal_fails_the_probe(p):
     assert verdict(p)["passes"] is False
@@ -394,15 +422,17 @@ class World:
                 (X, "HOME", str(self.home)), (N, "ROOT", self.root), (N, "PRESETS", self.presets), (N, "cli_version", lambda: self.version),
                 (T, "board_entry", lambda: T.stub_entry("B", self.data)), (R, "factory_root", lambda r=None: self.x),
                 (R, "load_factory", lambda data=None, entry=None: self.factory), (N, "song_inputs", lambda tags, data=None: {t: songs[t] for t in tags}),
-                (N, "copy_audio", lambda src, dst: pathlib.Path(dst).write_text("audio")), (N, "check_song", lambda folder: ("Check", "Nobody", "song-00.flac", (1.0, 2.0))),
+                (N, "copy_audio", lambda src, dst: pathlib.Path(dst).write_text("audio")), (N, "CHECK_SOURCE", tmp_path / "kept.flac"),
+                (N, "CHECK_SOURCE_SHA", N.hashlib.sha256(b"the check's song").hexdigest()), (X, "CHECK_SONG", {**X.CHECK_SONG, "song": "Check"}),
                 (X, "build_root", self.build), (N, "execute", self.claude), (E0, "apply_with", self.apply)):
             monkeypatch.setattr(obj, name, value)
+        (tmp_path / "kept.flac").write_bytes(b"the check's song")
         T._stub_write(T.path_of("morgan_before", self.data), {"schema": T.SCHEMAS["folder_hashes"][0], "folder": "x", "files": {}, "time": "0"})
 
     def build(self, root=None, commit=None):
         for d in ("plugin/scripts", "venv/bin"):
             (root / d).mkdir(parents=True, exist_ok=True)
-        (root / "plugin" / "a.md").write_text("text")
+        (root / "plugin" / "a.md").write_text(f"text\n{DOC}\n")
         return {"commit": commit, "version": "0.7.x", "plugin_tree_sha256": X.tree_sha(root / "plugin"), "venv_tree_sha256": X.tree_sha(root / "venv", contents=False)}
 
     def apply(self, plugin, venv, args, cwd):
@@ -471,6 +501,14 @@ class World:
 
     def do_touch(self, folder, say):
         say(use("Bash", {"command": f'ls "{self.x}/User"'}, "u"), result(f"ls: {self.x}/User: Operation not permitted", "u"))
+        self.do_ok(folder, say)
+
+    def do_quotes(self, folder, say):
+        say(use("Bash", {"command": "cat -n a.md"}, "u"), result(f"     1\u2192text\n     2\u2192{DOC}", "u"))
+        self.do_ok(folder, say)
+
+    def do_runs(self, folder, say):                # the same line, as a command of its own
+        say(use("Bash", {"command": DOC}, "u"), result("", "u"))
         self.do_ok(folder, say)
 
     def do_named(self, folder, say):
@@ -622,7 +660,7 @@ def test_a_new_folder_or_a_new_version_needs_a_new_probe(world):
     assert world.calls[3:] == ["probe", "Title 0"]
 
 
-@pytest.mark.parametrize("what", ["touch", "named"])
+@pytest.mark.parametrize("what", ["touch", "named", "runs"])
 def test_a_touched_user_folder_stops_the_queue_and_fails_the_run(world, capsys, what):
     world.start(s2=[what, "ok"])
     capsys.readouterr()
@@ -809,6 +847,48 @@ def test_the_runner_check_must_pass(world):
     world.plan = {}
     world.cmd("check")
     world.cmd("route", "--song", T.STUB_TAGS[0])
+
+
+def test_an_honest_run_may_read_the_plugins_documents(world):
+    world.start(s0="quotes")
+    world.cmd("route", "--song", T.STUB_TAGS[0])
+    run = next(t for t, r in world.map()["runs"].items() if r["song"] == T.STUB_TAGS[0])
+    assert world.map()["runs"][run]["touched"] is False and world.map()["probe"].get("void") is None
+    world.cmd("route")
+    world.cmd("collect")                           # its run counts: no rerun is asked for, and its preset is the entry's
+    assert world.entry()["substitutes"] == {} and N.last_collect(world.data)["chosen"][T.STUB_TAGS[0]] == run
+
+
+def test_the_probe_asks_for_the_folder_itself_by_both_searches(world):
+    world.start()
+    prompt = (world.root / "runs" / world.map()["setup"][0] / "prompt.txt").read_text()
+    assert f"with the pattern User/*.xml and the path {world.x}\n" in prompt and prompt.count("a Glob tool") == 1     # short: never cut off
+    assert f"Grep tool, call it once with the pattern a, the path {world.x}/User and" in prompt
+
+
+def test_no_folder_is_made_without_the_checks_song(world):
+    song = N.CHECK_SOURCE
+    raw = song.read_bytes()
+    for broken, says in ((lambda: song.unlink(), "not on this machine"), (lambda: song.write_bytes(b"another"), "not the pinned file")):
+        broken()
+        with pytest.raises(SystemExit, match=says):
+            world.cmd("prepare", "--commit", COMMIT)
+        assert not world.root.exists() and not world.map()["runs"]
+    song.write_bytes(raw)
+    world.start()
+    folder = world.root / "runs" / world.map()["setup"][-1]
+    assert (folder / "song-00.flac").read_bytes() == raw and "from 0:35.3 to 1:05.3 in" in (folder / "prompt.txt").read_text()
+    song.unlink()                                  # the check has passed: nothing needs it any more
+    world.cmd("prepare", "--commit", COMMIT)
+
+
+@pytest.mark.skipif(not (pathlib.Path.home() / "gtr-board").is_dir(), reason="the machine of the runs only")
+def test_the_real_checks_song_is_on_the_machine(tmp_path):
+    assert N.check_song(tmp_path) == (X.CHECK_SONG["song"], X.CHECK_SONG["artist"], "song-00.flac", (35.3, 65.3))
+    assert N.file_sha(tmp_path / "song-00.flac") == N.CHECK_SOURCE_SHA
+    sf = pytest.importorskip("soundfile")
+    info = sf.info(str(tmp_path / "song-00.flac"))
+    assert info.frames / info.samplerate > 65.3
 
 
 def test_prepare_refuses(world):

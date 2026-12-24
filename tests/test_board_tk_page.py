@@ -542,6 +542,7 @@ def test_the_cards(world):
     doc = P.cards(w.data)
     assert [c["song_id"] for c in doc["cards"]] == key["order"] and [c["card"] for c in doc["cards"]] == list(range(1, 8))
     notes = " ".join(doc["page_notes"])
+    assert "turn up your monitor or headphones, not the plugin" in notes
     assert "headphones" in notes and "by its name" in notes and "editor closed" in notes and "saved in this page" in notes and P.PLUGIN in notes
     for c in doc["cards"]:
         closer, close, enough = c["questions"]
@@ -651,6 +652,47 @@ def test_the_level_match(world, monkeypatch):
             assert r["peak_after_dbfs"] == pytest.approx(-20 + 20 * 0.2385, abs=0.3)                 # uniform noise peaks 4.8 dB over its level
     with pytest.raises(SystemExit, match="once"):
         P.match(w.data, make=make)
+
+
+@pytest.mark.parametrize("over, plays", [(-12, 0), *((-0.01, x) for x in (0, 0.03, 0.06, 0.09)), (0.02, 0), (4, 0.03), (12, 0)])
+def test_a_card_that_would_peak_over_the_limit_plays_lower_both_letters(world, monkeypatch, over, plays):
+    """The searched preset plays the noise with one spike in it, so its peak is higher for its level. over: the page's level above the one
+    at which that peak is at the limit; plays: dB on every render, so that the step of the output gain falls on either side of it."""
+    np = pytest.importorskip("numpy")
+    from learn import board_tame_page as TP
+
+    w = world()
+    w.key()
+    make, _ = level_world(w, monkeypatch)
+
+    class Spiked(T.StubRenderer):
+        def render(self, di, select, x):
+            y = np.array(super().render(di, select, x))
+            if float(x[tuple(T.EQ_BANDS[0].rsplit("/", 1))]):
+                y[1000] = 3 * np.max(np.abs(y))
+            return y * 10 ** (plays / 20)
+    spiked = Spiked(lambda x: 1.0).render(np.random.default_rng(1).uniform(-0.1, 0.1, 4800), 0, {tuple(T.EQ_BANDS[0].rsplit("/", 1)): "1"})
+    level = -1 + TP.lufs_full(spiked) - P._peak_db(spiked) + over
+    monkeypatch.setattr(TP, "t_default", lambda data=None: level)
+    rec = P.match(w.data, make=lambda: Spiked(make()._gain), log=w.log)
+    assert rec["renders"] == 56
+    for s in rec["songs"].values():
+        peaks = sorted(r["peak_after_dbfs"] for r in s["letters"].values())
+        assert peaks[1] <= -1 + 1e-5 and peaks[1] - peaks[0] > 5 and s["spread_db"] <= 0.1001 and s["lowered"] == (over > 0)
+        assert over < -1 or peaks[1] > -1.2                                               # not lower than it has to be
+        assert s["target_lufs"] == pytest.approx(level - max(over, 0), abs=1e-3)
+    assert f" {7 if over > 0 else 0} cards lowered for it" in w.lines[-1]
+
+
+def test_a_final_that_still_peaks_over_full_scale_makes_no_page(world, monkeypatch):
+    w = world()
+    w.key()
+    make, _ = level_world(w, monkeypatch)
+    real, seen = P._peak_db, []
+    monkeypatch.setattr(P, "_peak_db", lambda y: seen.append(1) or (0.01 if len(seen) == 4 else real(y)))      # the first card's last final
+    with pytest.raises(SystemExit, match="on 1 song.*over 0 dBFS"):
+        P.match(w.data, make=make, log=w.log)
+    assert not T.path_of("match", w.data).exists()
 
 
 def test_letters_too_far_apart_make_no_page(world, monkeypatch):
@@ -852,6 +894,17 @@ def ready_to_read(w):
     w.key()
     w.sealed()
     P.beside(w.data)
+
+
+@pytest.mark.parametrize("ticks", range(8))
+@pytest.mark.parametrize("box", ["controls_seen", "preset_recognised"])
+def test_any_number_of_ticked_cards_is_read(ticks, box):
+    order = [f"t{i}" for i in range(7)]
+    songs = {t: {"letters": dict(zip("AB", (T.TAME, T.NOW)))} for t in order}
+    rec = P.page_read({"order": order, "songs": songs}, {t: {"closer": "A", box: i < ticks} for i, t in enumerate(order)})
+    left = rec["beside"]["unticked"]
+    assert rec["code"] == "BRDTK-above" and rec["share"]["cards"] == 7 and rec["beside"]["ticked"][box] == ticks
+    assert (left is None) == (ticks == 7) and (left is None or (left["cards"], left["share"], left["lo90"] is None) == (7 - ticks, 1.0, ticks > 4))
 
 
 @pytest.mark.parametrize("code", READS)

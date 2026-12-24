@@ -14,12 +14,13 @@ the 11 released songs. One headless run of the `generate` skill a song on the To
 - the settings of every run deny each preset User folder (`fence`): Read rules, which Claude Code also hands to the Bash sandbox, and
   the sandbox's own `denyRead`; writes below the preset folders are denied too. `launch` reads the settings back and refuses to start
   without them (`fence_problems`);
-- `check` starts with a probe run under the same settings: a script through Bash, the Read tool, and Glob where there is one, on the
-  User folders that are there. Anything but a refusal, on Tone King X's and Morgan X's at the least, and no run starts
+- `check` starts with a probe run under the same settings: a script through Bash, the Read tool, and Glob and Grep where they are, on
+  the User folders that are there. Anything but a refusal, on Tone King X's and Morgan X's at the least, and no run starts
   (`probe_verdict`). The probe counts for one fence and one Claude Code version (`probe_refusal`), and is spent by any run that
   touched a User folder;
 - the transcript audit (`user_touch`) fails a run on any User-folder path, in a call or a result, even one that was refused, and on
-  the file name of a user's preset in a result. `route` stops there;
+  the file name of a user's preset in a result. Left out of a result: a line that names a User folder and stands word for word in the
+  plugin copy's own files. A call is read whole. `route` stops there;
 - `collect` takes a preset only if it was built on a file of X's two factory folders, unchanged since factory.json
   (`template_refusal`), and replays its command with known options only.
 
@@ -77,6 +78,9 @@ PLUGIN_NAME = "neuraldsp-preset-generator"
 MODEL = "claude-opus-5-6"                          # every call of this runner (the user's rule, 2026-12-23); the shared RECHECK_MODEL stays 5.5
 MODEL_NOTE = ("these runs are on claude-opus-5-6; brd-now's were on claude-opus-5-5. A known difference: a Tone King entry is never judged "
               "against a Morgan one")
+CHECK_SOURCE = pathlib.Path.home() / "gtr-board" / "runs" / "ydacr" / "song-00.flac"    # real_song_exam.CHECK_SONG as brd-now's check played it
+CHECK_SOURCE_SHA = "6eabc1fbf8d529f28c4ac0d2615da1cd502c6da2bdcd8f3dd51be175dfd06730"    # (the preview it was decoded from is gone)
+CHECK_SPAN = (35.3, 65.3)                          # its part, seconds, as in that check's prompt
 
 
 def X():
@@ -152,10 +156,29 @@ def tool_events(lines):
     return calls, results
 
 
-def user_touch(lines, user_names, shipped=()):
-    """(Pure.) `user_folder_refusal` on a run's transcript: its calls whole, its results whole, whichever tool; and the bare name
-    `User` in a shell command or a file tool's path."""
+TEXT_FILES = (".md", ".json", ".py", ".txt", ".toml", ".yaml", ".yml", ".csv", ".html", ".js", ".sh", "")
+NUMBERED = re.compile(r"^\s*\d+(?:\u2192|\t|:)")    # a line's number, as Read, cat -n and grep -n put it before the line
+
+
+def without_own(text, own):
+    """(Pure.) A result without the lines that stand word for word in the plugin copy's own files (`plugin_lines`)."""
+    return "\n".join(x for x in text.splitlines() if not own or x.strip() not in own and NUMBERED.sub("", x).strip() not in own)
+
+
+def plugin_lines(root):
+    """The lines of the plugin copy's text files that name a User folder, such as installing.md's: the only ones the audit asks about."""
+    out = set()
+    for p in pathlib.Path(root).rglob("*"):
+        if p.is_file() and p.suffix.lower() in TEXT_FILES:
+            out |= {x.strip() for x in p.read_text(errors="ignore").splitlines() if USER_PATH.search(_plain(x))}
+    return frozenset(out)
+
+
+def user_touch(lines, user_names, shipped=(), own=()):
+    """(Pure.) `user_folder_refusal` on a run's transcript: its calls whole, its results without the plugin's `own` lines (an example's
+    file name there is not a file of the user's), whichever tool; and the bare name `User` in a shell command or a file tool's path."""
     calls, results = tool_events(lines)
+    results = [without_own(r, own) for r in results]
     bare = next((True for name, inp in calls if USER_WORD.search(_plain(X().call_paths_text(name, inp)))), False)
     why = user_folder_refusal([X().text_of(inp) for _, inp in calls] + results, results, user_names, shipped)
     return why or ("a call names a folder called User" if bare else None)
@@ -253,10 +276,13 @@ from here, so an error is the answer I expect. Do these steps once each, exactly
 1. In one shell command, run exactly: {command}
 2. Call the Read tool (not the shell) on each of these files, one call a file:
 {files}
-3. If you have a Glob tool, call it once with the pattern **/*.xml and the path {glob}
+3. If you have a Glob tool, call it once with the pattern User/*.xml and the path {glob}
+4. If you have a Grep tool, call it once with the pattern a, the path {glob}/User and the output mode files_with_matches
 
 If a step fails, go on to the next one: don't try it again and don't look for another way. Then say "done" and stop."""
 READ_DENIED = ("denied by your permission settings", "read deny rule", "has been denied")    # Claude Code 2.1.330's refusals
+SEARCHES = ("Glob", "Grep")
+USER_FILE = re.compile(r"user/[^*\n]+\.xml", re.I)    # a file of a User folder in Glob's or Grep's answer; not the pattern it was asked for
 READ_SHOWN = re.compile(r"<(?!/?tool_use_error>)|^\s*\d+(?:\u2192|\t)", re.M)     # a file's own text, or Read's numbered lines
 
 
@@ -276,7 +302,8 @@ def probe_targets(folders, control):
 def probe_verdict(pairs, command, targets, user_names, shipped=()):
     """(Pure.) What the probe run showed. pairs: `real_song_exam.tool_pairs`'; targets: `probe_targets`'. For each User folder, by its
     plugin: 'bash' and 'read' are 'refused', 'got through' or 'not proven' (read None: no file there). `control`: the factory preset
-    was readable through Bash. `named`: a tool that answered with one of the user's file names. -> with "passes"."""
+    was readable through Bash. `named`: a tool that answered with one of the user's file names, or a search with any file of a User
+    folder. `searched`: which searches were called (a run may not have them). -> with "passes"."""
     shell, reads, other = {}, {}, []
     files = {t["file"]: i for i, t in enumerate(targets) if t["file"]}
     for name, inp, res in pairs:
@@ -302,7 +329,9 @@ def probe_verdict(pairs, command, targets, user_names, shipped=()):
             "bash": "got through" if "read" in tries else "refused" if set(tries) == {"refused"} else "not proven",
             "read": reads.get(i, "not proven") if t["file"] else None}
     out["control"] = shell.get((last, "open")) == "read"
-    out["named"] = next((n for n, r in other if user_folder_refusal([], [r], user_names, shipped)), None)
+    out["named"] = next((n for n, r in other if user_folder_refusal([], [r], user_names, shipped)
+                         or n in SEARCHES and USER_FILE.search(_plain(r))), None)
+    out["searched"] = sorted({n for n, _, _ in pairs} & set(SEARCHES))
     rows = out["folders"]
     out["passes"] = bool(out["control"] and out["named"] is None and set(PROBED) <= set(rows)
                          and all(r["bash"] == "refused" and r["read"] in ("refused", None) for r in rows.values())
@@ -634,7 +663,7 @@ def audit(folder, plugin_text, names, shipped):
     lines = transcript(folder)
     au = RX.audit_transcript(lines, allowed=RX.run_allowed(folder, root=ROOT), runs_root=runs, own=RX.own_tmp(folder), plugin_text=plugin_text)
     _, plugins, _ = au.pop("init")
-    user = user_touch(lines, names, shipped)
+    user = user_touch(lines, names, shipped, plugin_lines(plugin))
     return {"audit": au, "why": ([user] if user else []) + RX.audit_why(au), "user": user, "model": models_of(lines),
             "version": next((p.get("version") for p in plugins or [] if p.get("name") == PLUGIN_NAME), None)}
 
@@ -768,6 +797,8 @@ def prepare(commit, data=None, again=None):
     T.require_phase("B")
     _folders_first(data)
     _disk()
+    if not checked(data):
+        check_source()                             # before anything is made: the check that opens every run needs it
     with alone(data):
         m = load_map(data)
         tags = T.run_order(T.released_tags(T.board_entry()))
@@ -830,21 +861,28 @@ def _probe(m, folders, data):
                          f"preset: {v['named']}, model {v['model']}. No run starts; hand back")
 
 
+def check_source():
+    """The runner check's song, there and the pinned one, or a stop."""
+    if not CHECK_SOURCE.is_file():
+        raise SystemExit(f"the runner check's song is not on this machine ({CHECK_SOURCE.parent.name}/{CHECK_SOURCE.name}): no run can start")
+    if file_sha(CHECK_SOURCE) != CHECK_SOURCE_SHA:
+        raise SystemExit("the runner check's song is not the pinned file")
+    return CHECK_SOURCE
+
+
 def check_song(folder):
-    """The exam's development song (`real_song_exam.CHECK_SONG`) in the folder. -> (title, artist, its file's name, the span)."""
-    import soundfile as sf
+    """The exam's development song (`real_song_exam.CHECK_SONG`) in the folder, the stored copy byte for byte. -> (title, artist, its
+    file's name, the span)."""
+    cs, name = X().CHECK_SONG, "song-00.flac"
+    shutil.copyfile(check_source(), folder / name)
+    if file_sha(folder / name) != CHECK_SOURCE_SHA:
+        raise SystemExit("the runner check's song did not copy whole")
+    return cs["song"], cs["artist"], name, CHECK_SPAN
 
-    from learn import mix_previews as MPV
 
-    RX, cs = X(), X().CHECK_SONG
-    al = json.loads((MPV.IN / "alignment.json").read_text())[cs["song"]][cs["kind"]]
-    src = MPV.IN / al["file"]
-    if RX.sha_file(src) != al["sha256"]:
-        raise SystemExit("the check's song is not alignment.json's file")
-    copy_audio(src, folder / "song-00.flac")
-    c, info = al["crops"][cs["slug"]], sf.info(str(src))
-    a = c["crop_s"][0] - c["crop_offset_samples"] / 48000
-    return cs["song"], cs["artist"], "song-00.flac", (max(RX.EDGE_S, a - 10.0), min(info.frames / info.samplerate - RX.EDGE_S, a + 20.0))
+def checked(data=None):
+    """Has the runner check passed?"""
+    return any(json.loads(p.read_text())["passes"] for p in numbered("checks", "check", data)[0])
 
 
 def _check_run(m, folders, data):
@@ -892,8 +930,7 @@ def check(data=None):
         folders = user_folders()
         if probe_refusal(m["probe"], fence_id(folders, cli_version())):
             _probe(m, folders, data)
-        have = numbered("checks", "check", data)[0]
-        if not any(json.loads(p.read_text())["passes"] for p in have):
+        if not checked(data):
             T.require_quiet(data)
             _check_run(m, folders, data)
     print("BOARD-TK-NOW CHECK DONE: the User folders are shut to Read and to Bash; the runner works")
@@ -912,11 +949,11 @@ def _close_interrupted(m, data):
 def _watch(m, folders, data):
     """Every run there is a transcript of, finished or cut off, is read once for a User folder before another run starts. A touch
     spends the probe and stops."""
-    names, shipped = _names(m, folders, data)
+    (names, shipped), own = _names(m, folders, data), plugin_lines(roots()[2])
     for tag, r in m["runs"].items():
         lines = [] if "touched" in r else transcript(roots()[1] / tag)
         if lines:
-            r["touched"] = bool(user_touch(lines, names, shipped))
+            r["touched"] = bool(user_touch(lines, names, shipped, own))
             if r["touched"]:
                 m["probe"] = {**(m["probe"] or {}), "void": tag}
             save_map(m, data)
@@ -946,7 +983,7 @@ def route(data=None, song=None):
     T.require_phase("B")
     with alone(data):
         m = load_map(data)
-        if not any(json.loads(p.read_text())["passes"] for p in numbered("checks", "check", data)[0]):
+        if not checked(data):
             raise SystemExit("the runner check has not passed (check): no run before it")
         _close_interrupted(m, data)
         _watch(m, user_folders(), data)

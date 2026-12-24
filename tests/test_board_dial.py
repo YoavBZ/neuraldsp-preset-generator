@@ -196,6 +196,14 @@ def test_finding_1_three_unanimous_cards_among_20_songs_are_not_heard_above():
     assert mixed["no_card"] == 12 and mixed["reading"] == D.NOT_KNOWN
 
 
+def test_a_share_on_one_or_two_songs_has_no_interval_and_does_not_stop():
+    for n in (1, 2):
+        r = D.brdi_share([(f"s{i}", 1.0) for i in range(n)])
+        assert r["share"] == 1.0 and r["reading"] == r["reading_interval"] == D.NOT_KNOWN and r["lo90"] is r["hi90"] is None
+        assert r["all_songs"] == {"share": 1.0, "lo90": None, "hi90": None}
+    assert D.brdi_share([("s0", 1.0)], no_card=2)["all_songs"]["lo90"] is not None
+
+
 # --- A1: the ship gate -----------------------------------------------------------------------------------------------------------
 
 def test_a_head_that_beats_the_class_blind_constant_but_not_cen_does_not_ship():

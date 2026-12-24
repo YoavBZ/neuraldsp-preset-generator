@@ -3657,6 +3657,8 @@ folders keep A2's form.
 - **`learn/board_tk_page.py` (UB3), the songs' runner and brdtk-1's page:** the check song alone, then the others; the key, the
   letters' files, the level match, the cards, the install and the read, each once and each behind its key on main.
   `phase_board_tk_songs` holds a hash a song and counts over all 11, so it tells nothing of one song.
+  The earlier page's level would push Tone King's peaks over full scale, so a card whose higher peak would pass −1 dBFS plays lower,
+  both letters together and still within 0.5 dB of each other. A final that peaks over 0 dBFS makes no page.
 
 `tests/test_board_tk_chain.py` runs the three units together by their commands, from the folder's hash to the read, on made-up
 songs and a made-up plugin. Next: brd-tk-now's runs, the first song, then the rest.

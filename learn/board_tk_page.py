@@ -59,6 +59,7 @@ PLUGIN, MORGAN = "Tone King Imperial MKII X", "Morgan Amps Suite X"
 ROUTE, FAULT = T.RUN_FILES["route"], T.RUN_FILES["fault"]
 MATCH_SCHEMA, CARDS_SCHEMA, BESIDE_SCHEMA, INSTALL_SCHEMA = (f"tk-{k}-1" for k in ("match", "cards", "score-beside", "install"))
 MATCH_DB = 0.5                                     # PAGE_RULES
+PEAK_DBFS = -1.0                                   # the higher peak of a card's two finals, at most: a louder card plays lower, both letters
 NULL_FLOOR_DB = -300.0                             # two renders that agree to the bit (JSON holds no -inf)
 
 HEADPHONES = "Please listen on headphones."
@@ -67,6 +68,7 @@ PAGE_NOTES = (
     f"The presets are in {PLUGIN}, not in Morgan. Load each one by its name, and keep the plugin's editor closed until you have "
     "answered the card.",
     "Play the song, at the part the card names if it names one, then play that yourself through A and through B, as often as you like.",
+    "If it is too quiet, turn up your monitor or headphones, not the plugin: the two presets are set to the same level.",
     "Only the first question is needed. A tie is a good answer when neither is closer.",
     "If a preset does not load, leave that card unanswered and say so in its note.",
     "Your answers are saved in this page as you go.",
@@ -496,9 +498,16 @@ def stage_files(data=None, more=False):
             for tag, title, two in songs}
 
 
+def _peak_db(y):
+    import numpy as np
+
+    return 20 * math.log10(max(float(np.max(np.abs(y))), 1e-12))
+
+
 def _match_song(title, two, x32, make, t_default, data):
     """One card's level match, 4 renders a letter: each fresh as it is, the output gain that brings it to the common level, each fresh
-    again from its final file. -> the song's row."""
+    again from its final file. Where the higher peak of the two would pass PEAK_DBFS there, both letters go to the level at which it
+    does not. -> the song's row."""
     import numpy as np
 
     from learn import audibility_measure as AM
@@ -512,23 +521,30 @@ def _match_song(title, two, x32, make, t_default, data):
     raw = {L: play(page / "staged" / f"{preset_name(title, L)}.xml") for L in two}
     was = {L: float(s[T.OUTPUT]) for L, s in two.items()}
     target, why = TP.target_of({L: TP.lufs_full(y * 10 ** ((top - was[L]) / 20)) for L, y in raw.items()}, t_default)
+    room = PEAK_DBFS + min(TP.lufs_full(y) - _peak_db(y) for y in raw.values())
+    lowered, down = room < target, room < target + 0.05    # the output gain's step may round up by half of it
+    if lowered:
+        target, why = room, f"the level at which the higher peak of the two is at {PEAK_DBFS:g} dBFS"
     rows = {}
     for L, s in two.items():
         d = TP.gain_for(lambda dd, y=raw[L]: TP.lufs_full(y * 10 ** (dd / 20)), target, target - TP.lufs_full(raw[L]))
-        gain = min(top, max(TP.GAIN_RANGE[0], TP.grid(was[L] + d)))
+        near = round(math.floor((was[L] + d) / 0.1 + 1e-6) * 0.1, 6) if down else TP.grid(was[L] + d)
+        gain = min(top, max(TP.GAIN_RANGE[0], near))
         path = page / "final" / f"{preset_name(title, L)}.xml"
         sha = _put({**s, T.OUTPUT: f"{gain:.1f}"}, path, preset_name(title, L))
         y = play(path)
         rows[L] = {"gain_before": was[L], "gain_after": gain, "lufs_before": TP.lufs_full(raw[L]), "lufs_after": TP.lufs_full(y),
                    "null_db": max(TP.null_db(y, raw[L], gain - was[L]), NULL_FLOOR_DB), "file_sha256": sha,
-                   "peak_after_dbfs": 20 * math.log10(max(float(np.max(np.abs(y))), 1e-12))}
+                   "peak_after_dbfs": _peak_db(y)}
     after = [r["lufs_after"] for r in rows.values()]
-    return {"target_lufs": target, "why": why, "letters": rows, "spread_db": max(after) - min(after), "renders": T.LETTER_RENDERS * len(rows)}
+    return {"target_lufs": target, "why": why, "lowered": lowered, "letters": rows,
+            "spread_db": max(after) - min(after), "renders": T.LETTER_RENDERS * len(rows)}
 
 
 def match(data=None, make=None, log=print, more=False):
     """The match record, once: the output gain each letter plays at. The level is the earlier released page's (its Model median), or the
-    loudest both letters reach. Resumes by the song; the output gain is all that differs from the staged file."""
+    loudest both letters of the card reach with no peak over PEAK_DBFS. Resumes by the song; the output gain is all that differs from
+    the staged file."""
     T.require_page(data)
     import numpy as np
 
@@ -554,11 +570,14 @@ def match(data=None, make=None, log=print, more=False):
         log(f"matched {i} of {len(songs)}")
     wide = sum(not r["spread_db"] <= MATCH_DB for r in rows.values())
     _stop(f"on {wide} song(s) the letters are more than {MATCH_DB} dB apart (match-songs/ holds which): no page" if wide else None)
+    hot = sum(any(not v["peak_after_dbfs"] <= 0 for v in r["letters"].values()) for r in rows.values())
+    _stop(f"on {hot} song(s) a final peaks over 0 dBFS (match-songs/ holds which): no page" if hot else None)
     rec = _write_once(out, {"schema": MATCH_SCHEMA, "key_sha256": key_sha, "songs": rows, "renders": sum(r["renders"] for r in rows.values()),
                             "time": _now()})
     nulls, peaks = ([r[k] for s in rows.values() for r in s["letters"].values()] for k in ("null_db", "peak_after_dbfs"))
     log(f"{rec['renders']} renders; the widest pair {max(r['spread_db'] for r in rows.values()):.2f} dB; {sum(v > TP.NULL_DB for v in nulls)} of "
-        f"{len(nulls)} finals are not their first render with another gain; {sum(v > 0 for v in peaks)} peak over 0 dBFS")
+        f"{len(nulls)} finals are not their first render with another gain; the highest peak {max(peaks):.1f} dBFS, {sum(r['lowered'] for r in rows.values())} "
+        "cards lowered for it")
     return rec
 
 
