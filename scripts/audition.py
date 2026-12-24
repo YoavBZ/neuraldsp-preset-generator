@@ -37,6 +37,7 @@ guitar. Listen for the tone (gain, brightness, body, space), not the notes.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import html
 import json
@@ -54,7 +55,9 @@ from _cli import die, guarded
 # only the 1.5 s pre-roll passed both the onset and the lead-in checks (tk-arms, amendment 2); on
 # Morgan X a warmed render's first 20 ms carried its warm-up's tail (-6.5 dB, -145 dB with a
 # pre-roll). 1.5 s and not 1 s: the warm-up renders whole 512-frame blocks (48,128 frames for 1 s),
-# so a 1 s pre-roll would let the DI's own opening into the warm-up.
+# so a 1 s pre-roll would let the DI's own opening into the warm-up. Tone King X's part of that was
+# measured on the shared server it used then. The offline server it uses now opens every render with 27 ms
+# of exact zeros; behind this pre-roll no opening notes were lost (2026-12-25, 6 renders of 4 presets).
 LISTENING_PREROLL_S = 1.5
 
 SCHEMA = "audition-v1"
@@ -72,10 +75,10 @@ def render(preset: pathlib.Path, di):
     channel) for one preset through one DI, in a fresh plugin process."""
     import numpy as np
 
+    from _listening_renderer import listening_renderer, stop_on_plugin_fault
     from format.parser import parse
     from format.structured import build
     from match.renderer import _hash_audio
-    from match.renderer_au import AudioUnitRenderer
     from packs.loader import detect_pack
     from render_listening_guitar import PACKS, SILENCE_PEAK, _amp, _settings_from_preset, _silent_preroll
 
@@ -89,16 +92,14 @@ def render(preset: pathlib.Path, di):
     settings = _settings_from_preset(preset, pack, None)
     amp = _amp(settings, pack)
     preroll = LISTENING_PREROLL_S
-    renderer = AudioUnitRenderer(pack.pack_id, process_policy="fresh")
-    try:
+    with (stop_on_plugin_fault(pack.pack_id, preset.name),
+          contextlib.closing(listening_renderer(pack.pack_id)) as renderer):
         rate = renderer.metadata().sample_rate
         if rate != di.sample_rate:
             raise ValueError(f"the DI is at {di.sample_rate} Hz and the plugin renders at {rate}")
         source, frames = _silent_preroll(di.mono().astype(np.float32), rate, preroll)
         result = renderer.render(source, settings, di_sha256=_hash_audio(source))
         audio = np.asarray(result.audio, dtype=np.float32)[frames:]
-    finally:
-        renderer.close()
     if not len(audio) or float(np.abs(audio).max()) < SILENCE_PEAK:
         raise ValueError(f"{preset.name} rendered silence")
     return audio, pack.pack_id, amp
