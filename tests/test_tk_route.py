@@ -742,6 +742,7 @@ def songs(monkeypatch, tmp_path, stock):
     for tag in (SONG, OTHER):
         stored_song(tmp_path, tag)
     T.stub_draw(tmp_path)
+    T.stub_songs(tmp_path)                                                       # brd-tk-now sealed, the first song's check TKP-ok
 
     def phase(name, **kw):
         T.install_stubs(monkeypatch, "tk_render", "tk_fit", phase=name, data=tmp_path, **kw)
@@ -819,7 +820,7 @@ def no_route(songs, given, code, **kw):
 
 @pytest.mark.parametrize("code,over", [
     ("custom_ir", {T.MIC_KEYS["right"]: T.CUSTOM_IR}), ("transpose", {"parameters/transpose": "2"}),
-    ("start_forms", {"ampParameters/sectionActive": "false"})])
+    ("start_forms", {"ampParameters/sectionActive": "false"}), ("both_cabs_off", dict.fromkeys(T.CAB_ON.values(), "false"))])
 def test_a_given_preset_the_search_cannot_start_from(songs, code, over):
     assert no_route(songs, T.stub_settings(**{**WET, **over}), code)["renders"] == 0
 

@@ -3625,13 +3625,30 @@ is inside 0.005 on both scales, against the recording and against its own twin. 
 Both records are sealed by hash (`phase_board_tk_key_readings`), and A2, the fits and the songs read them from there
 (`board_tk.search_config`). Next: A2.
 
+**A2 and the fifth amendment, 2026-12-24** (`phase_board_tk_check`, `phase_board_tk_amend_5`, `phase_board_tk_b_go`). A2 read
+TKS-works on 870 renders (audited, confirmed with corrections). The search ran from start to finish, with no faults, on two test
+recordings and one released song, all on Rhythm, and on all three ended closer to the target than the stock preset it started
+from, by the score. Nobody has listened. On the half it did not see, the crunch recording gained much less (0.247 against
+0.790). Lead has not been searched. The user said yes to Phase B the same day. It covers the 11 songs' searches and the 7-song
+page, and not the 4 more cards, a product switch, the fits or any training. The amendment changes these, before any of it ran:
+- **The search reads the whole window:** a song's score is the mean of its two halves' scores, both stored for every trial.
+- **No setting with both cabs off is rendered,** by one guard before every render of a song; a given preset like that falls back.
+- **Each song keeps three renders** (start, untrimmed answer, trimmed answer) and the untrimmed settings.
+- **The first song is the check** (table TKP: TKP-fault, TKP-hold, TKP-ok, TKP-open). The other songs wait for its cell on main
+  (`phase_board_tk_pre`). The first song on Lead, if there is one, is a second check. Each has one more pass at most.
+- **The page has 7 cards,** in an order drawn from the tags alone; 4 more only after a "not known" and the user's own yes. It also
+  asks how close each letter is, and has two boxes for what he saw of the knobs; only "closer" decides.
+- **Nothing of the page is built, staged or installed before survey6's answers are sealed.** No render runs while the user sits
+  that page. The install never opens an existing file.
+
+Next: the route's changes, brd-tk-now's runner and the page (UB1 to UB3), in parallel; then the runs.
+
 - **The entries.**
   - **brd-tk-now:** today's Tone King X output, sealed per song.
-  - **brd-tk-tame, proposed:** brd-tame's steps started from brd-tk-now's preset, with no training. Nothing of it runs
-    before the user's yes.
+  - **brd-tk-tame:** brd-tame's steps started from brd-tk-now's preset, with no training (the user's yes, 2026-12-24).
   - **brd-tk-dial:** brd-dial's approach on Tone King X. No training before brdi-1 is read.
 - **The opponent** is the current best Tone King entry: brd-tk-now at the start, the best one later.
-- **The deciding read is brdtk-1** (db survey8), by ear on the 11 released songs, brd-tk-tame against brd-tk-now. Phases A
+- **The deciding read is brdtk-1** (db survey8), by ear on 7 of the 11 released songs, brd-tk-tame against brd-tk-now. Phases A
   and C are diagnostics.
 - **The control table.** Each of the pack's 111 keys is in exactly one place: step 1 (44 keys; 41 dims on Rhythm, 40 on
   Lead; Morgan's is 37 to 42), step 2 (9), held with its rule (44), never (14). Step 1 mirrors Morgan's, plus the
@@ -3655,7 +3672,7 @@ Both records are sealed by hash (`phase_board_tk_key_readings`), and A2, the fit
 | C0 | Unit census; the fits' draw sealed | 0 | after this declaration's review |
 | A1 | Renderer check, latency, rate (TKR) | 140 | after the review and the sealed draw |
 | A2 | Search check on two units and one song (TKS) | 860, and 270 more only on TKS-more (once again if that fit faults) | after A1, and any hold A1 sets is seen first |
-| B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,700 and 11 to 22 agent runs | proposed: only on the user's yes |
+| B | brd-tk-now on 11 songs, brd-tk-tame, brdtk-1 | 3,862 and 11 to 22 agent runs | the user's yes, 2026-12-24; the first song's check before the other 10; the page after survey6 |
 | C | The other 58 fits on real recordings (TKC) | up to 15,700 | held until brdi-1 is read and the user decides; also shut in code until TKC and the channel cell stop deciding by class |
 
 - **The tables are ordered:** the first matching cell applies, and no cell switches the product.
@@ -3686,8 +3703,10 @@ Both records are sealed by hash (`phase_board_tk_key_readings`), and A2, the fit
     usable fits a class and channel. This, and the channel cell, still decide by class or channel; both need an amendment of
     their own before Phase C can start (`C_FIXES_OWED`).
   - **The channel** (beside, zero renders): CH-pays, CH-small, CH-open.
-- **Power, stated before the read:** on 11 cards without ties, heard above needs 9. It is found 31% of the time at a true
-  share of 0.7, 45% at 0.75, 62% at 0.8 and 91% at 0.9. "Not known" is the likeliest result.
+- **Power, stated before the read:** on 7 cards without ties, heard above needs 6. It is found 33% of the time at a true share of
+  0.7, 58% at 0.8 and 85% at 0.9; with a tie on one card in five, 20%, 37% and 63%. When the two are truly equal it says "heard
+  above" 6% of the time. With the 4 more cards after a "not known" (9 of 11 pooled): 41%, 69%, 93%, and 7% when equal. "Not known"
+  is the likeliest result.
 - **The fits' draw.** 15 units a class, each on both channels. The units are those behind brd-dial's kept labels (amp
   captures and GOAT, no BKS), less every unit that touches one of the 32 built or 11 released songs. A unit is a capture,
   whatever amp its label was made on: one row a capture, by rule, and none in both classes. The clean pool is nearly all one set
@@ -3701,7 +3720,7 @@ Both records are sealed by hash (`phase_board_tk_key_readings`), and A2, the fit
 - **The code path.** Five new modules (`learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`,
   `learn/board_tk_now.py`, `learn/board_tk_page.py`) that import shared functions and edit none. No Morgan render or search
   code changes.
-- **Seal order:** `phase_board_tk`, `_amend`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_released`, `phase_board_read_brdtk-1`, its
+- **Seal order:** `phase_board_tk`, `_amend`, `_recipe`, `_fit_draw`, `_check`, `_now`, `_pre` (and `_pre_lead`), `_songs`, `_released`, `phase_board_read_brdtk-1`, its
   `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_tks_go`, `_b_go` and `_c_go`.
 - **Drift named:** true-DI rows (A2's two fits and Phase C); fits whose only consumer may be parked; a third hearing of the
   same 11 songs; groundwork that changes no board row until Phase B.

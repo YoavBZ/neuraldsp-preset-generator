@@ -36123,6 +36123,283 @@
      "late_check": 20
     }
    },
+   "phase_board_tk_amend_5": {
+    "declared": "2026-12-24, after the user's yes to Phase B and before anything of it ran; the plan's and its review's rules (A1 to A10), and the orchestrator's technical calls below",
+    "amends": "phase_board_tk",
+    "sources": {
+     "plan": "handover tk-phase-b-plan-v2.md, 2026-12-24 (its sha256 in phase_board_tk_b_go)",
+     "review": "handover tk-phase-b-plan-review.md, sha256 50042351..."
+    },
+    "reason": "Phase B was declared before the search had ever run on Tone King. The search check then showed what it left open. On its crunch recording the half that was searched gained 0.790 by the score and the other half 0.247, and a song's route never read its other half. A start with one cab off could lead to a setting with both off. A song's renders were not kept. And 7 cards find a clear preference about as often as 11 when nothing is a tie, less often with ties, for about two thirds of the sitting",
+    "changed_after_the_data": "the route was changed after the search check's records were read. The check's one song is among the 11, so its scores had been seen; no other song had run. The page's size, its order and the 4 more cards are fixed before any brd-tk-now preset exists",
+    "calls": [
+     "one search a song, on the channel of its brd-tk-now preset: the channel is neither searched nor chosen by the score",
+     "a song's score is the mean of the two halves' scores, not one score over 9 s, so half A's numbers stay comparable",
+     "step sizes, budgets, the trim-back and its 0.05 are unchanged; the untrimmed answer is stored, not on the page",
+     "no separate check run: the first of the 11 songs is the check, so it costs no render of its own",
+     "each check song (the first; the first on Lead, if any) has one more pass at most, each read by TKP",
+     "a render that goes silent on a check song reads as TKP-fault, as the plan's table says; on any other song it stops the run and comes back to the orchestrator",
+     "TKP-open keeps the other songs shut; going on after it takes an amendment"
+    ],
+    "not_known": "whether any of this sounds closer. With a stock preset as its anchor, what the trim-back costs is not known; Lead has never been searched; whether both cabs off is exact silence was never rendered",
+    "state": "1,094 renders so far: 224 before the search check and its 870. No brd-tk-now run, no song of Phase B, no page",
+    "stays": "the control table, the starts, the canonical form, the silence rule, the reading rule, every recipe file, Phase C and its shut door. It covers no product switch",
+    "note": "phase_board_tk and its four earlier amendments stay as declared. A place that is new has no text in phase_board_tk",
+    "new_places": [
+     "phases.B.order",
+     "tables.TKP",
+     "rules.both_cabs_off",
+     "rules.window",
+     "rules.first_song",
+     "rules.cards",
+     "rules.more",
+     "rules.install",
+     "rules.survey6",
+     "rules.beside_read",
+     "rules.CH_stock_row",
+     "rules.fallbacks.both_cabs_off",
+     "read.page_answer",
+     "schemas.pre",
+     "schemas.folder_hashes"
+    ],
+    "fields": {
+     "phase_board_tk_now": [
+      "entry_sha256"
+     ],
+     "phase_board_tk_pre": [
+      "tkp",
+      "sha256"
+     ],
+     "phase_board_tk_pre_lead": [
+      "tkp",
+      "sha256"
+     ],
+     "phase_board_tk_pre_fix": [
+      "cause",
+      "fix"
+     ],
+     "phase_board_tk_pre_lead_fix": [
+      "cause",
+      "fix"
+     ],
+     "phase_board_tk_more_go": [
+      "go"
+     ]
+    },
+    "now": {
+     "read.power": {
+      "cards": 7,
+      "ties": 0.0,
+      "wins_needed": 6,
+      "by_true_share": {
+       "0.7": 0.33,
+       "0.8": 0.58,
+       "0.9": 0.85
+      },
+      "tie_one_in_five": {
+       "0.7": 0.2,
+       "0.8": 0.37,
+       "0.9": 0.63
+      },
+      "above_when_equal": 0.06,
+      "with_the_4_more": {
+       "cards": 11,
+       "wins_needed": 9,
+       "by_true_share": {
+        "0.7": 0.41,
+        "0.8": 0.69,
+        "0.9": 0.93
+       },
+       "tie_one_in_five": {
+        "0.7": 0.39,
+        "0.8": 0.65,
+        "0.9": 0.89
+       },
+       "above_when_equal": 0.07
+      }
+     },
+     "read.power_note": "READING_RULE computed exactly. 7 cards, no ties: heard above needs 6 of 7. The share is the chance that a card that is no tie goes to brd-tk-tame; with a tie on one card in five the page finds much less. When the two are truly equal it says 'heard above' 6 times in 100. 'Not known' is the likeliest result; it means too few songs, not that the two sound the same. The 4 more cards are read only after it, all 11 together. It is told to the user before the Tone King sitting, and not while survey6 is open",
+     "tables.BRDTK": [
+      {
+       "order": 1,
+       "code": "BRDTK-thin",
+       "match": {
+        "thin": true
+       },
+       "when": "under 6 of the 11 songs differ in sound",
+       "then": "no page, no sitting; brd-tk-now stays. The fallbacks' reasons are reported: a route fault to find, not a result",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 2,
+       "code": "BRDTK-void",
+       "match": {
+        "read": false
+       },
+       "when": "under 85% answered (board.min_read)",
+       "then": "no read; the sitting is asked for once more",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 3,
+       "code": "BRDTK-above",
+       "match": {
+        "reading": "heard above"
+       },
+       "when": "the share's 90% interval above 0.5 (6 or 7 of 7)",
+       "then": "brd-tk-tame is Tone King's current best and brd-tk-dial's opponent. The product switch is the user's call",
+       "product": "unchanged",
+       "best": "brd-tk-tame"
+      },
+      {
+       "order": 4,
+       "code": "BRDTK-below",
+       "match": {
+        "reading": "heard below"
+       },
+       "when": "the share's 90% interval below 0.5",
+       "then": "brd-tk-now stays. The Tone King search parks; brd-tk-dial's design (network, then search) goes to the user before any fan",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      },
+      {
+       "order": 5,
+       "code": "BRDTK-level-newer",
+       "match": {
+        "share_ge_half": true
+       },
+       "when": "not known: the interval spans 0.5, the share 0.5 or more",
+       "then": "by the standing tie rule (2026-12-16) brd-tk-tame becomes current best. The reason that could keep brd-tk-now is the cost of a second plugin's route. The user confirms either way; the 4 more cards are recommended first",
+       "product": "unchanged",
+       "best": "brd-tk-tame"
+      },
+      {
+       "order": 6,
+       "code": "BRDTK-level-keep",
+       "match": {},
+       "when": "not known: the interval spans 0.5, the share under 0.5",
+       "then": "brd-tk-now stays: the ear leans against and it would add a route. The 4 more cards are recommended first; the stored untrimmed answers are the next thing to hear if the user wants one",
+       "product": "unchanged",
+       "best": "brd-tk-now"
+      }
+     ],
+     "read.route_cost": "the cost of a second plugin's route, the stated reason that can keep brd-tk-now on a level read: six modules that mirror Morgan-wired staging, about 346 renders a song, new product pins and a parity check, and every later change to the Morgan search made twice",
+     "rates.renders_per_song": 346,
+     "phases.B.renders": 3862,
+     "phases.B.order": "B1: the Morgan X User folder hashed, then brd-tk-now, sealed (phase_board_tk_now). B2: the first song, which is also the check (346 renders; phase_board_tk_pre). B3: the other 10, the first Lead one alone before the rest (3460; phase_board_tk_songs). B4, only after survey6 (SURVEY6_RULE): the page and the install (56). B5: the sitting and the read. Beyond the total: 346 for a check's one more pass, 32 for the 4 more cards",
+     "tables.TKP": [
+      {
+       "order": 1,
+       "code": "TKP-fault",
+       "match": {
+        "fault": true
+       },
+       "when": "a crash, a silent or non-finite render, a start miss twice, or neither a preset nor a named fallback",
+       "then": "fix, then one more pass in a folder of its own; a second fault stops Phase B and is reported",
+       "product": "unchanged"
+      },
+      {
+       "order": 2,
+       "code": "TKP-hold",
+       "match": {
+        "hold": true
+       },
+       "when": "the route fell back with a named reason",
+       "then": "no other song until the cause and fix are recorded; then one more pass in a folder of its own",
+       "product": "unchanged"
+      },
+      {
+       "order": 3,
+       "code": "TKP-ok",
+       "match": {
+        "ok": true
+       },
+       "when": "the route reached the search; every trial holds both half scores; the three renders are kept; the fresh final is within 0.005 of the search's own value",
+       "then": "the other songs may run",
+       "product": "unchanged"
+      },
+      {
+       "order": 4,
+       "code": "TKP-open",
+       "match": {},
+       "when": "anything else, such as a half left out as blank or an incomplete record",
+       "then": "not known: to the orchestrator; no other song until it is read, and going on after it takes an amendment",
+       "product": "unchanged"
+      }
+     ],
+     "controls.groups.5.rule": "as Morgan's; the switch only when the start has the left cab on",
+     "rules.route": [
+      "inputs: the stored window, stem and rebuilt DI copied from the song's records (read only); the carrier re-levelled by the class (product_rebuild.do_carrier, LEVELLING) at zero renders",
+      "the class: the one brd-tk-now chose; it levels the carrier and picks the stock DIs. A clash with the class stored for the song is counted and shown beside",
+      "the start: `start_refusal`, then START_FORM_RULE on the given preset; research's block (BLOCK_KEYS, the wah included) kept aside",
+      "the staged search (BUDGETS: step 1, 2A, 2B) over `space`, on the start's channel: J0 on the carrier against the stem, the mean of the two halves' scores (WINDOW_RULE), both stored for every trial; no setting with both cabs off is rendered (BOTH_OFF_RULE); the final fresh",
+      "the gate back to the given preset's, then the trim-back toward the start at 0.05 (board_tame.trim_back, tidy_inert), under brd-tame's level condition: the search's step-back is held to settings the output gain can bring to the given preset's level. The given preset's own level on the class's stock DIs is the reference (board_tame_run.level_dict with `w_model` the given output gain)",
+      "the trimmed preset's level measured on the same stock DIs (board_tame_run.level_ok); a miss is trimmed once more with the measured excess, and a second miss falls back ('tame_level')",
+      "research's block merged back, then the output gain that gives the given preset's level (loudness_step.matched_gain). Every stock-DI level is measured with the given preset's block on, for both presets",
+      "kept in the song's folder: the fresh renders of the start, the untrimmed answer and the trimmed one (SONG_KEPT, dry, before the output level), so that every score can be made again; the untrimmed answer's settings; the half scores of every trial",
+      "beside, at zero renders, never deciding: the trial that half A alone would have picked, the share of step 1's gain by trials 50, 100, 150 and 200, the trial at which a least gain of 0.005 would have halved the step, how often each switch was tried and kept",
+      "a given preset with the wah on is noted in the route record (`wah`) and the hand-back, nowhere else",
+      "every declared failure gives the given preset with a FALLBACKS reason"
+     ],
+     "rules.fallbacks.reference": "the stem is blank where it is searched",
+     "rules.now": [
+      "one headless generate run a song, by brd-now's audited runner rules (board_e0, real_song_exam), one rerun at most; the main preset only, never a second starting point; the plugin commit passed explicitly, the same for every run",
+      "a run that answers 'heavier', has no starting preset, or fails its one rerun: the entry is the crunch factory start made dry, on Rhythm, counted and shown beside its card",
+      "a new root of its own directly under the home folder, not ~/gtr-board (it holds brd-now's map and plugin copy)",
+      "no run may see the user's own presets (U4's requirements, 2026-12-19): reads of every plugin's preset User folder are denied for Read and for Bash; the runner check probes both and refuses to start if either gets through; the audit stops on any User-folder path and on any user preset's file name in a tool result; collect refuses a template outside X's factory folders",
+      "collect replays the recorded command and refuses a different preset; it mirrors board_e0's take_preset and cmd_collect, which are Morgan-wired",
+      "sealed as phase_board_tk_now before any search on a song",
+      "its record (now/entry.json, sealed by hash) also holds the tags whose preset is on Lead, the pooled count of presets a channel, and how many of the 11 presets are different once the effects are off (`distinct_dry`). The orchestrator is told that count before the page; it is not in the ledger and not told to the user before the page is answered, unless he asks",
+      "the Morgan X User folder is hashed before the first run (SURVEY6_RULE)"
+     ],
+     "rules.page": [
+      "the regular card layout, one card a song (CARD_RULE), blind letters in a seeded order a song, both letters with the same research effects, level-matched by the output gain only, within 0.5 dB, a headphones note, db survey8; no entry name on the page, and nothing on it tells that a preset uses a wah (the route records and the hand-back do)",
+      "the page asks him to load each preset by its name and to keep the plugin's editor closed until he has answered the card",
+      "a card asks which letter is closer to the song, a tie allowed. That alone decides. Two boxes: 'I looked at the knobs for this song' and 'I recognised one of the presets'. Optional: how close each letter is (very close, close, somewhat, not close: the earlier board pages' rating) and 'Is the closer one close enough to use?'. A note",
+      "before the sitting the user is told what 7 cards can show (POWER, ties included)",
+      "each written file is parsed back before install; a letter that does not load voids its card",
+      "under 6 differing songs no page is built (BRDTK-thin)",
+      "answers are saved in the page; they are exported and sealed (phase_board_read_brdtk-1) before the read, which runs once"
+     ],
+     "rules.both_cabs_off": "a setting with both cabs off (`both_cabs_off`) is never rendered. One guard stands before every render of a song's route: step 1, step 2, the trim-back's own renders, the fresh renders and the level checks. It answers such a setting without asking the plugin; the setting counts as unusable, with the worst value, and is counted beside, never as a render. `trim_back` is used as it is: putting one cab's switch back alone can ask for such a setting, and gets the worst value. A given preset with both cabs off falls back ('both_cabs_off'). Step 1 does not move the right cab's switch while the start has the left cab off",
+     "rules.window": "a song's score is the mean of its two halves' J0 (1.0 to 5.5 s and 5.5 to 10.0 s of the window), each computed exactly as the half score of the search check (`tk_route.half_judge`). Both values are stored for every trial. A half whose stem is blank is left out and the other alone is the score, and the record says which; both blank is the 'reference' fallback. So a song has no unread half, and its score is in-sample. The fits are not changed: half A searched, half B held",
+     "rules.first_song": "there is no separate check run. The first song run is `a2_song`'s, from its brd-tk-now preset, in its own songs/ folder; TKP is read from its records alone (the `pre` record). No other song runs until phase_board_tk_pre holds TKP-ok with that record's sha256. If a brd-tk-now preset is on Lead, the first such song (tags in order) is a second check, read by the same table, and the rest wait for phase_board_tk_pre_lead too; if the first song is on Lead it is both. After TKP-fault, or after TKP-hold once its cause and fix are on main (phase_board_tk_pre_fix, phase_board_tk_pre_lead_fix), the check's song runs once more, in a folder of its own (songs-pass2/): both passes are kept, and the last one is read, sealed and used. There is no third pass. For a check song a render that is silent after the plugin has sounded still stops the run and is never scored (SILENCE_RULE); it is recorded as TKP-fault by its name, and the one more pass is this rule's",
+     "rules.cards": "7 cards: the first 7 songs, in an order drawn from the tags alone (`song_order`), whose two presets differ in sound (SAME_SOUND_RULE; a song that fell back has none). The order was fixed before any brd-tk-now preset existed, and no score picks a card. The next 4 such songs are the more cards",
+     "rules.more": "the 4 more cards: only after the first read is not known (BRDTK-level-newer or BRDTK-level-keep) and sealed (phase_board_read_brdtk-1_outcome), recommended to the user then, built only on his own yes (phase_board_tk_more_go), once. They join the same page and db as cards 8 to 11. All the cards are then read together by the same rule (9 of 11). Declared before any card was heard",
+     "rules.install": "the install waits for phase_board_tk_released and for SURVEY6_RULE. It writes only into Tone King X's own preset User folder and refuses any other path, a Morgan folder first. Every target name is checked before anything is written: if one exists, nothing is written and the names are reported. Each file is created exclusively (it fails if the name is there), so an existing file is never opened for writing. Nothing in that folder is ever deleted, moved or renamed, not even after an install that stopped half-way: that is reported, and the orchestrator asks",
+     "rules.survey6": "until survey6 is answered no part of this page is built, staged or installed: `page_refusal` waits for its answers' sha256 on main (phase_board_read_brdi-1) and for survey6-answered.json, which the orchestrator writes only after the answers were exported and sealed, with that same sha256. No Tone King render runs while the user sits that page: the orchestrator asks before each launch, and writes quiet.json if he starts; every song checks it first, so a run stops between two songs (`quiet_refusal`). The Morgan X User folder's files are hashed before B1 and after B5, names and hashes kept outside git; a difference is reported",
+     "rules.beside_read": "beside the read, never deciding: the share without the cards where either box is ticked (`unticked`), by the same rule; each entry's closeness ratings (very close 3, close 2, somewhat 1, not close 0) and their gap where both letters are rated; how often the closer one is close enough to use; the songs with the same sound as ties. Over all 11 songs, in the hand-back only: brd-tk-tame's score against brd-tk-now's through the rebuilt signal on both halves, its mean with a 90% interval, 'not readable' inside +-0.05; it is in-sample, through the rebuilt signal, and no true guitar exists for these songs",
+     "rules.CH_stock_row": "Phase C's channel read has one more row, beside: the stock-guitar pick, that is the channel whose dry start, played by the class's stock guitars, scores closer to the unit's recording, against the fits' own answer for that unit. Its renders are counted in Phase C's own plan",
+     "rules.fallbacks.both_cabs_off": "the given preset has both cabs off: it makes no sound to start from",
+     "read.page_answer": {
+      "closer": "'A', 'B' or 'tie': the only one that decides",
+      "close": "{'A', 'B': 'very', 'close', 'some' or 'far'}, optional",
+      "enough": "'yes', 'no' or None: 'Is the closer one close enough to use?', optional",
+      "controls_seen": "bool: 'I looked at the knobs for this song'",
+      "preset_recognised": "bool: 'I recognised one of the presets'",
+      "note": "text, optional"
+     },
+     "guards.board_tk_page": {
+      "run": "require_phase B",
+      "morgan": "require_phase B",
+      "beside": "require_phase B",
+      "write_key": "require_page",
+      "stage_files": "require_page",
+      "match": "require_page",
+      "cards": "require_page",
+      "seal_doc": "require_page",
+      "install": "require_page"
+     },
+     "schemas.pre": "tk-pre-1",
+     "schemas.folder_hashes": "tk-folder-1"
+    },
+    "renders": {
+     "before": 224,
+     "a2": 870
+    }
+   },
    "phase_board_tk_recipe": {
     "recipe_sha256": "27985d162491aa12f7fee8c82b0a889b17b0bade6b5b140caad4da473377d77d",
     "factory_sha256": "9f3c09b03924affb6f49dccaa036f28d8db689e8249dbb6028946cd63171eac4"
@@ -36133,6 +36410,38 @@
    "phase_board_tk_key_readings": {
     "a1_sha256": "4bcddd26bedc25a6ec856d08961f6d4298f99359a1b6dd11898cf49b82f0c09a",
     "late_check_sha256": "8954234a81c901e983f71afca8c35114968a1256b7a5e38e1f03aec6d47391b5"
+   },
+   "phase_board_tk_check": {
+    "tkr": "TKR-ok",
+    "tks": "TKS-works",
+    "hold_b": null,
+    "a1_sha256": "4bcddd26bedc25a6ec856d08961f6d4298f99359a1b6dd11898cf49b82f0c09a",
+    "a2_sha256": "94f3a0ca5b6352d6c968127e60a3d266ac0fe72072360ac4d2d28f5a363072d2",
+    "declared": "2026-12-24, after the audit of the search check; by the orchestrator",
+    "audit": "CONFIRMED WITH CORRECTIONS, 2026-12-24 (zero renders); the wording below is the audit's",
+    "reads": "by the score only; nobody has listened. The search ran on Tone King X from start to finish, with no faults, on two test recordings and one released song, all on Rhythm. On all three it ended closer to the target than the stock preset it started from. On the half the search did not see, d is -0.835 on the clean recording and -0.247 on the crunch one (mean -0.541). This is a check that the search runs and moves the score, not a claim about sound",
+    "corrections": [
+     "the crunch recording's gap is real: the searched half gained 0.790 and the other half 0.247. The two halves are unlike, and the search fitted the one it saw. It is no artefact and no fault of the renderer",
+     "'any lower score is accepted' does not only waste trials on a switch that does nothing: a tiny gain keeps the step size, so none of the three searches ever moved in steps finer than a quarter of a control's range",
+     "the song kept no audio of its renders, so its scores are checked against its records only"
+    ],
+    "not_known": "whether it sounds closer, how it does on other songs, and how it does on the Lead channel, which was not searched",
+    "renders": 870
+   },
+   "phase_board_tk_b_go": {
+    "go": true,
+    "answer": "Yes",
+    "date": "2026-12-24",
+    "plan": "handover tk-phase-b-plan-v2.md",
+    "plan_sha256": "455f3146a7af52d33ae08935766e18829e7013477f02eb1e852a233c9e079ac8",
+    "question": "Shall I build and run the Tone King searches for the 11 songs (about 3,900 renders plus the research runs), and then prepare the 7-song listening page for after your Morgan test?",
+    "written_by": "the orchestrator, from the user's answer in chat",
+    "does_not_cover": [
+     "the 4 more cards",
+     "a product switch",
+     "the fits on real recordings",
+     "any training"
+    ]
    },
    "phase_board_tk_fit_draw": {
     "sha256": "2d9257d630ef26c0521bf6a73bcb27a68116ddc65315ec6136f30f3b39c9f33e"
