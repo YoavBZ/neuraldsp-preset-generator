@@ -346,8 +346,10 @@ lives in the linked documents. Last updated 2026-12-13.
   controls (`phase_board_tk_amend_4`). The search check A2 read TKS-works (870 renders, by the score, three recordings on Rhythm; unheard).
   The fifth amendment (`phase_board_tk_amend_5`) sets Phase B: about 3.9k renders, the first song as its own check, 7 cards;
   the sixth (`phase_board_tk_amend_6`) says what a song that stops does. The code of all three units is in: the route's Phase B
-  form, brd-tk-now's runner, and the songs' runner with the page. Nothing of Phase B has run. Next: brd-tk-now's runs, the first
-  song, then the rest. The deciding read is brdtk-1, by ear, after survey6. The fits on
+  form, brd-tk-now's runner, and the songs' runner with the page. brd-tk-now's 11 presets are sealed
+  (`phase_board_tk_now`, unheard). The cause of the silent renders is found: the server never told the plugin that it renders offline.
+  The seventh amendment (`phase_board_tk_amend_7`) replaces the server and corrects the third. Next: the new recipe's seal, A1 once
+  more on it (139 renders), the first song, then the rest. The deciding read is brdtk-1, by ear, after survey6. The fits on
   real recordings are held until brdi-1 is read and the user decides.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB

@@ -16,6 +16,9 @@ SIGNATURES, SIGNATURES_B, the rules FIRST_SONG_RULE to SURVEY6_RULE, and the sta
 `install_stubs`. The first song run is the check (`tkp_state`, `song_refusal`); the others wait for its cell on main. Another song
 that stops runs once more after its cause is recorded (STOPPED_RULE, `run_state`).
 
+**The offline server** (KEY_AMEND_7). Tone King renders by recipe 3, whose server tells the plugin that it renders offline. Phases B and C
+wait for A1's recheck on it (RECHECK_RULE, `recheck_refusal`), and the first song renders its start once more (START_AGAIN_RULE).
+
 **The reads.** Deciding: `brdtk-1`, by ear on released songs, brd-tk-tame against brd-tk-now (BRDTK_TABLE). Phase A (TKR:
 the renderer; TKS: the search) is a machinery check and Phase C (TKC, the channel cell) is labels: diagnostics, never a
 verdict. Every table is ordered: the first matching cell applies (`cell_of`), the last cell is the catch-all, and no
@@ -78,6 +81,9 @@ KEY_SONG_AGAIN = KEY + "_song_again"               # what the song's one more ru
 KEY_RECIPE_2 = KEY + "_recipe_2"                   # recipe-2.json's sha256: Tone King's own server (2026-12-24)
 KEY_AMEND_5 = KEY_AMEND + "_5"                     # 2026-12-24: Phase B as the user said yes to it (plan v2)
 KEY_AMEND_6 = KEY_AMEND + "_6"                     # 2026-12-24: a song that is not a check and stops (STOPPED_RULE)
+KEY_AMEND_7 = KEY_AMEND + "_7"                     # 2026-12-24: why X fell silent, the offline server, A1 once more on it
+KEY_RECIPE_3 = KEY + "_recipe_3"                   # recipe-3.json's sha256: the server that says it renders offline
+KEY_RECHECK = KEY + "_a1_recheck"                  # A1 once more, on recipe 3 (`recheck_row`): Phases B and C wait for it
 KEY_PRE = KEY + "_pre"                             # the first song's TKP cell and its `pre` record by hash: it opens the others
 KEY_PRE_LEAD = KEY_PRE + "_lead"                   # the same for the first Lead song, when a brd-tk-now preset is on Lead
 KEY_PRE_FIX = {"first": KEY_PRE + "_fix", "lead": KEY_PRE_LEAD + "_fix"}    # the cause and the fix of a TKP-hold, before its one more pass
@@ -87,8 +93,8 @@ KEY_RELEASED_MORE = KEY_RELEASED + "_more"         # KEY_RELEASED for those 4 ca
 KEY_READ_MORE = KEY_READ + "_more"                 # KEY_READ for the 11 cards together
 KEY_READ_MORE_OUT = KEY_READ_MORE + "_outcome"
 PRE_KEYS = {"first": KEY_PRE, "lead": KEY_PRE_LEAD}    # {a check: its key}
-LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_AMEND_6, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
-              KEY_READINGS, *PRE_KEYS.values(), *KEY_PRE_FIX.values(), KEY_SONGS, KEY_MORE_GO, KEY_RELEASED_MORE, KEY_READ_MORE,
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_AMEND_6, KEY_AMEND_7, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
+              KEY_RECIPE_3, KEY_RECHECK, KEY_READINGS, *PRE_KEYS.values(), *KEY_PRE_FIX.values(), KEY_SONGS, KEY_MORE_GO, KEY_RELEASED_MORE, KEY_READ_MORE,
               KEY_READ_MORE_OUT)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
 KEY_B_GO, KEY_C_GO = KEY + "_b_go", KEY + "_c_go"  # the user's answers ({"go", "rate_seen"}), written by the orchestrator
@@ -106,6 +112,7 @@ SEAL_FIELDS = {                                    # the fields these keys hold,
                                                    # it (SEAL_A1): the a1 record that counts (`last_record`)
     KEY_HOLD_B: ("cause", "fix"), KEY_SONG_AGAIN: ("sha256", "route", "hold_b"),
     KEY_RECIPE_2: ("recipe_sha256",),              # KEY_RECIPE's own recipe_sha256 is the first one's; its factory_sha256 holds
+    KEY_RECIPE_3: ("recipe_sha256",), KEY_RECHECK: ("tkr", "same_config", "a1_sha256"),    # KEY_RECIPE_2's says what A1 and A2 were made with
     KEY_READINGS: ("a1_sha256", "late_check_sha256"),    # KEY_CHECK holds A1's again, with A2's cells
     KEY_TKS_GO: ("go", "code"), KEY_B_GO: ("go",), KEY_C_GO: ("go",),      # the last two also "rate_seen", after TKR-carry
     KEY_NOW: ("entry_sha256",),                    # now/entry.json's: tags and counts stay in that file (BLINDNESS_RULE)
@@ -151,11 +158,12 @@ def root(data=None):
 
 # Files under <data>/board-tk/ ({tag}, {unit}, {channel}: one per cell). Each is written once and atomically.
 FILES = {
-    "recipe_first": "recipe.json", "recipe": "recipe-2.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
+    "recipe_first": "recipe.json", "recipe_second": "recipe-2.json", "recipe": "recipe-3.json", "factory": "factory.json", "a1": "check/a1.json", "a1_rerun": "check/a1-rerun.json",
     "late_check": "diag-lag/lag.json",             # 2026-12-24: does a control arrive a render late? 20 renders, between A1 and A2
     "a2": "check/a2.json", "a2_rerun": "check/a2-rerun.json", "a2_reread": "check/a2-reread.json",
     "dropped_seen": "check/dropped-seen.json", "check_song": "check/song/{tag}",
     "song_again": "check/a2-song-again.json", "check_song_again": "check/song-again/{tag}",
+    "a1_recheck": "check/a1-recheck.json",         # RECHECK_RULE: never `last_record`'s, so the searches' configuration stays the sealed one
     "census": "fit/census.json", "draw": "fit/draw.json", "fit": "fit/fits/{cls}__{unit}__{channel}.json",
     "fit_run": "fit/runs/{cls}__{unit}__{channel}", "fit_report": "fit/report.json", "centres": "fit/centres.json",
     "now_map": "now/map.json", "now_collect": "now/collect.json", "now_entry": "now/entry.json",
@@ -180,6 +188,26 @@ SONG_KEPT = ("start", "untrimmed", "trimmed")           # the fresh renders a so
 def path_of(name, data=None, **names):
     """<data>/board-tk/'s path of FILES[name]; a '/' in a name's value becomes '__' (full_controls.fname)."""
     return root(data) / FILES[name].format(**{k: str(v).replace("/", "__") for k, v in names.items()})
+
+
+def recipe_sha(entry=None):
+    """The sealed recipe every coming render goes by (KEY_RECIPE_3), as a record holds it (RECORD_RECIPE_RULE)."""
+    sha = (((board_entry() if entry is None else entry) or {}).get(KEY_RECIPE_3) or {}).get("recipe_sha256")
+    return sha or _stop(f"{KEY_RECIPE_3} is not sealed")
+
+
+def record_recipe(rec, sha):
+    """(Pure.) The key of the recipe a start, search or route record was made with: KEY_RECIPE_3 (sha: `recipe_sha`'s); KEY_RECIPE_2 for
+    one that names none, as every record before RECORD_RECIPE_RULE; None for another."""
+    got = rec.get("recipe_sha256")
+    return KEY_RECIPE_2 if got is None else KEY_RECIPE_3 if got == sha else None
+
+
+def recipe_refusal(rec, sha):
+    """(Pure.) RECORD_RECIPE_RULE: why such a record may not be used, or None."""
+    made = record_recipe(rec, sha)
+    return None if made == KEY_RECIPE_3 else ("the stored record names no recipe: an older checkout made it" if made else
+                                              "the stored record was made with another recipe")
 
 
 def resume_refusal(rec, given_sha256, input_sha256=None):
@@ -707,11 +735,20 @@ A1_READING = ("the input is a unit's true DI and the reference its real-amp reco
               "latency (`a1_ln`, judged by tk_route.half_judge); never one render against the other, whose J0 is 0 when they "
               "agree. The twin: of the second fresh repeat and of the reused render, the state's first fresh render; of a moved "
               "key, `move_plan`'s. A twin without a finite J0 is a named failure")
-SILENCE_RULE = ("exact silence is never scored. In A1 a state's own render that is silent is a fault, the first of a process and one "
-                "played between two states alike; a moved key that goes silent has moved, its `ln` null (a volume at 0 may do that). "
-                "In A2, the fits and every search, a render that is silent before the plugin has sounded is the plugin's fault, "
-                "as before; once it has sounded, a silent render stops the run where it is (`silence_stops`): it is counted and "
-                "said, no record is written and no rerun is spent. A silent trial used to be judged the worst and the search went on")
+SILENCE_V6 = ("exact silence is never scored. In A1 a state's own render that is silent is a fault, the first of a process and one "
+              "played between two states alike; a moved key that goes silent has moved, its `ln` null (a volume at 0 may do that). "
+              "In A2, the fits and every search, a render that is silent before the plugin has sounded is the plugin's fault, "
+              "as before; once it has sounded, a silent render stops the run where it is (`silence_stops`): it is counted and "
+              "said, no record is written and no rerun is spent. A silent trial used to be judged the worst and the search went on")    # as KEY_AMEND_3 left it, before KEY_AMEND_7
+SILENCE_RULE = ("exact silence is never scored, and a plugin that is not ready is never read as silence. Before every render the server plays a "
+                "quiet tone, and renders only once the plugin has sounded. Not ready (it never sounds): the plugin's or its server's fault, "
+                "whatever the settings (`NotReady`). In A1 that is a named failure, on a moved key too. Everywhere else the run stops where it is: "
+                "nothing is scored, no record of a fit and no fault file is written, no rerun and no second pass is spent, and the run goes on once the "
+                "cause is known. Ready, and the render is exact zeros: the settings themselves are silent. In A1 a state's own silent render is a "
+                "failure, the first of a process and one played between two states alike; a moved key that goes silent has moved, its `ln` "
+                "null (a volume at 0 may do that). In A2, the fits, every search and the page's level match a silent render stops the run where it "
+                "is, whatever render of its process it is (`silence_stops`): it is counted and said, no record is written and no rerun is spent. A "
+                "song of Phase B then records its stop, by FIRST_SONG_RULE and STOPPED_RULE")
 # KEY_AMEND_3's place as KEY sealed it on 2026-12-19
 SILENCE_V1 = {"rules.silence": ("silence stops a run only where it means the plugin did not start: the first render of a process "
                 "(knob_ceiling.py's rule for Morgan X), and in A1 a state's own render. Any later silent render is returned "
@@ -824,6 +861,17 @@ def search_config(data=None, entry=None):
     if config["mode"] == "reuse" and docs[1]["verdict"] != "PASS":
         raise SystemExit("the late check did not pass: no search in a reused process")
     return config
+
+
+def recheck_row(data=None, entry=None):
+    """KEY_RECHECK's row from the stored recheck (RECHECK_RULE): its cell, whether it gives the searches the configuration they run by,
+    and its sha256."""
+    path = path_of("a1_recheck", data)
+    raw, was = path.read_bytes(), search_config(data, entry)
+    rec = json.loads(raw)
+    code = code_of(tkr_state(rec), TKR_TABLE)
+    same = code in ("TKR-ok", "TKR-carry") and render_config(rec, json.loads(path_of("late_check", data).read_text())) == was
+    return {"tkr": code, "same_config": same, "a1_sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def a2_refusal(config, seen=None):
@@ -1106,7 +1154,8 @@ N_SONGS = 11                                       # the released songs on hand:
 SONG_RENDERS = 346                                 # one song's route, as A2's song took: the search 269; the trim, levels and stock checks 77
 PAGE_CARDS, MORE_CARDS = 7, 4                      # the page, and the 4 more only after a "not known" and the user's own yes
 LETTER_RENDERS = 4                                 # a letter's level match
-PHASE_B_RENDERS = N_SONGS * SONG_RENDERS + 2 * PAGE_CARDS * LETTER_RENDERS    # 3,862
+PHASE_B_V6 = N_SONGS * SONG_RENDERS + 2 * PAGE_CARDS * LETTER_RENDERS    # 3,862, before KEY_AMEND_7
+PHASE_B_RENDERS = PHASE_B_V6 + 1                   # START_AGAIN_RULE's: the first song takes one more
 POWER = {"cards": PAGE_CARDS, "ties": 0.0, "wins_needed": 6, "by_true_share": {"0.7": 0.33, "0.8": 0.58, "0.9": 0.85},
          "tie_one_in_five": {"0.7": 0.20, "0.8": 0.37, "0.9": 0.63}, "above_when_equal": 0.06,
          "with_the_4_more": {"cards": PAGE_CARDS + MORE_CARDS, "wins_needed": 9,
@@ -1132,12 +1181,30 @@ FIRST_SONG_RULE = ("there is no separate check run. The first song run is `a2_so
                    "kept, and the last one is read, sealed and used. There is no third pass. For a check song a render that is silent "
                    "after the plugin has sounded still stops the run and is never scored (SILENCE_RULE); it is recorded as "
                    "TKP-fault by its name, and the one more pass is this rule's")
+FIRST_SONG_V6 = FIRST_SONG_RULE                    # before KEY_AMEND_7
+FIRST_SONG_RULE = FIRST_SONG_V6 + (
+    ". A plugin that was not ready is no such stop: nothing is recorded, and the same pass goes on later. The first song also renders "
+    "its start once more (START_AGAIN_RULE)")
+START_AGAIN_RULE = ("the first song only, one render more: when step 1 has done its last trial, its start is rendered once more in the same process, about "
+                    "200 renders after its first scored render there. The two must be the same bit for bit, over the whole length the "
+                    "judge gets. The process's memory at both is logged and kept with it, and decides nothing. No score is read. A difference, or a "
+                    "render that is not there, reads as TKP-open: no other song until the orchestrator has it")
+RECORD_RECIPE_RULE = (f"every start, search and route record holds the sha256 {KEY_RECIPE_3} sealed (`recipe_sha256`), so a run from an older "
+                      "checkout, whose guards still pass, cannot be taken for one on the new server. A record without it, or with another, is "
+                      "never taken up, a check song's `pre` record is not written from it, and the songs' seal and the page do not read it. The "
+                      f"records made before this rule are A2's: they name none, count as made with {KEY_RECIPE_2}, and keep reading as they are")
+RECHECK_RULE = ("A1 in full once more on recipe 3, 139 renders, by its own code, plan, units and table (`tk_render check --recheck`, once), into a record of "
+                "its own: it certifies a server, and the server changed. Phases B and C open only when that record reads the same cell as the sealed "
+                f"one ({KEY_CHECK}) and, with the sealed late check, gives the searches the same mode, latency and dropped keys; anything else goes to the "
+                "orchestrator. The searches keep taking their configuration from the sealed records. The late check is not run again: every "
+                "command now has a plugin instance of its own, so no setting can be left over from the render before, and 127 "
+                "presets were bit-identical fresh and one after another. A2 is not run again: its evidence is in " + KEY_AMEND_7)
 STOPPED_RULE = ("a song that is not a check and stops on a crash or a silent render: the stop is recorded in its folder (fault.json), nothing "
                 "of it is scored, and the run ends there. Once its cause is recorded beside the checks' records (songs-check/, kept "
                 "outside git, naming that stop by its sha256), the song runs once more, in songs-pass2/. A second stop gives it no "
                 "card: it is reported with its reason, it counts as its given preset in the beside score, as a song that fell back does, "
                 f"and the other songs go on. There is no third run. One more run is up to {SONG_RENDERS} renders beyond Phase B's total")
-TKP_TABLE = _cells(
+TKP_V6 = _cells(
     ("TKP-fault", {"fault": True},
      "a crash, a silent or non-finite render, a start miss twice, or neither a preset nor a named fallback",
      "fix, then one more pass in a folder of its own; a second fault stops Phase B and is reported"),
@@ -1147,7 +1214,9 @@ TKP_TABLE = _cells(
      f"final is within {SEARCH_TOL} of the search's own value", "the other songs may run"),
     ("TKP-open", {}, "anything else, such as a half left out as blank or an incomplete record",
      "not known: to the orchestrator; no other song until it is read, and going on after it takes an amendment"),
-)
+)    # before KEY_AMEND_7
+TKP_TABLE = tuple({**c, "when": c["when"] + ("; the first song's start rendered once more is bit-identical to its first scored render "
+                                             "(START_AGAIN_RULE)")} if c["code"] == "TKP-ok" else c for c in TKP_V6)
 
 
 def tkp_states():
@@ -1162,10 +1231,10 @@ def tkp_state(rec):
         return {"fault": True, "hold": False, "ok": False}
     if route == "fallback":
         return {"fault": False, "hold": True, "ok": False}
-    n = h.get("trials")
+    n, same = h.get("trials"), rec.get("check") != "first" or (rec.get("start_again") or {}).get("bit_exact") is True
     whole = isinstance(n, int) and not isinstance(n, bool) and n > 0 and h.get("both") == n and h.get("blank") == []
     return {"fault": False, "hold": False,
-            "ok": whole and set(rec.get("kept") or ()) == set(SONG_KEPT) and not beyond(rec.get("final_ln"))}
+            "ok": whole and same and set(rec.get("kept") or ()) == set(SONG_KEPT) and not beyond(rec.get("final_ln"))}
 
 
 def tkp_code(rec):
@@ -1401,6 +1470,16 @@ def table_report():
 
 # --- what may run, and when ----------------------------------------------------------------------------------------------------------
 
+B_ORDER_V6 = ("B1: the Morgan X User folder hashed, then brd-tk-now, sealed (" + KEY_NOW + "). "
+              f"B2: the first song, which is also the check ({SONG_RENDERS} renders; " + KEY_PRE + "). "
+              f"B3: the other {N_SONGS - 1}, the first Lead one alone before the rest ({(N_SONGS - 1) * SONG_RENDERS}; " + KEY_SONGS + "). "
+              f"B4, only after survey6 (SURVEY6_RULE): the page and the install ({2 * PAGE_CARDS * LETTER_RENDERS}). B5: the sitting and the "
+              f"read. Beyond the total: {SONG_RENDERS} for a check's one more pass, {2 * MORE_CARDS * LETTER_RENDERS} for the "
+              f"{MORE_CARDS} more cards")
+B_ORDER = B_ORDER_V6.replace(f"the check ({SONG_RENDERS} renders;", f"the check ({SONG_RENDERS + 1} renders, one of them START_AGAIN_RULE's;").replace(
+    f"Beyond the total: {SONG_RENDERS} for", f"Beyond the total: up to {SONG_RENDERS + 1} for")
+A1_RECHECK_RENDERS = 139                           # RECHECK_RULE's, counted by `a1_renders` on the sealed starts and draw
+
 PHASES = {
     "C0": {"what": "the unit census; the fits' draw sealed", "renders": 0, "when": "after the declaration's review"},
     "A1": {"what": "the renderer check, the latency, the rate", "renders": 140,
@@ -1408,12 +1487,7 @@ PHASES = {
     "A2": {"what": "the search check: two units on Rhythm, one released song through the route", "renders": 860,
            "when": "after A1; about 270 more only on TKS-more, and once again if that fit faults"},
     "B": {"what": "brd-tk-now on 11 songs, brd-tk-tame, brdtk-1", "renders": PHASE_B_RENDERS, "agent_runs": "11, up to 22",
-          "order": ("B1: the Morgan X User folder hashed, then brd-tk-now, sealed (" + KEY_NOW + "). "
-                    f"B2: the first song, which is also the check ({SONG_RENDERS} renders; " + KEY_PRE + "). "
-                    f"B3: the other {N_SONGS - 1}, the first Lead one alone before the rest ({(N_SONGS - 1) * SONG_RENDERS}; " + KEY_SONGS + "). "
-                    f"B4, only after survey6 (SURVEY6_RULE): the page and the install ({2 * PAGE_CARDS * LETTER_RENDERS}). B5: the sitting and the "
-                    f"read. Beyond the total: {SONG_RENDERS} for a check's one more pass, {2 * MORE_CARDS * LETTER_RENDERS} for the "
-                    f"{MORE_CARDS} more cards"),
+          "order": B_ORDER,
           "when": "PROPOSED: only on the user's yes (" + KEY_B_GO + "), and while A2's song fell back (`hold_b`) not before "
                   "its cause and fix (" + KEY_HOLD_B + ") and its one more run (" + KEY_SONG_AGAIN + ": route `search`, no new "
                   "hold) are on main"},
@@ -1449,6 +1523,17 @@ def hold_b_refusal(entry):
     return None
 
 
+def recheck_refusal(entry):
+    """(Pure.) RECHECK_RULE: why Phases B and C wait for A1's recheck, or None."""
+    e = entry or {}
+    got, was = e.get(KEY_RECHECK) or {}, (e.get(KEY_CHECK) or {}).get("tkr")
+    if not got.get("a1_sha256"):
+        return f"{KEY_RECHECK} does not hold A1's recheck on recipe 3"
+    if got.get("tkr") != was or got.get("same_config") is not True:
+        return f"A1's recheck reads {got.get('tkr')}, the same configuration: {got.get('same_config')}. The sealed one is {was}"
+    return None
+
+
 def fix_recorded(entry, key=KEY_HOLD_B):
     """(Pure.) Does the ledger hold the cause and the fix of a hold (A2's, or with KEY_PRE_FIX's keys a check song's), both in words?"""
     fixed = (entry or {}).get(key)
@@ -1472,8 +1557,8 @@ def phase_refusal(phase, entry):
     """(Pure.) Why a phase may not run, or None. entry: the `board` entry of origin/main's ledger
     (`board_entry`). A song of Phase B has more to wait for: `song_refusal`. Every phase waits for the merged declaration and its amendments; A1 and A2 for the recipe and the draw; A2, B and C
     for the records the key rule reads (KEY_READINGS); B and C for
-    TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). That opens
-    neither alone: B then waits for `hold_b_refusal` and the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
+    TKR-ok or TKR-carry, and for TKS-works, or TKS-flat or TKS-open with the user's recorded choice to go on (KEY_TKS_GO, naming that cell). Both also wait
+    for A1's recheck (`recheck_refusal`). That opens neither alone: B then waits for `hold_b_refusal` and the user's yes (KEY_B_GO), C for brdi-1's outcome, the user's go (KEY_C_GO) and
     an empty C_FIXES_OWED."""
     e = entry or {}
     if phase not in PHASES:
@@ -1485,7 +1570,7 @@ def phase_refusal(phase, entry):
             return f"origin/main's ledger does not hold this {key}"
     if phase == "C0":
         return None
-    for key in (KEY_RECIPE, KEY_RECIPE_2):
+    for key in (KEY_RECIPE, KEY_RECIPE_2, KEY_RECIPE_3):
         if not e.get(key):
             return f"{key} is not sealed"
     if not e.get(KEY_FIT_DRAW):
@@ -1504,6 +1589,8 @@ def phase_refusal(phase, entry):
     if tks != "TKS-works" and not chose:
         return (f"{KEY_CHECK} does not hold TKS-works and {KEY_TKS_GO} does not hold the user's choice to go on after "
                 f"TKS-flat or TKS-open (it holds {tks})")
+    if recheck_refusal(e):
+        return recheck_refusal(e)
     if phase == "B" and hold_b_refusal(e):
         return hold_b_refusal(e)
     if phase == "C" and not e.get(KEY_BRDI_OUT):
@@ -2095,9 +2182,10 @@ SCHEMAS = {
         "halves": "{'trials': n, 'both': how many hold both half scores, 'blank': [the halves left out]}",
         "kept": "[SONG_KEPT names that are there and are the records' own renders]",
         "final_ln": "ln(the fresh final's score / the search's own value for it), None when there is none", "renders": "int",
-        "seconds": "float"}),
+        "seconds": "float", "start_again": "START_AGAIN_RULE's reading from the search record, None when there is none"}),
     "cause": ("tk-cause-1", {"tag": "", "fault_sha256": "its songs/ fault.json's", "cause": "text, the orchestrator's (STOPPED_RULE)"}),
     "folder_hashes": ("tk-folder-1", {"folder": "its name, no path", "files": "{name: sha256}", "time": ""}),
+    # start, search and route records also hold `recipe_sha256` (RECORD_RECIPE_RULE); it is no required field, because A2's have none
     "start": ("tk-start-1", {
         "part": "the song or unit id", "given_sha256": "settings_sha of the given preset (a fit: its factory start's)",
         "input_sha256": "the render input", "value": "J0 of the first evaluation, fresh", "peak_dbfs": "", "render_sha256": "",
@@ -2192,12 +2280,14 @@ def settings_sha(settings):
 SIGNATURES = {
     "tk_render": {                                 # U1
         "TkRenderer.__init__(self, binary=None, preroll_s=1.5)":
-            "opens Tone King X through its own server (tk_render.SERVER), one isolating process; `.r` the AudioUnitRenderer, `.renders`",
+            "opens Tone King X through its own server (tk_render.SERVER), one isolating process; `.r` the AudioUnitRenderer, `.renders`. "
+            "ValueError for a pre-roll that does not cover the zeros every render starts with",
         "TkRenderer.render(self, di32, select, x)":
             "-> the render of X `x`; `select` ignored (SELECT). Every writable control (each key that is not "
             "NEVER; `x` holds them all) is sent explicitly on every render, the priming one included: nothing proves which "
             "state the plugin starts in. `heard(y, first)` on every render: silence raises Silent on the process's first render only, and is returned later (what then: SILENCE_RULE). A "
-            "crash or zeros past the pre-roll raises RuntimeError",
+            "crash or zeros past the pre-roll raises RuntimeError; a plugin that never sounded NotReady (SILENCE_RULE)",
+        "TkRenderer.memory_mb(self)": "-> the plugin process's memory, or None",
         "TkRenderer.close(self)": "ends its own process only",
         "new_renderer()": "-> TkRenderer, recipe checked: the default `make`",
         "open_session(make, di32, prime, mode='reuse')":
@@ -2205,8 +2295,8 @@ SIGNATURES = {
         "write_recipe(data=None)": "-> the recipe record, written once (opens one renderer, no render). Refuses by C0",
         "write_factory(data=None, root=None)": "-> the factory record of factory_doc, written once. Refuses by C0",
         "check_recipe(rr, data=None, entry=None)":
-            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe-2.json that is "
-            "not KEY_RECIPE_2's recipe_sha256",
+            "refuses another plugin version, server or average, a non-isolating renderer, or a recipe-3.json that is "
+            "not KEY_RECIPE_3's recipe_sha256",
         "read_preset(path)": "-> S of an X preset file, NEVER keys left out",
         "write_preset(settings, out, name, template)": "-> the file's sha256; parsed back equal to S or refused; never overwrites",
         "factory_doc(root=None)": "-> the factory record from X's preset folder (pure reading; User never opened)",
@@ -2216,8 +2306,8 @@ SIGNATURES = {
         "choose_start(settings, factory)": "-> board_tk.choose_start's answer with the start as X",
         "factory_start(cls, channel, root=None)": "-> (start_name's name, S as stored)",
         "measure_latency(make)": "-> samples (an impulse through a dry clean start)",
-        "check(data=None, make=None, rerun=False, log=print)":
-            "Phase A1 -> the a1 record (rerun: a1-rerun, by attempt_refusal), written once: move_plan's twins and moves, each "
+        "check(data=None, make=None, rerun=False, log=print, recheck=False)":
+            "Phase A1 -> the a1 record (rerun: a1-rerun, by attempt_refusal; recheck: a1-recheck, by RECHECK_RULE), written once: move_plan's twins and moves, each "
             "fresh, read by A1_READING on sealed_draw's `a1_units` (tk_fit.unit_inputs and tk_route.half_judge, imported in the "
             "call). Refuses by A1",
         "load_config(data=None, entry=None)":
@@ -2358,9 +2448,11 @@ SIGNATURES_B = {
             "window_judge, never_both_off, the three renders of SONG_KEPT (mono float64, as tk_fit keeps its own; one that is missing "
             "after an interruption is rendered again, fresh, held to its stored score and counted), and the route schema's Phase B "
             "fields. A fallback keeps no audio it does not have",
+        "search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None, again=False)":
+            "as before; again: START_AGAIN_RULE's one more render at the end of step 1, its reading in the record's `start_again`",
         "checked_route(tag, given, cls, data=None, make=None, factory=None, config=None, log=print, pass2=False)":
             "any Phase B song's route: song_route in songs/{tag}, or in songs-pass2/{tag}. -> the route record, or None after a stop: a "
-            "RuntimeError, or a SilentTrial (FIRST_SONG_RULE, STOPPED_RULE), is written once to RUN_FILES['fault'] as {'schema', 'tag', 'why', 'time'} and "
+            "RuntimeError, or a SilentTrial (FIRST_SONG_RULE, STOPPED_RULE; never a NotReady), is written once to RUN_FILES['fault'] as {'schema', 'tag', 'why', 'time'} and "
             "never tried again in that folder. Any other SystemExit is a refusal and passes on",
         "pre_doc(tag, check, data=None, pass2=False)": "-> the `pre` record (SCHEMAS) of a check song, from its folder's files alone: "
             "route.json or fault.json, search.json, halves.jsonl, the kept renders (each judged against its record's sha256). Zero "
@@ -2410,20 +2502,25 @@ def _sig_fault(module, sig):
 
 
 class Silent(RuntimeError):
-    """A process's first render was silent: the plugin did not start (SILENCE_RULE)."""
+    """A process's first render was silent although the plugin had sounded before it: its settings are silent (SILENCE_RULE)."""
+
+
+class NotReady(SystemExit):
+    """The plugin never sounded after a state write: its fault or its server's, whatever the settings (SILENCE_RULE). A SystemExit, so
+    that no path takes it for a fault of its fit or its song; A1 alone catches it, by name."""
 
 
 class SilentTrial(SystemExit):
-    """A2 or a search kept an exactly silent render after the plugin had sounded: the run stops, nothing is scored or written."""
+    """A2, a fit or a search kept an exactly silent render: its settings are silent, the run stops, nothing is scored or written."""
 
 
 def silence_stops(make, log=print):
-    """`make` for A2, a fit and a search: once any of its renderers has sounded, a render that is exact zeros for an input that is
-    not stops the run (SilentTrial), whatever render of its process it is. Before that it is Silent, the plugin's fault, as it
-    was. The renders so far and the silent one's settings sha256 are said. Wrapped once: a wrapped make comes back as it is."""
+    """`make` for A2, a fit and a search: a render that is exact zeros for an input that is not stops the run (SilentTrial), whatever
+    render of its process it is; so does a plugin that was not ready (NotReady, passed on). The renders so far and the last one's
+    settings sha256 are said. Wrapped once: a wrapped make comes back as it is."""
     if getattr(make, "stops_on_silence", False):
         return make
-    told = {"renders": 0, "sounded": False}
+    told = {"renders": 0}
 
     class Heard:
         def __init__(self, r):
@@ -2439,16 +2536,16 @@ def silence_stops(make, log=print):
             try:
                 y = self._r.render(di32, select, x)
             except Silent:
-                if not told["sounded"]:
-                    raise
                 y = np.zeros(1)
+            except NotReady:
+                log(f"NOT READY: render {told['renders']}, settings {settings_sha(to_s(x))}. The run stops here, and nothing is spent")
+                raise
             if np.any(di32) and not np.any(y):
                 why = (f"SILENT RENDER: 1 of {told['renders']} renders, the last, is exact silence (settings "
                        f"{settings_sha(to_s(x))}). The run stops here: silence is never scored, no record is written and no rerun "
                        "is spent")
                 log(why)
                 raise SilentTrial(why)
-            told["sounded"] = told["sounded"] or bool(np.any(y))
             return y
 
     def wrapped():
@@ -2463,7 +2560,7 @@ def heard(di32, y, first):
     import numpy as np
 
     if first and np.any(di32) and not np.any(y):
-        raise Silent("the first render of a process is exact silence: the plugin did not start")
+        raise Silent("the first render of a process is exact silence. The plugin was ready, so the settings themselves are silent")
     return y
 
 
@@ -2618,7 +2715,7 @@ def stub_pre(tag, check="first", code="TKP-ok", n=1):
     """A made-up `pre` record that reads as `code`."""
     rec = {"schema": SCHEMAS["pre"][0], "tag": tag, "check": check, "pass": n, "route": "search", "code": None, "fault": None,
            "route_sha256": "0", "halves": {"trials": 9, "both": 9, "blank": []}, "kept": list(SONG_KEPT), "final_ln": 0.0, "renders": 9,
-           "seconds": 1.0}
+           "seconds": 1.0, "start_again": {"bit_exact": True} if check == "first" else None}
     return {**rec, **{"TKP-ok": {}, "TKP-fault": {"route": None, "fault": "RuntimeError: made up"},
                       "TKP-hold": {"route": "fallback", "code": "tame_level", "final_ln": None}, "TKP-open": {"kept": []}}[code]}
 
@@ -2660,10 +2757,12 @@ def stub_entry(phase, data=None):
     e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2), KEY_AMEND_3: amendment(KEY_AMEND_3),
          KEY_AMEND_4: amendment(KEY_AMEND_4), KEY_AMEND_5: amendment(KEY_AMEND_5),
          KEY_AMEND_6: amendment(KEY_AMEND_6), KEY_READINGS: {f: "0" for f in SEAL_FIELDS[KEY_READINGS]},
-         KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
+         KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_RECIPE_3: {"recipe_sha256": "0"},
+         KEY_AMEND_7: amendment(KEY_AMEND_7), KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
-        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": "0"}, KEY_B_GO: {"go": True},
+        e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": "0"},
+                  KEY_RECHECK: {"tkr": "TKR-ok", "same_config": True, "a1_sha256": "0"}, KEY_B_GO: {"go": True},
                   **(_stub_seals(data) if data is not None else {})})
     if phase == "C":
         e.update({KEY_BRDI_OUT: {"code": "-"}, KEY_C_GO: {"go": True}})
@@ -2721,7 +2820,7 @@ def _stub_route(target, songs=None):
         if path is None or not pathlib.Path(path).exists():
             return None
         rec = json.loads(pathlib.Path(path).read_text())
-        _stop(resume_refusal(rec, p["given_sha256"]))
+        _stop(resume_refusal(rec, p["given_sha256"]) or recipe_refusal(rec, recipe_sha()))
         return rec
 
     def write(path, rec):
@@ -2758,11 +2857,11 @@ def _stub_route(target, songs=None):
         if keep:
             keep("start", y)
         v, pk, sha = judge(y)
-        write(path, {"schema": SCHEMAS["start"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "input_sha256": "stub",
+        write(path, {"schema": SCHEMAS["start"][0], "recipe_sha256": recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "input_sha256": "stub",
                      "value": v, "peak_dbfs": pk, "render_sha256": sha, "lag": lag, "latency": config["latency"], "renders": 2})
         return v, 2
 
-    def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None):
+    def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None, again=False):
         folder = pathlib.Path(folder)
         ref, n = start_reference(p, x32, judge, make, factory, start, lag, config, folder / RUN_FILES["start"], keep)
         old = take_up(folder / RUN_FILES["search"], p)
@@ -2776,7 +2875,7 @@ def _stub_route(target, songs=None):
         v, pk, sha = judge(y)
         marks = {str(c): {"index": 0, "value": ref, "settings": s} for c in CHECKPOINTS}
         return write(folder / RUN_FILES["search"], {
-            "schema": SCHEMAS["search"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
+            "schema": SCHEMAS["search"][0], "recipe_sha256": recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
             "mode": config["mode"], "dropped": config["dropped"], "budget": budget or BUDGETS["step1"], "start_settings": s,
             "tolerance": SEARCH_TOL, "input_sha256": "stub", "lag": lag, "latency": config["latency"], "path": "stub",
             "step1": {"evaluations": 1, "curve": [ref], "searched_keys": [EQ_BANDS[0]], "trials": [], "start": {"value": ref},
@@ -2806,7 +2905,7 @@ def _stub_route(target, songs=None):
         lines = [] if code else [{"part": "search", "value": v, "a": v, "b": v, "render_sha256": w} for v, w in ((2.0, "s"), (1.0, "t"))]
         (folder / RUN_FILES["halves"]).write_text("".join(json.dumps(x) + "\n" for x in lines))
         return write(path, {
-            "schema": SCHEMAS["route"][0], "tag": tag, "route": "fallback" if code else "search", "code": code,
+            "schema": SCHEMAS["route"][0], "recipe_sha256": recipe_sha(), "tag": tag, "route": "fallback" if code else "search", "code": code,
             "reason": FALLBACKS[code] if code else None, "cls": cls, "stored_cls": cls, "class_clash": False, "levelling": LEVELLING[cls],
             "given_sha256": settings_sha(given), "start_form": START_FORMS[1], "settings": settings, "block": dry(given)[1],
             "wah": wah_on(given), "trim": None, "at_limit": {"before": [], "after": []}, "level": None,
@@ -2957,6 +3056,11 @@ ORCHESTRATOR_CALLS = (                             # technical calls, 2026-12-19
 TKS_V1["orchestrator_calls.0"] = (
     "TKS: any d above +0.05 goes straight to the user, reported as undecided, with no more renders; one more unit and one "
     "re-read only when one class gained and the other is inside +-0.05, of the class that did not gain")
+def _ordered(table):
+    return [{"order": i + 1, **{k: c[k] for k in ("code", "match", "when", "then", "product", "best") if k in c}}
+            for i, c in enumerate(table)]
+
+
 ABSENT = object()                                  # a place an amendment adds: KEY's row does not have it
 PHASE_B_V1 = {                                     # KEY_AMEND_5's places as KEY sealed them on 2026-12-19
     **PAGE_B_V1,
@@ -2976,7 +3080,9 @@ PHASE_B_V1 = {                                     # KEY_AMEND_5's places as KEY
 }
 V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1, KEY_AMEND_4: INVISIBLE_V1,
       KEY_AMEND_5: PHASE_B_V1,
-      KEY_AMEND_6: {"rules.now": list(NOW_RULES[:-1]), "rules.stopped_song": ABSENT, "schemas.cause": ABSENT}}
+      KEY_AMEND_6: {"rules.now": list(NOW_RULES[:-1]), "rules.stopped_song": ABSENT, "schemas.cause": ABSENT},
+      KEY_AMEND_7: {"rules.silence": SILENCE_V6, "rules.first_song": FIRST_SONG_V6, "tables.TKP": _ordered(TKP_V6), "phases.B.renders": PHASE_B_V6,
+                    "phases.B.order": B_ORDER_V6, "rules.recheck": ABSENT, "rules.start_again": ABSENT, "rules.record_recipe": ABSENT}}
 # {an amendment's key, in order: {place: its text before that amendment, or ABSENT}}. A place changed twice: `amendment` and `declaration`
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
@@ -2989,9 +3095,12 @@ def _place(d, path):
     return d, int(last) if isinstance(d, list) else last
 
 
-def _ordered(table):
-    return [{"order": i + 1, **{k: c[k] for k in ("code", "match", "when", "then", "product", "best") if k in c}}
-            for i, c in enumerate(table)]
+A2_RESCORED = (                                    # KEY_AMEND_7: A2's two units, stored and as the reviewer's renders score (by half). Nothing of the song
+    ("clean unit", "start", "searched", 6.0135, 6.0136), ("clean unit", "start", "held", 6.1028, 6.1028),
+    ("clean unit", "final", "searched", 2.6527, 2.6528), ("clean unit", "final", "held", 2.6474, 2.6474),
+    ("crunch unit", "start", "searched", 6.6067, 6.6066), ("crunch unit", "start", "held", 5.8511, 5.8511),
+    ("crunch unit", "final", "searched", 2.9979, 2.9979), ("crunch unit", "final", "held", 4.5721, 4.5721),
+)
 
 
 def amendment(key=KEY_AMEND):
@@ -3001,6 +3110,57 @@ def amendment(key=KEY_AMEND):
     for path in AMENDED[key]:
         d, k = _place(declaration(), path)
         now[path] = next((V1[a][path] for a in after if path in V1[a]), d[k])    # a later amendment's place: what this one had put there
+    if key == KEY_AMEND_7:
+        return {
+            "declared": ("2026-12-24, after the cause of the silent renders was found and reviewed (cause CONFIRMED WITH CORRECTIONS, prototype PASS "
+                         "WITH FIXES, A2 stands by the score) and before any song of Phase B; a technical amendment by the orchestrator. The user "
+                         "turned the repeated state writes down that day, as a workaround and no fix, and asked for the root cause"),
+            "amends": KEY,
+            "reason": ("three things make the running plugin mute itself until its main thread has finished them: a new instance's own start, another "
+                       "amp channel, and the effects section switched off. In a live host that takes milliseconds. Our server renders faster than "
+                       "real time with its main thread busy, and never told the plugin that it renders offline, as Apple's AUAudioUnit header "
+                       "asks of a host with no real-time deadline. So the plugin waited for a turn that did not come. Told so before it "
+                       "allocates, it finishes the change inside its own render calls"),
+            "supersedes": (f"the reason and the fix in {KEY_AMEND_3}: neither the state nor the allocation has to be repeated. Each write there "
+                           "also rendered one block and turned the main loop once, which finishes one change. A state that changes the "
+                           "channel and switches the section off needs two, so it stayed silent; how many writes were enough was an accident"),
+            "evidence": {
+                "contrast": ("the reviewer's: one binary, the same steps, each instance first started the way the earlier server starts it, only the "
+                             "offline property different. 10 states, each with and without it, predictions on file first: 20 of 20 right. Without it "
+                             "the 5 states that change the channel or switch the section off are refused and the other 5 sound; with it all 10 sound"),
+                "predictions": ("the first study's, on file before the renders: 35 of 36; after one correction of the rule 12 of 12, of which only "
+                                "2 were predicted silent"),
+                "corrected": ("the first study's control, the server with the property left out refusing 3 of 3 presets, does not show the two changes: "
+                              "it also covers the instance's own start, and one of the three needs no change at all"),
+                "presets": ("all 127 factory presets sound on it, fresh and one after another in one process, and the two are bit-identical"),
+                "renders": {"study": 626, "review": 79, "diff_review": 12}},
+            "a2": {
+                "reads": ("A2 stands, by the score, and is not run again: the reviewer rendered its seven stored states on the new server's prototype. "
+                          "The two units' scores are listed, each within 0.00005 of the stored one by ln, against the 0.005 of the start check. "
+                          "The song's three agree as well and stay outside git"),
+                "scores": [{"part": p, "state": w, "half": h, "stored": a, "new": b} for p, w, h, a, b in A2_RESCORED],
+                "mean_d": {"stored": -0.5409, "new": -0.5409}},
+            "fix": ("learn/au_render_server_offline.swift takes the place of the two-write server, whose file is removed: no sealed record needs "
+                    "the file, recipe 2 keeps its hash and git its text. A command is one new plugin instance, told it is offline; the state, "
+                    "once; the resources; a quiet tone until the plugin sounds; the resources again, so that every modulator starts at its "
+                    "beginning; the render. Every render starts with 1,280 zero samples, so the renderer refuses a pre-roll that does not cover "
+                    "them. The shared server and every Morgan seal are unchanged. After the prototype's renders only the "
+                    "comments and how a state that never sounded is reported changed. The diff's reviewer rendered the final text: A2's seven stored states "
+                    "are bit-identical to the prototype's, and the opt-in plugin test passes"),
+            "not_taken": ("a self-check at the server's start: the readiness error already stops a plugin that no longer honours the property"),
+            "changed_after_the_data": ("A1, the late check and A2 had been read, all on the two-write server. Their records and cells stay as they are; "
+                                       "no table, threshold or start changes but TKP's one more condition, and no song had run"),
+            "recipe": (f"recipe-3.json, sealed as {KEY_RECIPE_3}: written once this row is on main and the code is final, because it hashes the "
+                       f"code. Every coming run needs it. {KEY_RECIPE} and {KEY_RECIPE_2} stay: they say what the first checks were made with"),
+            "state": ("no song of Phase B had run and no page existed. brd-tk-now's runs were over, and their entry is sealed beside this row "
+                      f"({KEY_NOW}); they render nothing and do not depend on the server"),
+            "stays": ("the control table, the starts, every other table and count, the searches' configuration, the discarded render before "
+                      "a kept one (shared with Morgan, and harmless)"),
+            "note": f"{KEY} and its six earlier amendments stay as declared. A place that is new has no text in {KEY}",
+            "new_places": [p for p, was in V1[key].items() if was is ABSENT],
+            "fields": {k: list(SEAL_FIELDS[k]) for k in (KEY_RECIPE_3, KEY_RECHECK)},
+            "now": now, "renders": {"a1_recheck": A1_RECHECK_RENDERS, "first_song": SONG_RENDERS + 1, "phase_b": PHASE_B_RENDERS},
+        }
     if key == KEY_AMEND_6:
         return {
             "declared": ("2026-12-24, after the review of the fifth amendment (PASS) and before anything of Phase B ran; a technical "
@@ -3180,7 +3340,7 @@ def declaration(v1=False):
                   "route": list(ROUTE_STEPS), "fallbacks": FALLBACKS, "now": list(NOW_RULES), "page": list(PAGE_RULES),
                   "both_cabs_off": BOTH_OFF_RULE, "window": WINDOW_RULE, "first_song": FIRST_SONG_RULE, "stopped_song": STOPPED_RULE, "cards": CARD_RULE,
                   "more": MORE_RULE, "install": INSTALL_RULE, "survey6": SURVEY6_RULE, "beside_read": BESIDE_READ_RULE,
-                  "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE, "CH_stock_row": CH_STOCK_ROW},
+                  "recheck": RECHECK_RULE, "start_again": START_AGAIN_RULE, "record_recipe": RECORD_RECIPE_RULE, "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE, "CH_stock_row": CH_STOCK_ROW},
         "budgets": BUDGETS, "trim_eps": TRIM_EPS, "tolerance": SEARCH_TOL, "not_readable": NOT_READABLE,
         "fits": {"units_a_class": FITS_PER_CLASS, "fits": 4 * FITS_PER_CLASS, "min_cell": MIN_CELL,
                  "usable_share": USABLE_SHARE, "checkpoints": list(CHECKPOINTS), "first": FIRST_FITS, "seed": TK_SEED},

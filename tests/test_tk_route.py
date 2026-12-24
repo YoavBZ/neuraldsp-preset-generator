@@ -144,6 +144,12 @@ def smooth(x):
         0.02 * (s[T.MIC_KEYS["left"]] == "7"))
 
 
+@pytest.fixture(autouse=True)
+def a_sealed_recipe(monkeypatch):
+    """A record holds the sealed recipe; a test that opens a phase puts its own entry in place of this one."""
+    monkeypatch.setattr(T, "board_entry", lambda: {T.KEY_RECIPE_3: {"recipe_sha256": "0"}})
+
+
 def maker(gain=None, off=lambda n: 1.0):
     """-> (make, the renderers made). off(n): a factor on every render of the n-th process."""
     made = []
@@ -161,6 +167,14 @@ def ones():
 
 def start_of(channel="rhythm", **over):
     return T.to_x(T.choose_start(T.stub_settings(channel, **over), FACTORY["neutral"])[1])
+
+
+def dies(x):
+    raise RuntimeError("the plugin died")
+
+
+def never_ready(x):
+    raise T.NotReady("the plugin or its server failed, whatever the settings: made up")
 
 
 CONFIG = {"code": "TKR-ok", "mode": "reuse", "latency": 60, "dropped": []}
@@ -358,10 +372,10 @@ def test_a_start_without_a_score_is_refused(monkeypatch, tmp_path):
     assert run(tmp_path, make) == rec
 
 
-def test_a_plugin_that_does_not_start_stops_the_search(monkeypatch, tmp_path):
+def test_a_start_that_is_silent_stops_the_search(monkeypatch, tmp_path):
     need_audio()
     T.install_stubs(monkeypatch, "tk_render")
-    with pytest.raises(T.Silent):
+    with pytest.raises(T.SilentTrial):
         run(tmp_path, maker(lambda x: 0.0)[0])
     assert not (tmp_path / "start.json").exists()
 
@@ -390,6 +404,124 @@ def test_a_silent_render_stops_a2_with_no_record_and_no_rerun_spent(songs):
     assert TK.a2_codes(songs.data) == {} and T.a2_code(a2(songs)[0]) == "TKS-works"      # it resumes once that is settled
 
 
+@pytest.mark.parametrize("at", [0, 5, 40])
+def test_a_plugin_that_is_not_ready_spends_nothing_anywhere(songs, at):
+    """SILENCE_RULE: A2's song and a song of Phase B stop with no record and no fault file, and the same command goes on later."""
+    def gain(n):
+        return lambda x: never_ready(x) if next(n) == at else loud(x)
+    with pytest.raises(T.NotReady):
+        a2(songs, gain=gain(itertools.count()))
+    folder = T.path_of("check_song", songs.data, tag=SONG)
+    assert not (folder / TK.FAULT_FILE).exists() and not (folder / "route.json").exists() and TK.a2_codes(songs.data) == {}
+    assert T.a2_code(a2(songs)[0]) == "TKS-works"
+    songs.phase("B")
+    given, n = T.stub_settings(), itertools.count()
+    make, _ = maker(gain(n))
+    with pytest.raises(T.NotReady):
+        TK.checked_route(SONG, given, "crunch", data=songs.data, make=make, **QUIET)
+    assert not (folder_of(songs) / TK.FAULT_FILE).exists() and not (folder_of(songs) / "route.json").exists()
+    assert T.run_state(SONG, songs.data) == "open"                               # no pass is spent
+    rec = TK.checked_route(SONG, given, "crunch", data=songs.data, make=maker(loud)[0], **QUIET)
+    assert rec["route"] == "search" and T.tkp_code(TK.pre_doc(SONG, "first", songs.data)) == "TKP-ok"
+
+
+class Drifts(T.StubRenderer):
+    """A process that drifts by `by` a render in one sample; its memory grows by the render."""
+    by = 0.0
+
+    def memory_mb(self):
+        return 100.0 + self.renders
+
+    def render(self, di32, select, x):
+        y = super().render(di32, select, x)
+        y[7] += self.by * self.renders
+        return y
+
+
+@pytest.mark.parametrize("by", [0.0, 1e-12])
+def test_the_first_song_renders_its_start_again_and_one_bit_of_difference_holds_the_rest(songs, monkeypatch, by):
+    """START_AGAIN_RULE, through every wrapper of the route."""
+    monkeypatch.setattr(Drifts, "by", by)
+    made = []
+
+    def make():
+        made.append(Drifts(loud))
+        return made[-1]
+    given, lines = T.stub_settings(), []
+    rec = TK.song_route(SONG, given, "crunch", data=songs.data, make=make, **{**QUIET, "log": lines.append})
+    found = json.loads((folder_of(songs) / "search.json").read_text())
+    got, step1 = found["start_again"], max(made, key=lambda r: r.renders)
+    first, last = got["renders"]
+    assert got["bit_exact"] is (by == 0.0) and last == step1.renders and last - first == len(found["step1"]["trials"])
+    assert got["memory_mb"] == [100.0 + first, 100.0 + last] and step1.calls[-1] == step1.calls[0] == T.to_x(found["start_settings"])
+    assert any("once more in one process" in line for line in lines) and rec["renders"] == sum(r.renders for r in made)
+    doc = TK.pre_doc(SONG, "first", songs.data)
+    assert doc["start_again"] == got and T.tkp_code(doc) == ("TKP-ok" if by == 0.0 else "TKP-open")
+    for none in (None, {}, {"bit_exact": None}, {"bit_exact": 1}):
+        assert T.tkp_code({**doc, "start_again": none}) == "TKP-open"
+    assert T.tkp_code({**doc, "check": "lead", "start_again": None}) == "TKP-ok"      # the rule is the first song's
+
+
+def _with(path, **change):
+    """The record at path with fields changed (None: taken out). -> a call that puts it back."""
+    good = path.read_bytes()
+    rec = {**json.loads(good), **change}
+    path.write_text(json.dumps({k: v for k, v in rec.items() if k not in change or v is not None}))
+    return lambda: path.write_bytes(good)
+
+
+@pytest.mark.parametrize("sha, why", [(None, "names no recipe"), ("another", "another recipe")])
+def test_a_record_of_an_older_checkout_is_never_used(songs, sha, why):
+    """RECORD_RECIPE_RULE: the start, the search and the route of a song, taken up again, and read by the check."""
+    given, folder = T.stub_settings(), folder_of(songs)
+    want = T.recipe_sha()
+    route(songs, given)
+    assert {json.loads((folder / f"{n}.json").read_text())["recipe_sha256"] for n in ("start", "search", "route")} == {want}
+    back = _with(folder / "route.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=why):
+        route(songs, given)
+    with pytest.raises(SystemExit, match=f"route: .*{why}"):
+        TK.pre_doc(SONG, "first", songs.data)
+    back()
+    back = _with(folder / "search.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=f"search: .*{why}"):
+        TK.pre_doc(SONG, "first", songs.data)
+    whole = (folder / "route.json").read_bytes()
+    (folder / "route.json").unlink()
+    with pytest.raises(SystemExit, match=why):                                   # resumed: the search is not taken up
+        route(songs, given)
+    assert sum(r.renders for r in songs.made) == 0 and not (folder / "fault.json").exists()
+    back()
+    (folder / "search.json").unlink()
+    _with(folder / "start.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=why):
+        route(songs, given)
+    assert sum(r.renders for r in songs.made) == 0
+    (folder / "route.json").write_bytes(whole)
+    assert route(songs, given) == json.loads(whole)
+
+
+def test_a2s_own_route_names_no_recipe_and_reads_as_it_is(songs):
+    """Made before the rule: marked as recipe 2's, taken as it is in A2's own folder and nowhere else."""
+    given, where, lines = T.stub_settings(), T.path_of("check_song", songs.data, tag=SONG), []
+    songs.phase("A2")
+    route(songs, given, folder=where)
+    _with(where / "route.json", recipe_sha256=None)
+    old = json.loads((where / "route.json").read_text())
+    make, made = maker(loud)
+    assert TK.song_route(SONG, given, "crunch", data=songs.data, make=make, folder=where, log=lines.append) == old and made == []
+    assert "recipe_sha256" not in old and any(T.KEY_RECIPE_2 in line for line in lines)
+    assert TK.song_row(where, SONG)[0]["route"] == "search"
+    _with(where / "route.json", recipe_sha256="another")
+    with pytest.raises(SystemExit, match="another recipe"):
+        route(songs, given, folder=where)
+
+
+def test_no_other_song_renders_its_start_again(songs):
+    rec = route(songs, T.stub_settings(), tag=OTHER)
+    assert rec["route"] == "search" and "start_again" not in json.loads((folder_of(songs, OTHER) / "search.json").read_text())
+
+
 def test_silence_after_the_search_stops_the_song_too(songs):
     """The steps after the search (the level on the stock guitars, the trim) stop on it as the search does."""
     with pytest.raises(T.SilentTrial):
@@ -410,12 +542,12 @@ def test_a_song_renders_through_the_default_renderer_only(songs, monkeypatch):
     assert rec["route"] == "search" and rec["renders"] == sum(r.renders for r in made) > 0
 
 
-def test_silence_before_any_sound_is_the_plugins_fault_and_after_it_a_stop():
+def test_a_silent_render_is_a_stop_before_any_sound_and_after_it():
     np = need_audio()
     level, quiet, loud_ = {"g": 0.0}, start_of(), ones()
     make = T.silence_stops(lambda: T.StubRenderer(lambda x: level["g"]), log=lambda m: None)
     assert T.silence_stops(make) is make
-    with pytest.raises(T.Silent):
+    with pytest.raises(T.SilentTrial, match="1 of 1"):
         make().render(loud_, 0, quiet)
     level["g"] = 1.0
     r = make()
@@ -1131,6 +1263,8 @@ def test_a2s_folder_keeps_a2s_form_and_half_a_gives_the_same_route(songs, monkey
     clock = {"seconds", "time"}
     assert set(new) - set(old) == NEW_FIELDS
     old["search"].pop("path"), new["search"].pop("path")                         # the folder's own
+    assert new.pop("renders") == old.pop("renders") + 1                          # START_AGAIN_RULE's
+    assert new["search"].pop("start_again", None) is None is old["search"].get("start_again")
     assert {k: v for k, v in new.items() if k not in NEW_FIELDS | clock} == {k: v for k, v in old.items() if k not in clock}
 
 
@@ -1605,11 +1739,11 @@ def test_a_second_hold_or_a_fault_of_the_second_run_is_written_and_holds(held, m
     lines = []
     whole = {**T.stub_entry("B"), T.KEY_HOLD_B: {"cause": "x", "fix": "x"}}
     whole[T.KEY_CHECK] = {**whole[T.KEY_CHECK], "hold_b": rec["hold_b"]}
-    doc = again(held, monkeypatch, gain=lambda x: 0.0, log=lines.append)         # the plugin does not start
-    assert doc["song"]["route"] is None and "Silent" in doc["fault"] and doc["hold_b"] == "the song's route faulted again"
+    doc = again(held, monkeypatch, gain=dies, log=lines.append)                 # the plugin crashes
+    assert doc["song"]["route"] is None and "RuntimeError" in doc["fault"] and doc["hold_b"] == "the song's route faulted again"
     seal = json.loads(lines[-1].split(": ", 1)[1])
     assert seal["route"] is None and "second run holds" in T.phase_refusal("B", {**whole, T.KEY_SONG_AGAIN: seal})
-    assert "Silent" not in lines[-1] and stored(songs, "a2") == rec              # the ledger's line has no error text
+    assert "RuntimeError" not in lines[-1] and stored(songs, "a2") == rec              # the ledger's line has no error text
 
 
 def test_the_song_again_resumes_and_refuses_a_changed_first_run(held, monkeypatch):
@@ -1789,9 +1923,9 @@ def test_an_interrupted_a2_resumes(songs):
 
 def test_a_route_that_raises_is_the_songs_fault_and_is_not_tried_again(songs):
     """Recorded by name; a resumed check reads it; the one rerun moves it aside."""
-    rec, _ = a2(songs, gain=lambda x: 0.0)
+    rec, _ = a2(songs, gain=dies)
     where = T.path_of("check_song", songs.data, tag=SONG)
-    assert T.a2_code(rec) == "TKS-fault" and rec["song"]["route"] is None and "Silent" in rec["faults"][0]
+    assert T.a2_code(rec) == "TKS-fault" and rec["song"]["route"] is None and "RuntimeError" in rec["faults"][0]
     assert rec["faults"][0].startswith("the song: ") and rec["song"]["record_sha256"]
     T.path_of("a2", songs.data).unlink()                                         # as if stopped before the record was written
     assert a2(songs)[0] == rec and songs.made == []

@@ -339,6 +339,10 @@ def test_a_song_made_from_another_preset_is_refused(world):
         path.write_text(json.dumps({**good, **change}))
         with pytest.raises(SystemExit):
             w.run()
+    for sha, why in (("x", "another recipe"), (None, "names no recipe")):         # RECORD_RECIPE_RULE
+        path.write_text(json.dumps({**good, "recipe_sha256": sha}))
+        with pytest.raises(SystemExit, match=why):
+            P.song_record(TAGS[4], P._entry_now(w.data, T.board_entry())[TAGS[4]], w.data)
     path.write_text(json.dumps(good))
     path.with_name("fault.json").write_text("{}")
     with pytest.raises(SystemExit, match="no record allowed"):
@@ -652,6 +656,24 @@ def test_the_level_match(world, monkeypatch):
             assert r["peak_after_dbfs"] == pytest.approx(-20 + 20 * 0.2385, abs=0.3)                 # uniform noise peaks 4.8 dB over its level
     with pytest.raises(SystemExit, match="once"):
         P.match(w.data, make=make)
+
+
+@pytest.mark.parametrize("stop", [T.NotReady, T.SilentTrial])
+def test_a_level_match_that_is_not_ready_or_silent_writes_nothing_of_that_song(world, monkeypatch, stop):
+    w = world()
+    w.key()
+    make, _ = level_world(w, monkeypatch)
+    P.stage_files(w.data)
+
+    class Off(T.StubRenderer):
+        def render(self, di32, select, x):
+            if stop is T.NotReady:
+                raise T.NotReady("made up")
+            return super().render(di32, select, x)
+    with pytest.raises(stop):
+        P.match(w.data, make=lambda: Off(lambda x: 0.0), log=w.log)
+    assert not T.path_of("match", w.data).exists() and not list((P._page(w.data) / "match-songs").glob("*"))
+    assert P.match(w.data, make=make, log=w.log)["renders"] == 56
 
 
 @pytest.mark.parametrize("over, plays", [(-12, 0), *((-0.01, x) for x in (0, 0.03, 0.06, 0.09)), (0.02, 0), (4, 0.03), (12, 0)])

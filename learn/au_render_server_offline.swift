@@ -1,56 +1,26 @@
-// TONE KING-OWNED COPY of learn/au_render_server_bounded.swift, for Tone King Imperial MKII X (`NTKX`) only.
+// The render server for Tone King Imperial MKII X (learn/tk_render.py). Morgan has its own, learn/au_render_server_bounded.swift.
 //
-// It adds one marked block, TK-STATE-PRIME: the host's main run loop also turns after every state write. The shared
-// server turns it once, at start-up, while the plugin is still on its Rhythm channel; a state that then selects Lead
-// left the engine stopped and the render exact zeros (measured 2026-12-24, NTKX 1.0.0; board-plan.md, T11). The shared
-// file is not edited, because Morgan's sealed render path holds its hash. Outside the block and this header the two
-// stay identical (tests/test_tk_render.py checks it).
-// END OF TONE KING HEADER
-// LEARN-OWNED COPY of scripts/au_render_server.swift with a bounded excitation cache.
+// How it works. Three things make the running plugin mute itself on the audio thread and wait for its main thread to finish: a new
+// instance's own start, a state that changes the amp's channel, and a state that switches the post-FX section off. In a live host
+// that takes a few milliseconds. This process renders faster than real time with its main thread busy, so the change would never
+// finish and every render would be silent.
+// Audio Units have a property for a host like this: a host that renders offline says so before it allocates
+// (AUAudioUnit.isRenderingOffline, kAudioUnitProperty_OfflineRender). Told so, the plugin finishes the change inside its own
+// render calls. So one state write is enough, with no repeats, no main-loop turns and no waits (measured 2026-12-24, 626 renders).
 //
-// The shipped server keeps every decoded DI in `excitationCache` for the life of the
-// process. A render set that walks thousands of distinct DIs (learn/pretrain_set.py, part C)
-// grew each server by about 1.7 MB per DI. This copy keeps only the EXCITATION_CACHE_KEPT most
-// recently used entries. Decoding is deterministic, so an evicted DI that comes back is
-// decoded to the same samples and renders are unchanged (docs/pretrain-set-plan.md,
-// amendment 2). The shipped file is not edited because its bytes are part of the renderer
-// build that Tone King's measurements record. A third marked block (MAIN-LOOP-PRIME) makes
-// the X editions render at all; it runs for those components only. Everything outside the
-// marked blocks must stay identical to the shipped server (tests/test_bounded_render_server.py
-// checks it).
-// END OF LEARN-OWNED HEADER
-// Render many parameter sets through one plugin instance, so a search can
-// afford to ask what a preset sounds like.
+// The order of one command (`open`, `load`): a new instance, offline; the state, once; allocate; a quiet tone until the plugin
+// sounds, its own sign that the change is done; then allocate again, so that every modulator starts with the whole new setup and
+// not a few blocks into it. The new instance is what makes a render independent of the ones before: the chorus, doubler, delay
+// and reverb run on through reset() and through a reallocation. `--reuse` keeps one instance, for measuring that.
 //
-//   swiftc -swift-version 5 -O scripts/au_render_server.swift -o /tmp/au_render_server
-//   /tmp/au_render_server aumf NMAS NDSP < commands.jsonl
+// A plugin that does not sound within READY_LIMIT blocks is not ready: the error starts with NOT READY, and there is no render. That
+// is the plugin's or this server's fault, whatever the settings: with the amp on its own hiss is enough, and no setting tried stays
+// silent on the tone (13 extremes, 2026-12-24).
 //
-// scripts/au_render.swift renders once and exits. Measured on Morgan, that
-// costs 1.25 s to instantiate and 0.18 s to write state before any audio is
-// processed, against 0.31 s of actual DSP for a 2-second render — so a search
-// that renders a few hundred candidates spends most of its time starting up.
-// This helper instantiates once, allocates once, and then reads render
-// commands, one JSON object per line on stdin:
+// A caller must keep a pre-roll: every render starts with 1,280 exact zeros (27 ms), because the plugin does after each allocation.
+// The tone and the block that ends it are part of the sound with delay, reverb or chorus on: a change to them is another server.
 //
-//   {"out":"/tmp/a.wav","edits":[{"module":"sw50rAmp","key":"sw50rBright","value":"true"}],
-//    "selectAmp":2,"gateOff":true,"amplitude":0.25}
-//   {"out":"/tmp/b.wav","state":"/tmp/prepared.bin","input":"/tmp/di.wav","amplitude":1.0}
-//   {"quit":true}
-//
-// Each reply is one JSON object on stdout, with the peak so a silent render is
-// never mistaken for a measurement, and per-phase timings:
-//
-//   {"ok":true,"out":"/tmp/a.wav","peak":0.5546125,"frames":96000,"ms":{…}}
-//
-// Every command starts from the state the plugin had at startup, so a sequence
-// is order-independent. It is not necessarily sample-repeatable: that is a
-// measured property reported by the Python renderer. `edits` writes attributes
-// in the plugin's live XML state; `state` replaces the whole blob, which is what
-// a record-state plugin like Tone King needs. The two are mutually exclusive.
-//
-// Offline manual rendering: nothing reaches an output device, and the edited
-// state goes to an instance that dies with the process.
-// See docs/measuring-against-the-plugin.md.
+// Protocol, state editing, excitation and output are the bounded server's. `isolate` and `realloc` are accepted and mean nothing.
 
 import AVFoundation
 import AudioToolbox
@@ -128,6 +98,7 @@ func xmlEscaped(_ s: String) -> String {
 }
 
 // --- arguments --------------------------------------------------------------
+var reuseInstance = false
 var args: [String] = []
 var defaultSettleMicroseconds: UInt32 = 0
 var argIndex = 0
@@ -139,6 +110,9 @@ while argIndex < rawArgs.count {
         }
         defaultSettleMicroseconds = UInt32(value * 1000.0)
         argIndex += 2
+    } else if rawArgs[argIndex] == "--reuse" {
+        reuseInstance = true
+        argIndex += 1
     } else {
         args.append(rawArgs[argIndex])
         argIndex += 1
@@ -153,14 +127,29 @@ let desc = AudioComponentDescription(
     componentType: fourCC(args[1]), componentSubType: fourCC(args[2]),
     componentManufacturer: fourCC(args[3]), componentFlags: 0, componentFlagsMask: 0)
 
-let sem = DispatchSemaphore(value: 0)
-var unit: AUAudioUnit!
-AUAudioUnit.instantiate(with: desc, options: []) { au, e in
-    unit = au
-    if let e { fail("instantiate: \(e)") }
-    sem.signal()
+let sampleRate = 48000.0
+let frames: AUAudioFrameCount = 512
+let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
+
+/// A new instance that knows it is rendering offline, its resources not yet allocated.
+func open() -> AUAudioUnit {
+    let sem = DispatchSemaphore(value: 0)
+    var made: AUAudioUnit!
+    AUAudioUnit.instantiate(with: desc, options: []) { au, e in
+        made = au
+        if let e { fail("instantiate: \(e)") }
+        sem.signal()
+    }
+    sem.wait()
+    try! made.inputBusses[0].setFormat(format)
+    try! made.outputBusses[0].setFormat(format)
+    made.inputBusses[0].isEnabled = true
+    made.outputBusses[0].isEnabled = true
+    made.maximumFramesToRender = frames
+    made.isRenderingOffline = true
+    return made
 }
-sem.wait()
+var unit: AUAudioUnit! = open()
 let instantiateMs = ms(startup, DispatchTime.now())
 
 // The component's own version, in the same dotted form `auval` prints. A render
@@ -194,58 +183,52 @@ if let xmlStart = baseBytes.firstRange(of: Array("<?xml".utf8))?.lowerBound {
 }
 
 // --- one-time render setup --------------------------------------------------
-let sampleRate = 48000.0
-let frames: AUAudioFrameCount = 512
-let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
-try! unit.inputBusses[0].setFormat(format)
-try! unit.outputBusses[0].setFormat(format)
-unit.inputBusses[0].isEnabled = true
-unit.outputBusses[0].isEnabled = true
-unit.maximumFramesToRender = frames
-try! unit.allocateRenderResources()
 let outBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
-// MAIN-LOOP-PRIME BEGIN
-// Neural DSP's X editions (Morgan Amps Suite X `MASX`, Tone King Imperial MKII X `NTKX`)
-// render exact zeros until the host's main run loop has turned once *after* their first
-// render call. Measured 2026-12-05 on MASX 1.0.0 and NTKX 1.0.0: with no turn every render
-// is zeros (and costs ~9 ms of DSP for 2 s of audio, against ~150 ms once the engine runs);
-// a 5 ms turn of the main run loop before the first render does not help, a single
-// rendered block followed by a >= 5 ms turn does, and from then on the plugin renders
-// normally through state writes, amp/mic/cab changes and the `isolate` reallocation,
-// with no further turns needed (a turn after each state write was bit-identical to none).
-// This server blocks its main thread on stdin, so that turn never happened by itself.
-// So, for those components only: one block of silence, then the main run loop for
-// MAIN_LOOP_PRIME_MS, draining whatever the plugin queued. Every other plugin (the
-// original Morgan Amps Suite and Tone King) skips this block, so its renders are unchanged.
-let MAIN_LOOP_PRIMED_SUBTYPES: Set<String> = ["MASX", "NTKX"]
-let MAIN_LOOP_PRIME_MS = 50.0
-if MAIN_LOOP_PRIMED_SUBTYPES.contains(args[2]) {
-    let silentInput: AURenderPullInputBlock = { _, _, frameCount, _, audioBufferList in
+
+/// About a second of audio. A limit and not a wait: a change takes the plugin a few blocks.
+let READY_LIMIT = 94
+let QUIET: Float = 0.001
+
+enum Loaded {
+    case sounds(Int)             // after so many blocks
+    case notReady                // no sound within READY_LIMIT blocks
+    case failed(OSStatus)        // a block did not render
+}
+
+/// Loads `state` and leaves the unit ready to render it. The render's first 1,280 samples are zeros all the same (the header).
+func load(_ state: [String: Any]) -> Loaded {
+    unit.deallocateRenderResources()
+    unit.fullState = state
+    try! unit.allocateRenderResources()
+    unit.reset()
+    var at = 0
+    // A quiet tone and not silence: with the amp section off, silence in is silence out.
+    let tone: AURenderPullInputBlock = { _, _, frameCount, _, audioBufferList in
         for buffer in UnsafeMutableAudioBufferListPointer(audioBufferList) {
-            if let data = buffer.mData { memset(data, 0, Int(frameCount) * MemoryLayout<Float>.size) }
+            let ptr = buffer.mData!.assumingMemoryBound(to: Float.self)
+            for f in 0..<Int(frameCount) { ptr[f] = QUIET * Float(sin(2.0 * Double.pi * 440.0 * Double(at + f) / sampleRate)) }
         }
+        at += Int(frameCount)
         return noErr
     }
-    var primeFlags = AudioUnitRenderActionFlags()
-    var primeTime = AudioTimeStamp()
-    primeTime.mFlags = .sampleTimeValid
-    outBuffer.frameLength = frames
-    _ = unit.renderBlock(&primeFlags, &primeTime, frames, 0, outBuffer.mutableAudioBufferList, silentInput)
-    let primeDeadline = Date().addingTimeInterval(MAIN_LOOP_PRIME_MS / 1000.0)
-    while primeDeadline.timeIntervalSinceNow > 0 {
-        // A run loop with no sources returns at once: wait briefly rather than spin.
-        if CFRunLoopRunInMode(CFRunLoopMode.defaultMode, primeDeadline.timeIntervalSinceNow, false) == .finished {
-            usleep(1000)
+    var time = AudioTimeStamp()
+    time.mFlags = .sampleTimeValid
+    for block in 1...READY_LIMIT {
+        var flags = AudioUnitRenderActionFlags()
+        outBuffer.frameLength = frames
+        let status = unit.renderBlock(&flags, &time, frames, 0, outBuffer.mutableAudioBufferList, tone)
+        if status != noErr { return .failed(status) }
+        time.mSampleTime += Double(frames)
+        let sounds = (0..<Int(format.channelCount)).contains { c in (0..<Int(frames)).contains { outBuffer.floatChannelData![c][$0] != 0 } }
+        if sounds {
+            unit.deallocateRenderResources()
+            try! unit.allocateRenderResources()
+            unit.reset()
+            return .sounds(block)
         }
     }
-    // The queued work has run; drain anything it queued in turn, then start clean.
-    while CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0, true) == .handledSource {}
-    unit.reset()
+    return .notReady
 }
-// MAIN-LOOP-PRIME END
-// TK-STATE-PRIME BEGIN
-let STATE_WRITES = 2
-// TK-STATE-PRIME END
 
 // --- excitation -------------------------------------------------------------
 // Cached by description: a search renders hundreds of parameter sets through
@@ -435,61 +418,22 @@ while let line = readLine(strippingNewline: true) {
     }
 
     let stateStart = DispatchTime.now()
-    // scripts/au_render.swift writes state to an unallocated instance and
-    // allocates afterwards, and its renders are bit-identical across processes.
-    // "isolate" reproduces that order here.
-    //
-    // It does *not* make a second render in the same process match the first: on
-    // Morgan 1.1.1 two renders of identical
-    // parameters differ by -15.4 dB relative to the signal without it and
-    // -15.7 dB with it. Only a fresh process is bit-exact.
-    //
-    // What it does do is make Tone King audible at all. That plugin renders exact
-    // zeros on its first allocation of render resources — not a property of bare
-    // instantiation — and renders normally once
-    // they have been cycled. "realloc" below works just as well, so it is the
-    // reallocation that matters rather than the order of the state write. See
-    // match/renderer_au.py, which turns this on by itself when a first render
-    // comes back silent.
-    let isolate = command["isolate"] as? Bool == true
-    if isolate { unit.deallocateRenderResources() }
-    unit.fullState = state
-    if isolate {
-        try! unit.allocateRenderResources()
-        unit.reset()
+    if !reuseInstance {
+        unit.deallocateRenderResources()
+        unit = nil
+        unit = open()
     }
-    // TK-STATE-PRIME BEGIN
-    // As MAIN-LOOP-PRIME, after this command's state: one block of silence, the main run loop for
-    // MAIN_LOOP_PRIME_MS, the drain, then a clean start.
-    // The first turn is followed by the whole write again: free, state, allocate.
-    for write in 0..<STATE_WRITES {
-        if write > 0 {
-            if isolate { unit.deallocateRenderResources() }
-            unit.fullState = state
-            if isolate { try! unit.allocateRenderResources() }
-            unit.reset()
-        }
-        let silence: AURenderPullInputBlock = { _, _, frameCount, _, audioBufferList in
-            for buffer in UnsafeMutableAudioBufferListPointer(audioBufferList) {
-                if let data = buffer.mData { memset(data, 0, Int(frameCount) * MemoryLayout<Float>.size) }
-            }
-            return noErr
-        }
-        var stateFlags = AudioUnitRenderActionFlags()
-        var stateTime = AudioTimeStamp()
-        stateTime.mFlags = .sampleTimeValid
-        outBuffer.frameLength = frames
-        _ = unit.renderBlock(&stateFlags, &stateTime, frames, 0, outBuffer.mutableAudioBufferList, silence)
-        let deadline = Date().addingTimeInterval(MAIN_LOOP_PRIME_MS / 1000.0)
-        while deadline.timeIntervalSinceNow > 0 {
-            if CFRunLoopRunInMode(CFRunLoopMode.defaultMode, deadline.timeIntervalSinceNow, false) == .finished {
-                usleep(1000)
-            }
-        }
-        while CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0, true) == .handledSource {}
-        unit.reset()
+    let readyBlocks: Int
+    switch load(state) {
+    case .sounds(let blocks):
+        readyBlocks = blocks
+    case .failed(let status):
+        reply(["\"ok\":false", "\"error\":\"the plugin did not render after its state was written: \(status)\""])
+        continue
+    case .notReady:
+        reply(["\"ok\":false", "\"error\":\"NOT READY: no sound in \(READY_LIMIT) blocks after the state was written\""])
+        continue
     }
-    // TK-STATE-PRIME END
     let stateMs = ms(stateStart, DispatchTime.now())
     if settle > 0 { usleep(settle) }
 
@@ -519,18 +463,6 @@ while let line = readLine(strippingNewline: true) {
     let total = source[0].count
 
     // --- render -------------------------------------------------------------
-    // Clear whatever the previous command left ringing in the delay and reverb,
-    // or a render carries the tail of the one before it. `reset` alone does not
-    // make consecutive renders of one parameter set identical — see
-    // docs/measuring-against-the-plugin.md — so two heavier options exist to
-    // find out what does.
-    unit.reset()
-    if command["realloc"] as? Bool == true {
-        unit.deallocateRenderResources()
-        try! unit.allocateRenderResources()
-        unit.reset()
-    }
-
     var cursor = 0
     let inputBlock: AURenderPullInputBlock = { _, _, frameCount, _, audioBufferList in
         let abl = UnsafeMutableAudioBufferListPointer(audioBufferList)
@@ -618,6 +550,6 @@ while let line = readLine(strippingNewline: true) {
         .sorted()
         .joined(separator: ",")
     reply(["\"ok\":true", "\"out\":\(quoted(outPath))",
-           "\"peak\":\(String(format: "%.7f", peak))", "\"frames\":\(rendered)",
+           "\"peak\":\(String(format: "%.7f", peak))", "\"frames\":\(rendered)", "\"ready_blocks\":\(readyBlocks)",
            "\"ms\":{\(timings)}"])
 }

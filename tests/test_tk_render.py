@@ -3,8 +3,10 @@ plugin, no render, no installed preset. Every preset value here is made up."""
 
 import json
 import math
+import os
 import pathlib
 import re
+import shutil
 import sys
 import types
 
@@ -384,6 +386,70 @@ def test_silence_stops_a_process_only_on_its_first_render(au, monkeypatch):
         r.render(di, 0, X0)
 
 
+def asleep(server, when="True"):
+    """The stand-in server refuses each command for which `when` holds, in our server's own words."""
+    said = re.search(r'NOT READY: [^"\\\\]*', code_of(R.SERVER)).group()
+    server.path.write_text(server.path.read_text().replace("    x, sr = sf.read", f"    if {when}:\n        print(json.dumps(dict(ok=False, "
+                           f"error={said!r})), flush=True)\n        continue\n    x, sr = sf.read"))
+
+
+def test_a_plugin_that_never_sounded_is_not_ready_and_never_silent(server):
+    """Through the real `AudioUnitRenderer`, on a process's first render and on a later one: an exception of its own."""
+    np = pytest.importorskip("numpy")
+    from match.renderer_au import AudioUnitError
+
+    asleep(server, 'state["parameters/outputGain"] == "-3.5"')
+    di, bad = np.ones(600, np.float32), {**X0, k(T.OUTPUT): "-3.5"}
+    assert not issubclass(T.NotReady, (RuntimeError, T.SilentTrial)) and issubclass(T.NotReady, SystemExit)
+    r = R.TkRenderer(binary=server.path)
+    try:
+        for _ in range(2):
+            with pytest.raises(T.NotReady, match="whatever the settings") as e:
+                r.render(di, 0, bad)
+            assert isinstance(e.value.__cause__, AudioUnitError)
+            assert r.render(di, 0, X0).any()                                      # the process answers the next command
+        assert r.renders == 4 and r.memory_mb() > 1
+    finally:
+        r.close()
+    for mode in ("reuse", "fresh"):
+        with pytest.raises(T.NotReady):
+            R.open_session(lambda: R.TkRenderer(binary=server.path), di, bad, mode).render(bad)
+    lines = []
+    stopping = T.silence_stops(lambda: R.TkRenderer(binary=server.path), lines.append)()
+    with pytest.raises(T.NotReady):
+        stopping.render(di, 0, bad)
+    stopping.close()
+    assert len(lines) == 1 and lines[0].startswith("NOT READY: render 1, settings " + T.settings_sha(T.to_s(bad)))
+
+
+def test_ready_and_then_zeros_are_the_settings_own_silence(server):
+    np = pytest.importorskip("numpy")
+    server.path.write_text(server.path.read_text().replace("np.stack([y, 0.5 * y]", 'np.stack([y, 0.5 * y] if state["parameters/outputGain"] != "-3.5" else [0 * y] * 2'))
+    di, silent = np.ones(600, np.float32), {**X0, k(T.OUTPUT): "-3.5"}
+    r = R.TkRenderer(binary=server.path)
+    try:
+        with pytest.raises(T.Silent, match="the settings themselves are silent"):
+            r.render(di, 0, silent)
+        assert r.render(di, 0, X0).any() and not r.render(di, 0, silent).any()
+    finally:
+        r.close()
+    stopping = T.silence_stops(lambda: R.TkRenderer(binary=server.path), lambda line: None)()
+    with pytest.raises(T.SilentTrial, match="SILENT RENDER: 1 of 1"):             # a process's first render too
+        stopping.render(di, 0, silent)
+    stopping.close()
+
+
+def test_the_pre_roll_must_cover_the_zeros_every_render_starts_with(au, monkeypatch):
+    monkeypatch.setattr(R, "build_server", lambda d: pytest.fail("a server was built"))
+    for short in (0, 0.02, (R.LEAD_ZEROS - 1) / R.SR):
+        with pytest.raises(ValueError, match="zero samples"):
+            R.TkRenderer(preroll_s=short)
+        with pytest.raises(ValueError, match="zero samples"):
+            R.TkRenderer(binary="a server", preroll_s=short)
+    R.TkRenderer(binary="a server", preroll_s=R.LEAD_ZEROS / R.SR)
+    assert T.PREROLL_S * R.SR > 50 * R.LEAD_ZEROS and "1,280" in R.SERVER.read_text()
+
+
 def test_a_crash_and_a_muted_start_are_runtime_errors(au, monkeypatch):
     import numpy as np
     from match.renderer_au import AudioUnitError
@@ -456,7 +522,7 @@ def sealed(tmp_path, monkeypatch, folder):
         "schema": "tk-recipe-1", "bundle": "Tone King Imperial MKII X.component", "plugin_version": "1.0.0", "server_sha256": "s",
         "isolate": True, "preroll_s": 1.5, "average_sha256": "a"}))
     book["entry"] = {**T.stub_entry("A1", data), T.KEY_RECIPE: {"recipe_sha256": "the first", R.SEAL_FACTORY: R._sha(T.path_of(
-        "factory", data))}, T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", data))}}
+        "factory", data))}, T.KEY_RECIPE_3: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", data))}}
     return types.SimpleNamespace(data=data, book=book)
 
 
@@ -479,7 +545,8 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     assert waited == ["launch", "open"]                          # LAUNCH_RULE, then the plugin
     assert rec == json.loads(T.path_of("recipe", tmp_path).read_text()) and T.record_problems("recipe", rec) == []
     assert rec["bundle"] == "Tone King Imperial MKII X.component" and rec["server_sha256"] == R._sha(R.SERVER) != ME.server_sha256()
-    assert T.path_of("recipe", tmp_path).name == "recipe-2.json" and not T.path_of("recipe_first", tmp_path).exists()
+    assert T.path_of("recipe", tmp_path).name == "recipe-3.json" and not any(
+        T.path_of(n, tmp_path).exists() for n in ("recipe_first", "recipe_second"))
     assert (rec["plugin_version"], rec["isolate"], rec["preroll_s"]) == ("1.0.0", True, T.PREROLL_S)
     with pytest.raises(SystemExit, match="written once"):
         R.write_recipe(tmp_path)
@@ -487,7 +554,7 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     assert rec["code_sha256"] == {f: R._sha(REPO / f) for f in (
         "match/renderer_au.py", "packs/layout.py", "learn/tk_render.py")}
 
-    entry = {T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
+    entry = {T.KEY_RECIPE_3: {R.SEAL_RECIPE: R._sha(T.path_of("recipe", tmp_path))}}
     R.check_recipe(R.TkRenderer(), tmp_path, entry)
 
     def refused(match, change=lambda rr: None, entry=entry, rr=None):
@@ -500,8 +567,9 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
     refused("bundle", lambda rr: setattr(rr.r, "triple", dict(ME.X_AUDIO_UNIT)))
     refused("server_sha256", rr=R.TkRenderer(binary="another server"))
     refused("preroll_s", rr=R.TkRenderer(preroll_s=0.5))
-    refused("sealed", entry={T.KEY_RECIPE_2: {R.SEAL_RECIPE: "0"}})
-    refused("sealed", entry={T.KEY_RECIPE: entry[T.KEY_RECIPE_2]})               # the first recipe's key opens nothing
+    refused("sealed", entry={T.KEY_RECIPE_3: {R.SEAL_RECIPE: "0"}})
+    for old in ("phase_board_tk_recipe", "phase_board_tk_recipe_2"):              # the earlier recipes' keys open nothing
+        refused("sealed", entry={old: entry[T.KEY_RECIPE_3]})
     refused("server_sha256", lambda rr: setattr(rr, "server_sha256", ME.server_sha256()))
     refused("sealed", entry=T.stub_entry("A1"))
     sha = R._sha
@@ -520,33 +588,82 @@ def test_the_recipe_is_written_once_and_holds_the_renderer(tmp_path, monkeypatch
 
 SHARED = REPO / "learn" / "au_render_server_bounded.swift"
 SHARED_SHA = "a4bff5118236e81b088c9f33cb945fd9fd770a92c5a327d00aa7a3653a2dfd3c"     # Morgan's sealed render path (phase_product_render_path)
-STATE_BLOCK = re.compile(r"[ \t]*// TK-STATE-PRIME BEGIN\n.*?// TK-STATE-PRIME END\n", re.S)
 
 
-def test_the_shared_server_is_untouched_and_ours_is_it_plus_the_marked_blocks():
+def test_the_shared_server_is_untouched_and_tone_king_has_one_server():
     from learn import morgan_edition as ME
 
     assert R._sha(SHARED) == SHARED_SHA == ME.server_sha256() and ME.BOUNDED_SERVER_SOURCE == SHARED != R.SERVER
-    ours = R.SERVER.read_text()
-    head, rest = ours.split("// END OF TONE KING HEADER\n")
-    assert all(line.startswith("//") for line in head.splitlines()) and len(STATE_BLOCK.findall(rest)) == 2
-    assert STATE_BLOCK.sub("", rest) == SHARED.read_text()
+    assert [p.name for p in sorted((REPO / "learn").glob("*.swift"))] == [R.SERVER.name.replace("offline", "bounded"), R.SERVER.name]
 
 
-def test_the_server_turns_the_main_loop_and_writes_the_state_again_after_each_state_write():
-    """What the silence needed, read from the source: turn, then free, state, allocate, then turn; on every command, before its
-    input is read or its render starts. No plugin."""
-    ours = R.SERVER.read_text()
-    setting, block = STATE_BLOCK.findall(ours)
-    assert "let STATE_WRITES = 2\n" in setting and "for write in 0..<STATE_WRITES {" in block and ours.count("STATE_WRITES") == 2
-    steps = ["if write > 0 {", "unit.deallocateRenderResources()", "unit.fullState = state", "unit.allocateRenderResources()",
-             "unit.reset()", "unit.renderBlock(", "CFRunLoopRunInMode(CFRunLoopMode.defaultMode, deadline", "unit.reset()"]
+def code_of(path):
+    """A Swift file without its comments: what a comment says is no proof."""
+    return re.sub(r"[ \t]*//[^\n]*", "", path.read_text())
+
+
+def body_of(src, head):
+    """The text of the top-level function that starts with `head`."""
+    at = src.index(head)
+    return src[at:src.index("\n}\n", at)]
+
+
+def test_the_server_says_it_renders_offline_before_it_allocates():
+    """The cause of the silent renders, read from the source: every instance is told so before its first allocation, once, and
+    nothing turns it off again."""
+    ours = code_of(R.SERVER)
+    made = body_of(ours, "func open() -> AUAudioUnit {")
+    assert made.index("made.isRenderingOffline = true") < made.index("return made") and "allocateRenderResources" not in made
+    assert re.findall(r"isRenderingOffline\s*=\s*(\w+)", ours) == ["true"]
+    assert ours.count("AUAudioUnit.instantiate(") == made.count("AUAudioUnit.instantiate(") == 1
+    assert re.findall(r"\bunit(?:: AUAudioUnit!)? = (\S+)", ours) == ["open()", "nil", "open()"]
+    assert ours.index("unit: AUAudioUnit! = open()") < ours.index("allocateRenderResources()")
+
+
+def test_a_state_is_written_once_and_nothing_waits_or_repeats():
+    ours = code_of(R.SERVER)
+    load = body_of(ours, "func load(")
+    assert ours.count("fullState = ") == 1 and "CFRunLoop" not in ours and "STATE_WRITES" not in ours and "PRIME" not in ours
+    steps = ["unit.deallocateRenderResources()", "unit.fullState = state", "unit.allocateRenderResources()", "for block in 1...READY_LIMIT",
+             "unit.renderBlock(", "if sounds {", "unit.deallocateRenderResources()", "unit.allocateRenderResources()", "unit.reset()",
+             "return .sounds(block)", "return .notReady"]
     at = -1
     for step in steps:
-        at = block.index(step, at + 1)
-    loop, write, here = ours.index("while let line = readLine("), ours.index("    unit.fullState = state\n"), ours.index(block)
-    assert loop < write < here < ours.index("// --- excitation ---", here) < ours.index("// --- render ---", here)
-    assert ours[write:here].count("\n") <= 6 and "continue" not in block and "if command" not in block      # no command skips it
+        at = load.index(step, at + 1)
+    loop = ours[ours.index("while let line = readLine("):]
+    new, loaded, played = loop.index("unit = open()"), loop.index("switch load(state)"), loop.index("while rendered < total")
+    assert new < loaded < played and loop.count("load(state)") == 1
+    told = loop[loop.index("case .notReady:"):played]                             # a plugin that never sounded is never rendered
+    assert told.index("NOT READY: ") < told.index("continue") < told.index("}") and R.NOT_READY == "render failed: NOT READY"
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("swiftc") is None, reason="needs swiftc on macOS")
+def test_our_server_compiles(tmp_path):
+    binary = R.build_server(tmp_path)
+    assert binary.exists() and binary.stat().st_size > 0
+
+
+PLUGIN = pathlib.Path("/Library/Audio/Plug-Ins/Components/Tone King Imperial MKII X.component")
+
+
+@pytest.mark.skipif(not PLUGIN.exists() or shutil.which("swiftc") is None or not os.environ.get("TK_PLUGIN_TESTS"),
+                    reason="renders on the installed plugin: set TK_PLUGIN_TESTS=1, with no other render running")
+def test_a_channel_change_with_the_effects_section_off_sounds_on_the_first_render():
+    """The state that stayed silent on both earlier servers, as a process's first render and straight after the plugin's own state.
+    3 renders."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("soundfile")
+    di = (0.1 * np.sin(2 * np.pi * 220 * np.arange(R.SR // 2) / R.SR)).astype(np.float32)
+
+    def edits(channel, section):
+        return {"edits": [["ampParameters", "ampChannel", channel], ["postFXParameters", "sectionActive", section]]}
+    for before in ((), (("false", "true"),)):
+        r = R.TkRenderer()
+        try:
+            for state in (*before, ("true", "false")):
+                assert np.any(r.r.render(di, edits(*state)).audio), (before, state)
+        finally:
+            r.close()
 
 
 @pytest.fixture
@@ -580,7 +697,7 @@ def test_the_default_renderer_runs_our_server_only(built, monkeypatch, tmp_path)
     path = T.path_of("recipe", tmp_path)
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(rec))
-    monkeypatch.setattr(T, "board_entry", lambda: {T.KEY_RECIPE_2: {R.SEAL_RECIPE: R._sha(path)}})
+    monkeypatch.setattr(T, "board_entry", lambda: {T.KEY_RECIPE_3: {R.SEAL_RECIPE: R._sha(path)}})
     rr = R.new_renderer(tmp_path)
     assert built == [R.SERVER] * 2 and rec["server_sha256"] == R._sha(R.SERVER)
     assert pathlib.Path(rr.r.kw["binary"]).name == R.SERVER.stem and pathlib.Path(rr.r.kw["binary"]).exists()
@@ -750,7 +867,7 @@ def test_a1s_record_from_made_up_renders(a1):
     assert sorted(r["key"] for r in rec["keys"]) == sorted(T.SEARCHED) and all(r["moved"] for r in rec["keys"])
     draw = json.loads(T.path_of("draw", a1.data).read_text())
     assert rec["units"] == T.a1_units(draw) and rec["draw_sha256"] == R._sha(T.path_of("draw", a1.data))
-    assert rec["recipe_sha256"] == a1.book["entry"][T.KEY_RECIPE_2][R.SEAL_RECIPE]
+    assert rec["recipe_sha256"] == a1.book["entry"][T.KEY_RECIPE_3][R.SEAL_RECIPE]
     starts = starts_of(a1.data)
     plan = T.move_plan(starts, R.load_factory(a1.data)["lists"])
     assert rec["renders"] == T.a1_renders(plan, starts) == sum(p.renders for p in a1.opened)
@@ -919,6 +1036,45 @@ def twins_of(data):
     return (T.a1_renders(T.move_plan(starts, R.load_factory(data)["lists"]), starts) - sum(T.A1_COUNT.values())) // 2
 
 
+@pytest.mark.parametrize("tkr", ["ok", "drops a key", "carry", "fault"])
+def test_the_recheck_has_a_record_of_its_own_and_says_what_phase_b_waits_for(a1, tkr, monkeypatch, capsys):
+    """RECHECK_RULE: the sealed records and the searches' configuration are not touched."""
+    first = a1.run()
+    late = T.path_of("late_check", a1.data)
+    late.parent.mkdir(parents=True, exist_ok=True)
+    late.write_text(json.dumps({"verdict": "PASS", "key_put_back": {}, "rows": []}))
+    e = a1.book["entry"]
+    e[T.KEY_READINGS] = {"a1_sha256": R._sha(T.path_of("a1", a1.data)), "late_check_sha256": R._sha(late)}
+    e[T.KEY_CHECK] = {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": e[T.KEY_READINGS]["a1_sha256"]}
+    was = T.search_config(a1.data)
+    gain = {"drops a key": lambda s, n: hears_all(s, but=(T.PHASE,)), "fault": lambda s, n: 0.0}.get(tkr, hears_all)
+    real = R.check
+    monkeypatch.setattr(R, "check", lambda data, recheck: real(data, make=lambda: Plugin(gain, carry=2.0 * (tkr == "carry")), log=lambda m: None, recheck=recheck))
+    R.main(["--data-dir", str(a1.data), "check", "--recheck"])
+    row = json.loads(capsys.readouterr().out)[T.KEY_RECHECK]
+    path = T.path_of("a1_recheck", a1.data)
+    assert row == {"tkr": {"carry": "TKR-carry", "fault": "TKR-fault"}.get(tkr, "TKR-ok"), "same_config": tkr == "ok", "a1_sha256": R._sha(path)}
+    assert set(row) == set(T.SEAL_FIELDS[T.KEY_RECHECK]) and (T.recheck_refusal({**e, T.KEY_RECHECK: row}) is None) == (tkr == "ok")
+    assert T.search_config(a1.data) == was and T.last_record("a1", a1.data) == T.path_of("a1", a1.data)
+    assert json.loads(T.path_of("a1", a1.data).read_text()) == first
+    with pytest.raises(SystemExit, match="a1-recheck.json is written once"):
+        R.main(["--data-dir", str(a1.data), "check", "--recheck"])
+
+
+def test_a_plugin_that_is_not_ready_fails_a1_on_a_moved_key_too(a1):
+    """Not a key that moved: the plugin's fault, by its name (SILENCE_RULE)."""
+    key = T.CHANNEL_KNOBS["rhythm"][0]
+    at = starts_of(a1.data)[CLEAN][key]
+
+    def gain(s, n):
+        if s[key] != at and T.channel_of(s) == "rhythm":
+            raise T.NotReady("the plugin did not sound")
+        return hears_all(s)
+    rec = a1.run(gain)
+    assert R.a1_code(rec) == "TKR-fault" and key in rec["failures"][0] and rec["failures"][0].count("NotReady") == 1
+    assert key not in [r["key"] for r in rec["keys"]]
+
+
 def test_a_silent_lead_between_two_states_is_a_fault(a1):
     """A reused process that goes silent when the channel changes (2026-12-24): not a hold on the output gain only."""
     low = f"{float(starts_of(a1.data)[LEAD][T.OUTPUT]) - 6:g}"
@@ -985,7 +1141,7 @@ def test_silent_moved_keys_and_the_untested_switch_are_shown_before_a2(a1, monke
     assert deaf in told["before_a2"][0] and told["before_a2"][1:] == rec["before_a2"] and len(rec["before_a2"]) == 2
     assert hf in rec["before_a2"][0] and "not tested with attenuation on" in rec["before_a2"][0]
     assert silent in rec["before_a2"][1] and set(rec["before_a2"]) <= set(lines)
-    assert any(line.startswith(f"{silent} moved: ") and "did not start" in line for line in lines)
+    assert any(line.startswith(f"{silent} moved: ") and "the settings themselves are silent" in line for line in lines)
     assert next(r for r in rec["keys"] if r["key"] == hf)["db"] == R.NULL_FLOOR_DB
 
 
@@ -1029,9 +1185,9 @@ def test_a1_refuses_until_its_seals_are_on_main(a1):
     refused(None, T.KEY)
     refused({}, T.KEY)
     refused({**good, T.KEY: {**good[T.KEY], "declared": "another"}}, T.KEY)
-    for key in (T.KEY_RECIPE, T.KEY_RECIPE_2, T.KEY_FIT_DRAW):
+    for key in (T.KEY_RECIPE, "phase_board_tk_recipe_2", T.KEY_RECIPE_3, T.KEY_FIT_DRAW):
         refused({n: v for n, v in good.items() if n != key}, key)
-    for key, field in ((T.KEY_RECIPE_2, R.SEAL_RECIPE), (T.KEY_RECIPE, R.SEAL_FACTORY)):
+    for key, field in ((T.KEY_RECIPE_3, R.SEAL_RECIPE), (T.KEY_RECIPE, R.SEAL_FACTORY)):
         refused({**good, key: {**good[key], field: "0"}}, field)
     refused({**good, T.KEY_FIT_DRAW: {"sha256": "0"}}, T.KEY_FIT_DRAW)
     a1.book["entry"] = good

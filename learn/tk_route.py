@@ -20,12 +20,15 @@ render. A2 waits for one that already runs; whoever launches it keeps new ones o
 ML session). The same holds for `song`.
 
 **Records.** Every record is written once, atomically, in the search's own folder (`board_tk.RUN_FILES`), and is taken up
-again only for the same given preset, render input and render configuration. `renders` in a record counts everything
+again only for the same given preset, render input, render configuration and sealed recipe (RECORD_RECIPE_RULE). The first song's search record also holds `start_again`: its
+start rendered once more at the end of step 1, in the same process (START_AGAIN_RULE). `renders` in a record counts everything
 behind it: a rerun's includes the start's and the missed attempt's. Renders lost to an interruption before a record was
 written are not counted.
 
-**Silence is never scored.** Once the plugin has sounded, a render that is exact zeros stops the run (`board_tk.silence_stops`): no
-record of it is written and no rerun is spent.
+**Silence is never scored, and a plugin that is not ready is no silence** (SILENCE_RULE). The server renders only once the plugin has
+sounded, so a render that is exact zeros is the settings' own silence: it stops the run (`board_tk.silence_stops`), no record of it is
+written and no rerun is spent. A plugin that never sounded (`board_tk.NotReady`) stops the run too, whatever the settings: no record, no
+fault.json, nothing spent, and the same command goes on once the cause is known.
 
 **A song of Phase B** (ledger `phase_board_tk_amend_5` and `_6`; songs/ and songs-pass2/) goes the same way with these differences; A2's
 folders keep A2's form. Its judge is `window_judge`: the mean of the two halves' scores, each call's halves written to
@@ -34,7 +37,7 @@ asked. Its folder keeps three fresh renders (`board_tk.SONG_KEPT`). `checked_rou
 never runs again; `pre_doc` reads a check song's folder into the record its cell comes from.
 
 **What stops and what is a fault.** A refusal (a guard, a missing or changed input, the disk) raises SystemExit and
-writes nothing. A crash, a silent plugin or a silent stock-DI render raises a RuntimeError: `check` records it for A2's
+writes nothing; so do a silent render and a plugin that was not ready. A crash raises a RuntimeError: `check` records it for A2's
 song (`fault.json`, so a resumed check reads it and does not try again). Any other error is the set-up's, not the plugin's: it
 passes on, and no record is written.
 
@@ -103,14 +106,18 @@ def own_path(path):
     return "/".join(parts[at[-1] + 1:] if at else parts[-2:])
 
 
-def take_up(path, p, input_sha256, **same):
+def take_up(path, p, input_sha256, older=False, **same):
     """A stored record, or None when there is none. SystemExit when it was made from another given preset or input
-    (`resume_refusal`), or with another value of `same` (the lag, the latency, the mode, ...)."""
+    (`resume_refusal`), with another recipe or none (`recipe_refusal`; older: A2's, which names none, is taken as it is), or with
+    another value of `same` (the lag, the latency, the mode, ...)."""
     rec = None if path is None else read_json(path)
     if rec is None:
         return None
     why = T.resume_refusal(rec, p["given_sha256"], input_sha256)
     off = sorted(k for k, v in same.items() if rec.get(k) != v)
+    if why is None:
+        sha = T.recipe_sha()
+        why = None if older and T.record_recipe(rec, sha) == T.KEY_RECIPE_2 else T.recipe_refusal(rec, sha)
     if why is None and off:
         why = f"the stored record was made with another {', '.join(off)}"
     if why:
@@ -343,7 +350,7 @@ def start_reference(p, x32, judge, make, factory, start, lag, config, path=None,
     y = AM.fresh_render(make, x32, T.SELECT, first, first)
     v, pk, rsha = judge(y, first)
     if path is not None:
-        save_once(path, {"schema": T.SCHEMAS["start"][0], "part": p["pkey"], "given_sha256": p["given_sha256"],
+        save_once(path, {"schema": T.SCHEMAS["start"][0], "recipe_sha256": T.recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"],
                          "input_sha256": sha, "value": v, "peak_dbfs": pk, "render_sha256": rsha, "lag": lag,
                          "latency": latency, "renders": 2, "time": time.strftime("%Y-%m-%d %H:%M:%S")}, "start")
     if keep is not None:
@@ -353,7 +360,7 @@ def start_reference(p, x32, judge, make, factory, start, lag, config, path=None,
 
 def _base(p, config, start, budget, tol):
     """The fields a search record has whether it searched or refused."""
-    return {"plan": PLAN_DOC, "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
+    return {"plan": PLAN_DOC, "recipe_sha256": T.recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
             "mode": config["mode"], "dropped": sorted(config["dropped"]), "latency": int(config["latency"]), "budget": budget,
             "start_settings": T.to_s(start), "tolerance": tol, "refused": None}
 
@@ -392,11 +399,28 @@ def _dry_stages(x0, canon, dims_of, bound, evaluate):
             "hist_b": hist_b, "dims": [SS.dim_spec(d) for d in dims_a + dims_b]}
 
 
-def stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print, budget=None, keep=None):
+def _memory(session):
+    """The plugin process's memory in MB, None from a renderer that has none to read."""
+    return getattr(session.r, "memory_mb", lambda: None)()
+
+
+def _start_again(session, first, log):
+    """START_AGAIN_RULE: the start once more in step 1's process, against its first scored render there, whole. No score is read."""
+    import numpy as np
+
+    y = session.render(first["x"])
+    out = {"bit_exact": bool(np.array_equal(y, first["y"])), "renders": [first["renders"], session.renders],
+           "memory_mb": [first["memory_mb"], _memory(session)]}
+    log(f"the start once more in one process: {out}")
+    return out
+
+
+def stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print, budget=None, keep=None, again=False):
     """`board_search_run.stage` over `step_dims` and `open_session`: step 1 (its start check against start_ref, a miss
     refuses), step 2 in a new session from step 1's best (its first evaluation within tol of that best's value, twice, the
     second time without the canonical form), then the final, fresh, with Morgan's fallbacks (step 1's best, else the start).
-    start: X, dry and canonical. keep('final', y): that render, also when it turns out unusable.
+    start: X, dry and canonical. keep('final', y): that render, also when it turns out unusable. again: START_AGAIN_RULE's render,
+    read into `start_again`.
     -> the search record's fields, `renders` this call's own."""
     from learn import audibility_measure as AM
     from learn import board_search_run as BSR
@@ -418,10 +442,13 @@ def stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print
     # --- step 1 ---
     dims1, evals = dims_of("1", start), []
     names = [d.name for d in dims1]
-    session = R.open_session(make, x32, start, config["mode"])
+    session, first = R.open_session(make, x32, start, config["mode"]), {}
 
     def step1(x):
-        v, pk, sha = judge(session.render(x), x)
+        y = session.render(x)
+        if again and not first:
+            first.update(x=dict(x), y=y, renders=session.renders, memory_mb=_memory(session))
+        v, pk, sha = judge(y, x)
         if not evals:
             if not SS.start_check(v, start_ref, tol=tol):
                 raise SS.StartRefused({"value": v, "ref_value": start_ref, "sha": sha})
@@ -432,6 +459,8 @@ def stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print
         return v
     try:
         K.coord_search(dims1, start, step1, budget, F.SEED, cats="levels", canon=canon)
+        if again:
+            base["start_again"] = _start_again(session, first, log)
     except SS.StartRefused as e:
         return {**base, **dict.fromkeys(REFUSED_FIELDS), "refused": {"start": e.args[0]}, "renders": session.renders,
                 "seconds": time.time() - t0}
@@ -496,11 +525,11 @@ def stage(p, x32, judge, make, factory, start, start_ref, tol, config, log=print
             "at_limit": range_ends(specs, answer, base["start_settings"]), "renders": renders, "seconds": time.time() - t0}
 
 
-def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None):
+def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, budget=None, keep=None, again=False):
     """One search in its own folder: the start reference, the stage, one rerun in new processes on a start miss (as
     `product_rebuild.do_search`, against the same start record). Each record is written once and taken up again only
     for the same given preset, input and configuration. keep: the two fresh renders, as they are made; a record taken up
-    calls nothing. -> the record in force; its `renders` hold the start's and a missed attempt's too."""
+    calls nothing. again: `stage`'s. -> the record in force; its `renders` hold the start's and a missed attempt's too."""
     from learn import scratch_search as SS
 
     folder, sha, lag, make = pathlib.Path(folder), SS.npy_sha(x32), int(lag), T.silence_stops(make, log)
@@ -516,7 +545,7 @@ def search(p, x32, judge, make, factory, start, config, folder, lag, log=print, 
             ref, _ = start_reference(p, x32, judge, make, factory, start, lag, config, start_path, keep)
             before = read_json(start_path)["renders"] if old is None else old["renders"]
             if SS.finite_pos(ref):
-                rec = stage(p, x32, judge, make, factory, start, ref, T.SEARCH_TOL, config, log, budget, keep)
+                rec = stage(p, x32, judge, make, factory, start, ref, T.SEARCH_TOL, config, log, budget, keep, again)
             else:
                 rec = {**_base(p, config, start, budget, T.SEARCH_TOL), **dict.fromkeys(REFUSED_FIELDS),
                        "refused": {"start_score": ref}, "renders": 0}
@@ -988,15 +1017,17 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
     given, t0 = {k: str(v) for k, v in given.items()}, time.time()
     path, given_sha = folder / T.RUN_FILES["route"], T.settings_sha(given)
     p = {"pkey": tag, "channel": T.channel_of(given), "given_sha256": given_sha}
-    old = take_up(path, p, None, cls=cls)
+    old = take_up(path, p, None, older=folder == T.path_of("check_song", data, tag=tag), cls=cls)
     if old is not None:
+        if "recipe_sha256" not in old:
+            log(f"{tag}: this route was made before {T.KEY_RECIPE_3}, with {T.KEY_RECIPE_2}")
         return old
     factory = R.load_factory(data) if factory is None else factory
     config = T.search_config(data) if config is None else config
     stored_cls = stored_run(tag, data)["cls"]
     prepare_song(tag, cls, data, folder)
     cj, rb = read_json(folder / PR.FILES["carrier_json"]), read_json(folder / PR.FILES["rebuild"])
-    body = {"schema": T.SCHEMAS["route"][0], "tag": tag, "cls": cls, "stored_cls": stored_cls, "class_clash": cls != stored_cls,
+    body = {"schema": T.SCHEMAS["route"][0], "recipe_sha256": T.recipe_sha(), "tag": tag, "cls": cls, "stored_cls": stored_cls, "class_clash": cls != stored_cls,
             "levelling": T.LEVELLING[cls], "given_sha256": given_sha, "start_form": None, "block": T.dry(given)[1],
             "wah": T.wah_on(given), "trim": None, "at_limit": {"before": [], "after": []}, "level": None, "renders": 0,
             "hashes": {"stem": rb["stem_sha256"], "di": rb["di_sha256"], "carrier": cj["carrier_sha256"], "answer": None}}
@@ -1043,7 +1074,8 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
         kept = _Kept(tag, folder, x32, judge, make)
         keep_search, keep_trim = kept.hook(start="start", final="untrimmed"), kept.hook(final="trimmed")
         sounds_or_fault(T.to_s(start), f"{tag}: the start")
-    rec = search(p, x32, judge, make, factory, start, config, folder, RB.LAG, log, keep=keep_search)
+    first_song = in_b and tag == T.a2_song(T.released_tags(T.board_entry()))
+    rec = search(p, x32, judge, make, factory, start, config, folder, RB.LAG, log, keep=keep_search, again=first_song)
     body.update(renders=rec["renders"], search={"path": rec["path"], "fallback": rec["fallback"]})
     code = PR.refusal_code(rec)
     if in_b:
@@ -1082,7 +1114,7 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
 def checked_route(tag, given, cls, data=None, make=None, factory=None, config=None, log=print, pass2=False):
     """A Phase B song's `song_route`, its stop recorded: in songs/{tag}, or its one more pass in songs-pass2/{tag}. A RuntimeError, or a
     SilentTrial (FIRST_SONG_RULE, STOPPED_RULE), is written once to that folder's fault.json, which then never runs again; any other
-    refusal passes on. -> the route record, or None when it stopped."""
+    refusal, a plugin that was not ready among them (NotReady), passes on and spends nothing. -> the route record, or None when it stopped."""
     folder = T.path_of("song_pass2" if pass2 else "song", data, tag=tag)
     if (folder / FAULT_FILE).exists():
         return None
@@ -1122,10 +1154,15 @@ def pre_doc(tag, check, data=None, pass2=False):
     found = read_json(folder / T.RUN_FILES["rerun"]) or read_json(folder / T.RUN_FILES["search"]) or {}
     if fault is None and route is None:
         raise SystemExit(f"{tag}: its route has not come to an end in {folder.name}")
+    sha = T.recipe_sha()
+    off = [f"{what}: {why}" for what, rec in (("search", found), ("route", route)) if rec for why in (T.recipe_refusal(rec, sha),) if why]
+    if off:
+        raise SystemExit(f"{tag}: {'; '.join(off)}")
     out = {"schema": T.SCHEMAS["pre"][0], "tag": tag, "check": check, "pass": 2 if pass2 else 1}
     if fault is not None:
         return {**out, "route": None, "code": None, "fault": fault["why"], "route_sha256": PR.file_sha(folder / FAULT_FILE), "halves": None,
-                "kept": [], "final_ln": None, "renders": int(found.get("renders") or 0), "seconds": float(found.get("seconds") or 0.0)}
+                "kept": [], "final_ln": None, "start_again": found.get("start_again"),
+                "renders": int(found.get("renders") or 0), "seconds": float(found.get("seconds") or 0.0)}
     bad = T.record_problems("route", route) + ([] if route.get("tag") == tag else ["it is another song's"])
     if bad:
         raise SystemExit(f"{tag}: {'; '.join(bad)}")
@@ -1135,7 +1172,7 @@ def pre_doc(tag, check, data=None, pass2=False):
     return {**out, "route": route["route"], "code": route["code"], "fault": None, "route_sha256": PR.file_sha(folder / T.RUN_FILES["route"]),
             "halves": _count_halves(route, found, folder), "kept": names,
             "final_ln": math.log(final / own) if SS.finite_pos(final) and SS.finite_pos(own) else None,
-            "renders": int(route["renders"]), "seconds": float(route["seconds"])}
+            "renders": int(route["renders"]), "seconds": float(route["seconds"]), "start_again": found.get("start_again")}
 
 
 # --- Phase A2 ---------------------------------------------------------------------------------------------------------------------------
