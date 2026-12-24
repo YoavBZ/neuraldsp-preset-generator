@@ -167,7 +167,7 @@ def song_record(tag, preset, data=None):
         return state, None, None
     rec = json.loads(route.read_text())
     given = T.settings_sha(preset["settings"])
-    bad = T.record_problems("route", rec) + [w for w in (T.resume_refusal(rec, given),) if w] + [
+    bad = T.record_problems("route", rec) + [w for w in (T.resume_refusal(rec, given), T.recipe_refusal(rec, T.recipe_sha())) if w] + [
         f"its {k} is {rec.get(k)!r}" for k, v in (("tag", tag), ("cls", preset["cls"])) if rec.get(k) != v]
     if not bad and rec["route"] == "fallback" and T.settings_sha(rec["settings"]) != given:
         bad = ["it fell back to another preset than the given one"]

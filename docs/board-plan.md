@@ -3682,8 +3682,10 @@ predictions were right.
 - **The recipe is sealed a third time** (`phase_board_tk_recipe_3`), after this change is on main, because it hashes the code.
 - **A1 runs once more in full** (139 renders) into a record of its own. Phases B and C wait for its reading (`phase_board_tk_a1_recheck`).
 - **The late check is not repeated:** every render now has a plugin instance of its own, so nothing can be left over from the one before.
-- **A2 stands, by the score, and is not rendered again:** the reviewer's renders of its seven states on the new server score the same
-  (within 0.00005).
+- **A2 stands, by the score, and is not rendered again:** the reviewer's renders of its states on the new server score the same
+  (the two test recordings within 0.00005; the song's agree as well).
+- **Every start, search and route record names its recipe** by hash. A record without it, or with another, is refused, so songs run from an
+  older checkout cannot be taken for ones on the new server. A2's records name none and keep reading, as made with recipe 2.
 - **The first song renders its start once more** at the end of the search's first step, in the same process. A single bit of difference
   holds the other songs. That is one render more: 347 for that song, 3,863 for Phase B.
 

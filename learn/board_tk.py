@@ -190,6 +190,26 @@ def path_of(name, data=None, **names):
     return root(data) / FILES[name].format(**{k: str(v).replace("/", "__") for k, v in names.items()})
 
 
+def recipe_sha(entry=None):
+    """The sealed recipe every coming render goes by (KEY_RECIPE_3), as a record holds it (RECORD_RECIPE_RULE)."""
+    sha = (((board_entry() if entry is None else entry) or {}).get(KEY_RECIPE_3) or {}).get("recipe_sha256")
+    return sha or _stop(f"{KEY_RECIPE_3} is not sealed")
+
+
+def record_recipe(rec, sha):
+    """(Pure.) The key of the recipe a start, search or route record was made with: KEY_RECIPE_3 (sha: `recipe_sha`'s); KEY_RECIPE_2 for
+    one that names none, as every record before RECORD_RECIPE_RULE; None for another."""
+    got = rec.get("recipe_sha256")
+    return KEY_RECIPE_2 if got is None else KEY_RECIPE_3 if got == sha else None
+
+
+def recipe_refusal(rec, sha):
+    """(Pure.) RECORD_RECIPE_RULE: why such a record may not be used, or None."""
+    made = record_recipe(rec, sha)
+    return None if made == KEY_RECIPE_3 else ("the stored record names no recipe: an older checkout made it" if made else
+                                              "the stored record was made with another recipe")
+
+
 def resume_refusal(rec, given_sha256, input_sha256=None):
     """(Pure.) Why a stored start, search or route record may not be taken up again, or None: it was made from another
     given preset (`settings_sha`), or through another render input. Every record a search writes is checked by it."""
@@ -1169,6 +1189,10 @@ START_AGAIN_RULE = ("the first song only, one render more: when step 1 has done 
                     "200 renders after its first scored render there. The two must be the same bit for bit, over the whole length the "
                     "judge gets. The process's memory at both is logged and kept with it, and decides nothing. No score is read. A difference, or a "
                     "render that is not there, reads as TKP-open: no other song until the orchestrator has it")
+RECORD_RECIPE_RULE = (f"every start, search and route record holds the sha256 {KEY_RECIPE_3} sealed (`recipe_sha256`), so a run from an older "
+                      "checkout, whose guards still pass, cannot be taken for one on the new server. A record without it, or with another, is "
+                      "never taken up, a check song's `pre` record is not written from it, and the songs' seal and the page do not read it. The "
+                      f"records made before this rule are A2's: they name none, count as made with {KEY_RECIPE_2}, and keep reading as they are")
 RECHECK_RULE = ("A1 in full once more on recipe 3, 139 renders, by its own code, plan, units and table (`tk_render check --recheck`, once), into a record of "
                 "its own: it certifies a server, and the server changed. Phases B and C open only when that record reads the same cell as the sealed "
                 f"one ({KEY_CHECK}) and, with the sealed late check, gives the searches the same mode, latency and dropped keys; anything else goes to the "
@@ -2161,6 +2185,7 @@ SCHEMAS = {
         "seconds": "float", "start_again": "START_AGAIN_RULE's reading from the search record, None when there is none"}),
     "cause": ("tk-cause-1", {"tag": "", "fault_sha256": "its songs/ fault.json's", "cause": "text, the orchestrator's (STOPPED_RULE)"}),
     "folder_hashes": ("tk-folder-1", {"folder": "its name, no path", "files": "{name: sha256}", "time": ""}),
+    # start, search and route records also hold `recipe_sha256` (RECORD_RECIPE_RULE); it is no required field, because A2's have none
     "start": ("tk-start-1", {
         "part": "the song or unit id", "given_sha256": "settings_sha of the given preset (a fit: its factory start's)",
         "input_sha256": "the render input", "value": "J0 of the first evaluation, fresh", "peak_dbfs": "", "render_sha256": "",
@@ -2795,7 +2820,7 @@ def _stub_route(target, songs=None):
         if path is None or not pathlib.Path(path).exists():
             return None
         rec = json.loads(pathlib.Path(path).read_text())
-        _stop(resume_refusal(rec, p["given_sha256"]))
+        _stop(resume_refusal(rec, p["given_sha256"]) or recipe_refusal(rec, recipe_sha()))
         return rec
 
     def write(path, rec):
@@ -2832,7 +2857,7 @@ def _stub_route(target, songs=None):
         if keep:
             keep("start", y)
         v, pk, sha = judge(y)
-        write(path, {"schema": SCHEMAS["start"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "input_sha256": "stub",
+        write(path, {"schema": SCHEMAS["start"][0], "recipe_sha256": recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "input_sha256": "stub",
                      "value": v, "peak_dbfs": pk, "render_sha256": sha, "lag": lag, "latency": config["latency"], "renders": 2})
         return v, 2
 
@@ -2850,7 +2875,7 @@ def _stub_route(target, songs=None):
         v, pk, sha = judge(y)
         marks = {str(c): {"index": 0, "value": ref, "settings": s} for c in CHECKPOINTS}
         return write(folder / RUN_FILES["search"], {
-            "schema": SCHEMAS["search"][0], "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
+            "schema": SCHEMAS["search"][0], "recipe_sha256": recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
             "mode": config["mode"], "dropped": config["dropped"], "budget": budget or BUDGETS["step1"], "start_settings": s,
             "tolerance": SEARCH_TOL, "input_sha256": "stub", "lag": lag, "latency": config["latency"], "path": "stub",
             "step1": {"evaluations": 1, "curve": [ref], "searched_keys": [EQ_BANDS[0]], "trials": [], "start": {"value": ref},
@@ -2880,7 +2905,7 @@ def _stub_route(target, songs=None):
         lines = [] if code else [{"part": "search", "value": v, "a": v, "b": v, "render_sha256": w} for v, w in ((2.0, "s"), (1.0, "t"))]
         (folder / RUN_FILES["halves"]).write_text("".join(json.dumps(x) + "\n" for x in lines))
         return write(path, {
-            "schema": SCHEMAS["route"][0], "tag": tag, "route": "fallback" if code else "search", "code": code,
+            "schema": SCHEMAS["route"][0], "recipe_sha256": recipe_sha(), "tag": tag, "route": "fallback" if code else "search", "code": code,
             "reason": FALLBACKS[code] if code else None, "cls": cls, "stored_cls": cls, "class_clash": False, "levelling": LEVELLING[cls],
             "given_sha256": settings_sha(given), "start_form": START_FORMS[1], "settings": settings, "block": dry(given)[1],
             "wah": wah_on(given), "trim": None, "at_limit": {"before": [], "after": []}, "level": None,
@@ -3057,7 +3082,7 @@ V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1, KEY_AMEN
       KEY_AMEND_5: PHASE_B_V1,
       KEY_AMEND_6: {"rules.now": list(NOW_RULES[:-1]), "rules.stopped_song": ABSENT, "schemas.cause": ABSENT},
       KEY_AMEND_7: {"rules.silence": SILENCE_V6, "rules.first_song": FIRST_SONG_V6, "tables.TKP": _ordered(TKP_V6), "phases.B.renders": PHASE_B_V6,
-                    "phases.B.order": B_ORDER_V6, "rules.recheck": ABSENT, "rules.start_again": ABSENT}}
+                    "phases.B.order": B_ORDER_V6, "rules.recheck": ABSENT, "rules.start_again": ABSENT, "rules.record_recipe": ABSENT}}
 # {an amendment's key, in order: {place: its text before that amendment, or ABSENT}}. A place changed twice: `amendment` and `declaration`
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
@@ -3070,12 +3095,11 @@ def _place(d, path):
     return d, int(last) if isinstance(d, list) else last
 
 
-A2_RESCORED = (                                    # KEY_AMEND_7: A2's seven states, stored and as the reviewer's renders score (by half)
+A2_RESCORED = (                                    # KEY_AMEND_7: A2's two units, stored and as the reviewer's renders score (by half). Nothing of the song
     ("clean unit", "start", "searched", 6.0135, 6.0136), ("clean unit", "start", "held", 6.1028, 6.1028),
     ("clean unit", "final", "searched", 2.6527, 2.6528), ("clean unit", "final", "held", 2.6474, 2.6474),
     ("crunch unit", "start", "searched", 6.6067, 6.6066), ("crunch unit", "start", "held", 5.8511, 5.8511),
     ("crunch unit", "final", "searched", 2.9979, 2.9979), ("crunch unit", "final", "held", 4.5721, 4.5721),
-    ("song", "start", "searched", 5.9901, 5.9901), ("song", "final", "searched", 3.1477, 3.1477), ("song", "trimmed", "searched", 3.3004, 3.3004),
 )
 
 
@@ -3109,10 +3133,11 @@ def amendment(key=KEY_AMEND):
                 "corrected": ("the first study's control, the server with the property left out refusing 3 of 3 presets, does not show the two changes: "
                               "it also covers the instance's own start, and one of the three needs no change at all"),
                 "presets": ("all 127 factory presets sound on it, fresh and one after another in one process, and the two are bit-identical"),
-                "renders": {"study": 626, "review": 79}},
+                "renders": {"study": 626, "review": 79, "diff_review": 12}},
             "a2": {
                 "reads": ("A2 stands, by the score, and is not run again: the reviewer rendered its seven stored states on the new server's prototype. "
-                          "Every score is within 0.00005 of the stored one by ln, against the 0.005 of the start check"),
+                          "The two units' scores are listed, each within 0.00005 of the stored one by ln, against the 0.005 of the start check. "
+                          "The song's three agree as well and stay outside git"),
                 "scores": [{"part": p, "state": w, "half": h, "stored": a, "new": b} for p, w, h, a, b in A2_RESCORED],
                 "mean_d": {"stored": -0.5409, "new": -0.5409}},
             "fix": ("learn/au_render_server_offline.swift takes the place of the two-write server, whose file is removed: no sealed record needs "
@@ -3120,7 +3145,8 @@ def amendment(key=KEY_AMEND):
                     "once; the resources; a quiet tone until the plugin sounds; the resources again, so that every modulator starts at its "
                     "beginning; the render. Every render starts with 1,280 zero samples, so the renderer refuses a pre-roll that does not cover "
                     "them. The shared server and every Morgan seal are unchanged. After the prototype's renders only the "
-                    "comments and how a state that never sounded is reported changed; A1's recheck is the final text's first run"),
+                    "comments and how a state that never sounded is reported changed. The diff's reviewer rendered the final text: A2's seven stored states "
+                    "are bit-identical to the prototype's, and the opt-in plugin test passes"),
             "not_taken": ("a self-check at the server's start: the readiness error already stops a plugin that no longer honours the property"),
             "changed_after_the_data": ("A1, the late check and A2 had been read, all on the two-write server. Their records and cells stay as they are; "
                                        "no table, threshold or start changes but TKP's one more condition, and no song had run"),
@@ -3314,7 +3340,7 @@ def declaration(v1=False):
                   "route": list(ROUTE_STEPS), "fallbacks": FALLBACKS, "now": list(NOW_RULES), "page": list(PAGE_RULES),
                   "both_cabs_off": BOTH_OFF_RULE, "window": WINDOW_RULE, "first_song": FIRST_SONG_RULE, "stopped_song": STOPPED_RULE, "cards": CARD_RULE,
                   "more": MORE_RULE, "install": INSTALL_RULE, "survey6": SURVEY6_RULE, "beside_read": BESIDE_READ_RULE,
-                  "recheck": RECHECK_RULE, "start_again": START_AGAIN_RULE, "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE, "CH_stock_row": CH_STOCK_ROW},
+                  "recheck": RECHECK_RULE, "start_again": START_AGAIN_RULE, "record_recipe": RECORD_RECIPE_RULE, "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE, "CH_stock_row": CH_STOCK_ROW},
         "budgets": BUDGETS, "trim_eps": TRIM_EPS, "tolerance": SEARCH_TOL, "not_readable": NOT_READABLE,
         "fits": {"units_a_class": FITS_PER_CLASS, "fits": 4 * FITS_PER_CLASS, "min_cell": MIN_CELL,
                  "usable_share": USABLE_SHARE, "checkpoints": list(CHECKPOINTS), "first": FIRST_FITS, "seed": TK_SEED},

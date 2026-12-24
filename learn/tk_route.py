@@ -20,7 +20,7 @@ render. A2 waits for one that already runs; whoever launches it keeps new ones o
 ML session). The same holds for `song`.
 
 **Records.** Every record is written once, atomically, in the search's own folder (`board_tk.RUN_FILES`), and is taken up
-again only for the same given preset, render input and render configuration. The first song's search record also holds `start_again`: its
+again only for the same given preset, render input, render configuration and sealed recipe (RECORD_RECIPE_RULE). The first song's search record also holds `start_again`: its
 start rendered once more at the end of step 1, in the same process (START_AGAIN_RULE). `renders` in a record counts everything
 behind it: a rerun's includes the start's and the missed attempt's. Renders lost to an interruption before a record was
 written are not counted.
@@ -106,14 +106,18 @@ def own_path(path):
     return "/".join(parts[at[-1] + 1:] if at else parts[-2:])
 
 
-def take_up(path, p, input_sha256, **same):
+def take_up(path, p, input_sha256, older=False, **same):
     """A stored record, or None when there is none. SystemExit when it was made from another given preset or input
-    (`resume_refusal`), or with another value of `same` (the lag, the latency, the mode, ...)."""
+    (`resume_refusal`), with another recipe or none (`recipe_refusal`; older: A2's, which names none, is taken as it is), or with
+    another value of `same` (the lag, the latency, the mode, ...)."""
     rec = None if path is None else read_json(path)
     if rec is None:
         return None
     why = T.resume_refusal(rec, p["given_sha256"], input_sha256)
     off = sorted(k for k, v in same.items() if rec.get(k) != v)
+    if why is None:
+        sha = T.recipe_sha()
+        why = None if older and T.record_recipe(rec, sha) == T.KEY_RECIPE_2 else T.recipe_refusal(rec, sha)
     if why is None and off:
         why = f"the stored record was made with another {', '.join(off)}"
     if why:
@@ -346,7 +350,7 @@ def start_reference(p, x32, judge, make, factory, start, lag, config, path=None,
     y = AM.fresh_render(make, x32, T.SELECT, first, first)
     v, pk, rsha = judge(y, first)
     if path is not None:
-        save_once(path, {"schema": T.SCHEMAS["start"][0], "part": p["pkey"], "given_sha256": p["given_sha256"],
+        save_once(path, {"schema": T.SCHEMAS["start"][0], "recipe_sha256": T.recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"],
                          "input_sha256": sha, "value": v, "peak_dbfs": pk, "render_sha256": rsha, "lag": lag,
                          "latency": latency, "renders": 2, "time": time.strftime("%Y-%m-%d %H:%M:%S")}, "start")
     if keep is not None:
@@ -356,7 +360,7 @@ def start_reference(p, x32, judge, make, factory, start, lag, config, path=None,
 
 def _base(p, config, start, budget, tol):
     """The fields a search record has whether it searched or refused."""
-    return {"plan": PLAN_DOC, "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
+    return {"plan": PLAN_DOC, "recipe_sha256": T.recipe_sha(), "part": p["pkey"], "given_sha256": p["given_sha256"], "channel": p["channel"],
             "mode": config["mode"], "dropped": sorted(config["dropped"]), "latency": int(config["latency"]), "budget": budget,
             "start_settings": T.to_s(start), "tolerance": tol, "refused": None}
 
@@ -1013,15 +1017,17 @@ def song_route(tag, given, cls, data=None, make=None, factory=None, config=None,
     given, t0 = {k: str(v) for k, v in given.items()}, time.time()
     path, given_sha = folder / T.RUN_FILES["route"], T.settings_sha(given)
     p = {"pkey": tag, "channel": T.channel_of(given), "given_sha256": given_sha}
-    old = take_up(path, p, None, cls=cls)
+    old = take_up(path, p, None, older=folder == T.path_of("check_song", data, tag=tag), cls=cls)
     if old is not None:
+        if "recipe_sha256" not in old:
+            log(f"{tag}: this route was made before {T.KEY_RECIPE_3}, with {T.KEY_RECIPE_2}")
         return old
     factory = R.load_factory(data) if factory is None else factory
     config = T.search_config(data) if config is None else config
     stored_cls = stored_run(tag, data)["cls"]
     prepare_song(tag, cls, data, folder)
     cj, rb = read_json(folder / PR.FILES["carrier_json"]), read_json(folder / PR.FILES["rebuild"])
-    body = {"schema": T.SCHEMAS["route"][0], "tag": tag, "cls": cls, "stored_cls": stored_cls, "class_clash": cls != stored_cls,
+    body = {"schema": T.SCHEMAS["route"][0], "recipe_sha256": T.recipe_sha(), "tag": tag, "cls": cls, "stored_cls": stored_cls, "class_clash": cls != stored_cls,
             "levelling": T.LEVELLING[cls], "given_sha256": given_sha, "start_form": None, "block": T.dry(given)[1],
             "wah": T.wah_on(given), "trim": None, "at_limit": {"before": [], "after": []}, "level": None, "renders": 0,
             "hashes": {"stem": rb["stem_sha256"], "di": rb["di_sha256"], "carrier": cj["carrier_sha256"], "answer": None}}
@@ -1148,6 +1154,10 @@ def pre_doc(tag, check, data=None, pass2=False):
     found = read_json(folder / T.RUN_FILES["rerun"]) or read_json(folder / T.RUN_FILES["search"]) or {}
     if fault is None and route is None:
         raise SystemExit(f"{tag}: its route has not come to an end in {folder.name}")
+    sha = T.recipe_sha()
+    off = [f"{what}: {why}" for what, rec in (("search", found), ("route", route)) if rec for why in (T.recipe_refusal(rec, sha),) if why]
+    if off:
+        raise SystemExit(f"{tag}: {'; '.join(off)}")
     out = {"schema": T.SCHEMAS["pre"][0], "tag": tag, "check": check, "pass": 2 if pass2 else 1}
     if fault is not None:
         return {**out, "route": None, "code": None, "fault": fault["why"], "route_sha256": PR.file_sha(folder / FAULT_FILE), "halves": None,

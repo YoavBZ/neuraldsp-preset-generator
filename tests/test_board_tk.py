@@ -2041,7 +2041,7 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
                                   "route", "fallbacks.reference", "fallbacks.both_cabs_off", "now", "page", "both_cabs_off", "window",
                                   "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))},
               T.KEY_AMEND_6: {"rules.now", "rules.stopped_song", "schemas.cause"},
-              T.KEY_AMEND_7: {"rules.silence", "rules.first_song", "rules.recheck", "rules.start_again", "tables.TKP", "phases.B.renders",
+              T.KEY_AMEND_7: {"rules.silence", "rules.first_song", "rules.recheck", "rules.start_again", "rules.record_recipe", "tables.TKP", "phases.B.renders",
                               "phases.B.order"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
     assert list(T.AMENDED) == list(places)                                       # in order: rules.now and rules.silence are changed twice
@@ -2078,10 +2078,10 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert seventh["renders"] == {"a1_recheck": 139, "first_song": 347, "phase_b": 3863} and "347" in seventh["now"]["phases.B.order"]
     assert "renders offline" in seventh["reason"] and T.KEY_AMEND_3 in seventh["supersedes"] and "root cause" in seventh["declared"]
     assert "NotReady" in seventh["now"]["rules.silence"] and "instance of its own" in seventh["now"]["rules.recheck"]
-    assert set(seventh["new_places"]) == {"rules.recheck", "rules.start_again"} and T.KEY_RECIPE_3 in seventh["recipe"]
+    assert set(seventh["new_places"]) == {"rules.recheck", "rules.start_again", "rules.record_recipe"} and T.KEY_RECIPE_3 in seventh["recipe"]
     assert "self-check" in seventh["not_taken"] and "20 of 20" in seventh["evidence"]["contrast"] and "own start" in seventh["evidence"]["corrected"]
     scores = {(r["part"], r["state"], r["half"]): (r["stored"], r["new"]) for r in seventh["a2"]["scores"]}
-    assert len(scores) == 11 and len({k[:2] for k in scores}) == 7 and all(abs(math.log(b / a)) < T.SEARCH_TOL / 100 for a, b in scores.values())
+    assert len(scores) == 8 and {k[0] for k in scores} == {"clean unit", "crunch unit"} and all(abs(math.log(b / a)) < T.SEARCH_TOL / 100 for a, b in scores.values())
     for i, when in enumerate(("stored", "new")):
         d = [math.log(scores[u, "final", "held"][i] / scores[u, "start", "held"][i]) for u in ("clean unit", "crunch unit")]
         assert round(sum(d) / 2, 4) == seventh["a2"]["mean_d"][when]
@@ -2089,6 +2089,20 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(
         k in second["now"][place] for k in (T.KEY_HOLD_B, T.KEY_SONG_AGAIN) for place in second["now"])
+
+
+def test_a_record_names_the_sealed_recipe_or_is_refused():
+    """RECORD_RECIPE_RULE."""
+    e = T.stub_entry("B")
+    e[T.KEY_RECIPE_3] = {"recipe_sha256": "three"}
+    sha = T.recipe_sha(e)
+    assert sha == "three" and T.recipe_refusal({"recipe_sha256": "three"}, sha) is None
+    assert "names no recipe" in T.recipe_refusal({}, sha) and "names no recipe" in T.recipe_refusal({"recipe_sha256": None}, sha)
+    assert "another recipe" in T.recipe_refusal({"recipe_sha256": "two"}, sha) and "another recipe" in T.recipe_refusal({"recipe_sha256": ""}, sha)
+    assert [T.record_recipe(r, sha) for r in ({"recipe_sha256": "three"}, {}, {"recipe_sha256": "two"})] == [T.KEY_RECIPE_3, T.KEY_RECIPE_2, None]
+    for no in ({}, {T.KEY_RECIPE_3: {}}, {T.KEY_RECIPE_2: {"recipe_sha256": "two"}}):
+        with pytest.raises(SystemExit, match=f"{T.KEY_RECIPE_3} is not sealed"):
+            T.recipe_sha(no)
 
 
 def test_nothing_private_is_declared():

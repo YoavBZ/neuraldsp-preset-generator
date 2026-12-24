@@ -339,6 +339,10 @@ def test_a_song_made_from_another_preset_is_refused(world):
         path.write_text(json.dumps({**good, **change}))
         with pytest.raises(SystemExit):
             w.run()
+    for sha, why in (("x", "another recipe"), (None, "names no recipe")):         # RECORD_RECIPE_RULE
+        path.write_text(json.dumps({**good, "recipe_sha256": sha}))
+        with pytest.raises(SystemExit, match=why):
+            P.song_record(TAGS[4], P._entry_now(w.data, T.board_entry())[TAGS[4]], w.data)
     path.write_text(json.dumps(good))
     path.with_name("fault.json").write_text("{}")
     with pytest.raises(SystemExit, match="no record allowed"):

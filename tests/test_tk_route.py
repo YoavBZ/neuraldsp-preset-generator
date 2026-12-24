@@ -144,6 +144,12 @@ def smooth(x):
         0.02 * (s[T.MIC_KEYS["left"]] == "7"))
 
 
+@pytest.fixture(autouse=True)
+def a_sealed_recipe(monkeypatch):
+    """A record holds the sealed recipe; a test that opens a phase puts its own entry in place of this one."""
+    monkeypatch.setattr(T, "board_entry", lambda: {T.KEY_RECIPE_3: {"recipe_sha256": "0"}})
+
+
 def maker(gain=None, off=lambda n: 1.0):
     """-> (make, the renderers made). off(n): a factor on every render of the n-th process."""
     made = []
@@ -454,6 +460,61 @@ def test_the_first_song_renders_its_start_again_and_one_bit_of_difference_holds_
     for none in (None, {}, {"bit_exact": None}, {"bit_exact": 1}):
         assert T.tkp_code({**doc, "start_again": none}) == "TKP-open"
     assert T.tkp_code({**doc, "check": "lead", "start_again": None}) == "TKP-ok"      # the rule is the first song's
+
+
+def _with(path, **change):
+    """The record at path with fields changed (None: taken out). -> a call that puts it back."""
+    good = path.read_bytes()
+    rec = {**json.loads(good), **change}
+    path.write_text(json.dumps({k: v for k, v in rec.items() if k not in change or v is not None}))
+    return lambda: path.write_bytes(good)
+
+
+@pytest.mark.parametrize("sha, why", [(None, "names no recipe"), ("another", "another recipe")])
+def test_a_record_of_an_older_checkout_is_never_used(songs, sha, why):
+    """RECORD_RECIPE_RULE: the start, the search and the route of a song, taken up again, and read by the check."""
+    given, folder = T.stub_settings(), folder_of(songs)
+    want = T.recipe_sha()
+    route(songs, given)
+    assert {json.loads((folder / f"{n}.json").read_text())["recipe_sha256"] for n in ("start", "search", "route")} == {want}
+    back = _with(folder / "route.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=why):
+        route(songs, given)
+    with pytest.raises(SystemExit, match=f"route: .*{why}"):
+        TK.pre_doc(SONG, "first", songs.data)
+    back()
+    back = _with(folder / "search.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=f"search: .*{why}"):
+        TK.pre_doc(SONG, "first", songs.data)
+    whole = (folder / "route.json").read_bytes()
+    (folder / "route.json").unlink()
+    with pytest.raises(SystemExit, match=why):                                   # resumed: the search is not taken up
+        route(songs, given)
+    assert sum(r.renders for r in songs.made) == 0 and not (folder / "fault.json").exists()
+    back()
+    (folder / "search.json").unlink()
+    _with(folder / "start.json", recipe_sha256=sha)
+    with pytest.raises(SystemExit, match=why):
+        route(songs, given)
+    assert sum(r.renders for r in songs.made) == 0
+    (folder / "route.json").write_bytes(whole)
+    assert route(songs, given) == json.loads(whole)
+
+
+def test_a2s_own_route_names_no_recipe_and_reads_as_it_is(songs):
+    """Made before the rule: marked as recipe 2's, taken as it is in A2's own folder and nowhere else."""
+    given, where, lines = T.stub_settings(), T.path_of("check_song", songs.data, tag=SONG), []
+    songs.phase("A2")
+    route(songs, given, folder=where)
+    _with(where / "route.json", recipe_sha256=None)
+    old = json.loads((where / "route.json").read_text())
+    make, made = maker(loud)
+    assert TK.song_route(SONG, given, "crunch", data=songs.data, make=make, folder=where, log=lines.append) == old and made == []
+    assert "recipe_sha256" not in old and any(T.KEY_RECIPE_2 in line for line in lines)
+    assert TK.song_row(where, SONG)[0]["route"] == "search"
+    _with(where / "route.json", recipe_sha256="another")
+    with pytest.raises(SystemExit, match="another recipe"):
+        route(songs, given, folder=where)
 
 
 def test_no_other_song_renders_its_start_again(songs):
