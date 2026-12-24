@@ -36669,6 +36669,11 @@
    },
    "phase_board_tk_recipe_3": {
     "recipe_sha256": "0afe37778eacc8084cce264b55c29a14714797349a352aa7bf51fb66b833c9d4"
+   },
+   "phase_board_tk_a1_recheck": {
+    "tkr": "TKR-ok",
+    "same_config": true,
+    "a1_sha256": "a5b8d16aef4b4e7cfd436cd31bd948966b4f9ce5510602e5c06bb2f1479cdb12"
    }
   }
  ],
