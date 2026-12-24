@@ -1552,8 +1552,8 @@ def brdi_share(cards, no_card=0):
             "reading_interval": raw, "reading": raw if len(cards) >= MIN_DIFF_CARDS else NOT_KNOWN,
             "above": above, "below": below, "ties": len(cards) - above - below,
             "sign_p_above": L.sign_p(above, above + below), "sign_p_below": L.sign_p(below, above + below),
-            "all_songs": None if beside is None else {"share": beside["mean"], "lo90": beside["lo"],
-                                                       "hi90": beside["hi"]}}
+            "all_songs": None if beside is None else {"share": beside["mean"], "lo90": beside.get("lo"),    # none under 3 songs
+                                                       "hi90": beside.get("hi")}}
 
 
 def brdi_state(read, reading, share, dks_by_cls, diff_cards):

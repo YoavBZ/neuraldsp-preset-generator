@@ -35,7 +35,7 @@ def need_audio():
 # --- the contract ---------------------------------------------------------------------------------------------------------------
 
 def test_the_module_is_its_declared_interface_and_holds_its_guards():
-    assert T.signature_problems(TK) == [] and T.guard_problems(TK) == []
+    assert T.signature_problems(TK) == T.signature_problems(TK, T.SIGNATURES_B) == [] and T.guard_problems(TK) == []
 
 
 def test_the_module_imports_only_the_standard_library_at_module_level():
@@ -700,7 +700,7 @@ SONG, OTHER = T.STUB_TAGS[0], T.STUB_TAGS[5]
 N_STEM = 266000                                                                  # 5.5 s and a little: half A whole
 
 
-def stored_song(data, tag, cls="crunch", carrier=True, blank=False):
+def stored_song(data, tag, cls="crunch", carrier=True, blank=False, n=N_STEM):
     """A made-up stored run where the released songs' are."""
     np = need_audio()
     from learn import board_rebuild_run as RR
@@ -710,8 +710,8 @@ def stored_song(data, tag, cls="crunch", carrier=True, blank=False):
 
     d = data / BT.SONG_SETS["released"]["dir"] / tag
     d.mkdir(parents=True)
-    di = guitar(len(tag), N_STEM / 48000).astype(np.float32)
-    stem = np.zeros(N_STEM, np.float32) if blank else coloured(di, 0.3).astype(np.float32)
+    di = guitar(len(tag), n / 48000).astype(np.float32)
+    stem = np.zeros(n, np.float32) if blank else coloured(di, 0.3).astype(np.float32)
     np.savez(d / "window.npz", stem=stem)
     np.save(d / "rebuilt.npy", di.astype(np.float64))
     (d / "rebuild.json").write_text(json.dumps({"fallback": None, "stem_sha256": SS.npy_sha(np.asarray(stem, np.float64)),
@@ -720,6 +720,11 @@ def stored_song(data, tag, cls="crunch", carrier=True, blank=False):
     sha = SS.npy_sha(RR.silence_plus(di)) if carrier else "another"
     (d / "carrier.json").write_text(json.dumps({"carrier_sha256": sha}))
     return d
+
+
+def level_halves(x32, ref, lag, latency, share=0.8):
+    judge = by_level(x32, share)
+    return lambda y, half: judge(y)[0] * {"A": 0.99, "B": 1.01}[half]            # their mean is the level judge's
 
 
 @pytest.fixture
@@ -737,8 +742,9 @@ def songs(monkeypatch, tmp_path, stock):
     monkeypatch.setattr(PR, "average_refusal", lambda path=None: None)
     monkeypatch.setattr(DR, "released_songs", lambda: [["released", t] for t in T.STUB_TAGS])
     monkeypatch.setattr(T, "BUDGETS", {"step1": 25, "rooms": 6, "mics_eq": 10})
-    real = TK.j0_judge
-    monkeypatch.setattr(TK, "j0_judge", lambda x32, *a: by_level(x32, 0.8))
+    real = TK.half_judge
+    monkeypatch.setattr(TK, "j0_judge", lambda x32, *a: by_level(x32, 0.8))      # A2's folders
+    monkeypatch.setattr(TK, "half_judge", level_halves)                          # Phase B's: `window_judge` reads it on both halves
     for tag in (SONG, OTHER):
         stored_song(tmp_path, tag)
     T.stub_draw(tmp_path)
@@ -919,7 +925,7 @@ def test_a_blank_reference(songs):
 def test_the_searchs_own_refusals(songs, monkeypatch):
     rec = no_route(songs, T.stub_settings(), "start_miss", off=lambda n: 1.0 if n == 0 else 1.5)
     assert (folder_of(songs) / "search-rerun.json").exists() and rec["trim"] is None
-    monkeypatch.setattr(TK, "j0_judge", lambda *a: lambda y, xs=None: (math.inf, -1.0, "x"))
+    monkeypatch.setattr(TK, "half_judge", lambda *a: lambda y, half: math.inf)
     no_route(songs, T.stub_settings(), "start_score", tag=OTHER)
 
 
@@ -976,18 +982,416 @@ def test_a_changed_copy_is_refused(songs):
 def test_the_real_judge_through_the_route(songs, monkeypatch):
     """The stored carrier, the blanked stem and the lag reach the real J0: a stub that darkens with the treble finds it."""
     np = need_audio()
-    monkeypatch.setattr(TK, "j0_judge", songs.judge)
+    monkeypatch.setattr(TK, "half_judge", songs.judge)
+    tag = "stub-07"
+    stored_song(songs.data, tag, n=492000)                                       # both halves whole
 
     class Dark(T.StubRenderer):
         def render(self, di, select, x):
             return coloured(np.asarray(super().render(di, select, x), np.float64), 0.9 * (1 - unit_of(x, TREBLE)))
     seen = []
     given = T.stub_settings(**{TREBLE: "0"})
-    rec = TK.song_route(SONG, given, "crunch", data=songs.data, make=lambda: Dark(lambda x: 1.0), **{
+    rec = TK.song_route(tag, given, "crunch", data=songs.data, make=lambda: Dark(lambda x: 1.0), **{
         "log": seen.append, "config": {**CONFIG, "latency": MORGAN}})
-    found = json.loads((folder_of(songs) / "search.json").read_text())
+    found = json.loads((folder_of(songs, tag) / "search.json").read_text())
     assert rec["route"] == "search" and found["final_fresh"]["value"] < 0.8 * found["step1"]["start"]["value"]
+    lines = TK.read_halves(folder_of(songs, tag) / "halves.jsonl")
+    assert all(x["value"] == (x["a"] + x["b"]) / 2 and x["a"] != x["b"] for x in lines) and rec["halves"]["used"] == ["A", "B"]
     assert float(rec["settings"][TREBLE]) > 0 and not any(str(found["final_fresh"]["value"])[:6] in m for m in seen)
+
+
+# --- Phase B's form of the route ----------------------------------------------------------------------------------------------------------
+
+LEFT, RIGHT = T.CAB_ON["left"], T.CAB_ON["right"]
+NEW_FIELDS = {"untrimmed", "halves", "kept", "both_off", "beside"}
+
+
+def one_cab(x):
+    """Right alone sounds best, both cabs next, left alone (the start) worst; no cab is silent."""
+    s = T.to_s(x)
+    left, right = T.is_on(s, LEFT), T.is_on(s, RIGHT)
+    return loud(x) * (0.0 if not (left or right) else 0.8 if not left else 0.55 if right else 0.35)
+
+
+@pytest.mark.parametrize("mode", ["reuse", "fresh"])
+def test_the_trim_never_renders_or_returns_both_cabs_off(songs, monkeypatch, mode):
+    """The start has the left cab alone, the answer the right alone: putting one switch back alone asks for neither."""
+    monkeypatch.setattr(T, "BUDGETS", {"step1": 60, "rooms": 16, "mics_eq": 10})
+    given = T.stub_settings(**{LEFT: "true", RIGHT: "false", T.MIC_KEYS["left"]: "3", T.MIC_KEYS["right"]: "3"})
+    guards, real = [], TK.never_both_off
+    monkeypatch.setattr(TK, "never_both_off", lambda make: guards.append(real(make)) or guards[-1])
+    rec = route(songs, given, gain=one_cab, config={**CONFIG, "mode": mode})
+    answer = rec["untrimmed"]
+    assert (answer[LEFT], answer[RIGHT]) == ("false", "true") and rec["route"] == "search"
+    assert rec["both_off"] == len(guards[0].both_off) >= 1 and guards[0].turned_away == rec["both_off"] * (1 + (mode == "fresh"))
+    assert not T.both_cabs_off(rec["settings"])
+    assert not any(T.both_cabs_off(T.to_s(x)) for r in songs.made for x in r.calls)
+    assert rec["renders"] == sum(r.renders for r in songs.made)                  # what the guard answered is no render
+
+
+@pytest.mark.parametrize("mode,calls", [("reuse", 1), ("fresh", 2)])
+def test_the_guard_answers_silence_without_the_plugin(mode, calls):
+    np = need_audio()
+    make, made = maker(loud)
+    guard = TK.never_both_off(T.silence_stops(make, lambda m: None))
+    assert T.silence_stops(guard) is guard                                       # search does not wrap it again
+    x32, good = noise(), T.to_x(T.stub_settings())
+    off = T.to_x(T.stub_settings(**dict.fromkeys(T.CAB_ON.values(), "false")))
+    session = T.Session(guard, x32, good, mode)
+    for x in (off, good, off):                                                   # in fresh mode the very first is one, too
+        assert bool(np.any(session.render(x))) == (x is good)
+    session.close()
+    assert guard.turned_away == 2 * calls and len(guard.both_off) == 1 and all(r.closed for r in made)
+    assert session.renders - guard.turned_away == sum(r.renders for r in made)
+    assert T.stub_judge()(np.zeros(100))[0] == math.inf
+
+
+def test_a_start_a_final_or_a_level_check_with_both_cabs_off_is_a_fault(songs, monkeypatch):
+    from learn import tk_render as R
+
+    dead = dict.fromkeys(T.CAB_ON.values(), "false")
+    given, real_start, real_search, real_trim, real_stage = T.stub_settings(), R.choose_start, TK.search, TK.trim, TK._dry_stages
+
+    def stages(*a):
+        two = real_stage(*a)
+        return {**two, "xb": T.to_x({**T.to_s(two["xb"]), **dead}), "seen": {**two["seen"]}}
+
+    def answer(*a, **kw):
+        rec = real_search(*a, **kw)
+        return {**rec, "answer": {"settings": {**rec["answer"]["settings"], **dead}}}
+
+    def start(s, f):
+        form, x, changes = real_start(s, f)
+        return form, T.to_x({**T.to_s(x), **dead}), changes
+    cases = {"the start": (R, "choose_start", start), "the final": (TK, "search", answer), "the untrimmed render": (TK, "_dry_stages", stages),
+             "the level check": (TK, "trim", lambda *a, **kw: (lambda out: {**out, "settings": {**out["settings"], **dead}})(real_trim(*a, **kw)))}
+    for i, (what, (where, name, fake)) in enumerate(cases.items()):
+        tag = f"stub-0{i + 6}"
+        stored_song(songs.data, tag)
+        with monkeypatch.context() as m:
+            m.setattr(where, name, fake)
+            with pytest.raises(RuntimeError, match=f"{what} has both cabs off"):
+                route(songs, given, tag=tag)
+        assert not any(T.both_cabs_off(T.to_s(x)) for r in songs.made for x in r.calls)
+        assert not (folder_of(songs, tag) / "route.json").exists()
+
+
+def test_the_window_is_judged_on_both_halves(monkeypatch, tmp_path):
+    np = need_audio()
+    n, path = 492000, tmp_path / "halves.jsonl"
+    di = guitar(3, n / 48000).astype(np.float32)
+    ref, y = coloured(di, 0.3), coloured(di, 0.7)
+    half = TK.half_judge(di, ref, 0, MORGAN)
+    judge = TK.window_judge(di, ref, 0, MORGAN, path)
+    assert (judge.used, judge.blank) == (["A", "B"], [])
+    a, b = half(y, "A"), half(y, "B")
+    value, peak, sha = judge(y)
+    assert value == (a + b) / 2 and a != b and (peak, sha) == TK.j0_judge(di, ref, 0, "A", MORGAN)(y)[1:]
+    judge.part = "trim"
+    bad = y.copy()
+    bad[100000] = np.nan
+    assert judge(bad)[:2] == (math.inf, None) and judge(np.zeros(n))[0] == math.inf
+    lines = TK.read_halves(path)
+    assert [x["part"] for x in lines] == ["search", "trim", "trim"] and lines[0] == {
+        "part": "search", "value": value, "a": a, "b": b, "render_sha256": sha}
+    assert (lines[2]["a"], lines[2]["b"]) == (math.inf, math.inf)                # unusable is a score; left out is null
+    for lo, hi, used in ((0, 264000, "B"), (264000, n, "A"), (0, n, "")):        # 5.5 s: the halves' border
+        blank = ref.copy()
+        blank[lo:hi] = 0.0
+        one = TK.window_judge(di, blank, 0, MORGAN, path)
+        assert one.used == list(used) and sorted(one.used + one.blank) == ["A", "B"]
+        assert one(y)[0] == (half(y, used) if used else math.inf)
+        line = TK.read_halves(path)[-1]
+        assert [line[h] is None for h in "ab"] == [h not in one.used for h in "AB"]
+
+
+def test_a_line_cut_off_spoils_only_itself(tmp_path):
+    path = tmp_path / "halves.jsonl"
+    TK._add_line(path, {"value": 1.0})
+    path.write_text(path.read_text() + '{"value": 2')
+    TK._add_line(path, {"value": 3.0})
+    assert [x["value"] for x in TK.read_halves(path)] == [1.0, 3.0] and TK.read_halves(tmp_path / "none") == []
+
+
+def test_a2s_folder_keeps_a2s_form_and_half_a_gives_the_same_route(songs, monkeypatch):
+    """With the judge set to half A, Phase B's route is A2's, field for field."""
+    given, where, window = T.stub_settings(**WET), T.path_of("check_song", songs.data, tag=SONG), TK.window_judge
+
+    def half_a(x32, ref, lag, latency, path=None):
+        judge = window(x32, ref, lag, latency)
+        judge.used, judge.blank = ["A"], ["B"]
+        return judge
+    monkeypatch.setattr(TK, "j0_judge", lambda x32, ref, lag, half, latency: half_a(x32, ref, lag, latency))
+    songs.phase("A2")
+    old = route(songs, given, folder=where)
+    assert not NEW_FIELDS & set(old) and not list(where.glob("kept-*")) and not (where / "halves.jsonl").exists()
+    songs.phase("B")
+    monkeypatch.setattr(TK, "window_judge", half_a)
+    new = route(songs, given)
+    clock = {"seconds", "time"}
+    assert set(new) - set(old) == NEW_FIELDS
+    old["search"].pop("path"), new["search"].pop("path")                         # the folder's own
+    assert {k: v for k, v in new.items() if k not in NEW_FIELDS | clock} == {k: v for k, v in old.items() if k not in clock}
+
+
+def test_a_song_keeps_its_three_renders_and_what_the_search_did(songs):
+    np = need_audio()
+    given = T.stub_settings(**WET)
+    rec, folder = route(songs, given), folder_of(songs)
+    found, first = (json.loads((folder / f"{n}.json").read_text()) for n in ("search", "start"))
+    assert set(rec["kept"]) == set(T.SONG_KEPT) and rec["untrimmed"] == found["answer"]["settings"] and rec["both_off"] == 0
+    assert rec["kept"]["start"] == first["render_sha256"] and rec["kept"]["untrimmed"] == found["final_fresh"]["render_sha256"]
+    assert rec["kept"]["trimmed"] == rec["trim"]["passes"][-1]["final_fresh"]["render_sha256"]
+    x32 = np.load(folder / "carrier.npy")
+    for name, s in (("start", found["start_settings"]), ("untrimmed", rec["untrimmed"])):
+        y = np.load(folder / f"kept-{name}.npy")
+        assert y.dtype == np.float64 and np.array_equal(y, np.asarray(x32, np.float64) * loud(T.to_x(s)))
+    assert all(TK.kept_sha(folder / f"kept-{k}.npy") == sha for k, sha in rec["kept"].items())
+    lines = TK.read_halves(folder / "halves.jsonl")
+    one, two = TK.trial_lines(found, lines)
+    assert [x["value"] for x in one] == found["step1"]["curve"] and len(two) == len(found["step2"]["trace"])
+    assert {x["part"] for x in lines} == {"search", "trim"}
+    assert rec["beside"]["half_a_pick"] == {"step1": found["step1"]["best_index"], "step2": rec["beside"]["half_a_pick"]["step2"], "same": True}
+
+
+def test_a_lost_render_is_made_again_held_to_its_score_and_counted(songs, monkeypatch):
+    given = T.stub_settings()
+    real = TK.stock_lufs
+
+    def stop(*a):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(TK, "stock_lufs", stop)
+    with pytest.raises(KeyboardInterrupt):
+        route(songs, given)
+    monkeypatch.setattr(TK, "stock_lufs", real)
+    folder = folder_of(songs)
+    before = json.loads((folder / "search.json").read_text())["renders"]
+    (folder / "kept-start.npy").unlink()
+    np = need_audio()
+    np.save(folder / "kept-untrimmed.npy", np.ones(N_STEM + 1000000))            # another render under its name
+    with pytest.raises(RuntimeError, match="did not render back"):
+        route(songs, given, gain=lambda x: 0.5 * loud(x))
+    rec = route(songs, given)
+    assert rec["route"] == "search" and rec["renders"] == before + sum(r.renders for r in songs.made)
+    assert set(rec["kept"]) == set(T.SONG_KEPT)
+    assert all(TK.kept_sha(folder / f"kept-{k}.npy") == sha for k, sha in rec["kept"].items())
+    assert T.tkp_code(TK.pre_doc(SONG, "first", songs.data)) == "TKP-ok"         # the kept lines do not hide the search's
+
+
+def test_when_the_search_answer_stands_its_own_render_is_kept(songs, monkeypatch):
+    real = TK.trim
+
+    def kept_answer(rec, *a, **kw):
+        out = real(rec, *a, **kw)
+        out["record"]["kept"] = "search_answer"
+        return {**out, "settings": rec["answer"]["settings"]}
+    monkeypatch.setattr(TK, "trim", kept_answer)
+    np = need_audio()
+    monkeypatch.setattr(T, "BUDGETS", {"step1": 60, "rooms": 6, "mics_eq": 10})
+    rec = route(songs, T.stub_settings(), gain=faint)
+    assert rec["trim"]["passes"][-1]["trim"]["steps"]                            # the trimmed render is another one
+    y = np.load(folder_of(songs) / "kept-trimmed.npy")
+    assert np.array_equal(y, np.asarray(np.load(folder_of(songs) / "carrier.npy"), np.float64) * faint(T.to_x(rec["untrimmed"])))
+    assert rec["renders"] == sum(r.renders for r in songs.made)
+
+
+def test_the_beside_line_reads_the_stored_search(monkeypatch, tmp_path):
+    T.install_stubs(monkeypatch, "tk_render")
+    x32, (make, made), start = noise(), maker(loud), start_of(**{RIGHT: "false"})
+    rec = run(tmp_path, make, start, judge=by_level(x32, 0.8), x=x32, budget=120)
+    trials, trace = rec["step1"]["trials"], rec["step2"]["trace"]
+    values = [t["value"] for t in trials]
+    lines = [{"part": "search", "value": v, "a": v, "b": v, "render_sha256": "0"} for v in values + [t["value"] for t in trace]]
+    lines.append({"part": "search", "value": rec["final_fresh"]["value"], "a": 1.0, "b": 1.0, "render_sha256": rec["final_fresh"]["render_sha256"]})
+    earlier = [{"part": "search", "value": 9.0, "a": 9.0, "b": 9.0, "render_sha256": "1"}]
+    got = TK.song_beside(rec, earlier + lines, FACTORY)
+    assert got["half_a_pick"]["step1"] == rec["step1"]["best_index"] and got["half_a_pick"]["same"] is True
+    lines[3]["a"] = 1e-6                                                         # half A alone would have stopped there
+    assert TK.song_beside(rec, lines)["half_a_pick"] == {**got["half_a_pick"], "step1": 3, "same": False}
+    for spoiled in (lines[:-1], [{**x, "a": None} for x in lines], [{**x, "value": 5.0} if i == 7 else x for i, x in enumerate(lines)], []):
+        assert TK.song_beside(rec, spoiled)["half_a_pick"] is None
+    best, whole = [min(values[:i]) for i in range(1, len(values) + 1)], math.log(values[0] / min(values))
+    assert got["gain_share"] == {str(c): pytest.approx(math.log(values[0] / best[min(c, len(best)) - 1]) / whole) for c in T.GAIN_TRIALS}
+    assert got["gain_share"]["200"] == 1.0 and TK.song_beside(rec, [])["switches"] is None
+    at, tried, kept = 0, 0, 0                                                    # one switch of step 1 counted by hand
+    key = T.DRIVES[0]
+    assert T.SPEC[key][0] == "switch"
+    for i, t in enumerate(trials):
+        moved = t["t"][key] != trials[at]["t"][key]
+        tried += moved
+        if values[i] < min(values[:i] or [math.inf]):
+            kept, at = kept + moved, i
+    assert got["switches"][key] == {"tried": tried, "kept": kept} and tried > 0
+    rooms = [k for k in T.rooms_keys({**rec["start_settings"], RIGHT: "false"}) if T.SPEC[k][0] == "switch"]
+    assert rooms and rec["step2"]["start_kind"] == "canonical" and any(got["switches"][k]["tried"] for k in rooms if k in got["switches"])
+    assert set(got["switches"]) >= {key, T.COMP[0]} and all(n["kept"] <= n["tried"] for n in got["switches"].values())
+
+
+def test_the_trial_a_least_gain_would_have_halved_the_step_at(monkeypatch, tmp_path):
+    """A plugin where only one control matters, and soon hardly: a later sweep gains less than the tolerance, though something."""
+    T.install_stubs(monkeypatch, "tk_render")
+    x32, (make, made) = noise(), maker(lambda x: 0.4 + 0.2 * unit_of(x, VOLUME) + 0.0002 * smooth(x))
+    rec = run(tmp_path, make, start_of(), judge=by_level(x32, 0.9), x=x32, budget=200)
+    got = TK.song_beside(rec, [], FACTORY)["least_gain_trial"]
+    from learn import knob_ceiling as K
+
+    shuffled, counts, search = [], [], K.coord_search
+
+    class Counted(K.random.Random):                                              # a sweep shuffles its dims once
+        def shuffle(self, x):
+            shuffled.append(len(x))
+            return super().shuffle(x)
+
+    def counted(*a, **kw):
+        out = search(*a, **kw)
+        counts.append(len(shuffled))
+        return out
+    with monkeypatch.context() as m:
+        m.setattr(K.random, "Random", Counted)
+        m.setattr(K, "coord_search", counted)
+        sweeps = TK.replay(rec, FACTORY)["step1"]["sweeps"]
+    assert len(sweeps) == counts[0] > 1
+    curve = [min(rec["step1"]["curve"][:i + 1]) for i in range(200)]
+    small = [hi for lo, hi in zip(sweeps, sweeps[1:]) if math.log(curve[lo - 1] / curve[hi - 1]) < T.SEARCH_TOL]
+    assert sweeps[0] == 1 and sweeps == sorted(sweeps) and got is not None and got <= small[0] and got in sweeps
+
+
+def test_a_stop_is_recorded_and_its_folder_never_runs_again(songs):
+    given = T.stub_settings()
+
+    def silent(n):
+        return 0.0 if n == 9 else 1.0
+
+    def crash(n):
+        if n == 9:
+            raise RuntimeError("the plugin died")
+        return 1.0
+
+    def checked(off, tag=SONG, **kw):
+        make, songs.made = maker(loud, off)
+        return TK.checked_route(tag, given, "crunch", data=songs.data, make=make, **{**QUIET, **kw})
+    for tag, off, why in ((SONG, silent, "SilentTrial: SILENT RENDER"), (OTHER, crash, "RuntimeError: the plugin died")):
+        assert checked(off, tag) is None
+        fault = json.loads((folder_of(songs, tag) / "fault.json").read_text())
+        assert fault["why"].startswith(why) and fault["tag"] == tag and not (folder_of(songs, tag) / "route.json").exists()
+        assert checked(lambda n: 1.0, tag) is None and songs.made == []          # not tried again
+        with pytest.raises(SystemExit, match="never runs again"):
+            route(songs, given, tag=tag)
+        assert songs.made == []
+    with pytest.raises(SystemExit):                                              # a refusal is no stop
+        TK.checked_route("stub-09", given, "neither", data=songs.data, **QUIET)
+    assert not (folder_of(songs, "stub-09") / "fault.json").exists()
+
+
+def test_a_stopped_song_runs_once_more_after_its_cause_and_a_second_stop_ends_it(songs):
+    """STOPPED_RULE, through the real guard."""
+    given, die = T.stub_settings(), lambda n: 0.0 if n == 9 else 1.0
+
+    def checked(tag, off=lambda n: 1.0, pass2=False):
+        make, songs.made = maker(loud, off)
+        return TK.checked_route(tag, given, "crunch", data=songs.data, make=make, pass2=pass2, **QUIET)
+    third = "stub-06"
+    stored_song(songs.data, third)
+    for tag in (OTHER, third):
+        assert T.run_state(tag, songs.data) == "open"
+        with pytest.raises(SystemExit, match="did not stop"):
+            checked(tag, pass2=True)
+        assert checked(tag, die) is None and T.run_state(tag, songs.data) == "stopped"
+        with pytest.raises(SystemExit, match="the cause of its stop is not recorded"):
+            checked(tag, pass2=True)
+        cause = T.path_of("cause", songs.data, tag=tag)
+        cause.write_text(json.dumps(T.cause_doc(tag, songs.data, "made up")))
+    good = checked(OTHER, pass2=True)
+    assert good["route"] == "search" and T.run_state(OTHER, songs.data) == "done"
+    assert T.counted_folder(OTHER, songs.data) == T.path_of("song_pass2", songs.data, tag=OTHER)
+    assert checked(OTHER, pass2=True) == json.loads(json.dumps(good)) and songs.made == []    # a run that resumes reads it
+    assert checked(third, die, pass2=True) is None and T.run_state(third, songs.data) == "no_card"
+    assert not (T.counted_folder(third, songs.data) / "route.json").exists()
+    assert checked(third, pass2=True) is None and songs.made == []
+    with pytest.raises(SystemExit, match="stopped twice"):
+        T.require_song(third, T.path_of("song_pass2", songs.data, tag=third), songs.data)
+
+
+def test_the_pre_record_is_read_from_the_folder_alone(songs, monkeypatch):
+    given, folder = T.stub_settings(**WET), folder_of(songs)
+    with pytest.raises(SystemExit, match="has not come to an end"):
+        TK.pre_doc(SONG, "first", songs.data)
+    rec = route(songs, given)
+    found = json.loads((folder / "search.json").read_text())
+
+    def pre(**kw):
+        doc = TK.pre_doc(SONG, "first", songs.data, **kw)
+        assert T.record_problems("pre", doc) == [] and json.loads(json.dumps(doc)) == doc
+        return doc
+    doc, trials = pre(), len(found["step1"]["trials"]) + len(found["step2"]["trace"])
+    assert T.tkp_code(doc) == "TKP-ok" and doc["halves"] == {"trials": trials, "both": trials, "blank": []}
+    assert doc["kept"] == list(T.SONG_KEPT) and doc["renders"] == rec["renders"] and doc["final_ln"] == 0.0 and doc["pass"] == 1
+    kept, lines, stored = folder / "kept-trimmed.npy", folder / "halves.jsonl", folder / "route.json"
+    good = {p: p.read_bytes() for p in (kept, lines, stored)}
+
+    def spoiled(path, data):
+        path.write_bytes(data)
+        out = pre()
+        path.write_bytes(good[path])
+        return out
+    np = need_audio()
+    np.save(kept, np.ones(N_STEM + 10))
+    other = kept.read_bytes()
+    assert spoiled(kept, other)["kept"] == ["start", "untrimmed"]
+    assert spoiled(lines, good[lines] + b"\n")["halves"]["both"] == 0            # not the lines the route closed with
+    route_doc = json.loads(good[stored])
+    assert T.tkp_code(spoiled(stored, json.dumps({**route_doc, "route": "fallback", "code": "tame_level"}).encode())) == "TKP-hold"
+    with pytest.raises(SystemExit, match="another song's"):
+        spoiled(stored, json.dumps({**route_doc, "tag": OTHER}).encode())
+    stored.write_bytes(good[stored])
+    assert T.tkp_code(pre()) == "TKP-ok"
+    final = found["final_fresh"]["value"]
+    (folder / "search.json").write_text(json.dumps({**found, "final_fresh": {**found["final_fresh"], "value": 1.02 * final}}))
+    assert pre()["final_ln"] == pytest.approx(math.log(1.02)) and T.tkp_code(pre()) == "TKP-open"
+
+
+@pytest.mark.parametrize("half,code", [(None, "TKP-ok"), ("B", "TKP-open")])
+def test_a_trial_too_quiet_to_score_holds_both_scores_and_a_blank_half_does_not(songs, monkeypatch, half, code):
+    """N1: a pedal at level 0 plays 120 dB down and reads infinite on both halves; that is a score."""
+    def pedal(x32, ref, lag, latency):
+        level = level_halves(x32, ref, lag, latency)
+        quiet = 0.05 * float(abs(x32).max())
+        return lambda y, h: math.inf if float(abs(y).max()) < quiet else level(y, h)
+    monkeypatch.setattr(TK, "half_judge", pedal)
+    if half:
+        monkeypatch.setattr(TK, "sounding_halves", lambda ref: ["A"])
+    rec = route(songs, T.stub_settings(), gain=lambda x: loud(x) * (1e-6 if T.is_on(T.to_s(x), T.DRIVES[0]) else 1.0))
+    lines = TK.read_halves(folder_of(songs) / "halves.jsonl")
+    assert rec["route"] == "search" and any(x["a"] == math.inf for x in lines) and rec["halves"]["blank"] == ([half] if half else [])
+    doc = TK.pre_doc(SONG, "first", songs.data)
+    assert T.tkp_code(doc) == code and doc["halves"]["both"] == (0 if half else doc["halves"]["trials"])
+
+
+def test_a_check_songs_stop_and_its_second_pass_are_read(songs, monkeypatch):
+    """The first song stops, its one more pass comes through; and a fallback is a hold."""
+    given = T.stub_settings()
+    make, _ = maker(loud, lambda n: 0.0 if n == 9 else 1.0)
+    assert TK.checked_route(SONG, given, "crunch", data=songs.data, make=make, **QUIET) is None
+    doc = TK.pre_doc(SONG, "first", songs.data)
+    assert T.record_problems("pre", doc) == [] and T.tkp_code(doc) == "TKP-fault" and doc["fault"].startswith("SilentTrial")
+    T.path_of("pre", songs.data, tag=SONG).write_text(json.dumps(doc))
+    with pytest.raises(SystemExit, match="does not hold TKP-ok"):                # the others wait for its second pass
+        TK.checked_route(OTHER, given, "crunch", data=songs.data, make=make, **QUIET)
+    make, _ = maker(loud)
+    assert TK.checked_route(SONG, given, "crunch", data=songs.data, make=make, pass2=True, **QUIET)["route"] == "search"
+    again = TK.pre_doc(SONG, "first", songs.data, True)
+    assert T.tkp_code(again) == "TKP-ok" and again["pass"] == 2 and again["check"] == "first"
+    T.path_of("pre_pass2", songs.data, tag=SONG).write_text(json.dumps(again))
+    assert TK.checked_route(OTHER, given, "crunch", data=songs.data, make=make, **QUIET)["route"] == "search"
+
+
+def test_a_fallback_keeps_no_audio_it_does_not_have(songs):
+    rec = no_route(songs, T.stub_settings(), "start_miss", off=lambda n: 1.0 if n == 0 else 1.5)
+    assert set(rec["kept"]) == {"start"} and rec["untrimmed"] is None is rec["beside"]
+    doc = TK.pre_doc(SONG, "first", songs.data)
+    assert T.tkp_code(doc) == "TKP-fault" and doc["final_ln"] is None
+    rec = no_route(songs, T.stub_settings(**{"parameters/transpose": "2"}), "transpose", tag=OTHER)
+    assert rec["kept"] == {} and rec["halves"] == {"used": ["A", "B"], "blank": [], "sha256": None}
 
 
 # --- what may run ---------------------------------------------------------------------------------------------------------------------------
@@ -1018,9 +1422,14 @@ def test_the_command_takes_the_song_from_brd_tk_nows_entry(songs, monkeypatch, c
     now.load_entry = lambda data=None, entry=None: {SONG: {"settings": T.stub_settings(), "cls": "crunch"}}
     monkeypatch.setitem(sys.modules, "learn.board_tk_now", now)
     monkeypatch.setattr(learn, "board_tk_now", now, raising=False)
-    monkeypatch.setattr(TK, "song_route", lambda tag, given, cls, **kw: got.append((tag, cls, kw["data"])))
+    monkeypatch.setattr(TK, "checked_route", lambda tag, given, cls, **kw: got.append((tag, cls, kw["data"], kw["pass2"])) or {})
     TK.main(["song", SONG, "--data-dir", str(songs.data)])
-    assert got == [(SONG, "crunch", str(songs.data))]
+    assert got == [(SONG, "crunch", str(songs.data), False)]
+    with pytest.raises(SystemExit, match="one more pass follows"):               # its check is TKP-ok
+        TK.main(["song", SONG, "--pass2", "--data-dir", str(songs.data)])
+    monkeypatch.setattr(TK, "checked_route", lambda *a, **kw: None)
+    with pytest.raises(SystemExit, match="its route stopped"):
+        TK.main(["song", SONG, "--data-dir", str(songs.data)])
     with pytest.raises(SystemExit, match="holds no preset"):
         TK.main(["song", OTHER, "--data-dir", str(songs.data)])
 

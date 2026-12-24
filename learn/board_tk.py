@@ -11,9 +11,10 @@ the interfaces and stand-ins U1-U5 code against. Zero renders.
 KEY_B_GO): brd-tame's steps on Tone King X, started from brd-tk-now's preset; no training. `brd-tk-dial`:
 brd-dial's approach on Tone King X; no training before brdi-1 is read.
 
-**Phase B** (KEY_AMEND_5; plan v2 of 2026-12-24). UB1 (tk_route), UB2 (board_tk_now) and UB3 (board_tk_page) code against
+**Phase B** (KEY_AMEND_5, KEY_AMEND_6; plan v2 of 2026-12-24). UB1 (tk_route), UB2 (board_tk_now) and UB3 (board_tk_page) code against
 SIGNATURES, SIGNATURES_B, the rules FIRST_SONG_RULE to SURVEY6_RULE, and the stand-ins `stub_songs`, `stub_entry("B", data)` and
-`install_stubs`. The first song run is the check (`tkp_state`, `song_refusal`); the others wait for its cell on main.
+`install_stubs`. The first song run is the check (`tkp_state`, `song_refusal`); the others wait for its cell on main. Another song
+that stops runs once more after its cause is recorded (STOPPED_RULE, `run_state`).
 
 **The reads.** Deciding: `brdtk-1`, by ear on released songs, brd-tk-tame against brd-tk-now (BRDTK_TABLE). Phase A (TKR:
 the renderer; TKS: the search) is a machinery check and Phase C (TKC, the channel cell) is labels: diagnostics, never a
@@ -76,6 +77,7 @@ KEY_HOLD_B = KEY + "_hold_b"                       # the cause and the fix of A2
 KEY_SONG_AGAIN = KEY + "_song_again"               # what the song's one more run read, after KEY_HOLD_B
 KEY_RECIPE_2 = KEY + "_recipe_2"                   # recipe-2.json's sha256: Tone King's own server (2026-12-24)
 KEY_AMEND_5 = KEY_AMEND + "_5"                     # 2026-12-24: Phase B as the user said yes to it (plan v2)
+KEY_AMEND_6 = KEY_AMEND + "_6"                     # 2026-12-24: a song that is not a check and stops (STOPPED_RULE)
 KEY_PRE = KEY + "_pre"                             # the first song's TKP cell and its `pre` record by hash: it opens the others
 KEY_PRE_LEAD = KEY_PRE + "_lead"                   # the same for the first Lead song, when a brd-tk-now preset is on Lead
 KEY_PRE_FIX = {"first": KEY_PRE + "_fix", "lead": KEY_PRE_LEAD + "_fix"}    # the cause and the fix of a TKP-hold, before its one more pass
@@ -85,7 +87,7 @@ KEY_RELEASED_MORE = KEY_RELEASED + "_more"         # KEY_RELEASED for those 4 ca
 KEY_READ_MORE = KEY_READ + "_more"                 # KEY_READ for the 11 cards together
 KEY_READ_MORE_OUT = KEY_READ_MORE + "_outcome"
 PRE_KEYS = {"first": KEY_PRE, "lead": KEY_PRE_LEAD}    # {a check: its key}
-LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_AMEND_6, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
               KEY_READINGS, *PRE_KEYS.values(), *KEY_PRE_FIX.values(), KEY_SONGS, KEY_MORE_GO, KEY_RELEASED_MORE, KEY_READ_MORE,
               KEY_READ_MORE_OUT)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
@@ -158,7 +160,8 @@ FILES = {
     "fit_run": "fit/runs/{cls}__{unit}__{channel}", "fit_report": "fit/report.json", "centres": "fit/centres.json",
     "now_map": "now/map.json", "now_collect": "now/collect.json", "now_entry": "now/entry.json",
     "now_preset": "now/presets/{tag}.json",
-    "song": "songs/{tag}", "song_pass2": "songs-pass2/{tag}",    # the second: a check song's one more pass (FIRST_SONG_RULE)
+    "song": "songs/{tag}", "song_pass2": "songs-pass2/{tag}",    # the second: a song's one more pass (FIRST_SONG_RULE, STOPPED_RULE)
+    "cause": "songs-check/{tag}-cause.json",       # STOPPED_RULE's cause, written by the orchestrator
     "pre": "songs-check/{tag}.json", "pre_pass2": "songs-check/{tag}-pass2.json",
     "key": "page/key.json", "match": "page/match.json", "cards": "page/cards.json", "answers": "page/answers.json",
     "read": "page/read.json", "survey6_flag": "survey6-answered.json",
@@ -1129,6 +1132,11 @@ FIRST_SONG_RULE = ("there is no separate check run. The first song run is `a2_so
                    "kept, and the last one is read, sealed and used. There is no third pass. For a check song a render that is silent "
                    "after the plugin has sounded still stops the run and is never scored (SILENCE_RULE); it is recorded as "
                    "TKP-fault by its name, and the one more pass is this rule's")
+STOPPED_RULE = ("a song that is not a check and stops on a crash or a silent render: the stop is recorded in its folder (fault.json), nothing "
+                "of it is scored, and the run ends there. Once its cause is recorded beside the checks' records (songs-check/, kept "
+                "outside git, naming that stop by its sha256), the song runs once more, in songs-pass2/. A second stop gives it no "
+                "card: it is reported with its reason, it counts as its given preset in the beside score, as a song that fell back does, "
+                f"and the other songs go on. There is no third run. One more run is up to {SONG_RENDERS} renders beyond Phase B's total")
 TKP_TABLE = _cells(
     ("TKP-fault", {"fault": True},
      "a crash, a silent or non-finite render, a start miss twice, or neither a preset nor a named fallback",
@@ -1305,6 +1313,7 @@ FITS_PER_CLASS = 15                                # units a class; each on both
 MIN_CELL = 15                                      # usable fits a class and channel before a centre is written
 USABLE_SHARE = 0.80
 CHECKPOINTS, FIRST_FITS, BUDGET_SHARE = (50, 100, 200), 24, 0.90
+GAIN_TRIALS = (50, 100, 150, 200)                  # ROUTE_STEPS' beside line: the share of step 1's gain by these trials
 TKC_RULE = ("labels, not a measurement. Per class, d = ln(final / start) on the held half B over both channels' usable fits, "
             "the mean's 90% interval clustered by unit (a unit's two channel fits share it). The pool takes the first cell, "
             "by order, that any class hits: it names the next step. The centres follow each class's own cell "
@@ -1624,9 +1633,40 @@ def check_open_refusal(check, entry, passes):
     return None
 
 
-def song_refusal(tag, tags, lead, entry, passes, pass2=False):
-    """(Pure.) FIRST_SONG_RULE: why this song of Phase B may not run now, or None. tags, lead: `check_tags`'; passes:
-    `check_open_refusal`'s; pass2: this is a check song's one more pass."""
+def stored_stop(tag, data=None):
+    """STOPPED_RULE: a song's recorded stop in songs/, or None. -> {"fault_sha256", "cause": does FILES['cause'] name this stop with a
+    cause, "again": its one more run's route record is there, "second": that run stopped too}."""
+    first, second = path_of("song", data, tag=tag), path_of("song_pass2", data, tag=tag)
+    if not (first / RUN_FILES["fault"]).exists():
+        return None
+    sha = hashlib.sha256((first / RUN_FILES["fault"]).read_bytes()).hexdigest()
+    try:
+        rec = json.loads(path_of("cause", data, tag=tag).read_text())
+        named = (not record_problems("cause", rec) and rec["tag"] == tag and rec["fault_sha256"] == sha
+                 and isinstance(rec["cause"], str) and bool(rec["cause"].strip()))
+    except (OSError, ValueError, AttributeError):
+        named = False
+    return {"fault_sha256": sha, "cause": named, "again": (second / RUN_FILES["route"]).exists(),
+            "second": (second / RUN_FILES["fault"]).exists()}
+
+
+def cause_doc(tag, data=None, cause=""):
+    """STOPPED_RULE: the body of FILES['cause'] for a song that stopped; the orchestrator fills in `cause`."""
+    return {"schema": SCHEMAS["cause"][0], "tag": tag, "fault_sha256": stored_stop(tag, data)["fault_sha256"], "cause": cause}
+
+
+def run_state(tag, data=None):
+    """Where a song that is not a check stands (STOPPED_RULE): 'done' (its route record is in `counted_folder`), 'stopped' (one stop: the
+    cause and one more run are next), 'no_card' (two stops) or 'open' (not run to an end). A check song's is its `pre` record."""
+    stop = stored_stop(tag, data)
+    if stop is None:
+        return "done" if (path_of("song", data, tag=tag) / RUN_FILES["route"]).exists() else "open"
+    return "no_card" if stop["second"] else "done" if stop["again"] else "stopped"
+
+
+def song_refusal(tag, tags, lead, entry, passes, pass2=False, stop=None):
+    """(Pure.) FIRST_SONG_RULE and STOPPED_RULE: why this song of Phase B may not run now, or None. tags, lead: `check_tags`'; passes:
+    `check_open_refusal`'s; pass2: this is the song's one more pass; stop: `stored_stop`'s."""
     if tag not in tags:
         return f"{tag} is not one of the songs"
     checks = check_tags(tags, lead)
@@ -1638,7 +1678,11 @@ def song_refusal(tag, tags, lead, entry, passes, pass2=False):
     if not pass2:
         return None
     if mine is None:
-        return f"{tag} is not a check's song: only that has one more pass"
+        if stop is None:
+            return f"{tag} is not a check's song and did not stop: it has no second run"
+        if stop["second"]:
+            return f"{tag} stopped twice: there is no third run, and it has no card"
+        return None if stop["cause"] else f"{tag}: the cause of its stop is not recorded ({FILES['cause'].format(tag='<tag>')})"
     if (mine, 2) in passes and passes[mine, 2][0] != "TKP-ok":     # one that is ok may be read again when the run resumes
         return f"the {mine} check has had its one more pass, {passes[mine, 2][0]}: there is no third"
     code = (passes.get((mine, 1)) or (None,))[0]
@@ -1668,8 +1712,11 @@ def stored_passes(checks, data=None):
 
 
 def counted_folder(tag, data=None):
-    """The folder whose route counts for a song: its one more pass's once that has a `pre` record, else songs/{tag}."""
-    return path_of("song_pass2" if path_of("pre_pass2", data, tag=tag).exists() else "song", data, tag=tag)
+    """The folder whose route counts for a song: its one more pass's once that has a `pre` record, or, after a stop, once it has come to
+    its end; else songs/{tag}. After two stops neither folder has a route record (`run_state` 'no_card')."""
+    stop = stored_stop(tag, data)
+    two = path_of("pre_pass2", data, tag=tag).exists() or stop is not None and (stop["again"] or stop["second"])
+    return path_of("song_pass2" if two else "song", data, tag=tag)
 
 
 def song_phase(tag, folder=None, data=None, a2_tag=None):
@@ -1697,7 +1744,7 @@ def require_song(tag, folder=None, data=None, entry=None):
     if phase == "B":
         lead = sealed_now(data, entry)["lead"]
         pass2 = folder is not None and pathlib.Path(folder) == path_of("song_pass2", data, tag=tag)
-        _stop(song_refusal(tag, tags, lead, entry, stored_passes(check_tags(tags, lead), data), pass2))
+        _stop(song_refusal(tag, tags, lead, entry, stored_passes(check_tags(tags, lead), data), pass2, stored_stop(tag, data)))
         require_quiet(data)
 
 
@@ -1976,6 +2023,7 @@ NOW_RULES = (
     "channel, and how many of the 11 presets are different once the effects are off (`distinct_dry`). The orchestrator is told that "
     "count before the page; it is not in the ledger and not told to the user before the page is answered, unless he asks",
     "the Morgan X User folder is hashed before the first run (SURVEY6_RULE)",
+    "the user is told, before he answers the page, that something about it is being held back, and that he gets it if he asks",
 )
 PAGE_RULES = (
     "the regular card layout, one card a song (CARD_RULE), blind letters in a seeded order a song, both letters with the same "
@@ -2048,6 +2096,7 @@ SCHEMAS = {
         "kept": "[SONG_KEPT names that are there and are the records' own renders]",
         "final_ln": "ln(the fresh final's score / the search's own value for it), None when there is none", "renders": "int",
         "seconds": "float"}),
+    "cause": ("tk-cause-1", {"tag": "", "fault_sha256": "its songs/ fault.json's", "cause": "text, the orchestrator's (STOPPED_RULE)"}),
     "folder_hashes": ("tk-folder-1", {"folder": "its name, no path", "files": "{name: sha256}", "time": ""}),
     "start": ("tk-start-1", {
         "part": "the song or unit id", "given_sha256": "settings_sha of the given preset (a fit: its factory start's)",
@@ -2110,7 +2159,8 @@ SCHEMAS = {
     "read": ("tk-read-1", {
         "key_sha256": "", "answers_sha256": "", "cards": "int", "answered": "int", "share": "brdtk_share's row",
         "state": "brdtk_state's", "code": "the BRDTK cell",
-        "beside": "BESIDE_READ_RULE's: {'unticked': brdtk_share's row or None, 'ratings', 'enough', 'ticked': {box: n}}"}),
+        "beside": "BESIDE_READ_RULE's: {'unticked': brdtk_share's row or None, 'ratings', 'enough', 'ticked': {box: n}, 'same_as_ties': "
+                  "brdtk_share's row with the same-sound songs as ties}"}),
 }
 
 
@@ -2250,15 +2300,16 @@ SIGNATURES = {
     },
     "board_tk_page": {                             # UB3 (U5): the entry's runner and brdtk-1's page. more: MORE_RULE's 4 cards, by
         "run(data=None, shard=(0, 1), make=None, log=print, pass2=False)":    # more_refusal, in the files whose names end in _more
-            "brd-tk-tame over board_tk.run_order's songs, from load_entry's presets and classes; resumes. A check song goes through "
-            "tk_route.checked_route, its `pre` record (tk_route.pre_doc) is written once, the body for its key is printed, and "
-            "the run stops there; the others through tk_route.song_route. What may run now is require_song's word, not this "
-            "function's. pass2: the check song's one more pass, in FILES['song_pass2']. One process at a time when a check runs. "
+            "brd-tk-tame over board_tk.run_order's songs, from load_entry's presets and classes; resumes. Every song goes through "
+            "tk_route.checked_route. A check song's `pre` record (tk_route.pre_doc) is written once, the body for its key is printed, and "
+            "the run stops there. The others by board_tk.run_state (STOPPED_RULE): a stop ends the run, with board_tk.cause_doc printed "
+            "for the orchestrator to fill in; 'no_card' is reported and passed over. What may run now is require_song's word, not this "
+            "function's. pass2: the one more pass, in FILES['song_pass2'], of the check song or else of each song that is 'stopped'. One process at a time when a check runs. "
             "Refuses by B",
         "morgan(when, data=None, user_dir=None)": "when 'before' or 'after' -> the folder_hashes record of the Morgan X User folder, "
             "written once; read only, no subfolder left out; 'after' also returns what differs from 'before'. Refuses by B",
         "beside(data=None)": "-> beside.json, once: BESIDE_READ_RULE's pooled score over the 11 songs, from the counted folders' half "
-            "scores of the start and the trimmed render (counted_folder), a song that fell back 0; zero renders; for the hand-back only. Refuses by B",
+            "scores of the start and the trimmed render (counted_folder), a song that fell back, or has no card after two stops, 0; zero renders; for the hand-back only. Refuses by B",
         "letters(presets, neutral, seed=None)": "(Pure.) {tag: {entry: S}} -> the key record's songs; no card by board_tk.same_sound",
         "write_key(data=None, more=False)": "-> key.json, once: `letters` over the 11 songs, `cards` board_tk.page_songs' "
             "(BRDTK-thin refuses there). Refuses by page_refusal",
@@ -2297,7 +2348,7 @@ SIGNATURES_B = {
             "sets ('search', 'trim'), written with each line. path (RUN_FILES['halves']): one JSON line a call, appended as it is "
             "judged: {'part', 'value', 'a', 'b', 'render_sha256'}, a half left out null; the lines of a run that was "
             "interrupted stay, and the last one with a render_sha256 is that render's",
-        "song_beside(rec, halves)": "(Pure.) a search record and halves.jsonl's lines -> {'half_a_pick': {'step1': index, 'step2': "
+        "song_beside(rec, halves, factory=None)": "(Pure; without the factory record the last two are None.) a search record and halves.jsonl's lines -> {'half_a_pick': {'step1': index, 'step2': "
             "index or None, 'same': bool}, 'gain_share': {'50', '100', '150', '200': share}, 'least_gain_trial': int or None, 'switches': "
             "{key: {'tried': n, 'kept': n}}}: ROUTE_STEPS' beside line, zero renders",
         "trim(rec, given, cls, given_lufs, x32, judge, make, factory, config, log=print, keep=None)":
@@ -2308,8 +2359,8 @@ SIGNATURES_B = {
             "after an interruption is rendered again, fresh, held to its stored score and counted), and the route schema's Phase B "
             "fields. A fallback keeps no audio it does not have",
         "checked_route(tag, given, cls, data=None, make=None, factory=None, config=None, log=print, pass2=False)":
-            "a check song's route: song_route in songs/{tag}, or in songs-pass2/{tag}. -> the route record, or None after a fault: a "
-            "RuntimeError, or a SilentTrial (FIRST_SONG_RULE), is written once to RUN_FILES['fault'] as {'schema', 'tag', 'why', 'time'} and "
+            "any Phase B song's route: song_route in songs/{tag}, or in songs-pass2/{tag}. -> the route record, or None after a stop: a "
+            "RuntimeError, or a SilentTrial (FIRST_SONG_RULE, STOPPED_RULE), is written once to RUN_FILES['fault'] as {'schema', 'tag', 'why', 'time'} and "
             "never tried again in that folder. Any other SystemExit is a refusal and passes on",
         "pre_doc(tag, check, data=None, pass2=False)": "-> the `pre` record (SCHEMAS) of a check song, from its folder's files alone: "
             "route.json or fault.json, search.json, halves.jsonl, the kept renders (each judged against its record's sha256). Zero "
@@ -2607,7 +2658,8 @@ def stub_entry(phase, data=None):
     draw = path_of("draw", data) if data is not None else None
     sha = hashlib.sha256(draw.read_bytes()).hexdigest() if draw is not None and draw.exists() else "0"
     e = {KEY: declaration(v1=True), KEY_AMEND: amendment(), KEY_AMEND_2: amendment(KEY_AMEND_2), KEY_AMEND_3: amendment(KEY_AMEND_3),
-         KEY_AMEND_4: amendment(KEY_AMEND_4), KEY_AMEND_5: amendment(KEY_AMEND_5), KEY_READINGS: {f: "0" for f in SEAL_FIELDS[KEY_READINGS]},
+         KEY_AMEND_4: amendment(KEY_AMEND_4), KEY_AMEND_5: amendment(KEY_AMEND_5),
+         KEY_AMEND_6: amendment(KEY_AMEND_6), KEY_READINGS: {f: "0" for f in SEAL_FIELDS[KEY_READINGS]},
          KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
@@ -2739,6 +2791,8 @@ def _stub_route(target, songs=None):
             raise SystemExit("the stub writes only under a test's own data root")
         require_song(tag, folder=folder, data=data)
         folder = path_of("song", data, tag=tag) if folder is None else pathlib.Path(folder)
+        if (folder / RUN_FILES["fault"]).exists():
+            raise SystemExit(f"{tag}: its route stopped in this folder")
         path, does = folder / RUN_FILES["route"], songs.get(tag)
         old = take_up(path, {"given_sha256": settings_sha(given)})
         if old:
@@ -2912,7 +2966,7 @@ PHASE_B_V1 = {                                     # KEY_AMEND_5's places as KEY
     "rules.route": [*ROUTE_STEPS[:3], "the staged search (BUDGETS: step 1, 2A, 2B) over `space`: J0 on the carrier against the stem, half A; "
                     "the final fresh", *ROUTE_STEPS[4:7], *ROUTE_STEPS[9:]],
     "rules.fallbacks.reference": "the stem's search half is blank",
-    "rules.now": list(NOW_RULES[:-2]), "rules.page": list(PAGE_RULES_V1),
+    "rules.now": list(NOW_RULES[:-3]), "rules.page": list(PAGE_RULES_V1),
     **{f"rules.{k}": ABSENT for k in ("both_cabs_off", "window", "first_song", "cards", "more", "install", "survey6", "beside_read",
                                       "CH_stock_row")},
     "rules.fallbacks.both_cabs_off": ABSENT, "read.page_answer": ABSENT,
@@ -2921,7 +2975,9 @@ PHASE_B_V1 = {                                     # KEY_AMEND_5's places as KEY
     "schemas.pre": ABSENT, "schemas.folder_hashes": ABSENT,
 }
 V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1, KEY_AMEND_4: INVISIBLE_V1,
-      KEY_AMEND_5: PHASE_B_V1}                     # {an amendment's key: {place: its text as KEY sealed it, or ABSENT}}
+      KEY_AMEND_5: PHASE_B_V1,
+      KEY_AMEND_6: {"rules.now": list(NOW_RULES[:-1]), "rules.stopped_song": ABSENT, "schemas.cause": ABSENT}}
+# {an amendment's key, in order: {place: its text before that amendment, or ABSENT}}. A place changed twice: `amendment` and `declaration`
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
 
@@ -2941,10 +2997,29 @@ def _ordered(table):
 def amendment(key=KEY_AMEND):
     """An amendment's body: KEY's row stays as it was sealed, and this one holds the new text of each of its places (AMENDED). Every
     phase refuses unless origin/main's ledger holds the row and each amendment exactly."""
-    now = {}
+    now, after = {}, list(V1)[list(V1).index(key) + 1:]
     for path in AMENDED[key]:
         d, k = _place(declaration(), path)
-        now[path] = d[k]
+        now[path] = next((V1[a][path] for a in after if path in V1[a]), d[k])    # a later amendment's place: what this one had put there
+    if key == KEY_AMEND_6:
+        return {
+            "declared": ("2026-12-24, after the review of the fifth amendment (PASS) and before anything of Phase B ran; a technical "
+                         "amendment by the orchestrator, on the reviewer's advice"),
+            "amends": KEY,
+            "reason": ("a song that is not a check and stops on a crash or a silent render had no declared ending: it came back to the "
+                       "orchestrator, and a repeat would have stopped at the same place"),
+            "changed_after_the_data": "no: no brd-tk-now preset, no song and no page of Phase B existed",
+            "check_text": {KEY_CHECK: ("one point of the audit that the row leaves out: on the same three targets Tone King ended slightly "
+                                       "farther than Morgan, by the score. That is too few to say which plugin is better. The row stays as "
+                                       "sealed")},
+            "supersedes": (f"in {KEY_AMEND_5}'s calls, that such a stop on a song that is no check comes back to the orchestrator: it still "
+                           "does, once, for its cause"),
+            "stays": ("the check songs' rule and TKP, the silence rule (a silent render is never scored), every table, count of cards and "
+                      "render rule, every recipe file"),
+            "note": f"{KEY} and its five earlier amendments stay as declared. A place that is new has no text in {KEY}",
+            "new_places": [p for p, was in V1[key].items() if was is ABSENT],
+            "now": now, "renders": 0,
+        }
     if key == KEY_AMEND_2:
         return {
             "declared": "2026-12-23, after the re-check of the merged code (PASS WITH FIXES, R2); a technical amendment by the "
@@ -3103,7 +3178,7 @@ def declaration(v1=False):
                   "distinct_units": DISTINCT_RULE,
                   "fit_draw": FIT_DRAW_RULE, "fit": FIT_RULE, "blindness": BLINDNESS_RULE, "launch": LAUNCH_RULE,
                   "route": list(ROUTE_STEPS), "fallbacks": FALLBACKS, "now": list(NOW_RULES), "page": list(PAGE_RULES),
-                  "both_cabs_off": BOTH_OFF_RULE, "window": WINDOW_RULE, "first_song": FIRST_SONG_RULE, "cards": CARD_RULE,
+                  "both_cabs_off": BOTH_OFF_RULE, "window": WINDOW_RULE, "first_song": FIRST_SONG_RULE, "stopped_song": STOPPED_RULE, "cards": CARD_RULE,
                   "more": MORE_RULE, "install": INSTALL_RULE, "survey6": SURVEY6_RULE, "beside_read": BESIDE_READ_RULE,
                   "TKR": TKR_RULE, "TKS": TKS_RULE, "TKC": TKC_RULE, "CH": CH_RULE, "CH_stock_row": CH_STOCK_ROW},
         "budgets": BUDGETS, "trim_eps": TRIM_EPS, "tolerance": SEARCH_TOL, "not_readable": NOT_READABLE,
@@ -3118,7 +3193,7 @@ def declaration(v1=False):
         "code": ["learn/board_tk.py"] + [f"learn/{m}.py" for m in UNITS.values()],
     }
     d = json.loads(json.dumps(d, ensure_ascii=False))
-    for path, was in ((p, w) for places in V1.values() for p, w in places.items()) if v1 else ():
+    for path, was in ((p, w) for places in reversed(V1.values()) for p, w in places.items()) if v1 else ():
         at, k = _place(d, path)
         if was is ABSENT:
             del at[k]

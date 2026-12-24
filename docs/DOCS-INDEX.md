@@ -233,9 +233,9 @@ are now available through Git history. Commands in their plans describe the orig
   built songs, brdj-1 by ear only if MSB earns it.
 
   **Tone King X groundwork** (T11, declared 2026-12-19, its own section of the same plan; code `learn/board_tk.py`,
-  `learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`; ledger `phase_board_tk`, amended 2026-12-23 by
-  `phase_board_tk_amend` and `phase_board_tk_amend_2`, and 2026-12-24 by `phase_board_tk_amend_3`, `phase_board_tk_amend_4` and `phase_board_tk_amend_5`): the entries brd-tk-now, brd-tk-tame and brd-tk-dial, the control table, the outcome tables,
-  the guards and the interfaces; the draw and the recipe are sealed; A1's rerun read TKR-ok and A2 TKS-works; Phase B has the user's yes and has not run. A row per control is in
+  `learn/tk_render.py`, `learn/tk_route.py`, `learn/tk_fit.py`, `learn/board_tk_now.py`, `learn/board_tk_page.py`; ledger `phase_board_tk`, amended 2026-12-23 by
+  `phase_board_tk_amend` and `phase_board_tk_amend_2`, and 2026-12-24 by `phase_board_tk_amend_3`, `phase_board_tk_amend_4`, `phase_board_tk_amend_5` and `phase_board_tk_amend_6`): the entries brd-tk-now, brd-tk-tame and brd-tk-dial, the control table, the outcome tables,
+  the guards and the interfaces; the draw and the recipe are sealed; A1's rerun read TKR-ok and A2 TKS-works; Phase B has the user's yes, its code is in, and it has not run. A row per control is in
   [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
 
 **The plugin itself**
