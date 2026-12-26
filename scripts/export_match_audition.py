@@ -253,10 +253,6 @@ def main() -> None:
         amp_models = (_amp_model(template_values), _amp_model(candidate_settings))
     else:
         amp_models = ("non-Morgan", "non-Morgan")
-    if "AC20" in amp_models:
-        die("AC20 listening renders must use a fresh Audio Unit process. Render each "
-            "alternative with render_listening_guitar.py, then build a new blind "
-            "comparison from those files; this exporter binds reused-render trials")
 
     source_binding = candidate_binding_sha256(validated)
     summary_sha = _sha256(run_dir / "summary.json")
@@ -358,6 +354,7 @@ def main() -> None:
             target_id=args.target_id,
             comparison_id=args.comparison_id,
             amp_models=amp_models,
+            renderer=metadata.as_dict(),
             hidden_repeats=args.hidden_repeats,
             catch_trial=args.catch_trial,
         )

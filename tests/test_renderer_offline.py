@@ -26,7 +26,8 @@ TEMPLATE = ROOT / "samples" / "Example_Clean_PR12.xml"
 
 class Server:
     """`subprocess.Popen` as the offline server: the input on both channels behind LEAD_ZEROS exact zeros, times `gain`.
-    From render number `fails_from` on it answers `error` instead ("dies": nothing at all)."""
+    From render number `fails_from` on, for `fails_for` renders, it answers `error` instead ("dies": nothing at all;
+    "short" and "junk": ok, with half a file and with no audio file)."""
 
     def __init__(self, state, argv):
         self.state, self.returncode = state, None
@@ -40,9 +41,13 @@ class Server:
             return
         state = self.state
         state.commands.append(command)
-        if state.error and len(state.commands) > state.fails_from:
+        failing = state.error and 0 < len(state.commands) - state.fails_from <= state.fails_for
+        if failing and state.error != "short":
             if state.error == "dies":
                 self.returncode = -11
+            elif state.error == "junk":
+                pathlib.Path(command["out"]).write_bytes(b"not a wave file")
+                self.lines.append({"ok": True})
             else:
                 self.lines.append({"ok": False, "error": state.error})
             return
@@ -53,6 +58,8 @@ class Server:
         gain = state.gain(command) if callable(state.gain) else state.gain
         y = np.stack([x, x], axis=1) * gain
         y[:LEAD_ZEROS] = 0.0
+        if failing:
+            y = y[:len(y) // 2]
         sf.write(command["out"], y, RATE, subtype="FLOAT")
         self.lines.append({"ok": True})
 
@@ -73,7 +80,7 @@ class Server:
 
 @pytest.fixture
 def server(monkeypatch):
-    state = types.SimpleNamespace(started=[], commands=[], built=[], error=None, fails_from=0, gain=1.0)
+    state = types.SimpleNamespace(started=[], commands=[], built=[], error=None, fails_from=0, fails_for=10 ** 9, gain=1.0)
 
     def build(self, source, output):
         state.built.append(source)
@@ -184,16 +191,26 @@ def test_a_fresh_process_is_another_render_identity_and_the_same_basis(server):
 
 # --- the build identity ---------------------------------------------------------------------------------------------
 
+def _build():
+    made = RO.OfflineRenderer("morgan")
+    try:
+        return made.metadata().renderer_build
+    finally:
+        made.close()
+
+
 def test_the_build_is_the_sources_and_never_the_binary(server, monkeypatch, tmp_path):
     one, two = RO.OfflineRenderer("morgan"), RO.OfflineRenderer("morgan")
     builds = {r.metadata().renderer_build for r in (one, two)}
     assert one._binary.read_bytes() != two._binary.read_bytes() and len(builds) == 1
+    assert one.warnings == []                                         # the grid's notes are nobody's preset's
+    one.close(), two.close()
     before = builds.pop()
     assert before.startswith("audio-unit-renderer-")
 
-    for name in ("scripts/au_render_server_offline.swift", "match/renderer_au.py", "match/renderer_offline.py",
-                 "match/preroll.py", "packs/layout.py"):
-        assert ROOT / name in RO.BUILD_SOURCES
+    # Not the pack's readers: what they produce is hashed instead, so a comment in one is no new build.
+    assert {s.relative_to(ROOT).as_posix() for s in RO.BUILD_SOURCES} == {
+        "scripts/au_render_server_offline.swift", "match/renderer_au.py", "match/renderer_offline.py", "match/preroll.py"}
     monkeypatch.setattr(RO, "PLUGIN_ROOT", tmp_path)
     copies = []
     for source in RO.BUILD_SOURCES:
@@ -202,13 +219,54 @@ def test_the_build_is_the_sources_and_never_the_binary(server, monkeypatch, tmp_
         copy.write_bytes(source.read_bytes())
         copies.append(copy)
     monkeypatch.setattr(RO, "BUILD_SOURCES", tuple(copies))
-    assert one._renderer_build() == before                            # a checkout elsewhere is the same build
+    assert _build() == before                                         # a checkout elsewhere is the same build
     for copy in copies:
         kept = copy.read_bytes()
         copy.write_bytes(kept + b"\n")
-        assert one._renderer_build() != before, copy
+        assert _build() != before, copy
         copy.write_bytes(kept)
-    one.close(), two.close()
+
+
+def _swap_two_amps(manifest):
+    members = manifest["parameters"]["/selectedAmp"].get("members") or manifest["enums"][
+        manifest["parameters"]["/selectedAmp"]["enum"]]
+    members["0"], members["1"] = members["1"], members["0"]
+
+
+@pytest.mark.parametrize("change, same", [
+    (_swap_two_amps, False),
+    (lambda m: m["parameters"]["pr12Amp/pr12Volume"].update(kind="fraction"), False),
+    (lambda m: m["parameters"]["parameters/gateThreshold"].update(step=0.5), False),
+    (lambda m: m["parameters"].pop("tremolo/tremoloActive"), False),
+    (lambda m: next(iter(m["x_layout"]["merged"].values())).reverse(), False),
+    (lambda m: m["audio_unit"].update(manufacturer="ELSE"), False),
+    (lambda m: m["parameters"]["pr12Amp/pr12Volume"].update(note="said another way", ui="Vol"), True),
+    (lambda m: m["calibration"].update(note="said another way"), True),
+    (lambda m: m.update(parameters=dict(reversed(m["parameters"].items()))), True)])
+def test_the_build_follows_the_manifests_tables_and_not_its_words(server, monkeypatch, tmp_path, change, same):
+    from packs import loader
+
+    before = _build()
+    manifest = json.loads((loader.PACKS_DIR / "morgan" / "manifest.json").read_text())
+    change(manifest)
+    (tmp_path / "morgan").mkdir()
+    (tmp_path / "morgan" / "manifest.json").write_text(json.dumps(manifest))
+    monkeypatch.setattr(loader, "PACKS_DIR", tmp_path)
+    assert (_build() == before) is same
+
+
+def test_the_build_follows_what_the_packs_readers_do(server, monkeypatch):
+    from packs import layout, loader
+
+    before, to_binary, fold = _build(), loader.to_binary, layout.fold_edits
+    with monkeypatch.context() as patched:
+        patched.setattr(loader, "to_binary", lambda kind, value, unit=None: to_binary(kind, value, unit) + (
+            "1" if kind == "rotation" and value == 50.0 else ""))
+        assert _build() != before
+    with monkeypatch.context() as patched:
+        patched.setattr(layout, "fold_edits", lambda pack, edits: (fold(pack, edits)[0][::-1] + [{"module": "a"}], []))
+        assert _build() != before
+    assert _build() == before
 
 
 # --- a plugin fault stops the run --------------------------------------------------------------------------------------
@@ -216,7 +274,7 @@ def test_the_build_is_the_sources_and_never_the_binary(server, monkeypatch, tmp_
 @pytest.mark.parametrize("error, words", [
     (NOT_READY, "never started to sound"),
     ("the plugin did not render after its state was written: -10863", "render server failed"),
-    ("dies", "render server failed")])
+    ("short", "render server failed"), ("junk", "render server failed"), ("dies", "render server failed")])
 def test_a_plugin_fault_is_its_own_error(server, error, words):
     pytest.importorskip("soundfile")
     server.error = error
@@ -293,19 +351,97 @@ def test_a_silent_setting_and_a_refused_value_are_trials_as_before(server):
     made.close()
 
 
+def _every_single_failure_stops(server, run, error=NOT_READY):
+    """One failed render, wherever it falls: nothing may take it for its own result and go on."""
+    run()
+    renders = len(server.commands)
+    assert renders > 1
+    server.error, server.fails_for = error, 1
+    for failing in range(renders):
+        server.commands.clear()
+        server.fails_from = failing
+        with pytest.raises(PluginFault):
+            run()
+    server.error = None
+
+
+@pytest.mark.parametrize("error", [NOT_READY, "short", "junk"])
 @pytest.mark.parametrize("workers", [1, 2])
-def test_the_benchmark_stops_too(server, workers):
+def test_the_benchmark_stops_too(server, workers, error):
     np = pytest.importorskip("numpy")
     from match import benchmark, space as space_module
 
     made = RO.match_renderer("morgan")
     _evaluator(made)
     space = space_module.build("morgan", amp="sw50r")
-    server.error, server.fails_from = NOT_READY, 2
+
+    def run():
+        benchmark.compare_baselines(
+            made, space, _di(2.0), benchmark.centre_seed(space), targets=2, budget=20, rng=np.random.default_rng(1),
+            arms=("recipe",), pack_id="morgan", amp="sw50r", workers=workers,
+            renderer_factory=lambda: RO.match_renderer("morgan"))
+
+    _every_single_failure_stops(server, run, error)
+    made.close()
+
+
+@pytest.mark.parametrize("error", [NOT_READY, "junk"])
+def test_an_arm_of_the_benchmark_does_not_swallow_it(server, monkeypatch, error):
+    np = pytest.importorskip("numpy")
+    from match import benchmark, space as space_module
+
+    made = RO.match_renderer("morgan")
+    _evaluator(made)
+    space = space_module.build("morgan", amp="sw50r")
+
+    def arm(name, renderer, *args, **kwargs):
+        renderer.render(_di(), {"selectedAmp": "PR12"})
+
+    monkeypatch.setattr(benchmark, "_run_arm", arm)
+    server.error, server.fails_from, server.fails_for = error, 1, 1          # after the target's own render
     with pytest.raises(PluginFault):
-        benchmark.compare_baselines(made, space, _di(2.0), benchmark.centre_seed(space), targets=2, budget=20,
-                                    rng=np.random.default_rng(1), arms=("recipe",), pack_id="morgan", amp="sw50r",
-                                    workers=workers, renderer_factory=lambda: RO.match_renderer("morgan"))
+        benchmark.compare_baselines(made, space, _di(2.0), benchmark.centre_seed(space), targets=1, budget=20,
+                                    rng=np.random.default_rng(1), arms=("recipe",), pack_id="morgan", amp="sw50r")
+    made.close()
+
+
+@pytest.mark.parametrize("error", [NOT_READY, "junk"])
+def test_the_signal_benchmark_stops_too(server, monkeypatch, error):
+    np = pytest.importorskip("numpy")
+    from match import benchmark, signal_benchmark, space as space_module
+
+    made = RO.match_renderer("morgan")
+    _evaluator(made)
+    space = space_module.build("morgan", amp="sw50r")
+    topology = signal_benchmark.fixed_topology(space, "sw50r", None, made.parameter_specs())
+    monkeypatch.setattr(benchmark, "_invert_from", lambda *args: (dict(topology["seed"]), 0))
+
+    def run():
+        signal_benchmark.compare_search_signals(made, space, _di(2.0), {"same": _di(2.0)}, topology, targets=1,
+                                                rng=np.random.default_rng(1), pack_id="morgan", amp="sw50r",
+                                                run_search=False)
+
+    _every_single_failure_stops(server, run, error)
+    made.close()
+
+
+def test_the_guitar_check_and_its_level_trim_stop_too(server):
+    import match_preset
+    from match.search import Candidate
+
+    made = RO.match_renderer("morgan")
+    evaluator = _evaluator(made)
+    values = {**VALUES, ("parameters", "outputGain"): 0.0}
+
+    def run():
+        shortlist = [Candidate(values=values)]
+        check = match_preset._guitar_check(made, evaluator, values, shortlist)
+        assert check["candidates"][0]["passes"]
+        trimmed = match_preset._guitar_level_trim(made, evaluator, evaluator.space, shortlist, check, -30.0,
+                                                  "parameters/outputGain")
+        assert check["level_trim"]["records"][0]["applied"] and trimmed
+
+    _every_single_failure_stops(server, run)
     made.close()
 
 
@@ -416,12 +552,72 @@ def test_a_folder_with_old_runs_says_they_are_kept_apart(server, matching, tmp_p
                         notes=json.dumps({"schema": "tone-match-run-notes-v1", "renderer": OLD})))
     store.start_run(Run(run_id="plain-notes", renderer_id="swift", plugin_version="1.0.0", notes="an early caveat"))
     store.start_run(Run(run_id="python-chain", renderer_id="synthetic", plugin_version="n/a"))
+    store.start_run(Run(run_id="another-pack", pack="toneking_x", renderer_id="swift", plugin_version="1.0.0"))
     store.close()
     caveats = matching("--run-id", "new")["caveats"]
     (said,) = [c for c in caveats if "before 0.7.145" in c]
     assert "with-notes, plain-notes." in said and "python-chain" not in said and "rerun a match" in said
     matching("--out-dir", str(tmp_path / "clean"))
     assert "before 0.7.145" not in (tmp_path / "clean" / "summary.json").read_text()
+
+
+@pytest.fixture
+def exporting(matching, monkeypatch, tmp_path):
+    """-> run a match from the AC20 template, then export its blind audition, both in this process."""
+    import _cli
+    import export_match_audition
+
+    matching("--template", str(ROOT / "samples" / "AC20_Atlas_Topology.xml"), "--amp", "ac20")
+
+    def export():
+        monkeypatch.setattr(sys, "argv", ["export_match_audition.py", "--run-dir", str(tmp_path / "run"), "--candidate", "1",
+                                          "--probe-di", str(tmp_path / "di.wav"), "--allow-unpaired", "--seed", "1",
+                                          "--out-dir", str(tmp_path / "audition")])
+        _cli.guarded(export_match_audition.main)
+        return json.loads((tmp_path / "audition" / "audition.flac.key.json").read_text())
+
+    return export
+
+
+def test_an_ac20_match_can_be_auditioned(server, exporting):
+    """Refused while Morgan rendered through a reused instance, whose AC20 depended on what came before."""
+    record = exporting()["objective_record"]
+    assert {entry["amp_model"] for entry in record["render_provenance"].values()} == {"AC20"}
+    assert record["objective_scoring"]["ac20_history_uncertain"] == []
+
+
+def test_an_ac20_from_any_other_renderer_is_still_refused(tmp_path):
+    pytest.importorskip("soundfile"), pytest.importorskip("pyloudnorm")
+    import build_rab_audition
+    import soundfile as sf
+
+    paths = [tmp_path / f"{name}.wav" for name in ("r", "a", "b")]
+    for path in paths:
+        sf.write(str(path), _di(2.0), RATE, subtype="FLOAT")
+    for renderer in (None, OLD):
+        with pytest.raises(ValueError, match="AC20 comparison requires a fresh-process render record"):
+            build_rab_audition.build(reference=paths[0], first=paths[1], second=paths[2], starts=(0, 0, 0), duration_s=None,
+                                     target_lufs=-20, peak_ceiling_dbtp=-1, gap_s=0.1, cycle_gap_s=0.1, seed=1,
+                                     reference_regime="isolated_stem", amp_models=("PR12", "AC20"), renderer=renderer)
+
+
+def test_an_audition_of_an_old_run_is_refused_with_what_to_rerun(server, exporting, tmp_path, capsys):
+    import sqlite3
+
+    old = {k: OLD[k] for k in ("renderer_build", "quality_mode")}
+    summary = tmp_path / "run" / "summary.json"
+    document = json.loads(summary.read_text())
+    document["renderer"].update(old)
+    summary.write_text(json.dumps(document))
+    with sqlite3.connect(tmp_path / "run" / "trials.sqlite3") as store:
+        notes = json.loads(store.execute("SELECT notes FROM runs").fetchone()[0])
+        notes["renderer"].update(old)
+        store.execute("UPDATE runs SET notes = ?", (json.dumps(notes),))
+    store.close()
+    with pytest.raises(SystemExit) as stopped:
+        exporting()
+    said = capsys.readouterr().err
+    assert stopped.value.code == 2 and "before 0.7.145" in said and "Rerun the match" in said
 
 
 # --- the EQ basis ---------------------------------------------------------------------------------------------------

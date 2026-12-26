@@ -340,6 +340,7 @@ def score_record(record: dict, cache: dict | None = None, *, include_match_v2: b
         result["objective_profiles_frozen"].append("unpaired-v3")
         result["objective_scoring"]["match_v3"] = _match_v3_prediction(
             target, alternative_fps)
+    from match.renderer_offline import new_instance_per_render
     provenance = record.get("render_provenance") or {}
     known_models = {"morgan": {"AC20", "PR12", "SW50R"},
                     "toneking": {"Rhythm Channel", "Lead Channel"},
@@ -354,6 +355,7 @@ def score_record(record: dict, cache: dict | None = None, *, include_match_v2: b
         label for label in ("A", "B")
         if provenance.get(label, {}).get("amp_model") == "AC20"
         and not verified_fresh_ac20(provenance[label], record["alternatives"][label])
+        and not new_instance_per_render(provenance[label].get("renderer"))
     ]
     return attach_verdict(result, record.get("verdict") or {})
 

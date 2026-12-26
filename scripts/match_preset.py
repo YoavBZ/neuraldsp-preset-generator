@@ -371,14 +371,15 @@ def main() -> None:
     run_id = args.run_id or f"{args.out_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     store = open_store(str(args.out_dir))
     metadata = renderer.metadata()
-    outdated = _outdated_runs(store, metadata)
+    outdated = _outdated_runs(store, metadata, args.pack)
     # Every render commits before the next one starts. Deterministic backends can
     # safely reuse those scores; a stateful backend records them for diagnosis but
     # must render again because another process/instance need not produce that score.
     if metadata.reproducible:
         interrupt_note = (
-            f"Run the same command again and completed renders are served from the "
-            f"cache — you lose the time since the last render, not the run."
+            f"Run the same command again: completed renders are served from the cache "
+            f"and count against --budget as they did, so it ends where this run would "
+            f"have — you lose the time since the last render, not the run."
         )
     else:
         interrupt_note = (
@@ -705,8 +706,8 @@ def main() -> None:
     # probe and one per shortlisted candidate for the report happen outside it.
     print(f"  {result.renders + outside} renders in {command_elapsed_s:.0f}s "
           f"({result.wall_ms / 1000:.0f}s of it inside the search)"
-          + (f", plus {result.cache_hits} answered from the cache"
-             if result.cache_hits else ""))
+          + (f", plus {result.cache_hits} answered from the cache (they count against the "
+             f"budget too)" if result.cache_hits else ""))
     outside_sources = "the template, "
     if not args.no_invert:
         outside_sources += "the inversion's probe and "
@@ -1226,7 +1227,7 @@ def _paired_reference(args, reference_samples, probe_samples, metadata, document
     }
 
 
-def _outdated_runs(store, metadata) -> Optional[str]:
+def _outdated_runs(store, metadata, pack_id: str) -> Optional[str]:
     """What to say about this folder's runs from Morgan's old renderer, or None.
 
     Their scores are never served: the renderer's build is in every cache key."""
@@ -1234,6 +1235,8 @@ def _outdated_runs(store, metadata) -> Optional[str]:
 
     names = []
     for run in store.runs():
+        if run.pack not in (None, pack_id):     # another plugin, whatever its version says
+            continue
         try:
             recorded = json.loads(run.notes or "null")
         except json.JSONDecodeError:            # an early run's notes are plain text

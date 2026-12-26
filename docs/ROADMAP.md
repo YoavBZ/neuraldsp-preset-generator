@@ -419,10 +419,13 @@ lives in the linked documents. Last updated 2026-12-13.
   - Morgan through the offline render server (0.7.145, the user's order of 2026-12-26; a repair, no board entry): a try with
     the effects section off used to leave every later render of the run silent. `match`, its benchmark, the paired reference
     and the EQ basis now share one renderer (`match/renderer_offline.py`) that opens a new plugin instance per render: the
-    section off plays (12 of 12 factory presets), a setting repeats bit for bit, all 125 controls stay in the search, and
-    a plugin that never sounds stops the run instead of scoring it. Records of the old renderer are refused or kept apart
+    section off plays (12 of 12 factory presets), a setting repeats bit for bit, all 125 controls stay in the search space
+    (a run screens only the live continuous ones; a switch moves only with `--enumerate`), and a plugin that never sounds
+    stops the run instead of scoring it. The same command again gives the same result, and a changed scorer is never served
+    old scores. An AC20 match can be auditioned. Records of the old renderer are refused or kept apart
     ([the measurements](measuring-against-the-plugin.md#match-on-the-offline-server-07145-measured-2026-12-26)). `generate` is
-    unchanged. Open: Morgan's EQ basis has to be measured again on it, then one real `match` checked on the plugin.
+    unchanged. Open: Morgan's EQ basis has to be measured again on it, its extreme settings checked for a false "the plugin
+    never started to sound", then one real `match` checked on the plugin.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a

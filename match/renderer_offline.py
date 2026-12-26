@@ -19,30 +19,30 @@ the EQ basis all come through it, because a basis or a paired reference is refus
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import replace
-from typing import Mapping, Optional
+from typing import Any, List, Mapping, Optional
 
 from .preroll import PrerolledRenderer
 from .renderer import PluginFault, RenderMetadata
-from .renderer_au import LAYOUT_SOURCE, PLUGIN_ROOT, RENDERER_SOURCE, AudioUnitError, AudioUnitRenderer
+from .renderer_au import PLUGIN_ROOT, RENDERER_SOURCE, AudioUnitError, AudioUnitRenderer
 
 SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server_offline.swift"
-# Everything that decides what the plugin is sent and which samples come back. The server's source and not its binary:
-# the bytes of a build differ by compiler and by Mac, and a basis measured on one would be refused on the next.
+# The code that drives a render. The server's source and not its binary: the bytes of a build differ by compiler and by
+# Mac, and a basis measured on one would be refused on the next. What the pack's manifest and its readers decide, the
+# edits a value becomes, is hashed as those edits instead (`OfflineRenderer._sent`).
 BUILD_SOURCES = (
     SERVER_SOURCE,
     RENDERER_SOURCE,
     PLUGIN_ROOT / "match" / "renderer_offline.py",
     PLUGIN_ROOT / "match" / "preroll.py",
-    LAYOUT_SOURCE,
-    PLUGIN_ROOT / "packs" / "loader.py",            # a human value to the plugin's stored one
-    PLUGIN_ROOT / "format" / "translate.py",
 )
-# Silence rendered before the DI and cut off again. Every render of that server opens with 1,280 exact zeros (27 ms),
-# which would cut the DI's first note. 1.5 s is far past them, it is what the listening page uses, and it is enough: 4 s
-# instead moves a dry render by nothing that can be heard. The one thing that does move with the length (-35 to -50 dB)
-# is the PR12's and SW50R's spring reverb, whose modulator starts with the render: so the length is part of a render's
-# identity, and changing it needs a new EQ basis.
+# Where each numeric control is read for that hash, as fractions of its range.
+GRID = tuple(i / 10 for i in range(11)) + (1 / 3,)
+# Silence rendered before the DI and cut off again. A render of that server opens with exact zeros (1,280 of them, 27 ms,
+# on Tone King X; not counted on Morgan), which would cut the DI's first note. 1.5 s is what the listening page uses.
+# Against 4 s, 7 of 12 dry factory presets rendered the same and 5 moved by -35 to -50 dB, all five with the amp's
+# spring reverb up. So the length is part of a render's identity.
 LEAD_IN_S = 1.5
 NOT_READY = "NOT READY"                             # how that server's error starts when the plugin never sounded
 SERVER_IDENTITY = "server=offline;instance=new"
@@ -59,6 +59,7 @@ class OfflineRenderer(AudioUnitRenderer):
         self.change_warmup_s = 0.0
         self.reproducible = True
         self.band_noise_db = 0.0
+        self._build: Optional[str] = None
 
     def metadata(self) -> RenderMetadata:
         process = "one new process per render" if self.process_policy == "fresh" else "one process for all renders"
@@ -88,15 +89,55 @@ class OfflineRenderer(AudioUnitRenderer):
         except AudioUnitError as e:
             raise _fault(e) from e
 
+    def _read_render(self, path, frames: int):
+        try:
+            audio = super()._read_render(path, frames)
+        except AudioUnitError:
+            raise
+        except (OSError, RuntimeError) as e:            # soundfile's own error is a RuntimeError
+            raise AudioUnitError(f"the render server reported success but its file cannot be read: {e}") from e
+        if len(audio) < frames:
+            raise AudioUnitError(f"the render server reported success but wrote {len(audio)} of {frames} frames")
+        return audio
+
     def _renderer_build(self) -> str:
-        digest = hashlib.sha256()
-        for source in BUILD_SOURCES:
-            digest.update(source.relative_to(PLUGIN_ROOT).as_posix().encode("utf-8") + b"\0")
-            digest.update(source.read_bytes() + b"\0")
-        return f"audio-unit-renderer-offline-{digest.hexdigest()[:12]}"
+        if self._build is None:
+            digest = hashlib.sha256()
+            for source in BUILD_SOURCES:
+                digest.update(source.relative_to(PLUGIN_ROOT).as_posix().encode("utf-8") + b"\0")
+                digest.update(source.read_bytes() + b"\0")
+            digest.update(json.dumps([self._au_triple(), self._sent()], sort_keys=True).encode("utf-8"))
+            self._build = f"audio-unit-renderer-offline-{digest.hexdigest()[:12]}"
+        return self._build
+
+    def _sent(self) -> List[Any]:
+        """[control, value, what the server is told] over a fixed grid of every writable control, through the render's
+        own path: a changed manifest table is another build, and a reworded note or comment is not."""
+        kept, rows = list(self.warnings), []
+        for path, spec in sorted(self._pack().parameters.items()):
+            for value in _grid(spec) if spec.writable else ():
+                try:
+                    command, _ = self._prepared(self._edit_command({path: value}), None)
+                except AudioUnitError:
+                    command = {"refused": True}
+                rows.append([path, value, command])
+        self.warnings[:] = kept                         # notes about the grid, not about anybody's preset
+        return rows
 
     def _quality_identity(self) -> str:
         return super()._quality_identity().replace("isolate=false", SERVER_IDENTITY)
+
+
+def _grid(spec) -> List[Any]:
+    if spec.kind == "switch":
+        return [True, False]
+    if spec.kind == "enum":                             # by the plugin's own name and by the stored number
+        return [form for pair in sorted((spec.members or {}).items()) for form in pair] or [0, 1, 2, 3]
+    if spec.kind in ("path", "string"):
+        return ["x"]
+    low, high = {"rotation": (0.0, 100.0), "fraction": (0.0, 1.0)}.get(spec.kind, (spec.min, spec.max))
+    low, high = 0.0 if low is None else low, 1.0 if high is None else high
+    return [low + (high - low) * at for at in GRID]
 
 
 def _fault(error: AudioUnitError) -> PluginFault:
@@ -113,11 +154,15 @@ def match_renderer(pack_id: str = "morgan", process_policy: str = "reuse"):
     return PrerolledRenderer(OfflineRenderer(pack_id, process_policy=process_policy), LEAD_IN_S)
 
 
+def new_instance_per_render(identity: Optional[Mapping]) -> bool:
+    """Whether a recorded render identity is this renderer's: nothing rendered earlier can be in the sound."""
+    return SERVER_IDENTITY in str((identity or {}).get("quality_mode"))
+
+
 def predates_offline(recorded, current) -> bool:
     """Whether a record is from Morgan's old match renderer (before 0.7.145), on the plugin version installed now."""
     recorded, current = dict(recorded or {}), dict(current or {})
-    if (SERVER_IDENTITY not in str(current.get("quality_mode"))
-            or SERVER_IDENTITY in str(recorded.get("quality_mode"))):
+    if not new_instance_per_render(current) or new_instance_per_render(recorded):
         return False
     return all(recorded.get(k) == current.get(k) for k in ("renderer_id", "plugin_version"))
 

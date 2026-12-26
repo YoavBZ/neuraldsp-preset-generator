@@ -189,8 +189,12 @@ def build(
     render_records: tuple[pathlib.Path | None, pathlib.Path | None] = (None, None),
     hidden_repeats: int = 0,
     catch_trial: bool = False,
+    renderer: dict | None = None,
 ):
-    """Return the montage samples and the complete blind-key metadata."""
+    """Return the montage samples and the complete blind-key metadata.
+
+    `renderer` is the render identity of both alternatives, from a caller that has just rendered them. An AC20
+    needs either a fresh-process record or a renderer that opens a new plugin instance per render."""
     import numpy as np
 
     from analysis import io
@@ -199,6 +203,10 @@ def build(
     provenance = {}
     for role, source, model, render_record in zip(("first", "second"), (first, second), amp_models, render_records):
         if render_record is None:
+            from match.renderer_offline import new_instance_per_render
+            if new_instance_per_render(renderer):
+                provenance[role] = {"amp_model": model, "process_policy": "new_instance", "renderer": renderer}
+                continue
             if model == "AC20":
                 raise ValueError("AC20 comparison requires a fresh-process render record for each alternative")
             provenance[role] = {"amp_model": model, "process_policy": "unknown"}

@@ -192,7 +192,8 @@ listening. Use a verified played DI for listening verdicts.
 
 ## 4. Match and read the compact summary
 
-Use one output directory per run. Start with a 300-render budget unless the user
+Use one output directory per run. If a run is interrupted, give the same command again:
+it reuses the finished renders and ends where the whole run would have. Start with a 300-render budget unless the user
 asks for a quicker exploratory pass:
 
 ```bash

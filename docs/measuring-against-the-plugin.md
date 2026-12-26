@@ -657,29 +657,47 @@ written first):
 |---|---|
 | Section off, offline server | plays, 12 of 12 |
 | Section off, the reused server | silent at the first one, and at every later render (23 of 23) |
-| Offline server, the same presets in another order | bit-identical, 24 of 24 (with 1 s of warm-up) |
+| Offline server, the same presets in another order | bit-identical, 24 of 24 (two processes, with 1 s of warm-up) |
 | Offline server, the same preset twice running, no warm-up | bit-identical, 12 of 12 |
 | Against a fresh process of the reused server, same lead-in, effects off | -70 to -136 dB, 12 of 12 |
 | 4 s of silence before the DI against 1.5 s, effects off | the same for 7 of 12; the other 5 move by -35 to -50 dB |
-| Those 5 with the amp's own spring reverb at 0 | -81 dB or better |
+| Those 5 with the amp's own spring reverb at 0 | identical, identical, -350, -245 and -81 dB (the prediction was -200 or better; the last missed it) |
+| Those 5 as stored, 6.5 s before the DI against 4 s | -34.5 to -50 dB, the same size as 4 s against 1.5 s: a longer lead-in does not settle it |
 | The section switch | equals delay and rack reverb off; tremolo and doubler are not in it |
-| Seconds a render | offline 0.69 with the 1.5 s lead-in; reused 0.53; a fresh process each 2.04 |
+| Seconds a render | offline 0.67 as `match` uses it (60 renders); reused 0.74 (the 13 of 36 that sounded; the silent ones are quicker); a fresh process each 2.04 |
+
+The two rows on those 5 presets are printed output, copied down afterwards; their
+script saved only peaks.
 
 What `match` does with this:
 
-- **1.5 s of silence comes before every DI** and is cut off again: each render of that
-  server opens with 1,280 exact zeros. The PR12's and SW50R's spring reverb runs a
-  modulator from the start of the render, so the length of the silence is part of the
-  render's identity.
+- **1.5 s of silence comes before every DI** and is cut off again, so the start-up of a
+  render never reaches the DI. On Tone King X a render of that server opens with 1,280
+  exact zeros; on Morgan they were not counted. The length changes the PR12's and
+  SW50R's spring reverb (probably a modulator that starts with the render; not shown), so
+  it is part of the render's identity.
 - **No warm-up on a changed state.** A new instance carries nothing over, and a warm-up
   only on a change would make a repeated setting differ from its own first render.
 - **`reproducible=True`, band noise 0.** The screen, the shortlist and the starting
-  score need one render each instead of three to five, and a rerun in the same folder
-  reuses its scores.
-- **The build identity hashes sources**, not the compiled server, whose bytes differ by
-  compiler and Mac.
-- **A plugin that never sounds stops the run** (exit 2, no score). A ready render of
-  exact zeros is a silent setting, as before.
+  score need one render each instead of three to five. Three things follow: the screen
+  freezes a control at a movement under 0.01, always, and no longer at the measured
+  spread; the level trim is kept only when it scores better, with no allowance for noise;
+  and the EQ fit has no noise floor, so very small corrections get written.
+- **The same command again gives the same result.** Its scores come from the folder's
+  store and count against the budget as renders do, so an interrupted run ends where the
+  whole run would have. A stored score is used only by the scorer that made it: the
+  scoring code and the profile's contents are in its key.
+- **The build identity hashes** the server's source (not the compiled server, whose bytes
+  differ by compiler and Mac), the Python that drives a render, and the edits the plugin
+  is sent for a grid over every writable control. So a changed table in the pack's
+  manifest is another build, and a reworded note is not.
+- **A failure of the plugin or its server stops the run** (exit 2, no score): it never
+  sounds, or answers with a short or unreadable file. A ready render of exact zeros is a
+  silent setting, as before. Whether an extreme setting of Morgan can look like a plugin
+  that never sounds has not been measured yet.
+- **The search space is unchanged**: 125 controls. A run screens only the continuous ones
+  that are live under its template, and a switch such as the effects section moves only
+  with `--enumerate`.
 
 The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
 and so does `generate`. Nobody has listened to these renders.
