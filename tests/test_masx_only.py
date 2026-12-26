@@ -71,7 +71,7 @@ def test_morgan_renders_and_installs_for_morgan_amps_suite_x():
     # The basis measured on the original (1.1.1) was removed; Phase 2 measured X's (eq-basis, MQ-basis-ships).
     basis = json.loads((ROOT / "packs" / "morgan" / "eq_basis.json").read_text())
     assert basis["renderer"]["plugin_version"] == "1.0.0"
-    assert basis["renderer"]["quality_mode"].endswith(";isolate=true;process=reuse;change_warmup_s=1")
+    assert basis["renderer"]["quality_mode"].endswith(";server=offline;instance=new;process=reuse")
 
 
 def test_the_phase_2_outcomes_are_applied():

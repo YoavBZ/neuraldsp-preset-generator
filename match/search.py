@@ -303,7 +303,7 @@ class Evaluator:
         `Store.best` from picking a candidate that only looked good because the DI
         was quieter.
         """
-        from match.renderer import RenderError, cache_key
+        from match.renderer import PluginFault, RenderError, cache_key
 
         settings = self._settings(values)
         signal = self.probe_di if di is None else di
@@ -338,6 +338,9 @@ class Evaluator:
         rendered = None
         try:
             rendered = self.renderer.render(signal, settings, di_sha256=di_sha)
+        except PluginFault:
+            # Not about this vector, so not a trial: the run stops.
+            raise
         except (RenderError, ValueError) as e:
             # A backend that cannot render one vector has not invalidated the run.
             # The trial is stored with its error so the failure rate is earned.
@@ -457,7 +460,7 @@ class Evaluator:
         # while the audio comes from a member.
         self.pool.verify_matches(self.renderer)
 
-        from match.renderer import RenderError, cache_key
+        from match.renderer import PluginFault, RenderError, cache_key
 
         metadata = self.renderer.metadata()
         signal = self.probe_di if di is None else di
@@ -490,6 +493,8 @@ class Evaluator:
             try:
                 try:
                     rendered = self.pool.render_one(signal, settings, di_sha)
+                except PluginFault:
+                    raise                       # reaches the caller through `failures`
                 except (RenderError, ValueError) as e:
                     error = f"{type(e).__name__}: {e}"
                 elapsed = (time.perf_counter() - started) * 1000.0

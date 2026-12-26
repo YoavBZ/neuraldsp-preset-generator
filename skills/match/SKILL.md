@@ -98,9 +98,9 @@ switched the reverb on as often for targets without one as with one. Only a
 `probe` reference, rendered through the noise-burst probe, sets it. So a
 template with the rack reverb on keeps it even against a dry recording: use a
 template, or an edited copy of one, with `reverb/reverbActive` set the way the
-evidence says, and add `--process-policy fresh` whenever it is on (below). Don't
-try both with `--enumerate`: an enumerated variant's newly enabled controls are
-never searched, they keep the template's values (the ground-truth audit's D-M17).
+evidence says. Don't try both with `--enumerate`: an enumerated variant's newly
+enabled controls are never searched, they keep the template's values (the
+ground-truth audit's D-M17).
 
 Do not enumerate switches or selectors casually. Enumeration divides the budget
 among complete inner searches, no accuracy benefit from it has been shown on the
@@ -112,40 +112,23 @@ template and run each setting as its own match.
 ## 3. Choose the renderer and probe
 
 Use `--renderer swift` when macOS has the licensed Audio Unit installed. Its
-numbers are facts about that plugin version, but the reused instance reports
-`reproducible=false`; preserve that warning beside every reported number. It renders
-Morgan Amps Suite X (0.7.131): a render whose settings changed first plays and drops
-1 s of its own DI, because X carries the last setting for about 1.5 s. The figures
-below were measured on Morgan's original edition.
+numbers are facts about that plugin version. It renders Morgan Amps Suite X, with a
+new plugin instance per render and 1.5 s of silence before the DI (cut off again), so
+one setting always gives one score, on every amp and with every effect: no
+`--process-policy` is needed. The effects section may be off, in the template or in a
+try. Runs and paired references from before 0.7.145 used another renderer: the tool
+refuses them or keeps them apart, and says what to rerun.
 
-**When matching Morgan's AC20, pass `--process-policy fresh`.** A reused
-instance's AC20 output depends on what it rendered before, so the same candidate
-scores differently along different search paths. Fresh starts one plugin process
-per render — roughly 7× slower (about 2 s each against 0.3 s reused, per the
-renderer's own measurements), and the only thing that removes it. Other amps
-and Tone King do not need it; Tone King's variation is per-render noise, which
-the replicated shortlist scoring already handles.
+If the run stops because "the plugin never started to sound" or "the plugin or its
+render server failed", that is the plugin's fault and says nothing about the template or
+the recording. Pass the message on, and run it again once the plugin opens in a host. A
+preset that is only silent does not stop a run.
 
-**Pass it too when Morgan's tremolo or rack reverb is on** — `tremolo/tremoloActive`
-or `reverb/reverbActive` true in the template, switched on by `--enumerate`, or
-calculated on by the inversion. The report lists what it calculated; if it turned
-one on, rerun with fresh. For a recording (a stem or a mix) the inversion leaves
-the tremolo as the template has it: it read ordinary playing as a tremolo on about
-half the development amp tracks (audit D-M7). If research says the part has a
-tremolo, switch `tremolo/tremoloActive` on in the template yourself and set its rate
-and depth by research (`--enumerate` would switch it on without searching either,
-D-M17), and pass `--process-policy fresh`. Not the amp's own spring reverb: its
-carry-over is a short tail, at most 0.15 in the same measurements. Both carry state from one
-render to the next on a reused instance, likely a modulation oscillator, so the
-same settings come out differently each time and the search ranks noise:
-- the tremolo's renders of one setting came out several dB apart, measured
-  through the noise probe, so it needs fresh whatever the DI;
-- the rack reverb's landed 0.1 to 0.6 apart through a played DI and 0.01 to 0.04
-  through the noise probe, so it needs fresh when you match with a played DI.
-  Only a new instance resets it; warm-up and `isolate` do not.
-
-The cost is AC20's: about 1.5 s of plugin start added to every render on an idle
-machine, far more under load.
+For a recording (a stem or a mix) the inversion leaves the tremolo as the template has
+it: it read ordinary playing as a tremolo on about half the development amp tracks
+(audit D-M7). If research says the part has a tremolo, switch `tremolo/tremoloActive` on
+in the template yourself and set its rate and depth by research (`--enumerate` would
+switch it on without searching either, D-M17).
 
 Use `--renderer synthetic` when the plugin is unavailable. It completes the full
 workflow without the plugin, but its scores describe a Python approximation of

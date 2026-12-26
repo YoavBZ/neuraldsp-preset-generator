@@ -1,16 +1,18 @@
 """The interface every backend renders through, and what a render is worth.
 
-One protocol, two implementations: `SyntheticRenderer` (no plugin, exact) and
-`AudioUnitRenderer` (the installed plugin, through the batched Swift server). Backend
+One protocol, three implementations: `SyntheticRenderer` (no plugin, exact),
+`AudioUnitRenderer` (the installed plugin, through the batched Swift server) and
+`OfflineRenderer` (Morgan in `match`: a new plugin instance per render). Backend
 choice is configuration, so the optimiser never learns which one it is talking to.
 
 Two findings from M0 are encoded here rather than left as prose, because both
 change what callers may assume:
 
-**A cached render is not the same render.** Two renders of identical parameters
+**A cached render is not always the same render.** Two renders of identical parameters
 from one plugin instance differ by about -17 dB relative to the signal — in both
 hosts, through `reset`, reallocation and warm-up alike. Morgan is bit-exact in a
-fresh process; Tone King is not. So `RenderMetadata.reproducible` says whether
+fresh process, and in the offline server's new instances; the original Tone King
+is not. So `RenderMetadata.reproducible` says whether
 this backend's output is a function of its inputs at all, and the cache key exists
 to save time, not to assert equivalence. A committed measurement from a backend
 that says it is not reproducible must carry its observed noise beside it.
@@ -47,6 +49,15 @@ class RenderError(RuntimeError):
     first allocation of render resources, which is not a failure to render. `RenderResult.silent`
     is how a caller asks, and the standing rule is that silence is not evidence
     about a control either way.
+    """
+
+
+class PluginFault(RenderError):
+    """The plugin or its host failed, whatever the settings were.
+
+    A plain `RenderError` is about one parameter vector, so a search records it and
+    goes on. This one says nothing about the vector and will meet the next one too,
+    so nothing may record it as a trial: it stops the run.
     """
 
 

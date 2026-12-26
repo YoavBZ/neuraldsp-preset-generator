@@ -683,11 +683,11 @@ def _basis_loads(path: pathlib.Path):
     """Whether every amp's basis loads through match.invert and passes its provenance check against the renderer
     that inverts it (match_preset's Morgan renderer)."""
     from match import invert
-    from match.renderer_au import AudioUnitRenderer
+    from match.renderer_offline import match_renderer
 
     document = json.loads(path.read_text())
     centres = [float(c) for c in document["analysis_centres_hz"]]
-    renderer = AudioUnitRenderer("morgan", isolate=True)
+    renderer = match_renderer("morgan")
     try:
         version = renderer.metadata().plugin_version
         for amp in document["amps"]:

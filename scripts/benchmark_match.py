@@ -98,20 +98,22 @@ def _renderer(name: str, pack_id: str, process_policy: str = "reuse"):
 
     The synthetic chain is the default because it is the only one that runs
     anywhere and the only one that is exactly reproducible. `swift` is the
-    installed plugin, and everything it reports carries the caveat that a reused
-    instance does not repeat itself — which is why `backend` goes in the JSON and
-    in the printed header rather than being left to whoever remembers the command.
+    installed plugin, rendered as `match_preset.py` renders it; where a pack's
+    renderer does not repeat itself, everything it reports carries that caveat —
+    which is why `backend` goes in the JSON and in the printed header rather than
+    being left to whoever remembers the command.
     """
     if name == "synthetic":
         from match.renderer_synth import SyntheticRenderer
 
         return SyntheticRenderer()
-    from match.renderer_au import AudioUnitError, AudioUnitRenderer
+    from match.renderer import RenderError
+    from match.renderer_offline import match_renderer
 
-    renderer = AudioUnitRenderer(pack_id, process_policy=process_policy)
+    renderer = match_renderer(pack_id, process_policy)
     try:
         renderer.metadata()
-    except AudioUnitError as e:
+    except RenderError as e:
         renderer.close()
         die(f"{e}\n"
             f"  The swift backend needs macOS with the plugin licensed and "

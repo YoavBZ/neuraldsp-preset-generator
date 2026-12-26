@@ -638,6 +638,52 @@ start at 1.0 s). After an amp change alone, with nothing else changed, the
 unwarmed render matched the kept render at -134 dB throughout. Whether learn
 should warm is a product change with its own parity read, not a cleanup.
 
+### Match on the offline server (0.7.145, measured 2026-12-26)
+
+Until 0.7.145, `match` rendered Morgan X in one reused plugin instance of
+`scripts/au_render_server.swift`. That server never tells the plugin that it renders
+offline. When a state switches the effects section off (`fxParameters/sectionActive`),
+the plugin mutes itself until its main thread has finished the change, which never
+happens there. So the first try with the section off was silent, and so was every
+later render of the run, whatever its settings.
+
+`match` now renders Morgan through `scripts/au_render_server_offline.swift`, which says
+that it renders offline and opens a new plugin instance for every render
+(`match/renderer_offline.py`; the server was written for Tone King X). Measured on
+12 factory presets, four per amp, with a 4 s DI (299 renders, the predictions
+written first):
+
+| Check | Result |
+|---|---|
+| Section off, offline server | plays, 12 of 12 |
+| Section off, the reused server | silent at the first one, and at every later render (23 of 23) |
+| Offline server, the same presets in another order | bit-identical, 24 of 24 (with 1 s of warm-up) |
+| Offline server, the same preset twice running, no warm-up | bit-identical, 12 of 12 |
+| Against a fresh process of the reused server, same lead-in, effects off | -70 to -136 dB, 12 of 12 |
+| 4 s of silence before the DI against 1.5 s, effects off | the same for 7 of 12; the other 5 move by -35 to -50 dB |
+| Those 5 with the amp's own spring reverb at 0 | -81 dB or better |
+| The section switch | equals delay and rack reverb off; tremolo and doubler are not in it |
+| Seconds a render | offline 0.69 with the 1.5 s lead-in; reused 0.53; a fresh process each 2.04 |
+
+What `match` does with this:
+
+- **1.5 s of silence comes before every DI** and is cut off again: each render of that
+  server opens with 1,280 exact zeros. The PR12's and SW50R's spring reverb runs a
+  modulator from the start of the render, so the length of the silence is part of the
+  render's identity.
+- **No warm-up on a changed state.** A new instance carries nothing over, and a warm-up
+  only on a change would make a repeated setting differ from its own first render.
+- **`reproducible=True`, band noise 0.** The screen, the shortlist and the starting
+  score need one render each instead of three to five, and a rerun in the same folder
+  reuses its scores.
+- **The build identity hashes sources**, not the compiled server, whose bytes differ by
+  compiler and Mac.
+- **A plugin that never sounds stops the run** (exit 2, no score). A ready render of
+  exact zeros is a silent setting, as before.
+
+The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
+and so does `generate`. Nobody has listened to these renders.
+
 ## Method limits
 
 - Audio Unit metadata covers only published controls.

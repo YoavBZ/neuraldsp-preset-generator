@@ -145,26 +145,27 @@ def main() -> None:
         print(f"\n--dry-run: would write {out}")
         return
 
-    from match.renderer_au import AudioUnitError, AudioUnitRenderer
+    from match.renderer import RenderError
+    from match.renderer_offline import match_renderer
 
     di = _excitation(args.seconds, args.level)
     started = time.time()
     try:
-        # Measured as the match path renders, or the basis's identity will not match
-        # it: Morgan isolates each state write there (match_preset._renderer).
-        renderer = AudioUnitRenderer(args.pack,
-                                     isolate=True if args.pack == "morgan" else None)
-    except AudioUnitError as e:
+        # Measured as the match path renders, or that path refuses the basis.
+        renderer = match_renderer(args.pack)
+    except RenderError as e:
         die(str(e))
 
     try:
-        metadata = renderer.metadata()
+        # The identity a match checks the basis against, not the renderer's own: the
+        # silent lead-in and the process policy are not in it.
+        metadata = renderer.basis_metadata()
         print(f"\nthrough {metadata.renderer_id} {metadata.plugin_version}\n")
         measured = {}
         for name, (path, bands) in paths.items():
             measured[name] = _measure_path(renderer, pack, path, bands, di,
                                            float(args.gain), np)
-    except AudioUnitError as e:
+    except RenderError as e:
         die(str(e))
     finally:
         renderer.close()
@@ -173,6 +174,10 @@ def main() -> None:
         rows["repeat_verification"]["max_band_difference_db"]
         for rows in measured.values()
     )
+    if metadata.reproducible and measured_floor > 0.0:
+        die(f"{REPEAT_SAMPLES} renders of one setting differ by up to {measured_floor:g} dB in a "
+            "band, and this renderer says that it repeats exactly. Nothing was written: "
+            "find out why before measuring anything with it.")
     metadata = dataclasses.replace(metadata, band_noise_db=measured_floor)
     elapsed_s = time.time() - started
     document = {
@@ -189,8 +194,8 @@ def main() -> None:
         },
         "analysis_centres_hz": measured[next(iter(measured))]["analysis_centres_hz"],
         # The backend that produced every number below, and whether it repeats
-        # itself. It does not: this is a reused plugin instance, and the repository
-        # does not commit a figure from one without saying so beside it.
+        # itself: the repository does not commit a figure from one that does not
+        # without saying so beside it.
         "renderer": metadata.as_dict(),
         "amps": {amp: _without(rows, "analysis_centres_hz")
                  for amp, rows in measured.items()},

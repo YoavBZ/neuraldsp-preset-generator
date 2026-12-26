@@ -177,13 +177,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--renderer", default="synthetic", choices=RENDERERS,
                     help="which backend renders a candidate (default: synthetic)")
     ap.add_argument("--process-policy", choices=("reuse", "fresh"), default="reuse",
-                    help="with --renderer swift: reuse one plugin instance, or start "
-                         "a fresh one per render. On Morgan's AC20 a reused instance's "
-                         "output depends on what it rendered before, so the same "
-                         "candidate scores differently along different search paths, "
-                         "and Morgan's tremolo and rack reverb carry state between "
-                         "renders too; fresh removes that at roughly 7x the time per "
-                         "render (default: reuse)")
+                    help="with --renderer swift: one render process for the run, or a "
+                         "new one per render (default: reuse). Morgan does not need "
+                         "fresh: every render gets a new plugin instance either way, "
+                         "and fresh only takes longer")
     ap.add_argument("--enumerate", dest="enumerated", action="append", default=[],
                     metavar="PATH",
                     help="try every position of this switch or selector, each with "
@@ -374,6 +371,7 @@ def main() -> None:
     run_id = args.run_id or f"{args.out_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     store = open_store(str(args.out_dir))
     metadata = renderer.metadata()
+    outdated = _outdated_runs(store, metadata)
     # Every render commits before the next one starts. Deterministic backends can
     # safely reuse those scores; a stateful backend records them for diagnosis but
     # must render again because another process/instance need not produce that score.
@@ -407,6 +405,8 @@ def main() -> None:
     ))
 
     caveats = [probe_note] if probe_note else []
+    if outdated:
+        caveats.append(outdated)
     if args.reference_mode == "paired_di" and pairing is None:
         caveats.append(
             "paired_di was asserted without a paired-di-reference-1 sidecar, so "
@@ -883,7 +883,7 @@ def _guitar_check(renderer, evaluator, template_values, shortlist) -> Dict:
     """
     from analysis import io
     from analysis.probes import synthetic_guitar
-    from match.renderer import RenderError
+    from match.renderer import PluginFault, RenderError
 
     signal = synthetic_guitar(seconds=6.0, seed=13, target_lufs=GUITAR_CHECK_LUFS)
 
@@ -891,6 +891,8 @@ def _guitar_check(renderer, evaluator, template_values, shortlist) -> Dict:
         """(loudness or None, error or None)."""
         try:
             rendered = renderer.render(signal, evaluator._settings(values))
+        except PluginFault:
+            raise
         except (RenderError, ValueError) as error:
             return None, str(error)
         if getattr(rendered, "silent", False):
@@ -960,7 +962,7 @@ def _guitar_level_trim(renderer, evaluator, space, shortlist, check,
     """
     from analysis import io
     from analysis.probes import synthetic_guitar
-    from match.renderer import RenderError
+    from match.renderer import PluginFault, RenderError
     from match.search import _dimension, _get
     from match.space import _spellings
 
@@ -1003,6 +1005,8 @@ def _guitar_level_trim(renderer, evaluator, space, shortlist, check,
             after = (None if getattr(rendered, "silent", False) else
                      io.loudness_lufs(io.from_samples(rendered.audio,
                                                       rendered.metadata.sample_rate)))
+        except PluginFault:
+            raise
         except (RenderError, ValueError) as error:
             record["reason"] = f"the checking render failed: {error}"
             trimmed.append(candidate)
@@ -1196,7 +1200,11 @@ def _paired_reference(args, reference_samples, probe_samples, metadata, document
     recorded_renderer = document.get("renderer") or {}
     if not same_renderer(recorded_renderer, metadata.as_dict()):
         from match.preroll import predates_isolate, predates_preroll
+        from match.renderer_offline import PREDATES_OFFLINE, predates_offline
 
+        if predates_offline(recorded_renderer, metadata.as_dict()):
+            die(f"--paired-provenance was rendered {PREDATES_OFFLINE}. Render the paired "
+                "reference again with scripts/render_paired_reference.py")
         if predates_isolate(recorded_renderer, metadata.as_dict()):
             die("--paired-provenance was rendered before Morgan renders started "
                 "isolating each state write (a reused process carried the previous "
@@ -1218,6 +1226,30 @@ def _paired_reference(args, reference_samples, probe_samples, metadata, document
     }
 
 
+def _outdated_runs(store, metadata) -> Optional[str]:
+    """What to say about this folder's runs from Morgan's old renderer, or None.
+
+    Their scores are never served: the renderer's build is in every cache key."""
+    from match.renderer_offline import PREDATES_OFFLINE, predates_offline
+
+    names = []
+    for run in store.runs():
+        try:
+            recorded = json.loads(run.notes or "null")
+        except json.JSONDecodeError:            # an early run's notes are plain text
+            recorded = None
+        recorded = recorded.get("renderer") if isinstance(recorded, dict) else None
+        recorded = recorded or {"renderer_id": run.renderer_id,
+                                "plugin_version": run.plugin_version}
+        if predates_offline(recorded, metadata.as_dict()):
+            names.append(run.run_id)
+    if not names:
+        return None
+    return (f"this folder also holds runs scored {PREDATES_OFFLINE}: {', '.join(names)}. "
+            "None of their scores is used here, and they do not compare with this run's; "
+            "rerun a match to compare it")
+
+
 def _renderer(name: str, pack_id: str = "morgan", process_policy: str = "reuse"):
     """The backend by name: the installed Audio Unit (`swift`) or the synthetic chain."""
     if name == "synthetic":
@@ -1225,7 +1257,8 @@ def _renderer(name: str, pack_id: str = "morgan", process_policy: str = "reuse")
 
         return SyntheticRenderer()
     if name == "swift":
-        from match.renderer_au import AudioUnitError, AudioUnitRenderer
+        from match.renderer import RenderError
+        from match.renderer_offline import match_renderer
         from packs.loader import load_pack
 
         retired = load_pack(pack_id).retired
@@ -1233,24 +1266,14 @@ def _renderer(name: str, pack_id: str = "morgan", process_policy: str = "reuse")
             die(f"{load_pack(pack_id).display_name} is retired: nothing renders it any more, "
                 f"so it cannot be matched against the plugin.\n  {retired['note']}")
 
-        # A reused Morgan process carries the previous render for 2-3 s at the amp's
-        # hiss level (its reset does not clear everything), which moved the judge on
-        # quiet-starting parts (3.42 against 3.92 for one preset). Cycling the render
-        # resources around each state write removes it at no measurable cost (the ML
-        # session's knob-ceiling plan, amendment 3; audit D-M13). Isolation fades each
-        # render in over its first 0.25 s; measured on one PR12 part at the template's
-        # default settings, it moved this path's unpaired-v3 loss by 0.0002 (timbre) and
-        # 0.012 (dynamics; about 0.003 weighted). Tone King decides its own isolation
-        # on its first render.
-        renderer = AudioUnitRenderer(pack_id, process_policy=process_policy,
-                                     isolate=True if pack_id == "morgan" else None)
+        renderer = match_renderer(pack_id, process_policy)
         try:
             # Instantiating here rather than at the first render: the plugin is
             # the one thing that can be missing, unlicensed or a different
             # version, and finding that out after the reference has been measured
             # wastes the part of the run a person is waiting through.
             renderer.metadata()
-        except AudioUnitError as e:
+        except RenderError as e:
             renderer.close()
             die(f"{e}\n"
                 f"  This backend needs macOS with the plugin licensed and "

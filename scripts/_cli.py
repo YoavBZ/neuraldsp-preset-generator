@@ -118,11 +118,14 @@ def guarded(main) -> None:
 # purpose, so no caller can confuse "the library is not here" with "your value is wrong"
 # and quietly fall back on a guess.
 #
+# `PluginFault` is the plugin or its render server failing: its message says so and what
+# the server said, and it stops whichever tool was rendering.
+#
 # Matched by name rather than imported, because importing either one here would put an
 # optional dependency on the bare-clone path — which is the one thing `_cli` must not do.
 _LIBRARY_ERRORS = frozenset({
     "LibsndfileError", "SoundFileError", "SoundFileRuntimeError",
-    "AnalysisUnavailable",
+    "AnalysisUnavailable", "PluginFault",
 })
 
 

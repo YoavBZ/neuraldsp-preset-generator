@@ -204,8 +204,8 @@ scripts/         — the plugin's own tools. show.py (inspect), apply_spec.py
                    spectrum_diff.py (measure what a control does),
                    au_silence_check.swift, and the Swift sources the renderer
                    compiles (au_probe.swift, au_render_server.swift, and
-                   au_render_server_offline.swift for Tone King X on the
-                   listening page)
+                   au_render_server_offline.swift for match on Morgan and
+                   Tone King X on the listening page)
 research/        — the experiments behind docs/: benchmarks, kill tests,
                    listening tests, validation data, the shortlist measurement.
                    Not part of the installed plugin's workflow; each script is
@@ -476,7 +476,9 @@ which candidate is closer. The match skill reads the summary, shows the shortlis
 dry-run change list, and waits for approval before writing.
 
 `--renderer swift` drives the installed Audio Unit on macOS. It reports the exact
-plugin version and the measured fact that a reused instance is not reproducible.
+plugin version and whether its renders repeat: on Morgan they do, bit for bit, because
+every render gets a new plugin instance (0.7.145). If the plugin itself fails, the match
+stops and says so.
 `--renderer synthetic` works without the plugin, but its numbers describe a Python
 approximation of the topology rather than Neural DSP's processing. M5's real-plugin
 measurements and caveats are in [the implementation plan](docs/tone-matching-plan.md#12d-what-m5-built-and-what-the-plugin-said-about-m1-m4).

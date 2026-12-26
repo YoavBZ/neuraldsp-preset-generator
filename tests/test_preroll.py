@@ -98,28 +98,21 @@ def test_silent_preroll_pads_mono_and_multichannel():
         silent_preroll(np.ones(4), 10, 11.0)
 
 
-def test_only_tone_king_match_renders_are_prerolled(monkeypatch):
-    """`match_preset.py` wraps the plugin renderer for Tone King and nothing else."""
+def test_the_plugin_match_renders_are_prerolled(monkeypatch):
+    """`match_preset.py` puts silence before the DI on the plugin, and never on the synthetic chain.
+    (Which renderer Morgan gets: tests/test_renderer_offline.py.)"""
     import sys
     import pathlib
 
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
     import match_preset
-    from match import renderer_au
+    from match import renderer_offline
 
-    class Fake(MutedAtStart):
-        def __init__(self, pack_id, process_policy="reuse", isolate=None):
-            super().__init__()
-            self.pack_id = pack_id
-            self.isolate = isolate
-            self.process_policy = process_policy
-
-    monkeypatch.setattr(renderer_au, "AudioUnitRenderer", Fake)
-    morgan = match_preset._renderer("swift", "morgan")
-    assert isinstance(morgan, Fake)
-    # A reused Morgan process isolates every render (D-M13).
-    assert morgan.isolate is True
-    assert match_preset._renderer("swift", "morgan", process_policy="fresh").process_policy == "fresh"
+    monkeypatch.setattr(renderer_offline.OfflineRenderer, "_ensure_server", lambda self: None)
+    for policy in ("reuse", "fresh"):
+        morgan = match_preset._renderer("swift", "morgan", process_policy=policy)
+        assert isinstance(morgan, PrerolledRenderer) and morgan.process_policy == policy
+        morgan.close()
     # The original Tone King is retired (0.7.131): nothing renders it, so its swift match stops first.
     with pytest.raises(SystemExit):
         match_preset._renderer("swift", "toneking")

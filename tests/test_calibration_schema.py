@@ -139,9 +139,9 @@ def test_current_batched_renderer_still_matches_its_measured_build(path):
     if load_pack(document["pack"]).retired:
         pytest.skip("a retired pack's calibration is the record of the original plugin")
 
-    from match.renderer_au import AudioUnitRenderer
+    from match.renderer_offline import match_renderer
 
-    renderer = AudioUnitRenderer(document["pack"])
+    renderer = match_renderer(document["pack"])
     try:
         assert renderer._renderer_build() == recorded
     finally:
@@ -239,16 +239,17 @@ def test_a_basis_belongs_to_a_backend_not_to_a_pack():
 @pytest.mark.parametrize("path", EQ_BASIS, ids=lambda p: p.parent.name)
 def test_the_plugin_backend_offers_the_basis_it_measured(path):
     pytest.importorskip("numpy")
-    from match.renderer_au import AudioUnitRenderer
+    from match.renderer_offline import match_renderer
 
     document = _load(path)
     centres = [float(c) for c in document["analysis_centres_hz"]]
     amp = next(iter(document["amps"]))
     # The backend checks that the installed plugin is the version this file was
     # measured against. Supply that authoritative answer without starting a server.
-    renderer = AudioUnitRenderer(document["pack"])
-    renderer._plugin_version = document["renderer"]["plugin_version"]
-    renderer._ensure_server = lambda: None
+    renderer = match_renderer(document["pack"])
+    backend = getattr(renderer, "inner", renderer)
+    backend._plugin_version = document["renderer"]["plugin_version"]
+    backend._ensure_server = lambda: None
     found = renderer.eq_basis(amp, centres)
     assert found is not None
     assert found[0].shape[1] == len(centres)

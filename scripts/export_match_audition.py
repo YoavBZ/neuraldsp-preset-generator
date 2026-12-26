@@ -296,7 +296,11 @@ def main() -> None:
         recorded = summary.get("renderer") or {}
         if not same_renderer(recorded, metadata.as_dict()):
             from match.preroll import predates_isolate, predates_preroll
+            from match.renderer_offline import PREDATES_OFFLINE, predates_offline
 
+            if predates_offline(recorded, metadata.as_dict()):
+                die(f"the completed run was scored {PREDATES_OFFLINE}. Rerun the match "
+                    "before collecting a listening verdict")
             if predates_isolate(recorded, metadata.as_dict()):
                 die("the completed run was scored before Morgan renders started "
                     "isolating each state write; the plugin did not change. Rerun the "
