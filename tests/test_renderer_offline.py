@@ -282,7 +282,17 @@ def test_the_server_is_the_offline_one_but_for_its_declared_blocks():
     ours = (ROOT / "scripts" / "au_render_server_match.swift").read_text()
     theirs = (ROOT / "scripts" / "au_render_server_offline.swift").read_text()
     block = r"[ \t]*// MATCH-ONLY BEGIN \((.*?)\)\n(.*?)[ \t]*// MATCH-ONLY END\n"
-    blocks = dict(re.findall(block, ours, flags=re.S))
+    found = list(re.finditer(block, ours, flags=re.S))
+    # Five blocks, each once, in this order and at this place: the line before it and the line after it.
+    assert [(each[1], ours[:each.start()].splitlines()[-1].strip(), ours[each.end():].splitlines()[0].strip()) for each in found] == [
+        ("header", "//", "// A plugin that does not sound within READY_LIMIT blocks is not ready: the error starts with NOT READY, and there is no render. That"),
+        ("allocate as after a sound", "}", "return .notReady"),
+        ("say so", "let readyBlocks: Int", "switch load(state) {"),
+        ("render it all the same", "case .notReady:", "}"),
+        ("reply", '"\\"peak\\":\\(String(format: "%.7f", peak))", "\\"frames\\":\\(rendered)", "\\"ready_blocks\\":\\(readyBlocks)",', '"\\"ms\\":{\\(timings)}"])'),
+    ]
+    assert len(re.findall("MATCH-ONLY (?:BEGIN|END)", ours)) == 10
+    blocks = {each[1]: each[2] for each in found}
     refusal = ('        reply(["\\"ok\\":false", "\\"error\\":\\"NOT READY: no sound in \\(READY_LIMIT) blocks after the state was '
                'written\\""])\n        continue\n')
     assert refusal in theirs
@@ -336,16 +346,44 @@ def test_no_sound_from_either_is_a_silent_setting_once_a_known_state_sounds(serv
     server.gain = lambda command: 0.0 if _shut(command) else 1.0
     made = RO.match_renderer("morgan")
     assert made.render(_di(), GATED).silent
-    assert len(server.commands) == 2
-    known = server.commands[1]
+    first, known, again = server.commands
     assert _has(known, "parameters", "gateActive", "false") and known["selectAmp"] == 1
-    # Asked once per setting, through whatever DI.
-    assert made.render(_di(), GATED).silent and made.render(_di(0.5), GATED).silent
-    assert len(server.commands) == 4
-    assert made.render(_di(), {**GATED, "parameters/inputGain": -3.0}).silent
-    assert len(server.commands) == 6
+    assert {**again, "out": first["out"]} == first and made.check_renders == 2
+    # Asked once per setting and DI.
+    assert made.render(_di(), GATED).silent and len(server.commands) == 4
+    assert made.render(_di(0.5), GATED).silent and len(server.commands) == 7
+    assert made.render(_di(), {**GATED, "parameters/inputGain": -3.0}).silent and len(server.commands) == 10
     assert not made.render(_di(), {"selectedAmp": "PR12"}).silent
+    assert len(server.commands) == 11 and made.check_renders == 6
     made.close()
+
+
+@pytest.mark.parametrize("policy", ["reuse", "fresh"])
+def test_a_bad_instance_is_a_fault_and_its_second_render_is_never_used(server, policy):
+    """The known state sounds in another instance, so it cannot speak for the setting's own."""
+    pytest.importorskip("soundfile")
+    server.error, server.fails_for = "down", 1
+    made = RO.match_renderer("morgan", policy)
+    with pytest.raises(PluginFault, match="no sound in one plugin instance and sound in another"):
+        made.render(_di(), {"selectedAmp": "PR12"})
+    assert len(server.commands) == 3 and made.check_renders == 2
+    server.commands.clear()
+    with pytest.raises(PluginFault):                                   # and it is not remembered as a silent setting
+        made.render(_di(), {"selectedAmp": "PR12"})
+    made.close()
+
+
+def test_a_bad_instance_stops_a_match_and_leaves_no_silent_trial(server, matching, tmp_path, capsys):
+    from match.store import open_store
+
+    server.error, server.fails_from, server.fails_for = "down", 4, 1
+    with pytest.raises(SystemExit) as stopped:
+        matching("--run-id", "bad")
+    assert stopped.value.code == 2 and "sound in another" in capsys.readouterr().err
+    assert len(server.commands) == 7
+    store = open_store(str(tmp_path / "run"))
+    assert not [t for t in store.trials("bad") if t.silent or t.error]
+    store.close()
 
 
 @pytest.mark.parametrize("tone, gain, fault", [(False, 0.0, True), (True, 0.0, False), (False, 1.0, False)])
@@ -360,7 +398,7 @@ def test_the_known_state_answers_by_the_tone_or_by_its_render(server, tone, gain
                 made.render(_di(), GATED)
         assert len(server.commands) == 4
     else:
-        assert made.render(_di(), GATED).silent and len(server.commands) == 2
+        assert made.render(_di(), GATED).silent and len(server.commands) == 3
     made.close()
 
 
@@ -579,16 +617,17 @@ def test_match_stops_with_exit_2_and_no_score_when_the_plugin_never_sounds(serve
     assert not list((tmp_path / "run").glob("match-*")) and not (tmp_path / "run" / "summary.json").exists()
 
 
-def test_a_match_carries_on_past_silent_settings(server, matching):
+def test_a_match_carries_on_past_silent_settings(server, matching, capsys):
     """The old fault: one try with the section off, and every render after it was silent."""
     server.gain = lambda command: 0.0 if {"module": "fxParameters", "key": "sectionActive", "value": "false"} in command[
         "edits"] else 1.0
     summary = matching()
     assert summary["renderer"]["reproducible"] is True
-    assert summary["shortlist"]
+    assert summary["shortlist"] and summary["command_accounting"]["silence_check_renders"] == 0
+    assert "more, not in these counts" not in capsys.readouterr().out
 
 
-def test_a_match_screens_a_gate_that_shuts_on_the_tone(server, matching):
+def test_a_match_screens_a_gate_that_shuts_on_the_tone(server, matching, capsys):
     """It used to stop there: the screen tries the gate's 0 dB end whenever the gate is on."""
     server.tone = lambda command: not _shut(command)
     server.gain = lambda command: 0.0 if _shut(command) else 1.0
@@ -597,6 +636,9 @@ def test_a_match_screens_a_gate_that_shuts_on_the_tone(server, matching):
     asked = [command for before, command in zip(server.commands, server.commands[1:])
              if _shut(before) and "pr12Volume" in json.dumps(command) and len(command["edits"]) == len(RO.KNOWN_TO_SOUND) - 1]
     assert tried and len(asked) == 1 and summary["shortlist"]
+    counts = summary["command_accounting"]
+    assert counts["silence_check_renders"] == 2 and counts["total_renders"] + 2 == len(server.commands)
+    assert "  2 more, not in these counts, checked that a setting without sound is silent" in capsys.readouterr().out
 
 
 # --- the search space -----------------------------------------------------------------------------------------------

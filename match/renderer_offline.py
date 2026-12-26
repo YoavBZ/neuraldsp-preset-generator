@@ -14,7 +14,8 @@ setting differ from its own first render.
 
 Before each render that server plays a quiet tone until the plugin sounds. A valid state can give exact zeros on it, so
 that says nothing by itself: the DI is rendered anyway and judged here (`OfflineRenderer._render`). Sound is a normal
-render. No sound is a silent setting if a state known to sound does sound, and a fault of the plugin if it does not.
+render. No sound is a silent setting only if a state known to sound does sound and the setting, rendered once more, is
+silent again. Anything else is a fault of the plugin and stops the run: no sound is ever accepted from a second try.
 
 `match_renderer` is the one way `match` gets its plugin renderer: the matcher, the benchmark, the paired reference and
 the EQ basis all come through it, because a basis or a paired reference is refused by any other renderer.
@@ -25,10 +26,10 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import replace
-from typing import Any, List, Mapping, Optional, Set
+from typing import Any, List, Mapping, Optional, Set, Tuple
 
 from .preroll import PrerolledRenderer
-from .renderer import PluginFault, RenderMetadata, canonical_settings
+from .renderer import PluginFault, RenderMetadata, _hash_audio, canonical_settings
 from .renderer_au import PLUGIN_ROOT, RENDERER_SOURCE, AudioUnitError, AudioUnitRenderer
 
 SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server_match.swift"
@@ -74,7 +75,8 @@ class OfflineRenderer(AudioUnitRenderer):
         self.band_noise_db = 0.0
         self._build: Optional[str] = None
         self._tone_sounded = True
-        self._silent: Set[str] = set()                  # settings the known state has already answered for
+        self._silent: Set[Tuple[str, str]] = set()      # (setting, DI) shown to be silent
+        self.check_renders = 0                          # renders made to show that, on top of the ones asked for
 
     def metadata(self) -> RenderMetadata:
         process = "one new process per render" if self.process_policy == "fresh" else "one process for all renders"
@@ -92,22 +94,29 @@ class OfflineRenderer(AudioUnitRenderer):
         try:
             audio = super()._render(di, settings)
             if not self._tone_sounded and not audio.any():
-                self._silent_and_not_down(settings)
+                self._silent_and_not_down(di, settings)
             return audio
         except AudioUnitError as e:
             raise _fault(e) from e
 
-    def _silent_and_not_down(self, settings: Optional[Mapping]) -> None:
-        """No sound from the tone nor from the DI: one render of `KNOWN_TO_SOUND`, once per setting, or the plugin is down."""
+    def _silent_and_not_down(self, di, settings: Optional[Mapping]) -> None:
+        """No sound from the tone nor from the DI: is it the setting, or this plugin instance?
+
+        `KNOWN_TO_SOUND` has to sound in a new instance, and then the setting has to be silent again in another. Two
+        renders, once per setting and DI. Sound the second time is a fault, not a result: the first instance was bad."""
         import numpy as np
 
-        setting = canonical_settings(settings)
-        if setting in self._silent:
+        asked = canonical_settings(settings), _hash_audio(di)
+        if asked in self._silent:
             return
         probe = 0.1 * np.sin(np.arange(round(PROBE_S * self.sample_rate)) * (2 * np.pi * 440.0 / self.sample_rate))
+        self.check_renders += 1
         if not super()._render(probe, KNOWN_TO_SOUND).any() and not self._tone_sounded:
             raise AudioUnitError(f"{NEVER_SOUNDED}: this setting gave no sound, and neither did a state known to sound")
-        self._silent.add(setting)
+        self.check_renders += 1
+        if super()._render(di, settings).any():
+            raise AudioUnitError("the same setting gave no sound in one plugin instance and sound in another")
+        self._silent.add(asked)
 
     def _exchange(self, command, timeout=None):
         reply = super()._exchange(command, timeout)

@@ -661,12 +661,15 @@ def main() -> None:
         "guitar_check": 0 if guitar_check is None else guitar_check["renders"],
     }
     outside += outside_sources["guitar_check"]
+    checks = getattr(renderer, "check_renders", 0)
     command_elapsed_s = time.monotonic() - command_started_at
     command_accounting = {
         "total_renders": result.renders + outside,
         "budgeted_renders": result.renders,
         "outside_budget_renders": outside,
         "outside_budget_by_source": outside_sources,
+        # On top of the total: renders that showed a silent setting to be the setting and not the plugin.
+        "silence_check_renders": checks,
         "elapsed_s": command_elapsed_s,
     }
     summary_path = report.write_summary(
@@ -718,6 +721,9 @@ def main() -> None:
                             "level trim: its check and its score)")
     print(f"  {result.renders} of them against the {budget}-render budget; "
           f"{outside} outside it — {outside_sources}")
+    if checks:
+        print(f"  {checks} more, not in these counts, checked that a setting without sound is silent "
+              "and the plugin is not down")
     worst = ""
     # The reference-level estimate rather than the one render the search made: on a
     # stateful backend "it holds up" was decided by comparing a mean against a single

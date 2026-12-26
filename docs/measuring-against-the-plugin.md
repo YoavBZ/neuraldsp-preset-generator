@@ -722,10 +722,13 @@ screen tries that end whenever the gate is on, as it is in 102 of the 107 factor
 
 So `match`'s server renders the DI in that case too, after the same allocation, and says
 that the tone gave no sound. If the DI sounds, it is a normal render. If it gives exact
-zeros, the renderer asks one state known to sound, once per setting: when that sounds, the
-setting is silent and is scored as silent; when it does not, the plugin is down and the run
-stops. That one render is not in the budget's count. This path has been tested on a
-stand-in only; the plugin check is still to be run.
+zeros, the renderer makes two more renders, once per setting and DI: a state known to sound,
+then the setting again. If the known state sounds and the setting is silent again, it is
+scored as silent. If the known state gives no sound, the plugin is down; if the setting now
+sounds, the first plugin instance was bad. Both stop the run, and the second render's sound
+is never used. These renders are not in the budget's count; `match` prints them on a line
+of their own. This path has been tested on a stand-in only; the plugin check is still to
+be run.
 
 The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
 and so does `generate`. Nobody has listened to these renders.
