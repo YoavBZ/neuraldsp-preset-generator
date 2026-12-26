@@ -203,9 +203,10 @@ scripts/         — the plugin's own tools. show.py (inspect), apply_spec.py
                    the pipeline beats its baselines), au_render.swift +
                    spectrum_diff.py (measure what a control does),
                    au_silence_check.swift, and the Swift sources the renderer
-                   compiles (au_probe.swift, au_render_server.swift, and
-                   au_render_server_offline.swift for match on Morgan and
-                   Tone King X on the listening page)
+                   compiles (au_probe.swift, au_render_server.swift,
+                   au_render_server_match.swift for match on Morgan, and
+                   au_render_server_offline.swift for Tone King X on the
+                   listening page)
 research/        — the experiments behind docs/: benchmarks, kill tests,
                    listening tests, validation data, the shortlist measurement.
                    Not part of the installed plugin's workflow; each script is

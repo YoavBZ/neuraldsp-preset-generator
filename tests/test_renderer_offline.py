@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import types
@@ -19,15 +20,16 @@ from match.renderer import PluginFault, RenderError  # noqa: E402
 
 RATE = 48000
 LEAD_ZEROS = 1280
-NOT_READY = "NOT READY: no sound in 94 blocks after the state was written"      # the server's own words
+REFUSED = "the plugin did not render after its state was written: -10863"        # the server's own words
 SECTION = "fxParameters/sectionActive"
 TEMPLATE = ROOT / "samples" / "Example_Clean_PR12.xml"
 
 
 class Server:
     """`subprocess.Popen` as the offline server: the input on both channels behind LEAD_ZEROS exact zeros, times `gain`.
+    `tone(command)` is whether the plugin sounded on the server's quiet tone.
     From render number `fails_from` on, for `fails_for` renders, it answers `error` instead ("dies": nothing at all;
-    "short" and "junk": ok, with half a file and with no audio file)."""
+    "short" and "junk": ok, with half a file and with no audio file; "down": a plugin that gives no sound at all)."""
 
     def __init__(self, state, argv):
         self.state, self.returncode = state, None
@@ -42,12 +44,12 @@ class Server:
         state = self.state
         state.commands.append(command)
         failing = state.error and 0 < len(state.commands) - state.fails_from <= state.fails_for
-        if failing and state.error != "short":
+        if failing and state.error not in ("short", "down"):
             if state.error == "dies":
                 self.returncode = -11
             elif state.error == "junk":
                 pathlib.Path(command["out"]).write_bytes(b"not a wave file")
-                self.lines.append({"ok": True})
+                self.lines.append({"ok": True, "tone_sounded": True})
             else:
                 self.lines.append({"ok": False, "error": state.error})
             return
@@ -55,13 +57,14 @@ class Server:
         import soundfile as sf
 
         x, _ = sf.read(command["input"], dtype="float32")
-        gain = state.gain(command) if callable(state.gain) else state.gain
+        down = failing and state.error == "down"
+        gain = 0.0 if down else state.gain(command) if callable(state.gain) else state.gain
         y = np.stack([x, x], axis=1) * gain
         y[:LEAD_ZEROS] = 0.0
-        if failing:
+        if failing and state.error == "short":
             y = y[:len(y) // 2]
         sf.write(command["out"], y, RATE, subtype="FLOAT")
-        self.lines.append({"ok": True})
+        self.lines.append({"ok": True, "tone_sounded": not down and state.tone(command)})
 
     def readline(self):
         return json.dumps(self.lines.pop(0)) + "\n" if self.lines else ""
@@ -80,7 +83,8 @@ class Server:
 
 @pytest.fixture
 def server(monkeypatch):
-    state = types.SimpleNamespace(started=[], commands=[], built=[], error=None, fails_from=0, fails_for=10 ** 9, gain=1.0)
+    state = types.SimpleNamespace(started=[], commands=[], built=[], error=None, fails_from=0, fails_for=10 ** 9, gain=1.0,
+                                  tone=lambda command: True)
 
     def build(self, source, output):
         state.built.append(source)
@@ -113,7 +117,7 @@ def test_every_match_tool_gets_the_same_morgan_renderer(server):
         identities.add((metadata.renderer_build, metadata.quality_mode, metadata.plugin_version))
         made.close()
     assert len(identities) == 1
-    assert set(server.built) == {ROOT / "scripts" / "au_render_server_offline.swift"}
+    assert set(server.built) == {ROOT / "scripts" / "au_render_server_match.swift"}
 
 
 def test_other_packs_keep_the_shared_renderer():
@@ -144,7 +148,7 @@ def test_what_it_says_of_itself(server):
     assert metadata.quality_mode == ("standard;amplitude=1;settle_ms=0;warmup_s=0;server=offline;instance=new;"
                                      "process=reuse;preroll_s=1.5")
     notes = " ".join(metadata.notes)
-    assert "a new plugin instance per render" in notes and "au_render_server_offline.swift" in notes
+    assert "a new plugin instance per render" in notes and "au_render_server_match.swift" in notes
     assert "isolate" not in notes and "reused" not in notes and "discards" not in notes
 
 
@@ -210,7 +214,7 @@ def test_the_build_is_the_sources_and_never_the_binary(server, monkeypatch, tmp_
 
     # Not the pack's readers: what they produce is hashed instead, so a comment in one is no new build.
     assert {s.relative_to(ROOT).as_posix() for s in RO.BUILD_SOURCES} == {
-        "scripts/au_render_server_offline.swift", "match/renderer_au.py", "match/renderer_offline.py", "match/preroll.py"}
+        "scripts/au_render_server_match.swift", "match/renderer_au.py", "match/renderer_offline.py", "match/preroll.py"}
     monkeypatch.setattr(RO, "PLUGIN_ROOT", tmp_path)
     copies = []
     for source in RO.BUILD_SOURCES:
@@ -269,11 +273,109 @@ def test_the_build_follows_what_the_packs_readers_do(server, monkeypatch):
     assert _build() == before
 
 
+# --- a state that is silent on the server's quiet tone ----------------------------------------------------------------
+
+def test_the_server_is_the_offline_one_but_for_its_declared_blocks():
+    """One difference, until the Tone King freeze ends and the two files merge: a state silent on the tone is rendered too."""
+    import re
+
+    ours = (ROOT / "scripts" / "au_render_server_match.swift").read_text()
+    theirs = (ROOT / "scripts" / "au_render_server_offline.swift").read_text()
+    block = r"[ \t]*// MATCH-ONLY BEGIN \((.*?)\)\n(.*?)[ \t]*// MATCH-ONLY END\n"
+    blocks = dict(re.findall(block, ours, flags=re.S))
+    refusal = ('        reply(["\\"ok\\":false", "\\"error\\":\\"NOT READY: no sound in \\(READY_LIMIT) blocks after the state was '
+               'written\\""])\n        continue\n')
+    assert refusal in theirs
+    stands_for = {"render it all the same": refusal}
+    assert re.sub(block, lambda found: stands_for.get(found[1], ""), ours, flags=re.S) == theirs
+    assert all(line.startswith("//") for line in blocks.pop("header").splitlines())
+    assert {name: [line.strip() for line in code.splitlines()] for name, code in blocks.items()} == {
+        "allocate as after a sound": ["unit.deallocateRenderResources()", "try! unit.allocateRenderResources()", "unit.reset()"],
+        "say so": ["var toneSounded = true"],
+        "render it all the same": ["readyBlocks = READY_LIMIT", "toneSounded = false"],
+        "reply": ['"\\"tone_sounded\\":\\(toneSounded)",']}
+    # And that is what a state that sounds gets, word for word.
+    assert "".join(f"            {line.strip()}\n" for line in blocks["allocate as after a sound"].splitlines()
+                   ) + "            return .sounds(block)\n" in theirs
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("swiftc") is None, reason="needs swiftc on macOS")
+def test_the_server_compiles(tmp_path):
+    """Built and never started: starting it opens the plugin."""
+    from _swift import compile_swift
+
+    built, error = compile_swift(RO.SERVER_SOURCE, tmp_path / "server")
+    assert built is not None and built.returncode == 0, error
+
+
+GATED = {"selectedAmp": "PR12", "parameters/gateActive": True, "parameters/gateThreshold": 0.0, SECTION: False}
+
+
+def _has(command, module, key, value):
+    return {"module": module, "key": key, "value": value} in command["edits"]
+
+
+def _shut(command):
+    return _has(command, "parameters", "gateActive", "true") and _has(command, "parameters", "gateThreshold", "0")
+
+
+def test_a_state_silent_on_the_tone_is_measured_with_the_di(server):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("soundfile")
+    server.tone = lambda command: not _shut(command)
+    made = RO.match_renderer("morgan")
+    rendered = made.render(_di(), GATED)
+    made.close()
+    np.testing.assert_array_equal(rendered.audio[:, 0], _di())
+    assert not rendered.silent and len(server.commands) == 1          # a normal render, with nothing after it
+
+
+def test_no_sound_from_either_is_a_silent_setting_once_a_known_state_sounds(server):
+    pytest.importorskip("soundfile")
+    server.tone = lambda command: not _shut(command)
+    server.gain = lambda command: 0.0 if _shut(command) else 1.0
+    made = RO.match_renderer("morgan")
+    assert made.render(_di(), GATED).silent
+    assert len(server.commands) == 2
+    known = server.commands[1]
+    assert _has(known, "parameters", "gateActive", "false") and known["selectAmp"] == 1
+    # Asked once per setting, through whatever DI.
+    assert made.render(_di(), GATED).silent and made.render(_di(0.5), GATED).silent
+    assert len(server.commands) == 4
+    assert made.render(_di(), {**GATED, "parameters/inputGain": -3.0}).silent
+    assert len(server.commands) == 6
+    assert not made.render(_di(), {"selectedAmp": "PR12"}).silent
+    made.close()
+
+
+@pytest.mark.parametrize("tone, gain, fault", [(False, 0.0, True), (True, 0.0, False), (False, 1.0, False)])
+def test_the_known_state_answers_by_the_tone_or_by_its_render(server, tone, gain, fault):
+    pytest.importorskip("soundfile")
+    server.tone = lambda command: tone if not _shut(command) else False
+    server.gain = lambda command: gain if not _shut(command) else 0.0
+    made = RO.match_renderer("morgan")
+    if fault:
+        for _ in range(2):                                             # a fault is not remembered as an answer
+            with pytest.raises(PluginFault, match="never started to sound"):
+                made.render(_di(), GATED)
+        assert len(server.commands) == 4
+    else:
+        assert made.render(_di(), GATED).silent and len(server.commands) == 2
+    made.close()
+
+
+def test_the_state_known_to_sound_is_one_the_pack_takes():
+    made = RO.OfflineRenderer("morgan")
+    command = made._edit_command(RO.KNOWN_TO_SOUND)
+    made.close()
+    assert command["selectAmp"] == 1 and len(command["edits"]) == len(RO.KNOWN_TO_SOUND) - 1
+    assert not RO.KNOWN_TO_SOUND["parameters/gateActive"] and made.warnings == []
+
+
 # --- a plugin fault stops the run --------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("error, words", [
-    (NOT_READY, "never started to sound"),
-    ("the plugin did not render after its state was written: -10863", "render server failed"),
+    ("down", "never started to sound"), (REFUSED, "render server failed"),
     ("short", "render server failed"), ("junk", "render server failed"), ("dies", "render server failed")])
 def test_a_plugin_fault_is_its_own_error(server, error, words):
     pytest.importorskip("soundfile")
@@ -313,14 +415,14 @@ VALUES = {("", "selectedAmp"): "1", ("pr12Amp", "pr12Volume"): 40.0}
 
 
 @pytest.mark.parametrize("pooled", [False, True])
-def test_not_ready_stops_the_search_and_leaves_no_trial(server, pooled):
+def test_a_plugin_that_is_down_stops_the_search_and_leaves_no_trial(server, pooled):
     from match.store import Store
 
     store = Store()
     made = RO.match_renderer("morgan")
     evaluator = _evaluator(made, store)
     assert evaluator.evaluate(VALUES).objectives                       # the section on: scored
-    server.error, server.fails_from = NOT_READY, 1
+    server.error, server.fails_from = "down", 1
     jobs = [{**VALUES, ("fxParameters", "sectionActive"): on} for on in (True, False)]
     if pooled:
         from match.pool import RendererPool
@@ -351,7 +453,7 @@ def test_a_silent_setting_and_a_refused_value_are_trials_as_before(server):
     made.close()
 
 
-def _every_single_failure_stops(server, run, error=NOT_READY):
+def _every_single_failure_stops(server, run, error=REFUSED):
     """One failed render, wherever it falls: nothing may take it for its own result and go on."""
     run()
     renders = len(server.commands)
@@ -365,7 +467,7 @@ def _every_single_failure_stops(server, run, error=NOT_READY):
     server.error = None
 
 
-@pytest.mark.parametrize("error", [NOT_READY, "short", "junk"])
+@pytest.mark.parametrize("error", [REFUSED, "short", "junk"])
 @pytest.mark.parametrize("workers", [1, 2])
 def test_the_benchmark_stops_too(server, workers, error):
     np = pytest.importorskip("numpy")
@@ -385,7 +487,7 @@ def test_the_benchmark_stops_too(server, workers, error):
     made.close()
 
 
-@pytest.mark.parametrize("error", [NOT_READY, "junk"])
+@pytest.mark.parametrize("error", [REFUSED, "junk"])
 def test_an_arm_of_the_benchmark_does_not_swallow_it(server, monkeypatch, error):
     np = pytest.importorskip("numpy")
     from match import benchmark, space as space_module
@@ -405,7 +507,7 @@ def test_an_arm_of_the_benchmark_does_not_swallow_it(server, monkeypatch, error)
     made.close()
 
 
-@pytest.mark.parametrize("error", [NOT_READY, "junk"])
+@pytest.mark.parametrize("error", [REFUSED, "junk"])
 def test_the_signal_benchmark_stops_too(server, monkeypatch, error):
     np = pytest.importorskip("numpy")
     from match import benchmark, signal_benchmark, space as space_module
@@ -468,12 +570,12 @@ def matching(server, monkeypatch, tmp_path):
 
 
 def test_match_stops_with_exit_2_and_no_score_when_the_plugin_never_sounds(server, matching, tmp_path, capsys):
-    server.error, server.fails_from = NOT_READY, 4
+    server.error, server.fails_from = "down", 4
     with pytest.raises(SystemExit) as stopped:
         matching()
     said = capsys.readouterr().err
     assert stopped.value.code == 2 and said.startswith("error: the plugin never started to sound")
-    assert "Traceback" not in said and len(server.commands) == 5       # nothing is rendered after it
+    assert "Traceback" not in said and len(server.commands) == 6       # the state known to sound, and nothing after it
     assert not list((tmp_path / "run").glob("match-*")) and not (tmp_path / "run" / "summary.json").exists()
 
 
@@ -484,6 +586,17 @@ def test_a_match_carries_on_past_silent_settings(server, matching):
     summary = matching()
     assert summary["renderer"]["reproducible"] is True
     assert summary["shortlist"]
+
+
+def test_a_match_screens_a_gate_that_shuts_on_the_tone(server, matching):
+    """It used to stop there: the screen tries the gate's 0 dB end whenever the gate is on."""
+    server.tone = lambda command: not _shut(command)
+    server.gain = lambda command: 0.0 if _shut(command) else 1.0
+    summary = matching()
+    tried = [command for command in server.commands if _shut(command)]
+    asked = [command for before, command in zip(server.commands, server.commands[1:])
+             if _shut(before) and "pr12Volume" in json.dumps(command) and len(command["edits"]) == len(RO.KNOWN_TO_SOUND) - 1]
+    assert tried and len(asked) == 1 and summary["shortlist"]
 
 
 # --- the search space -----------------------------------------------------------------------------------------------

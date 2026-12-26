@@ -7,10 +7,14 @@ nobody is listening in real time. Two things follow on Morgan Amps Suite X, both
 - once a state switches the effects section off, that render and every later one in the process is exact silence;
 - a reused instance carries the last setting into the next render, so a score depends on the order of the search.
 
-`scripts/au_render_server_offline.swift` tells the plugin that it renders offline and opens a new instance for every
+`scripts/au_render_server_match.swift` tells the plugin that it renders offline and opens a new instance for every
 render. The same setting then comes back bit for bit, whatever was rendered before it. So this backend reports
 `reproducible=True`, and it has no warm-up on a changed state: one that ran only on a change would make a repeated
 setting differ from its own first render.
+
+Before each render that server plays a quiet tone until the plugin sounds. A valid state can give exact zeros on it, so
+that says nothing by itself: the DI is rendered anyway and judged here (`OfflineRenderer._render`). Sound is a normal
+render. No sound is a silent setting if a state known to sound does sound, and a fault of the plugin if it does not.
 
 `match_renderer` is the one way `match` gets its plugin renderer: the matcher, the benchmark, the paired reference and
 the EQ basis all come through it, because a basis or a paired reference is refused by any other renderer.
@@ -21,13 +25,13 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import replace
-from typing import Any, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional, Set
 
 from .preroll import PrerolledRenderer
-from .renderer import PluginFault, RenderMetadata
+from .renderer import PluginFault, RenderMetadata, canonical_settings
 from .renderer_au import PLUGIN_ROOT, RENDERER_SOURCE, AudioUnitError, AudioUnitRenderer
 
-SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server_offline.swift"
+SERVER_SOURCE = PLUGIN_ROOT / "scripts" / "au_render_server_match.swift"
 # The code that drives a render. The server's source and not its binary: the bytes of a build differ by compiler and by
 # Mac, and a basis measured on one would be refused on the next. What the pack's manifest and its readers decide, the
 # edits a value becomes, is hashed as those edits instead (`OfflineRenderer._sent`).
@@ -44,7 +48,16 @@ GRID = tuple(i / 10 for i in range(11)) + (1 / 3,)
 # Against 4 s, 7 of 12 dry factory presets rendered the same and 5 moved by -35 to -50 dB, all five with the amp's
 # spring reverb up. So the length is part of a render's identity.
 LEAD_IN_S = 1.5
-NOT_READY = "NOT READY"                             # how that server's error starts when the plugin never sounded
+# The state that tells a silent setting from a plugin that is down: an amp with every other section off, and the gate
+# too, so nothing in it can close on the server's tone.
+KNOWN_TO_SOUND = {
+    "selectedAmp": "PR12", "ampParameters/sectionActive": True, "pr12Amp/pr12Volume": 50.0,
+    "parameters/inputGain": 0.0, "parameters/outputGain": 0.0, "parameters/gateActive": False,
+    "parameters/doublerActive": False, "pedalParameters/sectionActive": False, "eqParameters/sectionActive": False,
+    "cabParameters/sectionActive": False, "fxParameters/sectionActive": False,
+}
+PROBE_S = 0.25
+NEVER_SOUNDED = "the plugin never started to sound"
 SERVER_IDENTITY = "server=offline;instance=new"
 
 
@@ -60,6 +73,8 @@ class OfflineRenderer(AudioUnitRenderer):
         self.reproducible = True
         self.band_noise_db = 0.0
         self._build: Optional[str] = None
+        self._tone_sounded = True
+        self._silent: Set[str] = set()                  # settings the known state has already answered for
 
     def metadata(self) -> RenderMetadata:
         process = "one new process per render" if self.process_policy == "fresh" else "one process for all renders"
@@ -67,7 +82,7 @@ class OfflineRenderer(AudioUnitRenderer):
             f"{self.pack_id} through {self._au_triple_text()}, {SERVER_SOURCE.name}: a new plugin instance per render, "
             f"told that it renders offline; {process}",
             "the state is written once, before the plugin allocates; the render starts after the plugin has sounded on a "
-            "quiet tone and has allocated again",
+            "quiet tone, or has had about a second to, and has allocated again",
             "a setting repeats bit for bit, whatever was rendered before it",
         ))
 
@@ -75,9 +90,30 @@ class OfflineRenderer(AudioUnitRenderer):
         # A value the pack refuses is that candidate's own error and is raised as it is. Whatever fails after it is not.
         self._edit_command(settings)
         try:
-            return super()._render(di, settings)
+            audio = super()._render(di, settings)
+            if not self._tone_sounded and not audio.any():
+                self._silent_and_not_down(settings)
+            return audio
         except AudioUnitError as e:
             raise _fault(e) from e
+
+    def _silent_and_not_down(self, settings: Optional[Mapping]) -> None:
+        """No sound from the tone nor from the DI: one render of `KNOWN_TO_SOUND`, once per setting, or the plugin is down."""
+        import numpy as np
+
+        setting = canonical_settings(settings)
+        if setting in self._silent:
+            return
+        probe = 0.1 * np.sin(np.arange(round(PROBE_S * self.sample_rate)) * (2 * np.pi * 440.0 / self.sample_rate))
+        if not super()._render(probe, KNOWN_TO_SOUND).any() and not self._tone_sounded:
+            raise AudioUnitError(f"{NEVER_SOUNDED}: this setting gave no sound, and neither did a state known to sound")
+        self._silent.add(setting)
+
+    def _exchange(self, command, timeout=None):
+        reply = super()._exchange(command, timeout)
+        if "out" in command:
+            self._tone_sounded = bool(reply["tone_sounded"])
+        return reply
 
     def _ensure_server(self) -> None:
         try:
@@ -141,7 +177,7 @@ def _grid(spec) -> List[Any]:
 
 
 def _fault(error: AudioUnitError) -> PluginFault:
-    what = ("the plugin never started to sound" if NOT_READY in str(error)
+    what = (NEVER_SOUNDED if NEVER_SOUNDED in str(error)
             else "the plugin or its render server failed")
     return PluginFault(f"{what}. This is a fault of the plugin or its render server, whatever the settings, so nothing "
                        f"more is rendered and this render gets no score.\n  {error}")

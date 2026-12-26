@@ -647,10 +647,11 @@ the plugin mutes itself until its main thread has finished the change, which nev
 happens there. So the first try with the section off was silent, and so was every
 later render of the run, whatever its settings.
 
-`match` now renders Morgan through `scripts/au_render_server_offline.swift`, which says
-that it renders offline and opens a new plugin instance for every render
-(`match/renderer_offline.py`; the server was written for Tone King X). Measured on
-12 factory presets, four per amp, with a 4 s DI (299 renders, the predictions
+`match` now renders Morgan through a server that says it renders offline and opens a new
+plugin instance for every render (`match/renderer_offline.py`). It was written for Tone
+King X (`scripts/au_render_server_offline.swift`); `match` uses its own copy,
+`scripts/au_render_server_match.swift`, with the one difference described below. The
+figures here were measured on the first, whose steps the copy repeats. On 12 factory presets, four per amp, with a 4 s DI (299 renders, the predictions
 written first):
 
 | Check | Result |
@@ -692,17 +693,39 @@ What `match` does with this:
   is sent for a grid over every writable control. So a changed table in the pack's
   manifest is another build, and a reworded note is not.
 - **A failure of the plugin or its server stops the run** (exit 2, no score): it never
-  sounds, or answers with a short or unreadable file. A ready render of exact zeros is a
-  silent setting, as before. **Known fault, open:** a valid setting can look like a plugin
-  that never sounds, and then stops the run. The server waits for sound on a -60 dBFS
-  tone, and a PR12 preset with its noise gate at 0 dB stays silent on it; the same preset
-  as stored played before and after. The other 13 extremes tried rendered (28 renders,
-  2 presets; AC20 with the gate at 0 dB played, and drive 1 at level 0 is a plain silent
-  render). A screen tries the gate's 0 dB end whenever the gate is on, as it is in 102 of
-  the 107 factory presets.
+  sounds, or answers with a short or unreadable file. A silent setting does not.
+- **A state that is silent on the server's quiet tone is judged by the DI** (next section).
 - **The search space is unchanged**: 125 controls. A run screens only the continuous ones
   that are live under its template, and a switch such as the effects section moves only
   with `--enumerate`.
+
+#### A state that is silent on the quiet tone
+
+Before each render the server plays a -60 dBFS tone until the plugin sounds. The Tone
+King X server calls a plugin that gives exact zeros for 94 blocks "not ready" and renders
+nothing. On Morgan a valid state can do that, whatever makes it do so, and the first such
+state stopped the run. Measured on 2026-12-26 (53 renders, one factory preset per amp):
+
+| Gate on, threshold 0 dB | On the tone |
+|---|---|
+| PR12, effects section off (as stored) | silent. It sounds with the gate off, the effects section on, the pedal section off, or +24 dB of input gain |
+| AC20, effects section on (as stored) | sounds after 14 blocks; silent with the effects section off |
+| SW50R, effects section on (as stored) | sounds after 1 block, with the effects section off too |
+
+The gate has to be on, but that is not enough. The AC20's effects section makes a sound of
+its own (-244 dBFS with a silent DI), which hides the shut gate. A first rule, that a gate
+threshold above the tone's level is what silences it, was written before the sweep and
+**rejected** by it: the PR12 sounded at -58, -50, -40 and -30 dB. Why the SW50R and the
+PR12 without pedals sound is not known. Where such a preset did render at 0 dB, the played
+DI came through at -3 to 0 dBFS, so silence on the tone does not mean a silent setting. A
+screen tries that end whenever the gate is on, as it is in 102 of the 107 factory presets.
+
+So `match`'s server renders the DI in that case too, after the same allocation, and says
+that the tone gave no sound. If the DI sounds, it is a normal render. If it gives exact
+zeros, the renderer asks one state known to sound, once per setting: when that sounds, the
+setting is silent and is scored as silent; when it does not, the plugin is down and the run
+stops. That one render is not in the budget's count. This path has been tested on a
+stand-in only; the plugin check is still to be run.
 
 The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
 and so does `generate`. Nobody has listened to these renders.
