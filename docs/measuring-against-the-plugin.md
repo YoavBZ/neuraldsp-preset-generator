@@ -693,8 +693,13 @@ What `match` does with this:
   manifest is another build, and a reworded note is not.
 - **A failure of the plugin or its server stops the run** (exit 2, no score): it never
   sounds, or answers with a short or unreadable file. A ready render of exact zeros is a
-  silent setting, as before. Whether an extreme setting of Morgan can look like a plugin
-  that never sounds has not been measured yet.
+  silent setting, as before. **Known fault, open:** a valid setting can look like a plugin
+  that never sounds, and then stops the run. The server waits for sound on a -60 dBFS
+  tone, and a PR12 preset with its noise gate at 0 dB stays silent on it; the same preset
+  as stored played before and after. The other 13 extremes tried rendered (28 renders,
+  2 presets; AC20 with the gate at 0 dB played, and drive 1 at level 0 is a plain silent
+  render). A screen tries the gate's 0 dB end whenever the gate is on, as it is in 102 of
+  the 107 factory presets.
 - **The search space is unchanged**: 125 controls. A run screens only the continuous ones
   that are live under its template, and a switch such as the effects section moves only
   with `--enumerate`.

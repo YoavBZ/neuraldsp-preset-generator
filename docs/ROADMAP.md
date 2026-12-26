@@ -424,8 +424,9 @@ lives in the linked documents. Last updated 2026-12-13.
     stops the run instead of scoring it. The same command again gives the same result, and a changed scorer is never served
     old scores. An AC20 match can be auditioned. Records of the old renderer are refused or kept apart
     ([the measurements](measuring-against-the-plugin.md#match-on-the-offline-server-07145-measured-2026-12-26)). `generate` is
-    unchanged. Open: Morgan's EQ basis has to be measured again on it, its extreme settings checked for a false "the plugin
-    never started to sound", then one real `match` checked on the plugin.
+    unchanged. Not finished: a PR12 preset with its noise gate at 0 dB reads as "the plugin never started to sound" (28
+    renders, 2026-12-26), which stops a run at the screen. After a fix for that: Morgan's EQ basis measured again on this
+    renderer, then one real `match` checked on the plugin.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
