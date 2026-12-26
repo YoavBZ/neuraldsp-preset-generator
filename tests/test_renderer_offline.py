@@ -295,7 +295,7 @@ def test_a_silent_setting_and_a_refused_value_are_trials_as_before(server):
 
 @pytest.mark.parametrize("workers", [1, 2])
 def test_the_benchmark_stops_too(server, workers):
-    import numpy as np
+    np = pytest.importorskip("numpy")
     from match import benchmark, space as space_module
 
     made = RO.match_renderer("morgan")
@@ -420,12 +420,8 @@ def test_a_folder_with_old_runs_says_they_are_kept_apart(server, matching, tmp_p
     caveats = matching("--run-id", "new")["caveats"]
     (said,) = [c for c in caveats if "before 0.7.145" in c]
     assert "with-notes, plain-notes." in said and "python-chain" not in said and "rerun a match" in said
-    assert not any("before 0.7.145" in c for c in matching_again(matching, tmp_path))
-
-
-def matching_again(matching, tmp_path):
-    return matching("--out-dir", str(tmp_path / "clean")) and json.loads(
-        (tmp_path / "clean" / "summary.json").read_text())["caveats"]
+    matching("--out-dir", str(tmp_path / "clean"))
+    assert "before 0.7.145" not in (tmp_path / "clean" / "summary.json").read_text()
 
 
 # --- the EQ basis ---------------------------------------------------------------------------------------------------
