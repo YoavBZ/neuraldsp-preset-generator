@@ -751,6 +751,64 @@ their budgets and references differ.
 The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
 and so does `generate`. Nobody has listened to these renders.
 
+### Cab stereo follows the doubler (measured 2026-12-27)
+
+A preset state can say "doubler on, cab stereo off". Written once into Morgan X or Tone King
+X, it plays with cab stereo **on**.
+
+**The rule.** A state write that changes the doubler and leaves cab stereo as the plugin held
+it sets cab stereo to the doubler's new value. Every other write leaves it as sent. A new
+instance starts with both off, so there "doubler on, stereo off" always comes out on.
+
+| Held before (doubler, stereo) | Sent | Stereo afterwards |
+|---|---|---|
+| off, off | on, off | **on** |
+| on, on | off, on | **off** |
+| the other 14 combinations | | as sent |
+
+All 16 were read back from the plugin's own state, on both plugins, without a render. A change
+of the amp (Morgan), a mic, a cab switch, a pan or a room did not move the switch. The value
+flips during the write; the allocation, the quiet tone and the DI after it change nothing.
+
+**In the sound.** 29 renders of a 4 s DI, the two mics panned apart, predictions written first.
+The last column is the difference in dB under the second render, in stereo and in the mono fold.
+
+| Plugin, server | Compared | Difference |
+|---|---|---|
+| Morgan X, control | off against on, doubler on, each written twice | -10.2 / -10.4 dB |
+| Morgan X, `match`'s server | doubler on: off written once, against on | bit-identical |
+| Morgan X, `match`'s server | doubler off: off against on | -10.6 / -10.7 dB |
+| Morgan X, learn's reused server | doubler on: off as the first render of a process, against on as the first of another | bit-identical |
+| Tone King X, control | off against on, doubler on, each written twice | -4.3 / -4.5 dB |
+| Tone King X, its offline server | doubler on: off written once, against on | bit-identical |
+| Tone King X, its offline server | doubler off: off against on | -9.1 / -10.7 dB |
+
+The reused server gives a different answer later in the same process. The same "doubler on,
+stereo off" state plays off when repeated, and on again after a state with the doubler off. Its
+doubler runs on between renders, so those later ones were told apart by their third-octave
+levels per channel: 0.0 to 0.3 dB from the matching reference, 2.7 to 3.0 dB from the other. A
+first version of the rule missed one render; the version above was then right on ten new ones.
+
+**Not shown:** why the plugin does it. A guess: its doubler switch sets cab stereo when it moves,
+and a stereo value that did not change is not applied after it.
+
+**Factory presets.** 88 of Morgan X's 102 read (5 left out by name) and all 127 of Tone King X's
+store cab stereo off. In all 229 it equals the doubler, so none of them stores the state that
+goes wrong. In 2 of each plugin's off ones both cabs are on with the mics panned apart.
+
+**What `match` does with this (Morgan only).** The pack says it, as `set_by` rows of
+`search_conditions`:
+
+- Doubler on: cab stereo is not a free control. It is dormant, and a spec carries it on, which is
+  what the plugin plays. The reason given: the plugin turns stereo on with the doubler; off with
+  the doubler on can't be loaded from a preset.
+- Doubler off: cab stereo is live.
+
+**A risk that stays.** By the rule measured in our render hosts, not checked in the plugin's own
+preset browser: a preset with the doubler off and cab stereo on, loaded straight after one with
+the doubler on, may come up with cab stereo off. Whoever loads such a preset should check the
+cab's stereo switch.
+
 ## Method limits
 
 - Audio Unit metadata covers only published controls.

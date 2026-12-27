@@ -49,7 +49,7 @@
     "change_warmup_s": 1.0
   },
   "search_conditions": {
-    "note": "When a control reaches the sound, beyond what the names say (match/space.py). A `selector` row: only on these members. A `switch` row: behind this switch; \"module/*\" covers every control of the module, and one with an Active switch of its own sits behind both. A `never` row: not a searched control, and why. Measured on Morgan Amps Suite X on 2026-12-27 through the offline render server: with the switch off, or on another member, both ends of the control render bit for bit the same. The effects section does not cover the tremolo, and no section covers the gate or the doubler. Nothing gates the tremolo rate on its sync: it moved the sound with sync on as well.",
+    "note": "When a control reaches the sound, beyond what the names say (match/space.py). A `selector` row: only on these members. A `switch` row: behind this switch; \"module/*\" covers every control of the module, and one with an Active switch of its own sits behind both. A `set_by` row: while this switch is on the plugin sets the control itself, so it is not a free one and a written spec carries the value `to` (docs/measuring-against-the-plugin.md, \"Cab stereo follows the doubler\"). A `never` row: not a searched control, and why. Measured on Morgan Amps Suite X on 2026-12-27 through the offline render server: with the switch off, or on another member, both ends of the control render bit for bit the same. The effects section does not cover the tremolo, and no section covers the gate or the doubler. Nothing gates the tremolo rate on its sync: it moved the sound with sync on as well.",
     "pr12Amp/*": {"switch": "ampParameters/sectionActive"},
     "sw50rAmp/*": {"switch": "ampParameters/sectionActive"},
     "ac20Amp/*": {"switch": "ampParameters/sectionActive"},
@@ -68,6 +68,8 @@
     "cabParameters/rightMicType": {"switch": "cabParameters/rightCabActive"},
     "cabParameters/leftRoomActive": {"switch": "cabParameters/leftCabActive"},
     "cabParameters/rightRoomActive": {"switch": "cabParameters/rightCabActive"},
+    "cabParameters/leftCabStereo": {"set_by": "parameters/doublerActive", "to": true, "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset"},
+    "cabParameters/rightCabStereo": {"set_by": "parameters/doublerActive", "to": true, "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset"},
     "cabParameters/leftRoomMicType": {"never": "no control in the plugin's UI"},
     "cabParameters/rightRoomMicType": {"never": "no control in the plugin's UI"}
   },

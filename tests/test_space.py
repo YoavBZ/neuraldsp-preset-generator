@@ -298,6 +298,7 @@ def test_bypassing_a_section_silences_everything_under_it(space):
     for dimension in morgan.dimensions:
         if dimension.switch:
             values[(dimension.module, dimension.key)] = True
+    values[("parameters", "doublerActive")] = False     # it would hold the cab stereo
 
     cab = [d for d in morgan.dimensions if d.module == "cabParameters"]
     assert len(cab) == 21
@@ -383,9 +384,57 @@ def test_the_right_cabs_stereo_switch_is_in_the_space_and_never_live(space):
     so the space keeps its size and a template still seeds both."""
     assert len(space) == 125
     assert "cabParameters/rightCabStereo" in dormant(space, everything_on(space))
-    assert "cabParameters/leftCabStereo" not in dormant(space, everything_on(space))
+    doubler_off = everything_on(space, parameters__doublerActive=False)
+    assert "cabParameters/rightCabStereo" in dormant(space, doubler_off)
+    assert "cabParameters/leftCabStereo" not in dormant(space, doubler_off)
     assert [d.path for d in space.dimensions if d.follower] == ["cabParameters/rightCabStereo"]
     assert not [d for d in S.build("toneking").dimensions if d.follower]
+
+
+LEFT, RIGHT, DOUBLER = "cabParameters/leftCabStereo", "cabParameters/rightCabStereo", "parameters/doublerActive"
+
+
+def written(space, values, **how):
+    spec = space.to_spec(values, **how)
+    return {f"{p['module']}/{p['key']}": p["value"] for p in spec["parameters"]}
+
+
+def test_cab_stereo_is_not_a_free_control_with_the_doubler_on(space):
+    for on in (True, 1, 1.0, "true"):
+        assert {LEFT, RIGHT} <= dormant(space, everything_on(space, parameters__doublerActive=on))
+
+
+def test_a_spec_with_the_doubler_on_carries_cab_stereo_on(space):
+    """Whatever the values say of it, or do not say: it is what the plugin plays."""
+    for said in (False, True, None):
+        values = everything_on(space, cabParameters__leftCabStereo=said, cabParameters__rightCabStereo=said)
+        if said is None:
+            del values[("cabParameters", "leftCabStereo")], values[("cabParameters", "rightCabStereo")]
+        for how in ({}, {"include_dormant": True}):
+            got = written(space, values, **how)
+            assert got[LEFT] is True and got[RIGHT] is True and got[DOUBLER] is True
+
+
+def test_cab_stereo_is_free_with_the_doubler_off_and_written_as_it_is(space):
+    for said in (False, True):
+        values = everything_on(space, parameters__doublerActive=False, cabParameters__leftCabStereo=said)
+        assert LEFT not in dormant(space, values)
+        assert written(space, values)[LEFT] is said
+    unsaid = everything_on(space, cabParameters__leftCabStereo=False)
+    del unsaid[("parameters", "doublerActive")]
+    assert LEFT not in dormant(space, unsaid) and written(space, unsaid)[LEFT] is False
+
+
+def test_the_reason_cab_stereo_is_not_tried_is_in_plain_words(space):
+    for key in ("leftCabStereo", "rightCabStereo"):
+        assert space.by_path("cabParameters", key).set_by.why == (
+            "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset")
+    assert [d.path for d in space.dimensions if d.set_by] == [LEFT, RIGHT]
+
+
+def test_only_morgans_pack_says_it():
+    for pack_id in ("toneking", "toneking_x"):
+        assert not [row for row in load_pack(pack_id).search_conditions.values() if "set_by" in row]
 
 
 def test_the_room_mic_types_are_left_out_for_the_right_reason(space):
@@ -396,7 +445,7 @@ def test_the_room_mic_types_are_left_out_for_the_right_reason(space):
 def test_only_the_measured_conditions_are_stated():
     """Tone King's six are selector rows, as they were. A new Morgan row needs a measurement."""
     morgan, toneking = load_pack("morgan").search_conditions, load_pack("toneking").search_conditions
-    assert len(morgan) == 1 + 11 + 3 + 4 + 2 and "note" in morgan
+    assert len(morgan) == 1 + 11 + 3 + 4 + 2 + 2 and "note" in morgan
     assert {p for p in morgan if p.endswith("/*")} == {f"{m}/*" for ms in SECTIONS.values() for m in ms}
     assert len(toneking) == 6 and all(set(row) == {"selector", "members"} for row in toneking.values())
 
@@ -412,6 +461,10 @@ def test_only_the_measured_conditions_are_stated():
     ({"delay/delayMix": {"switch": "delay/delayActive", "members": ["Free"]}}, "must say one of"),
     ({"delay/delayMix": {"never": " "}}, "without a reason"),
     ({"delay/delayMix": "off"}, "must be an object"),
+    ({"delay/delayMix": {"set_by": "delay/delayActive", "to": True, "why": "x"}}, "holds a switch"),
+    ({"delay/delayPingPong": {"set_by": "delay/delayActive", "to": "on", "why": "x"}}, "holds a switch"),
+    ({"delay/delayPingPong": {"set_by": "delay/delayTime", "to": True, "why": "x"}}, "not a declared switch"),
+    ({"delay/delayPingPong": {"set_by": "delay/delayActive", "to": True}}, "without a why"),
     ({"delay/delayActive": {"switch": "delay/delayActive"}}, "behind itself"),
     ({"delay/delayActive": {"switch": "reverb/reverbActive"},
       "reverb/reverbActive": {"switch": "delay/delayActive"}}, "behind itself"),
@@ -422,6 +475,7 @@ def test_a_condition_that_makes_no_sense_is_refused(rows, says):
     pack = replace(load_pack("morgan"), search_conditions=rows)
     with pytest.raises(S.SpaceError, match=says):
         S._condition_rows(pack, "never"), S.gate_map(pack)
+        [S._set_by(pack, path, row) for path, row in S._condition_rows(pack, "set_by")]
 
 
 def test_the_section_switches_that_gate_nothing_are_named(space):
