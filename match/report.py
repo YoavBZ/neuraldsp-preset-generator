@@ -91,6 +91,8 @@ def render_report(
     unheard: Sequence[str] = (),
     profile: str = "unpaired-v1",
     reference: str = "the reference",
+    coverage: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    stages: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """The whole report as one HTML string.
 
@@ -129,7 +131,11 @@ def render_report(
     parts.append(_band_bars(target, fingerprints or {}))
     parts.append(_envelopes(target, fingerprints or {}))
     parts.append(_convergence(convergence))
-    parts.append(_screen(searched, frozen or {}, movement, floor, silences))
+    parts.append(_screen(searched, frozen or {}, movement, floor, silences,
+                         passed=bool(coverage)))
+    parts.append(_coverage(coverage or {}))
+    if coverage:
+        parts.append(_stages(stages))
     parts.append(_accounting(summary))
     parts.append("</body></html>")
     return "\n".join(part for part in parts if part)
@@ -186,6 +192,12 @@ def build_summary(
     search_seed: Optional[Mapping] = None,
     reference_pairing: Optional[Mapping[str, Any]] = None,
     guitar_check: Optional[Mapping[str, Any]] = None,
+    passes: bool = False,
+    budget_parts: Optional[Mapping[str, int]] = None,
+    stages: Sequence[Mapping[str, Any]] = (),
+    snapshots: Sequence[Mapping[str, Any]] = (),
+    coverage: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    decisions: Sequence[Mapping[str, Any]] = (),
 ) -> Dict[str, Any]:
     """The compact, machine-readable counterpart to the HTML report.
 
@@ -304,6 +316,20 @@ def build_summary(
             # Without a DI: the template and each candidate through a synthetic
             # guitar, and which failed. None when a DI was given.
             "guitar_check": None if guitar_check is None else dict(guitar_check),
+            # Whether every live control was tried after the search. The stages'
+            # `renders` sum to accounting's renders and cache_hits, and `coverage` has
+            # one row per control of the pack.
+            "passes": bool(passes),
+            "budget_parts": _plain(budget_parts or {}),
+            "stages": _plain(list(stages)),
+            # The best settings before the first pass and after each. The settings are
+            # in the spec file named here.
+            "snapshots": [
+                {**{key: _plain(value) for key, value in item.items() if key != "values"},
+                 "spec": str(destination / stage_spec(item))}
+                for item in snapshots if passes],
+            "coverage": _plain(coverage or {}),
+            "decisions": _plain(list(decisions)),
         },
         "command_accounting": dict(command_accounting),
         "starting_point": {
@@ -352,6 +378,11 @@ def build_summary(
             ],
         },
     }
+
+
+def stage_spec(snapshot: Mapping[str, Any]) -> str:
+    """The run folder's file for one of the search's snapshots."""
+    return f"stage-{snapshot['stop_after_pass']}.json"
 
 
 def write_summary(path: str, **kwargs) -> str:
@@ -842,7 +873,8 @@ def _convergence(convergence: Sequence[Mapping[str, float]]) -> str:
 def _screen(searched: Sequence[str], frozen: Mapping[str, float],
             movement: Optional[Mapping[str, float]] = None,
             floor: float = 0.01,
-            silences: Optional[Mapping[str, float]] = None) -> str:
+            silences: Optional[Mapping[str, float]] = None,
+            passed: bool = False) -> str:
     """What the sensitivity screen decided, and on what evidence.
 
     The movement is shown for the *searched* parameters as well as the frozen ones. It
@@ -889,6 +921,17 @@ def _screen(searched: Sequence[str], frozen: Mapping[str, float],
     threshold = (f" The threshold here was {floor:g}, raised from the default to this "
                  f"backend's own render-to-render variation." if floor > 0.01 else
                  f" The threshold here was {floor:g}.")
+    if passed:
+        # What follows was written for a run where a frozen control was never tried.
+        return ("<h2>Sensitivity screen</h2>"
+                "<p>Each parameter was rendered at both ends of its range with "
+                "everything else at the starting point, and the number is how far apart "
+                "the two ends scored against the reference. It decides only what the "
+                "optimiser searched first: what it froze was tried afterwards, and the "
+                f"next table says what came of it.{threshold}</p>"
+                "<table><tr><th>parameter</th><th>decision</th>"
+                "<th class='n'>distance moved</th></tr>"
+                + "".join(rows) + "</table>")
     return ("<h2>Sensitivity screen</h2>"
             "<p>Each parameter was rendered at both ends of its range with "
             "everything else at the starting point, and the number is how far apart "
@@ -903,6 +946,172 @@ def _screen(searched: Sequence[str], frozen: Mapping[str, float],
             "<table><tr><th>parameter</th><th>decision</th>"
             "<th class='n'>distance moved</th></tr>"
             + "".join(rows) + "</table>")
+
+
+# --- every control ----------------------------------------------------------
+
+
+def outcome(row: Mapping[str, Any]) -> str:
+    """What became of the control's own change, in a few words.
+
+    A change its pass kept can still be missing from the answer: the ±6 dB re-rank may
+    choose a candidate from before it."""
+    if row.get("kept") is None:
+        return ""
+    if not row["kept"]:
+        return "not kept"
+    if (row.get("final") == row.get("from")
+            and row["status"] != "tried inside another change"):
+        return "kept, not in the answer"
+    return "kept"
+
+
+def _answer(row: Mapping[str, Any]) -> str:
+    return row.get("final_name") or _show(row.get("final"))
+
+
+def _split_coverage(coverage: Mapping[str, Mapping[str, Any]]):
+    """The rows of what was tried, and the paths of what was not by reason."""
+    tried, untried = [], {}
+    for path, row in coverage.items():
+        if row["status"] == "not tried":
+            untried.setdefault(row["reason"], []).append(path)
+        else:
+            tried.append((path, row))
+    return tried, untried
+
+
+def _unjudged(coverage: Mapping[str, Mapping[str, Any]]) -> List[str]:
+    return [path for path, row in coverage.items() if not row.get("mono_judge_hears", True)]
+
+
+def _calculated(coverage: Mapping[str, Mapping[str, Any]]) -> List[str]:
+    return [path for path, row in coverage.items() if row.get("calculated")]
+
+
+def _count(coverage: Mapping[str, Mapping[str, Any]]) -> str:
+    counts: Dict[str, int] = {}
+    for row in coverage.values():
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    return ", ".join(f"{number} {status}" for status, number in counts.items())
+
+
+def _moved_by(row: Mapping[str, Any]) -> str:
+    whole = (row.get("change") or {}).get("whole")
+    return "" if whole is None else f"{whole:+.4f}"
+
+
+def coverage_lines(coverage: Mapping[str, Mapping[str, Any]]) -> List[str]:
+    """Every control once, for the terminal: a line for each that was tried, and the
+    rest listed under the reason they were not."""
+    import textwrap
+
+    if not coverage:
+        return []
+    tried, untried = _split_coverage(coverage)
+    lines = [f"every control ({len(coverage)}): {_count(coverage)}"]
+    cells = [(path, row["status"], _moved_by(row), outcome(row), _answer(row))
+             for path, row in tried]
+    head = ("control", "what was done", "score", "", "answer")
+    widths = [max(len(line[column]) for line in (*cells, head)) for column in range(4)]
+    for line in (head, *cells):
+        lines.append("  " + "  ".join(
+            [text.ljust(width) for text, width in zip(line, widths)] + [line[4]]).rstrip())
+    def listed(paths: Sequence[str]) -> List[str]:
+        return textwrap.wrap(", ".join(paths), width=96, initial_indent="      ",
+                             subsequent_indent="      ", break_long_words=False,
+                             break_on_hyphens=False)
+
+    if untried:
+        lines.append(f"not tried ({sum(map(len, untried.values()))}), and why:")
+        for reason, paths in untried.items():
+            lines.append(f"  - {reason}:")
+            lines.extend(listed(paths))
+    calculated = _calculated(coverage)
+    if calculated:
+        lines.append(f"of all these, {len(calculated)} were first set by calculation:")
+        lines.extend(listed(calculated))
+    return lines
+
+
+def _coverage(coverage: Mapping[str, Mapping[str, Any]]) -> str:
+    """One row per control of the pack, and why the untried ones were not tried."""
+    if not coverage:
+        return ""
+    tried, untried = _split_coverage(coverage)
+    rows = []
+    for path, row in tried:
+        why = "; ".join(filter(None, (row["reason"], row.get("note"))))
+        rows.append(f"<tr><td><code>{html.escape(path)}</code></td>"
+                    f"<td>{html.escape(row['status'])}</td>"
+                    f"<td class='n'>{html.escape(_moved_by(row))}</td>"
+                    f"<td>{html.escape(outcome(row))}</td>"
+                    f"<td>{html.escape(_answer(row))}</td>"
+                    f"<td class='muted'>{html.escape(why)}</td></tr>")
+    skipped = "".join(
+        f"<tr><td>{html.escape(reason)}</td><td>"
+        + ", ".join(f"<code>{html.escape(path)}</code>" for path in paths) + "</td></tr>"
+        for reason, paths in untried.items())
+    unheard, calculated = _unjudged(coverage), _calculated(coverage)
+    return ("<h2>Every control</h2>"
+            f"<p>{len(coverage)} controls: {html.escape(_count(coverage))}. The score "
+            "column is what the control's own change did to the distance when it was "
+            "tried; lower is closer. A change was kept only if the distance fell on the "
+            "whole excerpt and on each half of it. The answer column is the value in "
+            "match-1.</p>"
+            "<table><tr><th>control</th><th>what was done</th><th class='n'>score</th>"
+            "<th></th><th>answer</th><th>why</th></tr>" + "".join(rows) + "</table>"
+            + (f"<h3>Not tried</h3><table><tr><th>why</th><th>controls</th></tr>{skipped}"
+               "</table>" if skipped else "")
+            + ("<p class='muted'>First set by calculation, before the search: "
+               + ", ".join(f"<code>{html.escape(path)}</code>" for path in calculated)
+               + ".</p>" if calculated else "")
+            + ("<p class='muted'>A closeness judge that folds the sound to mono cannot "
+               "hear, or barely hears, what these do: "
+               + ", ".join(f"<code>{html.escape(path)}</code>" for path in unheard)
+               + ".</p>" if unheard else ""))
+
+
+def _stages(stages: Sequence[Mapping[str, Any]]) -> str:
+    if not stages:
+        return ""
+    rows = "".join(
+        f"<tr><td>{html.escape(stage['name'])}</td><td class='n'>{stage['renders']}</td>"
+        f"<td class='n'>{stage['from_cache']}</td>"
+        f"<td class='n'>{stage['known_sounding']}</td>"
+        f"<td class='n'>{_num(stage['score'])}</td></tr>" for stage in stages)
+    return ("<h2>Where the renders went</h2>"
+            "<table><tr><th>stage</th><th class='n'>budget spent</th>"
+            "<th class='n'>of it from the cache</th>"
+            "<th class='n'>silence checks, on top</th>"
+            "<th class='n'>best distance after it</th></tr>" + rows + "</table>")
+
+
+def stereo_load_caveat(values: Mapping) -> Optional[str]:
+    """A preset with the doubler off and cab stereo on may load with stereo off."""
+    from match.space import _get, _truthy
+
+    doubler = _get(values, ("parameters", "doublerActive"))
+    stereo = _get(values, ("cabParameters", "leftCabStereo"))
+    if doubler is None or stereo is None or _truthy(doubler) or not _truthy(stereo):
+        return None
+    return ("this preset has the doubler off and cab stereo on. Loaded right after a "
+            "preset with the doubler on, one like it came up with cab stereo off in our "
+            "own render programs; the plugin's preset browser was not tested. Check the "
+            "cab stereo switch after loading it")
+
+
+def _plain(value: Any) -> Any:
+    """For JSON: no numpy scalars, and None for a number that is not finite."""
+    if isinstance(value, Mapping):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
 
 
 def _accounting(summary: Optional[Mapping[str, Any]]) -> str:

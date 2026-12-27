@@ -4,7 +4,7 @@
       --template samples/Example_Clean_PR12.xml \\
       --reference ~/audio/song-excerpt.wav --reference-mode mix \\
       --probe-di data/di/probe.wav \\
-      --loss-profile unpaired-v3 --budget 300 --shortlist 3 \\
+      --loss-profile unpaired-v3 --shortlist 3 \\
       --renderer synthetic \\
       --out-dir "$NDSP_PRESET_DATA/runs/hotel-california-001"
 
@@ -18,7 +18,8 @@ they fail in different ways:
 2. What can be **calculated** is calculated — the EQ curve, the filter corners,
    the delay, the level. `match/invert.py` does this against a first render of the
    template, and it takes those dimensions out of the search.
-3. What is left is **searched**, on a render budget you set.
+3. What is left is **searched**: the controls that matter most first, then, with a DI,
+   every other live switch, microphone and knob, one at a time (`--passes`).
 4. A **report** is written: one self-contained HTML file, with the caveats above
    the charts rather than under them.
 
@@ -154,8 +155,21 @@ def build_parser() -> argparse.ArgumentParser:
     # "about 60" was the wrong shape of answer: it is a number the user cannot check
     # and, on Morgan with 18 searchable parameters, one that leaves the optimiser
     # unable to take a single step. The arithmetic is short, so give the arithmetic.
-    ap.add_argument("--budget", type=positive_int, default=300, metavar="RENDERS",
-                    help="renders to spend (default: 300). Some of it is fixed cost "
+    ap.add_argument("--passes", choices=("on", "off"), default=None,
+                    help="after the search, try every other live control: flip each "
+                         "switch, try each microphone, search each knob left alone, "
+                         "and keep a change only if it is closer on the whole "
+                         "excerpt and on each half of it (default: on with a "
+                         "--probe-di on a renderer that repeats itself, which Morgan "
+                         "does; off without a DI or with --enumerate). off is the "
+                         "search alone")
+    ap.add_argument("--budget", type=positive_int, default=None, metavar="RENDERS",
+                    help="renders to spend. Default: with --passes on, the 300 the "
+                         "search alone would get plus what trying every other control "
+                         "costs, worked out from the template and printed; a number "
+                         "given here is the total, and is refused with the number "
+                         "needed if it cannot cover them. With --passes off, 300. "
+                         "Some of it is fixed cost "
                          "that cannot be part-paid: 2 per searchable parameter plus 1 "
                          "for the screen, 1 for the template as it arrived, 2 per "
                          "--shortlist entry for the ±6 dB re-rank, and then the "
@@ -225,6 +239,22 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+SEARCH_ONLY_BUDGET = 300
+
+
+def _passes_wanted(args) -> bool:
+    """Whether this run is to try every live control, before the renderer is known."""
+    if args.passes != "on":
+        return args.passes is None and args.probe_di is not None and not args.enumerated
+    if args.probe_di is None:
+        die("--passes on needs a DI: what one switch does cannot be judged through the "
+            "noise probe.\n  Give --probe-di, or drop --passes on.")
+    if args.enumerated:
+        die("--passes on tries every switch and microphone itself, one at a time, so it "
+            "cannot be combined with --enumerate. Drop one of them.")
+    return True
+
+
 def main() -> None:
     args = build_parser().parse_args()
     command_started_at = time.monotonic()
@@ -240,6 +270,7 @@ def main() -> None:
     if (args.probe_di is None and args.reference_mode != "probe"
             and not args.search_without_di and not args.list_enumerable):
         die(NO_DI_REFUSAL)
+    passes_wanted = not args.list_enumerable and _passes_wanted(args)
 
     import numpy as np
 
@@ -327,6 +358,19 @@ def main() -> None:
         if close is not None:
             close()
         return
+    # Asked for and possible: `search` refuses to compare single changes on a backend
+    # that does not repeat itself, and says so in a caveat.
+    passes = passes_wanted and bool(renderer.metadata().reproducible)
+    if args.passes == "on" and not passes:
+        close = getattr(renderer, "close", None)
+        if close is not None:
+            close()
+        die(f"--passes on needs a renderer that gives the same sound for the same "
+            f"settings, and {args.renderer} does not for pack {args.pack}: one change "
+            f"could not be told from the renderer's own variation.\n"
+            f"  Drop --passes on to run the search alone.")
+    if args.budget is None and not passes:
+        args.budget = SEARCH_ONLY_BUDGET
     switches, selectors = _enumerated(
         space, args.enumerated, None, args.shortlist, supported=supported,
         replicates=search.shortlist_replicates(renderer.metadata()))
@@ -352,8 +396,9 @@ def main() -> None:
     }
     variant_count = len(search.topologies(
         space, seed, switches=switches, selectors=selectors))
+    # None with the passes and no --budget: the total is worked out by the search.
     budget = (args.budget * variant_count
-              if args.budget_per_topology else args.budget)
+              if args.budget_per_topology and args.budget is not None else args.budget)
 
     reference = io.load(str(args.reference))
     target = fingerprint(reference, regime=args.reference_mode,
@@ -547,6 +592,17 @@ def main() -> None:
         replicates=search.shortlist_replicates(metadata),
         budget_scale=(variant_count if args.budget_per_topology else 1),
         trim=output_control is not None)
+    paired = args.reference_mode == "paired_di"
+    if passes:
+        need = search.passes_budget(renderer, space, seed, shortlist=args.shortlist,
+                                    fallbacks=1, trim=output_control is not None,
+                                    search_renders=search.SEARCH_RENDERS)
+        print("\n".join(_budget_lines(need, budget)), flush=True)
+    outside_to_come = args.shortlist
+
+    def announce(plan) -> None:
+        print("\n".join(_pace_lines(plan, outside_to_come)), flush=True)
+
     search_started_at = time.monotonic()
     result = search.search(renderer, target, probe_di, space, seed,
                            budget=budget, profile=args.loss_profile,
@@ -554,10 +610,19 @@ def main() -> None:
                            fallbacks=[template_values],
                            switches=switches, selectors=selectors,
                            rng=np.random.default_rng(args.seed),
-                           reference_audio=(reference.samples
-                                            if residual_weighted else None),
-                           output_control=output_control)
+                           # A paired reamp's samples also give the passes its two
+                           # halves and its echo times, whatever the profile weights.
+                           reference_audio=(reference.samples if residual_weighted
+                                            or (passes and paired) else None),
+                           output_control=output_control,
+                           passes=passes_wanted,
+                           # Another performance has no half that matches a half of
+                           # this DI, so each half is held to the whole reference.
+                           half_targets=(None if paired or not passes
+                                         else (target, target)),
+                           on_budget=announce if passes else None)
     search_elapsed_s = time.monotonic() - search_started_at
+    budget = result.budget
     caveats.extend(result.caveats)
 
     if not result.shortlist:
@@ -624,11 +689,23 @@ def main() -> None:
                 "before the trim the search's best candidate did beat the starting "
                 "preset. Judge it by ear against the starting preset"))
 
+    if inverted_values is not None:
+        # The calculated step came first; a row says so whatever was done afterwards.
+        for path, _, _ in report._diff(template_values, inverted_values):
+            row = result.coverage.get(path.lstrip("/"))
+            if row is not None:
+                row["calculated"] = True
+    stereo = report.stereo_load_caveat(result.best.values)
+    if stereo is not None:
+        caveats.append(stereo)
+
     if guitar_check is not None:
         caveats[0:0] = _guitar_check_caveats(guitar_check)
         caveats.extend(_guitar_level_caveat(guitar_check))
 
     _write_specs(args.out_dir, result, space, template_name)
+    _write_stage_specs(args.out_dir, result.snapshots if passes else (), space,
+                       template_name)
     prints = {index: _render_fingerprint(renderer, probe_di,
                                          evaluator._settings(candidate.values), extra)
               for index, candidate in enumerate(result.shortlist)}
@@ -652,6 +729,7 @@ def main() -> None:
         seed_observations=start_observations, seed_spread=start_spread,
         seed_objective_observations=start_result.objective_observations,
         seed_objective_spreads=start_result.objective_spreads,
+        coverage=result.coverage, stages=result.stages,
     )
     outside = evaluator.renders + len(extra)
     outside_sources = {
@@ -694,6 +772,9 @@ def main() -> None:
         elapsed_s=search_elapsed_s, command_accounting=command_accounting,
         out_dir=str(args.out_dir), template_source=template_source,
         search_seed=seed, reference_pairing=pairing, guitar_check=guitar_check,
+        passes=passes, budget_parts=result.budget_parts, stages=result.stages,
+        snapshots=result.snapshots, coverage=result.coverage,
+        decisions=result.decisions,
     )
     store.close()
 
@@ -745,10 +826,19 @@ def main() -> None:
               f"{excerpt['source_duration_s']:.6f} s "
               f"({excerpt['excerpt_policy'].replace('_', ' ')})")
     print(f"  {len(result.searched)} parameters searched, "
-          f"{len(result.frozen)} frozen by the screen")
+          f"{len(result.frozen)} frozen by the screen"
+          + (", then every live control tried" if passes else ""))
+    for stage in result.stages if passes else ():
+        print(f"    {stage['name']}: {stage['renders']} renders"
+              + ("" if stage["score"] is None else f", best {stage['score']:.3f}"))
     print(f"  spec:   {args.out_dir / 'match-1.json'}")
     print(f"  report: {report_path}")
     print(f"  summary: {summary_path}")
+    if passes:
+        print(f"  the settings after each stage: "
+              f"{', '.join(report.stage_spec(s) for s in result.snapshots)}")
+        print()
+        print("\n".join(report.coverage_lines(result.coverage)))
     print("\nto hear it:")
     # Quoted, like the audition hint below: a preset in the plugin's own User
     # folder has spaces in its path, and the unquoted line failed when pasted.
@@ -1446,6 +1536,56 @@ def _render_fingerprint(renderer, di, settings, counter=None):
         counter.append(1)
     return fingerprint(io.from_samples(rendered.audio, rendered.metadata.sample_rate),
                        regime="probe", excerpt_s=None)
+
+
+def _budget_lines(need, given: Optional[int]) -> List[str]:
+    """What trying every live control costs, before the search renders anything."""
+    parts = ", ".join(f"{cost} {name}" for name, cost in need["parts"].items())
+    if given is None:
+        least, most = need["automatic_least"], need["automatic_most"]
+        total = (f"budget {least} to {most} renders: {need['search']} for the search, and "
+                 f"up to")
+    else:
+        total = (f"--budget {given}; from these settings {need['explicit_most']} is "
+                 f"always enough. Of it up to")
+    return ["trying every live control after the search (--passes off for the search alone)",
+            f"  {total} {parts}",
+            "  how many knobs are left after the search is known once the screen has rendered"]
+
+
+def _pace_lines(plan, outside: int) -> List[str]:
+    """The exact total, and the time left at the pace this run's screen measured."""
+    left = plan["budget"] - plan["spent"] + outside
+    parts = ", ".join(f"{cost} {name}" for name, cost in plan["parts"].items() if cost)
+    lines = [f"budget {plan['budget']} renders: {parts}"]
+    if not plan["renders"]:
+        lines.append(f"  up to {left} to go; the screen came from the cache, so this run "
+                     "has not measured how long a render takes")
+        return lines
+    pace = plan["seconds"] / plan["renders"]
+    minutes = left * pace / 60.0
+    lines.append(f"  up to {left} to go, "
+                 + ("less than a minute" if minutes < 1 else f"about {minutes:.0f} min"
+                    if minutes >= 10 else f"about {minutes:.1f} min")
+                 + f" at the {pace:.2f} s a render this run's screen took")
+    return lines
+
+
+def _write_stage_specs(out_dir: pathlib.Path, snapshots, space, template_name: str) -> None:
+    """The best settings before the first pass and after each, as specs. An earlier
+    run's are removed, as `_write_specs` does."""
+    from match.report import stage_spec
+
+    written = set()
+    for snapshot in snapshots:
+        spec = space.to_spec(snapshot["values"],
+                             name=f"{template_name} after {snapshot['stage']}")
+        destination = out_dir / stage_spec(snapshot)
+        destination.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+        written.add(destination)
+    for stale in out_dir.glob("stage-[0-9].json"):
+        if stale not in written:
+            stale.unlink()
 
 
 def _write_specs(out_dir: pathlib.Path, result, space, template_name: str) -> None:

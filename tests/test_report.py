@@ -563,3 +563,58 @@ def test_an_unknown_excerpt_policy_names_itself_rather_than_guessing():
                            shortlist=[candidate(0.4)], caveats=[])
     assert "some_future_policy" in html
     assert "the full source." not in html
+
+
+# --- every control ----------------------------------------------------------
+
+
+def control(status="flipped", kept=False, final=False, **more):
+    return {"status": status, "reason": "a <reason>", "tried": [], "kept": kept,
+            "change": {"whole": -0.25}, "from": False, "final": final,
+            "mono_judge_hears": True, **more}
+
+
+def test_the_table_says_when_a_kept_change_is_not_in_the_answer():
+    """The ±6 dB re-rank may choose a candidate from before the change."""
+    assert R.outcome(control(kept=True, final=True)) == "kept"
+    assert R.outcome(control(kept=True, final=False)) == "kept, not in the answer"
+    assert R.outcome(control(kept=False)) == "not kept"
+    # Neither kept nor refused: nothing to say beside the status.
+    assert R.outcome(control("tried, no change in the sound", kept=None)) == ""
+    # A knob left where it was inside a kept change is part of that change.
+    assert R.outcome(control("tried inside another change", kept=True)) == "kept"
+
+
+def test_the_coverage_is_in_the_report_escaped_and_absent_without_the_passes():
+    coverage = {
+        "delay/delayActive": control(kept=True, final=True, calculated=True),
+        "cabParameters/leftMicType": control("options tried", final=3, final_name="Ribbon 121"),
+        "cabParameters/leftCabPan": control(mono_judge_hears=False),
+        "name": control("not tried", change=None)}
+    html = R.render_report(run_id="r", target=printed(), shortlist=[candidate(0.4)],
+                           coverage=coverage, searched=["delay/delayMix"],
+                           stages=[{"name": "screen", "renders": 5, "from_cache": 1,
+                                    "known_sounding": 2, "score": None}])
+    assert "a &lt;reason&gt;" in html and "<reason>" not in html
+    assert "Ribbon 121" in html and "-0.2500" in html
+    assert "folds the sound to mono" in html and "First set by calculation" in html
+    lines = "\n".join(R.coverage_lines(coverage))
+    assert "every control (4)" in lines and "Ribbon 121" in lines
+    assert "not tried (1), and why:" in lines
+    plain = R.render_report(run_id="r", target=printed(), shortlist=[candidate(0.4)],
+                            searched=["delay/delayMix"])
+    assert "Every control" not in plain and "Where the renders went" not in plain
+    assert "frozen whatever the budget" in plain
+    assert R.coverage_lines({}) == []
+
+
+@pytest.mark.parametrize("doubler, stereo, warned", [
+    (False, True, True), (0, 1, True), (True, True, False), (False, False, False),
+    (None, True, False), (False, None, False)])
+def test_a_preset_that_may_load_without_its_stereo_is_warned_about(doubler, stereo, warned):
+    values = {("parameters", "doublerActive"): doubler,
+              ("cabParameters", "leftCabStereo"): stereo}
+    caveat = R.stereo_load_caveat({k: v for k, v in values.items() if v is not None})
+    assert (caveat is not None) is warned
+    if warned:
+        assert "our own render programs" in caveat and "browser was not tested" in caveat

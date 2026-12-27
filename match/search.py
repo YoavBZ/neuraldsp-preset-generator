@@ -44,7 +44,7 @@ import pathlib
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from match.renderer import canonical_settings
 from match.space import Dimension, Space
@@ -1701,7 +1701,8 @@ MONO_JUDGE_MISSES = ("CabPan", "CabStereo", "delayPingPong", "delayWidth",
                      "doublerSpread")
 
 PAIRS_NOT_TRIED = (
-    "every control was tried one at a time, at the best settings found by then. Pairs "
+    "the switches, microphones and remaining knobs were tried one at a time, each at "
+    "the best settings found by then. Pairs "
     "are not tried together: not both microphones at once, nor a microphone with its "
     "position")
 
@@ -2341,6 +2342,9 @@ class _Passes:
             if left_out and row["status"] != NOT_TRIED:
                 row["note"] = "; ".join(left_out)
             row["final"] = _get(final, dimension)
+            if dimension.members and row["final"] is not None:
+                row["final_name"] = dimension.members[
+                    str(self._stored(dimension, row["final"]))]
             row["mono_judge_hears"] = not path.endswith(MONO_JUDGE_MISSES)
             rows[path] = row
         for path, why in self.space.excluded.items():
@@ -2464,7 +2468,8 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
            rng=None, reference_audio=None,
            output_control: Optional[str] = None,
            passes: bool = False,
-           half_targets: Optional[Sequence[Any]] = None) -> SearchResult:
+           half_targets: Optional[Sequence[Any]] = None,
+           on_budget: Optional[Callable[[Dict[str, Any]], None]] = None) -> SearchResult:
     """Screen, enumerate, refine, re-rank — the four stages in order.
 
     With `passes`, every live switch, mic option and remaining knob is then tried from
@@ -2475,6 +2480,10 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
     not given. `budget=None` is for a run with passes: the search is then exactly the
     one 300 renders buy without them, plus what the passes cost. A budget given is a
     total, and is refused with the number needed when it cannot cover them.
+
+    `on_budget` is called once, after the screen, when the total is known and will be
+    spent: `budget`, `parts`, `spent`, and the screen's `renders` (not from the cache)
+    and `seconds`, which are this run's own pace.
 
     With `output_control` — the signal path's output gain — the shortlist's output
     level is trimmed to the reference's loudness before the re-rank (`level_trim`),
@@ -2539,7 +2548,9 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
             raise SearchError(_too_small(budget, need["explicit_most"], need["parts"]))
     stage = _stage_recorder(evaluator, result)
 
+    screen_started = time.perf_counter()
     screened = screen(evaluator, seed)
+    screen_seconds = time.perf_counter() - screen_started
     stage("screen", min((c.total for c in screened.probes), default=math.inf))
     searched, frozen = screened.searched, screened.frozen
     probes, movement, silences = screened.probes, screened.movement, screened.silences
@@ -2673,6 +2684,10 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
                            "re-rank": rerank_cost}
     if passes and remaining < generation:
         raise SearchError(_too_small(budget, spent + reserved + generation, pass_costs))
+    if on_budget is not None:
+        on_budget({"budget": result.budget, "parts": dict(result.budget_parts),
+                   "spent": spent, "renders": evaluator.renders,
+                   "seconds": screen_seconds})
     if remaining < generation:
         needed = spent + reserved + generation
         result.unsearched = (

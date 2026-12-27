@@ -140,7 +140,7 @@ def test_a_match_produces_a_spec_a_preset_and_a_report(audio, tmp_path):
                "--reference-mode", "paired_di",
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
                "--paired-provenance", audio / "paired-ref.wav.paired.json",
-               "--budget", "60", "--shortlist", "2", "--out-dir", out)
+               "--passes", "off", "--budget", "60", "--shortlist", "2", "--out-dir", out)
     assert done.returncode == 0, done.stdout + done.stderr
 
     assert (out / "trials.sqlite3").exists()
@@ -245,7 +245,7 @@ def test_a_stateful_run_replicates_the_template_and_accounts_for_it(
         "--probe-di", str(audio / "probe.wav"),
         "--amp", "sw50r",
         "--no-invert",
-        "--budget", "90",
+        "--passes", "off", "--budget", "90",
         "--shortlist", "1",
         "--renderer", "synthetic",
         "--out-dir", str(out),
@@ -288,7 +288,7 @@ def test_the_run_reports_its_caveats_and_its_cost(audio, tmp_path):
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "probe",
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-               "--budget", "60", "--out-dir", tmp_path / "run")
+               "--passes", "off", "--budget", "60", "--out-dir", tmp_path / "run")
     assert done.returncode == 0, done.stderr
 
     assert "distance to the reference" in done.stdout
@@ -307,7 +307,7 @@ def test_what_the_reference_could_not_be_measured_for_is_said(audio, tmp_path):
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "separated_stem",
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-               "--budget", "60", "--out-dir", out)
+               "--passes", "off", "--budget", "60", "--out-dir", out)
     assert done.returncode == 0, done.stderr
 
     from analysis import io
@@ -335,7 +335,7 @@ def test_a_report_is_self_contained(audio, tmp_path):
     run("match_preset.py", "--template", TEMPLATE,
         "--reference", audio / "ref.wav", "--reference-mode", "probe",
         "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-        "--budget", "60", "--out-dir", out)
+        "--passes", "off", "--budget", "60", "--out-dir", out)
 
     html = (out / "report.html").read_text()
     for forbidden in ("http://", "https://", "<script", "src=", "@import"):
@@ -357,7 +357,7 @@ def test_the_store_holds_what_the_run_reported(audio, tmp_path):
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "probe",
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-               "--budget", "80", "--shortlist", "2", "--out-dir", out)
+               "--passes", "off", "--budget", "80", "--shortlist", "2", "--out-dir", out)
     assert done.returncode == 0, done.stdout + done.stderr
 
     from match.store import Store
@@ -434,7 +434,7 @@ def test_each_reference_mode_actually_runs(audio, tmp_path, mode):
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", mode,
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-               "--budget", "60", "--out-dir", tmp_path / mode)
+               "--passes", "off", "--budget", "60", "--out-dir", tmp_path / mode)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "unknown regime" not in done.stderr
 
@@ -446,7 +446,7 @@ def test_paired_profile_reaches_the_search_and_records_residual(audio, tmp_path)
                "--reference-mode", "paired_di",
                "--probe-di", audio / "probe.wav", "--loss-profile", "paired-v1",
                "--paired-provenance", audio / "paired-ref.wav.paired.json",
-               "--amp", "sw50r", "--budget", "60", "--out-dir", out)
+               "--amp", "sw50r", "--passes", "off", "--budget", "60", "--out-dir", out)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "paired waveform residual was measured" in done.stdout
 
@@ -475,7 +475,7 @@ def test_paired_provenance_refuses_a_changed_pair(audio, tmp_path):
         "match_preset.py", "--template", TEMPLATE,
         "--reference", audio / "paired-ref.wav", "--reference-mode", "paired_di",
         "--probe-di", audio / "probe.wav", "--paired-provenance", changed,
-        "--amp", "sw50r", "--budget", "60", "--out-dir", tmp_path / "run",
+        "--amp", "sw50r", "--passes", "off", "--budget", "60", "--out-dir", tmp_path / "run",
     )
     assert done.returncode != 0
     assert "--probe-di no longer matches its paired provenance" in done.stderr
@@ -519,7 +519,7 @@ def test_paired_profile_refuses_a_different_performance_mode(audio, tmp_path):
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "probe",
                "--probe-di", audio / "probe.wav", "--loss-profile", "paired-v1",
-               "--amp", "sw50r", "--budget", "60",
+               "--amp", "sw50r", "--passes", "off", "--budget", "60",
                "--out-dir", tmp_path / "wrong-mode")
     assert done.returncode != 0
     assert "only meaningful" in done.stderr
@@ -531,7 +531,7 @@ def test_paired_profile_refuses_an_excerpt_instead_of_mixing_scopes(audio, tmp_p
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "paired_di",
                "--probe-di", audio / "probe.wav", "--loss-profile", "paired-v1",
-               "--excerpt", "1", "--amp", "sw50r", "--budget", "60",
+               "--excerpt", "1", "--amp", "sw50r", "--passes", "off", "--budget", "60",
                "--out-dir", tmp_path / "paired-excerpt")
     assert done.returncode != 0
     assert "complete reamp and DI" in done.stderr
@@ -661,7 +661,7 @@ def test_a_budget_that_cannot_afford_a_round_says_so_first_and_names_the_number(
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "probe",
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-               "--budget", "40", "--out-dir", tmp_path / "run")
+               "--passes", "off", "--budget", "40", "--out-dir", tmp_path / "run")
     assert done.returncode == 0, done.stderr
 
     caveats = [line.strip()[2:] for line in done.stdout.splitlines()
@@ -680,7 +680,7 @@ def test_a_budget_that_cannot_afford_a_round_says_so_first_and_names_the_number(
     better = run("match_preset.py", "--template", TEMPLATE,
                  "--reference", audio / "ref.wav", "--reference-mode", "probe",
                  "--probe-di", audio / "probe.wav", "--amp", "sw50r",
-                 "--budget", str(target), "--out-dir", tmp_path / "again")
+                 "--passes", "off", "--budget", str(target), "--out-dir", tmp_path / "again")
     assert better.returncode == 0, better.stderr
     assert "the optimiser never ran" not in better.stdout, (
         f"raising --budget to the {target} it asked for still did not buy a round"
@@ -695,7 +695,7 @@ def test_a_reused_out_dir_does_not_leave_the_previous_runs_specs(audio, tmp_path
     out = tmp_path / "run"
     common = ["--template", TEMPLATE, "--reference", audio / "ref.wav",
               "--reference-mode", "probe", "--probe-di", audio / "probe.wav",
-              "--amp", "sw50r", "--budget", "60", "--out-dir", out]
+              "--amp", "sw50r", "--passes", "off", "--budget", "60", "--out-dir", out]
 
     assert run("match_preset.py", *common, "--shortlist", "3").returncode == 0
     assert (out / "match-3.json").exists()
@@ -1152,7 +1152,8 @@ def test_only_a_paired_reamp_has_its_output_level_trimmed(audio, tmp_path, with_
     loudness matched through the probe does not carry over, so an unpaired match
     runs no trim — with a DI or without — and the summary says so by being empty."""
     out = tmp_path / "run"
-    di = ["--probe-di", audio / "probe.wav"] if with_di else ["--search-without-di"]
+    di = (["--probe-di", audio / "probe.wav", "--passes", "off"] if with_di
+          else ["--search-without-di"])
     done = run("match_preset.py", "--template", TEMPLATE,
                "--reference", audio / "ref.wav", "--reference-mode", "isolated_stem",
                *di, "--amp", "sw50r", "--budget", "40", "--shortlist", "1",
@@ -1171,7 +1172,7 @@ def test_a_paired_run_on_an_excerpt_is_not_trimmed(audio, tmp_path):
                "--probe-di", audio / "probe.wav", "--amp", "sw50r",
                "--paired-provenance", audio / "paired-ref.wav.paired.json",
                "--loss-profile", "unpaired-v2", "--excerpt", "1",
-               "--budget", "40", "--shortlist", "1", "--out-dir", out)
+               "--passes", "off", "--budget", "40", "--shortlist", "1", "--out-dir", out)
     assert done.returncode == 0, done.stdout + done.stderr
     assert json.loads((out / "summary.json").read_text())["search"]["level_trims"] == []
 
@@ -1335,7 +1336,7 @@ def test_a_failed_first_choice_is_written_as_the_last_match(audio, tmp_path, mon
 
 def test_only_a_match_without_a_di_runs_the_guitar_check(audio, tmp_path):
     for label, extra in (("no-di", ["--search-without-di"]),
-                         ("di", ["--probe-di", audio / "probe.wav"])):
+                         ("di", ["--probe-di", audio / "probe.wav", "--passes", "off"])):
         out = tmp_path / label
         done = run("match_preset.py", "--template", TEMPLATE,
                    "--reference", audio / "ref.wav", "--reference-mode", "isolated_stem",
@@ -1629,3 +1630,257 @@ def test_not_measured_is_keyed_on_missing_signal_paths(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         match_preset._require_signal_paths("toneking_x")
     assert "not measured yet" in capsys.readouterr().err
+
+
+# --- trying every live control ----------------------------------------------
+
+
+def _match(*args, renderer=None):
+    """`match_preset.py` in this process: `(stdout, SystemExit code or None, stderr)`."""
+    import contextlib
+    import io as text
+    from unittest import mock
+
+    from scripts import _cli, match_preset as cli
+
+    out, err, code = text.StringIO(), text.StringIO(), None
+    patched = (contextlib.nullcontext() if renderer is None else mock.patch.object(
+        cli, "_renderer", lambda name, pack, **_: renderer))
+    with patched, mock.patch.object(sys, "argv", ["match_preset.py", *map(str, args)]), \
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            _cli.guarded(cli.main)
+        except SystemExit as stopped:
+            code = stopped.code
+    return out.getvalue(), code, err.getvalue()
+
+
+def _paired(audio):
+    return ("--template", TEMPLATE, "--reference", audio / "paired-ref.wav",
+            "--reference-mode", "paired_di", "--probe-di", audio / "probe.wav",
+            "--paired-provenance", audio / "paired-ref.wav.paired.json", "--amp", "sw50r",
+            "--loss-profile", "paired-v2")
+
+
+class _Unsteady:
+    """The synthetic chain, saying it does not repeat itself."""
+
+    def __new__(cls):
+        from dataclasses import replace
+
+        from match.renderer_synth import SyntheticRenderer
+
+        class Unsteady(SyntheticRenderer):
+            def metadata(self):
+                return replace(super().metadata(), reproducible=False, band_noise_db=0.23)
+
+        return Unsteady()
+
+
+@pytest.fixture(scope="module")
+def tried(audio, tmp_path_factory):
+    """One paired match with no flag about it: a DI is all it takes. The search before
+    the passes is cut to one round; `tests/test_search.py` holds its depth."""
+    from unittest import mock
+
+    from match import search
+
+    out = tmp_path_factory.mktemp("tried") / "run"
+    with mock.patch.object(search, "SEARCH_RENDERS", 1):
+        printed, code, err = _match(*_paired(audio), "--out-dir", out)
+    assert code is None, printed + err
+
+    def no_constant(name):
+        raise AssertionError(f"{name} is not JSON")
+
+    return out, printed, json.loads((out / "summary.json").read_text(),
+                                    parse_constant=no_constant)
+
+
+def test_a_match_with_a_di_tries_every_live_control_and_accounts_for_it(tried):
+    out, printed, summary = tried
+    search = summary["search"]
+    assert search["passes"] is True
+    spent = search["accounting"]["renders"] + search["accounting"]["cache_hits"]
+    assert sum(stage["renders"] for stage in search["stages"]) == spent
+    assert spent <= search["budget"] == sum(search["budget_parts"].values())
+    assert len(search["coverage"]) == 132
+    assert all(row["status"] and row["reason"] for row in search["coverage"].values())
+    assert {d["control"] for d in search["decisions"]} <= set(search["coverage"])
+    # A control the calculated step set says so, whatever was done with it after.
+    calculated = {path for path, row in search["coverage"].items() if row.get("calculated")}
+    assert calculated == {change["path"].lstrip("/")
+                          for change in summary["inversion"]["changes"]}
+
+
+def test_the_budget_is_printed_with_its_parts_its_range_and_its_time(tried):
+    _, printed, summary = tried
+    least, most = map(int, re.search(r"budget (\d+) to (\d+) renders", printed).groups())
+    budget = summary["search"]["budget"]
+    assert least <= budget <= most
+    exact = printed.index(f"budget {budget} renders: ")
+    assert printed.index(f"budget {least} to {most}") < exact < printed.index("\nrun ")
+    for part, cost in summary["search"]["budget_parts"].items():
+        assert f"{cost} {part}" in printed[exact:]
+    assert re.search(r"up to \d+ to go, .* at the \d+\.\d\d s a render this run's screen took",
+                     printed)
+
+
+def test_the_time_left_comes_from_this_runs_own_screen():
+    from scripts.match_preset import _pace_lines
+
+    plan = {"budget": 600, "parts": {"screen": 100, "optimiser": 500}, "spent": 100,
+            "renders": 50, "seconds": 35.0}
+    # 503 to go at 35 s / 50 renders. The 50 that came from the cache took no time.
+    assert "up to 503 to go, about 5.9 min at the 0.70 s a render" in _pace_lines(plan, 3)[1]
+    assert "less than a minute" in _pace_lines({**plan, "seconds": 1.0}, 3)[1]
+    unknown = _pace_lines({**plan, "renders": 0, "seconds": 0.1}, 3)[1]
+    assert "from the cache" in unknown and "min" not in unknown.replace("minute", "")
+
+
+def test_the_run_folder_gets_one_spec_per_snapshot(tried, tmp_path):
+    out, _, summary = tried
+    snapshots = summary["search"]["snapshots"]
+    assert [(s["stop_after_pass"], s["stage"]) for s in snapshots] == [
+        (0, "optimiser"), (1, "switches and options"), (2, "weak knobs"),
+        (3, "refinement")]
+    assert sorted(path.name for path in out.glob("stage-*.json")) == [
+        pathlib.Path(s["spec"]).name for s in snapshots]
+    scores = {stage["name"]: stage["score"] for stage in summary["search"]["stages"]}
+    for snapshot in snapshots:
+        assert snapshot["score"] == scores[snapshot["stage"]] and "values" not in snapshot
+        spec = json.loads(pathlib.Path(snapshot["spec"]).read_text())
+        assert spec["name"].endswith(f"after {snapshot['stage']}")
+    applied = run("apply_spec.py", "--template", TEMPLATE, "--spec", snapshots[1]["spec"],
+                  "--out", tmp_path / "stage.xml")
+    assert applied.returncode == 0, applied.stdout + applied.stderr
+
+
+def test_every_control_is_in_the_terminal_and_the_report_once_with_its_reason(tried):
+    out, printed, summary = tried
+    coverage = summary["search"]["coverage"]
+    table = printed[printed.index("every control (132)"):printed.index("of all these")]
+    said = re.findall(r"[\w/]+", table)
+    html = (out / "report.html").read_text()
+    section = html[html.index("<h2>Every control</h2>"):html.index("Where the renders went")]
+    first, calculated, unjudged = re.split("First set by calculation|A closeness judge", section)
+    for path, row in coverage.items():
+        if "/" in path:
+            assert said.count(path) == 1, path
+        code = f"<code>{path}</code>"
+        assert first.count(code) == 1, path
+        assert (code in calculated) == bool(row.get("calculated")), path
+        assert (code in unjudged) == (not row["mono_judge_hears"]), path
+        if row["status"] == "not tried":
+            assert row["reason"] in table and row["reason"].replace("'", "&#x27;") in section
+    assert "Pairs are not tried together" in printed and "Pairs are not tried" in html
+    # What the screen's own section says of a run that stops at the screen is untrue here.
+    assert "frozen whatever the budget" not in html and "Where the renders went" in html
+
+
+def test_a_budget_that_cannot_cover_it_is_refused_with_the_number(audio, tmp_path):
+    printed, code, err = _match(*_paired(audio), "--budget", "60",
+                                "--out-dir", tmp_path / "run")
+    assert code not in (None, 0)
+    assert "a budget of 60 cannot cover" in err and "Traceback" not in err
+    needed = int(re.search(r"Give (\d+) or more, or leave the budget out", err).group(1))
+    assert f"{needed} is always enough" in printed
+    assert not (tmp_path / "run" / "summary.json").exists()
+
+
+@pytest.mark.parametrize("extra, said", [
+    (("--search-without-di",), "needs a DI"),
+    (("DI", "--enumerate", "sw50rAmp/sw50rBright"), "cannot be combined with --enumerate"),
+])
+def test_passes_on_is_refused_where_it_means_nothing(audio, tmp_path, extra, said):
+    extra = [part for word in extra for part in
+             (("--probe-di", audio / "probe.wav") if word == "DI" else (word,))]
+    _, code, err = _match("--template", TEMPLATE, "--reference", audio / "ref.wav",
+                          "--amp", "sw50r", "--passes", "on", *extra,
+                          "--out-dir", tmp_path / "run")
+    assert code not in (None, 0) and said in err
+
+
+def test_a_renderer_that_does_not_repeat_itself_runs_the_search_alone(audio, tmp_path):
+    common = ("--template", TEMPLATE, "--reference", audio / "ref.wav", "--reference-mode",
+              "probe", "--probe-di", audio / "probe.wav", "--amp", "sw50r", "--no-invert",
+              "--budget", "90", "--shortlist", "1", "--out-dir", tmp_path / "run")
+    printed, code, err = _match(*common, renderer=_Unsteady())
+    assert code is None, err
+    summary = json.loads((tmp_path / "run" / "summary.json").read_text())["search"]
+    assert summary["passes"] is False and summary["coverage"] == {}
+    assert "only the controls that moved the score most were searched" in printed
+    assert "every control (" not in printed and "to go" not in printed
+    _, code, err = _match(*common, "--passes", "on", renderer=_Unsteady())
+    assert code not in (None, 0) and "the same sound for the same settings" in err
+
+
+class _Asked(Exception):
+    pass
+
+
+def _asked_of_the_search(monkeypatch, tmp_path, *args):
+    """What the command hands to `search.search`, without running it."""
+    from match import search
+    from scripts import match_preset as cli
+
+    import uuid
+
+    seen = {}
+
+    def stop(*positional, **named):
+        seen.update(named, target=positional[1])
+        raise _Asked
+
+    monkeypatch.setattr(search, "search", stop)
+    monkeypatch.setattr(sys, "argv", ["match_preset.py", "--template", str(TEMPLATE),
+                                      "--amp", "sw50r", "--out-dir", str(tmp_path / "run"),
+                                      "--run-id", uuid.uuid4().hex, *map(str, args)])
+    with pytest.raises(_Asked):
+        cli.main()
+    return seen
+
+
+def test_the_default_budget_and_passes_follow_the_di(audio, tmp_path, monkeypatch):
+    ref, di = ("--reference", audio / "ref.wav"), ("--probe-di", audio / "probe.wav")
+    for args, budget, passes in (
+            ((*ref, *di), None, True),
+            ((*ref, *di, "--budget", "900"), 900, True),
+            ((*ref, *di, "--passes", "off"), 300, False),
+            ((*ref, "--search-without-di"), 300, False),
+            ((*ref, *di, "--enumerate", "sw50rAmp/sw50rBright"), 300, False)):
+        seen = _asked_of_the_search(monkeypatch, tmp_path, *args)
+        assert (seen["budget"], seen["passes"]) == (budget, passes), args
+        assert (seen["on_budget"] is not None) is passes
+        if not passes:
+            assert seen["half_targets"] is None and seen["reference_audio"] is None
+
+
+def test_the_halves_are_the_references_own_only_where_it_is_the_same_playing(
+        audio, tmp_path, monkeypatch):
+    """A paired reamp is cut where the DI is, from its samples, whatever the profile
+    weights. Another recording has no half that matches a half of this DI."""
+    paired = [part for part in _paired(audio)
+              if part not in ("--template", TEMPLATE, "--amp", "sw50r")]
+    for profile in ("paired-v2", "unpaired-v3"):
+        seen = _asked_of_the_search(monkeypatch, tmp_path, *paired[:-1], profile)
+        assert seen["half_targets"] is None and seen["reference_audio"] is not None
+    seen = _asked_of_the_search(monkeypatch, tmp_path, "--reference", audio / "ref.wav",
+                                "--reference-mode", "mix", "--probe-di", audio / "probe.wav")
+    assert seen["half_targets"] == (seen["target"], seen["target"])
+    assert seen["reference_audio"] is None
+
+
+def test_a_later_run_without_the_passes_leaves_no_stage_files(tmp_path):
+    from match import space
+    from scripts.match_preset import _write_stage_specs
+
+    built = space.build("morgan", amp="sw50r")
+    snapshot = {"stop_after_pass": 0, "stage": "optimiser",
+                "values": {("", "selectedAmp"): "SW50R", ("sw50rAmp", "sw50rVolume"): 60.0}}
+    kept = tmp_path / "stage-notes.json"
+    kept.write_text("{}")
+    _write_stage_specs(tmp_path, [snapshot, {**snapshot, "stop_after_pass": 1}], built, "x")
+    assert (tmp_path / "stage-1.json").exists()
+    _write_stage_specs(tmp_path, [], built, "x")
+    assert [path.name for path in tmp_path.iterdir()] == [kept.name]
