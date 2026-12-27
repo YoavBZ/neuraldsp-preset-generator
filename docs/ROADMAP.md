@@ -425,8 +425,10 @@ lives in the linked documents. Last updated 2026-12-13.
     old scores. An AC20 match can be auditioned. Records of the old renderer are refused or kept apart
     ([the measurements](measuring-against-the-plugin.md#match-on-the-offline-server-07145-measured-2026-12-26)). `generate` is
     unchanged. A valid state can be silent on the server's quiet test tone, which used to stop a run; `match`'s own copy of
-    the server now renders the DI all the same and judges that (53 renders for the cause, 2026-12-26; the fix is tested on a
-    stand-in only). Open, all on the plugin: that fix, Morgan's EQ basis measured again, then one real `match`.
+    the server now renders the DI all the same and judges that. Checked on the plugin on 2026-12-27 (455 renders with the 53 for
+    the cause): both such states play, 12 of 12 presets repeat between processes, Morgan's EQ basis is measured again (at most
+    0.009 dB per dB from the old one), and a real `match` has no silent trial after its first section-off try, where 0.7.144
+    has 30 of 30. That shows `match` works again, not that it sounds closer.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a

@@ -727,8 +727,25 @@ then the setting again. If the known state sounds and the setting is silent agai
 scored as silent. If the known state gives no sound, the plugin is down; if the setting now
 sounds, the first plugin instance was bad. Both stop the run, and the second render's sound
 is never used. These renders are not in the budget's count; `match` prints them on a line
-of their own. This path has been tested on a stand-in only; the plugin check is still to
-be run.
+of their own.
+
+Checked on the plugin on 2026-12-27 (402 renders, the predictions and what decides
+shipping written first):
+
+| Check | Renders | Result |
+|---|---|---|
+| The two states above that are silent on the tone, through the DI | 4 | both sound (peaks -2.6 and -3.4 dBFS) and start within 5 ms of the DI. With 3 s of silence before the DI instead of 1.5 s: the same start to 2 samples, each half second within 0.9 dB |
+| 13 other extreme settings, and the state known to sound | 14 | bit-identical to the first server's renders, 13 of 13; the known state sounds |
+| 12 factory presets in two processes and two orders, no warm-up | 24 | bit-identical, 12 of 12 |
+| Morgan's EQ basis | 69 | five repeats identical; at most 0.009 dB per dB from the old basis |
+| A `match` screen from that PR12 preset | 86 | ends with a result. The gate's 0 dB end is silent on the tone and gets a score; no failed trial, one silent one (drive 1's level at 0) |
+| A `match` with `--enumerate fxParameters/sectionActive` | 97 | none of the 30 trials from the first section-off try on is silent or failed |
+| The same on 0.7.144 | 108 | all 30 silent, 17 of them with the section on again |
+
+Not seen on the plugin: a setting silent on the tone and with the DI too, so the two extra
+renders and the two faults they can raise have been tested on a stand-in only. The two
+matches show that `match` no longer goes silent. They do not show that it sounds closer:
+their budgets and references differ.
 
 The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
 and so does `generate`. Nobody has listened to these renders.
