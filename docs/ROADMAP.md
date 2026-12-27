@@ -428,7 +428,8 @@ lives in the linked documents. Last updated 2026-12-13.
     the server now renders the DI all the same and judges that. Checked on the plugin on 2026-12-27 (455 renders with the 53 for
     the cause): both such states play, 12 of 12 presets repeat between processes, Morgan's EQ basis is measured again (at most
     0.009 dB per dB from the old one), and a real `match` has no silent trial after its first section-off try, where 0.7.144
-    has 30 of 30. That shows `match` works again, not that it sounds closer.
+    has 30 of 30. That shows `match` no longer goes silent there (one SW50R run; a PR12 preset's screen; no AC20 `match` was
+    run), not that it sounds closer.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a

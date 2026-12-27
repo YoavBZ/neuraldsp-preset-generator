@@ -662,6 +662,7 @@ written first):
 | Offline server, the same preset twice running, no warm-up | bit-identical, 12 of 12 |
 | Against a fresh process of the reused server, same lead-in, effects off | -70 to -136 dB, 12 of 12 |
 | 4 s of silence before the DI against 1.5 s, effects off | the same for 7 of 12; the other 5 move by -35 to -50 dB |
+| 3 s of silence before the DI against 1.5 s, gate at 0 dB, effects off (2026-12-27, the match server) | -18.6 dB on a PR12 preset, -23.8 dB on an AC20 one: at a shut gate the lead-in matters more. It is fixed, so scores still repeat |
 | Those 5 with the amp's own spring reverb at 0 | identical, identical, -350, -245 and -81 dB (the prediction was -200 or better; the last missed it) |
 | Those 5 as stored, 6.5 s before the DI against 4 s | -34.5 to -50 dB, the same size as 4 s against 1.5 s: a longer lead-in does not settle it |
 | The section switch | equals delay and rack reverb off; tremolo and doubler are not in it |
