@@ -7,14 +7,15 @@ renders) and `all-ctl` (the passes on, at `match`'s own default budget).
 
     PY=.venv/bin/python; R=~/ndsp-presets/runs/match-all-controls
     $PY research/benchmark_all_controls.py draw --out $R                  # zero renders; prints the pair list's sha256
-    # that hash goes into docs/dev-test-ledger.json before anything renders
+    $PY research/benchmark_all_controls.py cost --out $R                  # zero renders; what each step takes
+    # the hash and the total go into one row of docs/dev-test-ledger.json before anything renders
     $PY -u research/benchmark_all_controls.py run --step smoke --out $R   # 3 pairs, one per amp, and their checks
     $PY -u research/benchmark_all_controls.py read --out $R               # the smoke pairs through the read riffs
     $PY -u research/benchmark_all_controls.py run --step read --out $R    # 3 more pairs
     $PY -u research/benchmark_all_controls.py read --out $R               # the declared rule at 6 pairs
-    # only when that says MXC-six-more:
-    $PY -u research/benchmark_all_controls.py run --step extension --allow-8520 --out $R
-    $PY -u research/benchmark_all_controls.py read --allow-8520 --out $R  # the declared rule at 12 pairs
+    # MXC-six-more stops here. Only with the user's own yes to six more pairs:
+    $PY -u research/benchmark_all_controls.py run --step extension --user-agreed-to-six-more --out $R
+    $PY -u research/benchmark_all_controls.py read --user-agreed-to-six-more --out $R     # the declared rule at 12 pairs
     $PY research/benchmark_all_controls.py page --out $R                  # zero renders; only for pairs 0.10 or more apart
 
 Launch `run` and `read` with `setopt no_bg_nice` and caffeinate, one at a time, and no other render job beside them
@@ -31,8 +32,11 @@ which no search hears.
 judge refuses is reported with its reason and leaves its pair unscored; the rule then gives no decision.
 
 **What is counted.** Every render: the trials in the pair's store, those `match` makes outside its budget, its silence
-checks, the paired reference and the read's own. The step caps are hard: a watcher stops the runner's own child when one
-is reached. The licence daemon's port count is read, never more.
+checks, the paired reference and the read's own. The smoke and the read share one total (RENDER_TOTAL), which counts from
+the renders used before them. A pair starts only when the most it can take fits in what is left, worked out from the
+budget `match` prints for that start (`match.search.passes_budget`); it is worked out again before all-ctl, from the
+settings the calculated step gave. The total is hard: a watcher stops the runner's own child when it is reached. The
+extension's cost comes on top. The licence daemon's port count is read, never more.
 
 Local files hold preset names and settings. `public` in results.json holds what may leave this machine: pair ids, hashes
 and scores.
@@ -75,13 +79,13 @@ READ_RIFFS = ("line", "chords-high")
 ARMS = ("now-300", "all-ctl")                                # in this order: the second reuses the first one's scores
 PROFILE, SEED = "paired-v2", "0"
 
-# Renders. The whole read may cost 4,280, the gate checks (another script) included; 8,520 with the extension.
-GATE_CHECKS = 40
-STEP_CAP = {"smoke": 2120, "read": 2120, "extension": 4240}
-TOTAL_CAP, EXTENDED_CAP = 4280, 8520
-PAIR_CAP = 706                                               # a sixth of what is left of 4,280 after the gate checks
-READ_SPECS = 10                                              # presets through each read riff, at most
+# Renders. One total for the smoke and the read, granted by the ML session on 2026-12-27; the extension is on top of it.
+RENDER_TOTAL = 5100
+USED_BEFORE = 97                                             # of it: the gate checks and their repeat, the cab stereo check
+READ_SPECS = 8                                               # presets through each read riff, at most
 OUTSIDE_BOUND = 5                                            # `match`'s renders outside its budget: template, probe, 3 reports
+NOW_OWN = (14, 29)                                           # now-300's renders that all-ctl does not take over: usual, most
+WEAK_SHARE = 0.45                                            # of the knobs, estimated: known only after a screen
 STORE = "trials.sqlite3"
 
 # The licence daemon: read, never touched. learn/render_job.py's limit; macOS killed the daemon near 267,000.
@@ -89,12 +93,21 @@ MAX_PORTS = 235000
 FIRST_PORT_RATE = 59 / 25                                    # ports a render, measured 2026-12-26 on the match server
 OTHER_RENDERERS = 2                                          # of the machine's three, those that may run beside this one
 WATCH_S = 30.0
+WATCH_MARGIN = 50                                            # renders a child can make between two looks (0.67 s each)
 
 T_95 = {5: 2.015048, 11: 1.795885}                           # Student's t, one-sided 95%: a 90% interval at 6 and 12 pairs
 FURTHER = 0.10                                               # a pair this much further counts against shipping
 NOT_AS_IS = 0.05                                             # a mean this much further at 12 pairs does not ship
 APART = 0.10                                                 # the smallest gap worth a listening card
 MAX_CARDS = 6
+
+# The passes on the synthetic chain, before any plugin render (unit A, 2026-12-27). Said beside the pairs, whatever they say.
+SYNTHETIC = {"mean": 0.020, "interval_90": [-0.15, 0.19], "cases": 11, "says": "undecided"}
+
+# The coverage row's words (`match/search.py`).
+NOT_TRIED, ECHO_NOT_FOUND = "not tried", "switched on, echo time not found"
+STATUSES = ("searched", "line-searched", "flipped", "options tried", "tried inside another change",
+            "tried, no change in the sound", ECHO_NOT_FOUND, NOT_TRIED)
 
 # What a mono judge cannot hear, or hears badly (J0 folds both sides to mono). The search's `spatial` term can.
 MONO_BLIND = (
@@ -331,10 +344,18 @@ class Ledger:
         return total
 
 
-def render_refusal(spent, need, cap, what):
-    if spent + need > cap:
-        return f"{what}: {spent} renders spent of {cap}, and up to {need} more are needed"
+def render_refusal(need, left, what):
+    if need > left:
+        return f"{what}: up to {need} renders are needed and {max(0, left)} are left"
     return None
+
+
+def pair_cost(budget):
+    """{"expected", "most"}: every render of one pair (pure). budget: `match.search.passes_budget` of its start."""
+    weak, most = budget["parts"]["weak knobs"], budget["automatic_most"]
+    usual = most - weak + round(WEAK_SHARE * weak)
+    around = 1 + OUTSIDE_BOUND + 2 * READ_SPECS             # the reference, all-ctl's own outside renders, the read
+    return {"expected": usual + around + NOW_OWN[0], "most": most + around + NOW_OWN[1]}
 
 
 def port_refusal(ports, rate, renders):
@@ -394,12 +415,22 @@ def machine_refusal():
 
 # --- one run's settings --------------------------------------------------------------------------------------------------
 
+class _Specs:
+    """The controls the plugin is driven with, without starting it."""
+
+    def __init__(self, specs):
+        self._specs = specs
+
+    def parameter_specs(self):
+        return self._specs
+
+
 class Context:
     """Where a run writes, what it renders with, and how it starts a command."""
 
-    def __init__(self, out, factory=FACTORY, renderer="swift", ports=None, match_command=None, budget="300"):
+    def __init__(self, out, factory=FACTORY, renderer="swift", ports=None, match_command=None, now_budget="300"):
         self.out, self.factory = pathlib.Path(out).expanduser().resolve(), pathlib.Path(factory)
-        self.renderer, self.budget = renderer, budget
+        self.renderer, self.now_budget, self._specs = renderer, now_budget, None
         self.ports = ports if ports is not None else (Ports() if renderer == "swift" else None)
         self.match_command = match_command or [str(PLUGIN_ROOT / "scripts/match_preset.py")]
         self.code = code_id()
@@ -412,6 +443,21 @@ class Context:
         if file_sha(path) != record["sha256"]:
             raise Stop(f"{record['name']} is not the preset that was drawn")
         return path
+
+    def budget(self, pair, settings=None):
+        """What `match` prints before all-ctl renders: from the start as stored, or from the settings given."""
+        from match import search
+
+        if not hasattr(search, "passes_budget"):
+            raise Stop("this checkout's match has no passes yet, so what a pair needs is not known")
+        if self._specs is None:
+            from match_preset import _renderer
+            from packs.loader import load_pack
+
+            writable = {(s.module, s.key): s for s in load_pack(PACK).parameters.values() if s.writable}
+            self._specs = (_Specs(writable) if self.renderer == "swift" else _renderer(self.renderer, PACK))
+        space, values = preset_values(self.preset(pair["start"]))
+        return search.passes_budget(self._specs, space, values if settings is None else settings, trim=True)
 
     def ready(self, renders):
         """Refuse before `renders` more, or go on. Nothing to check on the synthetic chain."""
@@ -469,8 +515,13 @@ def load_draw(out):
 
 
 def seal_refusal(sha, ledger=PLUGIN_ROOT / "docs/dev-test-ledger.json"):
-    if sha not in pathlib.Path(ledger).read_text():
-        return f"the pair list's sha256 {sha} is not in the ledger: declare it before anything renders"
+    """The pair list and the render total have to be declared together, in one row."""
+    rows = [r for r in json.loads(pathlib.Path(ledger).read_text()).values()
+            if isinstance(r, dict) and r.get("pair_list_sha256") == sha]
+    if not rows:
+        return f"no ledger row has the pair list's sha256 {sha}: declare it before anything renders"
+    if not any(r.get("render_total") == RENDER_TOTAL for r in rows):
+        return f"the ledger row of this pair list does not state the render total of {RENDER_TOTAL}"
     return None
 
 
@@ -478,8 +529,32 @@ def pairs_of(draw, steps):
     return [p for s in steps for p in draw["pairs"] if p["step"] == s]
 
 
-def step_spent(ctx, draw, step):
-    return sum(Ledger(ctx.folder(p)).spent() for p in pairs_of(draw, [step]))
+def spent_on(ctx, draw, steps):
+    return sum(Ledger(ctx.folder(p)).spent() for p in pairs_of(draw, steps))
+
+
+def steps_cost(ctx, draw, steps):
+    """{"expected", "most"} of these steps' pairs, before the calculated step."""
+    costs = [pair_cost(ctx.budget(p)) for p in pairs_of(draw, steps)]
+    return {k: sum(c[k] for c in costs) for k in ("expected", "most")}
+
+
+def renders_left(ctx, draw, step):
+    """left(): what this step may still render. The smoke and the read share the total; the extension has its own cost."""
+    if step == "extension":
+        cap = steps_cost(ctx, draw, ["extension"])["most"]
+        return lambda: cap - spent_on(ctx, draw, ["extension"])
+    return lambda: RENDER_TOTAL - USED_BEFORE - spent_on(ctx, draw, STEPS[:2])
+
+
+def unread(ctx, draw, steps):
+    """Renders kept back for the pairs that have run and still have to be read."""
+    return 2 * READ_SPECS * sum(finished(ctx, p) and not (ctx.folder(p) / "read.json").exists() for p in pairs_of(draw, steps))
+
+
+def used_up(left, margin=0):
+    """Why nothing more may render, or None. margin: what could render before the next look."""
+    return None if left is None or left() > margin else "the renders agreed for this are used up"
 
 
 # --- the arms ------------------------------------------------------------------------------------------------------------
@@ -493,7 +568,7 @@ def arm_argv(ctx, pair, arm):
             "--paired-provenance", f"{reference}.paired.json", "--loss-profile", PROFILE, "--pack", PACK,
             "--renderer", ctx.renderer, "--seed", SEED, "--out-dir", folder / "match",
             "--run-id", f"{arm}-{len(Ledger(folder).rows())}"]
-    return argv + (["--passes", "off", "--budget", ctx.budget] if arm == "now-300" else ["--passes", "on"])
+    return argv + (["--passes", "off", "--budget", ctx.now_budget] if arm == "now-300" else ["--passes", "on"])
 
 
 def keep(folder, arm):
@@ -512,8 +587,18 @@ def stage_files(folder):
     return sorted((p for p, n in found.items() if n.isdigit()), key=lambda p: int(found[p]))
 
 
-def run_pair(ctx, pair, cap=None):
-    """The paired reference and both arms. cap() -> why the step may render no more, or None."""
+def calculated_settings(summary):
+    """{(module, key): value} the search started from, after the calculated step."""
+    settings = summary["search"]["starting_settings"]
+    return {tuple(k.rpartition("/")[::2]): v for k, v in settings.items()}
+
+
+def stage_number(path):
+    return int(pathlib.Path(path).stem.split("-")[1])
+
+
+def run_pair(ctx, pair, left=None):
+    """The paired reference and both arms. left() -> the renders still allowed; None: no limit."""
     folder = ctx.folder(pair)
     folder.mkdir(parents=True, exist_ok=True)
     ledger = Ledger(folder)
@@ -522,13 +607,15 @@ def run_pair(ctx, pair, cap=None):
     if arms and same_code({pair["id"]: arms["code"]}, ctx.code):
         raise Stop(same_code({pair["id"]: arms["code"]}, ctx.code))
 
+    need = pair_cost(ctx.budget(pair))["most"]
+
     def over():
         ports = ctx.ports.read() if ctx.ports else None
-        return (cap() if cap else None) or (ports and (port_refusal(ports, 0, 0) or ctx.ports.changed(ports)))
+        return used_up(left, WATCH_MARGIN) or (ports and (port_refusal(ports, 0, 0) or ctx.ports.changed(ports)))
 
     def measured(what, argv):
         n, before = len(ledger.rows()), store_rows(ledger.store)
-        ctx.ready(max(0, PAIR_CAP - ledger.spent()))
+        ctx.ready(max(0, need - ledger.spent()))
         ports, spent, started = ctx.ports.read() if ctx.ports else None, ledger.spent(), time.time()
         ledger.add(event="start", n=n, what=what, silent=before[1])
         ctx.child(argv, folder / f"{what}.log", over)
@@ -546,6 +633,14 @@ def run_pair(ctx, pair, cap=None):
             aside = folder / f"cut-off-{len(ledger.rows())}"
             aside.mkdir(exist_ok=True)
             stale.replace(aside / stale.name)
+        planned = None
+        if arm == "all-ctl":                    # the calculated step can wake a section, and with it more controls
+            first = json.loads((folder / "now-300/summary.json").read_text())
+            planned = ctx.budget(pair, calculated_settings(first))
+            need = pair_cost(planned)["most"]
+            why = render_refusal(max(0, need - ledger.spent()), left(), f"{pair['id']} all-ctl") if left else None
+            if why:
+                raise Stop(why)
         n, before, ports, spent, started = measured(arm, arm_argv(ctx, pair, arm))
         summary = json.loads((folder / "match/summary.json").read_text())
         count = summary["command_accounting"]
@@ -554,6 +649,8 @@ def run_pair(ctx, pair, cap=None):
         rendered = ledger.spent() - spent
         entry = {"renders": rendered, "store_rows": store_rows(ledger.store)[0] - before[0],
                  "seconds": round(time.time() - started, 1), "ports_before": ports and ports[1]}
+        if planned:
+            entry["budget"] = {k: planned[k] for k in ("automatic_least", "automatic_most")}
         if ctx.ports:
             entry["ports_after"] = ctx.ports.read()[1]
             ctx.ports.renders += rendered
@@ -571,9 +668,15 @@ def coverage_rows(summary):
     return list(coverage.items()) if isinstance(coverage, dict) else [(r.get("path"), r) for r in coverage]
 
 
-def arm_problems(summary, rows, controls=None):
+def snapshot_names(summary):
+    """{n: the stage it follows} for the states `match` wrote as stage-n.json: 'stop after pass n'. There are fewer of
+    them than stages (the screen, the output level and the re-rank have none), so only the snapshot's own word pairs them."""
+    return {int(s["stop_after_pass"]): s["stage"] for s in summary["search"].get("snapshots") or []}
+
+
+def arm_problems(summary, rows, controls=None, planned=None):
     """What is wrong with one arm's accounting and coverage; [] when nothing is. rows: the trials it added to the store.
-    controls: every control's path, for the arm that reports its coverage."""
+    controls: every control's path, for the arm that reports its coverage. planned: the range `match` gave its budget."""
     search = summary["search"]
     counted = search["accounting"]
     spent = counted["renders"] + counted["cache_hits"]
@@ -582,6 +685,9 @@ def arm_problems(summary, rows, controls=None):
         out.append(f"it says {counted['renders']} renders and its store gained {rows}")
     if spent > search["budget"]:
         out.append(f"it spent {spent} of a budget of {search['budget']}")
+    if planned and not planned["automatic_least"] <= search["budget"] <= planned["automatic_most"]:
+        out.append(f"its budget of {search['budget']} is outside the {planned['automatic_least']} to "
+                   f"{planned['automatic_most']} it was planned at")
     if controls is None:
         return out
     stages = search.get("stages") or []
@@ -589,6 +695,9 @@ def arm_problems(summary, rows, controls=None):
         out.append("it reports no stages")
     elif sum(s["renders"] for s in stages) != spent:
         out.append(f"its stages sum to {sum(s['renders'] for s in stages)}, not the {spent} it spent")
+    unknown = set(snapshot_names(summary).values()) - {s.get("name") for s in stages}
+    if unknown:
+        out.append(f"its snapshots name no stage of it: {sorted(unknown)}")
     covered = [str(p).lstrip("/") for p, _ in coverage_rows(summary)]
     wanted = {c.lstrip("/") for c in controls}
     out += [f"{len(covered) - len(set(covered))} controls have two coverage rows"] * (len(covered) != len(set(covered)))
@@ -596,10 +705,22 @@ def arm_problems(summary, rows, controls=None):
         out.append(f"{len(wanted - set(covered))} controls have no coverage row")
     if set(covered) - wanted:
         out.append(f"{len(set(covered) - wanted)} coverage rows name no control")
-    silent = [p for p, r in coverage_rows(summary) if "not tried" in str(r.get("status")).lower() and not r.get("reason")]
+    words = {str(r.get("status")) for _, r in coverage_rows(summary)} - set(STATUSES)
+    if words:
+        out.append(f"coverage rows with a status that is not declared: {sorted(words)}")
+    silent = [p for p, r in coverage_rows(summary)
+              if r.get("status") in (NOT_TRIED, ECHO_NOT_FOUND) and not r.get("reason")]
     if silent:
-        out.append(f"{len(silent)} controls were not tried and no reason is given")
+        out.append(f"{len(silent)} controls were not tried, or not found, and no reason is given")
     return out
+
+
+def status_counts(summary):
+    """{status: rows}, and how many rows say neither kept nor refused (`kept` None: nothing there to keep)."""
+    rows = [r for _, r in coverage_rows(summary)]
+    counts = {s: sum(r.get("status") == s for r in rows) for s in STATUSES}
+    return {**{s: n for s, n in counts.items() if n}, "kept": sum(r.get("kept") is True for r in rows),
+            "neither": sum(r.get("kept") is None for r in rows)}
 
 
 def all_controls():
@@ -620,9 +741,11 @@ def pair_problems(ctx, pair):
             continue
         summary = json.loads((folder / arm / "summary.json").read_text())
         out += [f"{pair['id']} {arm}: {p}" for p in arm_problems(
-            summary, arms[arm]["store_rows"], all_controls() if arm == "all-ctl" else None)]
-    if "all-ctl" in arms and not stage_files(folder / "all-ctl"):
-        out.append(f"{pair['id']} all-ctl: it wrote no stage-N.json")
+            summary, arms[arm]["store_rows"], all_controls() if arm == "all-ctl" else None, arms[arm].get("budget"))]
+        if arm == "all-ctl":
+            files, names = {stage_number(p) for p in stage_files(folder / arm)}, set(snapshot_names(summary))
+            if not files or files != names:
+                out.append(f"{pair['id']} {arm}: stage files {sorted(files)} and snapshots {sorted(names)} do not pair")
     return out
 
 
@@ -653,7 +776,7 @@ def read_presets(ctx, pair):
     return out
 
 
-def read_pair(ctx, pair, cap=None):
+def read_pair(ctx, pair, left=None):
     """Every preset of a pair through both read riffs, and J0 against the target -> read.json."""
     import numpy as np
 
@@ -697,7 +820,7 @@ def read_pair(ctx, pair, cap=None):
             for name, chosen in settings.items():
                 kept = audio / f"{r}-{name}.npy"
                 if not kept.exists():
-                    why = cap() if cap else None
+                    why = used_up(left)
                     if why:
                         raise Stop(why)
                     n, checks = len(ledger.rows()), getattr(getattr(renderer, "inner", None), "check_renders", 0)
@@ -720,23 +843,24 @@ def read_pair(ctx, pair, cap=None):
         if hasattr(renderer, "close"):
             renderer.close()
     summaries = {arm: json.loads((folder / arm / "summary.json").read_text()) for arm in ARMS}
-    names = [s.get("name") for s in summaries["all-ctl"]["search"].get("stages") or []]
-    files = [p.stem for p in stage_files(folder / "all-ctl")]
+    names = snapshot_names(summaries["all-ctl"])
+    files = {stage_number(p): p.stem for p in stage_files(folder / "all-ctl")}
     changes = _rows(summaries["all-ctl"], "decisions")
     document = {
         "schema": "match-all-controls-read-1", "id": pair["id"], "amp": pair["amp"], "step": pair["step"],
         "code": ctx.code, "judged": judged, "score": pair_score(judged),
         "unscored": {f"{r} {n}": v["reason"] for r in READ_RIFFS for n, v in judged[r].items() if v["distance"] is None},
         "start_over_now": pair_score(judged, "start", "now-300"),
-        "stages": [{"stage": f, "name": names[i] if len(names) == len(files) else None,
-                    "score": None if f in left_out else pair_score(judged, f)} for i, f in enumerate(files)],
+        "stages": [{"pass": n, "name": names[n], "score": None if f in left_out else pair_score(judged, f)}
+                   for n, f in sorted(files.items())],
         "not_rendered": left_out, "same_sound_as": same_as, "render_sha256": shas,
         # The judge folds to mono: what it could not weigh here, and the search's own stereo term beside it.
         "mono_blind_moved": sorted(c for c in MONO_BLIND if _value(values["all-ctl"], c) != _value(values["now-300"], c)),
         "spatial": {"start": summaries["now-300"]["starting_point"]["objectives"].get("spatial"),
                     **{a: s["shortlist"][0]["objectives"].get("spatial") for a, s in summaries.items()}},
         "search_score": {a: s["shortlist"][0]["reference_level_score"] for a, s in summaries.items()},
-        "changes": {"tried": len(changes), "kept": sum(bool(d.get("kept")) for d in changes)},
+        "changes": {"tried": len(changes), "kept": sum(d.get("kept") is True for d in changes)},
+        "coverage": status_counts(summaries["all-ctl"]),
         "renders": ledger.spent(), "arms": arms}
     save(path, document)
     return document
@@ -755,15 +879,14 @@ def _value(values, control):
 def stage_table(reads):
     """'Stop after pass n' for each stage every pair has: its score against now-300. Not confirmed: chosen, if chosen, on
     the pairs that rejected the whole."""
+    by_pair = [{(s["pass"], s["name"]): s["score"] for s in r["stages"]} for r in reads]
     out = []
-    for i in range(min((len(r["stages"]) for r in reads), default=0)):
-        got = [r["stages"][i]["score"] for r in reads]
-        names = {r["stages"][i]["name"] for r in reads}
+    for n, name in sorted(set.intersection(*map(set, by_pair))) if by_pair else ():
+        got = [stages[n, name] for stages in by_pair]
         if None in got or len(got) - 1 not in T_95:
             continue
         mean, low, high = interval(got)
-        out.append({"stop_after": reads[0]["stages"][i]["stage"], "name": names.pop() if len(names) == 1 else None,
-                    "mean": mean, "interval_90": [low, high], "confirmed": False})
+        out.append({"stop_after": n, "name": name, "mean": mean, "interval_90": [low, high], "confirmed": False})
     return out
 
 
@@ -772,7 +895,7 @@ def public_row(read):
     return {"id": read["id"], "step": read["step"], "score": read["score"], "start_over_now": read["start_over_now"],
             "stages": [s["score"] for s in read["stages"]], "renders": read["renders"],
             "mono_blind_moved": len(read["mono_blind_moved"]), "spatial": read["spatial"],
-            "changes": read["changes"], "unscored": len(read["unscored"]),
+            "changes": read["changes"], "coverage": read["coverage"], "unscored": len(read["unscored"]),
             "seconds": {a: read["arms"][a]["seconds"] for a in ARMS}}
 
 
@@ -787,12 +910,18 @@ def do_draw(args):
     print(f"pair list sha256 {sha}")
 
 
-def step_cap(ctx, draw, step):
-    """The step's live cap as a question: why it may render no more, or None."""
-    def over():
-        spent = step_spent(ctx, draw, step)
-        return None if spent < STEP_CAP[step] else f"the {step} step has spent {spent} renders, its cap is {STEP_CAP[step]}"
-    return over
+def do_cost(args):
+    ctx = Context(args.out, args.factory)
+    draw, _ = load_draw(ctx.out)
+    for step in STEPS:
+        for p in pairs_of(draw, [step]):
+            c = pair_cost(ctx.budget(p))
+            print(f"  {p['id']}: about {c['expected']}, at most {c['most']}")
+        c = steps_cost(ctx, draw, [step])
+        print(f"{step}: about {c['expected']} renders, at most {c['most']}")
+    c = steps_cost(ctx, draw, STEPS[:2])
+    print(f"smoke and read with the {USED_BEFORE} used before them: about {USED_BEFORE + c['expected']}, at most "
+          f"{USED_BEFORE + c['most']}, of {RENDER_TOTAL}. The extension is on top.")
 
 
 def _sealed(ctx):
@@ -803,12 +932,35 @@ def _sealed(ctx):
     return draw, sha
 
 
-def extension_refusal(allowed, results):
-    if not allowed:
-        return f"the extension takes the read from {TOTAL_CAP} to {EXTENDED_CAP} renders: --allow-8520 says that is agreed"
+def extension_refusal(agreed, results):
+    if not agreed:
+        return (f"six more pairs cost renders on top of the {RENDER_TOTAL} and need the user's own yes: "
+                f"--user-agreed-to-six-more says it was given")
     if ((results or {}).get("outcome") or {}).get("code") != "MXC-six-more":
         return "six more pairs run only when the rule at 6 pairs says MXC-six-more"
     return None
+
+
+def smoke_unread(results):
+    """The stop between the two parts: the read starts only after the smoke's own reading is there to look at."""
+    if ((results or {}).get("pairs") or 0) < 3:
+        return "the smoke has not been read: `read` first, look at it, then this step"
+    return None
+
+
+def six_more_text(outcome, cost, spent):
+    """What the user is asked when six pairs do not settle it: the result, the cost, what six more could still show (pure)."""
+    mean, high = outcome["mean"], outcome["interval_90"][1]
+    now = high - mean
+    then = now / T_95[5] * math.sqrt(6) * T_95[11] / math.sqrt(12)
+    return [
+        "MXC-six-more stops here. Six more pairs need the user's own yes.",
+        f"  Result: {mean:+.3f} by the score, 90% interval [{outcome['interval_90'][0]:+.3f}, {high:+.3f}]; closer "
+        f"{outcome['closer']}, tie {outcome['tie']}, further {outcome['further']}. Not heard.",
+        f"  Cost: about {cost['expected']} renders and at most {cost['most']}, on top of the {spent} used of {RENDER_TOTAL}.",
+        f"  What six more could show: with the same spread the interval narrows from +-{now:.3f} to about +-{then:.3f}. It "
+        f"ships as level by the score if the six new pairs average under {2 * NOT_AS_IS - mean:+.3f} and the interval of all "
+        f"12 is not wholly above 0; otherwise not as is. They cannot confirm a 'stop after pass n'."]
 
 
 def finished(ctx, pair):
@@ -826,24 +978,29 @@ def do_run(args):
         raise Stop("an earlier step failed its checks:\n  " + "\n  ".join(problems))
     ids = {p["id"]: json.loads((ctx.folder(p) / "arms.json").read_text())["code"] for p in earlier}
     why = same_code(ids, ctx.code)
+    results = ctx.out / "results.json"
+    results = json.loads(results.read_text()) if results.exists() else None
+    if args.step == "read":
+        why = why or smoke_unread(results)
     if args.step == "extension":
-        results = ctx.out / "results.json"
-        why = why or extension_refusal(args.allow_8520, json.loads(results.read_text()) if results.exists() else None)
+        why = why or extension_refusal(args.user_agreed, results)
     if why:
         raise Stop(why)
-    cap = step_cap(ctx, draw, args.step)
+    left = renders_left(ctx, draw, args.step)
     for pair in pairs:
-        need = 0 if finished(ctx, pair) else max(0, PAIR_CAP - Ledger(ctx.folder(pair)).spent())
-        why = render_refusal(step_spent(ctx, draw, args.step), need, STEP_CAP[args.step], pair["id"])
-        if why:
-            raise Stop(why)
-        arms = run_pair(ctx, pair, cap)
+        if not finished(ctx, pair):
+            need = max(0, pair_cost(ctx.budget(pair))["most"] - Ledger(ctx.folder(pair)).spent())
+            kept_back = unread(ctx, draw, ["extension"] if args.step == "extension" else STEPS[:2])
+            why = render_refusal(need, left() - kept_back, pair["id"])
+            if why:
+                raise Stop(why)
+        arms = run_pair(ctx, pair, left)
         print(f"{pair['id']}: " + "; ".join(f"{a} {arms[a]['renders']} renders in {arms[a]['seconds']:.0f} s" for a in ARMS),
               flush=True)
         problems = pair_problems(ctx, pair)
         if problems:
             raise Stop("the checks failed, so nothing more runs:\n  " + "\n  ".join(problems))
-    print(f"{args.step}: {step_spent(ctx, draw, args.step)} of {STEP_CAP[args.step]} renders; every check passed")
+    print(f"{args.step}: {spent_on(ctx, draw, [args.step])} renders, {left()} left; every check passed. Stop here and read.")
 
 
 def results_of(reads, sha, code):
@@ -851,6 +1008,7 @@ def results_of(reads, sha, code):
     scores = {r["id"]: r["score"] for r in reads}
     doc = {"schema": "match-all-controls-results-1", "draw_sha256": sha, "code": code, "pairs": len(reads),
            "by": "the score (J0), not heard; not a board read", "outcome": None, "stop_after": [],
+           "synthetic_beside": SYNTHETIC,
            "judge_cannot_hear": list(MONO_BLIND), "public": [public_row(r) for r in reads]}
     if len(reads) in (6, 12):
         doc["outcome"] = outcome(scores)
@@ -864,7 +1022,7 @@ def do_read(args):
     draw, sha = _sealed(ctx)
     path = ctx.out / "results.json"
     before = json.loads(path.read_text()) if path.exists() else None
-    steps = STEPS if args.allow_8520 else STEPS[:2]
+    steps = STEPS if args.user_agreed else STEPS[:2]
     ready = [s for s in steps if all(finished(ctx, p) for p in pairs_of(draw, [s]))]
     if not ready:
         raise Stop("no step has finished: run the smoke first")
@@ -872,7 +1030,8 @@ def do_read(args):
     problems = [p for pair in pairs for p in pair_problems(ctx, pair)]
     if problems:
         raise Stop("the checks failed, so nothing is read:\n  " + "\n  ".join(problems))
-    reads = [read_pair(ctx, pair, step_cap(ctx, draw, pair["step"])) for pair in pairs]
+    left = {s: renders_left(ctx, draw, s) for s in ready}
+    reads = [read_pair(ctx, pair, left[pair["step"]]) for pair in pairs]
     doc = results_of(reads, sha, ctx.code)
     if before and before["outcome"] and before["pairs"] == doc["pairs"] and before["outcome"] != doc["outcome"]:
         raise Stop("the same pairs now give another outcome: stop and ask")
@@ -885,7 +1044,7 @@ def do_read(args):
         for what, why in r["unscored"].items():
             print(f"         {what}: unscored, {why}")
     if doc["outcome"] is None:
-        print(f"{len(reads)} pairs: the rule needs 6")
+        print(f"{len(reads)} pairs: the rule needs 6. Stop here before the next step.")
         return
     o = doc["outcome"]
     if o["code"] != "MXC-unscored":
@@ -893,10 +1052,15 @@ def do_read(args):
               f"{o['closer']}, tie {o['tie']}, further {o['further']}; further by {FURTHER:.2f} or more: "
               f"{len(o['further_by_0.10'])}")
     print(f"{o['code']}: {o['says']}")
+    print(f"Beside it, the synthetic chain: {SYNTHETIC['mean']:+.3f} [{SYNTHETIC['interval_90'][0]:+.2f}, "
+          f"{SYNTHETIC['interval_90'][1]:+.2f}], {SYNTHETIC['cases']} cases, {SYNTHETIC['says']}.")
     for s in doc["stop_after"]:
-        print(f"  stop after {s['stop_after']} ({s['name']}): {s['mean']:+.3f} "
+        print(f"  stop after pass {s['stop_after']} ({s['name']}): {s['mean']:+.3f} "
               f"[{s['interval_90'][0]:+.3f}, {s['interval_90'][1]:+.3f}], not confirmed")
     print("The judge folds to mono: it cannot weigh " + ", ".join(MONO_BLIND) + ".")
+    if o["code"] == "MXC-six-more":
+        print("\n".join(six_more_text(o, steps_cost(ctx, draw, ["extension"]),
+                                      USED_BEFORE + spent_on(ctx, draw, STEPS[:2]))))
 
 
 # --- the listening page (zero renders) -----------------------------------------------------------------------------------
@@ -1009,7 +1173,7 @@ def do_page(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = ap.add_subparsers(dest="command", required=True)
-    for name, do in (("draw", do_draw), ("run", do_run), ("read", do_read), ("page", do_page)):
+    for name, do in (("draw", do_draw), ("cost", do_cost), ("run", do_run), ("read", do_read), ("page", do_page)):
         sub = commands.add_parser(name)
         sub.set_defaults(do=do)
         sub.add_argument("--out", type=lambda s: pathlib.Path(s).expanduser().resolve(), required=True)
@@ -1017,8 +1181,8 @@ def main():
         if name == "run":
             sub.add_argument("--step", choices=STEPS, required=True)
         if name in ("run", "read"):
-            sub.add_argument("--allow-8520", action="store_true",
-                             help=f"the extension's 6 pairs too: at most {EXTENDED_CAP} renders in all")
+            sub.add_argument("--user-agreed-to-six-more", dest="user_agreed", action="store_true",
+                             help=f"the extension's 6 pairs too: only with the user's own yes, on top of the {RENDER_TOTAL}")
     args = ap.parse_args()
     if args.out.is_relative_to(PLUGIN_ROOT):
         raise Stop("--out must be outside the repository: it holds preset names and settings")

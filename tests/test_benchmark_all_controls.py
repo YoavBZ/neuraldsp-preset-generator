@@ -88,11 +88,18 @@ def test_a_pairs_score_is_the_mean_log_ratio_of_the_two_riffs():
     assert R.pair_score(judged(0.0, 2.0, 1.0, 1.0)) is None       # ln of 0
 
 
-def test_the_steps_add_up_to_the_agreed_caps():
-    caps = R.STEP_CAP
-    assert R.GATE_CHECKS + caps["smoke"] + caps["read"] == R.TOTAL_CAP == 4280
-    assert R.TOTAL_CAP + caps["extension"] == R.EXTENDED_CAP == 8520
-    assert 3 * R.PAIR_CAP <= caps["smoke"] and 3 * R.PAIR_CAP <= caps["read"] and 6 * R.PAIR_CAP <= caps["extension"]
+PLAN = {"parts": {"start point": 1, "weak knobs": 100}, "automatic_least": 580, "automatic_most": 700}
+
+
+def test_what_a_pair_takes_comes_from_the_budget_match_prints():
+    around = 1 + R.OUTSIDE_BOUND + 2 * R.READ_SPECS
+    assert R.pair_cost(PLAN) == {"expected": 645 + around + 14, "most": 700 + around + 29}
+    assert (R.RENDER_TOTAL, R.USED_BEFORE) == (5100, 97)
+
+
+def test_a_pair_is_refused_only_when_its_need_does_not_fit():
+    assert R.render_refusal(751, 751, "x") is None
+    assert R.render_refusal(752, 751, "x") == "x: up to 752 renders are needed and 751 are left"
 
 
 # --- the draw ------------------------------------------------------------------------------------------------------------
@@ -117,8 +124,10 @@ def test_pairs_are_disjoint_seeded_and_cut_into_steps():
 
 def test_nothing_renders_before_the_pair_list_is_in_the_ledger(tmp_path):
     ledger = tmp_path / "ledger.json"
-    ledger.write_text('{"phase": "abc123"}')
+    ledger.write_text(json.dumps({"schema": "x", "a": {"pair_list_sha256": "abc123", "render_total": 5100},
+                                  "b": {"pair_list_sha256": "abc999", "render_total": 4280}}))
     assert R.seal_refusal("abc123", ledger) is None
+    assert "render total of 5100" in R.seal_refusal("abc999", ledger)
     assert "declare it" in R.seal_refusal("def456", ledger)
 
 
@@ -172,12 +181,7 @@ def test_every_render_is_counted_and_a_cut_off_command_at_its_most(tmp_path):
     assert ledger.spent() == 306 + 100 + R.OUTSIDE_BOUND + 6 + 1
 
 
-def test_a_step_that_could_pass_its_cap_does_not_start():
-    assert R.render_refusal(2 * 706, 706, 2120, "x") is None
-    assert "are needed" in R.render_refusal(2 * 706 + 3, 706, 2120, "x")
-
-
-def test_a_running_command_is_stopped_at_the_cap(tmp_path, monkeypatch):
+def test_a_running_command_is_stopped_at_the_total(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "WATCH_S", 0.05)
     ctx = R.Context(tmp_path, renderer="synthetic")
     asked = iter([None, None, "the step has spent its renders"])
@@ -192,7 +196,7 @@ def test_a_running_command_is_stopped_at_the_cap(tmp_path, monkeypatch):
 
 def test_the_extension_needs_its_flag_and_the_rules_word():
     six_more = {"outcome": {"code": "MXC-six-more"}}
-    assert "--allow-8520" in R.extension_refusal(False, six_more)
+    assert "user's own yes" in R.extension_refusal(False, six_more)
     assert "only when" in R.extension_refusal(True, {"outcome": {"code": "MXC-ships"}})
     assert "only when" in R.extension_refusal(True, None)
     assert R.extension_refusal(True, six_more) is None
@@ -218,7 +222,9 @@ def test_pairs_from_other_code_do_not_count(tmp_path):
 def finished(**search):
     base = {"budget": 100, "accounting": {"renders": 40, "cache_hits": 50},
             "stages": [{"name": "today", "renders": 60}, {"name": "sweep", "renders": 30}],
-            "coverage": {"a/b": {"status": "searched"}, "name": {"status": "not tried", "reason": "a name"}}}
+            "snapshots": [{"stop_after_pass": 0, "stage": "today"}, {"stop_after_pass": 1, "stage": "sweep"}],
+            "coverage": {"a/b": {"status": "searched", "kept": None},
+                         "name": {"status": "not tried", "kept": False, "reason": "a name"}}}
     return {"search": {**base, **search}}
 
 
@@ -232,16 +238,52 @@ def test_the_checks_pass_a_run_whose_books_balance():
 @pytest.mark.parametrize("search, rows, says", [
     ({}, 41, "its store gained 41"),
     ({"budget": 89}, 40, "a budget of 89"),
-    ({"stages": []}, 40, "no stages"),
-    ({"stages": [{"renders": 40}]}, 40, "sum to 40, not the 90"),
+    ({"stages": [], "snapshots": []}, 40, "no stages"),
+    ({"stages": [{"name": "today", "renders": 40}, {"name": "sweep", "renders": 0}]}, 40, "sum to 40, not the 90"),
     ({"coverage": {"a/b": {"status": "searched"}}}, 40, "1 controls have no coverage row"),
-    ({"coverage": {"a/b": {}, "name": {}, "x": {}}}, 40, "1 coverage rows name no control"),
-    ({"coverage": {"a/b": {}, "name": {"status": "Not tried"}}}, 40, "no reason is given"),
-    ({"coverage": [{"path": "a/b"}, {"path": "a/b"}, {"path": "name"}]}, 40, "two coverage rows"),
+    ({"coverage": {k: {"status": "flipped"} for k in ("a/b", "name", "x")}}, 40, "1 coverage rows name no control"),
+    ({"coverage": {"a/b": {"status": "flipped"}, "name": {"status": "not tried"}}}, 40, "no reason is given"),
+    ({"coverage": {"a/b": {"status": "switched on, echo time not found"}, "name": {"status": "flipped"}}}, 40, "no reason"),
+    ({"coverage": {"a/b": {"status": "swept"}, "name": {"status": "flipped"}}}, 40, "not declared: ['swept']"),
+    ({"coverage": [{"path": p, "status": "flipped"} for p in ("a/b", "a/b", "name")]}, 40, "two coverage rows"),
+    ({"snapshots": [{"stop_after_pass": 0, "stage": "other"}]}, 40, "name no stage of it: ['other']"),
 ])
 def test_the_checks_name_what_is_wrong(search, rows, says):
     problems = R.arm_problems(finished(**search), rows, ["a/b", "/name"])
     assert len(problems) == 1 and says in problems[0]
+
+
+def test_a_budget_outside_the_range_it_was_planned_at_is_a_fault():
+    controls = ["a/b", "/name"]
+    assert R.arm_problems(finished(), 40, controls, {"automatic_least": 90, "automatic_most": 100}) == []
+    assert "outside the 101 to 120" in R.arm_problems(finished(), 40, controls,
+                                                      {"automatic_least": 101, "automatic_most": 120})[0]
+
+
+def test_no_change_in_the_sound_is_neither_kept_nor_refused():
+    rows = {"a": {"status": "tried, no change in the sound", "kept": None}, "b": {"status": "flipped", "kept": True},
+            "c": {"status": "searched", "kept": None}, "d": {"status": "flipped", "kept": False}}
+    assert R.status_counts({"search": {"coverage": rows}}) == {
+        "searched": 1, "flipped": 2, "tried, no change in the sound": 1, "kept": 1, "neither": 2}
+
+
+def test_a_stage_file_is_paired_by_its_snapshots_stage_not_by_count(tmp_path, monkeypatch):
+    """Seven stages and four snapshots, as `match` has them."""
+    names = ["screen", "optimiser", "switches and options", "weak knobs", "refinement", "output level", "re-rank"]
+    doc = finished(stages=[{"name": n, "renders": 90 if n == "screen" else 0} for n in names], snapshots=[
+        {"stop_after_pass": i, "stage": n} for i, n in enumerate(names[1:5])])
+    monkeypatch.setattr(R, "all_controls", lambda: ["a/b", "/name"])
+    ctx, pair = R.Context(tmp_path, renderer="synthetic"), {"id": "p"}
+    for arm in R.ARMS:
+        (ctx.folder(pair) / arm).mkdir(parents=True)
+        (ctx.folder(pair) / arm / "summary.json").write_text(json.dumps(doc))
+    (ctx.folder(pair) / "arms.json").write_text(json.dumps({a: {"store_rows": 40} for a in R.ARMS}))
+    for n in range(4):
+        (ctx.folder(pair) / "all-ctl" / f"stage-{n}.json").write_text("{}")
+    assert R.pair_problems(ctx, pair) == []
+    assert R.snapshot_names(doc) == dict(enumerate(names[1:5]))
+    (ctx.folder(pair) / "all-ctl/stage-4.json").write_text("{}")
+    assert "do not pair" in R.pair_problems(ctx, pair)[0]
 
 
 def test_every_control_has_one_expected_row_and_the_mono_list_names_real_ones():
@@ -267,8 +309,8 @@ def test_the_judge_scores_both_read_riffs_whole_and_reports_a_refusal():
 def read_doc(i, score, stage=0.0, **more):
     d = judged(math.exp(score), 1.0, math.exp(score), 1.0) if score is not None else judged(None, 1.0, 1.0, 1.0)
     return {"id": f"p{i}", "amp": "ac20", "step": "read", "judged": d, "score": score, "unscored": {}, "code": "c",
-            "start_over_now": 0.1, "stages": [{"stage": "stage-1", "name": "today", "score": stage}], "renders": 700,
-            "mono_blind_moved": ["delay/delayWidth"], "spatial": {}, "changes": {"tried": 3, "kept": 1},
+            "start_over_now": 0.1, "stages": [{"pass": 1, "name": "weak knobs", "score": stage}], "renders": 700,
+            "mono_blind_moved": ["delay/delayWidth"], "spatial": {}, "changes": {"tried": 3, "kept": 1}, "coverage": {"flipped": 1},
             "same_sound_as": {}, "arms": {a: {"seconds": 9.0} for a in R.ARMS}, **more}
 
 
@@ -277,9 +319,20 @@ def test_the_results_carry_the_rule_only_at_six_and_twelve():
     assert R.results_of(reads[:3], "s", "c")["outcome"] is None
     six = R.results_of(reads, "s", "c")
     assert six["outcome"]["code"] == "MXC-six-more"
-    assert six["stop_after"] == [{"stop_after": "stage-1", "name": "today", "mean": 0.0, "interval_90": [0.0, 0.0],
+    assert six["stop_after"] == [{"stop_after": 1, "name": "weak knobs", "mean": 0.0, "interval_90": [0.0, 0.0],
                                   "confirmed": False}]
-    assert R.results_of([read_doc(i, -0.2) for i in range(6)], "s", "c")["stop_after"] == []
+    ships = R.results_of([read_doc(i, -0.2) for i in range(6)], "s", "c")
+    assert ships["stop_after"] == [] and ships["synthetic_beside"] == six["synthetic_beside"] == {
+        "mean": 0.02, "interval_90": [-0.15, 0.19], "cases": 11, "says": "undecided"}
+
+
+def test_six_more_says_the_result_the_cost_and_what_it_could_still_show():
+    o = R.outcome(scores(0.1, 0.2, -0.3, 0.05, -0.05, 0.06))
+    text = "\n".join(R.six_more_text(o, {"expected": 3960, "most": 4612}, 4100))
+    assert "user's own yes" in text and "about 3960 renders and at most 4612, on top of the 4100 used of 5100" in text
+    assert "+0.010" in text and "average under +0.090" in text
+    half = o["interval_90"][1] - o["mean"]                      # the same spread at 12 pairs
+    assert f"+-{half:.3f} to about +-{half * 1.795885 / 2.015048 / math.sqrt(2):.3f}" in text
 
 
 def test_what_is_public_holds_no_setting_and_no_control_name():
@@ -311,9 +364,9 @@ def faked(tmp_path, monkeypatch):
     presets = {a: [{"name": f"{a}{i}", "sha256": "0"} for i in range(8)] for a in R.AMPS}
     draw = {"pairs": R.cut_pairs(presets)}
     (tmp_path / "draw.json").write_text(json.dumps(draw))
-    fake = {"ran": [], "score": 0.05, "renders": 700, "problems": []}
+    fake = {"ran": [], "score": 0.05, "renders": 700, "problems": [], "most": 700}
 
-    def run_pair(ctx, pair, cap=None):
+    def run_pair(ctx, pair, left=None):
         folder = ctx.folder(pair)
         if R.finished(ctx, pair):
             return json.loads((folder / "arms.json").read_text())
@@ -324,15 +377,20 @@ def faked(tmp_path, monkeypatch):
         return arms
 
     monkeypatch.setattr(R, "seal_refusal", lambda sha: None)
+    monkeypatch.setattr(R.Context, "budget", lambda self, pair, settings=None: {
+        "parts": {"weak knobs": 0}, "automatic_least": 0, "automatic_most": fake["most"]})
     monkeypatch.setattr(R, "run_pair", run_pair)
     monkeypatch.setattr(R, "pair_problems", lambda ctx, p: [] if R.finished(ctx, p) and not fake["problems"]
                         else fake["problems"] or [f"{p['id']}: not finished"])
-    monkeypatch.setattr(R, "read_pair", lambda ctx, p, cap=None: read_doc(0, fake["score"], id=p["id"], step=p["step"]))
+    monkeypatch.setattr(R, "read_pair", lambda ctx, p, left=None: read_doc(0, fake["score"], id=p["id"], step=p["step"]))
 
     def go(*argv):
         monkeypatch.setattr(sys, "argv", ["x", argv[0], "--out", str(tmp_path), *argv[1:]])
         R.main()
     return fake, go, tmp_path
+
+
+YES = "--user-agreed-to-six-more"
 
 
 def test_the_commands_in_their_order(faked, capsys):
@@ -343,40 +401,62 @@ def test_the_commands_in_their_order(faked, capsys):
         go("run", "--step", "read")
     go("run", "--step", "smoke")
     assert sorted(fake["ran"]) == ["ac20-1", "pr12-1", "sw50r-1"]
+    with pytest.raises(R.Stop, match="smoke has not been read"):
+        go("run", "--step", "read")                             # the stop between the two parts
     go("read")
     assert "3 pairs: the rule needs 6" in capsys.readouterr().out
     with pytest.raises(R.Stop, match="not decided"):
         go("page")
     go("run", "--step", "read")
     with pytest.raises(R.Stop, match="only when"):
-        go("run", "--step", "extension", "--allow-8520")
+        go("run", "--step", "extension", YES)
     go("read")
-    assert "MXC-six-more" in capsys.readouterr().out
-    with pytest.raises(R.Stop, match="--allow-8520"):
+    text = capsys.readouterr().out
+    assert "MXC-six-more stops here" in text and "synthetic chain: +0.020 [-0.15, +0.19], 11 cases, undecided" in text
+    assert "at most 4506, on top of the 4297 used of 5100" in text
+    with pytest.raises(R.Stop, match="user's own yes"):
         go("run", "--step", "extension")
-    go("run", "--step", "extension", "--allow-8520")
+    go("run", "--step", "extension", YES)
     assert len(fake["ran"]) == len(set(fake["ran"])) == 12
     go("read")                                                  # without the flag the extension is not read
     assert json.loads((out / "results.json").read_text())["pairs"] == 6
-    go("read", "--allow-8520")
+    go("read", YES)
     text = capsys.readouterr().out
     assert "MXC-not-as-is" in text and "not confirmed" in text
     assert json.loads((out / "results-6.json").read_text())["outcome"]["code"] == "MXC-six-more"
 
 
-def test_a_pair_that_no_longer_fits_in_its_step_does_not_start(faked):
+def test_one_total_for_the_smoke_and_the_read_counted_from_what_was_used(faked):
+    """A dear smoke is not refused; the pair that no longer fits in the total is, and stays refused."""
     fake, go, _ = faked
-    fake["renders"] = 710
-    for _ in range(2):                                          # and starting the step again changes nothing
-        with pytest.raises(R.Stop, match="1420 renders spent of 2120"):
-            go("run", "--step", "smoke")
-        assert len(fake["ran"]) == 2
+    fake["renders"] = 1000
+    go("run", "--step", "smoke")                                # 97 + 3,000 used, and 16 a pair kept back for its reading
+    go("read")
+    for _ in range(2):
+        with pytest.raises(R.Stop, match=r"up to 751 renders are needed and -?\d+ are left"):
+            go("run", "--step", "read")
+        assert len(fake["ran"]) == 5                            # 3 + 2: 5,097 used
+
+
+def test_the_renders_of_the_readings_to_come_are_kept_back(faked):
+    fake, go, _ = faked
+    fake["renders"], fake["most"] = 1700, 1700 - 51             # a pair needs 1,700, and 5,003 are left at the start
+    with pytest.raises(R.Stop, match="needed and 1571 are left"):   # 5,003 - 2 x 1,700 - 2 x 16
+        go("run", "--step", "smoke")
+
+
+def test_the_costs_are_printed_before_anything_renders(faked, capsys):
+    fake, go, _ = faked
+    go("cost")
+    text = capsys.readouterr().out
+    assert "smoke: about 2208 renders, at most 2253" in text and "at most 4603, of 5100" in text and fake["ran"] == []
 
 
 def test_a_failed_check_or_changed_code_stops_the_run(faked, monkeypatch):
     fake, go, _ = faked
     go("run", "--step", "smoke")
     go("run", "--step", "smoke")                                # finished pairs are not run again
+    go("read")
     assert len(fake["ran"]) == 3
     monkeypatch.setattr(R, "code_id", lambda: "changed")
     with pytest.raises(R.Stop, match="ran on other code"):
@@ -426,6 +506,7 @@ if on:
     doc = json.loads(path.read_text())
     count = doc["search"]["accounting"]
     doc["search"]["stages"] = [{{"name": "today", "renders": count["renders"] + count["cache_hits"]}}]
+    doc["search"]["snapshots"] = [{{"stop_after_pass": 1, "stage": "today"}}]
     doc["search"]["coverage"] = {{c: {{"status": "not tried", "reason": "a stand-in"}} for c in all_controls()}}
     path.write_text(json.dumps(doc))
     (out / "stage-1.json").write_text((out / "match-2.json").read_text())
@@ -437,11 +518,18 @@ def test_two_pairs_from_the_reference_to_the_page(two_pairs, tmp_path):
     factory, pairs = two_pairs
     command = tmp_path / "match_stand_in.py"
     command.write_text(STAND_IN.format(root=str(ROOT)))
-    ctx = R.Context(tmp_path / "out", factory, renderer="synthetic", match_command=[str(command)], budget="76")
+    ctx = R.Context(tmp_path / "out", factory, renderer="synthetic", match_command=[str(command)], now_budget="76")
+    asked = []
+
+    def budget(pair, settings=None):            # as `match.search.passes_budget` answers, once the passes are there
+        asked.append(settings)
+        return {"parts": {"weak knobs": 40}, "automatic_least": 80, "automatic_most": 90}
+    ctx.budget = budget
     reads = []
     for pair in pairs:
         arms = R.run_pair(ctx, pair)
         assert R.pair_problems(ctx, pair) == []
+        assert asked[-1][("sw50rAmp", "sw50rVolume")] is not None       # worked out again from the calculated settings
         summaries = {a: json.loads((ctx.folder(pair) / a / "summary.json").read_text()) for a in R.ARMS}
         assert summaries["all-ctl"]["search"]["accounting"]["cache_hits"] > 40      # the first arm's scores, reused
         assert arms["now-300"]["renders"] == summaries["now-300"]["command_accounting"]["total_renders"]
@@ -486,4 +574,5 @@ def test_two_pairs_through_the_real_passes(two_pairs, tmp_path):
         assert R.pair_problems(ctx, pair) == []
         read = R.read_pair(ctx, pair)
         assert read["score"] is not None and read["stages"] and read["changes"]["tried"] > 0
-        assert read["renders"] <= R.PAIR_CAP
+        assert read["renders"] <= R.pair_cost(ctx.budget(pair))["most"]
+        assert [s["name"] for s in read["stages"]] == ["optimiser", "switches and options", "weak knobs", "refinement"]
