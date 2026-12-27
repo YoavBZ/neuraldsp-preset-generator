@@ -497,7 +497,7 @@ import match_preset
 argv = sys.argv[1:]
 at = argv.index("--passes")
 on = argv[at + 1] == "on"
-sys.argv = ["match_preset.py"] + argv[:at] + argv[at + 2:] + (["--budget", "90"] if on else [])
+sys.argv = ["match_preset.py"] + argv[:at] + ["--passes", "off"] + argv[at + 2:] + (["--budget", "90"] if on else [])
 match_preset.main()
 if on:
     from research.benchmark_all_controls import all_controls
@@ -514,14 +514,14 @@ if on:
 
 
 def test_two_pairs_from_the_reference_to_the_page(two_pairs, tmp_path):
-    """The real command, reader and judge; only the passes are a stand-in, until `match` has them."""
+    """The real command, reader, judge and page; only the passes are a stand-in, so that this one is short."""
     factory, pairs = two_pairs
     command = tmp_path / "match_stand_in.py"
     command.write_text(STAND_IN.format(root=str(ROOT)))
     ctx = R.Context(tmp_path / "out", factory, renderer="synthetic", match_command=[str(command)], now_budget="76")
     asked = []
 
-    def budget(pair, settings=None):            # as `match.search.passes_budget` answers, once the passes are there
+    def budget(pair, settings=None):            # as `match.search.passes_budget` answers
         asked.append(settings)
         return {"parts": {"weak knobs": 40}, "automatic_least": 80, "automatic_most": 90}
     ctx.budget = budget
@@ -557,16 +557,8 @@ def test_two_pairs_from_the_reference_to_the_page(two_pairs, tmp_path):
             R.build_page(ctx, reads)
 
 
-def has_passes():
-    pytest.importorskip("numpy")
-    from match_preset import build_parser
-    return any("--passes" in action.option_strings for action in build_parser()._actions)
-
-
 def test_two_pairs_through_the_real_passes(two_pairs, tmp_path):
     """The contract the runner reads: `--passes on|off`, search.coverage/stages/decisions, and stage-N.json."""
-    if not has_passes():
-        pytest.skip("waits for match's passes: match_preset.py has no --passes yet (unit A and the command)")
     factory, pairs = two_pairs
     ctx = R.Context(tmp_path / "out", factory, renderer="synthetic")
     for pair in pairs:

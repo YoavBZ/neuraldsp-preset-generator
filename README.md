@@ -219,8 +219,8 @@ analysis/        — measure audio into a comparable fingerprint, plus a synthet
 match/           — turn a measured sound into preset parameters: the Renderer
                    protocol, the synthetic backend, the conditional search space
                    built from a manifest, the inversions that calculate what does
-                   not need searching for, the four-stage search that spends a
-                   render budget on the rest, a sqlite3 store so no render is
+                   not need searching for, the search that spends a render budget
+                   on the rest and then tries every live control, a sqlite3 store so no render is
                    paid for twice, a self-contained HTML report, and the
                    benchmark that decides whether any of it beat the baselines.
                    Building the space, writing a spec and reading the store need
@@ -450,8 +450,8 @@ clone with no dependencies at all, and a test enforces it.
 With `[match]` as well, and a DI (ideally of the very performance a recording
 captured), a search becomes possible: given the recording, the DI and a preset to
 start from, `match_preset.py` measures the
-reference, calculates what can be calculated, searches the rest on a render
-budget you set, and writes a spec plus a report.
+reference, calculates what can be calculated, searches the rest, and writes a spec
+plus a report.
 
 ```bash
 pip install -e '.[analysis,match]'
@@ -459,8 +459,14 @@ python scripts/match_preset.py \
   --template samples/Example_Clean_PR12.xml \
   --reference song-excerpt.wav --reference-mode mix \
   --probe-di performance-di.wav --renderer swift \
-  --budget 300 --out-dir runs/hotel-california-001
+  --out-dir runs/match-001
 ```
+
+With a DI it tries every live control (0.7.146): after the search over the controls that
+matter most, each switch the other way, each microphone, and each remaining knob. It
+works out how many renders that takes, prints the number and the minutes at the speed it
+measured, and says of every control it did not try why not. `--passes off` runs the
+search alone, at 300 renders. Whether trying everything ends closer is not shown yet.
 
 Without a DI it refuses and says to keep the template: on 43 recordings per amp,
 no search or calculation without a DI was shown to end closer to the recording

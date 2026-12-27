@@ -91,23 +91,21 @@ names a song or artist, research the recorded amp, cabinet, microphone and effec
 with reliable sources. Use that evidence and the pack's `tone.md` to choose the
 template, amp/channel and discrete topology before matching. Keep source links.
 
-Decide the rack reverb here, not in the match. The inversion leaves Morgan's rack
+Set the rack reverb here, by the evidence. The inversion leaves Morgan's rack
 reverb as the template has it for any recording, stem or reamp: the decay it can
 measure on played guitar is mostly the notes' own sustain, and a rule reading it
 switched the reverb on as often for targets without one as with one. Only a
-`probe` reference, rendered through the noise-burst probe, sets it. So a
-template with the rack reverb on keeps it even against a dry recording: use a
+`probe` reference, rendered through the noise-burst probe, sets it. So use a
 template, or an edited copy of one, with `reverb/reverbActive` set the way the
-evidence says. Don't try both with `--enumerate`: an enumerated variant's newly
-enabled controls are never searched, they keep the template's values (the
-ground-truth audit's D-M17).
+evidence says. The match also tries that switch the other way (step 4), and keeps it
+only if its own score falls: if it changed a switch the research is sure of, say so
+and show both.
 
-Do not enumerate switches or selectors casually. Enumeration divides the budget
-among complete inner searches, no accuracy benefit from it has been shown on the
-real backend, and the controls a variant switches on are never searched: they keep
-the template's values (audit D-M17; enumerating `selectedAmp` leaves the other amps'
-amp and EQ unsearched). If trying a discrete control is material, set it in the
-template and run each setting as its own match.
+**With a DI, the match tries every live control by itself** (step 4), so don't use
+`--enumerate` to have a switch tried. It turns that off, divides the budget among
+complete inner searches, and leaves the controls a variant switches on at the
+template's values (audit D-M17). It stays for experiments. The amp is the one choice
+the match never makes: to compare two amps, run each as its own match.
 
 ## 3. Choose the renderer and probe
 
@@ -127,8 +125,8 @@ preset that is only silent does not stop a run.
 For a recording (a stem or a mix) the inversion leaves the tremolo as the template has
 it: it read ordinary playing as a tremolo on about half the development amp tracks
 (audit D-M7). If research says the part has a tremolo, switch `tremolo/tremoloActive` on
-in the template yourself and set its rate and depth by research (`--enumerate` would
-switch it on without searching either, D-M17).
+in the template yourself and set its rate and depth by research; the match then tries
+them from there.
 
 Use `--renderer synthetic` when the plugin is unavailable. It completes the full
 workflow without the plugin, but its scores describe a Python approximation of
@@ -193,8 +191,8 @@ listening. Use a verified played DI for listening verdicts.
 ## 4. Match and read the compact summary
 
 Use one output directory per run. If a run is interrupted, give the same command again:
-it reuses the finished renders and ends where the whole run would have. Start with a 300-render budget unless the user
-asks for a quicker exploratory pass:
+it reuses the finished renders and ends where the whole run would have. Leave the
+budget out: the tool works it out from the template, and prints it.
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/match_preset.py" \
@@ -202,8 +200,35 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/match_preset.py" \
   --reference REFERENCE.wav --reference-mode mix \
   --probe-di PROBE.wav --loss-profile unpaired-v3 \
   --pack morgan --amp sw50r --renderer synthetic \
-  --budget 300 --shortlist 3 --out-dir RUN_DIR
+  --shortlist 3 --out-dir RUN_DIR
 ```
+
+**What it tries.** First the search over the controls that move the score most. Then,
+from the best settings found, each on its own:
+
+1. every live switch the other way, and every option of the microphones and other
+   selectors, with the knobs a change wakes tuned before it is judged;
+2. every live knob the first search left out;
+3. a last, finer search over everything that moved.
+
+A change in 1 or 2 is kept only if the score falls on the whole excerpt and on each half
+of it.
+
+**What it does not try**, each printed with its reason: the amp (research chooses it),
+transpose, the custom IR files and the Custom IR microphone option (the user's own
+files), delay note values and the host-tempo sync, the room microphones' types (no
+control in the plugin), Morgan X's second cab stereo switch (it follows the first), and
+whatever sits behind two switches that are both off. The tremolo's sync note is tried
+only at its shortest and longest value. Pairs of changes are not tried together.
+
+**The budget and the time.** On Morgan's factory presets it is 534 to 765 renders,
+against 300 before. The tool prints the range and its parts before the search, then,
+after its first renders, the exact number and the minutes left at the speed measured in
+this run: pass that line on. An explicit `--budget` is a total; one too small is refused
+with the number that is enough, and nothing is dropped to fit. When the user asks for a
+quicker pass, use `--passes off` (300 renders, or your `--budget`): only the controls
+that move the score most are then searched, and switches and microphones stay as the
+template has them.
 
 When the user named a time, add the `--excerpt-start SECONDS` you fingerprinted with;
 otherwise the match measures its own automatic window, which may be another one.
@@ -224,10 +249,14 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
 - reference regime and confidence;
 - exact measured reference start and end from `reference.excerpt`;
 - renderer, plugin version, and reproducibility;
-- which controls were calculated by inversion, which were searched, and which
-  were frozen by the sensitivity screen — with `sensitivity_floor_observations`,
-  because a floor measured from repeated seed renders on a non-reproducible
-  backend is evidence and a single-render floor is the default;
+- what became of every control, from `search.coverage` (one row per control: `status`,
+  `reason`, `tried`, `kept`, `final`): the switches, options and knobs that were tried
+  and kept, those tried and not kept, and those not tried with the reason. Say "tried,
+  no change in the sound" as that, not as a refusal. The final shortlist is picked at
+  three input levels, so a kept change can be missing from the answer; the report marks
+  it. `search.stages` says where the renders went and `stage-0.json` to `stage-3.json`
+  hold the settings after each stage. With `--passes off`, say instead which controls
+  were calculated, which were searched and which the sensitivity screen froze;
 - every shortlisted score, worst ±6 dB score, named objective vector, and
   plain-language differences between candidates. These scores are the search's own
   objective (`unpaired-v3`, or `paired-v2` on a paired run). The judge replaced the
@@ -240,10 +269,11 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   are closer together than their scores can resolve; pass that on rather than
   presenting the order as a finding;
 - every caveat, especially low harmonic confidence,
-  separation artefacts, absent measured EQ data, and unverified pack paths.
+  separation artefacts, absent measured EQ data, unverified pack paths, and the one
+  asking the user to check the cab's stereo switch after loading.
 
 A lower score says the search's objective preferred a candidate, not that it is
-closer. The blind listen in step 6 is the verdict, so ask the user to audition the
+closer, and trying every control has not been shown to end closer than the search alone. The blind listen in step 6 is the verdict, so ask the user to audition the
 shortlist.
 
 ## 5. Preview, then write

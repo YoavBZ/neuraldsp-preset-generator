@@ -37174,5 +37174,55 @@
   },
   "outcome": "the prediction held; the new basis ships with 0.7.145",
   "renders": 69
+ },
+ "phase_match_all_controls": {
+  "what": "match with every active control tried (all-ctl) against today's search at 300 renders (now-300), one checkout, one store per pair. Off the board (the user's direct order): a known target preset, by the score (J0, analysis/aligned.py), not heard, not song to preset",
+  "codes": [
+   "MXC-smoke",
+   "MXC-read"
+  ],
+  "pair_list_sha256": "43f029513805f3e964f1fb999ad4b7868506b7b3ef465d0881c0abc00838055c",
+  "draw": "seed 20261227 over the 102 Morgan X factory presets read; six declared pairs, one smoke and one read pair per amp, no preset in two pairs; the search hears 4 s of chords-mid, the read is line and chords-high whole",
+  "score": "per pair ln(J0 all-ctl / J0 now-300), the mean of the two read riffs; below 0 is closer; 90% t interval over pairs",
+  "rule": {
+   "6 pairs, mean <= 0 and at most one pair at +0.10 or more": "MXC-ships",
+   "6 pairs, anything else": "MXC-six-more: stop; six more pairs need the user's own yes",
+   "12 pairs, interval wholly above 0 or mean >= +0.05": "MXC-not-as-is: does not ship as is; the 'stop after pass n' table is not confirmed",
+   "12 pairs, anything else": "MXC-level: ships, level by the score",
+   "any pair unscored": "MXC-unscored: no decision, stop and ask"
+  },
+  "render_total": 5100,
+  "render_used_before": 97,
+  "render_cost": {
+   "smoke": {
+    "expected": 1992,
+    "most": 2308
+   },
+   "read": {
+    "expected": 2050,
+    "most": 2347
+   },
+   "with_the_97": {
+    "expected": 4139,
+    "most": 4752
+   },
+   "extension_on_top_of_the_total": {
+    "expected": 3972,
+    "most": 4612
+   }
+  },
+  "render_cost_changed": "from a cap of 4,280 with 706 a pair to one total of 5,100 for the smoke and the read, granted by the ML session on 2026-12-27 before the first pair. Reason: the passes' cost depends on how many knobs are weak, which is known only after the screen, so match's budget is a range (565 to 753 over the six starts), and its top does not fit in 706 a pair. Expected assumes 45% of the knobs are weak (an estimate). Each pair's need is worked out from match's own budget before it starts, and it is refused only when that does not fit in what is left; silence checks come on top and count",
+  "parts": "two, the smoke and the read, with a stop and a reading between them",
+  "beside": {
+   "synthetic_ln": 0.02,
+   "interval_90": [
+    -0.15,
+    0.19
+   ],
+   "cases": 11,
+   "outcome": "undecided",
+   "note": "the passes after today's search against today's search at the same renders, on the synthetic chain, the judge on riffs the search did not hear. Printed beside the six pairs whichever way they come out"
+  },
+  "status": "declared, not run"
  }
 }

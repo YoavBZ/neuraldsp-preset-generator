@@ -5632,6 +5632,65 @@ publication. Ask only which alternative is closer to the reference; do not
 solicit a preference. Repeated comparisons on one target must not be counted as
 independent targets.
 
+## 12s. Every live control tried (0.7.146)
+
+Until 0.7.146 a match moved only the knobs its first screen found strong. Every switch,
+microphone and weak knob kept the template's value, and `--enumerate` (audit D-M17)
+divided the budget and never searched what a variant switched on. The user asked for
+every active control to be tried. It is off the board: a match needs a DI, and the
+product's goal starts from a song.
+
+**What runs.** With a DI, on a renderer that repeats itself, the search of before runs
+first, at the depth it had at 300. On a template with every section on, `--passes off`,
+`--enumerate` and a match without a DI give the old command's trials and specs exactly
+(synthetic chain); where the pack now says a knob does nothing, the search no longer
+spends renders on it. Three passes follow, from the best point so far:
+
+| Pass | What it does |
+|---|---|
+| Switches and options | each live switch the other way, each option of a selector; the knobs a change wakes get a line search first; a second sweep only if the first kept something |
+| Weak knobs | a line search on every live knob the first search left out |
+| Refinement | the optimiser again at a third of its step, over the strong knobs and all that moved |
+
+A change in the first two is kept only if the score falls on the whole excerpt and on each
+half. A paired reamp is cut where its DI is; any other reference has no half that matches,
+so each half of the DI is held to the whole of it. A delay that is switched on runs on
+Free, from the preset's own time and from the echo time read from the recording.
+
+**What controls what** is in the pack (`search_conditions`, `set_by_plugin`), measured on
+Morgan X, and nowhere else: the section switches, the delay's time and tempo knob by its
+sync mode, each microphone by its own cab, cab stereo by the doubler.
+
+**The books.** `summary.json` holds `search.coverage` (132 rows, one per control, each
+"not tried" with its reason), `stages`, `snapshots`, `decisions`, `budget` and
+`budget_parts`; the run folder holds one `stage-N.json` per snapshot. The budget is a sum
+of fixed costs plus one part known only after the screen, the number of weak knobs:
+
+| Amp | Factory presets | Budget, from the least to the most |
+|---|---|---|
+| PR12 | 33 | 549 to 757 |
+| SW50R | 41 | 534 to 765 |
+| AC20 | 28 | 547 to 748 |
+
+The minutes are worked out in the run from its own screen.
+
+**What is known, on the synthetic chain only.** Alone, from a template with one effect
+wrong, the passes find all six effects tried. After the full first search they do not:
+the missing effect ended on in 2 of 12 runs and in 1 of 12 answers, because the other
+knobs had already made up for it, or because a half refused it. By the judge, on riffs the
+search did not hear, the difference from the first search given the same renders is
+undecided: ln +0.020, 90% interval [-0.15, +0.19], 11 runs. Nothing was picked from these cases.
+
+**The read** (declared, not run; ledger `phase_match_all_controls`): six pairs of Morgan
+X factory presets, the new default (`all-ctl`) against the search alone at 300 (`now-300`),
+by the judge on two riffs no search heard (`research/benchmark_all_controls.py`). It ships
+as it is if the mean is not further and at most one pair is further by 0.10 or more;
+otherwise the read stops, and six more pairs need the user's yes.
+
+**Not covered.** Two changes tried together; what sits behind two switches that are both
+off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
+score cannot judge and the report marks.
+
 ## 13. Reading list, in the order it becomes relevant
 
 | When | Work | Why |
