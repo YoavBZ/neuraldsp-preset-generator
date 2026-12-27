@@ -804,6 +804,31 @@ goes wrong. In 2 of each plugin's off ones both cabs are on with the mics panned
   the doubler on can't be loaded from a preset.
 - Doubler off: cab stereo is live.
 
+**What `apply_spec.py` does with this (both X editions).** `generate` and `edit` write presets
+through it. The pack says it, in `set_by_plugin`, and `packs/set_by_plugin.py` does it:
+
+| The spec | Written |
+|---|---|
+| changes the doubler, says nothing of cab stereo | cab stereo takes the doubler's new value, and the list of changes says so |
+| asks for the doubler on and stereo off | stereo on, with a warning that a preset can't load that combination |
+| asks for stereo on, the doubler is off in the result | as asked, with a note to check the switch after loading |
+| asks for stereo off alone, on a template with the doubler on | as asked, with a warning that it will play on |
+| leaves the doubler as the template has it | nothing extra |
+
+Checked without a render over 108 Morgan X and 128 Tone King X factory presets: with a spec that
+leaves the doubler alone, sets it to what it already was, or (Morgan) sets only cab stereo, every
+file is byte for byte what the writer gave before. The dry recipes turn the doubler off, so on the
+14 Morgan presets with it on they now turn cab stereo off too. `generate`'s crunch starts set cab
+stereo themselves after the dry recipe, and come out byte for byte as before.
+
+**Limits.**
+
+- Tested with the doubler on and off in our render hosts, not in the plugin's own preset browser.
+- Records from before 2026-12-05 came from the original plugin, which was not tested.
+- Learn will hold any later render with the doubler on to cab stereo on.
+- The writer treats a template in the original's layout the same way. How X loads such a file with
+  the doubler changed was not measured.
+
 **A risk that stays.** By the rule measured in our render hosts, not checked in the plugin's own
 preset browser: a preset with the doubler off and cab stereo on, loaded straight after one with
 the doubler on, may come up with cab stereo off. Whoever loads such a preset should check the

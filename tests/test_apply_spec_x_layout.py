@@ -57,7 +57,8 @@ def test_the_left_switch_is_written_to_xs_cab_stereo(tmp_path):
     r = _apply(_template(tmp_path, F.x_bytes("false")), out,
                spec=[_cab("leftCabStereo", True), _cab("rightCabStereo", True)])
     assert r.returncode == 0, r.stderr
-    assert "warning" not in r.stderr
+    # Only the note for stereo on with the doubler off (packs/set_by_plugin.py).
+    assert r.stderr.count("warning") == 1 and "check the cab's stereo switch" in r.stderr
     assert f"{CAB}/cabStereo" in r.stdout
     stored = _stored(out)
     assert stored[f"{CAB}/cabStereo"] == "true"

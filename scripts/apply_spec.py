@@ -38,6 +38,11 @@ the template is in. A Morgan Amps Suite X template keeps one `cabStereo` where t
 pack has `leftCabStereo` and `rightCabStereo`: the left one is written to it, and
 the right one, which X has no switch for, is checked against it and never written
 (`packs/layout.py`, the manifest's `x_layout`).
+
+The X plugins set cab stereo themselves when a preset changes the doubler. A spec that
+changes the doubler and says nothing of stereo gets stereo written to the doubler's new
+value, and one that asks for the doubler on with stereo off gets stereo on, with a
+warning (`packs/set_by_plugin.py`, the manifest's `set_by_plugin`).
 """
 
 from __future__ import annotations
@@ -60,7 +65,7 @@ from format.parser import parse_file
 from format.structured import build, set_parameter
 from format.translate import describe
 from format.writer import write_file
-from packs import layout
+from packs import layout, set_by_plugin
 from packs.loader import load_pack
 from packs.recipes import (
     amp_prefix_for,
@@ -229,6 +234,8 @@ def run(args) -> None:
     present = {layout.path_of(m, k) for m, k in preset.by_path}
     followers = layout.followers(pack)
     unwritten: list[tuple[str, str, str]] = []   # (control, its X key, stored value)
+    template_values = {layout.path_of(*k): p.value for k, p in preset.by_path.items()}
+    asked: set[str] = set()                      # the file's keys the entries set
     for i, entry in enumerate(entries):
         module, key, human = read_entry(entry, i)
         display = f"{module}/{key}" if module else key
@@ -276,8 +283,25 @@ def run(args) -> None:
                 (display, render(spec_meta, param.value), render(spec_meta, stored))
             )
         set_parameter(preset, module, key, stored)
+        asked.add(held)
+
+    # What the plugin sets itself when the doubler changes, written as it will hold it.
+    also, said = set_by_plugin.settle(
+        pack, template_values,
+        {layout.path_of(*k): p.value for k, p in preset.by_path.items()}, asked)
+    warnings.extend(said)
+    for held, (stored, switch) in also.items():
+        module, key = layout.split(held)
+        spec_meta = pack.get(module, key)
+        changes[:] = [c for c in changes if c[0] != held]
+        if stored != template_values[held]:
+            changes.append((held, render(spec_meta, template_values[held]),
+                            f"{render(spec_meta, stored)}  (set with {switch}, as the plugin does)"))
+        set_parameter(preset, module, key, stored)
 
     for control, held, stored in unwritten:
+        if held in also:
+            continue                             # settled and said above
         now = preset.by_path[layout.split(held)].value
         if now != stored:
             first = next(m[0] for x, m in layout.merged(pack).items() if x == held)
