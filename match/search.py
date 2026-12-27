@@ -142,6 +142,13 @@ class Candidate:
     # place that reads a failure — the screen's baseline — could only guess
     # between a silent render and an unmeasurable one, and said both.
     error: Optional[str] = None
+    # Exact zeros came back: a result about the setting, and not `error`. A plugin
+    # that is down raises `PluginFault` instead and never becomes a candidate.
+    silent: bool = False
+    # What `Evaluator.evaluate(halves=True)` adds: the score's own terms on the whole
+    # excerpt and on each half of it (`whole`, `a`, `b`; None for a half that could not
+    # be measured), and the echo times the waveforms show (`echo_ms`).
+    passages: Optional[Dict[str, Any]] = None
 
     @property
     def reference_score(self) -> float:
@@ -222,6 +229,22 @@ class SearchResult:
     # One entry per shortlisted candidate `level_trim` looked at: what it changed,
     # and the vector as it was before, so a caller can score both.
     level_trims: List[Dict[str, Any]] = field(default_factory=list)
+    # Where the budget went, in order: `name`, `renders` (what counts against the
+    # budget, so scores from the cache too: they sum to `Evaluator.spent`),
+    # `from_cache` of those, `known_sounding` (extra renders the backend made to show
+    # that a silent setting is the setting and not the plugin; outside the budget),
+    # and `score`, the best after it.
+    stages: List[Dict[str, Any]] = field(default_factory=list)
+    # The best settings before the first pass and after each one. Cumulative: they can
+    # say "stop after pass n", never "leave pass 2 out".
+    snapshots: List[Dict[str, Any]] = field(default_factory=list)
+    # With `passes`: one row per control of the pack, by path, and one entry per
+    # control tried in passes 1 and 2 with what its change did to the score.
+    coverage: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    decisions: List[Dict[str, Any]] = field(default_factory=list)
+    # The total the run worked to, and the parts of it reserved for each step.
+    budget: int = 0
+    budget_parts: Dict[str, int] = field(default_factory=dict)
 
     @property
     def best(self) -> Optional[Candidate]:
@@ -271,6 +294,7 @@ class Evaluator:
         # Set by a caller that has several renderers to spend. `evaluate` is
         # unaffected either way: one vector is one render.
         self.pool = None
+        self._halves: Optional[Dict[str, Any]] = None
         self.set_reference(target, reference_audio)
 
     def set_reference(self, target, reference_audio=None) -> None:
@@ -283,6 +307,7 @@ class Evaluator:
         previous target's audio.
         """
         self.target = target
+        self._halves = None
         self.reference_audio = reference_audio
         self.reference_audio_sha = (
             None if not self.residual_enabled or reference_audio is None
@@ -294,6 +319,49 @@ class Evaluator:
                 "reference samples were supplied. Pass the reamped recording's "
                 "samples as reference_audio; a fingerprint alone cannot measure it."
             )
+
+    def split_halves(self, targets: Optional[Sequence[Any]] = None) -> List[str]:
+        """Prepare the two halves a kept change is checked on (`evaluate(halves=True)`).
+
+        Both sides are cut at the DI's midpoint. `targets` are the reference's two
+        half fingerprints; without them they are measured from the reference samples.
+        Returns the halves the reference can be measured on: a half with no
+        measurable loudness judges nothing, and the caller has to say so.
+        """
+        import numpy as np
+        from analysis import io
+        from analysis.fingerprint import fingerprint
+
+        middle = len(self.probe_di) // 2
+        rate = self.renderer.metadata().sample_rate
+        regime = (getattr(self.target, "source", {}) or {}).get("regime") or "probe"
+        halves: Dict[str, Any] = {}
+        for index, (name, cut) in enumerate((("a", slice(0, middle)),
+                                             ("b", slice(middle, None)))):
+            audio = (None if self.reference_audio is None
+                     else np.asarray(self.reference_audio)[cut])
+            if targets is not None:
+                target = targets[index]
+            elif audio is None or not np.any(audio):
+                target = None
+            else:
+                target = fingerprint(io.from_samples(audio, rate), regime=regime,
+                                     excerpt_s=None)
+            if target is not None and (target.source or {}).get("lufs_i") is None:
+                target = None
+            halves[name] = (cut, target, audio)
+        described = [None if target is None else target.to_dict()
+                     for _, target, _ in halves.values()]
+        self._halves = {
+            "parts": halves,
+            # What a stored half score was measured against. The key of the score
+            # itself does not cover this: a run without halves shares its scores.
+            "key": hashlib.sha256(json.dumps(
+                [described, middle, None if self.reference_audio is None
+                 else _hash(self.reference_audio)],
+                sort_keys=True).encode("utf-8")).hexdigest(),
+        }
+        return [name for name, (_, target, _) in halves.items() if target is not None]
 
     # --- the one expensive call ---------------------------------------------
 
@@ -308,8 +376,13 @@ class Evaluator:
         return self.renders + self.cache_hits
 
     def evaluate(self, values: Mapping, di=None,
-                 offset_db: float = 0.0, use_cache: bool = True) -> Candidate:
+                 offset_db: float = 0.0, use_cache: bool = True,
+                 halves: bool = False) -> Candidate:
         """Score one parameter vector. Counts against the budget (`spent`), cached or not.
+
+        `halves` also measures each half of the same render (`split_halves` first),
+        into `Candidate.passages`. A cached score without them is rendered again; that
+        costs the same budget, so what a search does never depends on the cache.
 
         `di` and `offset_db` travel together and both are recorded: a trial is
         "these parameters through this signal", so the same vector at a different
@@ -338,9 +411,10 @@ class Evaluator:
         # would mix one plugin instance's endpoint with another instance's baseline.
         if use_cache and metadata.reproducible and self.store is not None:
             hit = self.store.cached(scoring_key)
-            if hit is not None:
+            stored = self._stored_passages(hit) if halves else None
+            if hit is not None and (stored is not None or not halves):
                 self.cache_hits += 1
-                return Candidate(values=dict(values),
+                return Candidate(values=dict(values), passages=stored,
                                  objectives=dict(hit.objectives or {}),
                                  total=float((hit.objectives or {}).get(
                                      "total", float("inf"))),
@@ -363,10 +437,15 @@ class Evaluator:
         self.renders += 1
         self.wall_ms += elapsed
 
-        objectives, printed, error = self._measure(rendered, values, error)
+        objectives, printed, error, vector = self._measured(rendered, values, error)
+        passages = (self._passages(rendered, values, vector)
+                    if halves and objectives is not None else None)
 
         trial_id = None
         if self.store is not None and self.run_id is not None:
+            document = None if printed is None else printed.to_dict()
+            if passages is not None:
+                document["halves"] = {"key": self._halves["key"], **passages}
             trial = self.store.add_trial(self.run_id, Trial(
                 params=dict(settings),
                 cache_key=key,
@@ -378,14 +457,52 @@ class Evaluator:
                 silent=None if rendered is None else rendered.silent,
                 wall_ms=round(elapsed, 2),
                 objectives=objectives,
-                fingerprint=None if printed is None else printed.to_dict(),
+                fingerprint=document,
                 error=error,
             ))
             trial_id = trial.trial_id
 
         return Candidate(values=dict(values), objectives=objectives or {},
                          total=float((objectives or {}).get("total", float("inf"))),
-                         trial_id=trial_id, error=error, lufs=_lufs(printed))
+                         trial_id=trial_id, error=error, lufs=_lufs(printed),
+                         silent=rendered is not None and bool(rendered.silent),
+                         passages=passages)
+
+    def _stored_passages(self, hit) -> Optional[Dict[str, Any]]:
+        """A cached trial's half scores, if it has them against these same halves."""
+        stored = (getattr(hit, "fingerprint", None) or {}).get("halves") or {}
+        if self._halves is None or stored.get("key") != self._halves["key"]:
+            return None
+        return {name: value for name, value in stored.items() if name != "key"}
+
+    def _passages(self, rendered, values: Mapping, vector) -> Dict[str, Any]:
+        """The score's terms on the whole excerpt and on each half of one render."""
+        import numpy as np
+        from analysis import io
+        from analysis.fingerprint import fingerprint
+
+        if self._halves is None:
+            raise SearchError("evaluate(halves=True) needs split_halves() first")
+        rate = self.renderer.metadata().sample_rate
+        found: Dict[str, Any] = {"whole": _score_terms(vector)}
+        for name, (cut, target, reference) in self._halves["parts"].items():
+            found[name] = None
+            audio = np.asarray(rendered.audio)[cut]
+            if target is None or not np.any(audio):
+                continue
+            printed = fingerprint(io.from_samples(audio, rate), regime="probe",
+                                  excerpt_s=None)
+            if printed.source.get("lufs_i") is None:
+                continue                       # too quiet to have a loudness at all
+            half, error = self._compared(target, reference, printed, audio, values,
+                                         count=False)
+            if error is None:
+                found[name] = _score_terms(half)
+        found["echo_ms"] = (
+            echo_times_ms(self.reference_audio, rendered.audio, rate)
+            if self.reference_audio is not None
+            and (self._supported is None or ECHO_TIME in self._supported) else [])
+        return found
 
     def record_rendered(self, values: Mapping, rendered, *, di=None,
                         offset_db: float = 0.0, wall_ms: float = 0.0) -> Candidate:
@@ -594,22 +711,48 @@ class Evaluator:
         but a lost increment is still a wrong number in a report, so they take a
         lock.
         """
+        return self._measured(rendered, values, error)[:3]
+
+    def _measured(self, rendered, values: Mapping, error):
+        """`_measure`, and the comparison the score was collapsed from."""
         from analysis import io
-        from analysis.compare import compare, scalar
+        from analysis.compare import scalar
         from analysis.fingerprint import fingerprint
 
-        metadata = self.renderer.metadata()
         objectives: Optional[Dict[str, float]] = None
-        printed = None
+        printed = vector = None
         if rendered is not None and not rendered.silent:
-            printed = fingerprint(io.from_samples(rendered.audio, metadata.sample_rate),
+            sample_rate = self.renderer.metadata().sample_rate
+            printed = fingerprint(io.from_samples(rendered.audio, sample_rate),
                                   regime="probe", excerpt_s=None)
-            waveform_residual = None
-            if self.residual_enabled:
-                from analysis.align import align, residual_db
+            vector, unmeasured = self._compared(
+                self.target, self.reference_audio, printed, rendered.audio, values)
+            error = unmeasured or error
+            objectives = {name: float(value) for name, value in vector.values.items()
+                          if value is not None}
+            total = scalar(vector)
+            if error is not None or total is None:
+                # A required waveform term failed, or nothing the profile weights
+                # was measurable on both sides. Either way there is no ordering to
+                # be had; it must not become a zero or a silently renormalised score.
+                objectives = None
+            else:
+                objectives["total"] = float(total)
+        return objectives, printed, error, vector
 
-                reference, candidate, alignment = align(
-                    self.reference_audio, rendered.audio, metadata.sample_rate)
+    def _compared(self, target, reference_audio, printed, audio, values: Mapping,
+                  count: bool = True):
+        """One passage of a render against the same passage of the reference:
+        `(comparison, None)`, or a reason why a required term is missing."""
+        from analysis.compare import compare
+
+        waveform_residual = error = None
+        if self.residual_enabled:
+            from analysis.align import align, residual_db
+
+            reference, candidate, alignment = align(
+                reference_audio, audio, self.renderer.metadata().sample_rate)
+            if count:
                 correlation = abs(float(alignment.correlation))
                 with self._counters:
                     self.alignment_attempts += 1
@@ -622,29 +765,18 @@ class Evaluator:
                         # The resulting residual is conservative about an unknown
                         # timing relationship instead of inventing one from noise.
                         self.untrusted_alignments += 1
-                waveform_residual = residual_db(reference, candidate)
-                if waveform_residual is None:
-                    error = (
-                        "paired waveform residual is not measurable: the aligned "
-                        "reference has no usable mono energy"
-                    )
-            vector = compare(
-                self.target, printed, profile=self.profile,
-                prior_deviation=self._prior_deviation(values),
-                complexity=self._complexity(values),
-                residual_db=waveform_residual,
-            )
-            objectives = {name: float(value) for name, value in vector.values.items()
-                          if value is not None}
-            total = scalar(vector)
-            if error is not None or total is None:
-                # A required waveform term failed, or nothing the profile weights
-                # was measurable on both sides. Either way there is no ordering to
-                # be had; it must not become a zero or a silently renormalised score.
-                objectives = None
-            else:
-                objectives["total"] = float(total)
-        return objectives, printed, error
+            waveform_residual = residual_db(reference, candidate)
+            if waveform_residual is None:
+                error = (
+                    "paired waveform residual is not measurable: the aligned "
+                    "reference has no usable mono energy"
+                )
+        return compare(
+            target, printed, profile=self.profile,
+            prior_deviation=self._prior_deviation(values),
+            complexity=self._complexity(values),
+            residual_db=waveform_residual,
+        ), error
 
     # --- what the renderer is actually given --------------------------------
 
@@ -741,6 +873,13 @@ class Screen:
     repeat_observations: int = 1
 
 
+def _screenable(evaluator: Evaluator, seed: Mapping) -> List[Dimension]:
+    return [d for d in evaluator.space.active(seed)
+            if not d.switch and d.kind != "enum"
+            and (evaluator._supported is None
+                 or d.path in evaluator._supported)]
+
+
 def screen(evaluator: Evaluator, seed: Mapping,
            floor: float = SENSITIVITY_FLOOR,
            quantile: float = SENSITIVITY_QUANTILE,
@@ -777,10 +916,7 @@ def screen(evaluator: Evaluator, seed: Mapping,
     the control.
     """
     floor = float(floor)
-    candidates = [d for d in evaluator.space.active(seed)
-                  if not d.switch and d.kind != "enum"
-                  and (evaluator._supported is None
-                       or d.path in evaluator._supported)]
+    candidates = _screenable(evaluator, seed)
     if only is not None:
         wanted = set(only)
         candidates = [d for d in candidates if d.path in wanted]
@@ -1504,19 +1640,789 @@ def _rerank_and_explain(shortlist: Sequence[Candidate],
     return reranked, caveats
 
 
+# --- the passes: every other live control, one at a time ---------------------
+#
+# The screen and the optimiser search the strong knobs and nothing else. With
+# `search(passes=True)` three passes follow, from the best point found so far:
+#
+# 1. every switch is flipped and every mic option tried, with whatever that wakes
+#    tuned first; a second sweep only if the first kept something;
+# 2. every knob the optimiser did not search gets a line search;
+# 3. the optimiser runs again with a small step, over its own knobs and every knob
+#    the first two moved.
+#
+# In 1 and 2 a change is kept only if the score falls on the whole excerpt and on
+# each half of it (`judge_change`): one excerpt fits a wrong setting easily, and the
+# halves come out of the same render. Pass 3 is the optimiser, on the whole excerpt.
+
+# With no budget given, the search before the passes is the one this many renders buy
+# without them, and the passes' own cost is added.
+SEARCH_RENDERS = 300
+# Both ends, the middle, and one step to the low point of the curve through them.
+LINE_RENDERS = 4
+REFINEMENT_SIGMA = INITIAL_SIGMA / 3
+REFINEMENT_ROUNDS = 3
+
+ECHO_SWITCH, ECHO_TIME, ECHO_MIX = "delay/delayActive", "delay/delayTime", "delay/delayMix"
+# A time or a rate that acts only off tempo sync: the control that syncs it, and that
+# control's free setting.
+FREE_RUNNING = {ECHO_TIME: ("delay/delaySync", "Free"),
+                "tremolo/tremoloRate": ("tremolo/tremoloSync", False)}
+NOTE_VALUES = {"delay/delaySyncNote": "delay/delaySync",
+               "tremolo/tremoloSyncNote": "tremolo/tremoloSync"}
+CUSTOM_IR = "Custom IR"
+
+# Signal-chain order, by the start of a control's path. An amp's own modules carry
+# its name, so they are placed by their ending.
+CHAIN = ("parameters/inputGain", "parameters/gate", "pedalParameters/", "compressor/",
+         "drive1/", "drive2/", "tremolo/", "ampParameters/", "Amp/", "eqParameters/",
+         "EQ/", "cabParameters/section", "cabParameters/left", "cabParameters/right",
+         "fxParameters/", "delay/", "reverb/", "parameters/doubler",
+         "parameters/outputGain")
+
+SEARCHED = "searched"
+LINE_SEARCHED = "line-searched"
+FLIPPED = "flipped"
+OPTIONS_TRIED = "options tried"
+TRIED_INSIDE = "tried inside another change"
+ECHO_NOT_FOUND = "switched on, echo time not found"
+NOT_TRIED = "not tried"
+
+# The judge of the read (`analysis/aligned.py`) folds both sides to mono, so what
+# these do is lost on it, wholly or mostly. The search's own `spatial` term hears them.
+MONO_JUDGE_MISSES = ("CabPan", "CabStereo", "delayPingPong", "delayWidth",
+                     "doublerSpread")
+
+PAIRS_NOT_TRIED = (
+    "every control was tried one at a time, at the best settings found by then. Pairs "
+    "are not tried together: not both microphones at once, nor a microphone with its "
+    "position")
+
+
+def judge_change(evaluator: Evaluator, before: Candidate,
+                 after: Candidate) -> Dict[str, Any]:
+    """Whether `after` replaces `before`, and by how much the score moved.
+
+    Kept only if the score falls on the whole excerpt and on each half of it. The two
+    sides are compared on the terms both have: a term that drops out of one side
+    re-weights the rest, which is not a change in the sound. A half on which only
+    `after` cannot be measured refuses it (a gate that shuts for half the excerpt
+    must not switch off its own check); a half on which the reference cannot be
+    measured judges nothing.
+
+    `mean_of_halves` and `kept_on_mean` are the looser rule, logged and not used.
+    """
+    record: Dict[str, Any] = {"whole": None, "half_a": None, "half_b": None,
+                              "mean_of_halves": None, "kept_on_mean": False,
+                              "kept": False, "result": "scored"}
+    if not after.objectives:
+        record["result"] = "silent" if after.silent else "failed"
+        record["reason"] = ("this setting is silent" if after.silent else
+                            f"it could not be scored: {after.error or 'no measurable term'}")
+        return record
+    if not _measured_loudness(evaluator, after):
+        record["result"] = "too quiet"
+        record["reason"] = "the render is too quiet to have a loudness"
+        return record
+    record["whole"] = after.total - before.total
+    if not before.objectives:
+        raise SearchError("a change can only be judged against a scored starting point")
+    now, then = after.passages or {}, before.passages or {}
+    parts = (evaluator._halves or {}).get("parts") or {}
+    on_shared_terms = _change_on_shared_terms(evaluator.profile, then.get("whole"),
+                                              now.get("whole"))
+    lower = [record["whole"] < -NO_CHANGE,
+             on_shared_terms is None or on_shared_terms < -NO_CHANGE]
+    unmeasured = []
+    changes = []
+    for name in ("a", "b"):
+        if name not in parts or parts[name][1] is None:
+            continue
+        if now.get(name) is None:
+            unmeasured.append(name)
+            continue
+        change = _change_on_shared_terms(evaluator.profile, then.get(name), now[name])
+        if change is None:
+            continue                 # only the setting before it could not be measured
+        record[f"half_{name}"] = change
+        changes.append(change)
+    if changes and not unmeasured:
+        record["mean_of_halves"] = sum(changes) / len(changes)
+        record["kept_on_mean"] = all(lower) and record["mean_of_halves"] < -NO_CHANGE
+    record["kept"] = (all(lower) and not unmeasured
+                      and all(change < -NO_CHANGE for change in changes))
+    if record["kept"]:
+        record["reason"] = "closer on the whole excerpt and on each half that could be measured"
+    elif then.get("whole") is not None and all(
+            then.get(name) == now.get(name) for name in ("a", "b")) and all(
+            then["whole"].get(name) == now["whole"].get(name)
+            for name in now["whole"] if name not in ("prior_deviation", "complexity")):
+        record["reason"] = "it made no difference to the sound"
+    elif not lower[0]:
+        record["reason"] = "not closer on the whole excerpt"
+    elif not lower[1]:
+        record["reason"] = "closer only because a term of the score dropped out"
+    elif unmeasured:
+        record["reason"] = "one half of the excerpt could not be measured with it"
+    else:
+        record["reason"] = "closer on the whole excerpt but not on each half"
+    return record
+
+
+# Below this a change in the score is arithmetic, not sound.
+NO_CHANGE = 1e-9
+
+
+def _measured_loudness(evaluator: Evaluator, candidate: Candidate) -> bool:
+    """False for a scored render too quiet to have a loudness when the reference has
+    one: its `level` term dropped out, which is the one term that would refuse it."""
+    target = (getattr(evaluator.target, "source", {}) or {}).get("lufs_i")
+    return bool(candidate.objectives) and (target is None or candidate.lufs is not None)
+
+
+def _score_terms(vector) -> Dict[str, Dict[str, float]]:
+    """A comparison's terms by dimension, for `_change_on_shared_terms`."""
+    terms = {name: {key: float(value) for key, value in found.items()}
+             for name, found in vector.detail.items() if found}
+    for name, value in vector.values.items():
+        if value is not None and name not in vector.detail:
+            terms[name] = {name: float(value)}
+    return terms
+
+
+def _change_on_shared_terms(profile: str, before: Optional[Mapping],
+                            after: Optional[Mapping]) -> Optional[float]:
+    """after - before, scored the way `analysis.compare.scalar` does, on the terms
+    both sides have. None when they share none the profile weights."""
+    from analysis.compare import load_profile
+
+    if before is None or after is None:
+        return None
+    total = used = 0.0
+    for name, weight in load_profile(profile)["weights"].items():
+        then, now = dict(before.get(name) or {}), dict(after.get(name) or {})
+        if "delay_present" in then or "delay_present" in now:
+            # Not a missing measurement: the term says that one side has an echo and
+            # the other has none, and is left out when they agree.
+            then.setdefault("delay_present", 0.0)
+            now.setdefault("delay_present", 0.0)
+        shared = sorted(set(then) & set(now))
+        if float(weight) <= 0 or not shared:
+            continue
+        total += float(weight) * sum(now[k] - then[k] for k in shared) / len(shared)
+        used += float(weight)
+    return total / used if used else None
+
+
+def echo_times_ms(reference, candidate, sample_rate: int, low_ms: float = 16.0,
+                  high_ms: float = 1500.0, count: int = 2) -> List[float]:
+    """Where the reference has an echo the candidate lacks, from the waveforms alone.
+
+    Both are the same performance, so dividing one spectrum by the other leaves the
+    impulse response between them: the tone difference sits at the start, and an echo
+    is a peak standing clear of what is around it, as a reverb's tail or a resonance
+    does not. An echo time has no slope to search by ends and a middle, so this reads
+    it without a render. The clearest peak first; the second matters when the
+    candidate has an echo of its own, which leaves a peak at that time too. It always
+    names times, echo or not: whether to believe one is `judge_change`'s business.
+    """
+    import numpy as np
+
+    def mono(audio):
+        audio = np.asarray(audio, dtype=np.float64)
+        return audio.mean(axis=1) if audio.ndim > 1 else audio
+
+    a, b = mono(reference), mono(candidate)
+    frames = min(len(a), len(b))
+    first, last = int(low_ms * sample_rate / 1000), int(high_ms * sample_rate / 1000)
+    last = min(last, frames - 1)
+    if last <= first or not np.any(a[:frames]) or not np.any(b[:frames]):
+        return []
+    size = 1 << math.ceil(math.log2(2 * frames))
+    A, B = np.fft.rfft(a[:frames], size), np.fft.rfft(b[:frames], size)
+    frequency = np.fft.rfftfreq(size, 1.0 / sample_rate)
+    band = (frequency > 150.0) & (frequency < 5000.0)      # where a guitar has energy
+    power = np.abs(B) ** 2
+    floor = 1e-3 * float(power[band].mean())
+    if floor <= 0.0:
+        return []
+    response = np.abs(np.fft.irfft(
+        np.where(band, A * np.conj(B) / (power + floor), 0.0), size))
+    response = np.roll(response, -int(np.argmax(response)))      # from the direct sound
+
+    def smooth(values, half):
+        padded = np.concatenate(([0.0], np.cumsum(np.concatenate(
+            (np.zeros(half), values, np.zeros(half))))))
+        width = 2 * half + 1
+        return (padded[width:] - padded[:-width]) / width
+
+    level = np.sqrt(smooth(response[:last + sample_rate // 20] ** 2, sample_rate // 1000))
+    clear = level / (smooth(level, 3 * sample_rate // 100) + 1e-30)
+    clear = clear[:last + 1].copy()
+    clear[:first] = 0.0
+    near, apart = 3 * sample_rate // 1000, 8 * sample_rate // 1000
+    found: List[float] = []
+    while len(found) < count and clear.any():
+        peak = int(np.argmax(clear))
+        start = max(first, peak - near)
+        exact = start + int(np.argmax(response[start:peak + near]))
+        found.append(1000.0 * exact / sample_rate)
+        clear[max(0, peak - apart):peak + apart] = 0.0
+    return found
+
+
+class _Passes:
+    """The three passes over one `Evaluator`, and what became of every control."""
+
+    def __init__(self, evaluator: Evaluator, searched: Sequence[str],
+                 silences: Mapping[str, float], half_targets=None) -> None:
+        from packs.layout import followers
+        from packs.loader import load_pack
+
+        self.evaluator = evaluator
+        self.space = evaluator.space
+        self.searched = list(searched)
+        self.silences = dict(silences)
+        self.followers = followers(load_pack(self.space.pack_id))
+        self.half_targets = half_targets
+        self.measured_halves: List[str] = []
+        self.best: Optional[Candidate] = None
+        self.limit = 0
+        self.kept: List[Candidate] = []
+        self.moved: List[str] = []
+        self.decisions: List[Dict[str, Any]] = []
+        self.rows: Dict[str, Dict[str, Any]] = {}
+        self.skipped: List[str] = []
+
+    # --- what is live, and what may be tried ---------------------------------
+
+    def held(self, values: Mapping, dimension: Dimension) -> Optional[str]:
+        """Why a control the space calls live does nothing at these values.
+
+        What `Space.active()` does not know (its gates come from names). A relation
+        the pack's manifest states as a search condition never gets here.
+        """
+        path = dimension.path
+        if path in self.followers:
+            return "not a control of its own: the plugin's one switch follows the other side"
+        if path.endswith("MicType"):
+            cab = path.replace("MicType", "CabActive")
+            if self._is(values, cab, False):
+                return f"its own cab is off ({cab})"
+        if path in FREE_RUNNING:
+            sync, free = FREE_RUNNING[path]
+            if not self._is(values, sync, free):
+                return f"it follows a tempo while {sync} is on"
+        if path == "delay/delayTempo" and not self._is(values, "delay/delaySync", "Tap"):
+            return ("the host's tempo sets it" if self._is(values, "delay/delaySync", "DAW")
+                    else "it acts only when the delay follows a tempo")
+        return None
+
+    def _is(self, values: Mapping, path: str, wanted) -> bool:
+        """Whether a switch or selector holds `wanted`. True where the space or the
+        values do not have it: then there is nothing that says otherwise."""
+        try:
+            dimension = _dimension(self.space, path)
+        except ValueError:
+            return True
+        value = _get(values, dimension)
+        return value is None or self._stored(dimension, value) == self._stored(
+            dimension, wanted)
+
+    def _stored(self, dimension: Dimension, value):
+        from match.space import _member_index, _truthy
+
+        if dimension.switch:
+            return _truthy(value)
+        members = sorted(dimension.members or {}, key=int)
+        return int(members[_member_index(dimension, members, value)])
+
+    def live(self, values: Mapping) -> Dict[str, Dimension]:
+        supported = self.evaluator._supported
+        return {d.path: d for d in self.space.active(values)
+                if (supported is None or d.path in supported)
+                and _get(values, d) is not None and self.held(values, d) is None}
+
+    def moves(self, values: Mapping, dimension: Dimension) -> Tuple[List[Any], str]:
+        """The other settings of a switch or selector to try, or why there are none."""
+        path = dimension.path
+        if path == "selectedAmp":
+            return [], ("research chooses the amp: another one is another search, with "
+                        "its own tone stack and EQ")
+        if path in NOTE_VALUES:
+            return [], ("a note value follows the host's tempo, which a render does not "
+                        "have; the time in ms or the rate in Hz is tuned instead")
+        now = self._stored(dimension, _get(values, dimension))
+        for sync, free in FREE_RUNNING.values():
+            if path == sync:
+                free = self._stored(dimension, free)
+                return ([], "already off sync, and on sync it would follow the host's "
+                            "tempo, which a render does not have") if now == free else (
+                    [free], "")
+        if dimension.switch:
+            return [not now], ""
+        return [int(stored) for stored in sorted(dimension.members or {}, key=int)
+                if int(stored) != now and dimension.members[stored] != CUSTOM_IR], ""
+
+    def _with(self, values: Mapping, dimension: Dimension, value) -> Dict[Any, Any]:
+        """`values` with one control set, whatever spelling it was under."""
+        from match.space import _spellings
+
+        key = (dimension.module, dimension.key)
+        changed = {k: v for k, v in values.items() if k not in _spellings(key)}
+        changed[key] = value
+        return changed
+
+    def _changed(self, values: Mapping, dimension: Dimension, value,
+                 echo: Sequence[float]) -> Tuple[Dict[Any, Any], List[Dimension]]:
+        """The vector after one change, and the controls it wakes, chain order.
+
+        A delay time it wakes starts at the echo time the waveforms show, off sync:
+        a time that follows the host's tempo cannot be set to it.
+        """
+        before = self.live(values)
+        after = self._with(values, dimension, value)
+        waking = set(self.live(after)) - set(before)
+        if echo and waking & {ECHO_TIME, ECHO_MIX}:
+            after = self._at_echo(after, echo[0])
+            sync, free = FREE_RUNNING[ECHO_TIME]
+            if not self._is(after, sync, free):
+                selector = _dimension(self.space, sync)
+                after = self._with(after, selector, self._stored(selector, free))
+        woken = [d for path, d in self.live(after).items()
+                 if path not in before and path != dimension.path]
+        return after, sorted(woken, key=_chain_order)
+
+    def _at_echo(self, values: Mapping, echo_ms: float) -> Dict[Any, Any]:
+        knob = _dimension(self.space, ECHO_TIME)
+        return self._with(values, knob, knob.quantise(knob.clamp(echo_ms)))
+
+    # --- what it costs -------------------------------------------------------
+
+    def _change_cost(self, values: Mapping, dimension: Dimension) -> int:
+        """The most renders trying this control can take."""
+        cost = 0
+        for value in self.moves(values, dimension)[0]:
+            # With and without an echo time: which one it is, only the renders tell.
+            cost += max(1 + sum(LINE_RENDERS if d.continuous
+                                else len(self.moves(after, d)[0]) for d in woken)
+                        for after, woken in (
+                            self._changed(values, dimension, value, echo)
+                            for echo in ((), (1.0,))))
+        return cost
+
+    def _choices(self, values: Mapping) -> List[Dimension]:
+        return sorted((d for d in self.live(values).values() if not d.continuous),
+                      key=_chain_order)
+
+    def _sweep_cost(self, values: Mapping) -> int:
+        return sum(self._change_cost(values, d) for d in self._choices(values))
+
+    def _weak(self, values: Mapping) -> List[Dimension]:
+        """The live knobs nothing has searched yet."""
+        done = set(self.searched) | set(self.moved)
+        return sorted((d for path, d in self.live(values).items()
+                       if d.continuous and path not in done), key=_chain_order)
+
+    def _line_cost(self, dimension: Dimension) -> int:
+        return LINE_RENDERS - (dimension.path in self.silences)
+
+    def costs(self, values: Mapping) -> Dict[str, int]:
+        """The most each pass can take from these settings, reserved like the screen."""
+        sweep = self._sweep_cost(values)
+        knobs = sum(d.continuous for d in self.live(values).values())
+        return {
+            "start point": 1,
+            "switches and options": sweep,
+            "second sweep": sweep,
+            "weak knobs": sum(self._line_cost(d) for d in self._weak(values)),
+            "refinement": REFINEMENT_ROUNDS * generation_size(knobs),
+        }
+
+    @property
+    def left(self) -> int:
+        return self.limit - self.evaluator.spent
+
+    # --- the moves -----------------------------------------------------------
+
+    def _score(self, values: Mapping) -> Candidate:
+        return self.evaluator.evaluate(values, halves=True)
+
+    def _closer(self, before: Candidate, after: Candidate) -> bool:
+        """The whole excerpt only: how what a change wakes is tuned before the
+        change as a whole is judged."""
+        if not _measured_loudness(self.evaluator, after):
+            return False
+        return (not _measured_loudness(self.evaluator, before)
+                or after.total < before.total - NO_CHANGE)
+
+    def _line(self, base: Candidate, dimension: Dimension) -> List[Tuple[float, Candidate]]:
+        """Both ends, the middle, and the low point of the curve through the best
+        three. At most `LINE_RENDERS`; a value already known is not rendered again."""
+        from match.space import _from_unit, _to_unit
+
+        start = float(_get(base.values, dimension))
+        known = {start: base}
+        tried: List[Tuple[float, Candidate]] = []
+
+        def add(unit: float) -> None:
+            value = dimension.quantise(_from_unit(dimension, unit))
+            if value in known or value == self.silences.get(dimension.path):
+                return
+            known[value] = self._score(self._with(base.values, dimension, value))
+            tried.append((value, known[value]))
+
+        for unit in (0.0, 0.5, 1.0):
+            add(unit)
+        points = sorted((_to_unit(dimension, value), candidate.total)
+                        for value, candidate in known.items()
+                        if _measured_loudness(self.evaluator, candidate))
+        if len(points) >= 3:
+            low = min(range(len(points)), key=lambda i: points[i][1])
+            low = min(max(low, 1), len(points) - 2)
+            add(_lowest_point(points[low - 1:low + 2]))
+        return tried
+
+    def _try_change(self, dimension: Dimension,
+                    value) -> Tuple[Candidate, Dict[str, List[Any]]]:
+        """One switch or option, with what it wakes tuned first: every knob by a line
+        search, every switch and selector by its own moves, once, no deeper."""
+        base = self.best
+        echo = (base.passages or {}).get("echo_ms") or []
+        values, woken = self._changed(base.values, dimension, value, echo)
+        current = self._score(values)
+        tried: Dict[str, List[Any]] = {}
+        if echo and any(d.path == ECHO_TIME for d in woken):
+            # Read, not searched: its ends and middle fit the excerpt better than the
+            # right time as often as not, and then the halves refuse the delay.
+            time_knob = _dimension(self.space, ECHO_TIME)
+            woken = [d for d in woken if d.path != ECHO_TIME]
+            tried[ECHO_TIME] = [_get(values, time_knob)]
+            for other in echo[1:]:
+                candidate = self._score(self._at_echo(values, other))
+                tried[ECHO_TIME].append(_get(candidate.values, time_knob))
+                if self._closer(current, candidate):
+                    current = candidate
+        for knob in (d for d in woken if d.continuous):
+            tried[knob.path] = [_get(values, knob)]
+            for setting, candidate in self._line(current, knob):
+                tried[knob.path].append(setting)
+                if self._closer(current, candidate):
+                    current = candidate
+        for choice in (d for d in woken if not d.continuous):
+            tried[choice.path] = [_get(values, choice)]
+            for setting in self.moves(current.values, choice)[0]:
+                tried[choice.path].append(setting)
+                candidate = self._score(self._with(current.values, choice, setting))
+                if self._closer(current, candidate):
+                    current = candidate
+        return current, tried
+
+    def _decide(self, stage: str, dimension: Dimension,
+                candidates: List[Tuple[Any, Candidate]]) -> Dict[str, Any]:
+        """Keep the closest candidate the rule allows, and log one decision."""
+        base = self.best
+        ranked = sorted(candidates, key=lambda item: item[1].total)   # stable
+        judged = [(setting, candidate, judge_change(self.evaluator, base, candidate))
+                  for setting, candidate in ranked]
+        chosen = next((item for item in judged if item[2]["kept"]), judged[0])
+        setting, candidate, record = chosen
+        decision = {
+            "pass": stage, "control": dimension.path,
+            "from": _get(base.values, dimension), "to": setting,
+            "also": {path: _get(candidate.values, d) for path, d in
+                     sorted(self._differences(base.values, candidate.values).items())
+                     if path != dimension.path},
+            **record,
+            "refused_by_the_halves": sum(
+                item[2]["whole"] is not None and item[2]["whole"] < -NO_CHANGE
+                and not item[2]["kept"] for item in judged),
+            "tried": [{"value": value, "score": _finite(c.total),
+                       "result": r["result"]} for value, c, r in judged],
+        }
+        self.decisions.append(decision)
+        if record["kept"]:
+            self.best = candidate
+            self.kept.append(candidate)
+        return decision
+
+    def _differences(self, before: Mapping, after: Mapping) -> Dict[str, Dimension]:
+        return {d.path: d for d in self.space.dimensions
+                if _get(before, d) != _get(after, d)}
+
+    # --- the three passes ----------------------------------------------------
+
+    def start(self, best: Candidate, limit: int) -> None:
+        """Measure the start on both halves. `limit`: the `spent` to stop at."""
+        self.measured_halves = self.evaluator.split_halves(self.half_targets)
+        self.limit = limit
+        self.best = self._score(best.values)
+
+    def switches(self) -> None:
+        """Pass 1. The second sweep takes only what the knobs still to come leave."""
+        if self._sweep("switches and options"):
+            self._sweep("switches and options, second sweep")
+
+    def _sweep(self, stage: str) -> bool:
+        kept = False
+        for path in [d.path for d in self._choices(self.best.values)]:
+            dimension = self.live(self.best.values).get(path)
+            if dimension is None:
+                continue                      # a change kept in this sweep shut it off
+            settings, _ = self.moves(self.best.values, dimension)
+            if not settings:
+                continue
+            weak = sum(self._line_cost(d) for d in self._weak(self.best.values))
+            if self._change_cost(self.best.values, dimension) > self.left - weak:
+                self.skipped.append(f"{path} ({stage})")
+                continue
+            base, tried, results = self.best, {}, []
+            for setting in settings:
+                candidate, inside = self._try_change(dimension, setting)
+                results.append((setting, candidate))
+                for inner, values in inside.items():
+                    tried.setdefault(inner, []).extend(values)
+            decision = self._decide(stage, dimension, results)
+            self._note(path, FLIPPED if dimension.switch else OPTIONS_TRIED,
+                       decision, base)
+            if (path == ECHO_SWITCH and decision["to"] is True and ECHO_MIX in tried
+                    and not _get(results[0][1].values, _dimension(self.space, ECHO_MIX))):
+                self.rows[path]["status"] = ECHO_NOT_FOUND
+                self.rows[path]["reason"] = (
+                    "with the delay on, the closest mix was 0: the echo time was not "
+                    "found, so the delay was tried in name only")
+            for inner, values in tried.items():
+                self._note(inner, TRIED_INSIDE, decision, base, inside=path,
+                           tried=values)
+            if decision["kept"]:
+                kept = True
+                self.moved.extend(
+                    p for p in (*tried, *decision["also"])
+                    if p not in self.moved and _dimension(self.space, p).continuous)
+        return kept
+
+    def weak_knobs(self) -> None:
+        """Pass 2."""
+        for dimension in self._weak(self.best.values):
+            if self._line_cost(dimension) > self.left:
+                self.skipped.append(f"{dimension.path} (weak knobs)")
+                continue
+            base = self.best
+            results = self._line(base, dimension)
+            if not results:
+                continue
+            decision = self._decide("weak knobs", dimension, results)
+            self._note(dimension.path, LINE_SEARCHED, decision, base)
+            if decision["kept"]:
+                self.moved.append(dimension.path)
+
+    def refine(self, rng) -> Tuple[List[Candidate], List[str]]:
+        """Pass 3: everything that is left, over the strong knobs and the moved ones."""
+        live = self.live(self.best.values)
+        knobs = [path for path in dict.fromkeys(self.searched + self.moved)
+                 if path in live]
+        if not knobs:
+            return [], []
+        found, caveats = refine(self.evaluator, self.best.values, knobs, self.left,
+                                sigma=REFINEMENT_SIGMA, rng=rng)
+        closest = min((c for c in found if _measured_loudness(self.evaluator, c)),
+                      key=lambda c: c.total, default=None)
+        if closest is not None and closest.total < self.best.total:
+            self.best = closest
+        return found, caveats
+
+    # --- the record ----------------------------------------------------------
+
+    def _note(self, path: str, status: str, decision: Mapping, base: Candidate,
+              inside: Optional[str] = None, tried: Optional[List[Any]] = None) -> None:
+        """A control's row. A try of its own replaces one inside another change, and
+        a later sweep replaces an earlier one unless the earlier one was kept."""
+        row = self.rows.get(path)
+        if row is not None and inside is not None and row["status"] != TRIED_INSIDE:
+            return
+        if (row is not None and row["kept"] and not decision["kept"]
+                and (inside is not None or row["status"] != TRIED_INSIDE)):
+            return
+        dimension = _dimension(self.space, path)
+        silent = [item["value"] for item in decision["tried"]
+                  if item["result"] == "silent"] if inside is None else []
+        self.rows[path] = {
+            "status": status,
+            "reason": (decision["reason"] if inside is None else
+                       f"tuned while {inside} was tried at {decision['to']}: "
+                       + ("kept" if decision["kept"] else "that change was not kept")),
+            "tried": (tried if tried is not None
+                      else [item["value"] for item in decision["tried"]]),
+            "from": _get(base.values, dimension),
+            "change": {name: decision[name] for name in
+                       ("whole", "half_a", "half_b", "mean_of_halves")},
+            "kept": bool(decision["kept"]),
+            **({"silent_at": silent} if silent else {}),
+        }
+
+    def coverage(self, final: Mapping, screened: Mapping[str, float],
+                 output_control: Optional[str]) -> Dict[str, Dict[str, Any]]:
+        """One row per control of the pack, whatever became of it."""
+        rows: Dict[str, Dict[str, Any]] = {}
+        for dimension in self.space.dimensions:
+            path = dimension.path
+            if path in self.searched:
+                row = {"status": SEARCHED, "tried": [], "kept": None, "change": None,
+                       "reason": "the optimiser searched it"}
+            elif path in self.rows:
+                row = dict(self.rows[path])
+            else:
+                row = {"status": NOT_TRIED, "tried": [], "kept": False, "change": None,
+                       "reason": self._why_not(final, dimension)}
+            if path in screened and not _isnan(screened[path]):
+                row["screen_movement"] = screened[path]
+            if path in self.silences:
+                row["silent_at"] = sorted({self.silences[path], *row.get("silent_at", ())})
+            if path == output_control:
+                row["note"] = ("its last value is the one that brings the preset to the "
+                               "reference's loudness")
+            elif dimension.switch and self._gates_nothing(dimension):
+                row["note"] = ("which controls it covers is not known to the search, so "
+                               "what it switches on was not tuned with it")
+            row["final"] = _get(final, dimension)
+            row["mono_judge_hears"] = not path.endswith(MONO_JUDGE_MISSES)
+            rows[path] = row
+        for path, why in self.space.excluded.items():
+            path = path.lstrip("/")
+            rows[path] = {"status": NOT_TRIED, "tried": [], "kept": False, "change": None,
+                          "reason": _why_excluded(path, why), "final": None,
+                          "mono_judge_hears": True}
+        return rows
+
+    def _gates_nothing(self, dimension: Dimension) -> bool:
+        key = (dimension.module, dimension.key)
+        return (dimension.key == "sectionActive"
+                and all(d.gate != key for d in self.space.dimensions)
+                and key not in self.space.gate_parents.values())
+
+    def _why_not(self, values: Mapping, dimension: Dimension) -> str:
+        path = dimension.path
+        supported = self.evaluator._supported
+        if (dimension.gate_amp is not None
+                and dimension.gate_amp != self.space.amp_prefix(values)):
+            return f"it belongs to an amp that is not selected ({dimension.gate_amp})"
+        if supported is not None and path not in supported:
+            return "this renderer does not model it"
+        if _get(values, dimension) is None:
+            return "the starting preset does not set it"
+        if not dimension.continuous:
+            fixed = path == "selectedAmp" or path in NOTE_VALUES
+            if fixed or path in {sync for sync, _ in FREE_RUNNING.values()}:
+                settings, why = self.moves(values, dimension)
+                if not settings:
+                    return why
+        held = self.held(values, dimension)
+        if held is not None:
+            return held
+        off = self.space._gated_off(dimension, values)
+        if off is not None:
+            return (f"{off} is off, and it is more than one switch away from the "
+                    f"starting preset: what a switch wakes is tuned, what that wakes "
+                    f"in turn is not")
+        condition = dimension.selector_condition
+        if path not in {d.path for d in self.space.active(values)} and condition:
+            return f"it acts only at another setting of {'/'.join(condition.selector)}"
+        if any(item.startswith(f"{path} (") for item in self.skipped):
+            return "the budget ran out before it"
+        return "a change kept later switched it on, after its pass had ended"
+
+
+def _chain_order(dimension: Dimension) -> int:
+    path = dimension.path
+    for index, start in enumerate(CHAIN):
+        if (start in path if start in ("Amp/", "EQ/") else path.startswith(start)):
+            return index
+    return len(CHAIN)
+
+
+def _lowest_point(points: Sequence[Tuple[float, float]]) -> float:
+    """Where the parabola through three (position, score) points is lowest, kept
+    between the outer two; halfway to the better neighbour if it has no low point."""
+    (x0, y0), (x1, y1), (x2, y2) = points
+    left, right = (y1 - y0) / (x1 - x0), (y2 - y1) / (x2 - x1)
+    curvature = (right - left) / (x2 - x0)
+    if curvature <= 1e-12:
+        return (x0 + x1) / 2.0 if y0 <= y2 else (x1 + x2) / 2.0
+    return min(max((x0 + x1) / 2.0 - left / (2.0 * curvature), x0), x2)
+
+
+def _finite(value: float) -> Optional[float]:
+    return float(value) if math.isfinite(value) else None
+
+
+def _why_excluded(path: str, why: str) -> str:
+    """The space's own reason, said about the sound where there is more to say."""
+    if path.endswith("RoomMicType"):
+        return "the plugin shows no control for it"
+    if path.endswith("IRFilePath"):
+        return "a file on the user's disk"
+    if path == "parameters/transpose":
+        return "it changes the notes, not the tone"
+    if path in ("name", "version"):
+        return "not a sound setting"
+    return why
+
+
 # --- the whole pass ----------------------------------------------------------
 
 
+def passes_budget(renderer, space: Space, seed: Mapping, shortlist: int = 3,
+                  fallbacks: int = 1, trim: bool = False,
+                  search_renders: int = SEARCH_RENDERS) -> Dict[str, Any]:
+    """What `search(passes=True)` takes from these settings, before anything renders.
+
+    `parts` is the most each pass can take. How many knobs are left for the second
+    one is known only once the screen has rendered, so the totals are a range:
+    `automatic_least` to `automatic_most` for `budget=None` (the search of
+    `search_renders` without the passes, plus the passes), and `explicit_least` to
+    `explicit_most` for the smallest budget that can be given: under the first none
+    is enough, and the second always is.
+    """
+    evaluator = Evaluator.__new__(Evaluator)
+    evaluator.space, evaluator._supported = space, supported_keys(renderer)
+    plan = _Passes(evaluator, [], {})
+    parts = plan.costs(seed)
+    knobs = len(_screenable(evaluator, seed))
+    # The screen drops at least the weakest quarter of whatever it can measure.
+    fewest = (LINE_RENDERS - 1) * int(knobs * SENSITIVITY_QUANTILE)
+    most = sum(parts.values())
+    least = most - parts["weak knobs"] + min(fewest, parts["weak knobs"])
+    fixed = 2 * knobs + 1 + 1 + int(fallbacks) + shortlist * 2 + (shortlist if trim else 0)
+    return {
+        "search": search_renders, "parts": parts,
+        "automatic_least": search_renders + least,
+        "automatic_most": max(search_renders, fixed + generation_size(knobs)) + most,
+        "explicit_least": fixed + least + generation_size(1),
+        "explicit_most": fixed + most + generation_size(knobs),
+    }
+
+
 def search(renderer, target, probe_di, space: Space, seed: Mapping,
-           budget: int = 300, profile: str = "unpaired-v1",
+           budget: Optional[int] = SEARCH_RENDERS, profile: str = "unpaired-v1",
            fallbacks: Optional[Sequence[Mapping]] = None,
            shortlist: int = 3, store: Optional[Store] = None,
            run_id: Optional[str] = None,
            switches: Optional[Sequence[str]] = None,
            selectors: Optional[Sequence[str]] = None,
            rng=None, reference_audio=None,
-           output_control: Optional[str] = None) -> SearchResult:
+           output_control: Optional[str] = None,
+           passes: bool = False,
+           half_targets: Optional[Sequence[Any]] = None) -> SearchResult:
     """Screen, enumerate, refine, re-rank — the four stages in order.
+
+    With `passes`, every live switch, mic option and remaining knob is then tried from
+    the best point, before the trim and the re-rank (see "the passes" above). They need
+    a backend that repeats itself and no `switches` or `selectors`; otherwise the search
+    is the one without them, and a caveat says so. `half_targets` are the reference's
+    fingerprints on the two halves of the excerpt, measured from `reference_audio` when
+    not given. `budget=None` is for a run with passes: the search is then exactly the
+    one 300 renders buy without them, plus what the passes cost. A budget given is a
+    total, and is refused with the number needed when it cannot cover them.
 
     With `output_control` — the signal path's output gain — the shortlist's output
     level is trimmed to the reference's loudness before the re-rank (`level_trim`),
@@ -1556,8 +2462,15 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
     from analysis import require
 
     require("searching for a preset")
+    import numpy as np
 
-    if budget <= 0:
+    asked_for_passes = bool(passes)
+    passes = (asked_for_passes and bool(renderer.metadata().reproducible)
+              and not switches and not selectors)
+    automatic = budget is None
+    if automatic and not passes:
+        budget = SEARCH_RENDERS
+    if not automatic and budget <= 0:
         raise SearchError(f"budget must be at least 1 render, not {budget}")
     if output_control is not None:
         _dimension(space, output_control)   # refuse now, not after the budget
@@ -1566,8 +2479,16 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
                           store=store, run_id=run_id, recipe=seed,
                           reference_audio=reference_audio)
     result = SearchResult(run_id=run_id)
+    if passes and not automatic:
+        need = passes_budget(renderer, space, seed, shortlist=shortlist,
+                             fallbacks=len(fallbacks or ()),
+                             trim=output_control is not None)
+        if budget < need["explicit_least"]:
+            raise SearchError(_too_small(budget, need["explicit_most"], need["parts"]))
+    stage = _stage_recorder(evaluator, result)
 
     screened = screen(evaluator, seed)
+    stage("screen", min((c.total for c in screened.probes), default=math.inf))
     searched, frozen = screened.searched, screened.frozen
     probes, movement, silences = screened.probes, screened.movement, screened.silences
     result.frozen = frozen
@@ -1584,7 +2505,7 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
             "larger of the observed scalar spread and the renderer's metadata "
             "fallback"
         )
-    if frozen:
+    if frozen and not passes:
         # Frozen for three different reasons, and saying "below the floor" about all
         # of them was false: a caveat claimed four parameters "moved the objective by
         # less than 0.01" when their measured movements were 0.062, 0.062, 0.109 and
@@ -1647,7 +2568,13 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
             )
 
     variants = topologies(space, seed, switches=switches, selectors=selectors)
-    if len(variants) == 1:
+    if asked_for_passes and not passes:
+        result.caveats.append(
+            "only the controls that moved the score most were searched: trying every "
+            "other switch, option and knob needs "
+            + ("a run without enumerated controls" if switches or selectors else
+               "a renderer that gives the same sound for the same settings"))
+    if len(variants) == 1 and not passes:
         # Enumeration only happens when asked for — `match_preset.py --enumerate` —
         # and the report's diff column shows switch changes anyway, from the
         # *inversion*, so without this it reads as though discrete choices were
@@ -1671,12 +2598,29 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
     rerank_cost = shortlist * (2 * replicates + (replicates - 1))
     trim_cost = shortlist if output_control is not None else 0
     reserved = len(variants) + rerank_cost + trim_cost + len(fallbacks or ())
+    plan = pass_costs = None
+    if passes:
+        plan = _Passes(evaluator, searched, silences, half_targets)
+        pass_costs = plan.costs(seed)
+        if automatic:
+            # The search before the passes is the one without them, to the render.
+            budget = sum(pass_costs.values()) + max(
+                SEARCH_RENDERS, spent + reserved
+                + (generation_size(len(searched)) if searched else 1))
+        reserved += sum(pass_costs.values())
     remaining = budget - spent - reserved
     # One whole generation is the granularity of the search, not one render: CMA-ES
     # samples λ points before it learns anything. A budget leaving 6 renders against a
     # λ of 12 bought exactly as much search as a budget leaving none, and took the
     # branch that told the user so only in the second case.
     generation = generation_size(len(searched)) if searched else 1
+    result.budget = int(budget)
+    result.budget_parts = {"screen": spent, "optimiser": max(0, remaining),
+                           "start and variants": len(variants) + len(fallbacks or ()),
+                           **(pass_costs or {}), "output level": trim_cost,
+                           "re-rank": rerank_cost}
+    if passes and remaining < generation:
+        raise SearchError(_too_small(budget, spent + reserved + generation, pass_costs))
     if remaining < generation:
         needed = spent + reserved + generation
         result.unsearched = (
@@ -1726,6 +2670,51 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
             # reading, and padding it teaches people to skip it.
             result.caveats.extend(c for c in caveats if c not in result.caveats)
 
+    best = min((c for c in candidates if c.objectives), key=lambda c: c.total,
+               default=None)
+    stage("optimiser", math.inf if best is None else best.total)
+
+    def snapshot(number: int, name: str, candidate: Candidate) -> None:
+        result.snapshots.append({"stop_after_pass": number, "stage": name,
+                                 "values": dict(candidate.values),
+                                 "score": candidate.total, "renders": evaluator.spent})
+
+    if best is not None:
+        snapshot(0, "optimiser", best)
+    if passes and best is not None:
+        plan.start(best, limit=budget - rerank_cost - trim_cost)
+        plan.switches()
+        stage("switches and options", plan.best.total)
+        snapshot(1, "switches and options", plan.best)
+        plan.weak_knobs()
+        stage("weak knobs", plan.best.total)
+        snapshot(2, "weak knobs", plan.best)
+        # Its own stream when the caller gave none: `refine` would otherwise draw the
+        # first search's samples again.
+        refined, caveats = plan.refine(np.random.default_rng(1) if rng is None else rng)
+        stage("refinement", plan.best.total)
+        snapshot(3, "refinement", plan.best)
+        # Of passes 1 and 2 only what the rule kept may be recommended.
+        candidates.extend(plan.kept)
+        candidates.extend(refined)
+        result.caveats.extend(c for c in caveats if c not in result.caveats)
+        result.decisions = plan.decisions
+        result.caveats.append(PAIRS_NOT_TRIED)
+        if not plan.measured_halves:
+            result.caveats.append(
+                "the reference could not be measured on either half of the excerpt, so "
+                "a changed switch or knob was kept on the whole excerpt alone, which "
+                "one short excerpt can mislead")
+        elif len(plan.measured_halves) == 1:
+            result.caveats.append(
+                "the reference could be measured on only one half of the excerpt, so a "
+                "changed switch or knob was checked on the whole and on that half")
+        if plan.skipped:
+            result.caveats.append(
+                f"the renders ran out before {len(plan.skipped)} tries: "
+                f"{', '.join(plan.skipped[:6])}"
+                + (f" and {len(plan.skipped) - 6} more" if len(plan.skipped) > 6 else ""))
+
     from analysis.compare import DIMENSIONS
 
     front = pareto(candidates, DIMENSIONS, limit=shortlist)
@@ -1747,8 +2736,14 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
                 f"the output level of {len(applied)} of {len(front)} shortlisted "
                 f"candidates was trimmed after the search to match the reference's "
                 f"loudness through this DI ({gaps} dB)")
+    if output_control is not None:
+        stage("output level", min((c.total for c in front), default=math.inf))
     reranked, rerank_caveats = robustness_rerank(evaluator, front)
     result.shortlist = reranked
+    stage("re-rank", result.best.total if result.best else math.inf)
+    if passes:
+        result.coverage = plan.coverage(
+            result.best.values if result.best else seed, movement, output_control)
     result.caveats.extend(rerank_caveats)
     result.renders = evaluator.renders
     result.cache_hits = evaluator.cache_hits
@@ -1798,6 +2793,32 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
 
 
 # --- helpers ----------------------------------------------------------------
+
+
+def _stage_recorder(evaluator: Evaluator, result: SearchResult):
+    """`record(name, score)`: one entry in `result.stages` for what was spent since."""
+    def counts():
+        return (evaluator.spent, evaluator.cache_hits,
+                int(getattr(evaluator.renderer, "check_renders", 0)))
+
+    last = [counts()]
+
+    def record(name: str, score: float) -> None:
+        now = counts()
+        spent, cached, checks = (after - before for after, before in zip(now, last[0]))
+        last[0] = now
+        result.stages.append({"name": name, "renders": spent, "from_cache": cached,
+                              "known_sounding": checks, "score": _finite(score)})
+    return record
+
+
+def _too_small(budget: int, needed: int, parts: Mapping[str, int]) -> str:
+    listed = ", ".join(f"{cost} for {name}" for name, cost in parts.items())
+    return (
+        f"a budget of {budget} cannot cover a search that tries every live control. "
+        f"From these settings that needs {needed}: the search itself, and {listed}.\n"
+        f"  Give {needed} or more, or leave the budget out. Nothing is dropped to fit."
+    )
 
 
 def _lufs(printed) -> Optional[float]:
