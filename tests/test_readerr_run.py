@@ -922,7 +922,7 @@ def test_torch_path_mt3_programs_on_fakes(monkeypatch, tmp_path):
     (tmp_path / "again").mkdir()                                        # a fresh world: one main per process
     _, ckpt, src, _ = _fake_world(monkeypatch, tmp_path / "again", "mt3", order)
     no_grid = tmp_path / "no-grid.json"
-    spec = dict(spec, model=ckpt)
+    spec = dict(spec, model=ckpt, model_sha256=R.file_sha(ckpt))     # its own: a zip holds the time it was written
     spec.pop("grid")
     R.main(_args("mt3", spec, str(src), str(no_grid)))
     assert "grid" not in json.loads(no_grid.read_text())

@@ -638,6 +638,119 @@ start at 1.0 s). After an amp change alone, with nothing else changed, the
 unwarmed render matched the kept render at -134 dB throughout. Whether learn
 should warm is a product change with its own parity read, not a cleanup.
 
+### Match on the offline server (0.7.145, measured 2026-12-26)
+
+Until 0.7.145, `match` rendered Morgan X in one reused plugin instance of
+`scripts/au_render_server.swift`. That server never tells the plugin that it renders
+offline. When a state switches the effects section off (`fxParameters/sectionActive`),
+the plugin mutes itself until its main thread has finished the change, which never
+happens there. So the first try with the section off was silent, and so was every
+later render of the run, whatever its settings.
+
+`match` now renders Morgan through a server that says it renders offline and opens a new
+plugin instance for every render (`match/renderer_offline.py`). It was written for Tone
+King X (`scripts/au_render_server_offline.swift`); `match` uses its own copy,
+`scripts/au_render_server_match.swift`, with the one difference described below. The
+figures here were measured on the first, whose steps the copy repeats. On 12 factory presets, four per amp, with a 4 s DI (299 renders, the predictions
+written first):
+
+| Check | Result |
+|---|---|
+| Section off, offline server | plays, 12 of 12 |
+| Section off, the reused server | silent at the first one, and at every later render (23 of 23) |
+| Offline server, the same presets in another order | bit-identical, 24 of 24 (two processes, with 1 s of warm-up) |
+| Offline server, the same preset twice running, no warm-up | bit-identical, 12 of 12 |
+| Against a fresh process of the reused server, same lead-in, effects off | -70 to -136 dB, 12 of 12 |
+| 4 s of silence before the DI against 1.5 s, effects off | the same for 7 of 12; the other 5 move by -35 to -50 dB |
+| 3 s of silence before the DI against 1.5 s, gate at 0 dB, effects off (2026-12-27, the match server) | -18.6 dB on a PR12 preset, -23.8 dB on an AC20 one: at a shut gate the lead-in matters more. It is fixed, so scores still repeat |
+| Those 5 with the amp's own spring reverb at 0 | identical, identical, -350, -245 and -81 dB (the prediction was -200 or better; the last missed it) |
+| Those 5 as stored, 6.5 s before the DI against 4 s | -34.5 to -50 dB, the same size as 4 s against 1.5 s: a longer lead-in does not settle it |
+| The section switch | equals delay and rack reverb off; tremolo and doubler are not in it |
+| Seconds a render | offline 0.67 as `match` uses it (60 renders); reused 0.74 (the 13 of 36 that sounded; the silent ones are quicker); a fresh process each 2.04 |
+
+The two rows on those 5 presets are printed output, copied down afterwards; their
+script saved only peaks.
+
+What `match` does with this:
+
+- **1.5 s of silence comes before every DI** and is cut off again, so the start-up of a
+  render never reaches the DI. On Tone King X a render of that server opens with 1,280
+  exact zeros; on Morgan they were not counted. The length changes the PR12's and
+  SW50R's spring reverb (probably a modulator that starts with the render; not shown), so
+  it is part of the render's identity.
+- **No warm-up on a changed state.** A new instance carries nothing over, and a warm-up
+  only on a change would make a repeated setting differ from its own first render.
+- **`reproducible=True`, band noise 0.** The screen, the shortlist and the starting
+  score need one render each instead of three to five. Three things follow: the screen
+  freezes a control at a movement under 0.01, always, and no longer at the measured
+  spread; the level trim is kept only when it scores better, with no allowance for noise;
+  and the EQ fit has no noise floor, so very small corrections get written.
+- **The same command again gives the same result.** Its scores come from the folder's
+  store and count against the budget as renders do, so an interrupted run ends where the
+  whole run would have. A stored score is used only by the scorer that made it: the
+  scoring code and the profile's contents are in its key.
+- **The build identity hashes** the server's source (not the compiled server, whose bytes
+  differ by compiler and Mac), the Python that drives a render, and the edits the plugin
+  is sent for a grid over every writable control. So a changed table in the pack's
+  manifest is another build, and a reworded note is not.
+- **A failure of the plugin or its server stops the run** (exit 2, no score): it never
+  sounds, or answers with a short or unreadable file. A silent setting does not.
+- **A state that is silent on the server's quiet tone is judged by the DI** (next section).
+- **The search space is unchanged**: 125 controls. A run screens only the continuous ones
+  that are live under its template, and a switch such as the effects section moves only
+  with `--enumerate`.
+
+#### A state that is silent on the quiet tone
+
+Before each render the server plays a -60 dBFS tone until the plugin sounds. The Tone
+King X server calls a plugin that gives exact zeros for 94 blocks "not ready" and renders
+nothing. On Morgan a valid state can do that, whatever makes it do so, and the first such
+state stopped the run. Measured on 2026-12-26 (53 renders, one factory preset per amp):
+
+| Gate on, threshold 0 dB | On the tone |
+|---|---|
+| PR12, effects section off (as stored) | silent. It sounds with the gate off, the effects section on, the pedal section off, or +24 dB of input gain |
+| AC20, effects section on (as stored) | sounds after 14 blocks; silent with the effects section off |
+| SW50R, effects section on (as stored) | sounds after 1 block, with the effects section off too |
+
+The gate has to be on, but that is not enough. The AC20's effects section makes a sound of
+its own (-244 dBFS with a silent DI), which hides the shut gate. A first rule, that a gate
+threshold above the tone's level is what silences it, was written before the sweep and
+**rejected** by it: the PR12 sounded at -58, -50, -40 and -30 dB. Why the SW50R and the
+PR12 without pedals sound is not known. Where such a preset did render at 0 dB, the played
+DI came through at -3 to 0 dBFS, so silence on the tone does not mean a silent setting. A
+screen tries that end whenever the gate is on, as it is in 102 of the 107 factory presets.
+
+So `match`'s server renders the DI in that case too, after the same allocation, and says
+that the tone gave no sound. If the DI sounds, it is a normal render. If it gives exact
+zeros, the renderer makes two more renders, once per setting and DI: a state known to sound,
+then the setting again. If the known state sounds and the setting is silent again, it is
+scored as silent. If the known state gives no sound, the plugin is down; if the setting now
+sounds, the first plugin instance was bad. Both stop the run, and the second render's sound
+is never used. These renders are not in the budget's count; `match` prints them on a line
+of their own.
+
+Checked on the plugin on 2026-12-27 (402 renders, the predictions and what decides
+shipping written first):
+
+| Check | Renders | Result |
+|---|---|---|
+| The two states above that are silent on the tone, through the DI | 4 | both sound (peaks -2.6 and -3.4 dBFS) and start within 5 ms of the DI. With 3 s of silence before the DI instead of 1.5 s: the same start to 2 samples, each half second within 0.9 dB |
+| 13 other extreme settings, and the state known to sound | 14 | bit-identical to the first server's renders, 13 of 13; the known state sounds |
+| 12 factory presets in two processes and two orders, no warm-up | 24 | bit-identical, 12 of 12 |
+| Morgan's EQ basis | 69 | five repeats identical; at most 0.009 dB per dB from the old basis |
+| A `match` screen from that PR12 preset | 86 | ends with a result. The gate's 0 dB end is silent on the tone and gets a score; no failed trial, one silent one (drive 1's level at 0) |
+| A `match` with `--enumerate fxParameters/sectionActive` | 97 | none of the 30 trials from the first section-off try on is silent or failed |
+| The same on 0.7.144 | 108 | all 30 silent, 17 of them with the section on again |
+
+Not seen on the plugin: a setting silent on the tone and with the DI too, so the two extra
+renders and the two faults they can raise have been tested on a stand-in only. The two
+matches show that `match` no longer goes silent. They do not show that it sounds closer:
+their budgets and references differ.
+
+The listening tools still render Morgan as they did (`scripts/_listening_renderer.py`),
+and so does `generate`. Nobody has listened to these renders.
+
 ## Method limits
 
 - Audio Unit metadata covers only published controls.

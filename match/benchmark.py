@@ -389,6 +389,7 @@ def compare_baselines(renderer, space: Space, probe_di, seed: Mapping,
 
     from analysis.fingerprint import fingerprint
     from match import invert, search
+    from match.renderer import PluginFault
 
     rng = np.random.default_rng(11) if rng is None else rng
     unknown = [arm for arm in arms if arm not in ARMS]
@@ -506,6 +507,8 @@ def compare_baselines(renderer, space: Space, probe_di, seed: Mapping,
                     profile, invert, search, copy.deepcopy(search_state),
                     pack_id, amp, switches, selectors,
                     reference_audio=rendered.audio)
+            except PluginFault:
+                raise       # no arm's failure: the plugin is down for every target
             except (ValueError, RuntimeError) as e:
                 outcome.failed = True
                 outcome.error = f"{type(e).__name__}: {e}"
@@ -612,6 +615,8 @@ def compare_baselines(renderer, space: Space, probe_di, seed: Mapping,
                         return
                     try:
                         outcomes, caveats = one_target(index, member, own_scorer)
+                    except PluginFault:
+                        raise
                     except Exception as unexpected:   # noqa: BLE001
                         # A target that dies outside the arm loop — its truth
                         # render, or building its evaluator — is recorded as a

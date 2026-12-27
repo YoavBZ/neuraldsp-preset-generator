@@ -17,6 +17,8 @@ For an AC20 alternative, render the DI and full effective settings through
 `AudioUnitRenderer(process_policy="fresh")`. Pass its private `*.render.json`
 record using `--a-render-record` or `--b-render-record`. The builder verifies
 that the record hashes the exact audio and names AC20 with a fresh process.
+Audition exports of a completed `match` need no such record since 0.7.145: Morgan
+renders there in a new plugin instance every time, and the key records that renderer.
 The same bare file must be used for objective scoring. Morgan's AC20 on a reused
 instance changes with prior renders, by as much as about 0.09 unpaired-v1 in a
 separate tooling check; warm-up does not clear it. Historical AC20 audio remains

@@ -253,10 +253,6 @@ def main() -> None:
         amp_models = (_amp_model(template_values), _amp_model(candidate_settings))
     else:
         amp_models = ("non-Morgan", "non-Morgan")
-    if "AC20" in amp_models:
-        die("AC20 listening renders must use a fresh Audio Unit process. Render each "
-            "alternative with render_listening_guitar.py, then build a new blind "
-            "comparison from those files; this exporter binds reused-render trials")
 
     source_binding = candidate_binding_sha256(validated)
     summary_sha = _sha256(run_dir / "summary.json")
@@ -296,7 +292,11 @@ def main() -> None:
         recorded = summary.get("renderer") or {}
         if not same_renderer(recorded, metadata.as_dict()):
             from match.preroll import predates_isolate, predates_preroll
+            from match.renderer_offline import PREDATES_OFFLINE, predates_offline
 
+            if predates_offline(recorded, metadata.as_dict()):
+                die(f"the completed run was scored {PREDATES_OFFLINE}. Rerun the match "
+                    "before collecting a listening verdict")
             if predates_isolate(recorded, metadata.as_dict()):
                 die("the completed run was scored before Morgan renders started "
                     "isolating each state write; the plugin did not change. Rerun the "
@@ -354,6 +354,7 @@ def main() -> None:
             target_id=args.target_id,
             comparison_id=args.comparison_id,
             amp_models=amp_models,
+            renderer=metadata.as_dict(),
             hidden_repeats=args.hidden_repeats,
             catch_trial=args.catch_trial,
         )

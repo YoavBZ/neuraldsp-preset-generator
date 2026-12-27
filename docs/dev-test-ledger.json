@@ -37147,5 +37147,32 @@
   },
   "outcome": "passed by the orchestrator's rule (no MQ code was declared for it beyond MQ-model-waits): the model path writes the same preset on Morgan Amps Suite X (X's layout, from X's factory start, one cabStereo), 12 renders, about 28 s, exit 0, check_recipe accepted X",
   "renders": 12
+ },
+ "phase_morgan_match_offline_basis": {
+  "ran": "2026-12-27, from 735fd6df: scripts/measure_eq_basis.py --pack morgan through match's offline renderer (0.7.145), 69 renders, one process, no other render process",
+  "replaces": "packs/morgan/eq_basis.json as phase_masx_product_checks_outcome's eq-basis row shipped it (MQ-basis-ships, sha256 b39bf689...). That row stands as run: it was measured on the reused instance, which match no longer uses, so inversion refused the file. The plugin did not change (1.0.0)",
+  "predicted": "filed before any render: the five repeats identical (floor 0); at most 0.19 dB per dB from the old basis anywhere, and under 0.02 on average",
+  "result": {
+   "loads": true,
+   "floor_db": 0.0,
+   "sha256": "d2815787456d1a3c9b0c2312f5fd2896fda85341640f33169fbb45ce14bef8b2",
+   "renderer_build": "audio-unit-renderer-offline-25230ebf55e5",
+   "against_the_old_basis_db_per_db": {
+    "ac20": {
+     "max": 0.0066,
+     "mean": 0.00067
+    },
+    "pr12": {
+     "max": 0.0089,
+     "mean": 0.00083
+    },
+    "sw50r": {
+     "max": 0.0074,
+     "mean": 0.0008
+    }
+   }
+  },
+  "outcome": "the prediction held; the new basis ships with 0.7.145",
+  "renders": 69
  }
 }

@@ -33,7 +33,11 @@ caller's, and every stage reports what it used so the arithmetic is checkable.
 
 from __future__ import annotations
 
+import functools
+import hashlib
+import json
 import math
+import pathlib
 import threading
 import time
 from dataclasses import dataclass, field
@@ -293,9 +297,19 @@ class Evaluator:
 
     # --- the one expensive call ---------------------------------------------
 
+    @property
+    def spent(self) -> int:
+        """What counts against the budget: every score asked for, rendered or cached.
+
+        A score from the cache costs no render, but it has to cost budget. Otherwise
+        the same command run again in the same folder searches further than the first
+        time and gives another preset.
+        """
+        return self.renders + self.cache_hits
+
     def evaluate(self, values: Mapping, di=None,
                  offset_db: float = 0.0, use_cache: bool = True) -> Candidate:
-        """Score one parameter vector. Counts against the budget unless cached.
+        """Score one parameter vector. Counts against the budget (`spent`), cached or not.
 
         `di` and `offset_db` travel together and both are recorded: a trial is
         "these parameters through this signal", so the same vector at a different
@@ -303,7 +317,7 @@ class Evaluator:
         `Store.best` from picking a candidate that only looked good because the DI
         was quieter.
         """
-        from match.renderer import RenderError, cache_key
+        from match.renderer import PluginFault, RenderError, cache_key
 
         settings = self._settings(values)
         signal = self.probe_di if di is None else di
@@ -338,6 +352,9 @@ class Evaluator:
         rendered = None
         try:
             rendered = self.renderer.render(signal, settings, di_sha256=di_sha)
+        except PluginFault:
+            # Not about this vector, so not a trial: the run stops.
+            raise
         except (RenderError, ValueError) as e:
             # A backend that cannot render one vector has not invalidated the run.
             # The trial is stored with its error so the failure rate is earned.
@@ -457,7 +474,7 @@ class Evaluator:
         # while the audio comes from a member.
         self.pool.verify_matches(self.renderer)
 
-        from match.renderer import RenderError, cache_key
+        from match.renderer import PluginFault, RenderError, cache_key
 
         metadata = self.renderer.metadata()
         signal = self.probe_di if di is None else di
@@ -490,6 +507,8 @@ class Evaluator:
             try:
                 try:
                     rendered = self.pool.render_one(signal, settings, di_sha)
+                except PluginFault:
+                    raise                       # reaches the caller through `failures`
                 except (RenderError, ValueError) as e:
                     error = f"{type(e).__name__}: {e}"
                 elapsed = (time.perf_counter() - started) * 1000.0
@@ -1640,7 +1659,7 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
             "switch position, run again with --enumerate for that control "
             "(--list-enumerable shows which ones), or edit the template."
         )
-    spent = evaluator.renders
+    spent = evaluator.spent
     # Every fixed cost, reserved: the screen has already been paid, the topology loop
     # will render each variant's own seed, the re-rank will render each shortlisted
     # candidate at two more input levels, and each fallback is one render. On a
@@ -1749,7 +1768,9 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
                 "correlation below 0.30, so their waveforms were compared unshifted "
                 "rather than applying an offset inferred from noise"
             )
-    if result.renders > budget:
+    cached = (f" ({result.cache_hits} of them answered from the cache)"
+              if result.cache_hits else "")
+    if evaluator.spent > budget:
         screen_fixed = "2 per parameter plus one baseline"
         if not evaluator.renderer.metadata().reproducible:
             screen_fixed += (
@@ -1757,18 +1778,18 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
                 "measure backend variation"
             )
         result.caveats.append(
-            f"the search made {result.renders} renders against a budget of "
+            f"the search took {evaluator.spent} renders{cached} against a budget of "
             f"{budget}. The screen costs {screen_fixed} and "
             f"cannot be part-paid, so a budget below {spent + reserved} is exceeded "
             f"rather than trimmed"
         )
-    elif budget - result.renders > max(10, budget // 5):
+    elif budget - evaluator.spent > max(10, budget // 5):
         # The other direction, which nothing reported: CMA-ES only spends whole
         # generations, so a budget that does not divide by λ leaves a remainder, and
         # a run that quietly used 70% of what it was given should say so rather than
         # let a caller conclude the budget was the constraint.
         result.caveats.append(
-            f"only {result.renders} of the {budget}-render budget was spent: the "
+            f"only {evaluator.spent} of the {budget}-render budget was spent{cached}: the "
             f"optimiser samples a whole generation at a time, so the remainder is "
             f"not enough for another one. A budget nearer a multiple of its "
             f"generation size would use more of it."
@@ -1912,6 +1933,25 @@ def supported_keys(renderer) -> Optional[set]:
 _supported_keys = supported_keys
 
 
+# What turns a render into a score. The profile is not here: a score depends on the
+# one it was given, whose contents are in the key beside this.
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCORING_SOURCES = tuple(_ROOT / name for name in (
+    "analysis/__init__.py", "analysis/align.py", "analysis/compare.py",
+    "analysis/features.py", "analysis/fingerprint.py", "analysis/io.py",
+    "match/search.py", "match/space.py", "packs/timing.py",
+))
+
+
+@functools.lru_cache(maxsize=None)
+def _sources_digest(sources: Tuple[pathlib.Path, ...]) -> str:
+    """Once a process: a file edited during a run does not change the code that runs."""
+    digest = hashlib.sha256()
+    for source in sources:
+        digest.update(source.name.encode("utf-8") + b"\0" + source.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
 def _scoring_key(render_key: str, target, profile: str, recipe: Mapping,
                  reference_audio_sha: Optional[str] = None) -> str:
     """The content address for a *score*, which is finer than the render's.
@@ -1928,10 +1968,12 @@ def _scoring_key(render_key: str, target, profile: str, recipe: Mapping,
     The whole target fingerprint is digested. The file hash alone is insufficient:
     two excerpts of one file are different targets, and naming one optional field
     here already failed when the provenance schema used different field names.
-    """
-    import hashlib
 
-    import json
+    And the scorer itself: `SCORING_SOURCES` and the profile's contents, not only its
+    name. Without them a rerun after an update was served the old scorer's scores
+    beside a starting point the new one had scored.
+    """
+    from analysis.compare import load_profile
 
     target_document = (target.to_dict() if callable(getattr(target, "to_dict", None))
                        else target)
@@ -1942,6 +1984,8 @@ def _scoring_key(render_key: str, target, profile: str, recipe: Mapping,
         str(render_key),
         target_digest,
         str(profile),
+        json.dumps(load_profile(profile), sort_keys=True),
+        _sources_digest(SCORING_SOURCES),
         canonical_settings(recipe),
         str(reference_audio_sha),
     ])
@@ -1949,8 +1993,6 @@ def _scoring_key(render_key: str, target, profile: str, recipe: Mapping,
 
 
 def _hash(audio) -> str:
-    import hashlib
-
     import numpy as np
 
     array = np.ascontiguousarray(np.asarray(audio, dtype=np.float32))

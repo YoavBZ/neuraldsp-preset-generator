@@ -416,6 +416,20 @@ lives in the linked documents. Last updated 2026-12-13.
   ([re-check: void](no-di-rule-under-the-judge-results.md)). With the same take's DI it
   searches; its known defects are fixed or parked, and its search objective is untested
   by ear (product steps; history in [roadmap-history.md](roadmap-history.md#product-steps-16-as-they-stood-on-2026-10-14), step 5).
+  - Morgan through the offline render server (0.7.145, the user's order of 2026-12-26; a repair, no board entry): a try with
+    the effects section off used to leave every later render of the run silent. `match`, its benchmark, the paired reference
+    and the EQ basis now share one renderer (`match/renderer_offline.py`) that opens a new plugin instance per render: the
+    section off plays (12 of 12 factory presets), a setting repeats bit for bit, all 125 controls stay in the search space
+    (a run screens only the live continuous ones; a switch moves only with `--enumerate`), and a plugin that never sounds
+    stops the run instead of scoring it. The same command again gives the same result, and a changed scorer is never served
+    old scores. An AC20 match can be auditioned. Records of the old renderer are refused or kept apart
+    ([the measurements](measuring-against-the-plugin.md#match-on-the-offline-server-07145-measured-2026-12-26)). `generate` is
+    unchanged. A valid state can be silent on the server's quiet test tone, which used to stop a run; `match`'s own copy of
+    the server now renders the DI all the same and judges that. Checked on the plugin on 2026-12-27 (455 renders with the 53 for
+    the cause): both such states play, 12 of 12 presets repeat between processes, Morgan's EQ basis is measured again (at most
+    0.009 dB per dB from the old one), and a real `match` has no silent trial after its first section-off try, where 0.7.144
+    has 30 of 30. That shows `match` no longer goes silent there (one SW50R run; a PR12 preset's screen; no AC20 `match` was
+    run), not that it sounds closer.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a

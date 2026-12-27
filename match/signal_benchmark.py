@@ -146,6 +146,7 @@ def compare_search_signals(renderer, space: Space, target_di, signals: Mapping,
 
     from analysis.fingerprint import fingerprint
     from match import benchmark, invert, search
+    from match.renderer import PluginFault
 
     if recordings is not None:
         recordings = list(recordings)
@@ -300,6 +301,8 @@ def compare_search_signals(renderer, space: Space, target_di, signals: Mapping,
                 if truth is not None:
                     outcome.parameter_mae, _ = benchmark.parameter_error(
                         space, truth, best.values, only=sampled)
+            except PluginFault:
+                raise       # no arm's failure: the plugin is down for every target
             except (ValueError, RuntimeError) as error:
                 outcome.failed = True
                 outcome.error = f"{type(error).__name__}: {error}"

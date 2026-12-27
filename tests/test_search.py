@@ -9,6 +9,7 @@ says it spends, and abstains where abstaining is right.
 from __future__ import annotations
 
 import math
+import pathlib
 from unittest import mock
 
 import pytest
@@ -997,6 +998,87 @@ def test_a_second_reference_is_not_served_the_first_ones_score(space, seed):
         before = a.renders
         a.evaluate(seed)
         assert a.renders == before
+
+
+def test_the_same_search_again_is_the_same_search(space, seed, target):
+    """Its scores come from the cache and still cost budget. When they were free, the
+    second run of one command searched further and gave another preset."""
+    with Store() as store:
+        runs = []
+        for run_id in ("first", "again"):
+            store.start_run(Run(run_id=run_id))
+            runs.append(S.search(SyntheticRenderer(), target, di(), space, seed,
+                                 budget=98, shortlist=2, store=store, run_id=run_id,
+                                 fallbacks=[seed], output_control="parameters/outputGain",
+                                 rng=np.random.default_rng(0)))
+    first, again = runs
+    assert again.renders == 0 and again.cache_hits == first.renders + first.cache_hits
+    assert [(c.values, c.total, c.by_level) for c in again.shortlist] == \
+        [(c.values, c.total, c.by_level) for c in first.shortlist]
+    # Nor does it claim that a budget it answered from the cache went unspent.
+    unspent = ["budget was spent" in " ".join(run.caveats) for run in runs]
+    assert unspent[0] == unspent[1]
+
+
+def test_an_interrupted_search_resumes_into_the_same_answer(space, seed, target):
+    class Stops(SyntheticRenderer):
+        left = 60
+
+        def _render(self, *args):
+            self.left -= 1
+            if self.left < 0:
+                raise KeyboardInterrupt
+            return super()._render(*args)
+
+    def go(renderer, store, run_id):
+        store.start_run(Run(run_id=run_id))
+        return S.search(renderer, target, di(), space, seed, budget=98, shortlist=2,
+                        store=store, run_id=run_id, rng=np.random.default_rng(0))
+
+    with Store() as store, Store() as clean:
+        with pytest.raises(KeyboardInterrupt):
+            go(Stops(), store, "interrupted")
+        resumed, whole = go(SyntheticRenderer(), store, "resumed"), go(SyntheticRenderer(), clean, "whole")
+    assert resumed.renders == whole.renders - 60
+    assert [(c.values, c.total) for c in resumed.shortlist] == [(c.values, c.total) for c in whole.shortlist]
+
+
+def test_another_scorer_is_never_served_the_old_ones_scores(
+        space, seed, target, monkeypatch, tmp_path):
+    """Not a changed source, and not a changed profile under its old name."""
+    import copy
+    import shutil
+
+    from analysis import compare
+
+    root = pathlib.Path(S.__file__).resolve().parents[1]
+    assert {path.relative_to(root).as_posix() for path in S.SCORING_SOURCES} >= {
+        "analysis/compare.py", "analysis/features.py", "analysis/fingerprint.py",
+        "analysis/io.py", "analysis/align.py", "match/search.py"}
+
+    with Store() as store:
+        store.start_run(Run(run_id="r"))
+
+        def hits():
+            evaluator = S.Evaluator(SyntheticRenderer(), target, di(), space,
+                                    store=store, run_id="r", recipe=seed)
+            evaluator.evaluate(seed)
+            return evaluator.cache_hits
+
+        assert (hits(), hits()) == (0, 1)
+        for changed in S.SCORING_SOURCES:
+            copied = tmp_path / changed.name
+            shutil.copy(changed, copied)
+            copied.write_text(copied.read_text() + "\n# another scorer\n")
+            with monkeypatch.context() as patched:
+                patched.setattr(S, "SCORING_SOURCES", tuple(
+                    copied if source == changed else source for source in S.SCORING_SOURCES))
+                assert hits() == 0, changed
+        profiles = copy.deepcopy(compare._profiles())
+        profiles["unpaired-v1"]["weights"]["level"] = 0.5
+        with monkeypatch.context() as patched:
+            patched.setattr(compare, "_profiles", lambda: profiles)
+            assert hits() == 0
 
 
 def test_two_excerpts_of_one_file_have_different_score_keys(seed):
