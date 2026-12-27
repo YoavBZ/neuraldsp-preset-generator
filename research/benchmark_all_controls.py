@@ -482,6 +482,8 @@ class Context:
     def child(self, argv, log, over=None):
         """Run one command. `over()` says why it must stop, asked every WATCH_S; only this child is ever signalled."""
         self.out.mkdir(parents=True, exist_ok=True)
+        if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:   # a script's `&` job ignores it, and its children would too
+            signal.signal(signal.SIGINT, signal.default_int_handler)
         with log.open("a") as handle:
             child = subprocess.Popen([sys.executable, *map(str, argv)], cwd=PLUGIN_ROOT, stdout=handle,
                                      stderr=subprocess.STDOUT)

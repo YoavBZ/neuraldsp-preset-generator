@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import pathlib
 import shutil
 import sqlite3
@@ -184,17 +185,77 @@ def test_every_render_is_counted_and_a_cut_off_command_at_its_most(tmp_path):
 def test_a_running_command_is_stopped_at_the_total(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "WATCH_S", 0.05)
     ctx = R.Context(tmp_path, renderer="synthetic")
-    log = tmp_path / "log"
-
-    def over():                 # not before the child runs: a signal that finds Python still starting leaves no trace
-        return "the step has spent its renders" if "up" in log.read_text() else None
+    asked = iter([None, None, "the step has spent its renders"])
     slow = tmp_path / "slow.py"
-    slow.write_text("import time\nprint('up', flush=True)\ntime.sleep(60)\n")
+    slow.write_text("import time\ntime.sleep(60)\n")
     with pytest.raises(R.Stop, match="spent its renders"):
-        ctx.child([slow], log, over)
-    assert "KeyboardInterrupt" in log.read_text()
+        ctx.child([slow], tmp_path / "log", lambda: next(asked))
+    assert "KeyboardInterrupt" in (tmp_path / "log").read_text()
     with pytest.raises(R.Stop, match="ended with 1"):
         ctx.child(["-c", "raise SystemExit(1)"], tmp_path / "log")
+
+
+# A render server that is a real process and no plugin: ready at once, never done with a render, gone when told to quit.
+# Nobody waits for it for longer than the alarm.
+SERVER = """#!{python}
+import json, os, pathlib, signal, sys
+note = pathlib.Path({note!r})
+signal.alarm(20)
+print(json.dumps({{"ready": True, "xml_state": True, "version": "1.0.0"}}), flush=True)
+for line in sys.stdin:
+    if "out" in json.loads(line):
+        note.write_text(str(os.getpid()))
+    if "quit" in json.loads(line):
+        break
+"""
+# `match_preset.py` itself, with that server where the compiled one goes.
+MATCH = """
+import pathlib, sys
+sys.path[:0] = [{root!r}, {root!r} + "/scripts"]
+import _cli, match_preset
+from match import renderer_au
+def build(self, source, output):
+    output.write_text(pathlib.Path({server!r}).read_text())
+    output.chmod(0o755)
+renderer_au.AudioUnitRenderer._compile = build
+_cli.guarded(match_preset.main)
+"""
+RUNNER = """
+import pathlib, signal, sys
+sys.path[:0] = [{root!r}, {root!r} + "/scripts"]
+from research import benchmark_all_controls as R
+print("ignored at the start:", signal.getsignal(signal.SIGINT) is signal.SIG_IGN, flush=True)
+R.WATCH_S = 0.05
+out, note = pathlib.Path({out!r}), pathlib.Path({note!r})
+try:
+    R.Context(out, renderer="synthetic").child(sys.argv[1:], out / "log",
+                                               lambda: "the renders are used up" if note.exists() else None)
+except R.Stop as stop:
+    print("stopped:", stop)
+"""
+
+
+def test_a_script_s_background_job_still_stops_match_and_its_server(tmp_path):
+    """A script's `&` job ignores SIGINT and hands that on. The stop at the total has to reach `match` all the same."""
+    np, sf = pytest.importorskip("numpy"), pytest.importorskip("soundfile")
+    pytest.importorskip("scipy"), pytest.importorskip("pyloudnorm")
+    t = np.arange(96000)
+    sf.write(str(tmp_path / "di.wav"), 0.5 * np.exp(-(t % 12000) / 4000.0) * np.cos(t * 0.05), 48000)
+    names = dict(python=sys.executable, root=str(ROOT), note=str(tmp_path / "server.pid"),
+                 server=str(tmp_path / "server.py"), out=str(tmp_path / "out"))
+    for name, text in (("server.py", SERVER), ("match.py", MATCH), ("runner.py", RUNNER)):
+        (tmp_path / name).write_text(text.format(**names))
+    match = [tmp_path / "match.py", "--template", SAMPLE, "--reference", tmp_path / "di.wav", "--reference-mode",
+             "isolated_stem", "--probe-di", tmp_path / "di.wav", "--renderer", "swift", "--no-invert",
+             "--out-dir", tmp_path / "run"]
+    done = subprocess.run(["sh", "-c", '"$@" & wait $!', "sh", sys.executable, str(tmp_path / "runner.py"), *map(str, match)],
+                          capture_output=True, text=True, timeout=120, cwd=ROOT)
+    log = (tmp_path / "out/log").read_text()
+    assert "ignored at the start: True" in done.stdout, done.stdout + done.stderr
+    assert "stopped: the renders are used up" in done.stdout, done.stdout + done.stderr + log
+    assert "stopped." in log and "Traceback" not in log                  # match's own words when it is interrupted
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((tmp_path / "server.pid").read_text()), 0)           # signal 0 only asks whether it is there
 
 
 def test_the_extension_needs_its_flag_and_the_rules_word():
