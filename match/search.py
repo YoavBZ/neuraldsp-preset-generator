@@ -2098,7 +2098,8 @@ class _Passes:
             time_knob = _dimension(self.space, ECHO_TIME)
             woken = [d for d in woken if d.path != ECHO_TIME]
             tried[ECHO_TIME] = [_get(values, time_knob)]
-            for other in echo[1:]:
+            # A delay that was already on leaves a peak at its own time as well.
+            for other in echo[1:] if self._is(base.values, ECHO_SWITCH, True) else ():
                 candidate = self._score(self._at_echo(values, other))
                 tried[ECHO_TIME].append(_get(candidate.values, time_knob))
                 if self._closer(current, candidate):
@@ -2110,8 +2111,11 @@ class _Passes:
                 if self._closer(current, candidate):
                     current = candidate
         for choice in (d for d in woken if not d.continuous):
+            settings = self.moves(current.values, choice)[0]
+            if not settings and _get(values, choice) == _get(base.values, choice):
+                continue                     # woken, and there is nothing to try on it
             tried[choice.path] = [_get(values, choice)]
-            for setting in self.moves(current.values, choice)[0]:
+            for setting in settings:
                 tried[choice.path].append(setting)
                 candidate = self._score(self._with(current.values, choice, setting))
                 if self._closer(current, candidate):

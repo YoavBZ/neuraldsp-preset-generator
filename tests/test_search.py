@@ -2017,3 +2017,482 @@ def test_on_a_noisy_backend_a_trim_within_the_repeat_spread_is_kept(space, seed)
     kept, records = S.level_trim(evaluator, [lucky], space, OUTPUT, floor=10.0)
     assert records[0]["applied"] is False and kept[0] is lucky
     assert "could not be scored" in records[0]["reason"]
+
+
+# --- the passes: every other live control ------------------------------------
+
+
+def short_di():
+    return fx.plucks(seconds=1.6, gap=0.4, seed=13)
+
+
+class WholePack(SyntheticRenderer):
+    """Takes every control of the pack. Those the chain does not model do nothing."""
+
+    def parameter_specs(self):
+        from packs.loader import load_pack
+
+        return load_pack("morgan").parameters
+
+    def _render(self, di, settings):
+        modelled = {"/".join(key) for key in refchain.PARAMETERS}
+        return super()._render(di, {path: value for path, value in (settings or {}).items()
+                                    if path in modelled})
+
+
+def at(path):
+    module, _, key = path.rpartition("/")
+    return module, key
+
+
+def paired(space, truth, di, renderer=None):
+    """`(target, samples)`: `truth` played through the DI, as a paired reference."""
+    scorer = S.Evaluator(renderer or SyntheticRenderer(), printed(di), di, space)
+    audio = scorer.renderer.render(di, scorer._settings(truth)).audio
+    return fingerprint(io.from_samples(audio, SR), regime="paired_di", excerpt_s=None), audio
+
+
+def planned(space, start, truth, di, renderer=None, searched=(), room=10_000):
+    """The passes at `start`, with nothing before them."""
+    target, audio = paired(space, truth, di)
+    evaluator = S.Evaluator(renderer or SyntheticRenderer(), target, di, space,
+                            profile="paired-v2", recipe=start, reference_audio=audio)
+    plan = S._Passes(evaluator, list(searched), {})
+    plan.start(S.Candidate(values=dict(start)), limit=room)
+    return plan
+
+
+def scored(whole, a, b, drop=()):
+    """A constructed candidate: one timbre term per passage."""
+    def terms(value):
+        return None if value is None else {
+            "timbre": {"tilt": value, **({} if "mfcc" in drop else {"mfcc": 1.0})}}
+
+    return S.Candidate(values={}, objectives={"total": whole}, total=whole, lufs=-20.0,
+                       passages={"whole": terms(whole), "a": terms(a), "b": terms(b)})
+
+
+def judging(measurable=("a", "b")):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        profile="paired-v2", target=SimpleNamespace(source={"lufs_i": -20.0}),
+        _halves={"parts": {name: (None, name in measurable or None, None)
+                           for name in ("a", "b")}})
+
+
+def test_a_change_is_kept_only_when_the_whole_and_both_halves_come_closer():
+    before = scored(1.0, 1.0, 1.0)
+    kept = S.judge_change(judging(), before, scored(0.8, 0.9, 0.9))
+    assert kept["kept"] and kept["whole"] == pytest.approx(-0.2)
+
+    split = S.judge_change(judging(), before, scored(0.8, 0.5, 1.1))
+    assert not split["kept"] and split["half_b"] > 0 > split["half_a"]
+    # The looser rule would have kept it: logged, never used.
+    assert split["mean_of_halves"] < 0 and split["kept_on_mean"]
+    assert "not on each half" in split["reason"]
+
+    assert not S.judge_change(judging(), before, scored(1.1, 0.9, 0.9))["kept"]
+    same = S.judge_change(judging(), before, scored(1.0, 1.0, 1.0))
+    assert not same["kept"] and same["reason"] == "it made no difference to the sound"
+
+
+def test_a_half_only_the_candidate_cannot_be_measured_on_refuses_it():
+    before, after = scored(1.0, 1.0, 1.0), scored(0.5, 0.5, None)
+    refused = S.judge_change(judging(), before, after)
+    assert not refused["kept"] and "could not be measured" in refused["reason"]
+    assert refused["mean_of_halves"] is None
+    # The reference has nothing there: that half judges nothing.
+    assert S.judge_change(judging(("a",)), before, after)["kept"]
+    # Only the setting before it had nothing there: no reason to refuse.
+    assert S.judge_change(judging(), scored(1.0, 1.0, None), scored(0.5, 0.5, 0.5))["kept"]
+
+
+def test_two_sides_are_compared_on_the_terms_both_have():
+    """Without its `mfcc` term the candidate's own mean falls from 0.95 to 0.92 while
+    the one term they share gets worse."""
+    before, after = scored(0.95, 0.9, 0.9), scored(0.92, 0.92, 0.92, drop=("mfcc",))
+    for passage in ("whole", "a", "b"):
+        before.passages[passage]["timbre"]["tilt"] = 0.9
+    record = S.judge_change(judging(), before, after)
+    assert record["whole"] < 0 and record["half_a"] == pytest.approx(0.02)
+    assert not record["kept"] and "term of the score dropped out" in record["reason"]
+    # An echo on one side only is a term, not a missing measurement: finding it counts.
+    without = {"ambience": {"delay_present": 1.0}}
+    found = {"ambience": {"delay_time": 0.1, "delay_feedback": 0.1}}
+    assert S._change_on_shared_terms("paired-v2", without, found) == pytest.approx(-1.0)
+    assert S._change_on_shared_terms("paired-v2", {}, without) == pytest.approx(1.0)
+
+
+class AfterDrive(SyntheticRenderer):
+    """Changes the render whenever drive 1 is on, and asks for a silence check."""
+
+    def __init__(self, change):
+        super().__init__()
+        self.change, self.check_renders = change, 0
+
+    def _render(self, di, settings):
+        audio = super()._render(di, settings)
+        if not (settings or {}).get("drive1/drive1Active"):
+            return audio
+        audio = self.change(audio)
+        self.check_renders += 0 if np.any(audio) else 2
+        return audio
+
+
+def cut_short(audio):
+    audio = audio.copy()
+    audio[len(audio) // 2:] = 0.0
+    return audio
+
+
+@pytest.mark.parametrize("change, result, reason", [
+    (np.zeros_like, "silent", "silent"),
+    (lambda audio: audio * 10 ** (-90 / 20), "too quiet", "too quiet"),
+    (cut_short, "scored", ""),
+])
+def test_a_switch_that_silences_the_preset_is_a_refused_try(space, seed, change, result,
+                                                             reason):
+    """Not a stop, never kept, and named. The last one is a gate shutting for half the
+    excerpt: that half cannot be measured, which must not switch off its check."""
+    plan = planned(space, seed, seed, short_di(), AfterDrive(change))
+    plan.switches()
+    decision = next(d for d in plan.decisions if d["control"] == "drive1/drive1Active")
+    assert not decision["kept"] and decision["result"] == result
+    assert reason in decision["reason"]
+    assert not plan.best.values[at("drive1/drive1Active")]
+    row = plan.coverage(plan.best.values, {}, None)["drive1/drive1Active"]
+    assert row["status"] == S.FLIPPED and not row["kept"]
+    assert row.get("silent_at", []) == ([True] if result == "silent" else [])
+    if result == "scored":
+        measured = plan._score(plan._with(plan.best.values, S._dimension(
+            space, "drive1/drive1Active"), True))
+        assert measured.passages["b"] is None and measured.passages["a"] is not None
+        assert "half" in S.judge_change(plan.evaluator, scored(9.0, 9.0, 9.0),
+                                        measured)["reason"]
+
+
+def test_a_plugin_fault_is_not_a_silent_setting(space, seed):
+    from match.renderer import PluginFault
+
+    def down(audio):
+        raise PluginFault("the plugin never started to sound")
+
+    with pytest.raises(PluginFault):
+        planned(space, seed, seed, short_di(), AfterDrive(down)).switches()
+
+
+def test_a_setting_silent_on_the_tone_alone_scores_like_any_other(space, seed, target):
+    """The backend renders the DI anyway; what it had to check costs no budget."""
+    class ToneSilent(SyntheticRenderer):
+        check_renders = 0
+        _tone_sounded = False
+
+        def _render(self, *args):
+            self.check_renders += 2
+            return super()._render(*args)
+
+    plain, quiet = (S.Evaluator(made, target, di(), space, recipe=seed)
+                    for made in (SyntheticRenderer(), ToneSilent()))
+    result = S.SearchResult()
+    stage = S._stage_recorder(quiet, result)
+    one, other = plain.evaluate(seed), quiet.evaluate(seed)
+    stage("screen", other.total)
+    assert one.total == other.total and not other.silent
+    assert result.stages == [{"name": "screen", "renders": 1, "from_cache": 0,
+                              "known_sounding": 2, "score": other.total}]
+
+
+@pytest.mark.parametrize("time_ms", [90.0, 333.0, 700.0])
+def test_the_echo_time_is_read_from_the_waveforms(space, seed, time_ms):
+    """To the millisecond, with the tone off, and past an echo the candidate has."""
+    truth = {**seed, at("delay/delayActive"): True, at("delay/delayTime"): time_ms,
+             at("delay/delayMix"): 30.0}
+    di = fx.plucks(seconds=2.5, gap=0.9, seed=13)
+    _, reference = paired(space, truth, di)
+    off = {**seed, at(f"{AMP}Amp/{AMP}Treble"): 60.0, at(f"{AMP}Amp/{AMP}Bass"): 40.0}
+    wrong = {**truth, at("delay/delayTime"): 500.0}
+    assert S.echo_times_ms(reference, paired(space, off, di)[1], SR)[0] == \
+        pytest.approx(time_ms, abs=1.0)
+    assert min(abs(found - time_ms) for found in S.echo_times_ms(
+        reference, paired(space, wrong, di)[1], SR)) <= 1.0
+    assert S.echo_times_ms(reference, np.zeros_like(reference), SR) == []
+
+
+# One effect the target has and the start lacks, its own knobs wrong, everything else
+# right: every effect the chain has.
+EFFECTS = {
+    "compressor/compressorActive": ({"compressorCompression": 80.0, "compressorLevel": 60.0},
+                                    {"compressorCompression": 20.0, "compressorLevel": 20.0}),
+    "drive1/drive1Active": ({"drive1Drive": 70.0, "drive1Level": 60.0, "drive1Tone": 70.0},
+                            {"drive1Drive": 20.0, "drive1Level": 90.0, "drive1Tone": 20.0}),
+    f"{AMP}Amp/{AMP}Bright": ({}, {}),
+    "delay/delayActive": ({"delayTime": 310.0, "delayMix": 35.0, "delayFeedback": 30.0},
+                          {"delayTime": 640.0, "delayMix": 20.0, "delayFeedback": 60.0}),
+    "reverb/reverbActive": ({"reverbMix": 40.0, "reverbDecay": 2.5, "reverbPreDelay": 20.0},
+                            {"reverbMix": 20.0, "reverbDecay": 20.0, "reverbPreDelay": 120.0}),
+    "parameters/gateActive": ({"gateThreshold": -70.0}, {"gateThreshold": -20.0}),
+}
+
+
+@pytest.mark.parametrize("switch", list(EFFECTS))
+def test_a_missing_effect_is_switched_on_and_its_knobs_tuned(space, seed, switch):
+    right, wrong = EFFECTS[switch]
+    module = at(switch)[0]
+    truth = {**seed, at(switch): True, **{(module, k): v for k, v in right.items()}}
+    start = {**truth, at(switch): False, **{(module, k): v for k, v in wrong.items()}}
+    plan = planned(space, start, truth, di())
+    before = plan.best.total
+    plan.switches()
+    row = plan.coverage(plan.best.values, {}, None)[switch]
+    assert row["status"] == S.FLIPPED
+    assert plan.best.values[at(switch)] is True and row["kept"]
+    assert plan.best.total < 0.6 * before
+    if wrong:
+        assert any(plan.best.values[(module, key)] != value for key, value in wrong.items())
+    if switch == S.ECHO_SWITCH:
+        assert plan.best.values[at(S.ECHO_TIME)] == pytest.approx(310.0, abs=1.0)
+
+
+def test_a_delay_whose_best_mix_is_zero_was_tried_in_name_only(space, seed):
+    """The reference is the start itself, so there is no echo to find."""
+    plan = planned(space, seed, seed, short_di())
+    plan.switches()
+    row = plan.coverage(plan.best.values, {}, None)[S.ECHO_SWITCH]
+    assert row["status"] == "switched on, echo time not found" and not row["kept"]
+    assert "in name only" in row["reason"]
+
+
+def test_what_is_tried_and_what_is_left_to_the_user_or_the_host(space, seed):
+    start = {**seed, at("delay/delayActive"): True, at("delay/delaySync"): 1,
+             at("tremolo/tremoloActive"): True, at("tremolo/tremoloSync"): True,
+             at("cabParameters/leftCabActive"): True,
+             at("cabParameters/rightCabActive"): False}
+    plan = S._Passes(S.Evaluator(WholePack(), printed(short_di()), short_di(), space),
+                     [], {})
+
+    def moves(path, values=start):
+        return plan.moves(values, S._dimension(space, path))[0]
+
+    live = plan.live(start)
+    assert moves("selectedAmp") == [] and moves("delay/delaySyncNote") == []
+    # A synced time is dead: the mode is tried off sync, and that wakes the time.
+    assert S.ECHO_TIME not in live and "delay/delayTempo" not in live
+    assert "tremolo/tremoloRate" not in live
+    assert moves("delay/delaySync") == [0] and moves("tremolo/tremoloSync") == [False]
+    freed, woken = plan._changed(start, S._dimension(space, "delay/delaySync"), 0, [321.4])
+    assert [d.path for d in woken] == [S.ECHO_TIME]
+    assert freed[at(S.ECHO_TIME)] == 321.0
+    assert moves("delay/delaySync", freed) == []
+    # Ten microphones, less the one in use; the user's own file is not one of them.
+    assert moves("cabParameters/leftMicType") == list(range(1, 10))
+    # A mic acts through its own cab, and turning that cab on wakes it.
+    assert "cabParameters/rightMicType" not in live
+    _, woken = plan._changed(start, S._dimension(space, "cabParameters/rightCabActive"),
+                             True, [])
+    assert {"cabParameters/rightMicType", "cabParameters/rightCabPosition",
+            "cabParameters/rightCabPhase"} <= {d.path for d in woken}
+    # Morgan X has one stereo switch.
+    assert "cabParameters/leftCabStereo" in live
+    assert "cabParameters/rightCabStereo" not in {d.path for d in woken}
+
+    # A delay switched on out of a synced template starts off sync at the time read.
+    off = {**start, at("delay/delayActive"): False}
+    on, woken = plan._changed(off, S._dimension(space, S.ECHO_SWITCH), True, [250.0])
+    assert on[at("delay/delaySync")] == 0 and on[at(S.ECHO_TIME)] == 250.0
+    assert S.ECHO_TIME in {d.path for d in woken}
+
+
+@pytest.fixture(scope="module")
+def whole_run(space, seed):
+    """One search with the passes over every control of the pack, its budget
+    automatic, and the same command again from its store. The search before the
+    passes is cut to one round: the test below holds its depth."""
+    start = {**seed, at("cabParameters/leftCabActive"): True,
+             at("compressor/compressorCompression"): 20.0}
+    truth = {**start, at("compressor/compressorActive"): True,
+             at("compressor/compressorCompression"): 85.0,
+             at(f"{AMP}Amp/{AMP}Volume"): 70.0}
+    target, audio = paired(space, truth, short_di())
+    runs = []
+    with Store() as store, mock.patch.object(S, "SEARCH_RENDERS", 1):
+        for run_id in ("first", "again"):
+            store.start_run(Run(run_id=run_id))
+            runs.append(S.search(
+                WholePack(), target, short_di(), space, start, budget=None,
+                profile="paired-v2", reference_audio=audio, store=store, run_id=run_id,
+                fallbacks=[start], output_control="parameters/outputGain",
+                rng=np.random.default_rng(0), passes=True))
+        silent = sum(bool(trial.silent) for trial in store.trials("first"))
+    return start, runs, silent
+
+
+def test_the_stages_add_up_and_stay_inside_the_budget(space, whole_run):
+    start, (run, again), silent_trials = whole_run
+    assert [stage["name"] for stage in run.stages] == [
+        "screen", "optimiser", "switches and options", "weak knobs", "refinement",
+        "output level", "re-rank"]
+    assert sum(stage["renders"] for stage in run.stages) == run.renders + run.cache_hits
+    assert run.renders + run.cache_hits <= run.budget == sum(run.budget_parts.values())
+    scores = [stage["score"] for stage in run.stages[1:5]]
+    assert scores == sorted(scores, reverse=True)
+    assert [s["stop_after_pass"] for s in run.snapshots] == [0, 1, 2, 3]
+    assert [s["score"] for s in run.snapshots] == scores
+
+    need = S.passes_budget(WholePack(), space, start, trim=True, search_renders=1)
+    assert need["automatic_least"] <= run.budget <= need["automatic_most"]
+    # The same command again: every score from the cache, the halves and the echo
+    # times with them, and the same answer. A silent setting is never cached.
+    assert again.renders == silent_trials
+    assert again.renders + again.cache_hits == run.renders + run.cache_hits
+    assert again.decisions == run.decisions and again.coverage == run.coverage
+    assert [(c.values, c.total) for c in again.shortlist] == \
+        [(c.values, c.total) for c in run.shortlist]
+
+
+def test_every_control_has_one_row_and_a_reason(space, whole_run):
+    _, (run, _), _ = whole_run
+    controls = {d.path for d in space.dimensions} | {
+        path.lstrip("/") for path in space.excluded}
+    assert set(run.coverage) == controls and len(controls) == 132
+    assert all(row["reason"] and row["status"] for row in run.coverage.values())
+    status = {path: row["status"] for path, row in run.coverage.items()}
+    # Nothing live is left over: what was not tried is another amp's, asleep behind
+    # a second switch, or somebody else's to choose.
+    amp_owned = {p for p in controls if p.startswith(("pr12", "ac20"))}
+    left = {p for p in controls - amp_owned if status[p] == S.NOT_TRIED}
+    assert left == {
+        "selectedAmp", "name", "version", "parameters/transpose",
+        "cabParameters/leftChosenIRFilePath", "cabParameters/rightChosenIRFilePath",
+        "cabParameters/leftRoomMicType", "cabParameters/rightRoomMicType",
+        "cabParameters/rightCabStereo", "delay/delayTempo", "delay/delaySyncNote",
+        "tremolo/tremoloSyncNote", "delay/delaySync", "tremolo/tremoloSync"}, left
+    assert "UI" not in run.coverage["cabParameters/leftRoomMicType"]["reason"]
+    assert "no control" in run.coverage["cabParameters/leftRoomMicType"]["reason"]
+    assert "follows the other side" in run.coverage["cabParameters/rightCabStereo"]["reason"]
+    assert status["cabParameters/leftMicType"] == S.OPTIONS_TRIED
+    assert len(run.coverage["cabParameters/leftMicType"]["tried"]) == 9
+    assert status["cabParameters/rightMicType"] == S.TRIED_INSIDE
+    assert "not known to the search" in run.coverage["fxParameters/sectionActive"]["note"]
+    assert "note" not in run.coverage["cabParameters/sectionActive"]
+    unheard = {path for path, row in run.coverage.items() if not row["mono_judge_hears"]}
+    assert unheard == {
+        "cabParameters/leftCabPan", "cabParameters/rightCabPan",
+        "cabParameters/leftCabStereo", "cabParameters/rightCabStereo",
+        "delay/delayPingPong", "delay/delayWidth", "parameters/doublerSpread"}
+    assert any("Pairs are not tried together" in caveat for caveat in run.caveats)
+    # The search without the passes says these; with them they are not true.
+    said = " ".join(run.caveats)
+    assert "no switches or selectors were enumerated" not in said
+    assert "left at the seed" not in said
+
+
+def test_only_a_kept_change_can_be_recommended(whole_run):
+    _, (run, _), _ = whole_run
+    kept = {d["control"] for d in run.decisions if d["kept"]}
+    assert kept and len(kept) < len(run.decisions)
+    for candidate in run.shortlist:
+        for decision in run.decisions:
+            if decision["control"] in kept or decision["result"] != "scored":
+                continue
+            if S._dimension(SP.build("morgan"), decision["control"]).switch:
+                assert candidate.values[at(decision["control"])] == decision["from"]
+
+
+@pytest.mark.parametrize("on", [
+    (), ("compressor", "reverb"), ("compressor", "drive1", "delay", "reverb")])
+def test_the_search_before_the_passes_is_todays_at_300(space, seed, target, on):
+    """To the render: the same settings in the same order, from three templates with
+    18, 26 and 34 live knobs, and nothing today's search did not render."""
+    start = {**seed, **{(module, f"{module}Active"): True for module in on}}
+
+    class Reached(Exception):
+        pass
+
+    seen = {}
+
+    def reached(plan, best, limit):
+        seen.update(best=best, spent=plan.evaluator.spent, renders=plan.evaluator.renders)
+        raise Reached
+
+    with Store() as store:
+        store.start_run(Run(run_id="today"))
+        store.start_run(Run(run_id="passes"))
+        today = S.search(SyntheticRenderer(), target, short_di(), space, start, budget=300,
+                         store=store, run_id="today", fallbacks=[start],
+                         output_control="parameters/outputGain",
+                         rng=np.random.default_rng(5))
+        with mock.patch.object(S._Passes, "start", reached), pytest.raises(Reached):
+            S.search(SyntheticRenderer(), target, short_di(), space, start, budget=None,
+                     store=store, run_id="passes", fallbacks=[start],
+                     output_control="parameters/outputGain",
+                     rng=np.random.default_rng(5), passes=True)
+    assert len(today.searched) + len(today.frozen) == {0: 18, 2: 26, 4: 34}[len(on)]
+    assert seen["renders"] == 0
+    assert seen["spent"] == sum(s["renders"] for s in today.stages[:2])
+    assert seen["best"].values == today.snapshots[0]["values"]
+    assert seen["best"].total == today.snapshots[0]["score"]
+
+
+def test_a_budget_that_cannot_cover_the_passes_is_refused_with_the_number(
+        space, seed, target):
+    rendered = []
+
+    class Counts(SyntheticRenderer):
+        def _render(self, *args):
+            rendered.append(1)
+            return super()._render(*args)
+
+    need = S.passes_budget(Counts(), space, seed, fallbacks=0)
+    assert not rendered, "the cost is known before anything renders"
+    assert set(need["parts"]) == {"start point", "switches and options", "second sweep",
+                                  "weak knobs", "refinement"}
+    with pytest.raises(S.SearchError, match=str(need["explicit_most"])):
+        S.search(Counts(), target, short_di(), space, seed, passes=True,
+                 budget=need["explicit_least"] - 1)
+    assert not rendered
+    # Between the two the screen decides, and then the number is exact.
+    with pytest.raises(S.SearchError) as refused:
+        S.search(Counts(), target, short_di(), space, seed, passes=True,
+                 budget=need["explicit_least"])
+    exact = int(str(refused.value).split("that needs ")[1].split(":")[0])
+    assert need["explicit_least"] < exact <= need["explicit_most"]
+
+
+def test_an_unneeded_second_sweep_leaves_its_renders_to_the_refinement(
+        space, seed, monkeypatch):
+    plan = planned(space, seed, seed, short_di(), searched=[f"{AMP}Amp/{AMP}Volume"])
+    costs = plan.costs(seed)
+    plan.limit = plan.evaluator.spent + sum(costs.values()) - 1
+    plan.switches()
+    assert not plan.kept
+    assert {d["pass"] for d in plan.decisions} == {"switches and options"}
+    plan.weak_knobs()
+    given = {}
+    monkeypatch.setattr(S, "refine", lambda evaluator, start, knobs, budget, sigma, rng: (
+        given.update(budget=budget, sigma=sigma) or ([], [])))
+    plan.refine(None)
+    assert given["budget"] == plan.left >= costs["second sweep"] + costs["refinement"]
+    assert given["sigma"] == pytest.approx(S.INITIAL_SIGMA / 3)
+
+
+def test_the_passes_stand_aside_where_they_mean_nothing(space, seed, target):
+    """A backend that does not repeat itself, or enumerated switches: today's search,
+    and a caveat that says what was not tried. Asked for nothing, no trace of them."""
+    class Noisy(SyntheticRenderer):
+        def metadata(self):
+            from dataclasses import replace
+
+            return replace(super().metadata(), reproducible=False)
+
+    for renderer, switches in ((Noisy(), None),
+                               (SyntheticRenderer(), [f"{AMP}Amp/{AMP}Bright"])):
+        kwargs = dict(budget=60, shortlist=1, switches=switches)
+        with_, without = (S.search(renderer, target, short_di(), space, seed, passes=on,
+                                   **kwargs) for on in (True, False))
+        assert with_.coverage == {} == without.coverage and not with_.decisions
+        assert [c.values for c in with_.shortlist] == [c.values for c in without.shortlist]
+        assert any("only the controls that moved the score most" in c
+                   for c in with_.caveats)
+        assert set(without.caveats) == {c for c in with_.caveats
+                                        if "only the controls that moved" not in c}
