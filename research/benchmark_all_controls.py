@@ -542,8 +542,10 @@ def run_pair(ctx, pair, cap=None):
     for arm in ARMS:
         if arm in arms:
             continue
-        for stale in stage_files(folder / "match") if (folder / "match").exists() else ():
-            stale.unlink()                      # a cut-off attempt's; this command writes its own
+        for stale in stage_files(folder / "match"):     # a cut-off attempt's; this command writes its own
+            aside = folder / f"cut-off-{len(ledger.rows())}"
+            aside.mkdir(exist_ok=True)
+            stale.replace(aside / stale.name)
         n, before, ports, spent, started = measured(arm, arm_argv(ctx, pair, arm))
         summary = json.loads((folder / "match/summary.json").read_text())
         count = summary["command_accounting"]
