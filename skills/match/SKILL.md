@@ -227,8 +227,8 @@ after its first renders, the exact number and the minutes left at the speed meas
 this run: pass that line on. An explicit `--budget` is a total; one too small is refused
 with the number that is enough, and nothing is dropped to fit. When the user asks for a
 quicker pass, use `--passes off` (300 renders, or your `--budget`): only the controls
-that move the score most are then searched, and switches and microphones stay as the
-template has them.
+that move the score most are then searched, and every other switch and microphone stays
+as the template or the calculation left it.
 
 When the user named a time, add the `--excerpt-start SECONDS` you fingerprinted with;
 otherwise the match measures its own automatic window, which may be another one.
@@ -273,7 +273,8 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   asking the user to check the cab's stereo switch after loading.
 
 A lower score says the search's objective preferred a candidate, not that it is
-closer, and trying every control has not been shown to end closer than the search alone. The blind listen in step 6 is the verdict, so ask the user to audition the
+closer, and trying every control has not been shown to end closer than the search
+alone. The blind listen in step 6 is the verdict, so ask the user to audition the
 shortlist.
 
 ## 5. Preview, then write

@@ -184,12 +184,15 @@ def test_every_render_is_counted_and_a_cut_off_command_at_its_most(tmp_path):
 def test_a_running_command_is_stopped_at_the_total(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "WATCH_S", 0.05)
     ctx = R.Context(tmp_path, renderer="synthetic")
-    asked = iter([None, None, "the step has spent its renders"])
+    log = tmp_path / "log"
+
+    def over():                 # not before the child runs: a signal that finds Python still starting leaves no trace
+        return "the step has spent its renders" if "up" in log.read_text() else None
     slow = tmp_path / "slow.py"
-    slow.write_text("import time\ntime.sleep(60)\n")
+    slow.write_text("import time\nprint('up', flush=True)\ntime.sleep(60)\n")
     with pytest.raises(R.Stop, match="spent its renders"):
-        ctx.child([slow], tmp_path / "log", lambda: next(asked))
-    assert "KeyboardInterrupt" in (tmp_path / "log").read_text()
+        ctx.child([slow], log, over)
+    assert "KeyboardInterrupt" in log.read_text()
     with pytest.raises(R.Stop, match="ended with 1"):
         ctx.child(["-c", "raise SystemExit(1)"], tmp_path / "log")
 
