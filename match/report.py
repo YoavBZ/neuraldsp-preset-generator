@@ -952,18 +952,21 @@ def _screen(searched: Sequence[str], frozen: Mapping[str, float],
 
 
 def outcome(row: Mapping[str, Any]) -> str:
-    """What became of the control's own change, in a few words.
+    """What became of the change, in a few words, true of the written preset.
 
-    A change its pass kept can still be missing from the answer: the ±6 dB re-rank may
-    choose a candidate from before it."""
+    A change its pass kept can still be missing from it: the ±6 dB re-rank may choose a
+    candidate from before it. A knob tuned inside another change is named with that
+    change, and the score is that change's."""
+    from match.search import DROPPED
+
     if row.get("kept") is None:
         return ""
-    if not row["kept"]:
-        return "not kept"
-    if (row.get("final") == row.get("from")
-            and row["status"] != "tried inside another change"):
-        return "kept, not in the answer"
-    return "kept"
+    said = ("kept" if row["kept"] else
+            DROPPED if row.get("kept_by_the_passes") else "not kept")
+    if row.get("inside"):
+        whole = (row.get("inside_change") or {}).get("whole")
+        said += f", with {row['inside']}" + ("" if whole is None else f" ({whole:+.4f})")
+    return said
 
 
 def _answer(row: Mapping[str, Any]) -> str:
@@ -1056,7 +1059,8 @@ def _coverage(coverage: Mapping[str, Mapping[str, Any]]) -> str:
     return ("<h2>Every control</h2>"
             f"<p>{len(coverage)} controls: {html.escape(_count(coverage))}. The score "
             "column is what the control's own change did to the distance when it was "
-            "tried; lower is closer. A change was kept only if the distance fell on the "
+            "tried; lower is closer. A control tuned while a switch was tried has no score "
+            "of its own: the switch is named beside it, with the switch's score. A change was kept only if the distance fell on the "
             "whole excerpt and on each half of it. The answer column is the value in "
             "match-1.</p>"
             "<table><tr><th>control</th><th>what was done</th><th class='n'>score</th>"

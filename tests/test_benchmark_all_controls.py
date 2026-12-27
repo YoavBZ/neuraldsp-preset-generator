@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import math
 import os
 import pathlib
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -198,7 +201,7 @@ def test_a_running_command_is_stopped_at_the_total(tmp_path, monkeypatch):
 # A render server that is a real process and no plugin: ready at once, never done with a render, gone when told to quit.
 # Nobody waits for it for longer than the alarm.
 SERVER = """#!{python}
-import json, os, pathlib, signal, sys
+import json, os, pathlib, signal, sys, time
 note = pathlib.Path({note!r})
 signal.alarm(20)
 print(json.dumps({{"ready": True, "xml_state": True, "version": "1.0.0"}}), flush=True)
@@ -206,6 +209,7 @@ for line in sys.stdin:
     if "out" in json.loads(line):
         note.write_text(str(os.getpid()))
     if "quit" in json.loads(line):
+        time.sleep({closing})
         break
 """
 # `match_preset.py` itself, with that server where the compiled one goes.
@@ -235,27 +239,89 @@ except R.Stop as stop:
 """
 
 
-def test_a_script_s_background_job_still_stops_match_and_its_server(tmp_path):
-    """A script's `&` job ignores SIGINT and hands that on. The stop at the total has to reach `match` all the same."""
+# The runner's own `main`, its lock and all, with one command in the place of `cost`.
+LOCKED_RUNNER = """
+import sys
+sys.path[:0] = [{root!r}, {root!r} + "/scripts"]
+import _cli
+from research import benchmark_all_controls as R
+match = sys.argv[1:]
+R.do_cost = lambda args: R.Context(args.out, renderer="synthetic").child(match, args.out / "log")
+sys.argv = ["runner", "cost", "--out", {out!r}]
+_cli.guarded(R.main)
+"""
+
+
+def match_on_a_stand_in(tmp_path, closing=0.0):
+    """The three scripts above, and the arguments that run `match_preset.py` on that server."""
     np, sf = pytest.importorskip("numpy"), pytest.importorskip("soundfile")
     pytest.importorskip("scipy"), pytest.importorskip("pyloudnorm")
     t = np.arange(96000)
     sf.write(str(tmp_path / "di.wav"), 0.5 * np.exp(-(t % 12000) / 4000.0) * np.cos(t * 0.05), 48000)
     names = dict(python=sys.executable, root=str(ROOT), note=str(tmp_path / "server.pid"),
-                 server=str(tmp_path / "server.py"), out=str(tmp_path / "out"))
-    for name, text in (("server.py", SERVER), ("match.py", MATCH), ("runner.py", RUNNER)):
+                 server=str(tmp_path / "server.py"), out=str(tmp_path / "out"), closing=closing)
+    for name, text in (("server.py", SERVER), ("match.py", MATCH), ("runner.py", RUNNER), ("locked.py", LOCKED_RUNNER)):
         (tmp_path / name).write_text(text.format(**names))
-    match = [tmp_path / "match.py", "--template", SAMPLE, "--reference", tmp_path / "di.wav", "--reference-mode",
+    return [str(a) for a in (
+            tmp_path / "match.py", "--template", SAMPLE, "--reference", tmp_path / "di.wav", "--reference-mode",
              "isolated_stem", "--probe-di", tmp_path / "di.wav", "--renderer", "swift", "--no-invert",
-             "--out-dir", tmp_path / "run"]
-    done = subprocess.run(["sh", "-c", '"$@" & wait $!', "sh", sys.executable, str(tmp_path / "runner.py"), *map(str, match)],
+             "--out-dir", tmp_path / "run")]
+
+
+IN_THE_BACKGROUND = ["sh", "-c", '"$@" & wait $!', "sh", sys.executable]
+
+
+def there(pid):
+    try:
+        os.kill(pid, 0)                                                  # signal 0 only asks
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_a_script_s_background_job_still_stops_match_and_its_server(tmp_path):
+    """A script's `&` job ignores SIGINT and hands that on. The stop at the total has to reach `match` all the same."""
+    match = match_on_a_stand_in(tmp_path)
+    done = subprocess.run([*IN_THE_BACKGROUND, str(tmp_path / "runner.py"), *match],
                           capture_output=True, text=True, timeout=120, cwd=ROOT)
     log = (tmp_path / "out/log").read_text()
     assert "ignored at the start: True" in done.stdout, done.stdout + done.stderr
     assert "stopped: the renders are used up" in done.stdout, done.stdout + done.stderr + log
     assert "stopped." in log and "Traceback" not in log                  # match's own words when it is interrupted
-    with pytest.raises(ProcessLookupError):
-        os.kill(int((tmp_path / "server.pid").read_text()), 0)           # signal 0 only asks whether it is there
+    assert not there(int((tmp_path / "server.pid").read_text()))
+
+
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_a_stopped_runner_takes_match_and_its_server_with_it_and_keeps_the_lock_till_then(tmp_path, number):
+    """`kill` of a background runner, twice, and a server that takes a second to close."""
+    match, out = match_on_a_stand_in(tmp_path, closing=1.0), tmp_path / "out"
+    shell = subprocess.Popen([*IN_THE_BACKGROUND, str(tmp_path / "locked.py"), *match], cwd=ROOT,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    until = time.monotonic() + 60
+    while not ((tmp_path / "server.pid").exists() and (tmp_path / "server.pid").read_text()):
+        assert time.monotonic() < until and shell.poll() is None, (out / "log").read_text()
+        time.sleep(0.02)
+    server = int((tmp_path / "server.pid").read_text())
+    pids = json.loads((out / "pids.jsonl").read_text())
+    assert there(server) and there(pids["child"])
+    os.kill(pids["runner"], number)
+    time.sleep(0.2)
+    os.kill(pids["runner"], number)
+    with (out / "lock").open("a") as lock:
+        held = 0
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                held += 1
+                assert time.monotonic() < until
+                time.sleep(0.01)
+        assert not there(server) and not there(pids["child"])
+        assert held                                                      # it was still taken after the signals
+    shell.communicate(timeout=30)
+    log = (out / "log").read_text()
+    assert "stopped." in log and "Traceback" not in log
 
 
 def test_the_extension_needs_its_flag_and_the_rules_word():

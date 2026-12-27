@@ -1565,11 +1565,14 @@ def _pace_lines(plan, outside: int) -> List[str]:
                      "has not measured how long a render takes")
         return lines
     pace = plan["seconds"] / plan["renders"]
-    minutes = left * pace / 60.0
+    more = plan["half_seconds"] or 0.0
+    minutes = (left * pace + plan["with_halves"] * more) / 60.0
     lines.append(f"  up to {left} to go, "
                  + ("less than a minute" if minutes < 1 else f"about {minutes:.0f} min"
                     if minutes >= 10 else f"about {minutes:.1f} min")
-                 + f" at the {pace:.2f} s a render this run's screen took")
+                 + f" at the {pace:.2f} s a render this run's screen took"
+                 + (f", and {more:.2f} s more for up to {plan['with_halves']} scored on "
+                    "each half too" if more else ""))
     return lines
 
 

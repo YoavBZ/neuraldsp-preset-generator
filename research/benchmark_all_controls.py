@@ -45,6 +45,7 @@ and scores.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -425,6 +426,48 @@ class _Specs:
         return self._specs
 
 
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+@contextlib.contextmanager
+def on_stop_signals(handler):
+    """`handler` for every signal that ends the runner. A script's `&` job ignores SIGINT and hands that on to what it
+    starts; with a handler set, neither the runner nor its child does. SIGHUP stays ignored under nohup."""
+    before = {}
+    for number in STOP_SIGNALS:
+        if number != signal.SIGHUP or signal.getsignal(number) is not signal.SIG_IGN:
+            before[number] = signal.signal(number, handler)
+    try:
+        yield
+    finally:
+        for number, old in before.items():
+            signal.signal(number, old)
+
+
+def interrupted(signum, frame):
+    """The first stop signal unwinds the runner as Ctrl-C does; later ones must not cut that short."""
+    for number in STOP_SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
+def wait_for_group(group):
+    """Until no process of this group is left. Signal 0 only asks; nothing is killed here."""
+    started, said = time.monotonic(), False
+    while True:
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return
+        except PermissionError:                 # macOS says this of a group whose last process is not reaped yet
+            pass
+        if not said and time.monotonic() - started > 15:
+            said = True
+            print(f"still running after the stop: process group {group}. The folder stays locked until it ends.",
+                  file=sys.stderr, flush=True)
+        time.sleep(0.05)
+
+
 class Context:
     """Where a run writes, what it renders with, and how it starts a command."""
 
@@ -480,28 +523,45 @@ class Context:
         return path
 
     def child(self, argv, log, over=None):
-        """Run one command. `over()` says why it must stop, asked every WATCH_S; only this child is ever signalled."""
+        """Run one command. `over()` says why it must stop, asked every WATCH_S; only this child is ever signalled, once,
+        with the SIGINT `match` closes its render server on. A stop signal to the runner is passed on in the same way, and
+        the runner goes on only when the child and all it started are gone."""
         self.out.mkdir(parents=True, exist_ok=True)
-        if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:   # a script's `&` job ignores it, and its children would too
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-        with log.open("a") as handle:
+        child, why, stopped, told = None, None, [], []
+
+        def end():
+            if child is not None and not told:
+                told.append(True)
+                child.send_signal(signal.SIGINT)
+
+        def stop(signum, frame):                # noted, never raised here: nothing may cut the wait for the child short
+            stopped.append(signum)
+            end()
+
+        with log.open("a") as handle, on_stop_signals(stop):
+            # Its own group: what `match` starts can be counted, and a terminal's Ctrl-C reaches it once, through here.
             child = subprocess.Popen([sys.executable, *map(str, argv)], cwd=PLUGIN_ROOT, stdout=handle,
-                                     stderr=subprocess.STDOUT)
-            with (self.out / "pids.jsonl").open("a") as pids:
-                pids.write(json.dumps({"runner": os.getpid(), "child": child.pid, "log": log.name}) + "\n")
-            why = None
+                                     stderr=subprocess.STDOUT, start_new_session=True)
             try:
+                if stopped:
+                    end()
+                with (self.out / "pids.jsonl").open("a") as pids:
+                    pids.write(json.dumps({"runner": os.getpid(), "child": child.pid, "log": log.name}) + "\n")
                 while child.poll() is None:
                     try:
                         child.wait(WATCH_S)
                     except subprocess.TimeoutExpired:
-                        why = over() if over else None
+                        why = over() if over and not stopped else None
                         if why:
                             break
             finally:
-                if child.poll() is None:        # this child only, by the handle it was started with
-                    child.send_signal(signal.SIGINT)
+                if child.poll() is None:
+                    end()
                     child.wait()
+                if told:
+                    wait_for_group(child.pid)
+        if stopped:
+            raise KeyboardInterrupt
         if why:
             raise Stop(why)
         if child.returncode:
@@ -1189,7 +1249,7 @@ def main():
     if args.out.is_relative_to(PLUGIN_ROOT):
         raise Stop("--out must be outside the repository: it holds preset names and settings")
     args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / "lock").open("w") as lock:
+    with on_stop_signals(interrupted), (args.out / "lock").open("w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

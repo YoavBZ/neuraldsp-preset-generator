@@ -298,6 +298,7 @@ class Evaluator:
         # unaffected either way: one vector is one render.
         self.pool = None
         self._halves: Optional[Dict[str, Any]] = None
+        self._last_scored = None
         self.set_reference(target, reference_audio)
 
     def set_reference(self, target, reference_audio=None) -> None:
@@ -443,6 +444,8 @@ class Evaluator:
         objectives, printed, error, vector = self._measured(rendered, values, error)
         passages = (self._passages(rendered, values, vector)
                     if halves and objectives is not None else None)
+        if objectives is not None:
+            self._last_scored = (rendered, values, vector)
 
         trial_id = None
         if self.store is not None and self.run_id is not None:
@@ -470,6 +473,21 @@ class Evaluator:
                          trial_id=trial_id, error=error, lufs=_lufs(printed),
                          silent=rendered is not None and bool(rendered.silent),
                          passages=passages)
+
+    def seconds_for_the_halves(self, targets: Optional[Sequence[Any]] = None
+                               ) -> Optional[float]:
+        """What scoring the halves adds to a render, timed on the last one scored here.
+        None when nothing was rendered. No render, no trial, and nothing a score uses."""
+        if self._last_scored is None:
+            return None
+        self.split_halves(targets)
+        took = []
+        for _ in range(2):                          # the first one can include loading
+            started = time.perf_counter()
+            self._passages(*self._last_scored)
+            took.append(time.perf_counter() - started)
+        self._halves = None
+        return min(took)
 
     def _stored_passages(self, hit) -> Optional[Dict[str, Any]]:
         """A cached trial's half scores, if it has them against these same halves."""
@@ -1690,6 +1708,7 @@ FLIPPED = "flipped"
 OPTIONS_TRIED = "options tried"
 TRIED_INSIDE = "tried inside another change"
 SAME_SOUND = "tried, no change in the sound"
+DROPPED = "kept by the passes, not in the final preset"
 ECHO_NOT_FOUND = "switched on, echo time not found"
 NOT_TRIED = "not tried"
 
@@ -1907,6 +1926,8 @@ class _Passes:
         self.moved: List[str] = []
         self.decisions: List[Dict[str, Any]] = []
         self.rows: Dict[str, Dict[str, Any]] = {}
+        self.noted: Dict[str, List[Dict[str, Any]]] = {}    # every row a control had
+        self.refined: List[Candidate] = []
         self.skipped: List[str] = []
 
     # --- what is live, and what may be tried ---------------------------------
@@ -2263,6 +2284,7 @@ class _Passes:
             return [], []
         found, caveats = refine(self.evaluator, self.best.values, knobs, self.left,
                                 sigma=REFINEMENT_SIGMA, rng=rng)
+        self.refined = found
         closest = min((c for c in found if _measured_loudness(self.evaluator, c)),
                       key=lambda c: c.total, default=None)
         if closest is not None and closest.total < self.best.total:
@@ -2282,6 +2304,8 @@ class _Passes:
                 and (inside is not None or row["status"] != TRIED_INSIDE)):
             return
         dimension = _dimension(self.space, path)
+        change = {name: decision[name] for name in
+                  ("whole", "half_a", "half_b", "mean_of_halves")}
         same = inside is None and decision["reason"] == SAME_SOUND
         silent = [item["value"] for item in decision["tried"]
                   if item["result"] == "silent"] if inside is None else []
@@ -2293,23 +2317,66 @@ class _Passes:
             "tried": (tried if tried is not None
                       else [item["value"] for item in decision["tried"]]),
             "from": _get(base.values, dimension),
-            "change": {name: decision[name] for name in
-                       ("whole", "half_a", "half_b", "mean_of_halves")},
+            # A knob a change woke has no score of its own: the change's is the change's.
+            **({"change": change} if inside is None else
+               {"change": None, "inside": inside, "inside_to": decision["to"],
+                "inside_change": change}),
             "kept": None if same else bool(decision["kept"]),
+            "kept_changes": len(self.kept),
             **({"silent_at": silent} if silent else {}),
         }
+        self.noted.setdefault(path, []).append(self.rows[path])
+
+    def _held_by(self, final: Mapping, output_control: Optional[str]) -> int:
+        """How many of the kept changes, in order, the final settings were built on. The
+        re-rank may choose a candidate from before some of them, or all."""
+        def same(candidate: Candidate) -> bool:
+            return all(_get(candidate.values, d) == _get(final, d)
+                       for d in self.space.dimensions if d.path != output_control)
+
+        if any(same(candidate) for candidate in self.refined):
+            return len(self.kept)
+        return next((count for count in range(len(self.kept), 0, -1)
+                     if same(self.kept[count - 1])), 0)
+
+    def _row(self, path: str, final: Mapping, held: int) -> Dict[str, Any]:
+        """The control's row as it is true of the final settings: `kept` is about them,
+        and `kept_by_the_passes` says of a change that it was kept and then dropped."""
+        def there(row: Mapping) -> bool:
+            if row["kept_changes"] > held:
+                return False
+            if "inside" not in row:
+                return _get(final, _dimension(self.space, path)) != row["from"]
+            parent = _dimension(self.space, row["inside"])
+            return (self._stored(parent, _get(final, parent))
+                    == self._stored(parent, row["inside_to"]))
+
+        row = dict(self.rows[path])
+        if row["kept"] and not there(row):
+            earlier = [r for r in self.noted[path] if r["kept"] and there(r)]
+            if earlier:
+                row = dict(earlier[-1])
+            else:
+                why = ("the re-rank at three input levels chose a candidate without it"
+                       if row["kept_changes"] > held else "a later step moved it back")
+                row.update(kept=False, kept_by_the_passes=True, reason=(
+                    (f"tuned while {row['inside']} was tried at {row['inside_to']}: "
+                     if "inside" in row else "") + f"{DROPPED}; {why}"))
+        del row["kept_changes"]
+        return row
 
     def coverage(self, final: Mapping, screened: Mapping[str, float],
                  output_control: Optional[str]) -> Dict[str, Dict[str, Any]]:
         """One row per control of the pack, whatever became of it."""
         rows: Dict[str, Dict[str, Any]] = {}
+        held = self._held_by(final, output_control)
         for dimension in self.space.dimensions:
             path = dimension.path
             if path in self.searched:
                 row = {"status": SEARCHED, "tried": [], "kept": None, "change": None,
                        "reason": "the optimiser searched it"}
             elif path in self.rows:
-                row = dict(self.rows[path])
+                row = self._row(path, final, held)
             else:
                 row = {"status": NOT_TRIED, "tried": [], "kept": False, "change": None,
                        "reason": self._why_not(final, dimension)}
@@ -2491,7 +2558,9 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
 
     `on_budget` is called once, after the screen, when the total is known and will be
     spent: `budget`, `parts`, `spent`, and the screen's `renders` (not from the cache)
-    and `seconds`, which are this run's own pace.
+    and `seconds`, which are this run's own pace. The screen scores a render once; the
+    passes score up to `with_halves` of theirs on each half too, which takes
+    `half_seconds` more, measured on one of the screen's renders.
 
     With `output_control` — the signal path's output gain — the shortlist's output
     level is trimmed to the reference's loudness before the re-rank (`level_trim`),
@@ -2695,7 +2764,11 @@ def search(renderer, target, probe_di, space: Space, seed: Mapping,
     if on_budget is not None:
         on_budget({"budget": result.budget, "parts": dict(result.budget_parts),
                    "spent": spent, "renders": evaluator.renders,
-                   "seconds": screen_seconds})
+                   "seconds": screen_seconds,
+                   "with_halves": sum(cost for name, cost in (pass_costs or {}).items()
+                                      if name != "refinement"),
+                   "half_seconds": (evaluator.seconds_for_the_halves(half_targets)
+                                    if passes else None)})
     if remaining < generation:
         needed = spent + reserved + generation
         result.unsearched = (

@@ -577,12 +577,18 @@ def control(status="flipped", kept=False, final=False, **more):
 def test_the_table_says_when_a_kept_change_is_not_in_the_answer():
     """The ±6 dB re-rank may choose a candidate from before the change."""
     assert R.outcome(control(kept=True, final=True)) == "kept"
-    assert R.outcome(control(kept=True, final=False)) == "kept, not in the answer"
+    assert R.outcome(control(kept=False, kept_by_the_passes=True)) == (
+        "kept by the passes, not in the final preset")
     assert R.outcome(control(kept=False)) == "not kept"
     # Neither kept nor refused: nothing to say beside the status.
     assert R.outcome(control("tried, no change in the sound", kept=None)) == ""
-    # A knob left where it was inside a kept change is part of that change.
-    assert R.outcome(control("tried inside another change", kept=True)) == "kept"
+    # A knob inside another change: that change is named, and the score is its own.
+    inside = dict(inside="drive1/drive1Active", inside_change={"whole": -0.25}, change=None)
+    row = {**control("tried inside another change", kept=True), **inside}
+    assert R.outcome(row) == "kept, with drive1/drive1Active (-0.2500)"
+    assert R._moved_by(row) == ""
+    assert R.outcome({**row, "kept": False, "kept_by_the_passes": True}) == (
+        "kept by the passes, not in the final preset, with drive1/drive1Active (-0.2500)")
 
 
 def test_the_coverage_is_in_the_report_escaped_and_absent_without_the_passes():

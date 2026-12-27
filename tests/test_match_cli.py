@@ -1730,9 +1730,13 @@ def test_the_time_left_comes_from_this_runs_own_screen():
     from scripts.match_preset import _pace_lines
 
     plan = {"budget": 600, "parts": {"screen": 100, "optimiser": 500}, "spent": 100,
-            "renders": 50, "seconds": 35.0}
+            "renders": 50, "seconds": 35.0, "with_halves": 300, "half_seconds": None}
     # 503 to go at 35 s / 50 renders. The 50 that came from the cache took no time.
     assert "up to 503 to go, about 5.9 min at the 0.70 s a render" in _pace_lines(plan, 3)[1]
+    # Up to 300 of them are scored on each half too, at 0.14 s: 0.7 min more.
+    line = _pace_lines({**plan, "half_seconds": 0.14}, 3)[1]
+    assert "about 6.6 min at the 0.70 s" in line
+    assert line.endswith("and 0.14 s more for up to 300 scored on each half too")
     assert "less than a minute" in _pace_lines({**plan, "seconds": 1.0}, 3)[1]
     unknown = _pace_lines({**plan, "renders": 0, "seconds": 0.1}, 3)[1]
     assert "from the cache" in unknown and "min" not in unknown.replace("minute", "")
@@ -1760,7 +1764,8 @@ def test_every_control_is_in_the_terminal_and_the_report_once_with_its_reason(tr
     out, printed, summary = tried
     coverage = summary["search"]["coverage"]
     table = printed[printed.index("every control (132)"):printed.index("of all these")]
-    said = re.findall(r"[\w/]+", table)
+    # Its own line or its place under a reason; a switch is also named by what it woke.
+    said = re.findall(r"[\w/]+", re.sub(r", with [\w/]+", "", table))
     html = (out / "report.html").read_text()
     section = html[html.index("<h2>Every control</h2>"):html.index("Where the renders went")]
     first, calculated, unjudged = re.split("First set by calculation|A closeness judge", section)

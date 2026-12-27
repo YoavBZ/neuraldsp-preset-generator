@@ -255,8 +255,8 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   `reason`, `tried`, `kept`, `final`): the switches, options and knobs that were tried
   and kept, those tried and not kept, and those not tried with the reason. Say "tried,
   no change in the sound" as that, not as a refusal. The final shortlist is picked at
-  three input levels, so a kept change can be missing from the answer; the report marks
-  it. `search.stages` says where the renders went and `stage-0.json` to `stage-3.json`
+  three input levels, so a change the passes kept can be missing from it: its row then
+  says "kept by the passes, not in the final preset". `search.stages` says where the renders went and `stage-0.json` to `stage-3.json`
   hold the settings after each stage. With `--passes off`, say instead which controls
   were calculated, which were searched and which the sensitivity screen froze;
 - every shortlisted score, worst ±6 dB score, named objective vector, and

@@ -8,6 +8,7 @@ says it spends, and abstains where abstaining is right.
 
 from __future__ import annotations
 
+import json
 import math
 import pathlib
 from unittest import mock
@@ -2500,6 +2501,72 @@ def test_every_control_has_one_row_and_a_reason(space, whole_run):
     said = " ".join(run.caveats)
     assert "no switches or selectors were enumerated" not in said
     assert "left at the seed" not in said
+
+
+def test_the_rows_are_about_the_final_settings_not_about_the_passes(space, seed):
+    """The re-rank may choose a candidate from before a kept change."""
+    switch = "drive1/drive1Active"
+    right, wrong = EFFECTS[switch]
+    knobs = {at(f"drive1/{key}"): value for key, value in wrong.items()}
+    start = {**seed, at(switch): False, **knobs}
+    truth = {**seed, at(switch): True, **{at(f"drive1/{k}"): v for k, v in right.items()}}
+    plan = planned(space, start, truth, di())
+    plan.switches()
+    decision = next(d for d in plan.decisions if d["control"] == switch)
+    assert decision["kept"]
+    # The answer with the change, also after its output level was set.
+    gain = "parameters/outputGain"
+    for final in (plan.best.values, {**plan.best.values, at(gain): -3.25}):
+        rows = plan.coverage(final, {}, gain)
+        assert rows[switch]["kept"] and "kept_by_the_passes" not in rows[switch]
+        assert rows[switch]["change"]["whole"] == decision["whole"]
+    # An answer from before it, with the output level set.
+    dropped = plan.coverage({**start, at(gain): -3.25}, {}, gain)
+    assert dropped[switch]["kept"] is False and dropped[switch]["kept_by_the_passes"]
+    assert dropped[switch]["final"] is False
+    assert dropped[switch]["reason"].startswith("kept by the passes, not in the final preset")
+    for path in ("drive1/drive1Drive", "drive1/drive1Level", "drive1/drive1Tone"):
+        for table, kept in ((rows, True), (dropped, False)):
+            row = table[path]
+            assert row["status"] == S.TRIED_INSIDE and row["kept"] is kept
+            # The score is the switch's, and said to be.
+            assert row["change"] is None and row["inside"] == switch
+            assert row["inside_change"]["whole"] == decision["whole"]
+        assert dropped[path]["kept_by_the_passes"] and "not in the final" in dropped[path]["reason"]
+        assert dropped[path]["final"] == start[at(path)]
+    json.dumps([list(rows.values()), list(dropped.values())])
+
+
+def test_a_later_change_that_was_dropped_leaves_the_earlier_one_in_its_row(space, seed):
+    """Two kept changes of one knob, and an answer from between them."""
+    knob = S._dimension(space, f"{AMP}Amp/{AMP}Treble")
+    plan = S._Passes(S.Evaluator(SyntheticRenderer(), printed(short_di()), short_di(), space),
+                     [], {})
+    states = [{**seed, at(knob.path): value} for value in (20.0, 50.0, 80.0)]
+    for before, after in zip(states, states[1:]):
+        plan.kept.append(S.Candidate(values=after))
+        plan._note(knob.path, S.LINE_SEARCHED,
+                   {"kept": True, "reason": "closer", "tried": [], "to": after[at(knob.path)],
+                    "whole": -0.1, "half_a": -0.1, "half_b": -0.1, "mean_of_halves": -0.1},
+                   S.Candidate(values=before))
+    got = [plan.coverage(state, {}, None)[knob.path] for state in states]
+    assert [(row["kept"], row["from"], row["final"]) for row in got] == [
+        (False, 50.0, 20.0), (True, 20.0, 50.0), (True, 50.0, 80.0)]
+    assert got[0]["kept_by_the_passes"]
+
+
+def test_timing_the_halves_renders_nothing_and_changes_no_score(space, seed):
+    target, audio = paired(space, {**seed, at(f"{AMP}Amp/{AMP}Volume"): 70.0}, short_di())
+    evaluator = S.Evaluator(SyntheticRenderer(), target, short_di(), space, recipe=seed,
+                            profile="paired-v2", reference_audio=audio)
+    assert evaluator.seconds_for_the_halves() is None
+    first = evaluator.evaluate(seed)
+    counted = (evaluator.renders, evaluator.spent, evaluator.alignment_attempts,
+               evaluator.untrusted_alignments, evaluator.wall_ms)
+    assert evaluator.seconds_for_the_halves() > 0
+    assert counted == (evaluator.renders, evaluator.spent, evaluator.alignment_attempts,
+                       evaluator.untrusted_alignments, evaluator.wall_ms)
+    assert evaluator._halves is None and evaluator.evaluate(seed).total == first.total
 
 
 def test_only_a_kept_change_can_be_recommended(whole_run):
