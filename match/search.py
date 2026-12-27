@@ -27,8 +27,11 @@ Four stages, in order, each one narrowing what the next has to consider:
    matches at one input level and falls apart at another is not a match — the
    repository's own THD measurements show how strongly breakup depends on it.
 
-Nothing here decides *how many* renders to spend on its own: `budget` is the
-caller's, and every stage reports what it used so the arithmetic is checkable.
+With `search(passes=True)` three passes over every other live control run between 3
+and 4; they are described where they start, below `robustness_rerank`.
+
+`budget` is the caller's. Only `passes=True` with no budget works one out
+(`passes_budget`). Every stage reports what it used so the arithmetic is checkable.
 """
 
 from __future__ import annotations
