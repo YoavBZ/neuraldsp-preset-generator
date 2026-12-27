@@ -484,7 +484,8 @@ class Evaluator:
         if self._halves is None:
             raise SearchError("evaluate(halves=True) needs split_halves() first")
         rate = self.renderer.metadata().sample_rate
-        found: Dict[str, Any] = {"whole": _score_terms(vector)}
+        found: Dict[str, Any] = {"whole": _score_terms(vector),
+                                 "sound": _hash(rendered.audio)}
         for name, (cut, target, reference) in self._halves["parts"].items():
             found[name] = None
             audio = np.asarray(rendered.audio)[cut]
@@ -1664,13 +1665,15 @@ REFINEMENT_SIGMA = INITIAL_SIGMA / 3
 REFINEMENT_ROUNDS = 3
 
 ECHO_SWITCH, ECHO_TIME, ECHO_MIX = "delay/delayActive", "delay/delayTime", "delay/delayMix"
-# A time or a rate that acts only off tempo sync: the control that syncs it, and that
-# control's free setting.
-FREE_RUNNING = {ECHO_TIME: ("delay/delaySync", "Free"),
-                "tremolo/tremoloRate": ("tremolo/tremoloSync", False)}
-NOTE_VALUES = {"delay/delaySyncNote": "delay/delaySync",
-               "tremolo/tremoloSyncNote": "tremolo/tremoloSync"}
-CUSTOM_IR = "Custom IR"
+# Measured on Morgan X (2026-12-27): the delay's time acts only in Free, its tempo knob
+# only in Tap. The tremolo's rate acts with its sync on or off, and neither that sync
+# nor its note value changes a sample.
+ECHO_SYNC, ECHO_TEMPO, ECHO_NOTE = ("delay/delaySync", "delay/delayTempo",
+                                    "delay/delaySyncNote")
+TREMOLO_NOTE = "tremolo/tremoloSyncNote"
+# Options of a selector that are not the search's to choose.
+NOT_OFFERED = {"Custom IR": "a file on the user's disk",
+               "DAW": "it follows the host's tempo, which a render does not have"}
 
 # Signal-chain order, by the start of a control's path. An amp's own modules carry
 # its name, so they are placed by their ending.
@@ -1685,6 +1688,7 @@ LINE_SEARCHED = "line-searched"
 FLIPPED = "flipped"
 OPTIONS_TRIED = "options tried"
 TRIED_INSIDE = "tried inside another change"
+SAME_SOUND = "tried, no change in the sound"
 ECHO_NOT_FOUND = "switched on, echo time not found"
 NOT_TRIED = "not tried"
 
@@ -1727,6 +1731,10 @@ def judge_change(evaluator: Evaluator, before: Candidate,
     record["whole"] = after.total - before.total
     if not before.objectives:
         raise SearchError("a change can only be judged against a scored starting point")
+    if _same_sound(before, after):
+        # The terms that price the settings themselves may still have moved.
+        record["result"], record["reason"] = "no change", SAME_SOUND
+        return record
     now, then = after.passages or {}, before.passages or {}
     parts = (evaluator._halves or {}).get("parts") or {}
     on_shared_terms = _change_on_shared_terms(evaluator.profile, then.get("whole"),
@@ -1757,7 +1765,7 @@ def judge_change(evaluator: Evaluator, before: Candidate,
             then.get(name) == now.get(name) for name in ("a", "b")) and all(
             then["whole"].get(name) == now["whole"].get(name)
             for name in now["whole"] if name not in ("prior_deviation", "complexity")):
-        record["reason"] = "it made no difference to the sound"
+        record["reason"] = "it made no measurable difference"
     elif not lower[0]:
         record["reason"] = "not closer on the whole excerpt"
     elif not lower[1]:
@@ -1771,6 +1779,12 @@ def judge_change(evaluator: Evaluator, before: Candidate,
 
 # Below this a change in the score is arithmetic, not sound.
 NO_CHANGE = 1e-9
+
+
+def _same_sound(before: Candidate, after: Candidate) -> bool:
+    """Whether two renders are the same samples."""
+    sound = (after.passages or {}).get("sound")
+    return sound is not None and sound == (before.passages or {}).get("sound")
 
 
 def _measured_loudness(evaluator: Evaluator, candidate: Candidate) -> bool:
@@ -1909,13 +1923,10 @@ class _Passes:
             cab = path.replace("MicType", "CabActive")
             if self._is(values, cab, False):
                 return f"its own cab is off ({cab})"
-        if path in FREE_RUNNING:
-            sync, free = FREE_RUNNING[path]
-            if not self._is(values, sync, free):
-                return f"it follows a tempo while {sync} is on"
-        if path == "delay/delayTempo" and not self._is(values, "delay/delaySync", "Tap"):
-            return ("the host's tempo sets it" if self._is(values, "delay/delaySync", "DAW")
-                    else "it acts only when the delay follows a tempo")
+        if path == ECHO_TIME and not self._is(values, ECHO_SYNC, "Free"):
+            return f"it acts only with {ECHO_SYNC} on Free"
+        if path == ECHO_TEMPO and not self._is(values, ECHO_SYNC, "Tap"):
+            return f"it acts only with {ECHO_SYNC} on Tap"
         return None
 
     def _is(self, values: Mapping, path: str, wanted) -> bool:
@@ -1949,20 +1960,18 @@ class _Passes:
         if path == "selectedAmp":
             return [], ("research chooses the amp: another one is another search, with "
                         "its own tone stack and EQ")
-        if path in NOTE_VALUES:
-            return [], ("a note value follows the host's tempo, which a render does not "
-                        "have; the time in ms or the rate in Hz is tuned instead")
+        if path == ECHO_NOTE:
+            return [], ("a note value only divides a tempo: the time in ms is tuned "
+                        "instead, or on Tap the tempo knob")
         now = self._stored(dimension, _get(values, dimension))
-        for sync, free in FREE_RUNNING.values():
-            if path == sync:
-                free = self._stored(dimension, free)
-                return ([], "already off sync, and on sync it would follow the host's "
-                            "tempo, which a render does not have") if now == free else (
-                    [free], "")
         if dimension.switch:
             return [not now], ""
-        return [int(stored) for stored in sorted(dimension.members or {}, key=int)
-                if int(stored) != now and dimension.members[stored] != CUSTOM_IR], ""
+        stored = sorted(dimension.members or {}, key=int)
+        if path == TREMOLO_NOTE:
+            stored = [stored[0], stored[-1]]       # the shortest and the longest
+        return [int(member) for member in stored
+                if int(member) != now
+                and dimension.members[member] not in NOT_OFFERED], ""
 
     def _with(self, values: Mapping, dimension: Dimension, value) -> Dict[Any, Any]:
         """`values` with one control set, whatever spelling it was under."""
@@ -1977,18 +1986,19 @@ class _Passes:
                  echo: Sequence[float]) -> Tuple[Dict[Any, Any], List[Dimension]]:
         """The vector after one change, and the controls it wakes, chain order.
 
-        A delay time it wakes starts at the echo time the waveforms show, off sync:
-        a time that follows the host's tempo cannot be set to it.
+        A delay it wakes runs on Free, the one mode its time acts in: a time measured
+        from the recording does nothing in a preset synced to a tempo. It starts at the
+        echo time the waveforms show, if they show one.
         """
         before = self.live(values)
         after = self._with(values, dimension, value)
         waking = set(self.live(after)) - set(before)
-        if echo and waking & {ECHO_TIME, ECHO_MIX}:
-            after = self._at_echo(after, echo[0])
-            sync, free = FREE_RUNNING[ECHO_TIME]
-            if not self._is(after, sync, free):
-                selector = _dimension(self.space, sync)
-                after = self._with(after, selector, self._stored(selector, free))
+        if waking & {ECHO_TIME, ECHO_MIX}:
+            if echo:
+                after = self._at_echo(after, echo[0])
+            if not self._is(after, ECHO_SYNC, "Free"):
+                selector = _dimension(self.space, ECHO_SYNC)
+                after = self._with(after, selector, self._stored(selector, "Free"))
         woken = [d for path, d in self.live(after).items()
                  if path not in before and path != dimension.path]
         return after, sorted(woken, key=_chain_order)
@@ -2004,11 +2014,11 @@ class _Passes:
         cost = 0
         for value in self.moves(values, dimension)[0]:
             # With and without an echo time: which one it is, only the renders tell.
-            cost += max(1 + sum(LINE_RENDERS if d.continuous
-                                else len(self.moves(after, d)[0]) for d in woken)
-                        for after, woken in (
-                            self._changed(values, dimension, value, echo)
-                            for echo in ((), (1.0,))))
+            after, woken = self._changed(values, dimension, value, ())
+            cost += 1 + sum(LINE_RENDERS if d.continuous
+                            else len(self.moves(after, d)[0]) for d in woken)
+            # Two times, each with its own mix: one render more than two line searches.
+            cost += {ECHO_TIME, ECHO_MIX} <= {d.path for d in woken}
         return cost
 
     def _choices(self, values: Mapping) -> List[Dimension]:
@@ -2084,32 +2094,57 @@ class _Passes:
         return tried
 
     def _try_change(self, dimension: Dimension,
-                    value) -> Tuple[Candidate, Dict[str, List[Any]]]:
+                    value) -> Tuple[Candidate, Dict[str, List[Any]], bool]:
         """One switch or option, with what it wakes tuned first: every knob by a line
-        search, every switch and selector by its own moves, once, no deeper."""
+        search, every switch and selector by its own moves, once, no deeper.
+
+        The closest of them, what was tried on what it woke, and whether any of it
+        changed a sample."""
         base = self.best
         echo = (base.passages or {}).get("echo_ms") or []
         values, woken = self._changed(base.values, dimension, value, echo)
         current = self._score(values)
+        heard = not _same_sound(base, current)
         tried: Dict[str, List[Any]] = {}
+
+        def tune(current: Candidate, knob: Dimension) -> Candidate:
+            nonlocal heard
+            tried.setdefault(knob.path, [_get(values, knob)])
+            for setting, candidate in self._line(current, knob):
+                tried[knob.path].append(setting)
+                heard = heard or not _same_sound(base, candidate)
+                if self._closer(current, candidate):
+                    current = candidate
+            return current
+
         if echo and any(d.path == ECHO_TIME for d in woken):
             # Read, not searched: its ends and middle fit the excerpt better than the
             # right time as often as not, and then the halves refuse the delay.
             time_knob = _dimension(self.space, ECHO_TIME)
-            woken = [d for d in woken if d.path != ECHO_TIME]
+            mix = [d for d in woken if d.path == ECHO_MIX]
+            woken = [d for d in woken if d.path not in (ECHO_TIME, ECHO_MIX)]
             tried[ECHO_TIME] = [_get(values, time_knob)]
-            # A delay that was already on leaves a peak at its own time as well.
-            for other in echo[1:] if self._is(base.values, ECHO_SWITCH, True) else ():
-                candidate = self._score(self._at_echo(values, other))
-                tried[ECHO_TIME].append(_get(candidate.values, time_knob))
+            for knob in mix:
+                current = tune(current, knob)
+            # The time the preset holds may be one measured from the recording. And a
+            # delay that was already on leaves a peak at its own time as well. Each
+            # gets its own mix: at a wrong mix the right time can score worse.
+            others = [_get(base.values, time_knob)]
+            if self._is(base.values, ECHO_SWITCH, True):
+                others += echo[1:]
+            for other in others:
+                at_other = self._at_echo(values, other)
+                if _get(at_other, time_knob) in tried[ECHO_TIME]:
+                    continue
+                candidate = self._score(at_other)
+                heard = heard or not _same_sound(base, candidate)
+                tried[ECHO_TIME].append(_get(at_other, time_knob))
+                for knob in mix:
+                    candidate = tune(candidate, knob)
                 if self._closer(current, candidate):
                     current = candidate
         for knob in (d for d in woken if d.continuous):
-            tried[knob.path] = [_get(values, knob)]
-            for setting, candidate in self._line(current, knob):
-                tried[knob.path].append(setting)
-                if self._closer(current, candidate):
-                    current = candidate
+            current = tune(current, knob)
         for choice in (d for d in woken if not d.continuous):
             settings = self.moves(current.values, choice)[0]
             if not settings and _get(values, choice) == _get(base.values, choice):
@@ -2118,9 +2153,10 @@ class _Passes:
             for setting in settings:
                 tried[choice.path].append(setting)
                 candidate = self._score(self._with(current.values, choice, setting))
+                heard = heard or not _same_sound(base, candidate)
                 if self._closer(current, candidate):
                     current = candidate
-        return current, tried
+        return current, tried, heard
 
     def _decide(self, stage: str, dimension: Dimension,
                 candidates: List[Tuple[Any, Candidate]]) -> Dict[str, Any]:
@@ -2129,7 +2165,8 @@ class _Passes:
         ranked = sorted(candidates, key=lambda item: item[1].total)   # stable
         judged = [(setting, candidate, judge_change(self.evaluator, base, candidate))
                   for setting, candidate in ranked]
-        chosen = next((item for item in judged if item[2]["kept"]), judged[0])
+        chosen = next((item for item in judged if item[2]["kept"]), None) or next(
+            (item for item in judged if item[2]["result"] != "no change"), judged[0])
         setting, candidate, record = chosen
         decision = {
             "pass": stage, "control": dimension.path,
@@ -2140,7 +2177,8 @@ class _Passes:
             **record,
             "refused_by_the_halves": sum(
                 item[2]["whole"] is not None and item[2]["whole"] < -NO_CHANGE
-                and not item[2]["kept"] for item in judged),
+                and item[2]["result"] == "scored" and not item[2]["kept"]
+                for item in judged),
             "tried": [{"value": value, "score": _finite(c.total),
                        "result": r["result"]} for value, c, r in judged],
         }
@@ -2180,13 +2218,17 @@ class _Passes:
             if self._change_cost(self.best.values, dimension) > self.left - weak:
                 self.skipped.append(f"{path} ({stage})")
                 continue
-            base, tried, results = self.best, {}, []
+            base, tried, results, heard = self.best, {}, [], False
             for setting in settings:
-                candidate, inside = self._try_change(dimension, setting)
+                candidate, inside, changed = self._try_change(dimension, setting)
+                heard = heard or changed
                 results.append((setting, candidate))
                 for inner, values in inside.items():
                     tried.setdefault(inner, []).extend(values)
             decision = self._decide(stage, dimension, results)
+            if decision["result"] == "no change" and heard:
+                decision["reason"] = ("nothing it switches on came closer than leaving "
+                                      "the sound as it was")
             self._note(path, FLIPPED if dimension.switch else OPTIONS_TRIED,
                        decision, base)
             if (path == ECHO_SWITCH and decision["to"] is True and ECHO_MIX in tried
@@ -2248,10 +2290,11 @@ class _Passes:
                 and (inside is not None or row["status"] != TRIED_INSIDE)):
             return
         dimension = _dimension(self.space, path)
+        same = inside is None and decision["reason"] == SAME_SOUND
         silent = [item["value"] for item in decision["tried"]
                   if item["result"] == "silent"] if inside is None else []
         self.rows[path] = {
-            "status": status,
+            "status": SAME_SOUND if same else status,
             "reason": (decision["reason"] if inside is None else
                        f"tuned while {inside} was tried at {decision['to']}: "
                        + ("kept" if decision["kept"] else "that change was not kept")),
@@ -2260,7 +2303,7 @@ class _Passes:
             "from": _get(base.values, dimension),
             "change": {name: decision[name] for name in
                        ("whole", "half_a", "half_b", "mean_of_halves")},
-            "kept": bool(decision["kept"]),
+            "kept": None if same else bool(decision["kept"]),
             **({"silent_at": silent} if silent else {}),
         }
 
@@ -2288,6 +2331,12 @@ class _Passes:
             elif dimension.switch and self._gates_nothing(dimension):
                 row["note"] = ("which controls it covers is not known to the search, so "
                                "what it switches on was not tuned with it")
+            left_out = [f"{name} is not tried: {NOT_OFFERED[name]}"
+                        for name in (dimension.members or {}).values() if name in NOT_OFFERED]
+            if path == TREMOLO_NOTE:
+                left_out.append("only its shortest and longest values are tried")
+            if left_out and row["status"] != NOT_TRIED:
+                row["note"] = "; ".join(left_out)
             row["final"] = _get(final, dimension)
             row["mono_judge_hears"] = not path.endswith(MONO_JUDGE_MISSES)
             rows[path] = row
@@ -2314,12 +2363,8 @@ class _Passes:
             return "this renderer does not model it"
         if _get(values, dimension) is None:
             return "the starting preset does not set it"
-        if not dimension.continuous:
-            fixed = path == "selectedAmp" or path in NOTE_VALUES
-            if fixed or path in {sync for sync, _ in FREE_RUNNING.values()}:
-                settings, why = self.moves(values, dimension)
-                if not settings:
-                    return why
+        if path in ("selectedAmp", ECHO_NOTE):
+            return self.moves(values, dimension)[1]
         held = self.held(values, dimension)
         if held is not None:
             return held

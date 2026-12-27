@@ -2094,7 +2094,7 @@ def test_a_change_is_kept_only_when_the_whole_and_both_halves_come_closer():
 
     assert not S.judge_change(judging(), before, scored(1.1, 0.9, 0.9))["kept"]
     same = S.judge_change(judging(), before, scored(1.0, 1.0, 1.0))
-    assert not same["kept"] and same["reason"] == "it made no difference to the sound"
+    assert not same["kept"] and same["reason"] == "it made no measurable difference"
 
 
 def test_a_half_only_the_candidate_cannot_be_measured_on_refuses_it():
@@ -2254,6 +2254,83 @@ def test_a_missing_effect_is_switched_on_and_its_knobs_tuned(space, seed, switch
         assert plan.best.values[at(S.ECHO_TIME)] == pytest.approx(310.0, abs=1.0)
 
 
+class SyncedDelay(WholePack):
+    """Morgan X's delay as measured: its time acts only in Free. On DAW the host's 120
+    BPM sets it (a quarter note here), on Tap the tempo knob does."""
+
+    def _render(self, di, settings):
+        settings = dict(settings or {})
+        mode = settings.get(S.ECHO_SYNC, 0)
+        if mode:
+            tempo = 120.0 if mode == 1 else settings[S.ECHO_TEMPO]
+            settings[S.ECHO_TIME] = 60000.0 / tempo
+        return super()._render(di, settings)
+
+
+@pytest.mark.parametrize("held, read, kept", [
+    (310.0, None, True),            # the time was measured from the recording
+    (310.0, [], True),              # and the waveforms show nothing
+    (310.0, [777.0], True),         # or something else
+    (640.0, None, True),            # a wrong time, and the echo is read
+    (640.0, [], False),             # a wrong time and no echo: the line search
+])
+@pytest.mark.parametrize("state", ["off", "synced"])
+def test_the_time_the_preset_holds_is_tried_when_the_delay_wakes(
+        space, seed, monkeypatch, state, held, read, kept):
+    """The calculated step writes a measured time and leaves the sync alone, where it
+    does nothing. Waking the delay must try that time, not only what is read here."""
+    truth = {**seed, at(S.ECHO_SWITCH): True, at(S.ECHO_SYNC): 0, at(S.ECHO_TIME): 310.0,
+             at(S.ECHO_MIX): 35.0, at("delay/delayFeedback"): 30.0}
+    start = {**truth, at(S.ECHO_TIME): held, at(S.ECHO_SYNC): 1,
+             at(S.ECHO_SWITCH): state == "synced"}
+    if read is not None:
+        monkeypatch.setattr(S, "echo_times_ms", lambda *args, **kwargs: read)
+    target, audio = paired(space, truth, di(), SyncedDelay())
+    plan = S._Passes(S.Evaluator(SyncedDelay(), target, di(), space, profile="paired-v2",
+                                 recipe=start, reference_audio=audio), [], {})
+    plan.start(S.Candidate(values=dict(start)), limit=10_000)
+    path = S.ECHO_SWITCH if state == "off" else S.ECHO_SYNC
+    before = plan.best.total
+    change = S._dimension(space, path)
+    settings = plan.moves(start, change)[0]
+    tries = [plan._try_change(change, value) for value in settings]
+    decision = plan._decide("switches and options", change,
+                            [(value, found[0]) for value, found in zip(settings, tries)])
+    assert held in tries[0][1][S.ECHO_TIME]
+    found = plan.best.values[at(S.ECHO_TIME)]
+    print("WAKE", state, held, read, decision["kept"], decision["to"], found, before,
+          plan.best.total, decision["reason"], plan.best.values[at(S.ECHO_SYNC)])
+    assert decision["kept"] is kept
+    if kept:
+        assert found == pytest.approx(310.0, abs=1.0)
+        assert plan.best.values[at(S.ECHO_SWITCH)] is True
+        assert plan.best.values[at(S.ECHO_SYNC)] == 0
+
+
+def test_a_flip_that_changes_no_sample_is_neither_kept_nor_refused(space, seed):
+    """As the tremolo's sync and note value are on the plugin. The terms that price the
+    settings may move all the same, and here they would have kept it."""
+    start = {**seed, at("tremolo/tremoloActive"): True, at("tremolo/tremoloSync"): True}
+    recipe = {**start, at("tremolo/tremoloSync"): False}
+    target, audio = paired(space, {**start, at(f"{AMP}Amp/{AMP}Volume"): 80.0}, short_di())
+    plan = S._Passes(S.Evaluator(WholePack(), target, short_di(), space, recipe=recipe,
+                                 profile="paired-v2", reference_audio=audio), [], {})
+    plan.start(S.Candidate(values=dict(start)), limit=10_000)
+    for path, trials in (("tremolo/tremoloSync", 1), (S.TREMOLO_NOTE, 1)):
+        plan._choices = lambda values: [S._dimension(space, path)]
+        spent = plan.evaluator.spent
+        assert plan._sweep("switches and options") is False
+        # No line search on a knob it did not wake.
+        assert plan.evaluator.spent - spent == trials
+        decision = plan.decisions[-1]
+        assert decision["control"] == path and decision["result"] == "no change"
+        assert not decision["kept"] and decision["refused_by_the_halves"] == 0
+        row = plan.rows[path]
+        assert row["status"] == row["reason"] == "tried, no change in the sound"
+        assert row["kept"] is None
+    assert plan.moved == [] and plan.best.values == start
+
+
 def test_a_delay_whose_best_mix_is_zero_was_tried_in_name_only(space, seed):
     """The reference is the start itself, so there is no echo to find."""
     plan = planned(space, seed, seed, short_di())
@@ -2276,14 +2353,22 @@ def test_what_is_tried_and_what_is_left_to_the_user_or_the_host(space, seed):
 
     live = plan.live(start)
     assert moves("selectedAmp") == [] and moves("delay/delaySyncNote") == []
-    # A synced time is dead: the mode is tried off sync, and that wakes the time.
-    assert S.ECHO_TIME not in live and "delay/delayTempo" not in live
-    assert "tremolo/tremoloRate" not in live
-    assert moves("delay/delaySync") == [0] and moves("tremolo/tremoloSync") == [False]
-    freed, woken = plan._changed(start, S._dimension(space, "delay/delaySync"), 0, [321.4])
+    # A synced time is dead: the mode is tried on Free, which wakes the time, and on
+    # Tap, which wakes the tempo knob. The host's own tempo is not the search's.
+    assert S.ECHO_TIME not in live and S.ECHO_TEMPO not in live
+    assert moves(S.ECHO_SYNC) == [0, 2]
+    freed, woken = plan._changed(start, S._dimension(space, S.ECHO_SYNC), 0, [321.4])
     assert [d.path for d in woken] == [S.ECHO_TIME]
     assert freed[at(S.ECHO_TIME)] == 321.0
-    assert moves("delay/delaySync", freed) == []
+    assert moves(S.ECHO_SYNC, freed) == [2]
+    tapped, woken = plan._changed(start, S._dimension(space, S.ECHO_SYNC), 2, [321.4])
+    assert [d.path for d in woken] == [S.ECHO_TEMPO]
+    assert tapped[at(S.ECHO_TIME)] == start[at(S.ECHO_TIME)]
+    # The tremolo's rate acts whatever its sync says: that switch wakes nothing.
+    assert "tremolo/tremoloRate" in live
+    assert moves("tremolo/tremoloSync") == [False]
+    assert plan._changed(start, S._dimension(space, "tremolo/tremoloSync"), False, [])[1] == []
+    assert len(moves(S.TREMOLO_NOTE)) == 1 and moves(S.TREMOLO_NOTE)[0] == 18
     # Ten microphones, less the one in use; the user's own file is not one of them.
     assert moves("cabParameters/leftMicType") == list(range(1, 10))
     # A mic acts through its own cab, and turning that cab on wakes it.
@@ -2365,12 +2450,12 @@ def test_every_control_has_one_row_and_a_reason(space, whole_run):
         "selectedAmp", "name", "version", "parameters/transpose",
         "cabParameters/leftChosenIRFilePath", "cabParameters/rightChosenIRFilePath",
         "cabParameters/leftRoomMicType", "cabParameters/rightRoomMicType",
-        "cabParameters/rightCabStereo", "delay/delayTempo", "delay/delaySyncNote",
-        "tremolo/tremoloSyncNote", "delay/delaySync", "tremolo/tremoloSync"}, left
+        "cabParameters/rightCabStereo", "delay/delayTempo", "delay/delaySyncNote"}, left
     assert "UI" not in run.coverage["cabParameters/leftRoomMicType"]["reason"]
     assert "no control" in run.coverage["cabParameters/leftRoomMicType"]["reason"]
     assert "follows the other side" in run.coverage["cabParameters/rightCabStereo"]["reason"]
-    assert status["cabParameters/leftMicType"] == S.OPTIONS_TRIED
+    # The chain has no microphones, so none of them changes a sample.
+    assert status["cabParameters/leftMicType"] == S.SAME_SOUND
     assert len(run.coverage["cabParameters/leftMicType"]["tried"]) == 9
     assert status["cabParameters/rightMicType"] == S.TRIED_INSIDE
     assert "not known to the search" in run.coverage["fxParameters/sectionActive"]["note"]
