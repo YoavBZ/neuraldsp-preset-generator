@@ -67,6 +67,7 @@ def test_the_space_excludes_what_cannot_be_searched(space):
             or (spec.kind in ("enum", "switch") and not spec.members)
             or spec.needs_confirmation
             or spec.needs_review
+            or "never" in pack.search_conditions.get(path, {})
         ), f"{path} was excluded for {reason!r} but looks searchable"
 
     assert space.excluded, "morgan has read-only and unknown-selector parameters"
@@ -176,7 +177,8 @@ def test_only_the_selected_amp_is_live(space):
     one's controls is a silent no-op, so a search over them would spend its budget
     learning that tone stacks do nothing."""
     for stored, prefix in (("2", "sw50r"), ("0", "ac20"), ("1", "pr12")):
-        values = complete(space, {("", "selectedAmp"): int(stored)})
+        values = complete(space, {("", "selectedAmp"): int(stored),
+                                  ("ampParameters", "sectionActive"): True})
         live = {d.module for d in space.active(values)}
         assert any(m.startswith(prefix) for m in live), f"{prefix} should be live"
         for other in ("sw50r", "ac20", "pr12"):
@@ -188,7 +190,8 @@ def test_only_the_selected_amp_is_live(space):
 
 def test_an_effect_behind_its_switch_is_dormant_until_the_switch_is_on(space):
     off = complete(space)
-    on = complete(space, {("delay", "delayActive"): True})
+    on = complete(space, {("delay", "delayActive"): True,
+                          ("fxParameters", "sectionActive"): True})
 
     dormant = {d.path for d in space.dormant(off)}
     assert "delay/delayTime" in dormant
@@ -240,13 +243,14 @@ def test_a_switch_is_never_gated_by_a_prefix_sibling(space):
     """
     for pack_id in ("morgan", "toneking"):
         built = S.build(pack_id)
+        stated = load_pack(pack_id).search_conditions     # measured, not read off the names
         stems = {(d.module, d.key[: -len("Active")])
                  for d in built.dimensions
                  if d.switch and d.key.endswith("Active")}
         for dimension in built.dimensions:
             if not (dimension.switch and dimension.key.endswith("Active")):
                 continue
-            if dimension.gate is None:
+            if dimension.gate is None or dimension.path in stated:
                 continue
             gate_module, gate_key = dimension.gate
             stem = gate_key[: -len("Active")]
@@ -269,12 +273,16 @@ def test_a_section_switch_does_gate_the_switches_under_it(space):
     Ruling out every switch-on-switch gate cost four correct gates on Morgan — the
     cab section really does bypass `leftCabActive` — for nothing on Tone King, whose
     defect was the prefix match alone. Asserted by name so widening the rule back
-    out fails here.
+    out fails here. (The rooms are measured to sit behind their own cab, which sits
+    behind the section: the manifest says so.)
     """
     morgan = S.build("morgan")
-    for key in ("leftCabActive", "rightCabActive", "leftRoomActive", "rightRoomActive"):
+    for key in ("leftCabActive", "rightCabActive"):
         assert morgan.by_path("cabParameters", key).gate == (
             "cabParameters", "sectionActive"), key
+    for side in ("left", "right"):
+        assert morgan.by_path("cabParameters", f"{side}RoomActive").gate == (
+            "cabParameters", f"{side}CabActive"), side
     assert morgan.by_path("cabParameters", "sectionActive").gate is None
 
 
@@ -294,7 +302,8 @@ def test_bypassing_a_section_silences_everything_under_it(space):
     cab = [d for d in morgan.dimensions if d.module == "cabParameters"]
     assert len(cab) == 21
     live = [d for d in morgan.active(values) if d.module == "cabParameters"]
-    assert len(live) == 21, "with everything on, every cab control is live"
+    assert {d.key for d in cab} - {d.key for d in live} == {"rightCabStereo"}, (
+        "with everything on, every cab control is live but the follower")
 
     values[("cabParameters", "sectionActive")] = False
     live = [d for d in morgan.active(values) if d.module == "cabParameters"]
@@ -303,19 +312,131 @@ def test_bypassing_a_section_silences_everything_under_it(space):
     assert [d.key for d in live] == ["sectionActive"]
 
 
+def everything_on(space, **moved):
+    """Every switch on, sync Free, SW50R; `moved` by path, with `__` for the slash."""
+    values = {(d.module, d.key): True for d in space.dimensions if d.switch}
+    values.update({("", "selectedAmp"): 2, ("delay", "delaySync"): "0"})
+    values.update({tuple(path.split("__")): value for path, value in moved.items()})
+    return values
+
+
+def dormant(space, values):
+    return {d.path for d in space.dormant(values)}
+
+
+SECTIONS = {
+    "ampParameters": ("pr12Amp", "sw50rAmp", "ac20Amp"),
+    "eqParameters": ("pr12EQ", "sw50rEQ", "ac20EQ"),
+    "pedalParameters": ("compressor", "drive1", "drive2"),
+    "fxParameters": ("delay", "reverb"),
+}
+
+
+@pytest.mark.parametrize("section", SECTIONS)
+def test_a_section_off_makes_the_modules_measured_behind_it_dormant(space, section):
+    """And nothing else: the tremolo is not in the effects section, and the gate and the
+    doubler are in none (P0, 2026-12-27)."""
+    for index, amp in ((0, "ac20"), (1, "pr12"), (2, "sw50r")):
+        on = everything_on(space, **{"__selectedAmp": index})
+        off = {**on, (section, "sectionActive"): False}
+        slept = {d.path for d in space.active(on)} - {d.path for d in space.active(off)}
+        mine = {m for m in SECTIONS[section] if m[:4] not in ("pr12", "sw50", "ac20") or m.startswith(amp)}
+        assert {path.split("/")[0] for path in slept} == mine
+        left = {d.module for d in space.active(off)}
+        assert not left & set(SECTIONS[section])
+        assert {"tremolo", "parameters"} <= left
+
+
+def test_the_delays_sync_decides_which_of_its_three_controls_sets_the_time(space):
+    """Free: the time. DAW: the note, at the host's tempo and not the delay's own. Tap: the
+    note at the delay's own tempo."""
+    three = {"delay/delayTime", "delay/delaySyncNote", "delay/delayTempo"}
+    for spelled, live in ((("0", 0, "Free"), {"delay/delayTime"}),
+                          (("1", 1, "DAW"), {"delay/delaySyncNote"}),
+                          (("2", 2, "Tap"), {"delay/delaySyncNote", "delay/delayTempo"})):
+        for sync in spelled:
+            values = everything_on(space, delay__delaySync=sync)
+            assert three - dormant(space, values) == live, sync
+            assert "delay/delayMix" not in dormant(space, values)
+    unsaid = everything_on(space)
+    del unsaid[("delay", "delaySync")]
+    assert not three & dormant(space, unsaid), "a sync nobody mentioned leaves all three live"
+
+
+def test_the_tremolo_rate_is_live_with_sync_on_and_off(space):
+    """The plugin was measured to move with the rate in both."""
+    for sync in (True, False):
+        assert "tremolo/tremoloRate" not in dormant(space, everything_on(space, tremolo__tremoloSync=sync))
+
+
+def test_a_cab_off_makes_its_own_mic_and_room_dormant_and_not_the_other_cabs(space):
+    for side, other in (("left", "right"), ("right", "left")):
+        off = dormant(space, everything_on(space, **{f"cabParameters__{side}CabActive": False}))
+        for key in ("MicType", "CabPosition", "RoomActive", "RoomMicLevel"):
+            assert f"cabParameters/{side}{key}" in off
+            assert f"cabParameters/{other}{key}" not in off
+        assert f"cabParameters/{side}CabActive" not in off, "it has to stay reachable"
+
+
+def test_the_right_cabs_stereo_switch_is_in_the_space_and_never_live(space):
+    """X has one cab stereo switch, which follows the left one. The place in the vector stays,
+    so the space keeps its size and a template still seeds both."""
+    assert len(space) == 125
+    assert "cabParameters/rightCabStereo" in dormant(space, everything_on(space))
+    assert "cabParameters/leftCabStereo" not in dormant(space, everything_on(space))
+    assert [d.path for d in space.dimensions if d.follower] == ["cabParameters/rightCabStereo"]
+    assert not [d for d in S.build("toneking").dimensions if d.follower]
+
+
+def test_the_room_mic_types_are_left_out_for_the_right_reason(space):
+    for side in ("left", "right"):
+        assert space.excluded[f"cabParameters/{side}RoomMicType"] == "no control in the plugin's UI"
+
+
+def test_only_the_measured_conditions_are_stated():
+    """Tone King's six are selector rows, as they were. A new Morgan row needs a measurement."""
+    morgan, toneking = load_pack("morgan").search_conditions, load_pack("toneking").search_conditions
+    assert len(morgan) == 1 + 11 + 3 + 4 + 2 and "note" in morgan
+    assert {p for p in morgan if p.endswith("/*")} == {f"{m}/*" for ms in SECTIONS.values() for m in ms}
+    assert len(toneking) == 6 and all(set(row) == {"selector", "members"} for row in toneking.values())
+
+
+@pytest.mark.parametrize("rows, says", [
+    ({"delay/none": {"switch": "delay/delayActive"}}, "unknown parameter"),
+    ({"nothing/*": {"switch": "delay/delayActive"}}, "unknown parameter"),
+    ({"delay/*": {"never": "x"}}, "unknown parameter"),
+    ({"delay/delayMix": {"switch": "delay/delaySync"}}, "not a declared switch"),
+    ({"delay/delayMix": {"switch": "delay/gone"}}, "not a declared switch"),
+    ({"delay/delayMix": {}}, "must say one of"),
+    ({"delay/delayMix": {"switch": "delay/delayActive", "never": "x"}}, "must say one of"),
+    ({"delay/delayMix": {"switch": "delay/delayActive", "members": ["Free"]}}, "must say one of"),
+    ({"delay/delayMix": {"never": " "}}, "without a reason"),
+    ({"delay/delayMix": "off"}, "must be an object"),
+    ({"delay/delayActive": {"switch": "delay/delayActive"}}, "behind itself"),
+    ({"delay/delayActive": {"switch": "reverb/reverbActive"},
+      "reverb/reverbActive": {"switch": "delay/delayActive"}}, "behind itself"),
+])
+def test_a_condition_that_makes_no_sense_is_refused(rows, says):
+    from dataclasses import replace
+
+    pack = replace(load_pack("morgan"), search_conditions=rows)
+    with pytest.raises(S.SpaceError, match=says):
+        S._condition_rows(pack, "never"), S.gate_map(pack)
+
+
 def test_the_section_switches_that_gate_nothing_are_named(space):
     """Reported rather than papered over.
 
     Four of Morgan's five section switches live in modules containing nothing but
     themselves, while the controls they bypass live in `sw50rAmp`, `drive1`, `delay`
-    and so on — so module-scoped gating gates nothing for them, and a search will
-    move controls inside a bypassed section. Guessing which modules a section covers
-    is exactly the unmeasured claim this project refuses, so the limit is named
-    instead.
+    and so on, so the names gate nothing for them. Guessing which modules a section
+    covers is exactly the unmeasured claim this project refuses, so without the
+    manifest's measured rows the limit is named instead.
     """
-    from packs.loader import load_pack
+    from dataclasses import replace
 
-    morgan = S.unmodelled_sections(load_pack("morgan"))
+    assert S.unmodelled_sections(load_pack("morgan")) == []
+    morgan = S.unmodelled_sections(replace(load_pack("morgan"), search_conditions={}))
     assert set(morgan) == {
         "ampParameters/sectionActive", "eqParameters/sectionActive",
         "fxParameters/sectionActive", "pedalParameters/sectionActive",
