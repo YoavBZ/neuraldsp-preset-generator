@@ -511,7 +511,7 @@ class Sandbox:
             "--probe-di", str(probe),
             "--paired-provenance", str(reference) + ".paired.json",
             "--amp", "sw50r",
-            "--budget", "60",
+            "--passes", "off", "--budget", "60",
             "--shortlist", "1",
             "--renderer", "synthetic",
             "--out-dir", str(directory),

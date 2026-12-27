@@ -465,8 +465,9 @@ python scripts/match_preset.py \
 With a DI it tries every live control (0.7.146): after the search over the controls that
 matter most, each switch the other way, each microphone, and each remaining knob. It
 works out how many renders that takes, prints the number and the minutes at the speed it
-measured, and says of every control it did not try why not. `--passes off` runs the
-search alone, at 300 renders. Whether trying everything ends closer is not shown yet.
+measured, and says of every control it did not try why not. With a DI, a small
+`--budget` is refused with the number needed; `--passes off` gives the old search, at 300
+renders. Whether trying everything ends closer is not shown yet.
 
 Without a DI it refuses and says to keep the template: on 43 recordings per amp,
 no search or calculation without a DI was shown to end closer to the recording

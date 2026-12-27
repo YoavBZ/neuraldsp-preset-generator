@@ -2344,6 +2344,18 @@ class _Passes:
                           "mono_judge_hears": True}
         return rows
 
+    def _section_off(self, dimension: Dimension, values: Mapping) -> Optional[str]:
+        """The section switch up this control's chain that is off, if one is."""
+        gate, seen = dimension.gate, set()
+        while gate is not None and gate not in seen:
+            seen.add(gate)
+            switch = self.space.by_path(*gate)
+            if gate[1] == "sectionActive" and _get(values, switch) is not None \
+                    and not self._stored(switch, _get(values, switch)):
+                return switch.path
+            gate = self.space.gate_parents.get(gate)
+        return None
+
     def _why_not(self, values: Mapping, dimension: Dimension) -> str:
         path = dimension.path
         supported = self.evaluator._supported
@@ -2362,6 +2374,11 @@ class _Passes:
             return dimension.set_by.why
         off = self.space._gated_off(dimension, values)
         if off is not None:
+            section = self._section_off(dimension, values)
+            if section is not None:
+                return (f"{section} is off, and it is more than one switch away from the "
+                        f"starting preset: to have it tried, turn {section} on in the "
+                        f"starting preset and run again")
             return (f"{off} is off, and it is more than one switch away from the "
                     f"starting preset: what a switch wakes is tuned, what that wakes "
                     f"in turn is not")

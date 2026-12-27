@@ -212,20 +212,22 @@ from the best settings found, each on its own:
 3. a last, finer search over everything that moved.
 
 A change in 1 or 2 is kept only if the score falls on the whole excerpt and on each half
-of it.
+of it. Without a paired reamp no half of the reference matches a half of the DI, so each
+half is held to the whole reference.
 
 **What it does not try**, each printed with its reason: the amp (research chooses it),
 transpose, the custom IR files and the Custom IR microphone option (the user's own
 files), delay note values and the host-tempo sync, the room microphones' types (no
 control in the plugin), Morgan X's second cab stereo switch (it follows the first), and
-whatever sits behind two switches that are both off. The tremolo's sync note is tried
+whatever sits behind two switches that are both off (if one is a section, the reason says
+to turn it on in the starting preset and run again: pass that on). The tremolo's sync note is tried
 only at its shortest and longest value. Pairs of changes are not tried together.
 
 **The budget and the time.** On Morgan's factory presets it is 534 to 765 renders,
 against 300 before. The tool prints the range and its parts before the search, then,
 after its first renders, the exact number and the minutes left at the speed measured in
-this run: pass that line on. An explicit `--budget` is a total; one too small is refused
-with the number that is enough, and nothing is dropped to fit. When the user asks for a
+this run: pass that line on. An explicit `--budget` is a total, and with a DI a small one
+(300, say) is refused with the number needed: `--passes off` gives the old search. When the user asks for a
 quicker pass, use `--passes off` (300 renders, or your `--budget`): only the controls
 that move the score most are then searched, and every other switch and microphone stays
 as the template or the calculation left it.

@@ -2398,6 +2398,15 @@ def test_what_is_tried_and_what_is_left_to_the_user_or_the_host(space, seed):
                              False, [])
     assert stereo.path in {d.path for d in woken}
 
+    # Behind a section that is off, the reason says what the user can do about it.
+    fx = "fxParameters/sectionActive"
+    rows = plan.coverage({**start, at(fx): False, at(S.ECHO_SWITCH): False}, {}, None)
+    for path in (S.ECHO_SWITCH, S.ECHO_MIX):
+        assert f"{fx} is off" in rows[path]["reason"]
+        assert f"turn {fx} on in the starting preset and run again" in rows[path]["reason"]
+    rows = plan.coverage({**start, at(S.ECHO_SWITCH): False}, {}, None)
+    assert "run again" not in rows[S.ECHO_MIX]["reason"]
+
     # A delay switched on out of a synced template starts off sync at the time read.
     off = {**start, at("delay/delayActive"): False}
     on, woken = plan._changed(off, S._dimension(space, S.ECHO_SWITCH), True, [250.0])
