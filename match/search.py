@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from match.renderer import canonical_settings
-from match.space import Dimension, Space
+from match.space import Dimension, Space, _held, unmodelled_sections
 from match.store import Store, Trial
 
 # How much of the objective's range a parameter has to move before it is worth
@@ -1668,11 +1668,9 @@ REFINEMENT_SIGMA = INITIAL_SIGMA / 3
 REFINEMENT_ROUNDS = 3
 
 ECHO_SWITCH, ECHO_TIME, ECHO_MIX = "delay/delayActive", "delay/delayTime", "delay/delayMix"
-# Measured on Morgan X (2026-12-27): the delay's time acts only in Free, its tempo knob
-# only in Tap. The tremolo's rate acts with its sync on or off, and neither that sync
-# nor its note value changes a sample.
-ECHO_SYNC, ECHO_TEMPO, ECHO_NOTE = ("delay/delaySync", "delay/delayTempo",
-                                    "delay/delaySyncNote")
+# What acts when is the pack's to say (its `search_conditions`), never this module's.
+ECHO_NOTE = "delay/delaySyncNote"
+# Tried at its two ends only: the pack's note says it changed nothing on the plugin.
 TREMOLO_NOTE = "tremolo/tremoloSyncNote"
 # Options of a selector that are not the search's to choose.
 NOT_OFFERED = {"Custom IR": "a file on the user's disk",
@@ -1894,14 +1892,13 @@ class _Passes:
 
     def __init__(self, evaluator: Evaluator, searched: Sequence[str],
                  silences: Mapping[str, float], half_targets=None) -> None:
-        from packs.layout import followers
         from packs.loader import load_pack
 
         self.evaluator = evaluator
         self.space = evaluator.space
         self.searched = list(searched)
         self.silences = dict(silences)
-        self.followers = followers(load_pack(self.space.pack_id))
+        self.unmodelled = unmodelled_sections(load_pack(self.space.pack_id))
         self.half_targets = half_targets
         self.measured_halves: List[str] = []
         self.best: Optional[Candidate] = None
@@ -1913,25 +1910,6 @@ class _Passes:
         self.skipped: List[str] = []
 
     # --- what is live, and what may be tried ---------------------------------
-
-    def held(self, values: Mapping, dimension: Dimension) -> Optional[str]:
-        """Why a control the space calls live does nothing at these values.
-
-        What `Space.active()` does not know (its gates come from names). A relation
-        the pack's manifest states as a search condition never gets here.
-        """
-        path = dimension.path
-        if path in self.followers:
-            return "not a control of its own: the plugin's one switch follows the other side"
-        if path.endswith("MicType"):
-            cab = path.replace("MicType", "CabActive")
-            if self._is(values, cab, False):
-                return f"its own cab is off ({cab})"
-        if path == ECHO_TIME and not self._is(values, ECHO_SYNC, "Free"):
-            return f"it acts only with {ECHO_SYNC} on Free"
-        if path == ECHO_TEMPO and not self._is(values, ECHO_SYNC, "Tap"):
-            return f"it acts only with {ECHO_SYNC} on Tap"
-        return None
 
     def _is(self, values: Mapping, path: str, wanted) -> bool:
         """Whether a switch or selector holds `wanted`. True where the space or the
@@ -1956,7 +1934,7 @@ class _Passes:
         supported = self.evaluator._supported
         return {d.path: d for d in self.space.active(values)
                 if (supported is None or d.path in supported)
-                and _get(values, d) is not None and self.held(values, d) is None}
+                and _get(values, d) is not None}
 
     def moves(self, values: Mapping, dimension: Dimension) -> Tuple[List[Any], str]:
         """The other settings of a switch or selector to try, or why there are none."""
@@ -2000,12 +1978,22 @@ class _Passes:
         if waking & {ECHO_TIME, ECHO_MIX}:
             if echo:
                 after = self._at_echo(after, echo[0])
-            if not self._is(after, ECHO_SYNC, "Free"):
-                selector = _dimension(self.space, ECHO_SYNC)
-                after = self._with(after, selector, self._stored(selector, "Free"))
+            after = self._own_time(after)
         woken = [d for path, d in self.live(after).items()
                  if path not in before and path != dimension.path]
         return after, sorted(woken, key=_chain_order)
+
+    def _own_time(self, values: Mapping) -> Dict[Any, Any]:
+        """`values` with the delay's selector on a member its time acts on, if the pack
+        ties the time to one and it is on another."""
+        condition = _dimension(self.space, ECHO_TIME).selector_condition
+        if condition is None:
+            return dict(values)
+        selector = self.space.by_path(*condition.selector)
+        now, wanted = _get(values, selector), _members_named(selector, condition)
+        if now is None or self._stored(selector, now) in wanted:
+            return dict(values)
+        return self._with(values, selector, wanted[0])
 
     def _at_echo(self, values: Mapping, echo_ms: float) -> Dict[Any, Any]:
         knob = _dimension(self.space, ECHO_TIME)
@@ -2332,7 +2320,7 @@ class _Passes:
             if path == output_control:
                 row["note"] = ("its last value is the one that brings the preset to the "
                                "reference's loudness")
-            elif dimension.switch and self._gates_nothing(dimension):
+            elif path in self.unmodelled:
                 row["note"] = ("which controls it covers is not known to the search, so "
                                "what it switches on was not tuned with it")
             left_out = [f"{name} is not tried: {NOT_OFFERED[name]}"
@@ -2341,7 +2329,9 @@ class _Passes:
                 left_out.append("only its shortest and longest values are tried")
             if left_out and row["status"] != NOT_TRIED:
                 row["note"] = "; ".join(left_out)
-            row["final"] = _get(final, dimension)
+            # What the preset will hold: a control the plugin sets itself is written so.
+            row["final"] = (dimension.set_by.value if _held(dimension, final)
+                            else _get(final, dimension))
             if dimension.members and row["final"] is not None:
                 row["final_name"] = dimension.members[
                     str(self._stored(dimension, row["final"]))]
@@ -2353,12 +2343,6 @@ class _Passes:
                           "reason": _why_excluded(path, why), "final": None,
                           "mono_judge_hears": True}
         return rows
-
-    def _gates_nothing(self, dimension: Dimension) -> bool:
-        key = (dimension.module, dimension.key)
-        return (dimension.key == "sectionActive"
-                and all(d.gate != key for d in self.space.dimensions)
-                and key not in self.space.gate_parents.values())
 
     def _why_not(self, values: Mapping, dimension: Dimension) -> str:
         path = dimension.path
@@ -2372,9 +2356,10 @@ class _Passes:
             return "the starting preset does not set it"
         if path in ("selectedAmp", ECHO_NOTE):
             return self.moves(values, dimension)[1]
-        held = self.held(values, dimension)
-        if held is not None:
-            return held
+        if dimension.follower:
+            return "not a control of its own: the plugin's one switch follows the other side"
+        if _held(dimension, values):
+            return dimension.set_by.why
         off = self.space._gated_off(dimension, values)
         if off is not None:
             return (f"{off} is off, and it is more than one switch away from the "
@@ -2382,10 +2367,18 @@ class _Passes:
                     f"in turn is not")
         condition = dimension.selector_condition
         if path not in {d.path for d in self.space.active(values)} and condition:
-            return f"it acts only at another setting of {'/'.join(condition.selector)}"
+            selector = self.space.by_path(*condition.selector)
+            wanted = " or ".join(selector.members[str(member)]
+                                 for member in _members_named(selector, condition))
+            return f"it acts only with {selector.path} on {wanted}"
         if any(item.startswith(f"{path} (") for item in self.skipped):
             return "the budget ran out before it"
         return "a change kept later switched it on, after its pass had ended"
+
+
+def _members_named(selector: Dimension, condition) -> List[int]:
+    """A condition's members as stored. It lists each by its name too."""
+    return sorted(int(m) for m in condition.members if m in (selector.members or {}))
 
 
 def _chain_order(dimension: Dimension) -> int:
@@ -2413,8 +2406,6 @@ def _finite(value: float) -> Optional[float]:
 
 def _why_excluded(path: str, why: str) -> str:
     """The space's own reason, said about the sound where there is more to say."""
-    if path.endswith("RoomMicType"):
-        return "the plugin shows no control for it"
     if path.endswith("IRFilePath"):
         return "a file on the user's disk"
     if path == "parameters/transpose":

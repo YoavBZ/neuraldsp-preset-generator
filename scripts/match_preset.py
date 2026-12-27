@@ -33,6 +33,7 @@ Needs the analysis and match extras:  pip install -e '.[analysis,match]'
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import pathlib
@@ -695,15 +696,14 @@ def main() -> None:
             row = result.coverage.get(path.lstrip("/"))
             if row is not None:
                 row["calculated"] = True
-    stereo = report.stereo_load_caveat(result.best.values)
-    if stereo is not None:
-        caveats.append(stereo)
-
     if guitar_check is not None:
         caveats[0:0] = _guitar_check_caveats(guitar_check)
         caveats.extend(_guitar_level_caveat(guitar_check))
 
-    _write_specs(args.out_dir, result, space, template_name)
+    from packs.loader import load_pack
+
+    caveats.extend(report.load_checks(
+        load_pack(args.pack), _write_specs(args.out_dir, result, space, template_name)))
     _write_stage_specs(args.out_dir, result.snapshots if passes else (), space,
                        template_name)
     prints = {index: _render_fingerprint(renderer, probe_di,
@@ -714,11 +714,13 @@ def main() -> None:
     # document: the headline improved from the template while the shortlist's diff
     # column measured against the inverted seed, so a run that changed 16 controls
     # showed one. Both are the template now, which is what a reader means by it.
+    shown = [dataclasses.replace(candidate, values=report.as_written(space, candidate.values))
+             for candidate in result.shortlist]
     accounting = report.summarise(store, run_id, result)
     convergence = report.convergence_from(store, run_id)
     report_path = report.write_report(
         str(args.out_dir / "report.html"), run_id=run_id, target=target,
-        shortlist=result.shortlist, caveats=caveats, seed=template_values,
+        shortlist=shown, caveats=caveats, seed=template_values,
         seed_objectives=start.objectives, fingerprints=prints,
         convergence=convergence, summary=accounting,
         frozen=result.frozen, searched=result.searched,
@@ -752,7 +754,7 @@ def main() -> None:
     }
     summary_path = report.write_summary(
         str(args.out_dir / "summary.json"), run_id=run_id, target=target,
-        shortlist=result.shortlist, caveats=caveats, seed=template_values,
+        shortlist=shown, caveats=caveats, seed=template_values,
         seed_objectives=start.objectives, fingerprints=prints,
         seed_observations=start_observations, seed_spread=start_spread,
         seed_trial_score=start_result.trial.total,
@@ -1588,7 +1590,7 @@ def _write_stage_specs(out_dir: pathlib.Path, snapshots, space, template_name: s
             stale.unlink()
 
 
-def _write_specs(out_dir: pathlib.Path, result, space, template_name: str) -> None:
+def _write_specs(out_dir: pathlib.Path, result, space, template_name: str) -> List[Dict]:
     """One spec per shortlisted candidate, numbered in the order to try them.
 
     Any higher-numbered spec from an earlier run in this directory is removed. A
@@ -1599,15 +1601,17 @@ def _write_specs(out_dir: pathlib.Path, result, space, template_name: str) -> No
     `--out-dir` that is a file advises "one per run"; it should not then quietly break
     when a directory is reused.
     """
-    written = set()
+    written, specs = set(), []
     for index, candidate in enumerate(result.shortlist, start=1):
         spec = space.to_spec(candidate.values, name=f"{template_name} match {index}")
+        specs.append(spec)
         destination = out_dir / f"match-{index}.json"
         destination.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
         written.add(destination)
     for stale in sorted(out_dir.glob("match-*.json")):
         if stale not in written:
             stale.unlink()
+    return specs
 
 
 if __name__ == "__main__":

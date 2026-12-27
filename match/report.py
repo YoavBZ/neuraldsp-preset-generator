@@ -1087,18 +1087,38 @@ def _stages(stages: Sequence[Mapping[str, Any]]) -> str:
             "<th class='n'>best distance after it</th></tr>" + rows + "</table>")
 
 
-def stereo_load_caveat(values: Mapping) -> Optional[str]:
-    """A preset with the doubler off and cab stereo on may load with stereo off."""
-    from match.space import _get, _truthy
+def load_checks(pack: Any, specs: Sequence[Mapping[str, Any]]) -> List[str]:
+    """What to check after loading the written answers: the pack's own sentence, where a
+    switch is off and a control the plugin moves with it is on. Read from the specs: a
+    spec can say on where the search's values say off (`Space.to_spec`)."""
+    from match.space import _truthy
 
-    doubler = _get(values, ("parameters", "doublerActive"))
-    stereo = _get(values, ("cabParameters", "leftCabStereo"))
-    if doubler is None or stereo is None or _truthy(doubler) or not _truthy(stereo):
-        return None
-    return ("this preset has the doubler off and cab stereo on. Loaded right after a "
-            "preset with the doubler on, one like it came up with cab stereo off in our "
-            "own render programs; the plugin's preset browser was not tested. Check the "
-            "cab stereo switch after loading it")
+    said = []
+    for switch, rule in pack.set_by_plugin.items():
+        named = []
+        for index, spec in enumerate(specs, start=1):
+            written = {f"{p['module']}/{p['key']}": p["value"] for p in spec["parameters"]}
+            if (switch in written and not _truthy(written[switch])
+                    and any(_truthy(written.get(control)) for control in rule["controls"])):
+                named.append(f"match-{index}")
+        if named:
+            check = rule["check"]
+            said.append(f"{check[0].upper()}{check[1:]} ({', '.join(named)}).")
+    return said
+
+
+def as_written(space: Any, values: Mapping) -> Dict[Any, Any]:
+    """The values a preset of these will hold: with what the plugin sets itself."""
+    from match.space import _held, _spellings
+
+    written = dict(values)
+    for dimension in space.dimensions:
+        if _held(dimension, values):
+            key = (dimension.module, dimension.key)
+            for spelling in _spellings(key):
+                written.pop(spelling, None)
+            written[key] = dimension.set_by.value
+    return written
 
 
 def _plain(value: Any) -> Any:

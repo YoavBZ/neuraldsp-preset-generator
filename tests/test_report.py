@@ -608,13 +608,29 @@ def test_the_coverage_is_in_the_report_escaped_and_absent_without_the_passes():
     assert R.coverage_lines({}) == []
 
 
-@pytest.mark.parametrize("doubler, stereo, warned", [
-    (False, True, True), (0, 1, True), (True, True, False), (False, False, False),
-    (None, True, False), (False, None, False)])
-def test_a_preset_that_may_load_without_its_stereo_is_warned_about(doubler, stereo, warned):
-    values = {("parameters", "doublerActive"): doubler,
+@pytest.mark.parametrize("doubler, stereo, warned, held", [
+    (False, True, True, True), (True, False, False, True), (True, True, False, True),
+    (False, False, False, False)])
+def test_what_to_check_after_loading_is_read_from_the_written_answer(
+        doubler, stereo, warned, held):
+    """The search's values may say stereo off while the preset written says on."""
+    from match import space
+    from packs.loader import load_pack
+
+    built = space.build("morgan", amp="sw50r")
+    values = {("", "selectedAmp"): "SW50R", ("parameters", "doublerActive"): doubler,
+              ("cabParameters", "sectionActive"): True,
+              ("cabParameters", "leftCabActive"): True,
               ("cabParameters", "leftCabStereo"): stereo}
-    caveat = R.stereo_load_caveat({k: v for k, v in values.items() if v is not None})
-    assert (caveat is not None) is warned
+    pack = load_pack("morgan")
+    silent = built.to_spec({**values, ("cabParameters", "leftCabStereo"): False}, name="a")
+    said = R.load_checks(pack, [silent, built.to_spec(values, name="b")])
+    assert bool(said) is warned
     if warned:
-        assert "our own render programs" in caveat and "browser was not tested" in caveat
+        check = pack.set_by_plugin["parameters/doublerActive"]["check"]
+        assert said == [f"{check[0].upper()}{check[1:]} (match-2)."]
+    # The settings the report shows are the ones the preset will hold.
+    shown = R.as_written(built, {**values, "cabParameters/leftCabStereo": stereo})
+    assert shown[("cabParameters", "leftCabStereo")] is held
+    assert "cabParameters/leftCabStereo" not in shown or not doubler
+    assert R.load_checks(load_pack("toneking"), [silent]) == []
