@@ -303,6 +303,89 @@ def test_the_page_is_the_regular_card_with_a_dry_guitar_button():
     assert not any(word in head + cards + js for word in R.ARMS)
 
 
+# --- the commands, with the renders faked --------------------------------------------------------------------------------
+
+@pytest.fixture
+def faked(tmp_path, monkeypatch):
+    """A sealed draw of 12 pairs, and arms and reads that only write what the commands look at."""
+    presets = {a: [{"name": f"{a}{i}", "sha256": "0"} for i in range(8)] for a in R.AMPS}
+    draw = {"pairs": R.cut_pairs(presets)}
+    (tmp_path / "draw.json").write_text(json.dumps(draw))
+    fake = {"ran": [], "score": 0.05, "renders": 700, "problems": []}
+
+    def run_pair(ctx, pair, cap=None):
+        folder = ctx.folder(pair)
+        if R.finished(ctx, pair):
+            return json.loads((folder / "arms.json").read_text())
+        fake["ran"].append(pair["id"])
+        fill(R.Ledger(folder).store, fake["renders"])
+        arms = {"code": ctx.code, **{a: {"renders": 1, "seconds": 1.0} for a in R.ARMS}}
+        (folder / "arms.json").write_text(json.dumps(arms))
+        return arms
+
+    monkeypatch.setattr(R, "seal_refusal", lambda sha: None)
+    monkeypatch.setattr(R, "run_pair", run_pair)
+    monkeypatch.setattr(R, "pair_problems", lambda ctx, p: [] if R.finished(ctx, p) and not fake["problems"]
+                        else fake["problems"] or [f"{p['id']}: not finished"])
+    monkeypatch.setattr(R, "read_pair", lambda ctx, p, cap=None: read_doc(0, fake["score"], id=p["id"], step=p["step"]))
+
+    def go(*argv):
+        monkeypatch.setattr(sys, "argv", ["x", argv[0], "--out", str(tmp_path), *argv[1:]])
+        R.main()
+    return fake, go, tmp_path
+
+
+def test_the_commands_in_their_order(faked, capsys):
+    fake, go, out = faked
+    with pytest.raises(R.Stop, match="run the smoke first"):
+        go("read")
+    with pytest.raises(R.Stop, match="earlier step failed"):
+        go("run", "--step", "read")
+    go("run", "--step", "smoke")
+    assert sorted(fake["ran"]) == ["ac20-1", "pr12-1", "sw50r-1"]
+    go("read")
+    assert "3 pairs: the rule needs 6" in capsys.readouterr().out
+    with pytest.raises(R.Stop, match="not decided"):
+        go("page")
+    go("run", "--step", "read")
+    with pytest.raises(R.Stop, match="only when"):
+        go("run", "--step", "extension", "--allow-8520")
+    go("read")
+    assert "MXC-six-more" in capsys.readouterr().out
+    with pytest.raises(R.Stop, match="--allow-8520"):
+        go("run", "--step", "extension")
+    go("run", "--step", "extension", "--allow-8520")
+    assert len(fake["ran"]) == len(set(fake["ran"])) == 12
+    go("read")                                                  # without the flag the extension is not read
+    assert json.loads((out / "results.json").read_text())["pairs"] == 6
+    go("read", "--allow-8520")
+    text = capsys.readouterr().out
+    assert "MXC-not-as-is" in text and "not confirmed" in text
+    assert json.loads((out / "results-6.json").read_text())["outcome"]["code"] == "MXC-six-more"
+
+
+def test_a_pair_that_no_longer_fits_in_its_step_does_not_start(faked):
+    fake, go, _ = faked
+    fake["renders"] = 710
+    for _ in range(2):                                          # and starting the step again changes nothing
+        with pytest.raises(R.Stop, match="1420 renders spent of 2120"):
+            go("run", "--step", "smoke")
+        assert len(fake["ran"]) == 2
+
+
+def test_a_failed_check_or_changed_code_stops_the_run(faked, monkeypatch):
+    fake, go, _ = faked
+    go("run", "--step", "smoke")
+    go("run", "--step", "smoke")                                # finished pairs are not run again
+    assert len(fake["ran"]) == 3
+    monkeypatch.setattr(R, "code_id", lambda: "changed")
+    with pytest.raises(R.Stop, match="ran on other code"):
+        go("run", "--step", "read")
+    fake["problems"] = ["ac20-1 all-ctl: it reports no stages"]
+    with pytest.raises(R.Stop, match="nothing is read"):
+        go("read")
+
+
 # --- one run on the synthetic chain --------------------------------------------------------------------------------------
 
 @pytest.fixture
