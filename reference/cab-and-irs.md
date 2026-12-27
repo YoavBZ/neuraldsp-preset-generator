@@ -8,6 +8,11 @@ X keeps one cab stereo switch, `cabStereo`, for the two `*CabStereo` keys below:
 cab section has the same left and right slots, with its own mic list (its custom IR is
 index 16): read its manifest before writing them.
 
+The plugin turns cab stereo on and off with the doubler (`parameters/doublerActive`), and the
+writer follows it: a spec that changes the doubler and says nothing of stereo changes both. Stereo
+off with the doubler on can't be loaded from a preset. To keep stereo on with the doubler off, say
+so in the spec, and pass on the writer's note to check the switch after loading.
+
 The cab section has a `left*` and a `right*` slot, each with its own mic,
 placement, level and phase, plus an optional room mic.
 

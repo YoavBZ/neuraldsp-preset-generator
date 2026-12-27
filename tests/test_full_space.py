@@ -312,3 +312,36 @@ def test_random_module_unused_by_draw_order():
     a = F.draw_new(11, "wide", core, core, core, 1.0)[0]
     random.seed(2)
     assert F.draw_new(11, "wide", core, core, core, 1.0)[0] == a
+
+
+# --- learn's space is its own -----------------------------------------------------------------------------------
+
+def test_learn_and_generate_do_not_read_matchs_search_conditions():
+    """`match.space` and the manifest's `search_conditions` say what `match` may move. What learn, and so generate,
+    trains and searches comes from learn's own tables; a change to the one must not move the other."""
+    import re
+
+    root = pathlib.Path(F.__file__).resolve().parents[1]
+    reads = re.compile(r"match\.space|from match import [^\n]*\bspace\b|search_conditions|gate_map|selector_conditions")
+    files = sorted((root / "learn").glob("**/*.py")) + [root / "scripts/model_preset.py", root / "scripts/apply_spec.py"]
+    assert len(files) > 50
+    assert [f.name for f in files if reads.search(f.read_text())] == []
+
+
+def test_the_searched_controls_are_the_same_without_the_manifests_conditions(monkeypatch):
+    from learn import every_control as EC
+
+    x = {tuple(p): v for p, v in _neutral_setting().items()}
+    before = [EC.mask(x, "morgan", amp) for amp in F.AMPS], F.space_controls(), EC.manifest_writable("morgan")
+    read = pathlib.Path.read_text
+
+    def without(path, *args, **kw):
+        text = read(path, *args, **kw)
+        if path.name != "manifest.json" or path.parent.name != "morgan":
+            return text
+        pack = json.loads(text)
+        assert pack.pop("search_conditions")
+        return json.dumps(pack)
+
+    monkeypatch.setattr(pathlib.Path, "read_text", without)
+    assert ([EC.mask(x, "morgan", amp) for amp in F.AMPS], F.space_controls(), EC.manifest_writable("morgan")) == before

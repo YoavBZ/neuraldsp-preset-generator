@@ -85,6 +85,15 @@ class SelectorCondition:
 
 
 @dataclass(frozen=True)
+class SetBy:
+    """While `switch` is on the plugin holds the control at `value` itself, for the reason `why`."""
+
+    switch: Key
+    value: bool
+    why: str
+
+
+@dataclass(frozen=True)
 class Dimension:
     """One thing a search may move, and the condition under which it matters."""
 
@@ -101,6 +110,11 @@ class Dimension:
     gate: Optional[Key] = None
     gate_amp: Optional[str] = None
     selector_condition: Optional[SelectorCondition] = None
+    # The plugin has no control of its own for it and follows another one
+    # (`packs.layout.followers`): it keeps its place in the vector and is never live.
+    follower: bool = False
+    # Not a free control while a switch is on: dormant then, and written as the plugin holds it.
+    set_by: Optional[SetBy] = None
 
     @property
     def path(self) -> str:
@@ -228,10 +242,17 @@ class Space:
         live with the whole cab section bypassed — 15 of Morgan's 21 cab dimensions
         were reported live behind a switch that silences all 21. Every gate up the
         chain has to be on.
+
+        A follower is never live: Morgan X has one cab stereo switch, which follows
+        `leftCabStereo`, so a trial that moves `rightCabStereo` renders the same thing.
+        And a control the plugin sets itself is dormant while the switch that sets it is
+        on (`Dimension.set_by`): Morgan X turns cab stereo on with the doubler.
         """
         prefix = self.amp_prefix(values)
         live = []
         for dimension in self.dimensions:
+            if dimension.follower or _held(dimension, values):
+                continue
             if dimension.gate_amp is not None and dimension.gate_amp != prefix:
                 continue
             condition = dimension.selector_condition
@@ -333,7 +354,9 @@ class Space:
         Dormant dimensions are left out by default, and that is deliberate: a
         preset that sets the inactive amp's treble to whatever the optimiser last
         sampled is noise in a file someone may read. The switches themselves are
-        always written, so what is on and off is explicit.
+        always written, so what is on and off is explicit. One the plugin sets itself is
+        written as the plugin holds it, whatever these values say or leave out
+        (`Dimension.set_by`), so the spec says what was heard.
         """
         prefix = self.amp_prefix(values)
         if prefix is None:
@@ -368,7 +391,8 @@ class Space:
                 continue
             if dimension.path not in paths and not dimension.switch:
                 continue
-            value = _get(values, (dimension.module, dimension.key))
+            value = (dimension.set_by.value if _held(dimension, values)
+                     else _get(values, (dimension.module, dimension.key)))
             if value is None:
                 continue
             parameters.append({
@@ -414,6 +438,7 @@ def build(pack_id: str = "morgan", include_needs_review: bool = False,
     all three and conditions on `selectedAmp` instead, which is what an outer loop
     over discrete topology choices wants.
     """
+    from packs import layout
     from packs.loader import load_pack
 
     pack = load_pack(pack_id)
@@ -421,6 +446,9 @@ def build(pack_id: str = "morgan", include_needs_review: bool = False,
     prefixes = set(amp_modules.values())
     gates = gate_map(pack)
     conditions = selector_conditions(pack)
+    never = {path: row["never"] for path, row in _condition_rows(pack, "never")}
+    followers = layout.followers(pack)
+    set_by = {path: _set_by(pack, path, row) for path, row in _condition_rows(pack, "set_by")}
 
     # `selectedAmp` stores an integer and `amp_modules` is keyed by display name,
     # so going from a preset value to a module prefix needs both tables.
@@ -437,7 +465,7 @@ def build(pack_id: str = "morgan", include_needs_review: bool = False,
 
     for path, spec in pack.parameters.items():
         module, _, key = path.rpartition("/")
-        reason = _exclusion_reason(spec, include_needs_review)
+        reason = never.get(path) or _exclusion_reason(spec, include_needs_review)
         if reason:
             excluded[path] = reason
             continue
@@ -460,6 +488,8 @@ def build(pack_id: str = "morgan", include_needs_review: bool = False,
                 gate=gates.get(path),
                 gate_amp=owner,
                 selector_condition=conditions.get(path),
+                follower=path in followers,
+                set_by=set_by.get(path),
             )
             if dimension.continuous:
                 # Refuse a metered control with no declared range. Enums and
@@ -541,30 +571,23 @@ def gate_map(pack) -> Dict[str, Key]:
     (`leftCabActive`, `rightCabActive`, `leftRoomActive`, `rightRoomActive`) while
     changing nothing on Tone King, whose defect was the prefix match alone.
 
-    ### What this deliberately does not model
+    ### What the names cannot say
 
-    Section-level bypasses, beyond the one that happens to work. Morgan has five
-    `sectionActive` switches and four of them — `ampParameters`, `eqParameters`,
-    `pedalParameters`, `fxParameters` — live in modules that contain nothing but
-    themselves, while the controls they bypass live in `sw50rAmp`, `sw50rEQ`,
-    `drive1`, `delay` and so on. Module-scoped gating therefore gates nothing for
-    those four. Only `cabParameters/sectionActive` works, because the cab controls
-    happen to share its module — 6 of the 21 cab dimensions directly, the other 14
-    through the four cab and room switches it gates, which `Space.active()` reaches
-    by walking the chain.
+    Morgan has five `sectionActive` switches and four of them — `ampParameters`,
+    `eqParameters`, `pedalParameters`, `fxParameters` — live in modules that contain
+    nothing but themselves, while the controls they bypass live in `sw50rAmp`,
+    `sw50rEQ`, `drive1`, `delay` and so on. And `leftMicType` does not start with
+    `leftCab`, so by its name it sits behind `cabParameters/sectionActive` and not
+    behind `leftCabActive`. Guessing either would be an unmeasured claim, so the
+    manifest states what was measured on the plugin, as `switch` rows of its
+    `search_conditions`:
 
-    That asymmetry is left in place rather than papered over. Guessing which
-    modules a section covers would be exactly the kind of unmeasured claim this
-    repository refuses: no field states it, and the answer differs per pack. A
-    search will therefore move controls inside a bypassed section on four of
-    Morgan's five sections — wasted budget, not a wrong value, and
-    `unmodelled_sections()` reports it so a caller can say so.
+    - a row for one control replaces the switch its name gives it;
+    - a row for a module (`delay/*`) is the parent of every control there that has no
+      switch by name. `delayTime` stays behind `delayActive`, which is now itself
+      behind the effects section, and `Space.active()` walks that chain.
 
-    One narrower limit of name matching, for the same reason: `leftMicType` does not
-    start with `leftCab`, so it attaches to `cabParameters/sectionActive` rather
-    than to `leftCabActive`. With the section on and the left cab off it is
-    reported live. Which switch owns a mic type is genuinely ambiguous from the
-    names, so it is not guessed at.
+    A section with no row gates nothing, as before: `unmodelled_sections()` names it.
     """
     switches: List[Tuple[str, str, Key]] = []      # (module, stem, key)
     for path, spec in pack.parameters.items():
@@ -595,29 +618,107 @@ def gate_map(pack) -> Dict[str, Key]:
                 best = (rank, gate)
         if best is not None:
             gates[path] = best[1]
+
+    declared = [(path, _declared_switch(pack, path, row))
+                for path, row in _condition_rows(pack, "switch")]
+    for path, switch in declared:
+        if not path.endswith("/*"):
+            gates[path] = switch
+    for path, switch in declared:
+        if path.endswith("/*"):
+            for member in _module_members(pack, path):
+                gates.setdefault(member, switch)
+    for path in gates:
+        _refuse_a_loop(pack, gates, path)
     return gates
 
 
-def selector_conditions(pack) -> Dict[str, SelectorCondition]:
-    """Explicit selector ownership for controls a flat namespace cannot imply.
+# Each kind of `search_conditions` row, and the other keys it takes.
+CONDITION_KINDS = {"selector": {"members"}, "switch": set(), "never": set(), "set_by": {"to", "why"}}
 
-    Module prefixes express Morgan's amp ownership. Tone King's Rhythm and Lead
-    controls all live at the top level, so their spelling alone cannot tell the
-    search which channel is audible. The manifest states those few relationships
-    explicitly; this resolves labels to stored members once and refuses stale
-    paths or impossible member names while building the space.
+
+def _condition_rows(pack, kind: str) -> List[Tuple[str, Dict[str, Any]]]:
+    """The manifest's `search_conditions` rows of one kind, each checked for its shape.
+
+    A row says one thing: `selector` with `members`, `switch`, `set_by` with the value
+    `to` and `why`, or `never` with the reason. Only a `switch` row may name a whole module, as `module/*`.
+    """
+    rows = []
+    for path, row in pack.search_conditions.items():
+        if path == "note":
+            continue
+        where = f"packs/{pack.pack_id}/manifest.json"
+        if not isinstance(row, dict):
+            raise SpaceError(f"search condition for {path} must be an object")
+        said = [k for k in CONDITION_KINDS if k in row]
+        if len(said) != 1 or set(row) - set(said) - CONDITION_KINDS[said[0]]:
+            raise SpaceError(f"search condition for {path} in {where} must say one of "
+                             f"{', '.join(CONDITION_KINDS)}, not {sorted(row)}")
+        module = path.endswith("/*") and _module_members(pack, path)
+        if path not in pack.parameters and not (module and said == ["switch"]):
+            raise SpaceError(f"search condition names unknown parameter {path!r} in {where}")
+        if said == ["never"] and not (isinstance(row["never"], str) and row["never"].strip()):
+            raise SpaceError(f"search condition for {path} says never without a reason")
+        if said == [kind]:
+            rows.append((path, row))
+    return rows
+
+
+def _module_members(pack, path: str) -> List[str]:
+    """The parameters a `module/*` row covers."""
+    module = path[: -len("/*")]
+    return [p for p in pack.parameters if module and p.rpartition("/")[0] == module]
+
+
+def _declared_switch(pack, path: str, row: Mapping) -> Key:
+    switch = row["switch"]
+    spec = pack.parameters.get(switch) if isinstance(switch, str) else None
+    if spec is None or spec.kind != "switch":
+        raise SpaceError(f"search condition for {path} names {switch!r}, which is not a "
+                         f"declared switch")
+    return (spec.module, spec.key)
+
+
+def _set_by(pack, path: str, row: Mapping) -> SetBy:
+    """A `set_by` row: only a switch can be one, held at true or false by another."""
+    switch = _declared_switch(pack, path, {"switch": row["set_by"]})
+    if pack.parameters[path].kind != "switch" or not isinstance(row.get("to"), bool):
+        raise SpaceError(f"search condition for {path}: set_by holds a switch at true or false")
+    if not (isinstance(row.get("why"), str) and row["why"].strip()):
+        raise SpaceError(f"search condition for {path} says set_by without a why")
+    return SetBy(switch, row["to"], row["why"])
+
+
+def _held(dimension: Dimension, values: Mapping) -> bool:
+    """Whether the plugin sets this control itself, by a switch these values say is on."""
+    return dimension.set_by is not None and _truthy(_get(values, dimension.set_by.switch))
+
+
+def _refuse_a_loop(pack, gates: Mapping[str, Key], path: str) -> None:
+    """A switch behind itself could never be turned back on."""
+    seen, at = {path}, gates.get(path)
+    while at is not None:
+        at_path = f"{at[0]}/{at[1]}"
+        if at_path in seen:
+            raise SpaceError(f"packs/{pack.pack_id}/manifest.json puts {at_path} behind itself")
+        seen.add(at_path)
+        at = gates.get(at_path)
+
+
+def selector_conditions(pack) -> Dict[str, SelectorCondition]:
+    """The controls that act only on some members of a selector, which no name can say.
+
+    Morgan's delay time acts only while the delay's sync is Free. Tone King's
+    Rhythm and Lead controls all live at the top level, so their spelling alone
+    cannot tell the search which channel is audible. The manifest states those few
+    relationships explicitly, as `selector` rows; this resolves labels to stored
+    members once and refuses stale paths or impossible member names while building
+    the space.
     """
     from packs.loader import PackError
 
     found: Dict[str, SelectorCondition] = {}
-    for path, row in pack.search_conditions.items():
-        if path not in pack.parameters:
-            raise SpaceError(
-                f"search condition names unknown parameter {path!r} in "
-                f"packs/{pack.pack_id}/manifest.json"
-            )
-        if not isinstance(row, dict):
-            raise SpaceError(f"search condition for {path} must be an object")
+    for path, row in _condition_rows(pack, "selector"):
         raw_selector = row.get("selector")
         if not isinstance(raw_selector, str):
             raise SpaceError(f"search condition for {path} needs a selector path")

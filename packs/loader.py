@@ -168,6 +168,9 @@ class Pack:
     # The preset names the plugin accepts ({"min", "max", "specials"}), where it is known
     # (the X editions); the writers sanitize to it through `packs.preset_names`.
     preset_name_rule: Dict[str, Any] = field(default_factory=dict)
+    # Controls the plugin moves itself when a preset changes a switch: {switch: {"controls",
+    # "why", "check"}}. The writer follows it through `packs.set_by_plugin`.
+    set_by_plugin: Dict[str, Any] = field(default_factory=dict)
 
     def get(self, module: str, key: str) -> Optional[ParamSpec]:
         return self.parameters.get(f"{module}/{key}")
@@ -461,6 +464,7 @@ def load_pack(pack_id: str = "morgan") -> Pack:
         x_layout=_x_layout(raw.get("x_layout"), params, pack_id),
         retired=_retired(raw.get("retired"), pack_id),
         preset_name_rule=_preset_name_rule(raw.get("preset_name_rule"), pack_id),
+        set_by_plugin=_set_by_plugin(raw.get("set_by_plugin"), params, pack_id),
     )
 
 
@@ -472,6 +476,17 @@ def _preset_name_rule(entry, pack_id: str) -> Dict[str, Any]:
     issues = validate(entry)
     if issues:
         raise PackError(f"packs/{pack_id}/manifest.json: " + "; ".join(issues))
+    return {k: v for k, v in entry.items() if k != "note"}
+
+
+def _set_by_plugin(entry, params, pack_id: str) -> Dict[str, Any]:
+    if entry is None:
+        return {}
+    from packs.set_by_plugin import validate
+
+    problems = validate(entry, params)
+    if problems:
+        raise PackError(f"packs/{pack_id}/manifest.json: " + "; ".join(problems))
     return {k: v for k, v in entry.items() if k != "note"}
 
 
