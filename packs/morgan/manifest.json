@@ -739,13 +739,13 @@
     "tremolo/tremoloSync": {
       "kind": "switch",
       "ui": "Sync",
-      "note": "When on, tremoloSyncNote sets the rate and tremoloRate is ignored."
+      "note": "Measured on Morgan Amps Suite X on 2026-12-27 through the offline render server, which gives the plugin no host tempo: the plugin holds the switch as written, on and off render bit for bit the same, tremoloRate sets the rate in both, and tremoloSyncNote (1/4 against 1/32T, sync on) changes nothing. What sync does in a host that runs a tempo is not measured."
     },
     "tremolo/tremoloSyncNote": {
       "kind": "enum",
       "enum": "tremoloNote",
       "ui": "Sync note",
-      "note": "Prefer `tremoloRate` in Hz with `tremoloSync` off. Note that this table is NOT the same as the delay's: tremolo starts at 1/32T, so every index is shifted by two against `enums.delayNote`. Used only when `tremoloSync` is on."
+      "note": "Prefer `tremoloRate` in Hz with `tremoloSync` off. Note that this table is NOT the same as the delay's: tremolo starts at 1/32T, so every index is shifted by two against `enums.delayNote`. Without a host tempo it changes nothing even with `tremoloSync` on (see there)."
     },
     "cabParameters/leftCabActive": {
       "kind": "switch",
