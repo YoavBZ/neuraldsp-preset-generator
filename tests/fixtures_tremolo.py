@@ -38,6 +38,20 @@ def strums(period_s: float, seconds: float = 4.0):
     return (0.3 * out / np.abs(out).max()).astype(np.float32)
 
 
+def bass_and_chord(each_s: float, seconds: float = 4.0):
+    """A bass note and a high chord in turn, equally loud: the level says little about which of them sounds."""
+    t = np.arange(round(each_s * SR)) / SR
+
+    def strike(notes):
+        x = sum(np.sin(2 * np.pi * f0 * h * t + f0) / h for f0 in notes for h in (1, 2, 3))
+        x = x * np.minimum(t / 0.003, 1) * np.exp(-t / 2)
+        return x / np.sqrt((x * x).mean())
+
+    both = np.concatenate([strike((82.4,)), strike((659.3, 880.0, 1108.7))])
+    out = np.tile(both, int(np.ceil(seconds / (2 * each_s))))[:round(seconds * SR)]
+    return (0.3 * out / np.abs(out).max()).astype(np.float32)
+
+
 def index_of(swing_db: float) -> float:
     """The modulation index of a tremolo this many dB from trough to peak."""
     return float(np.tanh(swing_db * np.log(10) / 40))

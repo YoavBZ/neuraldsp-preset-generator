@@ -5,18 +5,20 @@ alone cannot tell the two apart: a riff's envelope has many clean pulse lines of
 of them). Two recordings of one DI share the playing. So divide the target's envelope by that of a render of the same DI
 whose tremolo is off: what is left is the gain between the two settings over time, and in it
 
-1. the playing is taken out: one setting compresses or sustains more than the other, so the gain still follows the DI's
-   own level, now and as a compressor, a gate or a decaying note remembers it. Least squares finds that part and it is
-   subtracted;
+1. the playing is taken out. Two settings answer it differently in two ways, and both leave a rise and fall that is no
+   tremolo. Loudness: one compresses or sustains more, so the gain follows the DI's level, now and as a compressor, a gate
+   or a decaying note remembers it. Tone: one passes more bass or more treble, so the gain follows which notes sound, and
+   goes up and down when a bass note and a chord take turns at one loudness; the DI's level in three bands says that.
+   Least squares finds what all of these predict of the gain, and it is subtracted;
 2. a sine is fitted at every rate the plugin has. A tremolo is found only if one sine is more than half of what is left,
    and each half of the recording, fitted alone, finds the same rate.
 
 What step 1 can copy of a tremolo is lost to step 2, and on playing with a beat that is the danger: the DI's level then
 rises and falls at the beat's rate and its multiples, and so may a tremolo in time with it. Free levels over the last
-second copied so much of it that most were missed. The few smoothed levels used now copy a quarter or less at most of
-those rates, but half or more at a slow beat's own rate, and a tremolo of which over half is copied can't be found: one
-pulse to a beat, at a beat of about 0.75 s or slower, is missed however strong it is. So are many under about 6 dB of
-swing (docs/tone-matching-plan.md, section 12t).
+second copied so much of it that most were missed. The few numbers used now copy under a third at twice and three
+times the beat, but about half or more at a slow beat's own rate, and a tremolo of which over half is copied can't be
+found: one pulse to a beat, at a beat of about 0.75 s or slower, is missed however strong it is, and on a steady line of
+single notes from about 0.5 s. So are many under about 6 dB of swing (docs/tone-matching-plan.md, section 12t).
 
 Pure functions on arrays. The three recordings have to share one clock: `line_up` sees to the target's.
 """
@@ -38,8 +40,10 @@ FLOOR_DB = -40.0
 # 120 ms are the releases of the gate and the compressor in `refchain`. No time is known for the plugin (its compressor's
 # release is a fast/slow switch), so the row goes on in octaves to 1 s: no memory in between is over half an octave from one.
 MEMORY_S = (0.060, 0.120, 0.240, 0.480, 0.960)
+# Which notes sound: the DI's level now under, between and over these. One set, tried once and not tuned.
+BANDS_HZ = (200.0, 800.0)
 # How many numbers a reading fits: the playing (a constant and each level), and the sine (sine, cosine and a constant).
-PLAYING_NUMBERS = 2 + len(MEMORY_S)
+PLAYING_NUMBERS = 2 + len(MEMORY_S) + len(BANDS_HZ) + 1
 SINE_NUMBERS = 3
 # A sine is most of what is left when it outweighs everything else together.
 MOST = 0.5
@@ -91,7 +95,7 @@ def read(target, render, di, sample_rate: int, rates_hz: Tuple[float, float]) ->
     """The tremolo `target` has and `render` does not. rates_hz: the slowest and the fastest the plugin has.
 
     `render` must be made with its tremolo off; a sine in the gain says that the two differ, not which side has it."""
-    (heard, reference, played), rate = _envelopes((target, render, di), sample_rate)
+    (heard, reference, *played), rate = _envelopes((target, render, *_in_bands(di, sample_rate)), sample_rate)
     return _read(heard, reference, played, rate, rates_hz)
 
 
@@ -113,8 +117,9 @@ def absent(target, render_off, render_on, di, sample_rate: int, rates_hz: Tuple[
 
     - what the playing cannot copy of it outweighs all that is left of the target, so it could not have been overlooked;
     - and the target's own best sine, too weak to count, is at another rate. At the same one it may be that very tremolo."""
-    (heard, off, on, played), rate = _envelopes((target, render_off, render_on, di), sample_rate)
-    n = min(len(heard), len(off), len(on), len(played))
+    (heard, off, on, *played), rate = _envelopes((target, render_off, render_on, *_in_bands(di, sample_rate)),
+                                                 sample_rate)
+    n = min(len(x) for x in (heard, off, on, *played))
     gain, weight = _gain_db(heard[:n], off[:n])
     of_target = _read(heard, off, played, rate, rates_hz)
     if of_target.rate_hz is None:
@@ -124,7 +129,7 @@ def absent(target, render_off, render_on, di, sample_rate: int, rates_hz: Tuple[
     of_own = _steady(10 ** (own / 20), weight, rate, rates_hz)
     if not of_own.found:
         return Absence(False, "the template's own tremolo cannot be read over this excerpt")
-    levels = _levels(played[:n], rate)
+    levels = _levels([x[:n] for x in played], rate)
     mine, theirs = (_power(_without_playing(x, weight, levels), weight) for x in (own, gain))
     share = mine / (mine + theirs) if mine + theirs > 0 else 0.0
     if share <= MOST:
@@ -136,8 +141,8 @@ def absent(target, render_off, render_on, di, sample_rate: int, rates_hz: Tuple[
     return Absence(not reason, reason, of_own.rate_hz, float(share))
 
 
-def _read(target, render, di, rate: float, rates_hz) -> Reading:
-    n = min(len(target), len(render), len(di))
+def _read(target, render, played, rate: float, rates_hz) -> Reading:
+    n = min(len(x) for x in (target, render, *played))
     gain, weight = _gain_db(target[:n], render[:n])
     compared = tuple(int((weight[part] > 0).sum()) for part in _halves(n))
     needed = PLAYING_NUMBERS + SINE_NUMBERS
@@ -145,7 +150,7 @@ def _read(target, render, di, rate: float, rates_hz) -> Reading:
         return Reading(False, f"too little of both recordings sounds at once to read a rate from: {min(compared)} "
                               f"moments of 10 ms in one half, where the reading fits {needed} numbers",
                        compared_frames=compared)
-    return _steady(_without_playing(gain, weight, _levels(di[:n], rate)), weight, rate, rates_hz, compared)
+    return _steady(_without_playing(gain, weight, _levels([x[:n] for x in played], rate)), weight, rate, rates_hz, compared)
 
 
 def _steady(left, weight, rate: float, rates_hz, compared: Tuple[int, ...] = ()) -> Reading:
@@ -214,17 +219,30 @@ def _ratio_db(a, b):
     return 20 * np.log10(np.maximum(a, 1e-30) / np.maximum(b, 1e-30))
 
 
-def _levels(di, rate: float):
-    """What the playing may do to the gain, one column each: a constant, the DI's level, and that level smoothed."""
+def _in_bands(di, sample_rate: int):
+    """The DI, and what of it lies under, between and over `BANDS_HZ`."""
+    from scipy import signal
+
+    di = _mono(di)
+    if len(di) < 64:                            # too short to filter, and far too short to read
+        return (di,) * (len(BANDS_HZ) + 2)
+    low, high = BANDS_HZ
+    return (di, *(signal.sosfiltfilt(signal.butter(3, edge, kind, fs=sample_rate, output="sos"), di)
+                  for edge, kind in ((low, "low"), ((low, high), "band"), (high, "high"))))
+
+
+def _levels(played, rate: float):
+    """What the playing may do to the gain, one column each: a constant, the DI's level, that level smoothed, and the
+    level in each band. played: the envelopes of `_in_bands`."""
     import numpy as np
     from scipy import signal
 
-    level = 20 * np.log10(np.maximum(di, max(di.max(), 1e-30) * 10 ** (FLOOR_DB / 20)))
+    level, *bands = (20 * np.log10(np.maximum(x, max(x.max(), 1e-30) * 10 ** (FLOOR_DB / 20))) for x in played)
     columns = [np.ones(len(level)), level]
     for seconds in MEMORY_S:
         kept = np.exp(-1.0 / (seconds * rate))
         columns.append(signal.lfilter([1 - kept], [1, -kept], level, zi=[kept * level[0]])[0])
-    return np.stack(columns, 1)
+    return np.stack(columns + bands, 1)
 
 
 def _without_playing(gain, weight, levels):
