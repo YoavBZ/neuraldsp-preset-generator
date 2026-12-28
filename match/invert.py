@@ -1063,8 +1063,8 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
     If the template's tremolo is audible, the render to compare with is made again with
     it off: one more render, counted in `detail["tremolo"]["extra_renders"]`.
 
-    It misses many real tremolos under about 6 dB of swing, and every one that goes
-    round once a beat when the beat is about 0.75 s or slower. That is a loss: those are
+    It misses many real tremolos under about 6 dB of swing, and many that go round once
+    to the beat, on slow playing and on lines of single notes. That is a loss: those are
     left as the template has them, or, where the template has another tremolo that is
     absent, the target ends with none.
 
@@ -1153,7 +1153,7 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
         caveats=[
             "the template's tremolo was switched off: the reference does not show it, and "
             "it would have. A tremolo of the reference's own can be missed if it is under "
-            "about 6 dB of swing or goes round once to a slow beat: if you hear one, set "
+            "about 6 dB of swing or goes round once to the beat: if you hear one, set "
             "it by hand."
         ],
         detail={"tremolo": detail})
@@ -1169,7 +1169,7 @@ def _tremolo_left(reason: str, detail: Dict[str, Any]) -> Inversion:
     return Inversion(
         caveats=[f"the tremolo is left as the template has it: {reason}. Only a strong, "
                  f"steady tremolo can be read; one under about 6 dB of swing, or one "
-                 f"that goes round once to a slow beat, can be missed. If the reference has "
+                 f"that goes round once to the beat, can be missed. If the reference has "
                  f"one, turn {TREMOLO_SWITCH} on in the finished preset."],
         detail={"tremolo": {**detail, "answer": "left", "reason": reason}})
 

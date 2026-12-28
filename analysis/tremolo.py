@@ -17,8 +17,8 @@ What step 1 can copy of a tremolo is lost to step 2, and on playing with a beat 
 rises and falls at the beat's rate and its multiples, and so may a tremolo in time with it. Free levels over the last
 second copied so much of it that most were missed. The few numbers used now copy under a third at twice and three
 times the beat, but about half or more at a slow beat's own rate, and a tremolo of which over half is copied can't be
-found: one pulse to a beat, at a beat of about 0.75 s or slower, is missed however strong it is, and on a steady line of
-single notes from about 0.5 s. So are many under about 6 dB of swing (docs/tone-matching-plan.md, section 12t).
+found. So one pulse to the beat is often missed, however strong it is, at a beat of about 0.75 s or slower, and on a line
+of single notes at any beat. So are many under about 6 dB of swing (docs/tone-matching-plan.md, section 12t).
 
 Pure functions on arrays. The three recordings have to share one clock: `line_up` sees to the target's.
 """
