@@ -5806,6 +5806,16 @@ tried, and it was not tuned. Two of the last-4-s readings have a sine that is ov
 them out; the next highest is 0.498. On the same recordings, with tremolos laid on, the bands find more, not fewer: at 6 dB, of 635 each, 161 at one
 pulse to the beat (155 before), 468 at two (374) and 502 at any rate (390).
 
+**The recheck on playing nobody had read.** 74 other real recordings by 12 players, chosen before any reading, 62,668 readings without a tremolo: 0 false,
+against 11,979 in 0.7.146. This tests the bands lightly: before them the reading had one false pair there, on one recording. And none in 74
+still allows up to 4% of recordings (95%). Shares over 0.40 fall from 17 pairs to 1. Tremolos laid on those recordings, found at the right rate (at a wrong one), of 609 each:
+
+| 3 / 6 / 12 dB | 0.7.146 | Before the bands | With the bands (built) |
+|---|---|---|---|
+| Once to the beat | 211 / 306 / 346 (44 / 23 / 16) | 64 / 255 / 457 (0) | 63 / 267 / 447 (0) |
+| Twice to the beat | 335 / 434 / 479 (27 / 15 / 5) | 172 / 449 / 570 (0) | 221 / 485 / 592 (0) |
+| Any rate | 335 / 446 / 500 (39 / 15 / 6) | 178 / 467 / 576 (0) | 240 / 509 / 587 (0) |
+
 **How the playing is modelled, and what that was chosen on.** The first build used the DI's level at 21 moments over the last second, each
 with a free number. It missed most tremolos in time with the playing: 49 of 180 at 12 dB on the riffs above. On playing with a beat, the level holds the
 beat's rate and its multiples, and free numbers can copy a tremolo there and take it out as playing. A shorter history does not cure it
@@ -5828,9 +5838,12 @@ noise-burst probe, not on playing.
 against 1,544 before; the gain is at slow beats. The three riffs lost 11 of 174 at 12 dB, all on one riff, a steady line of single notes, at one pulse to the beat: 3
 of 20 found there against 14; the rule of 0.7.146 finds 9, and sets 3 more at a wrong rate. The bands move with each note as the level does, and what the playing copies of a sine there went from 0.50 to 0.59; over half can't be found.
 The review's made-up playing shows the same loss, smaller: at one pulse to the beat and 12 dB, 71 found of 234 against 84.
-The loss was accepted on 2026-12-28 as a technical call of the product session, not the user's. The reasons: on the review's real playing the false tremolos go from 64 to 0,
-no count of found tremolos falls, and the wrong "off" goes from 159 to 67 of 3,816 (its last 4 s); the loss is one riff, of a kind already named,
-and the three riffs together stay above 0.7.146 (163 against 131 of 180).
+Real lines of single notes show it too (below, "What it loses").
+
+**The loss is accepted,** as a technical call of the product session, not the user's (2026-12-28, made again after the recheck, which refuted two of its first reasons). The reasons, on the recheck's playing:
+- The false tremolos go from 11,979 of 62,668 readings in 0.7.146 to 0, and the wrong "off" from 2,160 to 102 of 16,443.
+- Against the reading before the bands, it finds more at twice to the beat and at any rate, at every depth. Once to the beat it is about level.
+- Against 0.7.146, it finds more at 12 dB, and never at a wrong rate. At 3 dB it finds fewer. At 6 dB it finds fewer once to the beat and more otherwise.
 
 **The "off" answer** was at fault on its own. It laid the template's tremolo on top of the target, so a target that had the same one already
 seemed to show it twice over when the two ran in step, and its own was switched off. Now the two are set side by side. On the made-up strums, where
@@ -5845,17 +5858,25 @@ bands), rightly in 1,516 of 1,905 (1,420 of 1,899).
 - **"Off" can take away a tremolo that the target does have,** when the playing makes a stronger sine at another rate. On real playing most of these are
   a faint one (3 dB) against a strong one in the template (12 dB or more), and the target then ends with none. And one in five templates
   with a tremolo that the target lacks is left as it is.
-- **A tremolo that goes round once to a slow beat is missed, however strong.** With a beat of 0.75 or 1 s, 0 of 160 are found at the beat's
+- **A tremolo that goes round once to a slow beat is often missed, however strong.** On made-up strums with a beat of 0.75 or 1 s, 0 of 160 are found at the beat's
   own rate at 12 dB; with 0.5 s, 20 of 80, and 3 of 20 on the riff above. **That riff is worse than before the
   whole fix,** not only than before the bands: 0.7.146 finds 9 of the 20 at 12 dB, and 8 at 6 dB against 2 now. The level then moves mostly at that one rate, and a few numbers copy it. At two and three
   to the beat most are found. Over all rates in time, with a slow beat, the rule before found somewhat more (1 s, 12 dB: 141 of 240 against 129).
+- **Real lines of single notes lose tremolos once to the beat, and not only at a slow one.** 658 stretches from 77 recordings, 2,876 cases a depth; 597 of the stretches had been seen before. At 6 dB 776 are found,
+  against 1,226 in 0.7.146 (which set 163 more at a wrong rate). At 12 dB 1,670 against 1,464; but on the clearest lines, 1,064 cases, 557 against 611 before the bands.
+  With a beat slower than 1.5 Hz 590 of 1,184 are found at 12 dB. The 61 new
+  stretches alone go the other way at 6 dB: 215 against 134 in 0.7.146, of 488. The cause is the one on the riff: the bands move with each note. On the 61 new stretches the playing's
+  numbers copy 0.38 of a sine at the beat, 0.32 before the bands. On the 11 of them where over half is copied, 22 of 88 are found, 48 before.
 - **A small false one is still there on fast, even playing.** Even sixteenths at 100 beats a minute, a loud driven amp against full compression with a drive pedal, in the
   synthetic chain: 3.31 Hz, 0.9 dB of swing, share 0.61, written at a depth of about 5. Before the bands it was there too, and not at three other pairs of release times.
-  A least swing would remove it, but that would be a line made up for one case.
+  A second one, from the recheck: made-up notes of 247 and 659 Hz in turn, 0.75 s each, two clean settings: 0.75 Hz, 0.15 dB of swing, share 0.54, written at a depth of 0.9. That one is
+  new with the bands. The reading is a share and has no least size, and these two sounds differ by 0.07 dB in all.
+  A least swing would remove both, but that would be a line made up for two cases.
 - Below 0.75 Hz a 4 s excerpt can't be read: each half has to hold a cycle and a half.
 - The depth it writes is where the search starts, not a measurement: how the plugin's depth maps to swing is not calibrated.
 
-A tremolo that is missed can still be switched on by the search's own try of each switch, or in the template by hand.
+A tremolo that is missed can still be switched on by the search's own try of each switch, or by hand in the finished preset. In the template
+it may be switched off again by the same reading.
 
 Tone King and Tone King X have no `tremolo/*` controls, so nothing changes for them.
 

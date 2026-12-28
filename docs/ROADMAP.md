@@ -448,13 +448,14 @@ lives in the linked documents. Last updated 2026-12-13.
   - The false tremolo (0.7.147, the user's order of 2026-12-28; off the board, like the line above). The calculated step had
     switched on a tremolo the target lacks in 2 of the 6 pairs. It took the rhythm of the playing for one; it now compares the
     target with a render of the same DI. On stored plugin renders it writes a false one in 0 of 732 cases, 121 before. On the code
-    review's new real playing it wrote 64 in 35,262 (8,189 before); the cause was found (tone, not loudness) and fixed, and the same cases now give 0. That fix was
-    chosen after seeing them, so it needs playing that nobody has looked at. The loss: it misses
-    many moderate tremolos (under about 6 dB), and one that pulses once to a slow beat, even a strong one. Zero plugin renders so far.
-    Next: the reviewer's short recheck on unseen material, then the check on the plugin (at most 749 renders)
+    review's new real playing it wrote 64 in 35,262 (8,189 before); the cause was found (tone, not loudness) and fixed, and the same cases now give 0. On 74
+    real recordings nobody had read it writes 0 in 62,668 (11,979 before). That tests the fix lightly: the reading without it had one false recording there, and none in 74
+    still allows up to 4% of recordings. The loss: it misses
+    many moderate tremolos (under about 6 dB), and many that pulse once to the beat, even strong ones, on slow playing and on lines of single notes. Zero plugin renders so far.
+    Next: the check on the plugin (at most 749 renders; it stops after the first 11)
     ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)).
-    - Open: a tremolo that pulses once to a slow beat (0.75 s or more; on a steady line of single notes from 0.5 s) is missed.
-    - Known limits: a faint false one on fast even playing in the synthetic chain, and "off" can take away a faint tremolo the target has.
+    - Open: a tremolo that pulses once to the beat is often missed on a slow beat (0.75 s or more), and can be on a line of single notes at any beat.
+    - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a faint tremolo the target has.
     - Open, not a blocker: two terms of the search's score compare the same one-rate pulse reading, and add to a false tremolo.
       Without them it would still have been kept in both pairs, so they were left alone. Reopened if the whole match of `pr12-1` ends with a tremolo.
 - **`edit`** changes a preset from a plain-English ask.
