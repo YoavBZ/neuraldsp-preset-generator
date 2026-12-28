@@ -170,6 +170,8 @@ def test_a_match_produces_a_spec_a_preset_and_a_report(audio, tmp_path):
     assert len(trims) == 2
     assert all("values_before" not in record for record in trims)
     assert summary["inversion"]["detail"]["signal_path"] == "sw50r"
+    assert summary["inversion"]["detail"]["tremolo"]["answer"] == "left"
+    assert "the tremolo is left as the template has it" in done.stdout
     assert not any(change["path"] == "/selectedAmp"
                    for change in summary["inversion"]["changes"]), (
         "explicit --amp must select SW50R before the inversion probe is rendered"
@@ -184,6 +186,7 @@ def test_a_match_produces_a_spec_a_preset_and_a_report(audio, tmp_path):
     assert command["outside_budget_by_source"] == {
         "template": 1,
         "inversion_probe": 1,
+        "template_without_tremolo": 0,      # the template's is off: nothing to hear without
         "report_candidates": 2,
         "guitar_check": 0,          # a DI was given, so no guitar check ran
     }
@@ -1889,3 +1892,77 @@ def test_a_later_run_without_the_passes_leaves_no_stage_files(tmp_path):
     assert (tmp_path / "stage-1.json").exists()
     _write_stage_specs(tmp_path, [], built, "x")
     assert [path.name for path in tmp_path.iterdir()] == [kept.name]
+
+
+@pytest.fixture(scope="module")
+def pulsing(tmp_path_factory):
+    """A riff, two reamps of it with a drive pedal on, one with a strong tremolo, and two
+    templates: with a strong tremolo of its own, and without."""
+    from analysis import refchain
+    from tests import fixtures_audio as fx
+    from tests import fixtures_tremolo as ft
+
+    folder = tmp_path_factory.mktemp("pulsing")
+    plain = ft.mono(refchain.render(ft.riff(), ft.DRIVEN))
+    for name, audio in (("di", ft.riff()), ("plain", plain),
+                        ("tremolo", ft.with_tremolo(plain, 5.0, 6.0))):
+        fx.write_wav(str(folder / f"{name}.wav"), audio)
+    for name, on in (("on", True), ("off", False)):
+        (folder / f"{name}.json").write_text(json.dumps({"name": name, "parameters": [
+            {"module": "tremolo", "key": key, "value": value} for key, value in (
+                ("tremoloActive", on), ("tremoloRate", 5.0), ("tremoloDepth", 40.0))]}))
+        done = run("apply_spec.py", "--template", TEMPLATE, "--spec", folder / f"{name}.json",
+                   "--out", folder / f"{name}.xml")
+        assert done.returncode == 0, done.stdout + done.stderr
+    return folder
+
+
+@pytest.mark.parametrize("template, reference, answer, more", [
+    ("off", "plain", "left", 0), ("on", "plain", "off", 1),
+    ("off", "tremolo", "on", 0), ("on", "tremolo", "on", 1)])
+def test_a_match_reads_the_tremolo_against_its_own_render(pulsing, tmp_path, template,
+                                                          reference, answer, more):
+    """Each answer through the whole command, with every render it made counted."""
+    from tests import fixtures_tremolo as ft
+
+    out, renderer = tmp_path / "run", ft.TremoloRenderer()
+    printed, code, err = _match(
+        "--template", pulsing / f"{template}.xml", "--reference", pulsing / f"{reference}.wav",
+        "--reference-mode", "paired_di", "--probe-di", pulsing / "di.wav", "--amp", "sw50r",
+        "--passes", "off", "--budget", "60", "--shortlist", "1", "--out-dir", out,
+        renderer=renderer)
+    assert code is None, printed + err
+    summary = json.loads((out / "summary.json").read_text())
+    settings = summary["search"]["starting_settings"]
+    # "left" is the template's own, which is off in that case.
+    assert settings["tremolo/tremoloActive"] is (answer == "on")
+    if answer == "on":
+        assert settings["tremolo/tremoloRate"] == pytest.approx(5.0, abs=0.125)
+    said = summary["inversion"]["detail"]["tremolo"]
+    assert said["answer"] == answer, said
+    # Not quite 0: the two settings' filters delay the riff by different fractions.
+    assert said["alignment"]["trusted"] is True and abs(said["alignment"]["offset_ms"]) < 1
+
+    command = summary["command_accounting"]
+    assert command["outside_budget_by_source"]["template_without_tremolo"] == more
+    assert command["outside_budget_renders"] == sum(command["outside_budget_by_source"].values())
+    assert command["total_renders"] == len(renderer.asked)
+    assert ("the template with its tremolo off" in printed) is bool(more)
+
+
+def test_an_excerpt_of_a_reamp_is_read_on_that_excerpt(pulsing, tmp_path):
+    """The reference is measured on a window; the render and the DI are whole. All three
+    are cut to the window before the tremolo is read."""
+    from tests import fixtures_tremolo as ft
+
+    out = tmp_path / "run"
+    printed, code, err = _match(
+        "--template", pulsing / "off.xml", "--reference", pulsing / "tremolo.wav",
+        "--reference-mode", "paired_di", "--probe-di", pulsing / "di.wav", "--amp", "sw50r",
+        "--excerpt", "3", "--excerpt-start", "1", "--passes", "off", "--budget", "60",
+        "--shortlist", "1", "--out-dir", out, renderer=ft.TremoloRenderer())
+    assert code is None, printed + err
+    said = json.loads((out / "summary.json").read_text())["inversion"]["detail"]["tremolo"]
+    assert abs(said["alignment"]["offset_ms"]) < 1
+    assert 250 < sum(said["target"]["compared_frames"]) <= 300, "3 s of moments of 10 ms"
+    assert said["target"]["rate_hz"] == pytest.approx(5.0, abs=0.125)

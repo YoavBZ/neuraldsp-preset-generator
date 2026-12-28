@@ -15,6 +15,7 @@ import pytest
 
 pytest.importorskip("numpy", reason="needs the analysis extra")
 pytest.importorskip("scipy", reason="needs the analysis extra")
+pytest.importorskip("soundfile", reason="needs the analysis extra")
 
 import numpy as np
 
@@ -25,6 +26,7 @@ from match import invert
 from match import space as S
 from match.renderer_synth import SyntheticRenderer
 from tests import fixtures_audio as fx
+from tests import fixtures_tremolo as ft
 
 SR = fx.SAMPLE_RATE
 AMP = "sw50r"
@@ -589,78 +591,156 @@ def test_the_delays_wet_level_is_not_invented_from_the_detector():
     assert any("wet level" in caveat for caveat in result.caveats)
 
 
-def test_a_tremolo_is_not_read_off_a_delays_repeats():
-    """The worst false positive found in review, and it fired on M3's own
-    exit-criterion target: a 420 ms delay modulates the envelope at 2.1 Hz purely
-    enough to pass the confidence gate, so a full-depth tremolo was written into a
-    target that had none — and this was the one inversion that said nothing when it
-    acted.
-    """
-    with_delay = synthetic(
-        modulation={"am_rate_hz": 2.38, "am_depth": 1.0, "am_confidence": 0.85},
-        time_fx={"delay_ms": 420.0, "delay_confidence": 0.5},
-    )
-    result = invert.tremolo_settings(with_delay)
-    assert result.values["tremolo/tremoloActive"] is False
-    assert any("repeat rate" in caveat for caveat in result.caveats), result.caveats
-
-    # A modulation that does *not* coincide with the repeats is still a tremolo.
-    unrelated = synthetic(
-        modulation={"am_rate_hz": 6.0, "am_depth": 0.5, "am_confidence": 0.85},
-        time_fx={"delay_ms": 420.0, "delay_confidence": 0.5},
-    )
-    assert invert.tremolo_settings(unrelated).values["tremolo/tremoloActive"] is True
+# --- the tremolo ------------------------------------------------------------
 
 
-def test_a_tremolo_that_fires_always_says_so():
-    """It is set from a measurement no recording can make unambiguous, so acting on
-    it without a word was the gap that let the delay case through unnoticed."""
-    clean = synthetic(modulation={"am_rate_hz": 5.0, "am_depth": 0.6,
-                                  "am_confidence": 0.9})
-    result = invert.tremolo_settings(clean)
-    assert result.values["tremolo/tremoloActive"] is True
-    assert result.caveats, "a tremolo set from audio alone must carry a caveat"
-    assert any("by ear" in caveat for caveat in result.caveats)
+def tremolo_of(target_audio, template, regime="paired_di", di=None, renderer=None, **shared):
+    """(the step's answer, the renderer), as `match_preset.py` calls it: the target's
+    audio, and a render of the template through the same DI."""
+    di = ft.riff() if di is None else di
+    renderer = ft.TremoloRenderer() if renderer is None else renderer
+    rendered = renderer.render(di, template)
+    target = fingerprint(io.from_samples(np.asarray(target_audio, dtype=np.float32), SR),
+                         regime=regime, excerpt_s=None)
+    result = invert.tremolo_settings(
+        target, renderer=renderer, current_settings=template,
+        shared_di=invert.SharedDI(target=target_audio, render=rendered.audio, di=di,
+                                  sample_rate=SR, settings=template, **shared))
+    return result, renderer
 
 
-def test_a_tremolo_rate_outside_the_plugin_range_is_clamped_and_reported():
-    fast = synthetic(modulation={"am_rate_hz": 40.0, "am_depth": 0.5,
-                                 "am_confidence": 0.9})
-    result = invert.tremolo_settings(fast)
-    assert result.values["tremolo/tremoloRate"] == 15.0   # the declared maximum
-    assert any("clamped" in caveat for caveat in result.caveats)
+def driven():
+    return ft.mono(refchain.render(ft.riff(), ft.DRIVEN))
 
 
-def test_a_modulation_the_render_already_carries_is_not_a_missing_tremolo():
-    """The probe's own rhythm, read as an effect.
+OFF = {ft.ACTIVE: False}
 
-    The synthetic noise-burst probe's bursts come out of an amp as a clean
-    modulation — clean enough at a high volume to pass the tremolo gate — so a
-    full-depth tremolo was written into benchmark targets that had none. On the
-    plugin that tremolo's oscillator then ran on between renders and identical
-    settings scored several dB apart. A render of the current settings through
-    the same probe carries the same modulation, which a missing tremolo would not.
-    """
-    from scripts._cli import probe_di
 
-    probe, _ = probe_di(None, 4.0)
-    target = fingerprint(io.from_samples(refchain.render(
-        probe, {f"{AMP}Amp/{AMP}Volume": 90.0}), SR), regime="probe", excerpt_s=None)
-    rendered = fingerprint(io.from_samples(refchain.render(probe, None), SR),
-                           regime="probe", excerpt_s=None)
+@pytest.mark.parametrize("regime", invert.SAME_DI_REGIMES)
+def test_other_settings_through_the_same_di_are_not_a_tremolo(regime):
+    """The fault this replaced: the riff's own pulse, through a drive pedal, read as a
+    clean 3.5 Hz modulation and was written as a tremolo the target does not have."""
+    target = driven()
+    one_rate = fingerprint(io.from_samples(target.astype(np.float32), SR), regime=regime,
+                           excerpt_s=None).modulation
     # The fixture has to be the failing case, or the assertions below prove nothing.
-    assert target.modulation["am_confidence"] >= 0.75
-    assert invert.tremolo_settings(target).values["tremolo/tremoloActive"] is True
+    assert one_rate["am_confidence"] >= 0.75
+    result, renderer = tremolo_of(target, OFF, regime)
+    assert result.values == {}
+    assert result.detail["tremolo"]["answer"] == "left"
+    assert any("left as the template has it" in caveat for caveat in result.caveats)
+    assert invert.extra_renders(result) == 0 and len(renderer.asked) == 1
 
-    result = invert.tremolo_settings(target, rendered=rendered)
-    assert result.values == {}, "left exactly as the template has it"
-    assert any("tremolo/tremoloActive on in the template" in caveat
-               for caveat in result.caveats), result.caveats
+    # And through the whole inversion, which is how the matcher reaches it.
+    def measured(audio, regime):
+        return fingerprint(io.from_samples(np.asarray(audio, dtype=np.float32), SR),
+                           regime=regime, excerpt_s=None)
 
-    # And through the whole inversion, which is how the benchmark and
-    # `match_preset.py` reach it.
-    whole = invert.invert(target, rendered, amp=AMP)
-    assert "tremolo/tremoloActive" not in whole.values
+    rendered = renderer.render(ft.riff(), OFF).audio
+    whole = invert.invert(measured(target, regime), measured(rendered, "probe"), amp=AMP,
+                          current_settings=OFF, renderer=renderer,
+                          shared_di=invert.SharedDI(target, rendered, ft.riff(), SR, OFF))
+    assert not any(name.startswith("tremolo/") for name in whole.values)
+
+
+def test_a_strong_tremolo_is_set_at_its_rate_and_says_so():
+    result, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 6.0), OFF)
+    assert result.values[ft.ACTIVE] is True
+    assert result.values[ft.RATE] == pytest.approx(5.0, abs=0.125)
+    # A percent, not the index the reading reports, and no deeper than the true one.
+    assert 50 <= result.values[ft.DEPTH] / ft.index_of(6.0) <= 100
+    assert any("by ear" in caveat for caveat in result.caveats)
+    detail = result.detail["tremolo"]
+    assert detail["answer"] == "on" and detail["target"]["found"] is True
+    assert detail["alignment"]["trusted"] is True and len(detail["target"]["half_rates_hz"]) == 2
+
+
+def test_a_faint_tremolo_is_left_and_never_called_absent():
+    """The loss, held on purpose: a real 1 dB one is missed. What is written then is
+    nothing, not a switch set to off on the strength of not having read anything."""
+    result, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 1.0), OFF)
+    assert result.values == {}
+    assert any("usually missed" in caveat for caveat in result.caveats)
+
+
+def test_the_templates_tremolo_goes_only_when_it_would_have_shown():
+    strong = {ft.ACTIVE: True, ft.RATE: 5.0, ft.DEPTH: 100 * ft.index_of(6.0)}
+    faint = {**strong, ft.DEPTH: 100 * ft.index_of(1.0)}
+
+    gone, renderer = tremolo_of(driven(), strong)
+    assert gone.values == {ft.ACTIVE: False}
+    assert any("switched off" in caveat for caveat in gone.caveats)
+    # One more render: the same settings with only the switch moved.
+    assert invert.extra_renders(gone) == 1
+    assert renderer.asked == [strong, {**strong, ft.ACTIVE: False}]
+
+    left, _ = tremolo_of(driven(), faint)
+    assert left.values == {} and left.detail["tremolo"]["answer"] == "left"
+    assert "would not have shown" in left.detail["tremolo"]["reason"]
+
+    # The target has the same one, at another point of its wobble: it stays, as read.
+    kept, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 6.0, phase=2.9), strong)
+    assert kept.values[ft.ACTIVE] is True
+    assert kept.values[ft.RATE] == pytest.approx(5.0, abs=0.125)
+
+
+def test_the_effects_section_does_not_silence_a_templates_tremolo():
+    """On Morgan X that section covers the delay and the reverb and not the tremolo, and
+    the pack's gates are what says so. Read off the section, a tremolo that sounds
+    counted as silent, and the render compared with carried it."""
+    on = {"fxParameters/sectionActive": False, ft.ACTIVE: True, ft.RATE: 5.0, ft.DEPTH: 50.0}
+    renderer = ft.TremoloRenderer()
+    assert invert._tremolo_audible("morgan", on, renderer) is True
+    assert invert._tremolo_audible("morgan", {**on, ft.DEPTH: 0.0}, renderer) is False
+    assert invert._tremolo_audible("morgan", {**on, ft.ACTIVE: False}, renderer) is False
+    # Unstated is unknown, unless something stated settles it.
+    assert invert._tremolo_audible("morgan", {ft.DEPTH: 50.0}, renderer) is None
+    assert invert._tremolo_audible("morgan", {ft.DEPTH: 0.0}, renderer) is False
+    assert invert._tremolo_audible("morgan", None, renderer) is None
+    # A backend without one renders none, whatever the template says.
+    assert invert._tremolo_audible("morgan", on, SyntheticRenderer()) is False
+
+
+def test_a_tremolo_the_pack_puts_behind_a_section_is_silent_with_it(monkeypatch):
+    """The other way round: it is the pack that is asked, not this module's own list."""
+    monkeypatch.setattr(S, "gate_map", lambda pack: {
+        ft.DEPTH: ("tremolo", "tremoloActive"), ft.ACTIVE: ("fxParameters", "sectionActive")})
+    on = {ft.ACTIVE: True, ft.RATE: 5.0, ft.DEPTH: 50.0}
+    for section, audible in ((True, True), (False, False), (None, None)):
+        said = on if section is None else {**on, "fxParameters/sectionActive": section}
+        assert invert._tremolo_audible("morgan", said, ft.TremoloRenderer()) is audible
+
+
+def test_without_the_audio_or_a_clock_in_common_the_tremolo_is_left():
+    """No way back to the one-rate reading: what cannot be compared sets nothing."""
+    clean = {"am_rate_hz": 5.0, "am_depth": 0.6, "am_confidence": 0.97}
+    for regime in invert.SAME_DI_REGIMES:
+        result = invert.tremolo_settings(synthetic(source={"regime": regime}, modulation=clean))
+        assert result.values == {}, regime
+        assert "audio" in result.detail["tremolo"]["reason"]
+
+    other = np.random.default_rng(3).normal(0, 0.1, len(ft.riff()))
+    result, _ = tremolo_of(ft.with_tremolo(other, 5.0, 12.0), OFF)
+    assert result.values == {}
+    assert result.detail["tremolo"]["alignment"]["trusted"] is False
+    assert "lined up" in result.detail["tremolo"]["reason"]
+
+
+def test_a_late_reference_is_lined_up_before_it_is_read():
+    late = np.concatenate([np.zeros(4800), ft.with_tremolo(driven(), 5.0, 6.0)])
+    result, _ = tremolo_of(late, OFF)
+    assert result.values[ft.RATE] == pytest.approx(5.0, abs=0.125)
+    assert result.detail["tremolo"]["alignment"]["offset_ms"] == pytest.approx(100.0, abs=0.1)
+
+
+def test_only_the_excerpt_that_was_measured_is_read():
+    """The tremolo starts halfway through: it is there in one excerpt and not in the other."""
+    di, half = ft.riff(8.0), 4 * SR
+    audio = ft.mono(refchain.render(di, ft.DRIVEN))
+    audio[half:] = ft.with_tremolo(audio, 5.0, 12.0)[half:]
+    first, _ = tremolo_of(audio, OFF, di=di, start_s=0.0, end_s=4.0)
+    last, _ = tremolo_of(audio, OFF, di=di, start_s=4.0, end_s=8.0)
+    assert first.values == {} and last.values[ft.ACTIVE] is True
 
 
 def test_a_recording_leaves_the_tremolo_as_the_template_has_it():
@@ -675,82 +755,38 @@ def test_a_recording_leaves_the_tremolo_as_the_template_has_it():
     for regime in ("isolated_stem", "separated_stem", "mix"):
         for modulation in (tremolo, murky, {}):
             stem = synthetic(source={"regime": regime}, modulation=modulation)
-            for rendered in (None, synthetic(modulation=render)):
-                result = invert.tremolo_settings(stem, rendered=rendered)
-                assert result.values == {}, (regime, modulation)
-                assert any("left as the template has it" in caveat
-                           for caveat in result.caveats), result.caveats
+            result = invert.tremolo_settings(stem)
+            assert result.values == {}, (regime, modulation)
+            assert any("left as the template has it" in caveat
+                       for caveat in result.caveats), result.caveats
         whole = invert.invert(synthetic(source={"regime": regime}, modulation=tremolo),
                               synthetic(modulation=render), amp=AMP)
         assert not any(name.startswith("tremolo/") for name in whole.values), regime
+    # Through its own DI the same modulation sets nothing by itself either: a rate read
+    # from one recording is no evidence there, on or off.
     for regime in ("probe", "paired_di"):
         shared = synthetic(source={"regime": regime}, modulation=tremolo)
-        assert invert.tremolo_settings(
-            shared, rendered=synthetic(modulation=render)).values == {}, regime
-        assert invert.tremolo_settings(
-            shared).values["tremolo/tremoloActive"] is True, regime
+        assert invert.tremolo_settings(shared).values == {}, regime
 
 
 def test_a_synthetic_strum_without_a_tremolo_sets_none_from_a_recording():
     """The failing case itself: a chord strummed three times a second, with no
     tremolo anywhere, whose envelope still reads as a clean modulation. As a
-    probe it would switch a tremolo on; as a recording it sets nothing."""
+    recording it sets nothing, and as a reamp of its own DI it sets nothing."""
     t = np.arange(int(SR * 8)) / SR
     chord = sum(np.sin(2 * np.pi * f * t)
                 for f in (110.0, 138.6, 164.8, 220.0, 277.2, 329.6)) / 6
     audio = (np.exp(-np.mod(t, 0.33) / 1.2) * chord * 0.3).astype(np.float32)
     as_probe = fingerprint(io.from_samples(audio, SR), regime="probe", excerpt_s=None)
-    # The fixture has to pass the gate, or the assertions below prove nothing.
-    assert invert.tremolo_settings(as_probe).values["tremolo/tremoloActive"] is True
+    # The fixture has to be a clean modulation, or the assertions below prove nothing.
+    assert as_probe.modulation["am_confidence"] >= 0.75
+    for regime in invert.SAME_DI_REGIMES:
+        strummed, _ = tremolo_of(ft.mono(refchain.render(audio, ft.DRIVEN)), OFF, regime,
+                                 di=audio)
+        assert strummed.values == {}, regime
     for regime in ("isolated_stem", "separated_stem", "mix"):
         target = fingerprint(io.from_samples(audio, SR), regime=regime, excerpt_s=None)
         assert invert.tremolo_settings(target).values == {}, regime
-
-
-def test_a_tremolo_at_another_rate_than_the_render_is_still_set():
-    """What the render carries only explains a modulation at its own rate, and
-    only if it carries it cleanly."""
-    rendered = synthetic(modulation={"am_rate_hz": 2.25, "am_depth": 1.0,
-                                     "am_confidence": 0.66})
-    faster = synthetic(modulation={"am_rate_hz": 5.0, "am_depth": 0.6,
-                                   "am_confidence": 0.9})
-    result = invert.tremolo_settings(faster, rendered=rendered)
-    assert result.values["tremolo/tremoloActive"] is True
-    assert result.values["tremolo/tremoloRate"] == 5.0
-
-    same_rate = synthetic(modulation={"am_rate_hz": 2.25, "am_depth": 1.0,
-                                      "am_confidence": 0.88})
-    murky = synthetic(modulation={"am_rate_hz": 2.25, "am_depth": 1.0,
-                                  "am_confidence": 0.3})
-    assert invert.tremolo_settings(
-        same_rate, rendered=murky).values["tremolo/tremoloActive"] is True
-    assert invert.tremolo_settings(same_rate, rendered=rendered).values == {}
-
-    # The tolerance is the delay rule's: 0.4 Hz here, since 15% of 2.25 is less.
-    near = synthetic(modulation={"am_rate_hz": 2.6, "am_depth": 1.0,
-                                 "am_confidence": 0.88})
-    far = synthetic(modulation={"am_rate_hz": 2.75, "am_depth": 1.0,
-                                "am_confidence": 0.88})
-    assert invert.tremolo_settings(near, rendered=rendered).values == {}
-    assert invert.tremolo_settings(
-        far, rendered=rendered).values["tremolo/tremoloActive"] is True
-
-
-def test_the_earlier_declines_still_switch_the_tremolo_off():
-    """The render check runs last. A target with no clean modulation, or one at a
-    delay's repeat rate, still turns a template's tremolo off even when the render
-    carries the same rate — the render carrying it is the template's tremolo."""
-    rendered = synthetic(modulation={"am_rate_hz": 2.38, "am_depth": 1.0,
-                                     "am_confidence": 0.9})
-    unclean = synthetic(modulation={"am_rate_hz": 2.38, "am_depth": 1.0,
-                                    "am_confidence": 0.5})
-    assert invert.tremolo_settings(unclean, rendered=rendered).values == {
-        "tremolo/tremoloActive": False}
-    echo = synthetic(modulation={"am_rate_hz": 2.38, "am_depth": 1.0,
-                                 "am_confidence": 0.85},
-                     time_fx={"delay_ms": 420.0, "delay_confidence": 0.5})
-    assert invert.tremolo_settings(echo, rendered=rendered).values == {
-        "tremolo/tremoloActive": False}
 
 
 def test_the_reverb_decay_is_recovered_from_the_audio_alone():
@@ -774,23 +810,13 @@ def test_a_decay_shorter_than_the_plugin_can_make_is_the_note_not_a_room():
                for caveat in result.caveats)
 
 
-def test_a_tremolo_is_only_set_when_the_modulation_is_a_clean_sine():
-    """Strumming in time is not a tremolo, and nothing in the audio distinguishes
-    the two except how pure the modulation is."""
-    strummed = measure(signal=fx.plucks(seconds=8.0, gap=0.5))
-    assert invert.tremolo_settings(strummed).values["tremolo/tremoloActive"] is False
-
-    # Asserted rather than skipped. A `pytest.skip` here meant the positive half
-    # could vanish on any fixture change without anyone noticing, and the fast suite
-    # reports zero skips so nothing would have shown it.
-    modulated = measure(signal=fx.tremolo(fx.noise(seconds=6.0), rate_hz=5.0, depth=0.6))
-    result = invert.tremolo_settings(modulated)
-    assert result.values["tremolo/tremoloActive"] is True, result.caveats
-    assert result.values["tremolo/tremoloRate"] == pytest.approx(5.0, abs=0.5)
-    # A percent, not the fraction the detector reports. 17.9% for a 0.6 modulation is
-    # the chain's own compression flattening it — the number worth pinning is the
-    # scale, because the unscaled 0.179 would be written just as silently.
-    assert result.values["tremolo/tremoloDepth"] > 5.0
+def test_a_delays_repeats_are_not_a_tremolo():
+    """An echo pulses at its own repeat rate. M3's own exit-criterion target was given a
+    tremolo for a 420 ms delay."""
+    echoed = ft.mono(refchain.render(ft.riff(), {
+        **ft.DRIVEN, "delay/delayActive": True, "delay/delayTime": 420.0,
+        "delay/delayMix": 60.0}))
+    assert tremolo_of(echoed, OFF)[0].values == {}
 
 
 # --- M3's exit criterion ----------------------------------------------------

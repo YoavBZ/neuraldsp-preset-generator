@@ -11,8 +11,9 @@ whose tremolo is off: what is left is the gain between the two settings over tim
    and each half of the recording, fitted alone, finds the same rate.
 
 It sees strong tremolos only. By the plan's counts on the synthetic chain it finds 116 of 168 at 12 dB of swing, 58 at 6 dB
-and 2 at 2.5 dB; under about 6 dB a real one is usually missed (docs/tone-matching-plan.md, section 12t). A rate the
-playing itself keeps cannot be told from a tremolo at that rate by anything here.
+and 2 at 2.5 dB; under about 6 dB a real one is usually missed (docs/tone-matching-plan.md, section 12t). And a tremolo in time
+with the playing is usually missed however strong it is: a second of the DI's level repeats with the beat, so step 1 can follow
+such a tremolo and takes it out as playing.
 
 Pure functions on arrays. The three recordings have to share one clock: `line_up` sees to the target's.
 """
