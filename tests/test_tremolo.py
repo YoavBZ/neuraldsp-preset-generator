@@ -93,6 +93,16 @@ def test_a_bass_note_and_a_chord_in_turn_are_not_a_tremolo(each_s):
     assert got.found and got.rate_hz == pytest.approx(5.0, abs=0.125)
 
 
+def test_the_templates_tremolo_is_absent_although_the_notes_change_the_tone():
+    """The same bass note and chord, now with a tremolo in the template and none in the target. With the DI's level alone
+    as the playing, the difference in tone is all that is left of the target, and the tremolo would not stand out in it."""
+    di = ft.bass_and_chord(0.5)
+    dark, bright = (mono(refchain.render(di, {"sw50rAmp/sw50rBass": bass, "sw50rAmp/sw50rTreble": 100.0 - bass}))
+                    for bass in (100.0, 0.0))
+    got = tremolo.absent(dark, bright, with_tremolo(bright, 5.0, 6.0), di, SR, RATES)
+    assert got.shown and got.rate_hz == pytest.approx(5.0, abs=0.125) and got.share > 0.7
+
+
 def test_two_halves_at_different_rates_are_not_one_tremolo(target, render, riff):
     """The first half is loud and weighs the most, so its rate alone is most of what is left of the whole."""
     quiet = np.where(np.arange(len(riff)) < 2 * SR, 1.0, 0.1)
