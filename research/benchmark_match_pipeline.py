@@ -178,8 +178,8 @@ class Runner:
         argv = [self.python, "scripts/match_preset.py", "--template", a.template,
                 "--reference", crop["outputs"]["reference"]["path"], "--excerpt", "0",
                 "--loss-profile", "unpaired-v3", "--pack", a.pack, "--amp", a.amp,
-                "--renderer", "swift", "--process-policy", a.process_policy, "--budget",
-                a.budget, "--shortlist", "3", "--seed", a.seed, "--out-dir", str(out / arm)]
+                "--renderer", "swift", "--process-policy", a.process_policy, "--passes", "off",
+                "--budget", a.budget, "--shortlist", "3", "--seed", a.seed, "--out-dir", str(out / arm)]
         if arm == "di":
             argv += ["--reference-mode", "paired_di", "--probe-di",
                      crop["outputs"]["di"]["path"]]

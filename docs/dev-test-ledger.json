@@ -37174,5 +37174,200 @@
   },
   "outcome": "the prediction held; the new basis ships with 0.7.145",
   "renders": 69
+ },
+ "phase_match_all_controls": {
+  "what": "match with every active control tried (all-ctl) against today's search at 300 renders (now-300), one checkout, one store per pair. Off the board (the user's direct order): a known target preset, by the score (J0, analysis/aligned.py), not heard, not song to preset",
+  "codes": [
+   "MXC-smoke",
+   "MXC-read"
+  ],
+  "pair_list_sha256": "43f029513805f3e964f1fb999ad4b7868506b7b3ef465d0881c0abc00838055c",
+  "draw": "seed 20261227 over the 102 Morgan X factory presets read; six declared pairs, one smoke and one read pair per amp, no preset in two pairs; the search hears 4 s of chords-mid, the read is line and chords-high whole",
+  "score": "per pair ln(J0 all-ctl / J0 now-300), the mean of the two read riffs; below 0 is closer; 90% t interval over pairs",
+  "rule": {
+   "6 pairs, mean <= 0 and at most one pair at +0.10 or more": "MXC-ships",
+   "6 pairs, anything else": "MXC-six-more: stop; six more pairs need the user's own yes",
+   "12 pairs, interval wholly above 0 or mean >= +0.05": "MXC-not-as-is: does not ship as is; the 'stop after pass n' table is not confirmed",
+   "12 pairs, anything else": "MXC-level: ships, level by the score",
+   "any pair unscored": "MXC-unscored: no decision, stop and ask"
+  },
+  "render_total": 5100,
+  "render_used_before": 97,
+  "render_cost": {
+   "smoke": {
+    "expected": 1992,
+    "most": 2308
+   },
+   "read": {
+    "expected": 2050,
+    "most": 2347
+   },
+   "with_the_97": {
+    "expected": 4139,
+    "most": 4752
+   },
+   "extension_on_top_of_the_total": {
+    "expected": 3972,
+    "most": 4612
+   }
+  },
+  "render_cost_changed": "from a cap of 4,280 with 706 a pair to one total of 5,100 for the smoke and the read, granted by the ML session on 2026-12-27 before the first pair. Reason: the passes' cost depends on how many knobs are weak, which is known only after the screen, so match's budget is a range (565 to 753 over the six starts), and its top does not fit in 706 a pair. Expected assumes 45% of the knobs are weak (an estimate). Each pair's need is worked out from match's own budget before it starts, and it is refused only when that does not fit in what is left; silence checks come on top and count",
+  "parts": "two, the smoke and the read, with a stop and a reading between them",
+  "beside": {
+   "synthetic_ln": 0.02,
+   "interval_90": [
+    -0.15,
+    0.19
+   ],
+   "cases": 11,
+   "outcome": "undecided",
+   "note": "the passes after today's search against today's search at the same renders, on the synthetic chain, the judge on riffs the search did not hear. Printed beside the six pairs whichever way they come out"
+  },
+  "status": "run 2026-12-28, audited",
+  "outcome": {
+   "code": "MXC-ships",
+   "ran": "2026-12-28, at 418c3338 (one code for all six pairs, by hash)",
+   "audit": "CONFIRMED WITH CORRECTIONS 2026-12-28: every distance recomputed from the kept audio, -0.155 [-0.395, +0.085]; -0.037 [-0.074, +0.0005] without the largest pair; now-300 equals main's search trial by trial on all six pairs; cold-store median 455 s against 213 s",
+   "says": "ships by the declared rule: mean <= 0 and no pair at +0.10 or more. NOT shown closer: the interval holds 0",
+   "by": "the score (J0), unheard; known Morgan X factory targets through a dry recording, not songs; not a board read",
+   "mean_ln": -0.155,
+   "interval_90": [
+    -0.395,
+    0.085
+   ],
+   "median_ln": -0.042,
+   "closer_tie_further": [
+    5,
+    1,
+    0
+   ],
+   "closer_note": "two of the five are under 0.02, too small for the score to tell",
+   "mean_ln_without_the_largest_pair": -0.037,
+   "without_the_largest_pair": "-0.037 [-0.074, +0.0005] without the largest pair (worked out after the read)",
+   "largest_pair": "ac20-1 at -0.746 carries the mean; the other five lie between -0.088 and 0.000. -0.155 is not the usual gain. In the largest pair the calculated step had switched on a tremolo the target does not have, in both arms; part of the gain is the new search turning it down to almost nothing.",
+   "more_controls_or_more_renders": "not separated: all-ctl spent 2.15 times the search renders of now-300 (607 to 670 a match against 290 to 299), and no arm had the same renders",
+   "at_equal_renders_synthetic_only": {
+    "declared": {
+     "mean_ln": 0.02,
+     "interval_90": [
+      -0.15,
+      0.19
+     ],
+     "cases": 11,
+     "outcome": "undecided"
+    },
+    "later_check": {
+     "mean_ln": -0.137,
+     "interval_90": [
+      -0.253,
+      -0.021
+     ],
+     "cases": 25,
+     "closer_further": [
+      17,
+      8
+     ],
+     "note": "the build review's own cases, 2026-12-28, after the declaration; beside the declared result, never in its place. The number of switches set wrong did not fall (61 to 59 over 37 cases): it gets closer by other settings and does not recover a preset"
+    }
+   },
+   "pairs": {
+    "ac20-1": {
+     "score": -0.746,
+     "stop_after_pass": [
+      -0.014,
+      -0.414,
+      -0.415,
+      -0.692
+     ],
+     "search_renders": {
+      "now-300": 290,
+      "all-ctl": 617
+     }
+    },
+    "pr12-1": {
+     "score": -0.088,
+     "stop_after_pass": [
+      0.072,
+      0.078,
+      0.035,
+      -0.15
+     ],
+     "search_renders": {
+      "now-300": 294,
+      "all-ctl": 621
+     }
+    },
+    "sw50r-1": {
+     "score": -0.016,
+     "stop_after_pass": [
+      -0.029,
+      -0.029,
+      -0.027,
+      -0.027
+     ],
+     "search_renders": {
+      "now-300": 299,
+      "all-ctl": 613
+     }
+    },
+    "ac20-2": {
+     "score": -0.011,
+     "stop_after_pass": [
+      0.0,
+      -0.004,
+      -0.032,
+      -0.002
+     ],
+     "search_renders": {
+      "now-300": 291,
+      "all-ctl": 607
+     }
+    },
+    "pr12-2": {
+     "score": -0.069,
+     "stop_after_pass": [
+      0.112,
+      -0.143,
+      -0.098,
+      -0.236
+     ],
+     "search_renders": {
+      "now-300": 294,
+      "all-ctl": 658
+     }
+    },
+    "sw50r-2": {
+     "score": 0.0,
+     "stop_after_pass": [
+      0.0,
+      -0.044,
+      -0.044,
+      -0.044
+     ],
+     "search_renders": {
+      "now-300": 290,
+      "all-ctl": 670
+     }
+    }
+   },
+   "stop_after_pass_note": "ln against now-300 of the state after pass n (0 = before the passes), read before the output level and the re-rank, which now-300 has had. Descriptive, not confirmed, six pairs",
+   "renders": {
+    "pairs": 3735,
+    "with_the_97": 3832,
+    "of": 5100,
+    "note": "3,645 in the two arms, 6 references, 84 in the reading"
+   },
+   "ports_per_render": 2.2,
+   "seconds_a_match": {
+    "now-300": "178 to 240, median 213",
+    "all-ctl_as_run": "192 to 317, median 254, with 272 to 285 renders taken over from now-300's store",
+    "all-ctl_from_an_empty_store": "about 362 to 528, median 455; worked out: as run, plus the renders taken over at now-300's own seconds a render",
+    "extra": "about 4 minutes",
+    "di_s": 4
+   },
+   "judge_cannot_hear": "it folds to mono: pan, cab stereo, ping-pong, delay and doubler width (7 controls). One of them differs between the two arms' answers in 3 of the 6 pairs, unjudged: in sw50r-1 the right cab was panned to 48 where the target is centred.",
+   "false_delays": "none kept, but only one real trial: of the two targets without a delay, it was tried and refused in one; in the other no echo time was found, so it was tried in name only. One case says little: on the synthetic chain the delay step kept a false one in 15 of 72, further by the judge in 12 of the 15. Of the 4 targets with a delay, one answer has it on, at another time and feedback than the target's. In another the passes kept it and the re-rank chose a candidate without it",
+   "results_sha256": "68f6565ab6651273588b55e7652acdc5dcc33334ace7bd5aaee345cc976dfe16"
+  }
  }
 }

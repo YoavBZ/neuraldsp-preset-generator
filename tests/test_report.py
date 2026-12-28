@@ -563,3 +563,80 @@ def test_an_unknown_excerpt_policy_names_itself_rather_than_guessing():
                            shortlist=[candidate(0.4)], caveats=[])
     assert "some_future_policy" in html
     assert "the full source." not in html
+
+
+# --- every control ----------------------------------------------------------
+
+
+def control(status="flipped", kept=False, final=False, **more):
+    return {"status": status, "reason": "a <reason>", "tried": [], "kept": kept,
+            "change": {"whole": -0.25}, "from": False, "final": final,
+            "mono_judge_hears": True, **more}
+
+
+def test_the_table_says_when_a_kept_change_is_not_in_the_answer():
+    """The ±6 dB re-rank may choose a candidate from before the change."""
+    assert R.outcome(control(kept=True, final=True)) == "kept"
+    assert R.outcome(control(kept=False, kept_by_the_passes=True)) == (
+        "kept by the passes, not in the final preset")
+    assert R.outcome(control(kept=False)) == "not kept"
+    # Neither kept nor refused: nothing to say beside the status.
+    assert R.outcome(control("tried, no change in the sound", kept=None)) == ""
+    # A knob inside another change: that change is named, and the score is its own.
+    inside = dict(inside="drive1/drive1Active", inside_change={"whole": -0.25}, change=None)
+    row = {**control("tried inside another change", kept=True), **inside}
+    assert R.outcome(row) == "kept, with drive1/drive1Active (-0.2500)"
+    assert R._moved_by(row) == ""
+    assert R.outcome({**row, "kept": False, "kept_by_the_passes": True}) == (
+        "kept by the passes, not in the final preset, with drive1/drive1Active (-0.2500)")
+
+
+def test_the_coverage_is_in_the_report_escaped_and_absent_without_the_passes():
+    coverage = {
+        "delay/delayActive": control(kept=True, final=True, calculated=True),
+        "cabParameters/leftMicType": control("options tried", final=3, final_name="Ribbon 121"),
+        "cabParameters/leftCabPan": control(mono_judge_hears=False),
+        "name": control("not tried", change=None)}
+    html = R.render_report(run_id="r", target=printed(), shortlist=[candidate(0.4)],
+                           coverage=coverage, searched=["delay/delayMix"],
+                           stages=[{"name": "screen", "renders": 5, "from_cache": 1,
+                                    "known_sounding": 2, "score": None}])
+    assert "a &lt;reason&gt;" in html and "<reason>" not in html
+    assert "Ribbon 121" in html and "-0.2500" in html
+    assert "folds the sound to mono" in html and "First set by calculation" in html
+    lines = "\n".join(R.coverage_lines(coverage))
+    assert "every control (4)" in lines and "Ribbon 121" in lines
+    assert "not tried (1), and why:" in lines
+    plain = R.render_report(run_id="r", target=printed(), shortlist=[candidate(0.4)],
+                            searched=["delay/delayMix"])
+    assert "Every control" not in plain and "Where the renders went" not in plain
+    assert "frozen whatever the budget" in plain
+    assert R.coverage_lines({}) == []
+
+
+@pytest.mark.parametrize("doubler, stereo, warned, held", [
+    (False, True, True, True), (True, False, False, True), (True, True, False, True),
+    (False, False, False, False)])
+def test_what_to_check_after_loading_is_read_from_the_written_answer(
+        doubler, stereo, warned, held):
+    """The search's values may say stereo off while the preset written says on."""
+    from match import space
+    from packs.loader import load_pack
+
+    built = space.build("morgan", amp="sw50r")
+    values = {("", "selectedAmp"): "SW50R", ("parameters", "doublerActive"): doubler,
+              ("cabParameters", "sectionActive"): True,
+              ("cabParameters", "leftCabActive"): True,
+              ("cabParameters", "leftCabStereo"): stereo}
+    pack = load_pack("morgan")
+    silent = built.to_spec({**values, ("cabParameters", "leftCabStereo"): False}, name="a")
+    said = R.load_checks(pack, [silent, built.to_spec(values, name="b")])
+    assert bool(said) is warned
+    if warned:
+        check = pack.set_by_plugin["parameters/doublerActive"]["check"]
+        assert said == [f"{check[0].upper()}{check[1:]} (match-2)."]
+    # The settings the report shows are the ones the preset will hold.
+    shown = R.as_written(built, {**values, "cabParameters/leftCabStereo": stereo})
+    assert shown[("cabParameters", "leftCabStereo")] is held
+    assert "cabParameters/leftCabStereo" not in shown or not doubler
+    assert R.load_checks(load_pack("toneking"), [silent]) == []

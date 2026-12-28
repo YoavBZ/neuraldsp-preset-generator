@@ -5632,6 +5632,113 @@ publication. Ask only which alternative is closer to the reference; do not
 solicit a preference. Repeated comparisons on one target must not be counted as
 independent targets.
 
+## 12s. Every live control tried (0.7.146)
+
+Until 0.7.146 a match moved only the knobs its first screen found strong. Every switch,
+microphone and weak knob kept the template's value, and `--enumerate` (audit D-M17)
+divided the budget and never searched what a variant switched on. The user asked for
+every active control to be tried. It is off the board: a match needs a DI, and the
+product's goal starts from a song.
+
+**What runs.** With a DI, on a renderer that repeats itself, the search of before runs
+first, at the depth it had at 300. On a template with every section on, `--passes off`,
+`--enumerate` and a match without a DI give the old command's trials and specs exactly
+(synthetic chain); where the pack now says a knob does nothing, the search no longer
+spends renders on it. Three passes follow, from the best point so far:
+
+| Pass | What it does |
+|---|---|
+| Switches and options | each live switch the other way, each option of a selector; the knobs a change wakes get a line search first; a second sweep only if the first kept something |
+| Weak knobs | a line search on every live knob the first search left out |
+| Refinement | the optimiser again at a third of its step, over the strong knobs and all that moved |
+
+A change in the first two is kept only if the score falls on the whole excerpt and on each
+half. A paired reamp is cut where its DI is; any other reference has no half that matches,
+so each half of the DI is held to the whole of it. A delay that is switched on runs on
+Free, from the preset's own time and from the echo time read from the recording.
+
+**What controls what** is in the pack (`search_conditions`, `set_by_plugin`), measured on
+Morgan X, and nowhere else: the section switches, the delay's time and tempo knob by its
+sync mode, each microphone by its own cab, cab stereo by the doubler.
+
+**The books.** `summary.json` holds `search.coverage` (132 rows, one per control, each
+"not tried" with its reason), `stages`, `snapshots`, `decisions`, `budget` and
+`budget_parts`; the run folder holds one `stage-N.json` per snapshot. The budget is a sum
+of fixed costs plus one part known only after the screen, the number of weak knobs:
+
+| Amp | Factory presets | Budget, from the least to the most |
+|---|---|---|
+| PR12 | 33 | 549 to 757 |
+| SW50R | 41 | 534 to 765 |
+| AC20 | 28 | 547 to 748 |
+
+The minutes are worked out in the run from its own screen.
+
+**On the synthetic chain.** Alone, from a template with one effect
+wrong, the passes find all six effects tried. After the full first search they do not:
+the missing effect ended on in 2 of 12 runs and in 1 of 12 answers, because the other
+knobs had already made up for it, or because a half refused it. By the judge, on riffs the
+search did not hear, the difference from the first search given the same renders is
+undecided: ln +0.020, 90% interval [-0.15, +0.19], 11 runs. Nothing was picked from these cases.
+This is the declared comparison at equal renders. A later check beside it, not in its place: the
+build review's own 25 cases, also at equal renders, gave -0.137 [-0.253, -0.021], 17 closer
+and 8 further. There the passes did not find the right switches (wrong ones 61 before, 59 after,
+over 37 cases); they got closer by other settings, so they do not recover a preset.
+
+**The read** (declared before it ran; ledger `phase_match_all_controls`): six pairs of Morgan
+X factory presets, the new default (`all-ctl`) against the search alone at 300 (`now-300`),
+by the judge on two riffs no search heard (`research/benchmark_all_controls.py`). It ships
+as it is if the mean is not further and at most one pair is further by 0.10 or more;
+otherwise the read stops, and six more pairs need the user's yes.
+
+**The result: MXC-ships** (2026-12-28; audited 2026-12-28, confirmed with corrections). It ships by the declared rule. It is **not
+shown closer**: the mean is ln -0.155, 90% interval [-0.395, +0.085], and
+**-0.037 [-0.074, +0.0005] without the largest pair (worked out after the read)**. That pair
+(-0.746) carries the mean; the other five lie between -0.088 and 0.000. Closer 5, tie 1,
+further 0; two of the five are under 0.02, too small for the score to tell. By the score, unheard, on factory targets with a dry
+recording: not songs, not a board read.
+
+| Pair | Final | After pass 0 | 1, switches | 2, weak knobs | 3, refinement | Search renders, new / before |
+|---|---|---|---|---|---|---|
+| ac20-1 | -0.746 | -0.014 | -0.414 | -0.415 | -0.692 | 617 / 290 |
+| pr12-1 | -0.088 | +0.072 | +0.078 | +0.035 | -0.150 | 621 / 294 |
+| sw50r-1 | -0.016 | -0.029 | -0.029 | -0.027 | -0.027 | 613 / 299 |
+| ac20-2 | -0.011 | +0.000 | -0.004 | -0.032 | -0.002 | 607 / 291 |
+| pr12-2 | -0.069 | +0.112 | -0.143 | -0.098 | -0.236 | 658 / 294 |
+| sw50r-2 | +0.000 | +0.000 | -0.044 | -0.044 | -0.044 | 670 / 290 |
+| Mean | -0.155 | +0.024 | -0.093 | -0.097 | -0.192 | 2.15 times |
+
+- **The largest pair, ac20-1.** In the largest pair the calculated step had switched on a tremolo
+  the target does not have, in both arms; part of the gain is the new search turning it down to
+  almost nothing.
+- **More controls or more renders?** The read can't say. The new default spent about twice the
+  renders of the search it was read against, and no arm had the same number. At equal renders
+  there are only the two synthetic results above.
+- **By pass, as "stop after pass n" only** (ln against `now-300`; not confirmed, six pairs):
+  the switches brought 4 of 6 closer than the state before them, the weak knobs 3, the refinement 3.
+  The states are read before the output level and the re-rank; the re-rank's choice was then
+  closer than the last state on 2 and further on 4.
+- **Time for the user.** From an empty folder a match takes about 6 to 9 minutes (362 to 528 s,
+  median 455) against 3 to 4 before (178 to 240 s, median 213): about 4 more minutes, with a 4 s
+  DI. The new figure is worked out: the arms shared a store, so `all-ctl` ran in 192 to 317 s, and
+  the 272 to 285 renders it took over are added at that pair's own seconds a render.
+- **Renders:** 3,735 for the six pairs, 3,832 of the 5,100 with those used before. The licence
+  daemon's ports grew by 2.20 a render.
+- **What the judge can't hear:** pan, cab stereo, ping-pong, delay and doubler width. One of them
+  differs between the two answers in 3 of the 6 pairs, unjudged: in sw50r-1 the right cab was
+  panned to 48 where the target is centred.
+- **False delays:** none kept, but only one real trial: of the two targets without a delay, it was
+  tried and refused in one; in the other no echo time was found, so it was tried in name only.
+  That is thin: on the synthetic chain the delay step kept a false one in 15 of 72, and 12 of
+  those were further by the judge. Of the four targets with a delay, one answer has it on, at
+  another time and feedback than the target's.
+- **Open, not a blocker:** the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
+- **Open, not a blocker:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs.
+
+**Not covered.** Two changes tried together; what sits behind two switches that are both
+off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
+score cannot judge and the report marks.
+
 ## 13. Reading list, in the order it becomes relevant
 
 | When | Work | Why |

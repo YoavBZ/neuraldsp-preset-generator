@@ -48,6 +48,39 @@
     "note": "change_warmup_s: a render whose state differs from the last one in its process (or the first in a new process) first renders and discards this many seconds of its own input (match/renderer_au.py). A reused Morgan Amps Suite X instance carries the previous setting audibly for about 1.5 s after a change (-16.5 dB in the first 0.5 s, -41 dB in the next, -71 dB in the next; the ML session, 2026-12-05, docs/measuring-against-the-plugin.md); the original settled within 0.5 s. The listening tools use it. Match does not since 0.7.145: it renders through the offline server, a new plugin instance each time (match/renderer_offline.py). Learn's X renders use 0, as they have since 2026-12-07 (learn/morgan_edition.py, docs/measuring-against-the-plugin.md).",
     "change_warmup_s": 1.0
   },
+  "search_conditions": {
+    "note": "When a control reaches the sound, beyond what the names say (match/space.py). A `selector` row: only on these members. A `switch` row: behind this switch; \"module/*\" covers every control of the module, and one with an Active switch of its own sits behind both. A `set_by` row: while this switch is on the plugin sets the control itself, so it is not a free one and a written spec carries the value `to` (docs/measuring-against-the-plugin.md, \"Cab stereo follows the doubler\"). A `never` row: not a searched control, and why. Measured on Morgan Amps Suite X on 2026-12-27 through the offline render server: with the switch off, or on another member, both ends of the control render bit for bit the same. The effects section does not cover the tremolo, and no section covers the gate or the doubler. Nothing gates the tremolo rate on its sync: it moved the sound with sync on as well.",
+    "pr12Amp/*": {"switch": "ampParameters/sectionActive"},
+    "sw50rAmp/*": {"switch": "ampParameters/sectionActive"},
+    "ac20Amp/*": {"switch": "ampParameters/sectionActive"},
+    "pr12EQ/*": {"switch": "eqParameters/sectionActive"},
+    "sw50rEQ/*": {"switch": "eqParameters/sectionActive"},
+    "ac20EQ/*": {"switch": "eqParameters/sectionActive"},
+    "compressor/*": {"switch": "pedalParameters/sectionActive"},
+    "drive1/*": {"switch": "pedalParameters/sectionActive"},
+    "drive2/*": {"switch": "pedalParameters/sectionActive"},
+    "delay/*": {"switch": "fxParameters/sectionActive"},
+    "reverb/*": {"switch": "fxParameters/sectionActive"},
+    "delay/delayTime": {"selector": "delay/delaySync", "members": ["Free"]},
+    "delay/delaySyncNote": {"selector": "delay/delaySync", "members": ["DAW", "Tap"]},
+    "delay/delayTempo": {"selector": "delay/delaySync", "members": ["Tap"]},
+    "cabParameters/leftMicType": {"switch": "cabParameters/leftCabActive"},
+    "cabParameters/rightMicType": {"switch": "cabParameters/rightCabActive"},
+    "cabParameters/leftRoomActive": {"switch": "cabParameters/leftCabActive"},
+    "cabParameters/rightRoomActive": {"switch": "cabParameters/rightCabActive"},
+    "cabParameters/leftCabStereo": {"set_by": "parameters/doublerActive", "to": true, "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset"},
+    "cabParameters/rightCabStereo": {"set_by": "parameters/doublerActive", "to": true, "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset"},
+    "cabParameters/leftRoomMicType": {"never": "no control in the plugin's UI"},
+    "cabParameters/rightRoomMicType": {"never": "no control in the plugin's UI"}
+  },
+  "set_by_plugin": {
+    "note": "Controls the plugin moves itself when a preset changes a switch (packs/set_by_plugin.py): they take the switch's new value. scripts/apply_spec.py writes them as the plugin will hold them. Measured 2026-12-27 in our render hosts, not in the plugin's own preset browser (docs/measuring-against-the-plugin.md, \"Cab stereo follows the doubler\").",
+    "parameters/doublerActive": {
+      "controls": ["cabParameters/leftCabStereo", "cabParameters/rightCabStereo"],
+      "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset",
+      "check": "check the cab's stereo switch after loading this preset. By the rule measured in our render hosts, not checked in the plugin's own preset browser, it may come up off when the preset is loaded straight after one with the doubler on"
+    }
+  },
   "x_layout": {
     "note": "How Morgan Amps Suite X (AU subtype MASX) holds this pack's controls; read through packs/layout.py. X has one cab stereo switch, `cabStereo`, where this pack has leftCabStereo and rightCabStereo: X follows the left one (through the board's mono render on the original, left on and right off rendered bit-identical to both on, and X with cabStereo on matched it at -50 dB, 2026-12-05), so a write sets cabStereo from leftCabStereo, and a read gives both sides cabStereo's value. X files also hold leftIsCustomIR and rightIsCustomIR (custom_ir's `flag`) and browser tags, each a top-level `value`: not controls, skipped on read. A file that holds this pack's own keys (the original's layout) reads and writes as it is. The renderer folds its edits for the subtypes listed here only.",
     "audio_unit_subtypes": ["MASX"],
@@ -716,13 +749,13 @@
     "tremolo/tremoloSync": {
       "kind": "switch",
       "ui": "Sync",
-      "note": "When on, tremoloSyncNote sets the rate and tremoloRate is ignored."
+      "note": "Measured on Morgan Amps Suite X on 2026-12-27 through the offline render server, which gives the plugin no host tempo: the plugin holds the switch as written, on and off render bit for bit the same, tremoloRate sets the rate in both, and tremoloSyncNote (1/4 against 1/32T, sync on) changes nothing. What sync does in a host that runs a tempo is not measured."
     },
     "tremolo/tremoloSyncNote": {
       "kind": "enum",
       "enum": "tremoloNote",
       "ui": "Sync note",
-      "note": "Prefer `tremoloRate` in Hz with `tremoloSync` off. Note that this table is NOT the same as the delay's: tremolo starts at 1/32T, so every index is shifted by two against `enums.delayNote`. Used only when `tremoloSync` is on."
+      "note": "Prefer `tremoloRate` in Hz with `tremoloSync` off. Note that this table is NOT the same as the delay's: tremolo starts at 1/32T, so every index is shifted by two against `enums.delayNote`. Without a host tempo it changes nothing even with `tremoloSync` on (see there)."
     },
     "cabParameters/leftCabActive": {
       "kind": "switch",

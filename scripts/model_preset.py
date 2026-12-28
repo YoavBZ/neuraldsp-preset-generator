@@ -462,7 +462,7 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
 
     Written in the start's own layout: on an X-layout start a control X keeps under another key is written
     to that key, and one X has no switch for is checked against it, with a warning when they differ."""
-    from packs import layout
+    from packs import layout, set_by_plugin
     from packs.loader import load_pack
 
     pack = load_pack("morgan")
@@ -508,6 +508,9 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
                   f"{'; '.join(why)}.", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_file(str(out), preset.tokens)
+    held = {layout.path_of(*k): p.value for k, p in preset.by_path.items()}
+    for note in {r["check"] for r in pack.set_by_plugin.values()} & set(set_by_plugin.settle(pack, held, held, held)[1]):
+        print(f"note: {note}.", file=sys.stderr)
     return changes
 
 

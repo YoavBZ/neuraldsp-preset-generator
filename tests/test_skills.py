@@ -102,7 +102,7 @@ GENERATED_OPTIONAL = {
 }
 OPTIONAL_PER_PACK = {**COMMITTED_OPTIONAL, **GENERATED_OPTIONAL}
 # Runtime artifacts named by the skills but deliberately absent from a clone.
-GENERATED_OUTPUTS = {"summary.json"}
+GENERATED_OUTPUTS = {"summary.json"} | {f"stage-{n}.json" for n in range(4)}
 
 
 def plugin_paths(text: str) -> set:
@@ -511,7 +511,7 @@ class Sandbox:
             "--probe-di", str(probe),
             "--paired-provenance", str(reference) + ".paired.json",
             "--amp", "sw50r",
-            "--budget", "60",
+            "--passes", "off", "--budget", "60",
             "--shortlist", "1",
             "--renderer", "synthetic",
             "--out-dir", str(directory),

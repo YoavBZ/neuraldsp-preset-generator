@@ -21,6 +21,14 @@
     "fresh_process_reproducible": true,
     "change_warmup_s": 0.0
   },
+  "set_by_plugin": {
+    "note": "Controls the plugin moves itself when a preset changes a switch (packs/set_by_plugin.py): they take the switch's new value. scripts/apply_spec.py writes them as the plugin will hold them. Measured 2026-12-27 in our render hosts, not in the plugin's own preset browser (docs/measuring-against-the-plugin.md, \"Cab stereo follows the doubler\").",
+    "parameters/doublerActive": {
+      "controls": ["cabParameters/cabStereo"],
+      "why": "the plugin turns stereo on with the doubler; off with the doubler on can't be loaded from a preset",
+      "check": "check the cab's stereo switch after loading this preset. By the rule measured in our render hosts, not checked in the plugin's own preset browser, it may come up off when the preset is loaded straight after one with the doubler on"
+    }
+  },
   "x_layout": {
     "note": "Read through packs/layout.py. X files hold browser tags, each a top-level `value`: not a control, skipped on read. Every control keeps the key this manifest declares, so nothing is merged.",
     "not_controls": ["/value"]

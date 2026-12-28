@@ -599,7 +599,7 @@ def matching(server, monkeypatch, tmp_path):
     def play(*more):
         monkeypatch.setattr(sys, "argv", ["match_preset.py", "--template", str(TEMPLATE), "--reference",
                                           str(tmp_path / "ref.wav"), "--reference-mode", "isolated_stem", "--probe-di",
-                                          str(tmp_path / "di.wav"), "--renderer", "swift", "--no-invert", "--budget", "20",
+                                          str(tmp_path / "di.wav"), "--renderer", "swift", "--no-invert", "--passes", "off", "--budget", "20",
                                           "--shortlist", "1", "--out-dir", str(tmp_path / "run"), *more])
         _cli.guarded(match_preset.main)
         return json.loads((tmp_path / "run" / "summary.json").read_text())

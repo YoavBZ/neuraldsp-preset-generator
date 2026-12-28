@@ -301,6 +301,20 @@ def test_on_an_x_start_both_cab_stereo_switches_fold_into_one(tmp_path, capsys):
     assert "warning" not in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("doubler, stereo, noted", [
+    ("false", "true", True), ("false", "false", False), ("true", "true", False), ("true", "false", False)])
+def test_stereo_on_with_the_doubler_off_is_noted_and_written_as_it_is(tmp_path, capsys, doubler, stereo, noted):
+    """The pack's own sentence. The file is the same with it and without."""
+    from packs.loader import load_pack
+
+    out = tmp_path / "m.xml"
+    M.write_preset(result(**{"cabParameters/leftCabStereo": stereo, "cabParameters/rightCabStereo": stereo,
+                             "parameters/doublerActive": doubler}), out, None, _x_start(tmp_path))
+    check = load_pack("morgan").set_by_plugin["parameters/doublerActive"]["check"]
+    assert (f"note: {check}." in capsys.readouterr().err) is noted
+    assert (values(out)[("parameters", "doublerActive")], values(out)[("cabParameters", "cabStereo")]) == (doubler, stereo)
+
+
 def test_on_an_x_start_a_right_switch_that_differs_warns(tmp_path, capsys):
     out = tmp_path / "m.xml"
     M.write_preset(result(**{"cabParameters/leftCabStereo": "false", "cabParameters/rightCabStereo": "true"}),

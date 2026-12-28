@@ -62,7 +62,7 @@ def _built_run(tmp_path_factory):
         "--probe-di", probe_path,
         "--paired-provenance", pathlib.Path(str(reference_path) + ".paired.json"),
         "--amp", "sw50r",
-        "--budget", "60",
+        "--passes", "off", "--budget", "60",
         "--shortlist", "1",
         "--renderer", "synthetic",
         "--out-dir", run_dir,

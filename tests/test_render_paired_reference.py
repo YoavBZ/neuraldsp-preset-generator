@@ -85,7 +85,7 @@ def test_a_paired_reference_records_the_exact_inputs_and_render(tmp_path):
         "--template", str(TEMPLATE), "--reference", str(output),
         "--reference-mode", "paired_di", "--probe-di", str(probe),
         "--paired-provenance", str(sidecar), "--pack", "morgan",
-        "--amp", "sw50r", "--renderer", "synthetic", "--budget", "60",
+        "--amp", "sw50r", "--renderer", "synthetic", "--passes", "off", "--budget", "60",
         "--shortlist", "1",
         "--out-dir", str(tmp_path / "run"),
     ], cwd=ROOT, capture_output=True, text=True)

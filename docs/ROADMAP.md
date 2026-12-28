@@ -430,6 +430,22 @@ lives in the linked documents. Last updated 2026-12-13.
     0.009 dB per dB from the old one), and a real `match` has no silent trial after its first section-off try, where 0.7.144
     has 30 of 30. That shows `match` no longer goes silent there (one SW50R run; a PR12 preset's screen; no AC20 `match` was
     run), not that it sounds closer.
+  - Every live control tried (0.7.146, the user's order of 2026-12-26; no board entry: off the board, since a match needs a
+    DI). With a DI, after the search as it was, each switch, each microphone option and each knob left out is tried on its
+    own and kept only if the score falls on the whole excerpt and on both halves. The command prints what it tried, why it
+    left the rest, its budget (534 to 765 renders on the factory presets, 300 before) and the minutes at the speed it
+    measured; `--passes off` is the search of before. The pack now states what each switch covers, measured on Morgan X, and
+    `apply_spec.py` writes cab stereo as the plugin sets it with the doubler. The declared
+    read on Morgan X (2026-12-28, audited 2026-12-28, confirmed with corrections; six pairs, by the score, unheard,
+    factory targets with a dry recording, not songs): **MXC-ships**
+    by its rule, **not shown closer**: ln -0.155 [-0.395, +0.085], and -0.037 [-0.074, +0.0005] without the largest pair
+    (worked out after the read); closer 5, tie 1, further 0; two of the five are under 0.02, too small for the score to tell.
+    It spent about twice the renders, so more controls and more renders are not told apart; at equal renders, on the
+    synthetic chain only, the declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases) and a later check on 25 other
+    cases gave -0.137 [-0.253, -0.021]. A match takes about 4 minutes longer (6 to 9 against 3 to 4, 4 s DI). Next: the pull request
+    ([section 12s](tone-matching-plan.md#12s-every-live-control-tried-07146); ledger `phase_match_all_controls`).
+    - Open, not a blocker: the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
+    - Open, not a blocker: the calculated step switched on a tremolo the target lacks in 2 of 6 pairs.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
