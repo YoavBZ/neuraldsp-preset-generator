@@ -660,7 +660,7 @@ def test_a_faint_tremolo_is_left_and_never_called_absent():
     nothing, not a switch set to off on the strength of not having read anything."""
     result, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 1.0), OFF)
     assert result.values == {}
-    assert any("usually missed" in caveat for caveat in result.caveats)
+    assert any("can be missed" in caveat for caveat in result.caveats)
 
 
 def test_the_templates_tremolo_goes_only_when_it_would_have_shown():
@@ -676,7 +676,11 @@ def test_the_templates_tremolo_goes_only_when_it_would_have_shown():
 
     left, _ = tremolo_of(driven(), faint)
     assert left.values == {} and left.detail["tremolo"]["answer"] == "left"
-    assert "would not have shown" in left.detail["tremolo"]["reason"]
+    assert "not have stood out" in left.detail["tremolo"]["reason"]
+
+    # The target has the same one, too weak to be set: it is not switched off with it.
+    weak, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 1.0), strong)
+    assert weak.values == {} and weak.detail["tremolo"]["answer"] == "left"
 
     # The target has the same one, at another point of its wobble: it stays, as read.
     kept, _ = tremolo_of(ft.with_tremolo(driven(), 5.0, 6.0, phase=2.9), strong)

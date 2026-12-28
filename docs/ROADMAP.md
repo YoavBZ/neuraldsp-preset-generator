@@ -458,10 +458,10 @@ lives in the linked documents. Last updated 2026-12-13.
   - The false tremolo (0.7.147, the user's order of 2026-12-28; off the board, like the line above). The calculated step had
     switched on a tremolo the target lacks in 2 of the 6 pairs. It took the rhythm of the playing for one; it now compares the
     target with a render of the same DI. On stored plugin renders it writes a false one in 0 of 732 cases, 121 before. The loss: it misses
-    moderate tremolos (about 2.5 to 6 dB), and most in time with the playing, even strong ones. Zero plugin renders so far.
+    many moderate tremolos (under about 6 dB), and one that pulses once to a slow beat, even a strong one. Zero plugin renders so far.
     Next: the independent code review, then the check on the plugin (at most 749 renders)
     ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)).
-    - Open: a tremolo in time with the playing is usually missed.
+    - Open: a tremolo that pulses once to a slow beat (0.75 s or more) is missed.
     - Open, not a blocker: two terms of the search's score compare the same one-rate pulse reading, and add to a false tremolo.
       Without them it would still have been kept in both pairs, so they were left alone. Reopened if the whole match of `pr12-1` ends with a tremolo.
 - **`edit`** changes a preset from a plain-English ask.

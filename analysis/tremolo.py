@@ -6,14 +6,17 @@ of them). Two recordings of one DI share the playing. So divide the target's env
 whose tremolo is off: what is left is the gain between the two settings over time, and in it
 
 1. the playing is taken out: one setting compresses or sustains more than the other, so the gain still follows the DI's
-   own level, now and over the last second. Least squares finds that part and it is subtracted;
+   own level, now and as a compressor, a gate or a decaying note remembers it. Least squares finds that part and it is
+   subtracted;
 2. a sine is fitted at every rate the plugin has. A tremolo is found only if one sine is more than half of what is left,
    and each half of the recording, fitted alone, finds the same rate.
 
-It sees strong tremolos only. By the plan's counts on the synthetic chain it finds 116 of 168 at 12 dB of swing, 58 at 6 dB
-and 2 at 2.5 dB; under about 6 dB a real one is usually missed (docs/tone-matching-plan.md, section 12t). And a tremolo in time
-with the playing is usually missed however strong it is: a second of the DI's level repeats with the beat, so step 1 can follow
-such a tremolo and takes it out as playing.
+What step 1 can copy of a tremolo is lost to step 2, and on playing with a beat that is the danger: the DI's level then
+rises and falls at the beat's rate and its multiples, and so may a tremolo in time with it. Free levels over the last
+second copied so much of it that most were missed. The few smoothed levels used now copy a quarter or less at most of
+those rates, but half or more at a slow beat's own rate, and a tremolo of which over half is copied can't be found: one
+pulse to a beat, at a beat of about 0.75 s or slower, is missed however strong it is. So are many under about 6 dB of
+swing (docs/tone-matching-plan.md, section 12t).
 
 Pure functions on arrays. The three recordings have to share one clock: `line_up` sees to the target's.
 """
@@ -30,14 +33,13 @@ from .features import ENVELOPE_RATE, envelope
 # The envelope is read every tenth of its own samples, 100 a second: more than six to a cycle of a 15 Hz tremolo.
 EVERY = ENVELOPE_RATE // 100
 # Compared only where both sides are above this, under their own peak: lower down, hiss, gates and tails make the ratio.
-# Nothing hangs on the value: from -20 to -70 dB no false tremolo was read on the stored plugin pairs.
 FLOOR_DB = -40.0
-# The DI's level now and up to a second back, every 50 ms: how long a compressor or a decaying note remembers a stroke.
-# 0.5 and 2 s gave no false one either.
-HISTORY_S, HISTORY_STEP_S = 1.0, 0.05
-HISTORY = round(HISTORY_S / HISTORY_STEP_S) + 1
+# How long the chain remembers a stroke: the DI's level now, and smoothed by one pole with each of these times. 60 and
+# 120 ms are the releases of the gate and the compressor in `refchain`. No time is known for the plugin (its compressor's
+# release is a fast/slow switch), so the row goes on in octaves to 1 s: no memory in between is over half an octave from one.
+MEMORY_S = (0.060, 0.120, 0.240, 0.480, 0.960)
 # How many numbers a reading fits: the playing (a constant and each level), and the sine (sine, cosine and a constant).
-PLAYING_NUMBERS = 1 + HISTORY
+PLAYING_NUMBERS = 2 + len(MEMORY_S)
 SINE_NUMBERS = 3
 # A sine is most of what is left when it outweighs everything else together.
 MOST = 0.5
@@ -93,43 +95,75 @@ def read(target, render, di, sample_rate: int, rates_hz: Tuple[float, float]) ->
     return _read(heard, reference, played, rate, rates_hz)
 
 
-def would_show(target, render_off, render_on, di, sample_rate: int, rates_hz: Tuple[float, float]) -> Reading:
-    """`read`, had `target` the tremolo of `render_on` too: found means that its absence can be told.
+@dataclass(frozen=True)
+class Absence:
+    """Whether a target lacks the template's tremolo, and why that can't be said when it can't."""
 
-    The two renders differ in the tremolo's switch only, so the gain between them is that tremolo; the target is given it."""
-    import numpy as np
+    shown: bool
+    reason: str                                 # "" when shown
+    rate_hz: Optional[float] = None             # of the template's tremolo, as heard
+    share: Optional[float] = None               # of it, against what is left of the target
 
+
+def absent(target, render_off, render_on, di, sample_rate: int, rates_hz: Tuple[float, float]) -> Absence:
+    """Is the tremolo of `render_on` missing from `target`, in which `read` found none?
+
+    The two renders differ in the tremolo's switch only, so the gain between them is that tremolo. It is set beside the
+    target, never laid on it: a target that has it already would then seem to show it twice over. Its absence is shown if
+
+    - what the playing cannot copy of it outweighs all that is left of the target, so it could not have been overlooked;
+    - and the target's own best sine, too weak to count, is at another rate. At the same one it may be that very tremolo."""
     (heard, off, on, played), rate = _envelopes((target, render_off, render_on, di), sample_rate)
-    n = min(len(heard), len(off), len(on))
-    return _read(heard[:n] * on[:n] / np.maximum(off[:n], 1e-12), off[:n], played, rate, rates_hz)
+    n = min(len(heard), len(off), len(on), len(played))
+    gain, weight = _gain_db(heard[:n], off[:n])
+    of_target = _read(heard, off, played, rate, rates_hz)
+    if of_target.rate_hz is None:
+        return Absence(False, of_target.reason)
+    own = _ratio_db(on[:n], off[:n])
+    # Its rate is read from the plain ratio, where a tremolo is a sine at any depth; in dB a deep one is all spikes.
+    of_own = _steady(10 ** (own / 20), weight, rate, rates_hz)
+    if not of_own.found:
+        return Absence(False, "the template's own tremolo cannot be read over this excerpt")
+    levels = _levels(played[:n], rate)
+    mine, theirs = (_power(_without_playing(x, weight, levels), weight) for x in (own, gain))
+    share = mine / (mine + theirs) if mine + theirs > 0 else 0.0
+    if share <= MOST:
+        reason = "the template's own tremolo would not have stood out in it"
+    elif abs(of_target.rate_hz - of_own.rate_hz) <= _one_rate(n, rate):
+        reason = "what little rises and falls in it does so at the rate of the template's own tremolo"
+    else:
+        reason = ""
+    return Absence(not reason, reason, of_own.rate_hz, float(share))
 
 
 def _read(target, render, di, rate: float, rates_hz) -> Reading:
-    import numpy as np
-
     n = min(len(target), len(render), len(di))
-    half = n // 2
-    halves = (slice(0, half), slice(half, n))
     gain, weight = _gain_db(target[:n], render[:n])
-    compared = tuple(int((weight[part] > 0).sum()) for part in halves)
+    compared = tuple(int((weight[part] > 0).sum()) for part in _halves(n))
     needed = PLAYING_NUMBERS + SINE_NUMBERS
     if min(compared) <= needed:
         return Reading(False, f"too little of both recordings sounds at once to read a rate from: {min(compared)} "
                               f"moments of 10 ms in one half, where the reading fits {needed} numbers",
                        compared_frames=compared)
-    left = _without_playing(gain, weight, di[:n], rate)
+    return _steady(_without_playing(gain, weight, _levels(di[:n], rate)), weight, rate, rates_hz, compared)
 
-    half_s = half / rate
+
+def _steady(left, weight, rate: float, rates_hz, compared: Tuple[int, ...] = ()) -> Reading:
+    """Is one sine most of `left`, and the same one in each half?"""
+    import numpy as np
+
+    n = len(left)
     # Four rates to each one the whole recording can tell apart.
-    rates = np.arange(max(rates_hz[0], CYCLES_IN_A_HALF / half_s), rates_hz[1] + 1e-9, 0.25 * rate / n)
+    slowest = max(rates_hz[0], CYCLES_IN_A_HALF / (n // 2 / rate))
+    rates = np.arange(slowest, rates_hz[1] + 1e-9, 0.25 * rate / n)
     if not len(rates):
         return Reading(False, "the recording is too short to hold a cycle and a half of any rate in each half",
                        compared_frames=compared)
     swing, share = _sines(left, weight, rate, rates)
     best = int(np.argmax(share))
-    half_rates = tuple(float(rates[int(np.argmax(_sines(left[part], weight[part], rate, rates)[1]))]) for part in halves)
-    # 1 / half_s: rates closer than that are one rate to half of the recording.
-    agree = all(abs(r - rates[best]) <= 1.0 / half_s for r in half_rates)
+    half_rates = tuple(float(rates[int(np.argmax(_sines(left[part], weight[part], rate, rates)[1]))])
+                       for part in _halves(n))
+    agree = all(abs(r - rates[best]) <= _one_rate(n, rate) for r in half_rates)
     if share[best] <= MOST:
         reason = f"no steady rise and fall of the level: the best sine is {share[best]:.2f} of what differs, not most of it"
     elif not agree:
@@ -137,6 +171,15 @@ def _read(target, render, di, rate: float, rates_hz) -> Reading:
     else:
         reason = ""
     return Reading(not reason, reason, float(rates[best]), float(swing[best]), float(share[best]), half_rates, compared)
+
+
+def _halves(n: int):
+    return slice(0, n // 2), slice(n // 2, n)
+
+
+def _one_rate(n: int, rate: float) -> float:
+    """Rates closer than one over a half's length are one rate to that half."""
+    return rate / (n // 2)
 
 
 def _mono(samples):
@@ -162,25 +205,41 @@ def _gain_db(target, render):
     floor = 10 ** (FLOOR_DB / 20)
     a, b = target / target.max(), render / render.max()
     both = (a > floor) & (b > floor)
-    gain = np.where(both, 20 * np.log10(np.maximum(target, 1e-30) / np.maximum(render, 1e-30)), 0.0)
-    return gain, np.where(both, np.minimum(a, b), 0.0)
+    return np.where(both, _ratio_db(target, render), 0.0), np.where(both, np.minimum(a, b), 0.0)
 
 
-def _without_playing(gain, weight, di, rate: float):
-    """The gain less what the DI's level, now and over the last second, predicts of it (weighted least squares)."""
+def _ratio_db(a, b):
     import numpy as np
 
-    n = len(gain)
+    return 20 * np.log10(np.maximum(a, 1e-30) / np.maximum(b, 1e-30))
+
+
+def _levels(di, rate: float):
+    """What the playing may do to the gain, one column each: a constant, the DI's level, and that level smoothed."""
+    import numpy as np
+    from scipy import signal
+
     level = 20 * np.log10(np.maximum(di, max(di.max(), 1e-30) * 10 ** (FLOOR_DB / 20)))
-    columns = [np.ones(n)]
-    for i in range(HISTORY):
-        back = min(n, round(i * HISTORY_STEP_S * rate))
-        columns.append(np.concatenate([np.full(back, level[0]), level[:n - back]]))
-    X, W = np.stack(columns, 1), weight / weight.sum()
-    normal = X.T @ (X * W[:, None])
-    # Levels 50 ms apart are nearly the same column; a millionth of the diagonal keeps the solve steady and moves nothing.
+    columns = [np.ones(len(level)), level]
+    for seconds in MEMORY_S:
+        kept = np.exp(-1.0 / (seconds * rate))
+        columns.append(signal.lfilter([1 - kept], [1, -kept], level, zi=[kept * level[0]])[0])
+    return np.stack(columns, 1)
+
+
+def _without_playing(gain, weight, levels):
+    """The gain less what the DI's levels predict of it (weighted least squares)."""
+    import numpy as np
+
+    W = weight / weight.sum()
+    normal = levels.T @ (levels * W[:, None])
+    # Neighbouring levels are nearly the same column; a millionth of the diagonal keeps the solve steady and moves nothing.
     normal += 1e-6 * np.trace(normal) / len(normal) * np.eye(len(normal))
-    return gain - X @ np.linalg.solve(normal, X.T @ (W * gain))
+    return gain - levels @ np.linalg.solve(normal, levels.T @ (W * gain))
+
+
+def _power(values, weight) -> float:
+    return float((weight * values * values).sum() / weight.sum())
 
 
 def _sines(gain, weight, rate: float, rates):

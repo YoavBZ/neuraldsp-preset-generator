@@ -29,6 +29,15 @@ def riff(seconds: float = 4.0):
     return mono(io.load(str(RIFF)).samples)[:round(seconds * SR)].astype(np.float32)
 
 
+def strums(period_s: float, seconds: float = 4.0):
+    """One chord struck again every period, dying away in between: playing whose level keeps the beat and nothing else."""
+    t = np.arange(round(period_s * SR)) / SR
+    one = sum(np.sin(2 * np.pi * f0 * h * t) / h * np.exp(-t * (1 + 0.3 * h) / 0.6)
+              for f0 in (110.0, 164.8, 220.0) for h in range(1, 9)) * np.minimum(t / 0.003, 1)
+    out = np.tile(one, int(np.ceil(seconds / period_s)))[:round(seconds * SR)]
+    return (0.3 * out / np.abs(out).max()).astype(np.float32)
+
+
 def index_of(swing_db: float) -> float:
     """The modulation index of a tremolo this many dB from trough to peak."""
     return float(np.tanh(swing_db * np.log(10) / 40))

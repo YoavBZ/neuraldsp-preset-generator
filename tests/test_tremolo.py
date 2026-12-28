@@ -61,27 +61,58 @@ def test_a_faint_tremolo_is_missed_and_not_misread(target, render, riff):
     assert not tremolo.read(with_tremolo(target, 5.0, 1.0), render, riff, SR, RATES).found
 
 
-def test_a_strong_tremolo_in_time_with_the_playing_is_missed(target, render, riff):
-    """The other loss. The riff keeps a beat of about 2 a second, and a second of its level repeats with the beat: that
-    follows a 4 Hz tremolo too, and takes it out as playing. Half a hertz away the same tremolo is found."""
-    in_time, beside = (tremolo.read(with_tremolo(target, rate, 12.0), render, riff, SR, RATES) for rate in (4.0, 4.5))
-    assert not in_time.found and beside.found and beside.rate_hz == pytest.approx(4.5, abs=0.125)
+@pytest.mark.parametrize("rate_hz", [2.0, 4.0, 8.0])
+def test_a_strong_tremolo_in_time_with_the_playing_is_found(target, render, riff, rate_hz):
+    """The riff keeps a beat of about 2 a second. Free levels over the last second copied most of a tremolo in time with
+    it, and took it out as playing."""
+    got = tremolo.read(with_tremolo(target, rate_hz, 12.0), render, riff, SR, RATES)
+    assert got.found and got.rate_hz == pytest.approx(rate_hz, abs=0.125)
+
+
+def test_a_tremolo_of_one_pulse_to_a_slow_beat_is_missed():
+    """The other loss: with one stroke a second the level itself goes round once a second, and the playing copies most of
+    a tremolo that does the same. Between the beats the same tremolo is found."""
+    di = ft.strums(1.0)
+    off, on = mono(refchain.render(di, None)), mono(refchain.render(di, DRIVEN))
+    with_beat, between = (tremolo.read(with_tremolo(on, hz, 12.0), off, di, SR, RATES) for hz in (1.0, 1.5))
+    assert not with_beat.found and between.found and between.rate_hz == pytest.approx(1.5, abs=0.125)
 
 
 def test_a_delays_repeats_are_not_a_tremolo(riff, render):
     echoed = mono(refchain.render(riff, {**DRIVEN, "delay/delayActive": True, "delay/delayTime": 420.0,
                                          "delay/delayMix": 60.0, "delay/delayFeedback": 35.0}))
     got = tremolo.read(echoed, render, riff, SR, RATES)
-    assert not got.found and got.share == pytest.approx(0.20, abs=0.005)        # the plan's own figure
+    assert not got.found and got.share < 0.3
 
 
-def test_whether_the_templates_own_tremolo_would_have_shown(target, render, riff):
+def test_the_templates_own_tremolo_is_absent_only_when_it_would_have_stood_out(target, render, riff):
     strong, faint = with_tremolo(render, 5.0, 6.0), with_tremolo(render, 5.0, 1.0)
-    shown = tremolo.would_show(target, render, strong, riff, SR, RATES)
-    assert shown.found and shown.rate_hz == pytest.approx(5.0, abs=0.125)
-    assert not tremolo.would_show(target, render, faint, riff, SR, RATES).found
-    # The same tremolo in the target is found whatever its phase: two takes never start it at one point.
-    assert tremolo.read(with_tremolo(target, 5.0, 6.0, phase=2.9), render, riff, SR, RATES).found
+    got = tremolo.absent(target, render, strong, riff, SR, RATES)
+    assert got.shown and got.reason == "" and got.rate_hz == pytest.approx(5.0, abs=0.125) and got.share > 0.5
+    # At full depth too, where its troughs reach silence.
+    full = render * (1 + np.sin(2 * np.pi * 15.0 * np.arange(len(render)) / SR))
+    got = tremolo.absent(target, render, full, riff, SR, RATES)
+    assert got.shown and got.rate_hz == pytest.approx(15.0, abs=0.125)
+    got = tremolo.absent(target, render, faint, riff, SR, RATES)
+    assert not got.shown and "not have stood out" in got.reason
+
+
+def test_a_target_with_the_templates_tremolo_never_counts_as_without_it(target, render, riff):
+    """Too weak in the target to be called one, strong in the template. Laid on top of the target it stood out, whenever the
+    two ran in step: the target's own was then switched off."""
+    strong = with_tremolo(render, 5.0, 6.0)
+    for phase in np.arange(8) * np.pi / 4:
+        has_it = with_tremolo(target, 5.0, 1.0, phase=phase)
+        assert not tremolo.read(has_it, render, riff, SR, RATES).found
+        got = tremolo.absent(has_it, render, strong, riff, SR, RATES)
+        assert not got.shown and "at the rate of the template's own" in got.reason, phase
+
+
+def test_a_template_tremolo_too_slow_to_read_is_not_called_absent(target, render, riff):
+    got = tremolo.absent(target, render, with_tremolo(render, 0.3, 12.0), riff, SR, RATES)
+    assert not got.shown and "cannot be read" in got.reason
+    got = tremolo.absent(target[:4800], render[:4800], render[:4800], riff[:4800], SR, RATES)
+    assert not got.shown and got.rate_hz is None
 
 
 def test_a_gated_target_reads_as_nothing(render, riff, monkeypatch):
@@ -92,7 +123,7 @@ def test_a_gated_target_reads_as_nothing(render, riff, monkeypatch):
     assert not got.found and "too little" in got.reason
     assert got.rate_hz is None, "no rate is offered from numbers that fit anything"
     needed = tremolo.PLAYING_NUMBERS + tremolo.SINE_NUMBERS
-    assert needed == 25 >= min(got.compared_frames) > 0, "a constant and 21 levels of the DI, and the sine's three"
+    assert needed == 10 >= min(got.compared_frames) > 0, "a constant and 6 levels of the DI, and the sine's three"
 
     monkeypatch.setattr(tremolo, "PLAYING_NUMBERS", -tremolo.SINE_NUMBERS)
     assert tremolo.read(gated, render, riff, SR, RATES).share > tremolo.MOST
@@ -103,7 +134,7 @@ def test_each_half_alone_needs_more_moments_than_numbers(target, render, riff):
     first_half = with_tremolo(target, 5.0, 12.0)
     first_half[2 * SR:] = 0.0
     got = tremolo.read(first_half, render, riff, SR, RATES)
-    assert not got.found and got.compared_frames[0] > 25 >= got.compared_frames[1]
+    assert not got.found and got.compared_frames[0] > 10 >= got.compared_frames[1]
 
 
 def test_silence_and_a_scrap_of_audio_are_not_errors(target, render, riff):
