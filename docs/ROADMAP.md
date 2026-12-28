@@ -461,11 +461,13 @@ lives in the linked documents. Last updated 2026-12-13.
     review's new real playing it wrote 64 in 35,262 (8,189 before); the cause was found (tone, not loudness) and fixed, and the same cases now give 0. On 74
     real recordings nobody had read it writes 0 in 62,668 (11,979 before). That tests the fix lightly: the reading without it had one false recording there, and none in 74
     still allows up to 4% of recordings. The loss: it misses
-    many moderate tremolos (under about 6 dB), and many that pulse once to the beat, even strong ones, on slow playing and on lines of single notes. Zero plugin renders so far.
-    Next: the check on the plugin (at most 749 renders; it stops after the first 11)
+    most real tremolos: many faint and moderate ones, many that pulse once to the beat, and the plugin's own at full depth where it is a short deep dip and not a smooth wave (3 of 3 in the check).
+    Of the plugin's own it found 4 in 27 targets. The check on the plugin, part 1 (11 renders, audited): no false one on five targets; by the plan's rule the missed deep ones meant "stop and ask", and the
+    product session then decided to ship the step with its "on" answer kept (its technical call). Next: the audit of part 2, one whole match, then the pull request
     ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)).
     - Open: a tremolo that pulses once to the beat is often missed on a slow beat (0.75 s or more), and can be on a line of single notes at any beat.
-    - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a faint tremolo the target has.
+    - **Open: the reading only knows a sine.** The plugin's own tremolo can be a short deep dip; that is shown on `ac20-1` only. The proper repair is to teach the reading the plugin's shape. It needs its own plan and the user's word.
+    - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a tremolo the target has, faint or strong, when the template has another.
     - Open, not a blocker: two terms of the search's score compare the same one-rate pulse reading, and add to a false tremolo.
       Without them it would still have been kept in both pairs, so they were left alone. Reopened if the whole match of `pr12-1` ends with a tremolo.
 - **`edit`** changes a preset from a plain-English ask.
