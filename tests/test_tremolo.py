@@ -78,6 +78,31 @@ def test_a_tremolo_of_one_pulse_to_a_slow_beat_is_missed():
     assert not with_beat.found and between.found and between.rate_hz == pytest.approx(1.5, abs=0.125)
 
 
+@pytest.mark.parametrize("each_s", [0.25, 0.5])
+def test_a_bass_note_and_a_chord_in_turn_are_not_a_tremolo(each_s):
+    """Two tone stacks and nothing else between them. The gain goes up and down with which of the two sounds, at a loudness
+    that hardly moves: with the DI's level alone as the playing, that was a tremolo at the rate they take turns."""
+    di = ft.bass_and_chord(each_s)
+    dark, bright = (mono(refchain.render(di, {"sw50rAmp/sw50rBass": bass, "sw50rAmp/sw50rTreble": 100.0 - bass}))
+                    for bass in (100.0, 0.0))
+    for one, other in ((dark, bright), (bright, dark)):
+        got = tremolo.read(one, other, di, SR, RATES)
+        assert not got.found and got.share < 0.3
+    # Nor does it hide a real one.
+    got = tremolo.read(with_tremolo(dark, 5.0, 6.0), bright, di, SR, RATES)
+    assert got.found and got.rate_hz == pytest.approx(5.0, abs=0.125)
+
+
+def test_two_halves_at_different_rates_are_not_one_tremolo(target, render, riff):
+    """The first half is loud and weighs the most, so its rate alone is most of what is left of the whole."""
+    quiet = np.where(np.arange(len(riff)) < 2 * SR, 1.0, 0.1)
+    changing = np.where(np.arange(len(riff)) < 2 * SR, with_tremolo(target, 5.0, 12.0), with_tremolo(target, 9.0, 6.0))
+    got = tremolo.read(changing * quiet, render * quiet, riff * quiet, SR, RATES)
+    assert got.share > tremolo.MOST
+    assert got.half_rates_hz == pytest.approx((5.0, 9.0), abs=0.25)
+    assert not got.found and "two halves" in got.reason
+
+
 def test_a_delays_repeats_are_not_a_tremolo(riff, render):
     echoed = mono(refchain.render(riff, {**DRIVEN, "delay/delayActive": True, "delay/delayTime": 420.0,
                                          "delay/delayMix": 60.0, "delay/delayFeedback": 35.0}))
@@ -108,6 +133,13 @@ def test_a_target_with_the_templates_tremolo_never_counts_as_without_it(target, 
         assert not got.shown and "at the rate of the template's own" in got.reason, phase
 
 
+@pytest.mark.parametrize("template_hz, shown", [(5.3, False), (4.7, False), (5.8, True), (4.2, True)])
+def test_the_templates_rate_is_the_targets_within_what_half_the_excerpt_can_tell(target, render, riff, template_hz, shown):
+    """Halves of 2 s tell rates 0.5 Hz apart, and the target's own faint tremolo is at 5 Hz."""
+    got = tremolo.absent(with_tremolo(target, 5.0, 1.5), render, with_tremolo(render, template_hz, 6.0), riff, SR, RATES)
+    assert got.rate_hz == pytest.approx(template_hz, abs=0.125) and got.shown is shown
+
+
 def test_a_template_tremolo_too_slow_to_read_is_not_called_absent(target, render, riff):
     got = tremolo.absent(target, render, with_tremolo(render, 0.3, 12.0), riff, SR, RATES)
     assert not got.shown and "cannot be read" in got.reason
@@ -123,7 +155,7 @@ def test_a_gated_target_reads_as_nothing(render, riff, monkeypatch):
     assert not got.found and "too little" in got.reason
     assert got.rate_hz is None, "no rate is offered from numbers that fit anything"
     needed = tremolo.PLAYING_NUMBERS + tremolo.SINE_NUMBERS
-    assert needed == 10 >= min(got.compared_frames) > 0, "a constant and 6 levels of the DI, and the sine's three"
+    assert needed == 13 >= min(got.compared_frames) > 0, "a constant, 6 levels of the DI, 3 of its bands, the sine's three"
 
     monkeypatch.setattr(tremolo, "PLAYING_NUMBERS", -tremolo.SINE_NUMBERS)
     assert tremolo.read(gated, render, riff, SR, RATES).share > tremolo.MOST
@@ -134,7 +166,7 @@ def test_each_half_alone_needs_more_moments_than_numbers(target, render, riff):
     first_half = with_tremolo(target, 5.0, 12.0)
     first_half[2 * SR:] = 0.0
     got = tremolo.read(first_half, render, riff, SR, RATES)
-    assert not got.found and got.compared_frames[0] > 10 >= got.compared_frames[1]
+    assert not got.found and got.compared_frames[0] > 13 >= got.compared_frames[1]
 
 
 def test_silence_and_a_scrap_of_audio_are_not_errors(target, render, riff):

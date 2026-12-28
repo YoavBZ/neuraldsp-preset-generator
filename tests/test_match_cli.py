@@ -1958,17 +1958,39 @@ def test_a_match_reads_the_tremolo_against_its_own_render(pulsing, tmp_path, tem
 
 def test_an_excerpt_of_a_reamp_is_read_on_that_excerpt(pulsing, tmp_path):
     """The reference is measured on a window; the render and the DI are whole. All three
-    are cut to the window before the tremolo is read."""
+    are cut to the window, at its start and at its end, before the tremolo is read."""
     from tests import fixtures_tremolo as ft
 
     out = tmp_path / "run"
     printed, code, err = _match(
         "--template", pulsing / "off.xml", "--reference", pulsing / "tremolo.wav",
         "--reference-mode", "paired_di", "--probe-di", pulsing / "di.wav", "--amp", "sw50r",
-        "--excerpt", "3", "--excerpt-start", "1", "--passes", "off", "--budget", "60",
+        "--excerpt", "2", "--excerpt-start", "1", "--passes", "off", "--budget", "60",
         "--shortlist", "1", "--out-dir", out, renderer=ft.TremoloRenderer())
     assert code is None, printed + err
     said = json.loads((out / "summary.json").read_text())["inversion"]["detail"]["tremolo"]
     assert abs(said["alignment"]["offset_ms"]) < 1
-    assert 250 < sum(said["target"]["compared_frames"]) <= 300, "3 s of moments of 10 ms"
+    assert 150 < sum(said["target"]["compared_frames"]) <= 200, "2 s of moments of 10 ms"
     assert said["target"]["rate_hz"] == pytest.approx(5.0, abs=0.125)
+
+
+def test_the_tremolo_is_read_at_the_rate_of_a_renderer_that_is_not_at_48_khz():
+    """A recording is at 48 kHz once it is loaded. Laid sample by sample beside a render at
+    44.1 kHz, it would drift from it by 0.35 s in 4."""
+    from types import SimpleNamespace
+
+    from analysis import io, refchain, tremolo
+    from scripts import match_preset
+    from tests import fixtures_tremolo as ft
+
+    di = ft.riff()
+    recorded = ft.with_tremolo(refchain.render(di, ft.DRIVEN), 5.0, 6.0)
+    rendered = SimpleNamespace(metadata=SimpleNamespace(sample_rate=44100),
+                               audio=io.resample(ft.mono(refchain.render(di, None)), ft.SR, 44100))
+    shared = match_preset._shared_di(io.from_samples(recorded, ft.SR), SimpleNamespace(source={}),
+                                     rendered, io.resample(di, ft.SR, 44100), {})
+    target, (render, played), alignment = tremolo.line_up(
+        shared.target, (shared.render, shared.di), shared.sample_rate)
+    assert alignment.trustworthy and abs(alignment.offset_ms) < 1
+    got = tremolo.read(target, render, played, shared.sample_rate, (0.15, 15.0))
+    assert got.found and got.rate_hz == pytest.approx(5.0, abs=0.125)
