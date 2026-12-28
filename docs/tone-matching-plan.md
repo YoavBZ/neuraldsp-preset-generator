@@ -5735,7 +5735,7 @@ recording: not songs, not a board read.
   another time and feedback than the target's.
 - **Open, not a blocker:** the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
 - **Changed in 0.7.147:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs. It reads the tremolo another
-  way now ([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)); its check on the plugin is still to run.
+  way now ([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)); the first part of its check on the plugin is written up there.
 
 **Not covered.** Two changes tried together; what sits behind two switches that are both
 off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
@@ -5744,8 +5744,8 @@ score cannot judge and the report marks.
 ## 12t. The tremolo is read against a render of the same DI (0.7.147)
 
 In the read of section 12s `match` left a tremolo on two of the six answers whose targets have none (`ac20-1`, `pr12-1`). Off
-the board, like 12s: a match needs a DI. No plugin render was made for this section; it reads the stored ones, and the
-synthetic chain.
+the board, like 12s: a match needs a DI. The counts below use no new plugin render: they read the stored ones, and the
+synthetic chain. The check on the plugin is at the end.
 
 **The cause.** The calculated step named one rate in the target's envelope and called it a tremolo at a purity of 0.75.
 Played guitar passes that by itself: 1,219 of 1,954 tremolo-free trial renders do. The guard was a second reading, of the
@@ -5775,14 +5775,17 @@ when the recordings can't be lined up or too little of the excerpt is loud enoug
 render, with it off, is made outside the budget and named in the accounting. "Audible" follows the pack's own gates: on Morgan X the
 effects section does not switch the tremolo. A stem or a mix still never sets it.
 
-| Counts, zero plugin renders | Before | Now |
+**Where a count of found tremolos names a size in dB, here and in all of 12t, the tremolo is an ideal sine laid on a recording, not the plugin's own.** The same holds for
+the counts of a wrong "off". The plugin's own are found far less often ("What it loses").
+
+| Counts, zero new plugin renders | Before | Now |
 |---|---|---|
 | Stored plugin renders, tremolo-free target: a tremolo written | 121 of 732 | 0 of 732 |
-| Stored plugin renders, target with a tremolo: found (at a wrong rate) | 70 (4) of 353 | 11 (0) of 353 |
+| Stored plugin renders, target with the plugin's own tremolo: found (at a wrong rate) | 70 (4) of 353 | 11 (0) of 353 |
 | Synthetic chain, tremolo-free target: a tremolo written | not counted | 0 of 120 |
-| Synthetic chain, target with a tremolo of 1 to 12 dB: found (at a wrong rate) | not counted | 233 (0) of 672 |
-| Three riffs, tremolo in time (2, 4, 8 Hz), 6 dB / 12 dB | 122 / 131 of 180 | 162 / 163 of 180 |
-| Three riffs, tremolo out of time (3, 5, 7 Hz), 6 dB / 12 dB | 145 / 160 of 180 | 180 / 180 of 180 |
+| Synthetic chain, ideal sine of 1 to 12 dB laid on: found (at a wrong rate) | not counted | 233 (0) of 672 |
+| Three riffs, ideal sine laid on, in time (2, 4, 8 Hz), 6 dB / 12 dB | 122 / 131 of 180 | 162 / 163 of 180 |
+| Three riffs, ideal sine laid on, out of time (3, 5, 7 Hz), 6 dB / 12 dB | 145 / 160 of 180 | 180 / 180 of 180 |
 
 These counts take the recordings as lined up already, which they are. Through the matcher's own alignment the plugin counts are the same,
 and the synthetic ones are 0 of 120 and 181 of 672: 123 of the 1,085 plugin cases and 199 of the 792 synthetic ones are not
@@ -5803,12 +5806,12 @@ bands in step 2 were added for that.
 
 **The bands were chosen after these cases were seen, and counted again on the same ones,** so the zeros are not a confirmation. One set of bands was
 tried, and it was not tuned. Two of the last-4-s readings have a sine that is over half (0.54), and only the two halves' disagreement keeps
-them out; the next highest is 0.498. On the same recordings, with tremolos laid on, the bands find more, not fewer: at 6 dB, of 635 each, 161 at one
+them out; the next highest is 0.498. On the same recordings, with ideal sines laid on, the bands find more, not fewer: at 6 dB, of 635 each, 161 at one
 pulse to the beat (155 before), 468 at two (374) and 502 at any rate (390).
 
 **The recheck on playing nobody had read.** 74 other real recordings by 12 players, chosen before any reading, 62,668 readings without a tremolo: 0 false,
 against 11,979 in 0.7.146. This tests the bands lightly: before them the reading had one false pair there, on one recording. And none in 74
-still allows up to 4% of recordings (95%). Shares over 0.40 fall from 17 pairs to 1. Tremolos laid on those recordings, found at the right rate (at a wrong one), of 609 each:
+still allows up to 4% of recordings (95%). Shares over 0.40 fall from 17 pairs to 1. Ideal sines laid on those recordings, found at the right rate (at a wrong one), of 609 each:
 
 | 3 / 6 / 12 dB | 0.7.146 | Before the bands | With the bands (built) |
 |---|---|---|---|
@@ -5817,12 +5820,12 @@ still allows up to 4% of recordings (95%). Shares over 0.40 fall from 17 pairs t
 | Any rate | 335 / 446 / 500 (39 / 15 / 6) | 178 / 467 / 576 (0) | 240 / 509 / 587 (0) |
 
 **How the playing is modelled, and what that was chosen on.** The first build used the DI's level at 21 moments over the last second, each
-with a free number. It missed most tremolos in time with the playing: 49 of 180 at 12 dB on the riffs above. On playing with a beat, the level holds the
+with a free number. It missed most ideal sines in time with the playing: 49 of 180 found at 12 dB on the riffs above. On playing with a beat, the level holds the
 beat's rate and its multiples, and free numbers can copy a tremolo there and take it out as playing. A shorter history does not cure it
 (with a 1 s beat, 0.5 s found 4 of 240). Five readings were compared on the stored renders, the synthetic cases and made-up strums at beats of
 0.25, 0.5 and 1 s, by a rule fixed before the counts: no false tremolo anywhere, more found in time at every beat, no more wrong "off".
 
-| Reading | False: plugin, synthetic, made-up | Highest tremolo-free share (0.50 is found) | Found in time, 6 and 12 dB, beats 0.25 / 0.5 / 1 s, of 480 each |
+| Reading | False: plugin, synthetic, made-up | Highest tremolo-free share (0.50 is found) | Ideal sines found in time, 6 and 12 dB, beats 0.25 / 0.5 / 1 s, of 480 each |
 |---|---|---|---|
 | 21 free levels (first build) | 0 of 732, 0 of 120, 0 of 1,080 | 0.42 | 222 / 3 / 0 |
 | 11 free levels, 0.5 s | 0, 0, 0 | 0.40 | 281 / 111 / 4 |
@@ -5834,16 +5837,17 @@ So these counts are a selection, not a confirmation. They are from before the ba
 one in 720, and in time 382 and 221 of 480, against 60 and 0 for the first build. Against it, 13 synthetic tremolos were lost and 69 gained; all 13 are on the
 noise-burst probe, not on playing.
 
-**What the bands changed on these cases.** Made-up strums: still no false one in 1,800, and in time at 6 and 12 dB 1,626 found of 2,400
-against 1,544 before; the gain is at slow beats. The three riffs lost 11 of 174 at 12 dB, all on one riff, a steady line of single notes, at one pulse to the beat: 3
+**What the bands changed on these cases.** Made-up strums: still no false one in 1,800, and in time at 6 and 12 dB 1,626 ideal sines found of 2,400
+against 1,544 before; the gain is at slow beats. The three riffs lost 11 of 174 ideal sines at 12 dB, all on one riff, a steady line of single notes, at one pulse to the beat: 3
 of 20 found there against 14; the rule of 0.7.146 finds 9, and sets 3 more at a wrong rate. The bands move with each note as the level does, and what the playing copies of a sine there went from 0.50 to 0.59; over half can't be found.
-The review's made-up playing shows the same loss, smaller: at one pulse to the beat and 12 dB, 71 found of 234 against 84.
+The review's made-up playing shows the same loss, smaller: at one pulse to the beat and 12 dB, 71 ideal sines found of 234 against 84.
 Real lines of single notes show it too (below, "What it loses").
 
 **The loss is accepted,** as a technical call of the product session, not the user's (2026-12-28, made again after the recheck, which refuted two of its first reasons). The reasons, on the recheck's playing:
 - The false tremolos go from 11,979 of 62,668 readings in 0.7.146 to 0, and the wrong "off" from 2,160 to 102 of 16,443.
-- Against the reading before the bands, it finds more at twice to the beat and at any rate, at every depth. Once to the beat it is about level.
-- Against 0.7.146, it finds more at 12 dB, and never at a wrong rate. At 3 dB it finds fewer. At 6 dB it finds fewer once to the beat and more otherwise.
+- Against the reading before the bands, it finds more ideal sines at twice to the beat and at any rate, at every depth. Once to the beat it is about level.
+- Against 0.7.146, it finds more ideal sines at 12 dB, and never at a wrong rate. At 3 dB it finds fewer. At 6 dB it finds fewer once to the beat and more otherwise. On the five targets of the plugin check that have a
+  real one, neither rule finds any; 0.7.146 sets three at a wrong rate.
 
 **The "off" answer** was at fault on its own. It laid the template's tremolo on top of the target, so a target that had the same one already
 seemed to show it twice over when the two ran in step, and its own was switched off. Now the two are set side by side. On the made-up strums, where
@@ -5852,17 +5856,20 @@ where the target has none, it is switched off in 1,304 of 1,440. On the review's
 bands), rightly in 1,516 of 1,905 (1,420 of 1,899).
 
 **What it loses.**
-- It gives up many real tremolos under about 6 dB that the rule before sometimes set at the right rate (synthetic, 2.5 dB: 7 of 168 found; at 6 dB
-  92, as many as the rule before; the stored plugin renders: 11 of 353 against 70; most of those swing by 0.7 dB or less). And it switches the template's tremolo off when
-  the target does not show that one, even if the target has a fainter one of its own at another rate (`ac20-2`).
-- **"Off" can take away a tremolo that the target does have,** when the playing makes a stronger sine at another rate. On real playing most of these are
-  a faint one (3 dB) against a strong one in the template (12 dB or more), and the target then ends with none. And one in five templates
+- **Every count of found tremolos above that names a size in dB is for an ideal sine laid on a recording. The plugin's own were found in 4 of 27 targets.**
+- **It gives up most real tremolos.** Many are under about 6 dB, and the rule before sometimes set those at the right rate (ideal sines in the synthetic chain, 2.5 dB: 7 of 168 found; at 6 dB
+  92, as many as the rule before; the plugin's own in stored renders: 11 of 353 against 70; most of those swing by 0.7 dB or less). But the plugin's own at full depth can be missed too: on `ac20-1` it dips 18 to 31 dB,
+  for a small part of the cycle, and one sine is only a third of that, so the rule cannot find it.
+- It switches the template's tremolo off when the target does not show that one, even if the target has one of its own at another rate, faint or strong (`ac20-2`).
+- **"Off" can take away a tremolo that the target does have,** when the playing makes a stronger sine at another rate. With ideal sines on real playing most of these are
+  a faint one (3 dB) against a strong one in the template (12 dB or more). But a very strong one can go too: with `ac20-2`'s template, whose tremolo is another, each of the three deep ones of the
+  plugin check is answered "off". The target then ends with none. And one in five templates
   with a tremolo that the target lacks is left as it is.
-- **A tremolo that goes round once to a slow beat is often missed, however strong.** On made-up strums with a beat of 0.75 or 1 s, 0 of 160 are found at the beat's
+- **A tremolo that goes round once to a slow beat is often missed, however strong.** On made-up strums with a beat of 0.75 or 1 s, 0 of 160 ideal sines are found at the beat's
   own rate at 12 dB; with 0.5 s, 20 of 80, and 3 of 20 on the riff above. **That riff is worse than before the
   whole fix,** not only than before the bands: 0.7.146 finds 9 of the 20 at 12 dB, and 8 at 6 dB against 2 now. The level then moves mostly at that one rate, and a few numbers copy it. At two and three
   to the beat most are found. Over all rates in time, with a slow beat, the rule before found somewhat more (1 s, 12 dB: 141 of 240 against 129).
-- **Real lines of single notes lose tremolos once to the beat, and not only at a slow one.** 658 stretches from 77 recordings, 2,876 cases a depth; 597 of the stretches had been seen before. At 6 dB 776 are found,
+- **Real lines of single notes lose tremolos once to the beat, and not only at a slow one.** 658 stretches from 77 recordings, 2,876 cases a size, ideal sines laid on; 597 of the stretches had been seen before. At 6 dB 776 are found,
   against 1,226 in 0.7.146 (which set 163 more at a wrong rate). At 12 dB 1,670 against 1,464; but on the clearest lines, 1,064 cases, 557 against 611 before the bands.
   With a beat slower than 1.5 Hz 590 of 1,184 are found at 12 dB. The 61 new
   stretches alone go the other way at 6 dB: 215 against 134 in 0.7.146, of 488. The cause is the one on the riff: the bands move with each note. On the 61 new stretches the playing's
@@ -5874,15 +5881,62 @@ bands), rightly in 1,516 of 1,905 (1,420 of 1,899).
   A least swing would remove both, but that would be a line made up for two cases.
 - Below 0.75 Hz a 4 s excerpt can't be read: each half has to hold a cycle and a half.
 - The depth it writes is where the search starts, not a measurement: how the plugin's depth maps to swing is not calibrated.
+  At depth 50 it swung 0.5 dB on one preset and 5 dB on another.
 
 A tremolo that is missed can still be switched on by the search's own try of each switch, or by hand in the finished preset. In the template
 it may be switched off again by the same reading.
 
 Tone King and Tone King X have no `tremolo/*` controls, so nothing changes for them.
 
-**The check on the plugin: NOT RUN YET. Its result goes here.** At most 749 renders: 11 for the calculated step on the six pairs and
-on four strong tremolos, then, as a separate command, one whole match of `pr12-1`. Until then the change is
-shown on stored renders and the synthetic chain only, not on a whole match.
+**The check on the plugin, part 1 (11 renders, Morgan X, audited): no tremolo written on the five targets without one. None of the four laid on `ac20-1` was found: one swings 0.5 dB, three dip 18 to 31 dB.**
+The calculated step ran on the six pairs as `match` calls it, and on `ac20-1`'s target with the plugin's own tremolo switched on in four ways. The last column is the rule of 0.7.146 on the same ten.
+
+| Target | Its tremolo | Answer | Best sine: rate, share (over 0.50 is found) | 0.7.146 |
+|---|---|---|---|---|
+| `ac20-1` | none | left | 3.13 Hz, 0.07 | on, 3.5 Hz: false |
+| `ac20-2` | its own, faint; another in the template | off, as expected | 2.88 Hz, 0.28 | on, 3.5 Hz: wrong rate |
+| `pr12-1` | none | left | 1.44 Hz, 0.07 | on, 7.75 Hz: false |
+| `pr12-2` | none | left | 2.06 Hz, 0.11 | left |
+| `sw50r-1` | none | left | 1.44 Hz, 0.09 | off |
+| `sw50r-2` | none | left | 0.75 Hz, 0.08 | off |
+| `ac20-1`, 4 Hz at depth 100 | dips 20 to 31 dB | left: missed | 4.00 Hz, 0.30 | off |
+| `ac20-1`, 5 Hz at 50 | 0.5 dB | left: missed | 5.00 Hz, 0.06 | on, 3.5 Hz: wrong rate |
+| `ac20-1`, 3 Hz at 100 | dips 21 to 22 dB | left: missed | 3.00 Hz, 0.31 | off |
+| `ac20-1`, 8 Hz at 100 | dips 18 dB | left: missed | 8.00 Hz, 0.33 | on, 15 Hz: wrong rate |
+
+So 0.7.146 would have set a tremolo on 5 of the 10, none of them right: 2 false, 3 at a wrong rate. `sw50r-1` was lined up 14 ms off, without effect on its reading.
+
+**By the plan's own rule part 1 was "stop and ask", not "go on".** The rule: a strong tremolo with 6 dB or more of measured swing that is not found means stop and ask. The plan means trough to peak. The check's script
+measured the size of the best-fitting sine instead, got about 5 dB for the three deep ones, and said "go on". Part 2 had already started on that word when the audit found it. The product session then decided to ship
+the step with its "on" answer kept. That is its technical call, not the user's.
+
+**Why the deep ones are missed: the shape, not the size.** On `ac20-1` the plugin's gain at depth 100 is flat for most of the cycle and then falls into a narrow dip. One sine is 0.31 to 0.34 of that, and the rule asks for over half, so
+at full depth it can't be found there at these rates, whatever the starting preset. An ideal sine of the same fitted size on the same audio is found in 8 of 8 phases at each of the three rates. The forecast made before the check said all four
+would be found. It was wrong: it laid ideal sines on the target, and gave the one at depth 50 about 9 dB where the plugin gives 0.4. The likely cause is that something flattens the loud levels after a smooth tremolo: quiet moments swing more than loud ones, and that
+target has its compressor on. This is shown on `ac20-1` only, and which stage does it is not known. Two other presets of Morgan X swing about as their depth alone would say.
+
+How much the plugin's own tremolo swings, each against the same settings with it off. "Fitted" is the best sine's size, which is what the product calls swing:
+
+| Plugin, amp | Depth | Trough to peak | Fitted | One sine's share |
+|---|---|---|---|---|
+| Morgan X, AC20 (`ac20-1`: 3, 4, 8 Hz) | 100 | 18 to 31 dB | 5.0 to 5.3 dB | 0.31 to 0.34 |
+| Morgan X, AC20 (`ac20-1`: 5 Hz) | 50 | 0.5 | 0.4 | 0.44 |
+| Morgan X, AC20 | near full | 14.5 | 11.4 | 0.79 |
+| Morgan X, AC20 | about half | 5.2 | 5.3 | 0.96 |
+| Morgan X, SW50R | about 60 | 8.0 | 7.9 | 0.98 |
+| Morgan X, AC20 | about 20 | 0.4 | 0.4 | 0.08 |
+| Original, AC20 | about 40 | 1.6 | 1.6 | 0.87 |
+| Original, AC20 | about 70 | 3.3 | 2.8 | 0.59 |
+| Original, SW50R | over 80 | 7.2 | 7.0 | 0.69 |
+| Original, PR12 | about 60 | 1.4 | 1.3 | 0.62 |
+| Original, PR12 | about 25 | 1.0 | 1.1 | 0.72 |
+
+This is very thin: 5 presets of Morgan X, two of them the check's own and none on PR12, and 5 of the original.
+
+**Is a real one ever found?** Of 27 different targets with the plugin's own tremolo (stored renders and these ten), 4 were found at least once. Most of the missed ones swing under 1 dB. But the three deepest were all missed, and three smoother ones
+of 5 to 14 dB were found. So neither "strong ones are found" nor "only faint ones are missed" holds.
+
+**PART 2, one whole match of `pr12-1`: ITS AUDIT IS RUNNING. ITS RESULT GOES HERE.** Until then nothing above is shown on a whole match.
 
 ## 13. Reading list, in the order it becomes relevant
 
