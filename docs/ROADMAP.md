@@ -435,9 +435,13 @@ lives in the linked documents. Last updated 2026-12-13.
     own and kept only if the score falls on the whole excerpt and on both halves. The command prints what it tried, why it
     left the rest, its budget (534 to 765 renders on the factory presets, 300 before) and the minutes at the speed it
     measured; `--passes off` is the search of before. The pack now states what each switch covers, measured on Morgan X, and
-    `apply_spec.py` writes cab stereo as the plugin sets it with the doubler. On the synthetic chain the
-    difference from the search alone at the same renders is undecided by the score, and nothing is known on the plugin. Next: the declared
-    six-pair read, then ship or stop by its rule
+    `apply_spec.py` writes cab stereo as the plugin sets it with the doubler. The declared
+    read on Morgan X (2026-12-28, six pairs, by the score, unheard, factory targets with a dry recording, not songs): **MXC-ships**
+    by its rule, **not shown closer**: ln -0.155 [-0.395, +0.085], and -0.037 without the largest pair; closer 5, tie 1,
+    further 0. It spent about twice the renders, so more controls and more renders are not told apart; at equal renders, on the
+    synthetic chain only, the declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases) and a later check on 25 other
+    cases gave -0.137 [-0.253, -0.021]. A match takes about 4 minutes longer (6 to 9 against 3 to 4, 4 s DI). Next: the audit,
+    then the pull request
     ([section 12s](tone-matching-plan.md#12s-every-live-control-tried-07146); ledger `phase_match_all_controls`).
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for

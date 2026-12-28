@@ -5674,18 +5674,57 @@ of fixed costs plus one part known only after the screen, the number of weak kno
 
 The minutes are worked out in the run from its own screen.
 
-**What is known, on the synthetic chain only.** Alone, from a template with one effect
+**On the synthetic chain.** Alone, from a template with one effect
 wrong, the passes find all six effects tried. After the full first search they do not:
 the missing effect ended on in 2 of 12 runs and in 1 of 12 answers, because the other
 knobs had already made up for it, or because a half refused it. By the judge, on riffs the
 search did not hear, the difference from the first search given the same renders is
 undecided: ln +0.020, 90% interval [-0.15, +0.19], 11 runs. Nothing was picked from these cases.
+This is the declared comparison at equal renders. A later check beside it, not in its place: the
+build review's own 25 cases, also at equal renders, gave -0.137 [-0.253, -0.021], 17 closer
+and 8 further. There the passes did not find the right switches (wrong ones 61 before, 59 after,
+over 37 cases); they got closer by other settings, so they do not recover a preset.
 
-**The read** (declared, not run; ledger `phase_match_all_controls`): six pairs of Morgan
+**The read** (declared before it ran; ledger `phase_match_all_controls`): six pairs of Morgan
 X factory presets, the new default (`all-ctl`) against the search alone at 300 (`now-300`),
 by the judge on two riffs no search heard (`research/benchmark_all_controls.py`). It ships
 as it is if the mean is not further and at most one pair is further by 0.10 or more;
 otherwise the read stops, and six more pairs need the user's yes.
+
+**The result: MXC-ships** (2026-12-28, audit pending). It ships by the declared rule. It is **not
+shown closer**: the mean is ln -0.155, 90% interval [-0.395, +0.085], and **-0.037 without
+the largest pair**. That pair (-0.746) carries the mean; the other five lie between -0.088
+and 0.000. Closer 5, tie 1, further 0. By the score, unheard, on factory targets with a dry
+recording: not songs, not a board read.
+
+| Pair | Final | After pass 0 | 1, switches | 2, weak knobs | 3, refinement | Search renders, new / before |
+|---|---|---|---|---|---|---|
+| ac20-1 | -0.746 | -0.014 | -0.414 | -0.415 | -0.692 | 617 / 290 |
+| pr12-1 | -0.088 | +0.072 | +0.078 | +0.035 | -0.150 | 621 / 294 |
+| sw50r-1 | -0.016 | -0.029 | -0.029 | -0.027 | -0.027 | 613 / 299 |
+| ac20-2 | -0.011 | +0.000 | -0.004 | -0.032 | -0.002 | 607 / 291 |
+| pr12-2 | -0.069 | +0.112 | -0.143 | -0.098 | -0.236 | 658 / 294 |
+| sw50r-2 | +0.000 | +0.000 | -0.044 | -0.044 | -0.044 | 670 / 290 |
+| Mean | -0.155 | +0.024 | -0.093 | -0.097 | -0.192 | 2.15 times |
+
+- **More controls or more renders?** The read can't say. The new default spent about twice the
+  renders of the search it was read against, and no arm had the same number. At equal renders
+  there are only the two synthetic results above.
+- **By pass, as "stop after pass n" only** (ln against `now-300`; not confirmed, six pairs):
+  the switches brought 4 of 6 closer than the state before them, the weak knobs 3, the refinement 3.
+  The states are read before the output level and the re-rank; the re-rank's choice was then
+  closer than the last state on 2 and further on 4.
+- **Time for the user.** From an empty folder a match takes about 6 to 9 minutes (363 to 529 s,
+  median 455) against 3 to 4 before (178 to 240 s, median 213): about 4 more minutes, with a 4 s
+  DI. The new figure is worked out: the arms shared a store, so `all-ctl` ran in 192 to 317 s, and
+  the 273 to 286 renders it took over are added at that pair's own seconds a render.
+- **Renders:** 3,735 for the six pairs, 3,832 of the 5,100 with those used before. The licence
+  daemon's ports grew by 2.20 a render.
+- **What the judge can't hear:** pan, cab stereo, ping-pong, delay and doubler width. One of them
+  differs between the two answers in 3 of the 6 pairs, unjudged.
+- **False delays:** none here. Two of the six targets have no delay; it was tried in both and
+  refused. That is thin: on the synthetic chain the delay step kept a false one in 15 of 72, and
+  12 of those were further by the judge. Of the four targets with a delay, one answer has it on.
 
 **Not covered.** Two changes tried together; what sits behind two switches that are both
 off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the

@@ -226,7 +226,8 @@ only at its shortest and longest value. Pairs of changes are not tried together.
 **The budget and the time.** On Morgan's factory presets it is 534 to 765 renders,
 against 300 before. The tool prints the range and its parts before the search, then,
 after its first renders, the exact number and the minutes left at the speed measured in
-this run: pass that line on. An explicit `--budget` is a total, and with a DI a small one
+this run: pass that line on. With a 4 s DI a match takes about 6 to 9 minutes, about 4
+more than the old search. An explicit `--budget` is a total, and with a DI a small one
 (300, say) is refused with the number needed: `--passes off` gives the old search. When the user asks for a
 quicker pass, use `--passes off` (300 renders, or your `--budget`): only the controls
 that move the score most are then searched, and every other switch and microphone stays
@@ -275,8 +276,13 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   asking the user to check the cab's stereo switch after loading.
 
 A lower score says the search's objective preferred a candidate, not that it is
-closer, and trying every control has not been shown to end closer than the search
-alone. The blind listen in step 6 is the verdict, so ask the user to audition the
+closer. Trying every control has not been shown to end closer than the search alone: on
+six known targets, by the score and unheard, ln -0.155 [-0.395, +0.085], and -0.037
+without the largest pair. It used about twice the renders, so more controls and more
+renders are not told apart. At equal renders there is only the synthetic chain: the
+declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases); a later check on 25
+other cases gave -0.137 [-0.253, -0.021], 17 closer and 8 further. Don't quote -0.155 as
+the usual gain. The blind listen in step 6 is the verdict, so ask the user to audition the
 shortlist.
 
 ## 5. Preview, then write

@@ -467,7 +467,15 @@ matter most, each switch the other way, each microphone, and each remaining knob
 works out how many renders that takes, prints the number and the minutes at the speed it
 measured, and says of every control it did not try why not. With a DI, a small
 `--budget` is refused with the number needed; `--passes off` gives the old search, at 300
-renders. Whether trying everything ends closer is not shown yet.
+renders. It takes about 6 to 9 minutes with a 4 s DI, against 3 to 4 for the old search.
+
+It is not shown to end closer. On six Morgan X factory presets as targets, by the score and
+unheard, five ended closer and one level: ln -0.155, 90% interval [-0.395, +0.085], and only
+-0.037 without the largest. It also used about twice the renders, so that can't tell more
+controls from more renders. At equal renders there is only the synthetic chain: the declared
+comparison is undecided (+0.020 [-0.15, +0.19], 11 cases), and a later check on 25 other cases
+gave -0.137 [-0.253, -0.021], 17 closer and 8 further
+([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).
 
 Without a DI it refuses and says to keep the template: on 43 recordings per amp,
 no search or calculation without a DI was shown to end closer to the recording

@@ -37223,6 +37223,149 @@
    "outcome": "undecided",
    "note": "the passes after today's search against today's search at the same renders, on the synthetic chain, the judge on riffs the search did not hear. Printed beside the six pairs whichever way they come out"
   },
-  "status": "declared, not run"
+  "status": "run 2026-12-28, audit pending",
+  "outcome": {
+   "code": "MXC-ships",
+   "ran": "2026-12-28, at 418c3338 (one code for all six pairs, by hash)",
+   "audit": "pending",
+   "says": "ships by the declared rule: mean <= 0 and no pair at +0.10 or more. NOT shown closer: the interval holds 0",
+   "by": "the score (J0), unheard; known Morgan X factory targets through a dry recording, not songs; not a board read",
+   "mean_ln": -0.155,
+   "interval_90": [
+    -0.395,
+    0.085
+   ],
+   "median_ln": -0.042,
+   "closer_tie_further": [
+    5,
+    1,
+    0
+   ],
+   "mean_ln_without_the_largest_pair": -0.037,
+   "largest_pair": "ac20-1 at -0.746 carries the mean; the other five lie between -0.088 and 0.000. -0.155 is not the usual gain",
+   "more_controls_or_more_renders": "not separated: all-ctl spent 2.15 times the search renders of now-300 (607 to 670 a match against 290 to 299), and no arm had the same renders",
+   "at_equal_renders_synthetic_only": {
+    "declared": {
+     "mean_ln": 0.02,
+     "interval_90": [
+      -0.15,
+      0.19
+     ],
+     "cases": 11,
+     "outcome": "undecided"
+    },
+    "later_check": {
+     "mean_ln": -0.137,
+     "interval_90": [
+      -0.253,
+      -0.021
+     ],
+     "cases": 25,
+     "closer_further": [
+      17,
+      8
+     ],
+     "note": "the build review's own cases, 2026-12-28, after the declaration; beside the declared result, never in its place. The number of switches set wrong did not fall (61 to 59 over 37 cases): it gets closer by other settings and does not recover a preset"
+    }
+   },
+   "pairs": {
+    "ac20-1": {
+     "score": -0.746,
+     "stop_after_pass": [
+      -0.014,
+      -0.414,
+      -0.415,
+      -0.692
+     ],
+     "search_renders": {
+      "now-300": 290,
+      "all-ctl": 617
+     }
+    },
+    "pr12-1": {
+     "score": -0.088,
+     "stop_after_pass": [
+      0.072,
+      0.078,
+      0.035,
+      -0.15
+     ],
+     "search_renders": {
+      "now-300": 294,
+      "all-ctl": 621
+     }
+    },
+    "sw50r-1": {
+     "score": -0.016,
+     "stop_after_pass": [
+      -0.029,
+      -0.029,
+      -0.027,
+      -0.027
+     ],
+     "search_renders": {
+      "now-300": 299,
+      "all-ctl": 613
+     }
+    },
+    "ac20-2": {
+     "score": -0.011,
+     "stop_after_pass": [
+      0.0,
+      -0.004,
+      -0.032,
+      -0.002
+     ],
+     "search_renders": {
+      "now-300": 291,
+      "all-ctl": 607
+     }
+    },
+    "pr12-2": {
+     "score": -0.069,
+     "stop_after_pass": [
+      0.112,
+      -0.143,
+      -0.098,
+      -0.236
+     ],
+     "search_renders": {
+      "now-300": 294,
+      "all-ctl": 658
+     }
+    },
+    "sw50r-2": {
+     "score": 0.0,
+     "stop_after_pass": [
+      0.0,
+      -0.044,
+      -0.044,
+      -0.044
+     ],
+     "search_renders": {
+      "now-300": 290,
+      "all-ctl": 670
+     }
+    }
+   },
+   "stop_after_pass_note": "ln against now-300 of the state after pass n (0 = before the passes), read before the output level and the re-rank, which now-300 has had. Descriptive, not confirmed, six pairs",
+   "renders": {
+    "pairs": 3735,
+    "with_the_97": 3832,
+    "of": 5100,
+    "note": "3,645 in the two arms, 6 references, 84 in the reading"
+   },
+   "ports_per_render": 2.2,
+   "seconds_a_match": {
+    "now-300": "178 to 240, median 213",
+    "all-ctl_as_run": "192 to 317, median 254, with 273 to 286 renders taken over from now-300's store",
+    "all-ctl_from_an_empty_store": "about 363 to 529, median 455; worked out: as run, plus the renders taken over at now-300's own seconds a render",
+    "extra": "about 182 to 309, median 245",
+    "di_s": 4
+   },
+   "judge_cannot_hear": "it folds to mono: pan, cab stereo, ping-pong, delay and doubler width (7 controls). One of them differs between the two arms' answers in 3 of the 6 pairs, unjudged",
+   "false_delays": "none kept: 2 of the 6 targets have no delay, it was tried in both and refused, and both answers have it off. Two cases say little: on the synthetic chain the delay step kept a false one in 15 of 72, further by the judge in 12 of the 15. Of the 4 targets with a delay, 1 answer has it on; in another the passes kept it and the re-rank chose a candidate without it",
+   "results_sha256": "68f6565ab6651273588b55e7652acdc5dcc33334ace7bd5aaee345cc976dfe16"
+  }
  }
 }
