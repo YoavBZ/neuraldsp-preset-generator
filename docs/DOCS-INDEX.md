@@ -718,7 +718,8 @@ are now available through Git history. Commands in their plans describe the orig
 **The matching engine and its benchmarks** (historical)
 - [tone-matching-plan.md](tone-matching-plan.md): M0–M7 and the set-2 benchmarks, scored
   with the superseded objectives. Section 12s (0.7.146) is current: `match` tries every live
-  control; its read is MXC-ships by the declared rule, not shown closer
+  control; its read is MXC-ships by the declared rule, not shown closer (audited 2026-12-28,
+  confirmed with corrections)
   (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`).
 - [library-arm-analysis-plan.md](library-arm-analysis-plan.md): scored with v3, so
   unconfirmed.

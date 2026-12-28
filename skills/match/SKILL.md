@@ -273,13 +273,15 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   presenting the order as a finding;
 - every caveat, especially low harmonic confidence,
   separation artefacts, absent measured EQ data, unverified pack paths, and the one
-  asking the user to check the cab's stereo switch after loading.
+  asking the user to check the cab's stereo switch after loading;
+- the cab pans: look at them in the report and mention any that moved from the template,
+  since the final score can't hear them.
 
 A lower score says the search's objective preferred a candidate, not that it is
 closer. Trying every control has not been shown to end closer than the search alone: on
 six known targets, by the score and unheard, ln -0.155 [-0.395, +0.085], and -0.037
-without the largest pair. It used about twice the renders, so more controls and more
-renders are not told apart. At equal renders there is only the synthetic chain: the
+[-0.074, +0.0005] without the largest pair (worked out after the read). It used about
+twice the renders, so more controls and more renders are not told apart. At equal renders there is only the synthetic chain: the
 declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases); a later check on 25
 other cases gave -0.137 [-0.253, -0.021], 17 closer and 8 further. Don't quote -0.155 as
 the usual gain. The blind listen in step 6 is the verdict, so ask the user to audition the

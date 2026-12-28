@@ -5691,10 +5691,11 @@ by the judge on two riffs no search heard (`research/benchmark_all_controls.py`)
 as it is if the mean is not further and at most one pair is further by 0.10 or more;
 otherwise the read stops, and six more pairs need the user's yes.
 
-**The result: MXC-ships** (2026-12-28, audit pending). It ships by the declared rule. It is **not
-shown closer**: the mean is ln -0.155, 90% interval [-0.395, +0.085], and **-0.037 without
-the largest pair**. That pair (-0.746) carries the mean; the other five lie between -0.088
-and 0.000. Closer 5, tie 1, further 0. By the score, unheard, on factory targets with a dry
+**The result: MXC-ships** (2026-12-28; audited 2026-12-28, confirmed with corrections). It ships by the declared rule. It is **not
+shown closer**: the mean is ln -0.155, 90% interval [-0.395, +0.085], and
+**-0.037 [-0.074, +0.0005] without the largest pair (worked out after the read)**. That pair
+(-0.746) carries the mean; the other five lie between -0.088 and 0.000. Closer 5, tie 1,
+further 0; two of the five are under 0.02, too small for the score to tell. By the score, unheard, on factory targets with a dry
 recording: not songs, not a board read.
 
 | Pair | Final | After pass 0 | 1, switches | 2, weak knobs | 3, refinement | Search renders, new / before |
@@ -5707,6 +5708,9 @@ recording: not songs, not a board read.
 | sw50r-2 | +0.000 | +0.000 | -0.044 | -0.044 | -0.044 | 670 / 290 |
 | Mean | -0.155 | +0.024 | -0.093 | -0.097 | -0.192 | 2.15 times |
 
+- **The largest pair, ac20-1.** In the largest pair the calculated step had switched on a tremolo
+  the target does not have, in both arms; part of the gain is the new search turning it down to
+  almost nothing.
 - **More controls or more renders?** The read can't say. The new default spent about twice the
   renders of the search it was read against, and no arm had the same number. At equal renders
   there are only the two synthetic results above.
@@ -5714,17 +5718,22 @@ recording: not songs, not a board read.
   the switches brought 4 of 6 closer than the state before them, the weak knobs 3, the refinement 3.
   The states are read before the output level and the re-rank; the re-rank's choice was then
   closer than the last state on 2 and further on 4.
-- **Time for the user.** From an empty folder a match takes about 6 to 9 minutes (363 to 529 s,
+- **Time for the user.** From an empty folder a match takes about 6 to 9 minutes (362 to 528 s,
   median 455) against 3 to 4 before (178 to 240 s, median 213): about 4 more minutes, with a 4 s
   DI. The new figure is worked out: the arms shared a store, so `all-ctl` ran in 192 to 317 s, and
-  the 273 to 286 renders it took over are added at that pair's own seconds a render.
+  the 272 to 285 renders it took over are added at that pair's own seconds a render.
 - **Renders:** 3,735 for the six pairs, 3,832 of the 5,100 with those used before. The licence
   daemon's ports grew by 2.20 a render.
 - **What the judge can't hear:** pan, cab stereo, ping-pong, delay and doubler width. One of them
-  differs between the two answers in 3 of the 6 pairs, unjudged.
-- **False delays:** none here. Two of the six targets have no delay; it was tried in both and
-  refused. That is thin: on the synthetic chain the delay step kept a false one in 15 of 72, and
-  12 of those were further by the judge. Of the four targets with a delay, one answer has it on.
+  differs between the two answers in 3 of the 6 pairs, unjudged: in sw50r-1 the right cab was
+  panned to 48 where the target is centred.
+- **False delays:** none kept, but only one real trial: of the two targets without a delay, it was
+  tried and refused in one; in the other no echo time was found, so it was tried in name only.
+  That is thin: on the synthetic chain the delay step kept a false one in 15 of 72, and 12 of
+  those were further by the judge. Of the four targets with a delay, one answer has it on, at
+  another time and feedback than the target's.
+- **Open, not a blocker:** the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
+- **Open, not a blocker:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs.
 
 **Not covered.** Two changes tried together; what sits behind two switches that are both
 off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
