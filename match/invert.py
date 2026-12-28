@@ -1170,7 +1170,7 @@ def _tremolo_left(reason: str, detail: Dict[str, Any]) -> Inversion:
         caveats=[f"the tremolo is left as the template has it: {reason}. Only a strong, "
                  f"steady tremolo can be read; one under about 6 dB of swing, or one "
                  f"that goes round once to a slow beat, can be missed. If the reference has "
-                 f"one, turn {TREMOLO_SWITCH} on in the template."],
+                 f"one, turn {TREMOLO_SWITCH} on in the finished preset."],
         detail={"tremolo": {**detail, "answer": "left", "reason": reason}})
 
 
