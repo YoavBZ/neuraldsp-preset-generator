@@ -41,24 +41,10 @@ FALLBACK_Q = 1.1
 # so a fit chasing tenths is fitting noise.
 BAND_NOISE_FLOOR_DB = 0.3
 
-# How close a modulation has to be to a delay's repeat rate before the two stop
-# being distinguishable. A floor rather than a pure percentage because at 2 Hz a
-# 15% window is 0.3 Hz, which is finer than the AM detector's own resolution.
-TREMOLO_RATE_TOLERANCE_HZ = 0.4
-
-# How clean a modulation the *current render* has to carry before a target
-# modulation at the same rate is put down to the signal rather than an effect.
-# Lower than the tremolo gate on purpose: the question is not "is this a
-# tremolo?" but "is this rate already in what is rendering now?". The synthetic
-# noise-burst probe's bursts repeat every 0.9 s and the detector reads a harmonic
-# of that — 2.25 Hz from the 4 s probe, 2.17 or 3.33 Hz from the 6 s one. The
-# probe alone measures 0.55; renders of it through the chains measured so far
-# read 0.54 to 0.96. So the margin above this threshold is small, 0.04.
-SOURCE_AM_MIN_CONFIDENCE = 0.5
-
 # The regimes whose target was rendered from the same DI as the current render,
-# and so shares its rhythm. A recording — a stem or a mix — never went through
-# this DI, so what the render carries says nothing about the target's modulation.
+# and so shares its playing: only there can the two be divided to read a tremolo
+# (`analysis/tremolo.py`). A recording — a stem or a mix — never went through this
+# DI, so what the render carries says nothing about the target's modulation.
 SAME_DI_REGIMES = ("probe", "paired_di")
 
 # The regimes whose RT60 estimate may set the reverb. The estimate fits each note's
@@ -81,6 +67,7 @@ LOW_TRUST_HZ = 250.0
 RECORDING_REGIMES = ("isolated_stem", "separated_stem", "mix")
 _RECORDING_WORDS = {"isolated_stem": "an isolated stem",
                     "separated_stem": "a separated stem", "mix": "a mix"}
+TREMOLO_SWITCH = "tremolo/tremoloActive"
 
 
 class InversionError(ValueError):
@@ -1034,36 +1021,56 @@ def reverb_from_rt60(fingerprint, pack_id: str = "morgan",
                      detail={"rt60_confidence": round(confidence, 3)})
 
 
+@dataclass(frozen=True)
+class SharedDI:
+    """The audio behind the two fingerprints, when one DI was played through both.
+
+    `render` is `di` through `settings`, exactly as they were sent to the renderer, so
+    the two share a clock. The target may start earlier or later: `analysis/tremolo.py`
+    moves it. `start_s` and `end_s` are the excerpt the target's fingerprint measured,
+    in the target's own time; None is all of it.
+    """
+
+    target: Any
+    render: Any
+    di: Any
+    sample_rate: int
+    settings: Mapping
+    start_s: Optional[float] = None
+    end_s: Optional[float] = None
+
+
 def tremolo_settings(fingerprint, pack_id: str = "morgan",
-                     min_confidence: float = 0.75,
-                     rendered=None) -> Inversion:
-    """Rate and depth from the amplitude-modulation spectrum.
+                     shared_di: Optional[SharedDI] = None, renderer=None,
+                     current_settings: Optional[Mapping] = None) -> Inversion:
+    """Set the target's tremolo, switch the template's off, or leave it alone.
 
-    The confidence floor is high on purpose. A part strummed twice a second
-    modulates its own envelope at 2 Hz and nothing in the audio distinguishes that
-    from a 2 Hz tremolo — only the *purity* of the modulation does, which is what
-    `am_confidence` measures. Switching a tremolo on because someone played in
-    time would be an obvious, audible mistake.
+    From one recording a tremolo cannot be told from the playing: a riff's envelope has
+    clean pulse lines of its own, and which of them a detector names moves with the
+    settings. Comparing one such rate a side wrote a tremolo into 2 of 5 factory
+    targets that had none (docs/tone-matching-plan.md, section 12t). So this
+    reads the gain between the target and a render of the same DI, with the playing
+    taken out, and it needs the audio of both (`shared_di`). Three answers:
 
-    A modulation at a detected delay's own repeat rate is left to the echo, and
-    that decision is deliberately conservative: a real 3 Hz tremolo over a 333 ms
-    echo is indistinguishable by rate alone, and this declines on it. The cost of
-    declining is a tremolo the search has to find; the cost of not declining was a
-    full-depth tremolo written into a target that had none.
+    - **on**: the target has a steady tremolo that a render without one does not. Its
+      rate, and a starting depth from its size.
+    - **off**: the template's own tremolo is audible, the target shows none, and the
+      same reading would have shown that one had the target had it.
+    - **left**: anything else. Nothing is written, so what could not be read is never
+      taken for a tremolo that is not there.
 
-    `rendered` is the fingerprint of the current settings through the same DI.
-    When the target was rendered from that DI too (`SAME_DI_REGIMES`), a
-    modulation the render already carries at the target's rate cannot be told
-    apart from the DI's own rhythm or the template's tremolo, so the tremolo is
-    left exactly as the template has it.
+    If the template's tremolo is audible, the render to compare with is made again with
+    it off: one more render, counted in `detail["tremolo"]["extra_renders"]`.
 
-    A recording (`RECORDING_REGIMES`: an isolated or separated stem, or a mix)
-    never sets the tremolo: it is left exactly as the template has it. On played
-    material the confidence gate does not separate a tremolo from the rhythm of
-    the playing. The audit (D-M7) found it fired on 27 of 43 development amp
-    tracks, about 23 of them false, on 12 of 30 synthetic strums with no tremolo,
-    and on 6 of 43 mixes, 5 of them false. The cost is a real tremolo on a
-    recorded part: it has to be switched on in the template by hand.
+    It misses real tremolos of about 2.5 to 6 dB of swing, and most in time with the
+    playing however strong they are. That is a loss: those are left as the template has
+    them, or, where the template has a tremolo that would have shown, switched off with it.
+
+    A recording (`RECORDING_REGIMES`: an isolated or separated stem, or a mix) never
+    went through this DI, so nothing can be divided, and the tremolo is left exactly as
+    the template has it. The old one-rate rule fired on 27 of 43 development amp tracks,
+    about 23 of them false (audit D-M7). The cost is a real tremolo on a recorded part:
+    it has to be switched on in the template by hand.
     """
     regime = getattr(fingerprint, "regime", None)
     if regime in RECORDING_REGIMES:
@@ -1078,119 +1085,128 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
             ],
         )
 
-    modulation = getattr(fingerprint, "modulation", {}) or {}
-    time_fx = getattr(fingerprint, "time_fx", {}) or {}
-    rate = modulation.get("am_rate_hz")
-    confidence = float(modulation.get("am_confidence") or 0.0)
+    detail: Dict[str, Any] = {"extra_renders": 0}
+    if shared_di is None or regime not in SAME_DI_REGIMES:
+        return _tremolo_left("it was not given the audio of the reference and of a "
+                             "render of the same DI", detail)
+    audible = _tremolo_audible(pack_id, current_settings, renderer)
+    detail["template_audible"] = audible
+    if audible is None:
+        return _tremolo_left("the template does not state whether its tremolo is on, so "
+                             "there is no knowing what the render carries", detail)
 
-    if rate is None:
-        return Inversion(
-            values={"tremolo/tremoloActive": False},
-            caveats=["no amplitude modulation was measured at all, so the tremolo "
-                     "is left off"],
-        )
-    if confidence < min_confidence:
-        return Inversion(
-            values={"tremolo/tremoloActive": False},
-            caveats=[
-                f"the amplitude modulation was not a clean enough sine to be a "
-                f"tremolo (confidence {confidence:.2f} against {min_confidence}); "
-                f"more likely the rate the notes were played at"
-            ],
-        )
+    from analysis import tremolo
 
-    # An echo modulates the envelope at its own repeat rate, and purely enough to
-    # pass the confidence gate. Measured: a 420 ms delay produced a 2.1 Hz
-    # modulation at confidence 0.81 against a 0.75 floor, so `invert()` wrote a
-    # full-depth tremolo into a target that had none — and this was the one
-    # inversion that emitted no caveat when it acted, so nothing said why.
-    #
-    # 1/T of a detected delay is exactly where those repeats land. The two cannot be
-    # told apart from the rate, so this says that rather than claiming to know which
-    # one it is; the check runs after the confidence gate so that a modulation which
-    # was never tremolo-like is not attributed to an echo it has nothing to do with.
-    delay_ms = time_fx.get("delay_ms")
-    delay_confident = float(time_fx.get("delay_confidence") or 0.0) >= 0.15
-    if delay_ms and delay_confident:
-        repeat_hz = 1000.0 / float(delay_ms)
-        tolerance = max(TREMOLO_RATE_TOLERANCE_HZ, 0.15 * repeat_hz)
-        if abs(float(rate) - repeat_hz) <= tolerance:
-            return Inversion(
-                values={"tremolo/tremoloActive": False},
-                caveats=[
-                    f"the {float(rate):.1f} Hz amplitude modulation is within "
-                    f"{tolerance:.1f} Hz of the {float(delay_ms):.0f} ms delay's own "
-                    f"repeat rate ({repeat_hz:.1f} Hz). Nothing in the measurement "
-                    f"separates the two, so the tremolo is left off and the echo is "
-                    f"credited with it — if the reference really does have a tremolo "
-                    f"at this rate, the search will have to find it."
-                ],
-                detail={"am_confidence": round(confidence, 3),
-                        "am_indistinguishable_from": "delay repeats"},
-            )
-
-    # A target rendered from the DI carries the DI's own rhythm. Measured: from
-    # tremolo-free random targets rendered from the synthetic noise-burst probe,
-    # the gate above let a full-depth tremolo through on 41 of 78 (4 s probe) and
-    # 40 of 78 (6 s). On the plugin that tremolo's oscillator keeps running between
-    # renders, so each render starts at a different point in the wobble, and
-    # identical settings rendered at different points in one benchmark target's
-    # run came out several dB apart. A render of the current settings through the
-    # same DI carries that rhythm as well; a missing tremolo would not be in it.
-    # Comparing one detected rate on each side, this leaves 5 of 78: the target
-    # and the render picked different harmonics of the same bursts.
-    shares_di = getattr(fingerprint, "regime", None) in SAME_DI_REGIMES
-    heard = (getattr(rendered, "modulation", None) or {}) if (
-        rendered is not None and shares_di) else {}
-    heard_rate = heard.get("am_rate_hz")
-    if (heard_rate is not None
-            and float(heard.get("am_confidence") or 0.0) >= SOURCE_AM_MIN_CONFIDENCE):
-        tolerance = max(TREMOLO_RATE_TOLERANCE_HZ, 0.15 * float(heard_rate))
-        if abs(float(rate) - float(heard_rate)) <= tolerance:
-            return Inversion(
-                values={},
-                caveats=[
-                    f"the {float(rate):.1f} Hz amplitude modulation matches one a "
-                    f"render of the current settings through the same DI already "
-                    f"carries ({float(heard_rate):.1f} Hz). Nothing in the "
-                    f"measurement separates the DI's own rhythm, or the template's "
-                    f"tremolo, from a tremolo the reference needs at that rate, so "
-                    f"the tremolo is left as the template has it — if the reference "
-                    f"really does have one at this rate, turn tremolo/tremoloActive on "
-                    f"in the template (--enumerate would switch it without searching "
-                    f"its rate and depth)."
-                ],
-                detail={"am_confidence": round(confidence, 3),
-                        "am_indistinguishable_from": "the current render"},
-            )
+    without = shared_di.render
+    if audible and renderer is None:
+        return _tremolo_left("the template's tremolo is on, and there is no renderer to "
+                             "hear the DI without it", detail)
+    if audible:
+        without = renderer.render(shared_di.di, {**shared_di.settings,
+                                                 TREMOLO_SWITCH: False}).audio
+        detail["extra_renders"] = 1
+    target, (off, on, di), alignment = tremolo.line_up(
+        shared_di.target, (without, shared_di.render, shared_di.di),
+        shared_di.sample_rate, start_s=shared_di.start_s, end_s=shared_di.end_s)
+    detail["alignment"] = {"trusted": bool(alignment.trustworthy),
+                           "correlation": round(alignment.correlation, 3),
+                           "offset_ms": round(alignment.offset_ms, 2)}
+    if not alignment.trustworthy:
+        return _tremolo_left(
+            f"the reference could not be lined up with a render of the DI (correlation "
+            f"{alignment.correlation:.2f}), so the two cannot be compared over time", detail)
 
     spec = declared(pack_id, "tremolo/tremoloRate")
-    low, high = float(spec.min), float(spec.max)
-    clamped = min(max(float(rate), low), high)
+    rates = float(spec.min), float(spec.max)
+    heard = tremolo.read(target, off, di, shared_di.sample_rate, rates)
+    detail["target"] = _reading_detail(heard)
+    if heard.found:
+        depth = round(100.0 * heard.index, 1)
+        detail["answer"] = "on"
+        return Inversion(
+            values={TREMOLO_SWITCH: True, "tremolo/tremoloRate": round(heard.rate_hz, 2),
+                    "tremolo/tremoloDepth": depth},
+            caveats=[
+                f"a {heard.rate_hz:.2f} Hz tremolo was set: against a render of the same DI "
+                f"without one, the reference's level rises and falls at that rate by about "
+                f"{heard.swing_db:.1f} dB, in both halves of it. The depth, {depth:g}, is only "
+                f"where the search starts: how far the plugin's knob moves the level was "
+                f"not measured. Check it by ear."
+            ],
+            detail={"tremolo": detail})
 
-    caveats = [
-        f"a tremolo was set from a {clamped:.2f} Hz amplitude modulation measured at "
-        f"confidence {confidence:.2f}. Nothing in a recording separates a tremolo "
-        f"from a part played at that rate except how pure the modulation is, so "
-        f"check this one by ear."
-    ]
-    if abs(clamped - float(rate)) > 0.005:
-        caveats.append(
-            f"the measured rate of {float(rate):.2f} Hz is outside the plugin's "
-            f"{low:.2f}-{high:.2f} Hz range and was clamped to {clamped:.2f} Hz"
-        )
+    if not audible:
+        return _tremolo_left(heard.reason, detail)
+    shown = tremolo.would_show(target, off, on, di, shared_di.sample_rate, rates)
+    detail["template_in_target"] = _reading_detail(shown)
+    if not shown.found:
+        return _tremolo_left(f"{heard.reason}, and the template's own tremolo would not "
+                             f"have shown in it either", detail)
+    detail["answer"] = "off"
+    return Inversion(
+        values={TREMOLO_SWITCH: False},
+        caveats=[
+            "the template's tremolo was switched off: the reference does not show it, and "
+            "it would have. A tremolo of the reference's own can be missed if it is under "
+            "about 6 dB of swing or in time with the playing: if you hear one, set it by "
+            "hand."
+        ],
+        detail={"tremolo": detail})
 
-    values: Dict[str, Any] = {
-        "tremolo/tremoloActive": True,
-        "tremolo/tremoloRate": round(clamped, 2),
-    }
-    depth = modulation.get("am_depth")
-    if depth is not None:
-        values["tremolo/tremoloDepth"] = round(min(max(float(depth), 0.0), 1.0) * 100.0, 1)
-    else:
-        caveats.append("the modulation depth could not be estimated, so it is left alone")
-    return Inversion(values=values, caveats=caveats,
-                     detail={"am_confidence": round(confidence, 3)})
+
+def extra_renders(inversion: Inversion) -> int:
+    """How many renders the inversion made itself, for the caller's count."""
+    return int(inversion.detail.get("tremolo", {}).get("extra_renders", 0))
+
+
+def _tremolo_left(reason: str, detail: Dict[str, Any]) -> Inversion:
+    """Nothing written, and why."""
+    return Inversion(
+        caveats=[f"the tremolo is left as the template has it: {reason}. Only a strong, "
+                 f"steady tremolo can be read; one under about 6 dB of swing, or in "
+                 f"time with the playing, is usually missed. If the reference has one, turn {TREMOLO_SWITCH} on in the "
+                 f"template."],
+        detail={"tremolo": {**detail, "answer": "left", "reason": reason}})
+
+
+def _reading_detail(reading) -> Dict[str, Any]:
+    def tidy(value):
+        return None if value is None else round(float(value), 3)
+
+    return {"found": reading.found, "reason": reading.reason,
+            "rate_hz": tidy(reading.rate_hz), "swing_db": tidy(reading.swing_db),
+            "share": tidy(reading.share),
+            "half_rates_hz": [tidy(rate) for rate in reading.half_rates_hz],
+            "compared_frames": list(reading.compared_frames)}
+
+
+def _tremolo_audible(pack_id: str, settings: Optional[Mapping], renderer) -> Optional[bool]:
+    """Whether a render of these settings has a tremolo in it, or None if they don't say.
+
+    Every switch the pack puts the depth behind is on, and the depth is above 0. The
+    pack is the only word on what those switches are: on Morgan X the effects section
+    (`fxParameters/sectionActive`) does not cover the tremolo, whatever its name
+    suggests. A backend that does not model the switch renders none.
+    """
+    from match.search import supported_keys
+    from match.space import _get, _truthy, gate_map
+    from packs.loader import load_pack
+
+    supported = None if renderer is None else supported_keys(renderer)
+    if supported is not None and TREMOLO_SWITCH not in supported:
+        return False
+    if settings is None:
+        return None
+    gates = gate_map(load_pack(pack_id))
+    depth = _get(settings, ("tremolo", "tremoloDepth"))
+    stated = [None if depth is None else float(depth) > 0]
+    gate = gates.get("tremolo/tremoloDepth")
+    while gate is not None:
+        value = _get(settings, gate)
+        stated.append(None if value is None else _truthy(value))
+        gate = gates.get(f"{gate[0]}/{gate[1]}")
+    # One switch known to be off settles it, whatever the others leave unsaid.
+    return False if False in stated else None if None in stated else True
 
 
 # --- level ------------------------------------------------------------------
@@ -1279,13 +1295,16 @@ def _without_untrusted_lows(delta: Mapping[float, float], regime: Optional[str],
 
 def invert(target, candidate, amp: str = "sw50r", pack_id: str = "morgan",
            basis=None, basis_note: Optional[str] = None, renderer=None,
-           current_settings: Optional[Mapping] = None) -> Inversion:
+           current_settings: Optional[Mapping] = None,
+           shared_di: Optional[SharedDI] = None) -> Inversion:
     """Every inversion above, in the order they depend on each other.
 
     Level first, because the band fit reads a mean-removed difference and a
     remaining level offset would otherwise be spread across nine band gains. Then
     the filters, which decide how much range there is to shape. Then the bands.
-    Then the time effects, which are independent of all of it.
+    Then the time effects, which are independent of all of it. The tremolo is the one
+    that a fingerprint cannot settle: it reads the audio in `shared_di`, and without it
+    the tremolo is left as the template has it.
     """
     from analysis import require
 
@@ -1511,7 +1530,8 @@ def invert(target, candidate, amp: str = "sw50r", pack_id: str = "morgan",
     if _declares_all(pack_id, (
         "tremolo/tremoloActive", "tremolo/tremoloRate", "tremolo/tremoloDepth"
     )):
-        result.merge(tremolo_settings(target, pack_id=pack_id, rendered=candidate))
+        result.merge(tremolo_settings(target, pack_id=pack_id, shared_di=shared_di,
+                                      renderer=renderer, current_settings=current_settings))
     else:
         unsupported.append("tremolo")
     if unsupported:

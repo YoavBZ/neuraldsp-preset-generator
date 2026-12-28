@@ -6,8 +6,6 @@ a target with a drive pedal on, against a render at the chain's defaults.
 
 from __future__ import annotations
 
-import pathlib
-
 import pytest
 
 pytest.importorskip("numpy", reason="needs the analysis extra")
@@ -16,22 +14,16 @@ pytest.importorskip("soundfile", reason="needs the analysis extra")
 
 import numpy as np
 
-from analysis import io, refchain, tremolo
+from analysis import refchain, tremolo
+from tests import fixtures_tremolo as ft
+from tests.fixtures_tremolo import DRIVEN, SR, index_of, mono, with_tremolo
 
-SR = 48000
 RATES = (0.15, 15.0)
-RIFF = pathlib.Path(__file__).resolve().parents[1] / "samples" / "riffs" / "chords-mid.flac"
-DRIVEN = {"sw50rAmp/sw50rVolume": 50.0, "drive1/drive1Active": True, "drive1/drive1Drive": 70.0}
-
-
-def mono(audio):
-    audio = np.asarray(audio, dtype=np.float64)
-    return audio.mean(axis=1) if audio.ndim > 1 else audio
 
 
 @pytest.fixture(scope="module")
 def riff():
-    return mono(io.load(str(RIFF)).samples)[:4 * SR].astype(np.float32)
+    return ft.riff()
 
 
 @pytest.fixture(scope="module")
@@ -44,17 +36,8 @@ def target(riff):
     return mono(refchain.render(riff, DRIVEN))
 
 
-def index_of(swing_db):
-    return float(np.tanh(swing_db * np.log(10) / 40))
-
-
-def with_tremolo(audio, rate_hz, swing_db, phase=0.7):
-    t = np.arange(len(audio)) / SR
-    return audio * (1 + index_of(swing_db) * np.sin(2 * np.pi * rate_hz * t + phase))
-
-
 def test_other_settings_alone_are_not_a_tremolo(target, render, riff):
-    """The case that failed: today's one-rate reading calls this riff through a drive pedal a 3.5 Hz tremolo."""
+    """The case that failed: the one-rate reading calls this riff through a drive pedal a 3.5 Hz tremolo."""
     from analysis import features
 
     one_rate = features.modulation(target, SR)
@@ -76,6 +59,13 @@ def test_a_strong_tremolo_is_found_at_its_rate(target, render, riff, rate_hz):
 def test_a_faint_tremolo_is_missed_and_not_misread(target, render, riff):
     """The loss this reading accepts, held here so that nobody takes it for covered."""
     assert not tremolo.read(with_tremolo(target, 5.0, 1.0), render, riff, SR, RATES).found
+
+
+def test_a_strong_tremolo_in_time_with_the_playing_is_missed(target, render, riff):
+    """The other loss. The riff keeps a beat of about 2 a second, and a second of its level repeats with the beat: that
+    follows a 4 Hz tremolo too, and takes it out as playing. Half a hertz away the same tremolo is found."""
+    in_time, beside = (tremolo.read(with_tremolo(target, rate, 12.0), render, riff, SR, RATES) for rate in (4.0, 4.5))
+    assert not in_time.found and beside.found and beside.rate_hz == pytest.approx(4.5, abs=0.125)
 
 
 def test_a_delays_repeats_are_not_a_tremolo(riff, render):
