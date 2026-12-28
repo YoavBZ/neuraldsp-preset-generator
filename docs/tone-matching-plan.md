@@ -3398,6 +3398,7 @@ settings rendered at different points in one benchmark target's run came out
 3.7 dB quieter in one case and 6 dB louder in another. It surfaced as a search
 that appeared to make its own seed worse.
 
+*(This rule was replaced in 0.7.147: [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147).)*
 `tremolo_settings` now takes the render of the current settings through the
 same DI. When the target was rendered from that DI too — the `probe` and
 `paired_di` regimes — and the render already carries a modulation at the
@@ -5733,11 +5734,73 @@ recording: not songs, not a board read.
   those were further by the judge. Of the four targets with a delay, one answer has it on, at
   another time and feedback than the target's.
 - **Open, not a blocker:** the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
-- **Open, not a blocker:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs.
+- **Changed in 0.7.147:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs. It reads the tremolo another
+  way now ([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)); its check on the plugin is still to run.
 
 **Not covered.** Two changes tried together; what sits behind two switches that are both
 off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
 score cannot judge and the report marks.
+
+## 12t. The tremolo is read against a render of the same DI (0.7.147)
+
+In the read of section 12s `match` left a tremolo on two of the six answers whose targets have none (`ac20-1`, `pr12-1`). Off
+the board, like 12s: a match needs a DI. No plugin render was made for this section; it reads the stored ones, and the
+synthetic chain.
+
+**The cause.** The calculated step named one rate in the target's envelope and called it a tremolo at a purity of 0.75.
+Played guitar passes that by itself: 1,219 of 1,954 tremolo-free trial renders do. The guard was a second reading, of the
+template's render: at the same rate, nothing was set. But playing has many clean pulse lines (3 or 4 pass the gate in five of
+the six targets), and a change of gain or drive changes which one is named. So two renders of one DI often name different
+rates, and the rule wrote a tremolo: in 30% of 1,138,196 ordered pairs of tremolo-free renders, for `ac20-1`'s target against 13
+of its 16 tremolo-free renders, for `pr12-1`'s against 60 of 61. The search then kept it. The score's two pulse terms compare the same reading: they add to it, but without them it
+would still have been kept in both pairs. The score is not changed here; its terms are an open item on the roadmap.
+
+**What replaced it** (`analysis/tremolo.py`, used by `match/invert.py`). A tremolo is a gain that rises and falls at a steady
+rate, and two recordings of one DI share the playing. So:
+
+1. The target is lined up with a render of the current settings, tremolo off, and its envelope is divided by that render's.
+   What is left is the gain between the two over time.
+2. What the DI's own level, now and over the last second, predicts of that gain is taken out: one setting compresses or
+   sustains more than the other.
+3. A sine is fitted at every rate the plugin has. A tremolo is found only if one sine is more than half of what is left and
+   each half of the excerpt, fitted alone, finds the same rate, to one over the half's length.
+
+The answer is one of three. **On**, at the rate found, with a starting depth. **Off**, when the template has an audible tremolo,
+that one would have shown in this comparison, and the target does not show it. **Left as the template has it** otherwise: also
+when the recordings can't be lined up or too little of the excerpt is loud enough. If the template's tremolo is audible, one more
+render, with it off, is made outside the budget and named in the accounting. "Audible" follows the pack's own gates: on Morgan X the
+effects section does not switch the tremolo. A stem or a mix still never sets it.
+
+| Counts, zero plugin renders | Before | Now |
+|---|---|---|
+| Stored plugin renders, tremolo-free target: a tremolo written | 121 of 732 | 0 of 732 |
+| Stored plugin renders, target with a tremolo: found (at a wrong rate) | 70 (4) of 353 | 11 (0) of 353 |
+| Synthetic chain, tremolo-free target: a tremolo written | not counted | 0 of 120 |
+| Synthetic chain, target with a tremolo of 1 to 12 dB: found (at a wrong rate) | not counted | 176 (0) of 672 |
+
+These counts take the recordings as lined up already, which they are. Through the matcher's own alignment the plugin counts are the same,
+and the synthetic ones are 0 of 120 and 146 of 672: 123 of the 1,085 plugin cases and 199 of the 792 synthetic ones are not
+trusted, so they are left alone. The zero is thin: 0 of 732 ordered cases from 22 settings, 91 setting pairs and two riffs; only 4 on
+the search DI.
+
+**What it loses.**
+- It gives up real tremolos of about 2.5 to 6 dB that the rule before sometimes set at the right rate (synthetic, 6 dB: 58 found
+  against 92), and it switches the template's tremolo off when the target does not show that one, even if the target has a
+  fainter one of its own (`ac20-2`).
+- **A tremolo in time with the playing is usually missed, even a strong one.** The three riffs keep a beat of about 2 a second. At 2, 4
+  and 8 Hz and 12 dB of swing the new reading finds 49 of 180 on the synthetic chain; the rule before found 131. Out of
+  time, at 3, 5 and 7 Hz, it finds 180 of 180, against 160. The cause is step 2: a second of the DI's level repeats with the beat, so
+  the fit can follow a tremolo that does too, and takes it out as playing.
+- Below 0.75 Hz a 4 s excerpt can't be read: each half has to hold a cycle and a half.
+- The depth it writes is where the search starts, not a measurement: how the plugin's depth maps to swing is not calibrated.
+
+A tremolo that is missed can still be switched on by the search's own try of each switch, or in the template by hand.
+
+Tone King and Tone King X have no `tremolo/*` controls, so nothing changes for them.
+
+**The check on the plugin: NOT RUN YET. Its result goes here.** At most 749 renders: 11 for the calculated step on the six pairs and
+on four strong tremolos, then, as a separate command, one whole match of `pr12-1`. Until then the change is
+shown on stored renders and the synthetic chain only, not on a whole match.
 
 ## 13. Reading list, in the order it becomes relevant
 

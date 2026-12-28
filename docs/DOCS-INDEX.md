@@ -720,7 +720,8 @@ are now available through Git history. Commands in their plans describe the orig
   with the superseded objectives. Section 12s (0.7.146) is current: `match` tries every live
   control; its read is MXC-ships by the declared rule, not shown closer (audited 2026-12-28,
   confirmed with corrections)
-  (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`).
+  (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`). Section 12t (0.7.147) is current: the tremolo is read
+  against a render of the same DI (`analysis/tremolo.py`); its check on the plugin has not run.
 - [library-arm-analysis-plan.md](library-arm-analysis-plan.md): scored with v3, so
   unconfirmed.
 - [ground-truth-audit-2026-10-03.md](ground-truth-audit-2026-10-03.md): the audit of
