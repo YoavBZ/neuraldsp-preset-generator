@@ -469,6 +469,12 @@ measured, and says of every control it did not try why not. With a DI, a small
 `--budget` is refused with the number needed; `--passes off` gives the old search, at 300
 renders. It takes about 6 to 9 minutes with a 4 s DI, against 3 to 4 for the old search.
 
+When the recording is a reamp of that very DI, a tremolo is set only if the recording has one
+that your starting preset's own sound lacks (0.7.147). Before, the rhythm of the playing could
+be taken for a tremolo. The price: it misses moderate tremolos, and most that pulse in time with
+the playing. If you know the part has one, switch it on in the starting preset. For any other
+recording the tremolo is left as the starting preset has it.
+
 It is not shown to end closer in general. On six Morgan X test presets, by our own score and
 with nobody listening, none ended further from the target, and most of the average gain came
 from one of them ([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).
