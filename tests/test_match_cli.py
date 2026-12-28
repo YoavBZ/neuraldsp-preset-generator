@@ -1948,6 +1948,12 @@ def test_a_match_reads_the_tremolo_against_its_own_render(pulsing, tmp_path, tem
     assert command["outside_budget_renders"] == sum(command["outside_budget_by_source"].values())
     assert command["total_renders"] == len(renderer.asked)
     assert ("the template with its tremolo off" in printed) is bool(more)
+    if more:
+        # The most a match makes outside its budget, with its usual three report candidates.
+        from research.benchmark_all_controls import OUTSIDE_BOUND
+
+        made = command["outside_budget_by_source"]
+        assert command["outside_budget_renders"] - made["report_candidates"] + 3 == OUTSIDE_BOUND
 
 
 def test_an_excerpt_of_a_reamp_is_read_on_that_excerpt(pulsing, tmp_path):

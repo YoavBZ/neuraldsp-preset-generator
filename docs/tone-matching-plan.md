@@ -5760,13 +5760,15 @@ rate, and two recordings of one DI share the playing. So:
 
 1. The target is lined up with a render of the current settings, tremolo off, and its envelope is divided by that render's.
    What is left is the gain between the two over time.
-2. What the DI's own level, now and over the last second, predicts of that gain is taken out: one setting compresses or
-   sustains more than the other.
+2. What the DI's own level predicts of that gain is taken out: one setting compresses or sustains more than the other. The
+   level is used as it is now, and smoothed by one pole at 60, 120, 240, 480 and 960 ms. 60 and 120 ms are the releases of the gate and the
+   compressor in the synthetic chain. The plugin's times are not known, so the row goes on in octaves to 1 s.
 3. A sine is fitted at every rate the plugin has. A tremolo is found only if one sine is more than half of what is left and
    each half of the excerpt, fitted alone, finds the same rate, to one over the half's length.
 
-The answer is one of three. **On**, at the rate found, with a starting depth. **Off**, when the template has an audible tremolo,
-that one would have shown in this comparison, and the target does not show it. **Left as the template has it** otherwise: also
+The answer is one of three. **On**, at the rate found, with a starting depth. **Off**, when the template has an audible tremolo
+and it is shown to be absent from the target: what the playing can't copy of it outweighs all that is left of the target, and the target's
+own best sine is at another rate. **Left as the template has it** otherwise: also
 when the recordings can't be lined up or too little of the excerpt is loud enough. If the template's tremolo is audible, one more
 render, with it off, is made outside the budget and named in the accounting. "Audible" follows the pack's own gates: on Morgan X the
 effects section does not switch the tremolo. A stem or a mix still never sets it.
@@ -5774,23 +5776,47 @@ effects section does not switch the tremolo. A stem or a mix still never sets it
 | Counts, zero plugin renders | Before | Now |
 |---|---|---|
 | Stored plugin renders, tremolo-free target: a tremolo written | 121 of 732 | 0 of 732 |
-| Stored plugin renders, target with a tremolo: found (at a wrong rate) | 70 (4) of 353 | 11 (0) of 353 |
+| Stored plugin renders, target with a tremolo: found (at a wrong rate) | 70 (4) of 353 | 12 (0) of 353 |
 | Synthetic chain, tremolo-free target: a tremolo written | not counted | 0 of 120 |
-| Synthetic chain, target with a tremolo of 1 to 12 dB: found (at a wrong rate) | not counted | 176 (0) of 672 |
+| Synthetic chain, target with a tremolo of 1 to 12 dB: found (at a wrong rate) | not counted | 232 (0) of 672 |
+| Three riffs, tremolo in time (2, 4, 8 Hz), 6 dB / 12 dB | 122 / 131 of 180 | 163 / 174 of 180 |
+| Three riffs, tremolo out of time (3, 5, 7 Hz), 6 dB / 12 dB | 145 / 160 of 180 | 180 / 180 of 180 |
 
 These counts take the recordings as lined up already, which they are. Through the matcher's own alignment the plugin counts are the same,
-and the synthetic ones are 0 of 120 and 146 of 672: 123 of the 1,085 plugin cases and 199 of the 792 synthetic ones are not
+and the synthetic ones are 0 of 120 and 182 of 672: 123 of the 1,085 plugin cases and 199 of the 792 synthetic ones are not
 trusted, so they are left alone. The zero is thin: 0 of 732 ordered cases from 22 settings, 91 setting pairs and two riffs; only 4 on
 the search DI.
 
+**How the playing is modelled, and what that was chosen on.** The first build used the DI's level at 21 moments over the last second, each
+with a free number. It missed most tremolos in time with the playing: 49 of 180 at 12 dB on the riffs above. On playing with a beat, the level holds the
+beat's rate and its multiples, and free numbers can copy a tremolo there and take it out as playing. A shorter history does not cure it
+(with a 1 s beat, 0.5 s found 4 of 240). Five readings were compared on the stored renders, the synthetic cases and made-up strums at beats of
+0.25, 0.5 and 1 s, by a rule fixed before the counts: no false tremolo anywhere, more found in time at every beat, no more wrong "off".
+
+| Reading | False: plugin, synthetic, made-up | Highest tremolo-free share (0.50 is found) | Found in time, 6 and 12 dB, beats 0.25 / 0.5 / 1 s, of 480 each |
+|---|---|---|---|
+| 21 free levels (first build) | 0 of 732, 0 of 120, 0 of 1,080 | 0.42 | 222 / 3 / 0 |
+| 11 free levels, 0.5 s | 0, 0, 0 | 0.40 | 281 / 111 / 4 |
+| **smoothed levels (built)** | 0, 0, 0 | 0.44 | 438 / 324 / 179 |
+| 21 free levels, fitted together with the sine | 0, 2, 0; and 11 targets given a tremolo at a wrong rate | 0.57 | 407 / 338 / 233 |
+| smoothed levels, fitted together with the sine | 6, 2, 0; and 9 at a wrong rate | 0.73 | 459 / 435 / 367 |
+
+So these counts are a selection, not a confirmation. Beats of 0.375 and 0.75 s were kept aside and looked at once, after the choice: no false
+one in 720, and in time 382 and 221 of 480, against 60 and 0 for the first build. Against it, 13 synthetic tremolos were lost and 69 gained; all 13 are on the
+noise-burst probe, not on playing.
+
+**The "off" answer** was at fault on its own. It laid the template's tremolo on top of the target, so a target that had the same one already
+seemed to show it twice over when the two ran in step, and its own was switched off. Now the two are set side by side. On the made-up strums, where
+the target has the template's tremolo, it is wrongly switched off in 38 of 5,760 cases (391 in the first build), all in time; where
+the target has none, it is switched off in 1,296 of 1,440 (819).
+
 **What it loses.**
-- It gives up real tremolos of about 2.5 to 6 dB that the rule before sometimes set at the right rate (synthetic, 6 dB: 58 found
-  against 92), and it switches the template's tremolo off when the target does not show that one, even if the target has a
-  fainter one of its own (`ac20-2`).
-- **A tremolo in time with the playing is usually missed, even a strong one.** The three riffs keep a beat of about 2 a second. At 2, 4
-  and 8 Hz and 12 dB of swing the new reading finds 49 of 180 on the synthetic chain; the rule before found 131. Out of
-  time, at 3, 5 and 7 Hz, it finds 180 of 180, against 160. The cause is step 2: a second of the DI's level repeats with the beat, so
-  the fit can follow a tremolo that does too, and takes it out as playing.
+- It gives up many real tremolos under about 6 dB that the rule before sometimes set at the right rate (synthetic, 6 dB: 88 of 168 found
+  against 92; 2.5 dB: 7 of 168; the stored plugin renders: 12 of 353 against 70; most of those swing by 0.7 dB or less). And it switches the template's tremolo off when
+  the target does not show that one, even if the target has a fainter one of its own at another rate (`ac20-2`).
+- **A tremolo that goes round once to a slow beat is missed, however strong.** With a beat of 0.75 or 1 s, 0 of 160 are found at the beat's
+  own rate at 12 dB; with 0.5 s, 17 of 80. The level then moves mostly at that one rate, and a few numbers copy it. At two and three
+  to the beat most are found. Over all rates in time, with a slow beat, the rule before found somewhat more (0.75 s, 12 dB: 150 of 240 against 138).
 - Below 0.75 Hz a 4 s excerpt can't be read: each half has to hold a cycle and a half.
 - The depth it writes is where the search starts, not a measurement: how the plugin's depth maps to swing is not calibrated.
 

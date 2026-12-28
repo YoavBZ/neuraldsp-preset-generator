@@ -471,8 +471,8 @@ renders. It takes about 6 to 9 minutes with a 4 s DI, against 3 to 4 for the old
 
 When the recording is a reamp of that very DI, a tremolo is set only if the recording has one
 that your starting preset's own sound lacks (0.7.147). Before, the rhythm of the playing could
-be taken for a tremolo. The price: it misses moderate tremolos, and most that pulse in time with
-the playing. If you know the part has one, switch it on in the starting preset. For any other
+be taken for a tremolo. The price: it misses many moderate tremolos, and one that pulses once to
+a slow beat. If you know the part has one, switch it on in the starting preset. For any other
 recording the tremolo is left as the starting preset has it.
 
 It is not shown to end closer in general. On six Morgan X test presets, by our own score and

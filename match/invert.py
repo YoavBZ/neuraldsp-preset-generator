@@ -1054,17 +1054,19 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
 
     - **on**: the target has a steady tremolo that a render without one does not. Its
       rate, and a starting depth from its size.
-    - **off**: the template's own tremolo is audible, the target shows none, and the
-      same reading would have shown that one had the target had it.
+    - **off**: the template's own tremolo is audible, the target shows none, and that
+      one is shown to be absent: it would have stood out, and what little rises and
+      falls in the target does so at another rate.
     - **left**: anything else. Nothing is written, so what could not be read is never
       taken for a tremolo that is not there.
 
     If the template's tremolo is audible, the render to compare with is made again with
     it off: one more render, counted in `detail["tremolo"]["extra_renders"]`.
 
-    It misses real tremolos of about 2.5 to 6 dB of swing, and most in time with the
-    playing however strong they are. That is a loss: those are left as the template has
-    them, or, where the template has a tremolo that would have shown, switched off with it.
+    It misses many real tremolos under about 6 dB of swing, and every one that goes
+    round once a beat when the beat is about 0.75 s or slower. That is a loss: those are
+    left as the template has them, or, where the template has another tremolo that is
+    absent, the target ends with none.
 
     A recording (`RECORDING_REGIMES`: an isolated or separated stem, or a mix) never
     went through this DI, so nothing can be divided, and the tremolo is left exactly as
@@ -1137,19 +1139,22 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
 
     if not audible:
         return _tremolo_left(heard.reason, detail)
-    shown = tremolo.would_show(target, off, on, di, shared_di.sample_rate, rates)
-    detail["template_in_target"] = _reading_detail(shown)
-    if not shown.found:
-        return _tremolo_left(f"{heard.reason}, and the template's own tremolo would not "
-                             f"have shown in it either", detail)
+    absent = tremolo.absent(target, off, on, di, shared_di.sample_rate, rates)
+    detail["template_absent"] = {
+        "shown": absent.shown, "reason": absent.reason,
+        "rate_hz": None if absent.rate_hz is None else round(absent.rate_hz, 3),
+        "share": None if absent.share is None else round(absent.share, 3)}
+    if not absent.shown:
+        return _tremolo_left(f"{heard.reason}, and that the reference lacks the template's "
+                             f"own cannot be told: {absent.reason}", detail)
     detail["answer"] = "off"
     return Inversion(
         values={TREMOLO_SWITCH: False},
         caveats=[
             "the template's tremolo was switched off: the reference does not show it, and "
             "it would have. A tremolo of the reference's own can be missed if it is under "
-            "about 6 dB of swing or in time with the playing: if you hear one, set it by "
-            "hand."
+            "about 6 dB of swing or goes round once to a slow beat: if you hear one, set "
+            "it by hand."
         ],
         detail={"tremolo": detail})
 
@@ -1163,9 +1168,9 @@ def _tremolo_left(reason: str, detail: Dict[str, Any]) -> Inversion:
     """Nothing written, and why."""
     return Inversion(
         caveats=[f"the tremolo is left as the template has it: {reason}. Only a strong, "
-                 f"steady tremolo can be read; one under about 6 dB of swing, or in "
-                 f"time with the playing, is usually missed. If the reference has one, turn "
-                 f"{TREMOLO_SWITCH} on in the template."],
+                 f"steady tremolo can be read; one under about 6 dB of swing, or one "
+                 f"that goes round once to a slow beat, can be missed. If the reference has "
+                 f"one, turn {TREMOLO_SWITCH} on in the template."],
         detail={"tremolo": {**detail, "answer": "left", "reason": reason}})
 
 

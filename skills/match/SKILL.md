@@ -130,10 +130,10 @@ them from there.
 
 For a reamp of the same DI (`paired_di`) the inversion compares it with the template's own
 render, and sets a tremolo only if the reamp has a steady rise and fall that the render
-lacks. Two kinds are usually missed, which is a loss: a moderate one (about 2.5 to 6 dB),
-and one in time with the playing, even a strong one. It also switches the template's
-tremolo off when the reamp does not show it, even if the reamp has a fainter one of its
-own. If research or the user says the part has a tremolo, read what the run says about it,
+lacks. Two kinds can be missed, which is a loss: a moderate one (under about 6 dB), and
+one that goes round once to a slow beat (about 0.75 s or more), even a strong one. It also
+switches the template's tremolo off when the reamp does not show it, even if the reamp has a
+fainter one of its own. If research or the user says the part has a tremolo, read what the run says about it,
 and set it in the template if it was missed. An audible tremolo in the template costs one
 render outside the budget.
 

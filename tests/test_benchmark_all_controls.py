@@ -543,7 +543,7 @@ def test_the_commands_in_their_order(faked, capsys):
     go("read")
     text = capsys.readouterr().out
     assert "MXC-six-more stops here" in text and "synthetic chain: +0.020 [-0.15, +0.19], 11 cases, undecided" in text
-    assert "at most 4506, on top of the 4297 used of 5100" in text
+    assert "at most 4512, on top of the 4297 used of 5100" in text
     with pytest.raises(R.Stop, match="user's own yes"):
         go("run", "--step", "extension")
     go("run", "--step", "extension", YES)
@@ -563,7 +563,7 @@ def test_one_total_for_the_smoke_and_the_read_counted_from_what_was_used(faked):
     go("run", "--step", "smoke")                                # 97 + 3,000 used, and 16 a pair kept back for its reading
     go("read")
     for _ in range(2):
-        with pytest.raises(R.Stop, match=r"up to 751 renders are needed and -?\d+ are left"):
+        with pytest.raises(R.Stop, match=r"up to 752 renders are needed and -?\d+ are left"):
             go("run", "--step", "read")
         assert len(fake["ran"]) == 5                            # 3 + 2: 5,097 used
 
@@ -579,7 +579,7 @@ def test_the_costs_are_printed_before_anything_renders(faked, capsys):
     fake, go, _ = faked
     go("cost")
     text = capsys.readouterr().out
-    assert "smoke: about 2208 renders, at most 2253" in text and "at most 4603, of 5100" in text and fake["ran"] == []
+    assert "smoke: about 2211 renders, at most 2256" in text and "at most 4609, of 5100" in text and fake["ran"] == []
 
 
 def test_a_failed_check_or_changed_code_stops_the_run(faked, monkeypatch):
