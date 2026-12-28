@@ -1052,8 +1052,8 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
     reads the gain between the target and a render of the same DI, with the playing
     taken out, and it needs the audio of both (`shared_di`). Three answers:
 
-    - **on**: the target has a steady tremolo that a render without one does not. Its
-      rate, and a starting depth from its size.
+    - **on**: the target has a steady, smooth tremolo that a render without one does not.
+      Its rate, and a starting depth from the size of the sine that fits it best.
     - **off**: the template's own tremolo is audible, the target shows none, and that
       one is shown to be absent: it would have stood out, and what little rises and
       falls in the target does so at another rate.
@@ -1063,10 +1063,11 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
     If the template's tremolo is audible, the render to compare with is made again with
     it off: one more render, counted in `detail["tremolo"]["extra_renders"]`.
 
-    It misses many real tremolos under about 6 dB of swing, and many that go round once
-    to the beat, on slow playing and on lines of single notes. That is a loss: those are
+    It misses most real tremolos: many under about 6 dB of swing, many that go round once
+    to the beat, on slow playing and on lines of single notes, and deep ones that are no
+    smooth sine, as the plugin's own can be at full depth. That is a loss: those are
     left as the template has them, or, where the template has another tremolo that is
-    absent, the target ends with none.
+    absent, the target ends with none, however strong its own was.
 
     A recording (`RECORDING_REGIMES`: an isolated or separated stem, or a mix) never
     went through this DI, so nothing can be divided, and the tremolo is left exactly as
@@ -1152,9 +1153,8 @@ def tremolo_settings(fingerprint, pack_id: str = "morgan",
         values={TREMOLO_SWITCH: False},
         caveats=[
             "the template's tremolo was switched off: the reference does not show it, and "
-            "it would have. A tremolo of the reference's own can be missed if it is under "
-            "about 6 dB of swing or goes round once to the beat: if you hear one, set "
-            "it by hand."
+            "it would have. A tremolo of the reference's own can be missed, even a strong "
+            "one: if you hear one, set it by hand."
         ],
         detail={"tremolo": detail})
 
@@ -1167,9 +1167,9 @@ def extra_renders(inversion: Inversion) -> int:
 def _tremolo_left(reason: str, detail: Dict[str, Any]) -> Inversion:
     """Nothing written, and why."""
     return Inversion(
-        caveats=[f"the tremolo is left as the template has it: {reason}. Only a strong, "
-                 f"steady tremolo can be read; one under about 6 dB of swing, or one "
-                 f"that goes round once to the beat, can be missed. If the reference has "
+        caveats=[f"the tremolo is left as the template has it: {reason}. Only a steady, "
+                 f"smooth tremolo can be read. A faint one, one that goes round once to the "
+                 f"beat, or a deep one in short dips can be missed. If the reference has "
                  f"one, turn {TREMOLO_SWITCH} on in the finished preset."],
         detail={"tremolo": {**detail, "answer": "left", "reason": reason}})
 

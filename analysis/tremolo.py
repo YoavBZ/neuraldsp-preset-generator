@@ -18,7 +18,9 @@ rises and falls at the beat's rate and its multiples, and so may a tremolo in ti
 second copied so much of it that most were missed. The few numbers used now copy under a third at twice and three
 times the beat, but about half or more at a slow beat's own rate, and a tremolo of which over half is copied can't be
 found. So one pulse to the beat is often missed, however strong it is, at a beat of about 0.75 s or slower, and on a line
-of single notes at any beat. So are many under about 6 dB of swing (docs/tone-matching-plan.md, section 12t).
+of single notes at any beat. So are many under about 6 dB of swing, and deep ones that are no smooth sine: the plugin's own
+can be flat for most of the cycle and then dip, and one sine is too little of that. Most real tremolos are missed
+(docs/tone-matching-plan.md, section 12t).
 
 Pure functions on arrays. The three recordings have to share one clock: `line_up` sees to the target's.
 """
@@ -58,7 +60,7 @@ class Reading:
     found: bool
     reason: str                                 # "" when found
     rate_hz: Optional[float] = None
-    swing_db: Optional[float] = None            # peak to trough
+    swing_db: Optional[float] = None            # of the fitted sine, peak to trough; the level itself may dip far deeper
     share: Optional[float] = None               # of what is left of the gain once the playing is out
     half_rates_hz: Tuple[Optional[float], ...] = ()
     compared_frames: Tuple[int, ...] = ()       # in each half
