@@ -126,7 +126,7 @@ def render_report(
     parts.append(_shortlist(shortlist, seed, unheard))
     parts.append(_objectives_table(
         shortlist, seed_objectives, profile, seed_observations,
-        seed_objective_observations))
+        seed_objective_observations, target))
     parts.append(_spectrum(target, fingerprints or {}, shortlist))
     parts.append(_band_bars(target, fingerprints or {}))
     parts.append(_envelopes(target, fingerprints or {}))
@@ -584,8 +584,8 @@ def _objectives_table(shortlist: Sequence[Any],
                       seed_objectives: Optional[Mapping[str, float]],
                       profile: str = "unpaired-v1",
                       seed_observations: int = 1,
-                      seed_objective_observations: Optional[Mapping[str, int]] = None
-                      ) -> str:
+                      seed_objective_observations: Optional[Mapping[str, int]] = None,
+                      target: Any = None) -> str:
     """Every dimension for every candidate, never collapsed.
 
     §2's D6 and §6.2 both insist on this: the scalar is one weighting, and a
@@ -602,7 +602,7 @@ def _objectives_table(shortlist: Sequence[Any],
     """
     if not shortlist:
         return ""
-    from analysis.compare import DIMENSIONS, load_profile
+    from analysis.compare import DIMENSIONS, compare, load_profile
 
     present = [name for name in DIMENSIONS
                if any(name in c.objectives for c in shortlist)
@@ -694,6 +694,15 @@ def _objectives_table(shortlist: Sequence[Any],
                  f"neither recording carries the information. It still counts, and by "
                  f"the weights above it is {share:.0f}% of the total, so the headline "
                  f"is {share:.0f}% a guaranteed zero.</p>")
+    shown = [c.objectives.get("ambience") for c in shortlist]
+    shown.append((seed_objectives or {}).get("ambience"))
+    if (target is not None and any(v is not None and abs(v) < 5e-4 for v in shown)
+            and compare(target, target, profile=profile).detail["ambience"]
+            == {"delay_present": 0.0}):
+        # Only a profile that counts "no echo on either side" as agreement gives the
+        # target that term against itself, and only a target with no echo gets it.
+        note += ("<p class='muted'><strong>ambience</strong>: 0 here means that no echo "
+                 "was read on either side, not that the reverb and delay match.</p>")
     return (f"<h2>Objectives, per dimension</h2>"
             f"<table><tr><th></th>{header}</tr>{''.join(rows)}</table>"
             f"<p class='muted'>A dash is a dimension neither recording supported "

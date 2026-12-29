@@ -1662,7 +1662,7 @@ def _paired(audio):
     return ("--template", TEMPLATE, "--reference", audio / "paired-ref.wav",
             "--reference-mode", "paired_di", "--probe-di", audio / "probe.wav",
             "--paired-provenance", audio / "paired-ref.wav.paired.json", "--amp", "sw50r",
-            "--loss-profile", "paired-v2")
+            "--loss-profile", "paired-v3")
 
 
 class _Unsteady:
@@ -1714,6 +1714,40 @@ def test_a_match_with_a_di_tries_every_live_control_and_accounts_for_it(tried):
     calculated = {path for path, row in search["coverage"].items() if row.get("calculated")}
     assert calculated == {change["path"].lstrip("/")
                           for change in summary["inversion"]["changes"]}
+
+
+def test_a_paired_match_scores_every_render_without_the_playings_pulse(tried):
+    """The profile the skill's paired command names, from the start to the answers. These
+    renders do have a pulse, which `paired-v2` would have scored."""
+    from analysis.compare import compare
+    from analysis.fingerprint import Fingerprint
+    from match.store import open_store
+
+    out, _, summary = tried
+    assert summary["loss_profile"] == "paired-v3"
+    target = Fingerprint.from_dict(summary["reference"]["fingerprint"])
+    pulses, halves, scored = 0, 0, {}
+    with open_store(out) as store:
+        assert [run.loss_profile for run in store.runs()] == ["paired-v3"]
+        for trial in store.trials(summary["run_id"]):
+            if not trial.objectives:
+                continue
+            printed = dict(trial.fingerprint)
+            passages = printed.pop("halves", None) or {}
+            heard = Fingerprint.from_dict(printed)
+            assert trial.objectives["ambience"] == compare(target, heard, "paired-v3")["ambience"]
+            pulses += "am_rate" in compare(target, heard, "paired-v2").detail["ambience"]
+            for name in ("whole", "a", "b"):
+                terms = (passages.get(name) or {}).get("ambience", {})
+                assert not set(terms) & {"am_depth", "am_rate"}
+                halves += bool(terms)
+            scored[trial.trial_id] = trial.objectives
+    assert pulses and halves, "nothing here would have caught the old terms"
+    # The template itself is scored before the run is stored, by the same profile.
+    assert summary["starting_point"]["objectives"]["ambience"] == 0.0
+    for answer in summary["shortlist"]:
+        assert answer["objectives"] == scored[answer["trial_id"]]
+    assert "no echo was read on either side" in (out / "report.html").read_text()
 
 
 def test_the_budget_is_printed_with_its_parts_its_range_and_its_time(tried):
@@ -1870,7 +1904,7 @@ def test_the_halves_are_the_references_own_only_where_it_is_the_same_playing(
     weights. Another recording has no half that matches a half of this DI."""
     paired = [part for part in _paired(audio)
               if part not in ("--template", TEMPLATE, "--amp", "sw50r")]
-    for profile in ("paired-v2", "unpaired-v3"):
+    for profile in ("paired-v3", "paired-v2", "unpaired-v3"):
         seen = _asked_of_the_search(monkeypatch, tmp_path, *paired[:-1], profile)
         assert seen["half_targets"] is None and seen["reference_audio"] is not None
     seen = _asked_of_the_search(monkeypatch, tmp_path, "--reference", audio / "ref.wav",

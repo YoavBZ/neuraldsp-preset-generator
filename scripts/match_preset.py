@@ -148,7 +148,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "the template's amp/channel selector)")
     ap.add_argument("--loss-profile", default="unpaired-v3",
                     help="how the objective dimensions are weighted "
-                         "(unpaired-v3, paired-v2; unpaired-v2, which also "
+                         "(unpaired-v3; paired-v3 for a reamp of the same "
+                         "DI; paired-v2, which also compares the level's pulse, "
+                         "mostly the playing's own; unpaired-v2, which also "
                          "compares a harmonic character that follows the passage "
                          "more than the amp, and the -v1 profiles, which also "
                          "compare an RT60 that does not measure reverb on played "
