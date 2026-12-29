@@ -79,7 +79,8 @@ measurement are the guitar rather than the rhythm section.
 Report the regime, confidence, duration, channel count, level, spectral tilt and
 roll-off, dynamics, delay measurements, the RT60 estimate (not a reverb
 measurement on played material — say so), harmonic confidence, and every
-caveat. The harmonic figures (odd/even, HNR, fizz) are measured on one steady
+caveat. The `pulse` line is the level's own rise and fall, often just the playing:
+don't report it as a tremolo. The harmonic figures (odd/even, HNR, fizz) are measured on one steady
 note, and between two performances they did no better than chance at
 picking the setting; the default `unpaired-v3` profile does not score them, so do not read
 distortion character from them. A missing measurement is not zero.
