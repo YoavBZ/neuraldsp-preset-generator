@@ -2125,6 +2125,46 @@ def test_two_sides_are_compared_on_the_terms_both_have():
     assert S._change_on_shared_terms("paired-v2", {}, without) == pytest.approx(1.0)
 
 
+def test_under_paired_v3_a_change_is_judged_with_no_echo_as_agreement():
+    """The terms come from `compare` itself. With no echo on either side the keep rule
+    sees ambience agree, so its change is the score's own; an echo that only the
+    candidate has is a cost, and losing one is a gain."""
+    from types import SimpleNamespace
+
+    from analysis.compare import compare, scalar
+    from analysis.fingerprint import Fingerprint
+
+    def heard(tilt, echo=False, pulse=3.0):
+        return Fingerprint(
+            source={"channels": 1, "regime": "probe", "lufs_i": -20.0},
+            spectrum={"tilt_db_per_decade": tilt},
+            time_fx={"delay_ms": 300.0, "delay_confidence": 0.5 if echo else 0.0},
+            modulation={"am_rate_hz": pulse, "am_depth": 0.3, "am_confidence": 0.8})
+
+    def candidate(tilt, profile="paired-v3", **sound):
+        vector = compare(heard(0.0), heard(tilt, **sound), profile=profile, residual_db=-11.0)
+        terms = S._score_terms(vector)
+        return S.Candidate(values={}, objectives={"total": scalar(vector)}, total=scalar(vector),
+                           lufs=-20.0, passages={"whole": terms, "a": terms, "b": terms})
+
+    rule = SimpleNamespace(**{**vars(judging()), "profile": "paired-v3"})
+    before = candidate(6.0)
+    assert before.passages["whole"]["ambience"] == {"delay_present": 0.0}
+
+    closer = S.judge_change(rule, before, candidate(3.0, pulse=11.0))      # another pulse: no matter
+    assert closer["kept"] and closer["whole"] < 0
+    assert closer["half_a"] == closer["half_b"] == pytest.approx(closer["whole"])
+    assert not S.judge_change(rule, before, candidate(9.0))["kept"]
+
+    # The false echo is refused though ambience would have been a new, low term.
+    echo = S.judge_change(rule, before, candidate(6.0, echo=True))
+    assert not echo["kept"] and echo["whole"] > 0 and echo["half_a"] == pytest.approx(echo["whole"])
+    assert echo["reason"] == "not closer on the whole excerpt"
+    # A little closer in tone does not buy it; losing it is kept.
+    assert not S.judge_change(rule, before, candidate(5.9, echo=True))["kept"]
+    assert S.judge_change(rule, candidate(6.0, echo=True), before)["kept"]
+
+
 class AfterDrive(SyntheticRenderer):
     """Changes the render whenever drive 1 is on, and asks for a silence check."""
 
