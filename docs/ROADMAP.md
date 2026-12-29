@@ -453,13 +453,21 @@ lives in the linked documents. Last updated 2026-12-13.
     still allows up to 4% of recordings. The loss: it misses
     most real tremolos: many faint and moderate ones, many that pulse once to the beat, and the plugin's own at full depth where it is a short deep dip and not a smooth wave (3 of 3 in the check).
     Of the plugin's own it found 4 in 27 targets. The check on the plugin, part 1 (11 renders, audited): no false one on five targets; by the plan's rule the missed deep ones meant "stop and ask", and the
-    product session then decided to ship the step with its "on" answer kept (its technical call). Next: the audit of part 2, one whole match, then the pull request
-    ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)).
+    product session then decided to ship the step with its "on" answer kept (its technical call). Part 2, one whole match of `pr12-1` (620 renders, audited): it ends without a tremolo, and
+    further from the target by the score than 0.7.146's answer (ln +0.41, one run, unheard; why is not settled). So the step is held until the line below is read
+    ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147); ledger `phase_match_false_tremolo`).
     - Open: a tremolo that pulses once to the beat is often missed on a slow beat (0.75 s or more), and can be on a line of single notes at any beat.
     - **Open: the reading only knows a sine.** The plugin's own tremolo can be a short deep dip; that is shown on `ac20-1` only. The proper repair is to teach the reading the plugin's shape. It needs its own plan and the user's word.
     - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a tremolo the target has, faint or strong, when the template has another.
-    - Open, not a blocker: two terms of the search's score compare the same one-rate pulse reading, and add to a false tremolo.
-      Without them it would still have been kept in both pairs, so they were left alone. Reopened if the whole match of `pr12-1` ends with a tremolo.
+  - The score without the playing's pulse (the user's order of 2026-12-29; off the board too, a milestone with no board change). Two terms of the search's score compare the same faulty reading and pull the search toward the
+    playing's pulse. The new profile `paired-v3` leaves them out; the match skill's paired command names it. **Declared, nothing read yet.** Next: the review of the seal, the stored runs scored again (zero renders), then whole matches on 12 pairs
+    against 0.7.146 (at most 13,866 renders). The declared rule says what 0.7.147 ships: step fix and score, the step fix alone, or neither
+    ([section 12u](tone-matching-plan.md#12u-the-searchs-score-without-the-playings-pulse)).
+    - **Open: a run with a DI that is not a reamp of it (a stem or a mix) still scores the playing's pulse,** and so does a paired run without the skill's `--loss-profile paired-v3` (the command's default is `unpaired-v3`).
+      A known fault that a user can reach. No stored run with a known answer exists to read a repair on.
+    - Open, by trigger: **N**, a charge for a tremolo that the target lacks. Next if the new version ends with a false tremolo more often than 0.7.146, or on a pair where 0.7.146 has none.
+      **K**, a term for a tremolo that the reading finds in the target. Next if on one of the two targets with a tremolo of their own (`ac20-2`, `pr12-4`) 0.7.146 ends with it at the right rate and the new version does not. Both rest on a reading that finds 4 of 27 real ones.
+    - Note: the check's trough-to-peak figure (`dip_at`) is a size, not an exact depth. Don't quote it as exact or compare it across rates.
 - **`edit`** changes a preset from a plain-English ask.
 - **The X editions only (0.7.131, 2026-12-05; the user's call):** the product renders, reads, writes and installs for
   Morgan Amps Suite X and Tone King Imperial MKII X, the plugins the user keeps; the original Tone King's pack is a
