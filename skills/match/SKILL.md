@@ -30,7 +30,8 @@ live amp or channel, `tone_knowledge`, and `learned_notes` paths.
 Choose the most conservative true reference regime:
 
 - `paired_di` (confidence 1.0): the reference is a reamp of the exact
-  `--probe-di` performance. Use `paired-v2` only here.
+  `--probe-di` performance. Use `--loss-profile paired-v3` here, and only here; the
+  command's own default is `unpaired-v3`. `paired-v2` stays for reproducing earlier runs.
 - `isolated_stem` (0.85): an original multitrack guitar stem.
 - `separated_stem` (0.55): guitar extracted from a mix by source separation.
 - `mix` (0.35): a finished mix containing other instruments and mastering.
@@ -142,6 +143,12 @@ and if it was missed, switch it on in the finished preset, not in the template: 
 reading may switch it off again. An audible tremolo in the template costs one
 render outside the budget.
 
+The search still tries the tremolo's switch and knobs, but `paired-v3` no longer scores the
+pulse of the level: on played parts that is mostly the playing. So a real tremolo is held
+only by how well the waveform and the dynamics agree, and a faint one may be missed: say
+so when research names one. A run with a DI that is not a reamp of it (a stem or a mix,
+`unpaired-v3`) keeps the old score, which still compares the playing's pulse.
+
 Use `--renderer synthetic` when the plugin is unavailable. It completes the full
 workflow without the plugin, but its scores describe a Python approximation of
 the topology, not Neural DSP's processing.
@@ -217,6 +224,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/match_preset.py" \
   --shortlist 3 --out-dir RUN_DIR
 ```
 
+For a reamp of the same DI, use `--reference-mode paired_di --loss-profile paired-v3`
+instead, with `--paired-provenance` when there is a sidecar.
+
 **What it tries.** First the search over the controls that move the score most. Then,
 from the best settings found, each on its own:
 
@@ -276,7 +286,9 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   were calculated, which were searched and which the sensitivity screen froze;
 - every shortlisted score, worst ±6 dB score, named objective vector, and
   plain-language differences between candidates. These scores are the search's own
-  objective (`unpaired-v3`, or `paired-v2` on a paired run). The judge replaced the
+  objective (`unpaired-v3`, or `paired-v3` on a paired run). Under
+  `paired-v3`, when no echo was read in the reference, an ambience of 0 means that none
+  was read on either side, not that the reverb and delay match. The judge replaced the
   v3 objective as the measure of closeness
   ([measuring-closeness.md](../../docs/measuring-closeness.md)), and no search's own
   objective is evidence of closeness: report them as what the search optimised. Quote

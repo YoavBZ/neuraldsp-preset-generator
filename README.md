@@ -477,6 +477,11 @@ tremolo, it is switched off when the recording does not show it, even if the rec
 one of its own. If you know the part has one, look at the finished preset, and switch it on there
 if it is missing. For any other recording the tremolo is left as the starting preset has it.
 
+For such a reamp, add `--reference-mode paired_di --loss-profile paired-v3`, as the match skill
+does. The search's score then no longer compares the pulse of the level, which on played parts is
+mostly the playing (0.7.147). So only the waveform and the dynamics hold a real tremolo in place
+during the search, and a faint one may be missed. A stem or a mix with a DI keeps the old score.
+
 It is not shown to end closer in general. On six Morgan X test presets, by our own score and
 with nobody listening, none ended further from the target, and most of the average gain came
 from one of them ([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).

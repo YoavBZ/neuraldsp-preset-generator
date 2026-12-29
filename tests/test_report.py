@@ -519,6 +519,26 @@ def test_a_dimension_that_is_always_zero_is_flagged_as_flattering():
     assert "reads 0.000 for every candidate" not in unchanged
 
 
+def test_an_ambience_of_0_says_what_it_means_where_it_stands_for_no_echo():
+    """`paired-v3` gives 0 when neither side has an echo. That is what the reader found,
+    not a reverb and a delay that match, and the bare 0.000 reads as the second."""
+    line = "0 here means that no echo was read on either side, not that the reverb and delay match."
+
+    def html(profile="paired-v3", ambience=0.0, start=1.0, echo=0.0):
+        target = printed()
+        target.time_fx = {"delay_ms": 300.0, "delay_feedback_est": 0.3, "delay_confidence": echo}
+        return R.render_report(run_id="r", target=target, profile=profile,
+                               shortlist=[candidate(0.4, timbre=0.4, ambience=ambience)],
+                               seed_objectives={"total": 1.0, "timbre": 0.9, "ambience": start})
+
+    assert html().count(line) == 1
+    assert html(ambience=1.0, start=0.0).count(line) == 1, "the starting row shows one too"
+    assert line not in html(ambience=1.0), "no 0 is shown"
+    assert line not in html(echo=0.5), "with an echo in the target a 0 is a delay that matches"
+    for earlier in ("paired-v2", "unpaired-v3"):
+        assert line not in html(profile=earlier)
+
+
 @pytest.mark.parametrize("policy,expected,forbidden", [
     ("explicit_window", "named by --excerpt-start", "full source"),
     ("activity_tie", "the middle one of several equally-ranked windows", "earliest"),
