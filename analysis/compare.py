@@ -9,6 +9,13 @@ which preset wins are tunable without touching this file.
 
 Missing features drop out rather than counting as zero. A reference with no
 measurable reverb must not make every candidate score perfectly on ambience.
+
+One exception, and only for a profile that sets `no_echo_agrees` (`paired-v3`): when
+neither side has an echo, ambience is 0. "No echo" on both sides is taken as an
+answer they share, not as a gap. Dropping the dimension there would weigh every
+other one more, and a candidate read with an echo the target lacks could then score
+lower for having it. It is still a reading: an echo the reader missed on both sides
+counts as agreement too, so that 0 does not say that the reverb and delay match.
 """
 
 from __future__ import annotations
@@ -26,7 +33,8 @@ PROFILE_PATH = pathlib.Path(__file__).with_name("loss_profiles.json")
 # every number measured with a -v1 profile reproduces from it, and frozen
 # listening scores are checked against its hash (`analysis.listening`).
 PROFILE_PATHS = (PROFILE_PATH, PROFILE_PATH.with_name("loss_profiles-v2.json"),
-                 PROFILE_PATH.with_name("loss_profiles-v3.json"))
+                 PROFILE_PATH.with_name("loss_profiles-v3.json"),
+                 PROFILE_PATH.with_name("loss_profiles-v4.json"))
 
 DIMENSIONS = (
     "timbre", "dynamics", "ambience", "level",
@@ -192,11 +200,15 @@ def _dynamics(target: Fingerprint, candidate: Fingerprint, scales) -> Dict[str, 
     return terms
 
 
-def _ambience(target: Fingerprint, candidate: Fingerprint, scales) -> Dict[str, float]:
+def _ambience(target: Fingerprint, candidate: Fingerprint, scales,
+              no_echo_agrees: bool = False) -> Dict[str, float]:
     """Reverb and delay — but only where both sides actually measured them.
 
     A delay time that neither side is confident about would otherwise dominate
     this dimension with the difference between two guesses.
+
+    `no_echo_agrees` comes from the profile: with it, an echo on neither side is a
+    term of 0 instead of no term (the module's docstring says why).
     """
     terms: Dict[str, float] = {}
     if (float(target.time_fx.get("rt60_confidence") or 0) >= 0.3
@@ -215,6 +227,8 @@ def _ambience(target: Fingerprint, candidate: Fingerprint, scales) -> Dict[str, 
         # One has an echo and the other does not. That is a whole unit of wrong,
         # and it is the most common way a generated preset misses.
         terms["delay_present"] = 1.0
+    elif no_echo_agrees:
+        terms["delay_present"] = 0.0
 
     # Modulation, scaled by how sure both sides are that it is an effect rather
     # than the rate someone happened to be strumming at.
@@ -326,11 +340,13 @@ def compare(target: Fingerprint, candidate: Fingerprint,
     All three default to None and drop out, which is what makes the unpaired
     regime work: nothing here silently scores an unmeasured dimension as perfect.
     """
-    scales = load_profile(profile)["scales"]
+    loaded = load_profile(profile)
+    scales = loaded["scales"]
     detail = {
         "timbre": _timbre(target, candidate, scales),
         "dynamics": _dynamics(target, candidate, scales),
-        "ambience": _ambience(target, candidate, scales),
+        "ambience": _ambience(target, candidate, scales,
+                              no_echo_agrees=bool(loaded.get("no_echo_agrees", False))),
         "level": _level(target, candidate, scales),
         "harmonic": _harmonic(target, candidate, scales),
         "spatial": _spatial(target, candidate, scales),
@@ -347,7 +363,8 @@ def scalar(objectives: Objectives, profile: Optional[str] = None) -> Optional[fl
 
     Only the measured dimensions count, renormalised over their own weights:
     with no measurable reverb, ambience does not silently score zero and make
-    every candidate look better than it is.
+    every candidate look better than it is. (A profile with `no_echo_agrees` does
+    measure it there: see the module's docstring.)
     """
     weights = load_profile(profile or objectives.profile)["weights"]
     total, used = 0.0, 0.0

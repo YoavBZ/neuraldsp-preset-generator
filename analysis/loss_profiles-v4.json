@@ -1,0 +1,57 @@
+{
+  "_comment": [
+    "paired-v3: paired-v2 without the am_rate_hz and am_depth scales, so the two",
+    "pulse terms never enter ambience. They compare the strongest single rate in",
+    "each side's level, and on a played passage that is mostly the playing's own",
+    "pulse: two renders of one performance can be read at different rates, and the",
+    "search was then pulled toward settings whose reading lands on the target's",
+    "(section 12u of docs/tone-matching-plan.md).",
+    "",
+    "no_echo_agrees: when neither side has an echo, ambience is 0 (they agree)",
+    "rather than unmeasured. The two terms were nearly always all that ambience",
+    "held; without this key every other weight would count more than in paired-v2,",
+    "and a candidate read with an echo the target lacks could score lower for it.",
+    "",
+    "The number is a version of its own and does not line up with unpaired-v3,",
+    "which still scores the pulse and leaves out the harmonic dimension; paired-v3",
+    "keeps that dimension. Its own file, as the earlier ones: they stay",
+    "byte-identical."
+  ],
+  "paired-v3": {
+    "description": "The same DI through both sides. As paired-v2, without the two pulse terms: on a played passage they compare the playing's own pulse, not a tremolo. When neither side has an echo, ambience counts as agreeing.",
+    "weights": {
+      "timbre": 1.0,
+      "dynamics": 0.8,
+      "ambience": 0.8,
+      "level": 0.3,
+      "harmonic": 0.7,
+      "spatial": 0.3,
+      "residual": 0.9,
+      "prior_deviation": 0.1,
+      "complexity": 0.0
+    },
+    "scales": {
+      "band_db": 2.0,
+      "tilt_db_per_decade": 1.5,
+      "centroid_hz": 400.0,
+      "rolloff85_hz": 1000.0,
+      "mfcc": 8.0,
+      "crest_db": 2.0,
+      "attack_ms": 10.0,
+      "decay_db_per_s": 4.0,
+      "lra_lu": 2.0,
+      "rms_spread_db": 3.0,
+      "delay_ms": 20.0,
+      "delay_feedback": 0.12,
+      "lufs_i": 2.0,
+      "hnr_db": 4.0,
+      "odd_even_ratio": 0.4,
+      "hf_residual_index": 0.03,
+      "width": 0.1,
+      "correlation": 0.2,
+      "residual_db": 6.0,
+      "residual_floor_db": -17.0
+    },
+    "no_echo_agrees": true
+  }
+}
