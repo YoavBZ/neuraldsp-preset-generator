@@ -95,8 +95,10 @@ def print_text(fp) -> None:
     else:
         rt60_evidence = f"slope agreement {rt60_score:.2f}"
     print(f"  rt60        {_format(rt60)} s  {rt60_evidence}")
-    print(f"  tremolo     {_format(fp.modulation.get('am_rate_hz'), 1)} Hz, "
-          f"depth {_format(fp.modulation.get('am_depth'))}")
+    # On a played part this follows the playing more than any effect.
+    print(f"  pulse       {_format(fp.modulation.get('am_rate_hz'), 1)} Hz, "
+          f"depth {_format(fp.modulation.get('am_depth'))}  "
+          "(the level's own rise and fall, often just the playing; not a tremolo reading)")
 
     print("\nharmonic")
     print(f"  hnr         {_format(fp.harmonic.get('hnr_db'), 1)} dB")
