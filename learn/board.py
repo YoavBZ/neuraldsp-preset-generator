@@ -101,7 +101,8 @@ Neither edits a file in `learn/route_guard.PIN_FILES` (import only) nor the ledg
 ## entry.json (`entry_refusal(entry, board, existing)`; `presets_sha(presets)`)
     {"schema": "board-entry-1", "name": "brd-...", "about": str, "commit": 40-hex, "date": "YYYY-MM-DD",
      "scope": "all"|"built", "product_candidate": bool, "rebuilds_di": None | a carrier recipe name,
-     "presets": {tag: sha256 of presets/<tag>.json}, "presets_sha256": presets_sha(presets)}
+     "presets": {tag: sha256 of presets/<tag>.json}, "presets_sha256": presets_sha(presets),
+     "card_level": "again" (none: "once"; `CARD_LEVELS`)}
   brd-now: scope all, a product candidate. brd-ceil: scope built, never a candidate. An entry covers every live song in
   its scope, is never overwritten (a rerun is a new name), and is hashed into the ledger before any board render.
   `carrier_flags(entry, board)` names the songs whose carrier the entry rebuilds the same way (amendment 5).
@@ -790,6 +791,28 @@ def entry_inputs(board, t, root=None):
 
 # --- entries -----------------------------------------------------------------------------------------------------------
 
+# How a card's guitar reaches its level (the flow audit's J-5). The loudness meter leaves out what is under -70 LUFS, so
+# one gain from the reading of a nearly silent render ends too quiet. CARD_AGAIN measures a second time at the level the
+# card plays at, where that gate no longer matters. New entries name it; one that names none was made with one reading,
+# and its clips rebuild as they were.
+CARD_ONCE, CARD_AGAIN = "once", "again"
+CARD_LEVELS = (CARD_ONCE, CARD_AGAIN)
+
+
+def card_level_of(entry):
+    """(Pure.) The card level an entry.json names (None or no field: a sealed entry, CARD_ONCE)."""
+    v = (entry or {}).get("card_level", CARD_ONCE)
+    if v not in CARD_LEVELS:
+        raise SystemExit(f"{v!r} is not a card level ({', '.join(CARD_LEVELS)})")
+    return v
+
+
+def stored_card_level(name, root=None):
+    """`card_level_of` the stored entry of that name."""
+    p = entry_json(name, root)
+    return card_level_of(json.loads(p.read_text()) if p.exists() else None)
+
+
 def entry_refusal(entry, board, existing=()):
     """(Pure.) Why an entry may not be added, or None: its schema, a free brd- name (never overwritten: a rerun is a new
     name), a 40-hex commit, a preset hash for every live song in its scope and none outside the board or its scope,
@@ -826,6 +849,8 @@ def entry_refusal(entry, board, existing=()):
         return f"{name}: presets for songs outside the board or its scope: {sorted(extra)}"
     if entry.get("presets_sha256") != presets_sha(pre):
         return f"{name}: presets_sha256 is not presets_sha(presets)"
+    if entry.get("card_level", CARD_ONCE) not in CARD_LEVELS:
+        return f"{name}: card level {entry['card_level']!r}"
     return None
 
 
@@ -3237,7 +3262,7 @@ def entry_doc(name, about, commit, date, scope, candidate, rebuilds_di, presets,
     render_path_id(rp)
     return {"schema": SCHEMAS["entry"], "name": name, "about": about, "commit": commit, "date": date, "scope": scope,
             "product_candidate": candidate, "rebuilds_di": rebuilds_di, "presets": pre, "presets_sha256": presets_sha(pre),
-            "render_path": rp}
+            "render_path": rp, "card_level": CARD_AGAIN}
 
 
 def existing_entries(root=None):
@@ -3444,7 +3469,9 @@ def render_song(name, t, doc, root=None):
     y, pre = render_preset(parts["di"], doc)
     j0 = judge_truth(parts["truth"], y, parts["di"])
     place = parts["place"]
-    mix, gtr = BB.mix_candidate(y, place, parts["backing"])
+    rule = stored_card_level(name, root)
+    held, _ = BB.settle(y, place.get("target_lufs"), rule)
+    mix, gtr = BB.mix_candidate(held, place, parts["backing"])
     lufs, bad = level_check(parts["ref"], mix)
     if bad:
         raise SystemExit(f"{name} {t}: after levelling {bad} sit more than 0.5 LU off the Song ({lufs}): stop")
@@ -3464,8 +3491,8 @@ def render_song(name, t, doc, root=None):
            "ln_vs_cen": {h: (math.log(j0[h] / ctl["cen"][h]) if math.isfinite(j0[h]) and j0[h] > 0 else None)
                          for h in ("A", "B")},
            "knobs": knob_record(doc, parts["truth_preset"]), "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
-           "mix_mode": place["mode"], "renders": 2, "render_path": RENDER_PATH, "clip_sha256": file_sha(cp),
-           "alone_sha256": file_sha(ap), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "mix_mode": place["mode"], "card_level": rule, "renders": 2, "render_path": RENDER_PATH,
+           "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     rp.write_text(json.dumps(rec, indent=1, default=float) + "\n")
     return rec
 
@@ -3507,6 +3534,7 @@ def render_real_song(name, t, doc, root=None):
     import numpy as np
 
     from learn import audibility_measure as AM
+    from learn import board_build as BB
     from learn import pipeline_fix as P
     from learn import song_aug as SA
 
@@ -3517,7 +3545,9 @@ def render_real_song(name, t, doc, root=None):
     n = len(ref)
     if len(y) != n or not np.isfinite(y).all():
         raise SystemExit(f"{name} {t}: the render has {len(y)} samples for the Song's {n}, or a non-finite one: stop")
-    gtr, gain = P.dfix_level(np.asarray(y, np.float64), place["guitar_lufs"], SA.lufs)
+    rule = stored_card_level(name, root)
+    held, first = BB.settle(np.asarray(y, np.float64), place["guitar_lufs"], rule)
+    gtr, gain = P.dfix_level(held, place["guitar_lufs"], SA.lufs)
     mix = np.asarray(parts["backing"], np.float64)[:n] + gtr
     lufs, bad = level_check(ref, mix)
     if bad:
@@ -3533,7 +3563,8 @@ def render_real_song(name, t, doc, root=None):
     rec = {"entry": name, "tag": t, "kind": "real", "recipe": place["recipe"], "candidate": place.get("candidate"),
            "preset_sha256": hashlib.sha256(preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
            "preroll_s": pre, "time_effects": time_effects_on(doc["settings"]), "j0": None,
-           "guitar_lufs": place["guitar_lufs"], "gain_db": gain, "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
+           "guitar_lufs": place["guitar_lufs"], "gain_db": first + gain, "card_level": rule,
+           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs,
            "carrier_sha256": place["files"]["carrier"], "latency": REAL_RENDER_NOTE, "renders": 2,
            "render_path": RENDER_PATH, "clip_sha256": file_sha(cp), "alone_sha256": file_sha(ap),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -3622,14 +3653,25 @@ def cmd_render(args):
           flush=True)
 
 
+def require_scores(name, recs):
+    """(Pure.) Stop unless every record's J0 is a finite number above 0 on both halves. A render the judge refuses
+    scores infinity: a search may lose to it, a score file may not hold it (nor a mean leave it out)."""
+    bad = [f"{t} half {h} ({v})" for t, r in sorted(recs.items()) for h in (SEARCH_HALF, HELD_HALF)
+           for v in [(r.get("j0") or {}).get(h)] if v is None or not (math.isfinite(v) and v > 0)]
+    if bad:
+        raise SystemExit(f"{name}: {len(bad)} scores are not a finite number above 0: {'; '.join(bad[:3])}")
+
+
 def score_doc(entry, recs, board):
     """(Pure.) score.json's body from an entry's clip records, in the layout `board_page.j0_of` reads: per built song
     "j0" (the held half B's J0: half A is in-sample for brd-ceil) and "j0_by_half" ({"A", "B"}), beside them Cen's J0,
-    ln(J0 / Cen's) per half and the knobs against the truth. Refuses a live built song with no record."""
+    ln(J0 / Cen's) per half and the knobs against the truth. Refuses a live built song with no record or with a score
+    that is not a number (`require_scores`)."""
     want = [t for t in live_tags(board, entry["scope"]) if song_of(board, t)["kind"] == "built"]
     miss = [t for t in want if t not in recs]
     if miss:
         raise SystemExit(f"{entry['name']}: {len(miss)} songs not rendered ({miss[:3]})")
+    require_scores(entry["name"], {t: recs[t] for t in want})
     per = {t: {"j0": recs[t]["j0"][HELD_HALF], "j0_by_half": dict(recs[t]["j0"]),
                **{k: recs[t][k] for k in ("cen_j0", "ln_vs_cen", "knobs", "preset_sha256", "levels_lufs")}}
            for t in want}

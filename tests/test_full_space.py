@@ -249,6 +249,19 @@ def test_answer_spring_on_and_families_at_S():
     assert y[("reverb", "reverbActive")] == "false" and y[("pr12Amp", "pr12Reverb")] == S[("pr12Amp", "pr12Reverb")]
 
 
+def test_a_switch_is_on_from_just_over_half_and_off_at_half():
+    """The flow audit's model-8: every test's switch heads read 0 or 1, so another threshold passed them all."""
+    S, D = _neutral_setting("pr12"), F.by_name()
+    _, swm, _ = F.cell_masks("pr12")
+    # every feature's own switch but the cabs' (both off: the likelier one is put on)
+    own = [n for i, n in enumerate(F.SW) if swm[i] and n.endswith("Active") and not n.endswith("CabActive")]
+    assert len(own) == 11
+    for p, on in ((0.51, True), (0.6, True), (0.5, False), (0.4, False)):
+        x = F.answer_settings("pr12", S, [0.5] * len(F.CONT), [p] * len(F.SW), [0, 0])
+        assert {n: x[(D[n].module, D[n].key)] for n in own} == dict.fromkeys(own, "true" if on else "false"), p
+        assert (float(x[F.SPRING["pr12"]]) > 0) == on, p
+
+
 def test_answer_never_has_both_cabs_off():
     S = _core()
     cont, sw, mics = _heads("pr12", S)

@@ -22,6 +22,22 @@ def _row(di, start, band="Band A", clean=True, disjoint=True, split="library", o
             "split": split, "training_ok": ok, "source": source}
 
 
+def test_the_plugins_latency_is_one_number_in_every_judge():
+    """The flow audit's RO-5: this module's copy could change unseen. The plugin puts a click out 50 to 54 samples late
+    on its three amps (measured 2026-12-29)."""
+    pytest.importorskip("numpy")
+    import inspect
+
+    from analysis.aligned import aligned_distance
+    from learn import board_realamp as RA
+    from learn import knob_ceiling as K
+    from learn import pipeline_fix as P
+
+    assert M.LATENCY == 52
+    assert {K.P.LATENCY, RA.RENDER_LATENCY, P.PANEL_LATENCY,
+            inspect.signature(aligned_distance).parameters["render_latency"].default} == {M.LATENCY}
+
+
 def test_training_ok_matches_clean_di():
     pytest.importorskip("numpy")
     from learn import clean_di as CD

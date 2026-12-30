@@ -1,10 +1,80 @@
 """The model path (`learn/product_path.py`): the window choice and the amp pick."""
 
 import json
+import math
 
 import pytest
 
 from learn import product_path as PP
+
+
+class _Stock:
+    """A renderer that puts out its guitar in stereo, the channels alike; `silent`: the kept renders (counted over the
+    whole step) that come out as exact silence."""
+    kept, silent = 0, ()
+
+    def __init__(self):
+        self.calls = 0
+
+    def render(self, di, sel, x):
+        import numpy as np
+
+        self.calls += 1
+        if self.calls == 1:                                                  # the discarded priming render
+            return np.stack([di, di], 1)
+        type(self).kept += 1
+        return np.stack([di, di], 1) * (type(self).kept not in self.silent)
+
+    def close(self):
+        pass
+
+
+def _stock_step(tmp_path, monkeypatch, silent=()):
+    """`cmd_render` on a made-up answers.json and two made-up stock guitars. -> (its folder, the guitars trimmed)."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn import amp_di_compare as A1
+    from learn import cc_build as CB
+    from learn import local_objective as LO
+    from learn import pretrain_set as PS
+    from learn import song_bank as SB
+
+    dis = {f"d{j}": (0.05 * (j + 1) * np.random.default_rng(j).standard_normal(int((PS.TRIM_S + PS.SEC_S + 0.25) * PS.SR)))
+           for j in range(2)}
+    (tmp_path / "plan.json").write_text(json.dumps({"stock": {"clean": [{"di": d, "di_path": d, "start_s": 0.0}
+                                                                         for d in dis]}}))
+    (tmp_path / "answers.json").write_text(json.dumps({
+        "cls": "clean", "model_lufs": -20.0,
+        "answers": {a: {"select": i, "settings": {"amp/gain": "0.5"}} for i, a in enumerate(PP.AMPS)}}))
+    monkeypatch.setattr(A1, "a1_dir", lambda: tmp_path)
+    monkeypatch.setattr(PS, "section_audio", lambda path, start: dis[path])
+    monkeypatch.setattr(SB, "measure", lambda x: x)
+    monkeypatch.setattr(LO, "_wait_cap", lambda: None)
+    monkeypatch.setattr(CB, "new_renderer", type("Stock", (_Stock,), {"kept": 0, "silent": silent}))
+    PP.cmd_render(type("A", (), {"dir": str(tmp_path)})())
+    lo, hi = int(PS.TRIM_S * PS.SR), int((PS.TRIM_S + PS.SEC_S) * PS.SR)
+    return tmp_path, [np.asarray(d, np.float32).astype(np.float64)[lo:hi] for d in dis.values()]
+
+
+@pytest.mark.parametrize("which", [1, 4, 6])
+def test_a_silent_stock_render_stops_the_model_route(tmp_path, monkeypatch, which):
+    """The flow audit's RO-1: only the discarded priming render was guarded, and one silent render of an amp's two sent
+    its output gain toward the +24 dB end."""
+    with pytest.raises(SystemExit, match="silent"):
+        _stock_step(tmp_path, monkeypatch, silent=(which,))
+    assert not (tmp_path / "renders.json").exists()
+
+
+def test_the_stock_renders_loudness_is_the_stereo_renders(tmp_path, monkeypatch):
+    """The flow audit's RO-5: read on a mono fold the level is 3.01 dB lower, and so is every output gain's reference."""
+    d, dis = _stock_step(tmp_path, monkeypatch)
+    from learn import song_aug as SA
+
+    rec = json.loads((d / "renders.json").read_text())
+    want = [SA.lufs(x) + 10 * math.log10(2) for x in dis]
+    assert set(rec["lufs"]) == set(PP.AMPS)
+    for got in rec["lufs"].values():
+        assert got == pytest.approx(want, abs=1e-6)
 
 
 def test_the_pick_is_the_least_mean_cosine_distance():
