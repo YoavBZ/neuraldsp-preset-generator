@@ -366,7 +366,7 @@ def test_the_chain_equals_the_products_search_on_its_fallbacks(mode, cls, tmp_pa
     from tests.test_product_rebuild import _carrier_ok, _dir, _run, _Stubs
 
     _Stubs(monkeypatch, forms=(mode != "start_forms"), start_value=(_m.inf if mode == "start_score" else 0.5))
-    bad = (lambda x, g: (None, {"why": "half B under 0.8 active"}))
+    bad = (lambda x, g, **_: (None, {"why": "half B under 0.8 active"}))
     carrier = bad if mode == "carrier" else _carrier_ok
     monkeypatch.setattr(PR, "lufs_carrier_checks", carrier)
     rule = carrier if cls == "clean" else None
@@ -387,11 +387,11 @@ def test_the_chain_levels_a_clean_song_by_the_lufs_step(tmp_path, monkeypatch):
     _Stubs(monkeypatch)
     seen = []
 
-    def lufs(x, g):
+    def lufs(x, g, **_):
         seen.append(len(x))
         return _carrier_ok(x, g)
 
-    def rule(x, g):
+    def rule(x, g, **_):
         raise AssertionError("brd-one used the clean carrier rule")
     monkeypatch.setattr(PR, "lufs_carrier_checks", lufs)
     monkeypatch.setattr(BB, "carrier_checks", rule)
@@ -409,7 +409,7 @@ def test_a_failed_lufs_carrier_gives_brd_models_preset_with_its_reason(tmp_path,
     from tests.test_product_rebuild import MODEL_SETTINGS, _dir, _Stubs
 
     _Stubs(monkeypatch)
-    monkeypatch.setattr(PR, "lufs_carrier_checks", lambda x, g: (None, {"why": "half B under 0.8 active"}))
+    monkeypatch.setattr(PR, "lufs_carrier_checks", lambda x, g, **_: (None, {"why": "half B under 0.8 active"}))
     d = _dir(tmp_path, cls="clean")
     PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 2.0)
     r = _chain(d, tmp_path, "lufs", None)

@@ -82,6 +82,7 @@ from learn import board_rebuild2_run as P2  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 from learn import board_retrain as BT  # noqa: E402
 from learn import board_search_run as BSR  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 REBUILD2 = BT.REBUILD2
 RECIPE = BT.RECIPE
@@ -213,7 +214,7 @@ class Ctx(BSR.Ctx):
             return self._carrier_checks(x, gin)
         from learn import board_build as BB
 
-        return BB.carrier_checks(x, gin)
+        return BB.carrier_checks(x, gin, placement=CP.ENVELOPE)           # brdt-1's reading, as sealed
 
     def broken_checks(self, x, stem):
         return (self._broken_checks or broken_checks)(x, stem)

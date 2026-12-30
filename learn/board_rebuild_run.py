@@ -59,6 +59,7 @@ if str(PLUGIN_ROOT) not in sys.path:
 from learn import board as B  # noqa: E402  (stdlib at import)
 from learn import board_rebuild as RB  # noqa: E402
 from learn import board_search_run as BSR  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 PLAN_DOC = "the brd-rebuild plan (handover plans/brd-rebuild-plan.md; docs/board-plan.md, T4b)"
 ABOUT = ("brd-rebuild: brd-ceil's search (C2's staging, the J0 judge on half A, lag 0) through a dry guitar rebuilt from "
@@ -153,7 +154,8 @@ save_once, read_json = BSR.save_once, BSR.read_json
 class Ctx(BSR.Ctx):
     """brd-search's run context (the ledger, the renderer, the mic lists, the code and machine checks) with this run's
     injectables: `recipe(fold, stem, data)` (the rebuild; default: torch in the demucs venv) and `carrier_checks`
-    (default: `board_build.carrier_checks`). Nothing here reads truth/, draw.json, a board carrier or a board score."""
+    (default: `board_build.carrier_checks` with `placement`'s reading). Nothing here reads truth/, draw.json, a board
+    carrier or a board score."""
 
     def __init__(self, *a, recipe=None, carrier_checks=None, **k):
         super().__init__(*a, **k)
@@ -170,7 +172,12 @@ class Ctx(BSR.Ctx):
             return self._carrier_checks(x, gin)
         from learn import board_build as BB
 
-        return BB.carrier_checks(x, gin)
+        return BB.carrier_checks(x, gin, placement=self.placement())
+
+    def placement(self):
+        """The reading of a carrier's place (`carrier_placement`): brdr-1 and the card check, this context's own runs,
+        were sealed under the boards' earlier one. A new run on this context overrides it (page runs: `Page2`)."""
+        return CP.ENVELOPE
 
 
 def torch_recipe(data, net_check=None):

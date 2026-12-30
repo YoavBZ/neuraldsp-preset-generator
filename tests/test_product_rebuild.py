@@ -131,7 +131,7 @@ def _avg(tmp_path, ok=True):
     return p, (lambda q: RB.AVERAGE_SHA if ok else "0" * 64)
 
 
-def _carrier_ok(x, gin):
+def _carrier_ok(x, gin, **_):
     import numpy as np
 
     return np.asarray(x, np.float32) * 0.5, {"why": None, "finite": True, "samples": len(x), "activity": {"A": 1.0},
@@ -521,11 +521,11 @@ def test_crunch_takes_brd_dyns_levelling_and_no_average_pin(tmp_path, monkeypatc
     _Stubs(monkeypatch)
     seen = []
 
-    def lufs(x, g):
+    def lufs(x, g, **_):
         seen.append(len(x))
         return _carrier_ok(x, g)
 
-    def rule(x, g):
+    def rule(x, g, **_):
         raise AssertionError("crunch used the clean carrier rule")
     monkeypatch.setattr(BB, "carrier_checks", rule)
     r = _crunch_run(d, tmp_path, monkeypatch, carrier=lufs, avg_ok=False)      # a wrong average: never read
@@ -561,7 +561,7 @@ def test_every_crunch_fallback_gives_brd_models_preset(code, tmp_path, monkeypat
     carrier = _carrier_ok
     stubs = {}
     if code == "carrier":
-        def carrier(x, g):
+        def carrier(x, g, **_):
             return None, {"why": "placed -3.0 ms off", "finite": True, "placement_ms": -3.0}
     if code == "start_forms":
         stubs["forms"] = False
@@ -597,7 +597,7 @@ def test_a_near_silent_stem_warns_and_the_preset_is_unchanged(tmp_path, monkeypa
     quiet = (w["stem"] * 1e-3).astype(np.float32)                                # about -80 dB rms
     np.savez(d / "window.npz", mix=w["mix"], stem=quiet, sep_mix=w["sep_mix"])
     _Stubs(monkeypatch)
-    r = _crunch_run(d, tmp_path, monkeypatch, carrier=lambda x, g: (None, {"why": "silent", "finite": True}))
+    r = _crunch_run(d, tmp_path, monkeypatch, carrier=lambda x, g, **_: (None, {"why": "silent", "finite": True}))
     assert r["stem_rms_db"] < -50 and "almost no guitar" in r["warning"]
     _is_model_fallback(r, "carrier")
     loud = PR.do_search(_dir(tmp_path, cls="crunch", name="bbbbbbbbbbbb"), route="model")
@@ -605,17 +605,19 @@ def test_a_near_silent_stem_warns_and_the_preset_is_unchanged(tmp_path, monkeypa
 
 
 def test_the_crunch_carrier_record_equals_brdd1s_on_the_same_arrays(tmp_path):
-    """The product's default crunch carrier check (no stub) against brdd-1's `PageDyn.carrier_checks` on the same
-    `silence_plus` arrays: the same carrier and the same check."""
+    """The product's crunch carrier check (no stub) with the reading brdd-1 was sealed under, against brdd-1's
+    `PageDyn.carrier_checks` on the same `silence_plus` arrays: the same carrier and the same check. (The product's own
+    reading of the place: tests/test_carrier_placement.py.)"""
     np = pytest.importorskip("numpy")
     pytest.importorskip("pyloudnorm")
     from learn import board_dyn_page_run as BDR
     from learn import board_rebuild_run as R
+    from learn import carrier_placement as CP
     from learn import scratch_search as SS
 
     d = _dir(tmp_path, cls="crunch")
     PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 0.5)
-    cj = PR.do_carrier(d, levelling="lufs")
+    cj = PR.do_carrier(d, levelling="lufs", placement=CP.ENVELOPE)
     car, chk = BDR.PAGE.carrier_checks(R.silence_plus(np.load(d / "rebuilt.npy")), R.silence_plus(PR.stem_of(d)))
     assert cj["levelling"] == "lufs"
     assert cj["check"] == {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")}

@@ -238,6 +238,11 @@ are now available through Git history. Commands in their plans describe the orig
   the guards and the interfaces; the draw and the recipe are sealed; A1's rerun read TKR-ok and A2 TKS-works; Phase B has the user's yes, its code is in, and it has not run. A row per control is in
   [full-controls-plan.md](full-controls-plan.md#tone-king-x-every-manifest-key-111-2026-12-19).
 
+  **The carrier's place, read by the phase** (2026-12-30, the full-flow audit's finding R-1, its own section of the same
+  plan; code `learn/carrier_placement.py`, tests `tests/test_carrier_placement.py`; ledger `phase_product_carrier_placement`):
+  the check of where the rebuilt guitar sits refused 7 of 84 built songs wrongly; the new reading takes all 7 and loses none.
+  Runs sealed under the old one ask for it by name. Zero renders; not in a product version yet.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan
   part given an audio file of the song: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),

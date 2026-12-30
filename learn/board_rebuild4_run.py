@@ -40,6 +40,7 @@ from learn import board_rebuild3 as R3  # noqa: E402
 from learn import board_rebuild3_run as P3  # noqa: E402
 from learn import board_rebuild4 as R4  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 save_once, read_json = R.save_once, R.read_json
 
@@ -376,6 +377,7 @@ class Page4(P3.Page3):
     BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = True, True, True
     TALLY = True
     LETTERS_PER_STRATUM = True
+    PLACEMENT = CP.ENVELOPE                        # as sealed (`board_rebuild2_run.placement_of`)
     ABOUT_REBUILD = R.ABOUT + "; page 4 (brdr-4): clean songs on backings fold 2 never saw, under their own root"
     ABOUT_MODEL = ("brd-model on brdr-4's clean songs: the product's model path at 0.7.130 (product_path answers, "
                    "render, pick), sealed in models.json (phase_board_rebuild_page4_models)")

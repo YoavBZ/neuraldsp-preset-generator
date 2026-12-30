@@ -509,7 +509,7 @@ def test_the_levelling_is_a_parameter_and_rule_equals_the_boards_carrier_check(m
     x, gin = np.concatenate([np.zeros(D.LEAD), body]), np.concatenate([np.zeros(D.LEAD), body])
     ctx = C.Ctx(data="/made/up", guard=False, lufs=lambda v: 2.0 * np.asarray(v))
     car, rec = C.checked_carrier(ctx, x, gin, "rule")
-    want, wrec = BB.carrier_checks(x, gin)
+    want, wrec = BB.carrier_checks(x, gin, placement="envelope")          # this check's reading, as sealed
     assert np.array_equal(car, want) and {k: rec[k] for k in wrec} == wrec and rec["levelling"] == "rule"
     car, rec = C.checked_carrier(ctx, x, gin, "lufs")
     assert np.allclose(car, 2.0 * x) and rec["why"] is None and rec["placement_ms"] == 0.0

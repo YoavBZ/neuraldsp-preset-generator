@@ -36702,6 +36702,49 @@
      "enough_for_a_page": true,
      "renders": 3609
     }
+   },
+   "phase_product_carrier_placement": {
+    "date": "2026-12-30",
+    "source": "the full-flow audit's finding R-1 and its independent check (CONFIRMED WITH CORRECTIONS)",
+    "what": "the reading of where the rebuilt guitar (the carrier) sits in time against the separated guitar: learn/carrier_placement.py PHASE, the default of the product and of new board runs",
+    "cause": "scratch_codec.envelope_lag_ms's 1-ms level curve follows single swings of the wave; drive followed by a low cut changes which swing is the loud one",
+    "reading": {
+     "name": "phase",
+     "band_hz": [
+      80,
+      2000
+     ],
+     "search_samples": 4800,
+     "lead_samples": -52,
+     "floor": 9.0,
+     "limit_samples": 48
+    },
+    "floor_by": "the coordinator's decision: chosen on one half of the players, sessions or recordings it lands at 9.2 to 10.9 on the other; 12 refuses more right guitars",
+    "limit_by": "under the 52-sample lead, so the bare stem and the backing (lag 0) are refused",
+    "built_songs": {
+     "n": 84,
+     "accepted_before": 74,
+     "accepted_after": 81,
+     "gained": [
+      "4292aaf3e98d",
+      "730de6fd6f94",
+      "135c131bd235",
+      "0445c76d197b",
+      "8a64ed9e8177",
+      "b4e3699d0013",
+      "b8b74bdbd731"
+     ],
+     "lost": [],
+     "same_carrier_where_both_pass": 74,
+     "still_refused": {
+      "activity": 2,
+      "no_rebuild": 1
+     }
+    },
+    "old_reading": "envelope, by name only: every run sealed under it asks for it and replays as sealed (84 of 84 carrier.json records equal main's); a record that names no reading was read by it",
+    "renders": 0,
+    "heard": false,
+    "ships": "no product version carries it: the user's call after the 7 songs' searched presets are read against brd-model's by the score"
    }
   }
  ],

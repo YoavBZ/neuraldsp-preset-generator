@@ -43,6 +43,7 @@ from learn import board_rebuild2 as R2  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 from learn import board_search_run as BSR  # noqa: E402
 from learn import board_split as SPL  # noqa: E402  (stdlib at import)
+from learn import carrier_placement as CP  # noqa: E402
 
 ABOUT_REBUILD = R.ABOUT + "; page 2 (brdr-2): the screen songs, under the screen root"
 ABOUT_MODEL = ("brd-model on the screen songs: the product's model path at 0.7.130 (product_path render then pick, the "
@@ -132,6 +133,15 @@ class Ctx(R.Ctx):
         if self._carrier_checks is None and hasattr(self.pg, "carrier_checks"):
             return self.pg.carrier_checks(x, gin)
         return super().carrier_checks(x, gin)
+
+    def placement(self):
+        return placement_of(self.pg)
+
+
+def placement_of(pg):
+    """A page's reading of a carrier's place (`carrier_placement`): the one its own adapter names, else PHASE. Never
+    inherited: the sealed pages name ENVELOPE, and a new page's adapter often extends one of them."""
+    return vars(type(pg)).get("PLACEMENT", CP.PHASE)
 
 
 def no_rebuild_allowed(ctx):
@@ -402,7 +412,8 @@ def do_carriers(ctx, offsets=True):
                                           R.silence_plus(stem))
         cars[t] = car
         rows[t] = {"fold": r["fold"], "flag": folds["songs"][t]["flag"], "cls": draw[t]["cls"],
-                   "check": {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")},
+                   "check": {**{k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")},
+                             **CP.fields(chk)},
                    "preview": _pg(ctx).preview_problems(t, chk, _pg(ctx).preview(ctx)),
                    "carrier_sha256": None if car is None else SS.npy_sha(car),
                    "carrier_offset_db": R.balance_offset_db(car) if (offsets and car is not None) else None}
@@ -1227,6 +1238,7 @@ class Page2:
     TALLY = False                                  # amendment 11's move tally beside (the pages after 2026-12-05)
     LETTERS_PER_STRATUM = False                    # brdr-4: the letters balanced within each session on its own
     NO_REBUILD_FALLBACK = False                    # brdd-1: a near-silent stem's non-finite rebuild is a fallback
+    PLACEMENT = CP.ENVELOPE                        # the reading of a carrier's place, as sealed (`placement_of`)
 
     def search_kw(self, ctx):
         """`board_search_run.stage`'s extra arguments: none (C1a's space, the pinned step 1, step 2 and the final)."""

@@ -590,13 +590,15 @@ def product_search(d, part, x32, ref, start, stem, make, lists, log):
     return rec, renders, code
 
 
-def chain(d, levelling, make=None, lists=None, log=print, search=None, carrier_checks=None, average_path=None):
+def chain(d, levelling, make=None, lists=None, log=print, search=None, carrier_checks=None, average_path=None,
+          placement=None):
     """brd-one's chain after the rebuild, on a product folder (`product_rebuild`'s files: window, preset.json for the
     class, rebuild.json and rebuilt.npy): the carrier levelled by `levelling` (`product_rebuild.do_carrier`), the start
     form, the search (`search`, default `product_search`), the time-effects check, brd-tame's steps and the output level
     (`product_rebuild.tame`), each declared failure giving brd-model's preset with its reason. `product_rebuild.do_search`
     with the levelling a parameter in place of `LEVELLING[cls]` and the entry named brd-one (a test holds the two
-    equal). -> route.json's body (written once; an existing one is returned)."""
+    equal). `placement`: the reading of the carrier's place (`carrier_placement`, None: the product's).
+    -> route.json's body (written once; an existing one is returned)."""
     from learn import board as B
     from learn import board_search_run as BSR
     from learn import product_rebuild as PR
@@ -616,7 +618,8 @@ def chain(d, levelling, make=None, lists=None, log=print, search=None, carrier_c
     rb = PR._read(PR._p(d, "rebuild"))
     if rb is None:
         raise SystemExit(f"{PR._p(d, 'rebuild')}: no rebuild")
-    cj = PR.do_carrier(d, carrier_checks=carrier_checks, average_path=average_path, levelling=levelling)
+    cj = PR.do_carrier(d, carrier_checks=carrier_checks, average_path=average_path, levelling=levelling,
+                       placement=placement)
     hashes = {"stem": rb.get("stem_sha256"), "di": rb.get("di_sha256"), "carrier": cj.get("carrier_sha256"),
               "net": rb.get("net_sha256"), "average": rb.get("average_sha256")}
 
