@@ -56,8 +56,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import pathlib
+import re
 import shlex
 import subprocess
 import sys
@@ -111,6 +113,10 @@ OLD_ROUTE_LEVEL = ("Note: the output gain is brd-model's: this route record pred
                    "(use a new --work to get it)")
 OLD_ROUTE_TAME = ("Note: not trimmed back: this route record predates 0.7.140's brd-tame steps (use a new --work to get "
                   "them)")
+OLD_PLACEMENT = ("Note: this folder's rebuilt guitar was refused by the older check of its place (use a new --work to try "
+                 "the route again)")
+CARRIER_REFUSED = "the rebuilt guitar could not be used: "      # then `carrier_words`, in the `Route:` line
+NO_CARRIER_WHY = "the reason was not recorded"
 REASONS = {                                     # why the preset is brd-model's, in the `Route:` line
     "forced": "asked for with --route model",
     "version": "version not heard (the rebuild route runs on --version stem only)",
@@ -259,12 +265,60 @@ def route_line(route: str, cls: str, reason=None, text=None, level=None) -> str:
     """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (<class>)` or `Route:
     the model (fallback: <reason>)` (a forced `--route model` reads "asked for with --route model" on both classes);
     `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the stage's own words for a
-    declared fallback (route.json's `fallback`). `level`: the rebuild route's `output_gain` record (`level_note`)."""
+    declared fallback (route.json's `fallback`; a refused rebuilt guitar's from `carrier_words`). `level`: the rebuild
+    route's `output_gain` record (`level_note`)."""
     if route == "rebuild":
         return f"Route: rebuild and search ({cls})" + level_note(level)
     if reason in (None, "class"):                 # "class": a class whose table entry is the model (none since 0.7.133)
         return f"Route: the model ({cls})"
     return f"Route: the model (fallback: {text or REASONS.get(reason, reason)})"
+
+
+def carrier_words(cj) -> tuple:
+    """(Pure.) Why the rebuilt guitar (the carrier) was refused, in a user's words, from carrier.json's `check.why`.
+    -> (words, never empty; whether the older check of its place refused it).
+
+    `why` is written by `learn/board.carrier_refusal` and the two carrier checks that call it. The reasons of
+    `learn/carrier_placement` are plain words and pass as they are, as does one not known here; the short codes are put
+    into words. The older check of the place wrote "placed N ms off" and no `reading` in its record; the present one
+    always names its reading and never writes "placed". A refusal made before the place is read (not finite, silent)
+    names no reading either, so both signs are needed."""
+    from learn import carrier_placement as CP       # standard library at import
+
+    check = cj.get("check") if isinstance(cj, dict) else None
+    check = check if isinstance(check, dict) else {}
+    why = check.get("why")
+    why = " ".join(why.split()) if isinstance(why, str) else ""
+    if why.startswith("placed") and CP.reading_of(cj) == CP.ENVELOPE:
+        m = re.match(r"placed (-?\d+(?:\.\d+)?) ms off, outside \+-(\d+(?:\.\d+)?) ms", why)
+        if not m:
+            return "the older check could not read its place against the separated guitar", True
+        ms = float(m[1])
+        return (f"the older check of its place read it {abs(ms):g} ms too {'late' if ms > 0 else 'early'} against the "
+                f"separated guitar (at most {m[2]} ms)"), True
+    m = re.match(r"half (A|B|A, B) under (\d+(?:\.\d+)?) active", why)
+    if m:
+        halves = m[1].split(", ")
+        where = "both halves" if len(halves) == 2 else {"A": "the first half", "B": "the second half"}[halves[0]]
+        act = check.get("activity") if isinstance(check.get("activity"), dict) else {}
+        shares = [act.get(h) for h in halves]
+        said = ""
+        if all(isinstance(v, (int, float)) and math.isfinite(v) for v in shares):      # rounded down: never "80%" refused
+            said = (f" ({' and '.join(f'{math.floor(100 * v + 1e-9)}%' for v in shares)} of the time, at least "
+                    f"{100 * float(m[2]):.0f}% is needed)")
+        return f"it sounds for too little of {where} of the window{said}", False
+    if re.match(r"\S+ samples, not \d+", why):
+        return "it has the wrong length", False
+    return {"": NO_CARRIER_WHY, "not finite": "its audio is broken (some of its samples are not numbers)",
+            "silent": "it is silent"}.get(why, why), False
+
+
+def read_carrier(work: pathlib.Path):
+    """The work folder's carrier.json, or None when it is missing or not readable."""
+    try:
+        return json.loads((work / "carrier.json").read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def canonical_gate(settings: dict, model: dict, cls: str = "clean") -> tuple:
@@ -396,6 +450,9 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
             out["reason"] = why
         elif r["route"] == "model":
             out.update(reason=r.get("reason"), text=r.get("fallback"), renders=int(r.get("renders") or 0))
+            if r.get("reason") == "carrier":           # route.json says only that it failed; carrier.json says why
+                why, out["old_placement"] = carrier_words(read_carrier(args.work))
+                out["text"] = CARRIER_REFUSED + why
         else:
             settings, changed = canonical_gate(r["settings"], pre["settings"], pre["cls"])
             out.update(route="rebuild", reason=None, gate_changed=changed, renders=int(r.get("renders") or 0),
@@ -644,6 +701,8 @@ def run(args) -> None:
         print(OLD_ROUTE_LEVEL)
     if chosen["route"] == "rebuild" and not chosen.get("tame"):
         print(OLD_ROUTE_TAME)
+    if chosen.get("old_placement"):
+        print(OLD_PLACEMENT)
     if delay is not None:
         print(delay_line(delay))
     if canary is not None:

@@ -142,10 +142,10 @@ You don't have to use the slash commands — just describing what you want
     rebuild net the product runs was heard on 8 of them: 5 closer, 3 level). On crunch,
     narrowly: closer on 8 of 13 built crunch songs, level on 3, the other way on 2 (share
     0.73 [0.54, 0.92] at 90%; 11 of the 13 on one player's DIs, 3 sessions; 5 of 18 fell back
-    to the model's preset). On those songs the product's own run is equal by the score
-    to the heard presets (5 of 13 exact, 10 of 13 the same sound by a null check, not
-    heard). On both classes the noise gate is the model's (on crunch it scores closer or
-    equal where it acts; not heard). Any stop of the route gives the model's preset, and
+    to the model's preset, 4 of them through a check that has since been corrected). On
+    those songs the product's own run is equal by the score to the heard presets (5 of 13
+    exact, 10 of 13 the same sound by a null check, not heard). On both classes the noise
+    gate is the model's (on crunch it scores closer or equal where it acts; not heard). Any stop of the route gives the model's preset, and
     the output says which route made it. If audio matching itself stops, research
     answers. Not covered by that evidence: its own choice of window, a wrong class,
     research's effects, released songs, and your own guitar through it

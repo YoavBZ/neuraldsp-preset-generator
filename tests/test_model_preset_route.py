@@ -144,8 +144,8 @@ def test_the_route_line_takes_one_of_three_forms():
     assert M.route_line("model", "crunch", "forced") == "Route: the model (fallback: asked for with --route model)"
     assert M.route_line("model", "clean", "forced") == "Route: the model (fallback: asked for with --route model)"
     assert M.route_line("model", "clean", "stopped") == "Route: the model (fallback: the search stopped)"
-    assert M.route_line("model", "clean", "carrier", "the carrier failed its checks") == \
-        "Route: the model (fallback: the carrier failed its checks)"
+    assert M.route_line("model", "clean", "start_miss", "the start check missed") == \
+        "Route: the model (fallback: the start check missed)"
     for code in M.REASONS:
         assert M.route_line("model", "clean", code).startswith("Route: the model (fallback: ")
 
@@ -239,7 +239,7 @@ def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch
     ({"rebuild": (1, None)}, "fallback: the rebuild stage stopped"),
     ({}, "fallback: the search stopped"),                                           # exit 0, no route.json
     ({"search": (0, ("route.json", route_rec("model", reason="carrier", fallback="the carrier failed its checks")))},
-     "fallback: the carrier failed its checks"),                                    # a declared fallback
+     "fallback: the rebuilt guitar could not be used: the reason was not recorded"),     # a declared fallback
     ({"search": (0, ("route.json", route_rec(amp="ac20")))}, "fallback: the search's record is not readable"),
 ])
 def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch, capsys, behave, said):
@@ -276,7 +276,8 @@ def test_a_crunch_fallback_gives_brd_models_preset_and_names_it(env, monkeypatch
     out = env / "o.xml"
     run(work, song, out, cls="crunch")
     assert values(out)["pr12Amp/pr12Volume"] == "0.4" and values(out)["parameters/gateThreshold"] == "-62.5"
-    assert "Route: the model (fallback: the carrier failed its checks)" in capsys.readouterr().out
+    assert "Route: the model (fallback: the rebuilt guitar could not be used: the reason was not recorded)" in \
+        capsys.readouterr().out                                                # no carrier.json here
 
 
 def test_the_stages_near_silent_warning_is_said_and_logged(env, monkeypatch, capsys):
@@ -448,6 +449,131 @@ def test_a_route_record_made_before_brd_tame_says_it_is_not_trimmed(env, monkeyp
         said = capsys.readouterr().out
         assert said.count(M.OLD_ROUTE_TAME) == notes, name
     assert "predates 0.7.140" in M.OLD_ROUTE_TAME
+
+
+# --- a refused rebuilt guitar: why, in a user's words, and the folder the older check refused ---------------------------
+
+SAMPLES = 492000                                                     # learn/board.CARRIER_SAMPLES (held equal below)
+OLD = {"finite": True, "samples": SAMPLES, "activity": {"A": 1.0, "B": 1.0}, "placement_ms": -4.0}    # no `reading`
+NEW = {**OLD, "placement_ms": 5.25, "reading": "phase", "delay_samples": 200, "peak_height": 20.0}
+CARRIER_RECORDS = {              # name: (carrier.json's check before its `why`, what the user reads, the older check's?)
+    "not finite": ({**OLD, "finite": False, "activity": None, "placement_ms": None},
+                   "its audio is broken (some of its samples are not numbers)", False),
+    "length": ({**OLD, "samples": 480000, "placement_ms": None}, "it has the wrong length", False),
+    "first half": ({**NEW, "activity": {"A": 28 / 45, "B": 1.0}},
+                   "it sounds for too little of the first half of the window (62% of the time, at least 80% is needed)",
+                   False),
+    "second half": ({**NEW, "activity": {"A": 1.0, "B": 35 / 44}},                                      # 79.5%: not "80%"
+                    "it sounds for too little of the second half of the window (79% of the time, at least 80% is needed)",
+                    False),
+    "both halves": ({**OLD, "activity": {"A": 0.5, "B": 0.25}},             # an older record, not refused for its place
+                    "it sounds for too little of both halves of the window (50% and 25% of the time, at least 80% is "
+                    "needed)", False),
+    "activity unread": ({**OLD, "activity": None}, "it sounds for too little of both halves of the window", False),
+    "not measured": ({**OLD, "placement_ms": None}, "its place against the separated guitar was not measured", False),
+    "no match": ({**NEW, "peak_height": 5.2, "placement_ms": None},
+                 "the rebuilt guitar does not match the separated one at any delay (the best match stands 5.2 times over "
+                 "the rest, a clear one at least 9)", False),
+    "late": (NEW, "the rebuilt guitar sits 5.2 ms too late against the separated one (at most 1 ms)", False),
+    "early": ({**NEW, "delay_samples": -200},
+              "the rebuilt guitar sits 3.1 ms too early against the separated one (at most 1 ms)", False),
+    "older, early": (OLD, "the older check of its place read it 4 ms too early against the separated guitar (at most 2 "
+                          "ms)", True),
+    "older, late": ({**OLD, "placement_ms": 12.0}, "the older check of its place read it 12 ms too late against the "
+                                                   "separated guitar (at most 2 ms)", True),
+}
+
+
+def refused(check):
+    """carrier.json as `learn/product_rebuild.do_carrier` writes a refusal."""
+    return {"schema": "product-carrier-1", "levelling": "rule", "fallback": "carrier", "check": check,
+            "carrier_sha256": None}
+
+
+@pytest.mark.parametrize("name", CARRIER_RECORDS)
+def test_every_refusal_of_the_rebuilt_guitar_reads_as_plain_words(name):
+    """`why` is the learning code's own (`board.carrier_refusal`), so a reworded reason fails here."""
+    from learn import board as B
+
+    rec, words, old = CARRIER_RECORDS[name]
+    assert B.CARRIER_SAMPLES == SAMPLES
+    why = B.carrier_refusal(rec)
+    assert why and M.carrier_words(refused({**rec, "why": why})) == (words, old)
+    assert not any(x in words for x in ("{", "None", "nan", "carrier", "finite", "+-", "active"))
+
+
+def test_the_two_codes_the_checks_write_themselves_are_put_into_words():
+    np = pytest.importorskip("numpy")
+    from learn import board_build as BB
+    from learn import board_dyn as D
+
+    for x, why, words in ((np.zeros(SAMPLES), "silent", "it is silent"),
+                          (np.full(SAMPLES, np.nan), "not finite", CARRIER_RECORDS["not finite"][1])):
+        for car, rec in (BB.carrier_checks(x, x), D.carrier_check(x, x, "lufs")):
+            assert car is None and rec["why"] == why and M.carrier_words(refused(rec)) == (words, False)
+
+
+@pytest.mark.parametrize("cj", [None, [], "x", {}, {"check": None}, {"check": "x"}, refused({}), refused({"why": None}),
+                                refused({"why": ""}), refused({"why": "  "}), refused({"why": 3})])
+def test_a_missing_or_empty_reason_is_said_as_such(cj):
+    assert M.carrier_words(cj) == ("the reason was not recorded", False)
+
+
+def test_a_reason_not_known_here_passes_as_it_is_and_an_unreadable_old_place_is_said():
+    assert M.carrier_words(refused({"why": "it is out of\n tune"})) == ("it is out of tune", False)
+    for ms in ("None", "nan"):
+        assert M.carrier_words(refused({"why": f"placed {ms} ms off, outside +-2 ms"})) == \
+            ("the older check could not read its place against the separated guitar", True)
+    odd = {**OLD, "activity": {"A": float("nan"), "B": 1.0}, "why": "half A under 0.8 active ({'A': nan, 'B': 1.0})"}
+    assert M.carrier_words(refused(odd)) == ("it sounds for too little of the first half of the window", False)
+    assert M.carrier_words(refused({**NEW, "why": "placed oddly"})) == ("placed oddly", False)     # a named reading: not old
+
+
+def carrier_folder(tmp_path, cj, reason="carrier", cls="clean"):
+    rec = route_rec("model", cls=cls, reason=reason, fallback="the carrier failed its checks", levelling=M.LEVELLING[cls])
+    work, song = work_dir(tmp_path, cls=cls, route=rec)
+    (work / "rebuild.json").write_text("{}")
+    if cj is not None:
+        (work / "carrier.json").write_text(cj if isinstance(cj, str) else json.dumps(cj))
+    return work, song
+
+
+@pytest.mark.parametrize("cls", ["clean", "crunch"])
+@pytest.mark.parametrize("name", ["older, early", "late", "no match", "first half", "both halves", "missing", "broken"])
+def test_a_song_run_again_in_its_folder_says_why_and_only_the_older_check_gets_the_note(env, monkeypatch, capsys, name,
+                                                                                        cls):
+    from learn import board as B
+
+    if name in CARRIER_RECORDS:
+        rec, words, old = CARRIER_RECORDS[name]
+        cj = refused({**rec, "why": B.carrier_refusal(rec)})
+    else:
+        cj, words, old = {"missing": None, "broken": "{"}[name], "the reason was not recorded", False
+    work, song = carrier_folder(env, cj, cls=cls)
+    patch_stages(monkeypatch, Stages(work))
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a route stage ran"))
+    run(work, song, env / "o.xml", cls=cls)
+    line = f"Route: the model (fallback: the rebuilt guitar could not be used: {words})"
+    said = capsys.readouterr().out
+    assert f"\n{line}\n" in said and "failed its checks" not in said
+    assert said.count("Note: this folder's rebuilt guitar was refused by the older check of its place (use a new --work "
+                      "to try the route again)\n") == said.count("older check of its place (use") == int(old)
+    assert values(env / "o.xml")["pr12Amp/pr12Volume"] == "0.4"                         # brd-model's preset, as before
+    assert json.loads((work / "run.json").read_text())["line"] == line
+
+
+def test_the_note_needs_the_rebuilt_guitars_own_refusal(env, monkeypatch, capsys):
+    """An older place refusal in carrier.json says nothing where the route fell back for another reason, or was not
+    asked for."""
+    cj = refused({**OLD, "why": "placed -4.0 ms off, outside +-2 ms"})
+    for name, reason, extra, words in (("a", "average", [], "the carrier failed its checks"),
+                                       ("b", "carrier", ["--route", "model"], "asked for with --route model")):
+        (env / name).mkdir()
+        work, song = carrier_folder(env / name, cj, reason=reason)
+        M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / f"{name}.xml"), "--write-only",
+                                           *extra]))
+        said = capsys.readouterr().out
+        assert f"Route: the model (fallback: {words})\n" in said and "older check" not in said
 
 
 def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):
