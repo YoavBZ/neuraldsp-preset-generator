@@ -140,10 +140,10 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      preset, whether the window came from `--part`, `--start` or the whole song. Ask the user for a part where the
      guitar plays clearly and run it in a new `--work`; with none, answer by research. If the message says that the song
      file is almost silent there, ask for a louder part or a louder copy of the song. A folder made before this check
-     (2026-12-30) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
+     (0.7.149) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
    - **A silent test render.** Exact silence stops the run at the render stage, with no preset written. Run the same
      command again once: it redoes only the renders and what follows them. If it stops again, answer by research and
-     tell the user why. An almost silent render, or a silent one in a folder made before this stop (2026-12-30), still
+     tell the user why. An almost silent render, or a silent one in a folder made before this stop (0.7.149), still
      gives a preset, with a `Warning:` line that names the amp: run the song again in a new `--work`, and tell the user
      if the warning stays.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
@@ -162,7 +162,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      at its end (about 4 minutes). If the search stops, the script still writes the model's preset and names the stop.
    - **A work folder answers only the song file and the part it was made with.** If the file has changed since, or
      `--part` is dropped, the script stops and asks for a new `--work`. A folder from before the script kept the file's
-     hash (`WORK_DIR/asked.json`) can't tell that its file has changed.
+     hash (`WORK_DIR/asked.json`, 0.7.149) can't tell that its file has changed.
      `--write-only` doesn't check whether the song or the part changed: it writes what the folder holds.
    - **The delay reader, only when asked for:** add `--delay-reader` to this command. It is the real-song test's third
      arm, a candidate, never a default. Give research's delay mix and feedback as `--delay-mix` and `--delay-feedback`

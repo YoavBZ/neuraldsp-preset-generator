@@ -147,7 +147,11 @@ You don't have to use the slash commands — just describing what you want
     exact, 10 of 13 the same sound by a null check, not heard). On both classes the noise
     gate is the model's (on crunch it scores closer or equal where it acts; not heard). Any stop of the route gives the model's preset, and
     the output says which route made it. If audio matching itself stops, research
-    answers. Not covered by that evidence: its own choice of window, a wrong class,
+    answers. Since 0.7.149 it stops and says why in four cases where it used to give a
+    preset anyway: there is almost no guitar in the 10 s it reads; the song file has
+    changed since its work folder was made; a finished song is run again in that folder
+    without the part or start it was made with; or a test render comes out silent. A part
+    at the very start or end of a file now works. Not covered by that evidence: its own choice of window, a wrong class,
     research's effects, released songs, and your own guitar through it
     ([model-path.md](reference/model-path.md)).
   - **Give it a time** where the guitar plays clearly. Without one it can't find the

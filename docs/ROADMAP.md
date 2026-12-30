@@ -370,6 +370,12 @@ lives in the linked documents. Last updated 2026-12-13.
   searched preset that can't be matched in loudness was seen on 2 of 39 built songs (1 of the 32 of the trim check, 1 of the 7
   regained). Both halves, the check and `generate`'s plain words for a fallback, are on one branch (`ml/carrier-placement`),
   merged only on the user's yes ([board-plan.md](board-plan.md), last section).
+- **Wrong or stale inputs stop with a reason (product 0.7.149, the full-flow audit's small findings; no board entry and no change
+  to a preset of a run that worked).** `generate` stops, where it used to give a preset, on almost no guitar in the 10 s it reads,
+  a song file that changed since its work folder was made, a finished song run again without its part or start, and a silent
+  test render. A part at the very start or end of a file now works. In `learn/`: score files refuse a score that is not a
+  number, new cards measure a nearly silent guitar twice, and new training banks refuse a silent backing
+  ([board-plan.md](board-plan.md#small-faults-from-the-full-flow-audit-2026-12-30-phase_flow_audit_fixes-zero-renders)).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
