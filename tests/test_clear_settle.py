@@ -372,6 +372,41 @@ def test_a_crash_keeps_its_count_and_the_step_goes_on(built, root):
     assert s.twog_read()["code"] in C.CODES[2:]
 
 
+def test_a_crash_while_scoring_renders_only_the_rows_left(built, root):
+    _, X = built
+    s = through_r1(X, root)
+    s.control()
+    s.twog()
+    p = C.root(root) / "twog" / f"{A}.json"
+    before = json.loads(p.read_text())
+
+    def two_rows_left(d):
+        d["complete"] = False
+        del d["rows"]["cp100"], d["rows"]["raw"]
+    change(p, two_rows_left)
+    used = s.book.used()
+    s.twog()
+    after = json.loads(p.read_text())
+    assert s.book.used() == used + 2 * C.SCORE_RENDERS and after["complete"]
+    assert {k: v["j0"] for k, v in after["rows"].items()} == {k: v["j0"] for k, v in before["rows"].items()}
+
+
+def test_which_presets_are_scored(built, tmp_path):
+    """The trimmed final, the search's own answer, and the best within the first 100 trials: three different records."""
+    _, X = built
+    start = X.start_settings()
+
+    def at(v):
+        return {**start, "ac20Amp/ac20Volume": v}
+    X.write(tmp_path / "preset.json", {"cls": "clean", "amp": X.AMP, "select": X.SELECT, "settings": start})
+    X.write(tmp_path / "route.json", {"select": X.SELECT, "settings": at("0.11")})
+    X.write(tmp_path / "search.json", {"answer": {"select": X.SELECT, "settings": at("0.22")}, "step1": {"checkpoints": {
+        "50": {"settings": at("0.33")}, C.CHECKPOINT: {"settings": at("0.44")}, "200": {"settings": at("0.55")}}}})
+    docs = S.Settle(tmp_path).docs(tmp_path)
+    assert {k: d["settings"]["ac20Amp/ac20Volume"] for k, d in docs.items()} == {
+        "trim": "0.11", "untrimmed": "0.22", "cp100": "0.44"}
+
+
 def test_a_refused_arm_is_a_fault_with_its_reason(built, root):
     _, X = built
     s = through_r1(X, root)
