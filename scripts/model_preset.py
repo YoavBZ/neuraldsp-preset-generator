@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import hashlib
 import json
 import math
 import os
@@ -91,6 +92,8 @@ VERSIONS = ("stem", "stem_C", "stem_L", "stem_R", "stem_S", "xlst_mdxc")   # lea
 VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L": "the left channel",
                  "stem_R": "the right channel", "stem_S": "the side (L-R)",
                  "xlst_mdxc": "the stereo pair, then its centre kept (MDX23C)"}
+ASKED = "asked.json"                          # in WORK_DIR: the song file's sha256 and the part or start asked for
+ASKED_SCHEMA = "product-asked-1"
 STAGES = (("separate", "msst", "window.json"), ("answers", "torch", "answers.json"),
           ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
 
@@ -295,6 +298,54 @@ def stage_failed(stage: str, code: int, said: str) -> str:
             f"run.")
 
 
+def file_sha(p) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def read_asked(work: pathlib.Path):
+    """The work folder's asked.json, or None: a folder made before the script kept one (2026-12-30)."""
+    try:
+        got = json.loads((work / ASKED).read_text())
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) and got.get("schema") == ASKED_SCHEMA else None
+
+
+def asked_part(window: dict, asked) -> tuple:
+    """(Pure.) What a work folder's window was asked for with. -> (its part or None, its start or None); both None: the
+    whole song. From asked.json, else from window.json."""
+    if asked:
+        return asked.get("part"), asked.get("start")
+    if window.get("chosen_by") == "given":
+        return None, float(window["start_s"])
+    if window.get("part_s") and not str(window.get("part_from", "")).startswith("the whole song"):
+        return [float(x) for x in window["part_s"]], None
+    return None, None
+
+
+def folder_refusal(args, w: dict, asked):
+    """Why a work folder with a window can't answer this command, or None: another song, window, part or version; a song
+    file that changed since (where asked.json holds its hash); or the part or start the folder was made with dropped."""
+    part, start = asked_part(w, asked)
+    if pathlib.Path(w["song"]) != args.song or (
+            args.start is not None and abs(float(w["start_s"]) - args.start) > 1e-6) or (
+            args.part is not None and [float(x) for x in args.part] not in (part, w.get("part_s"))) or (
+            w.get("version", "stem") != args.version):
+        return (f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
+                f"{part}, version {w.get('version', 'stem')}); use a new --work.")
+    if args.part is None and args.start is None and (part or start is not None):
+        made = f"--part {part[0]:g} {part[1]:g}" if part else f"--start {start:g}"
+        return f"{args.work} was made with {made}. Pass that again, or use a new --work to search the whole song."
+    if asked and args.song.exists() and file_sha(args.song) != asked.get("song_sha256"):
+        return (f"{args.song} has changed since {args.work} was made from it: use a new --work to make a preset from the "
+                f"file as it is now.")
+    return None
+
+
 def run_stages(args) -> dict:
     """The model path's stages, each skipped when its output exists. -> {stage: seconds, or "done before"}."""
     py = interpreters()
@@ -304,16 +355,14 @@ def run_stages(args) -> dict:
             die(f"The {name} interpreter is missing: {p}\n  On a Mac without this repository's environments, set it up "
                 f"with `{SETUP} plan` (then install).")
     done = args.work / "window.json"
-    if done.exists():                     # a resumed run must be the same song and window
-        w = json.loads(done.read_text())
-        if pathlib.Path(w["song"]) != args.song or (
-                args.start is not None and abs(float(w["start_s"]) - args.start) > 1e-6) or (
-                args.part is not None and [float(x) for x in w.get("part_s") or []] != [float(x) for x in args.part]) or (
-                w.get("version", "stem") != args.version):
-            die(f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
-                f"{w.get('part_s')}, version {w.get('version', 'stem')}); use a new --work.")
+    if done.exists():                     # a resumed run must be the same song, file and window
+        why = folder_refusal(args, json.loads(done.read_text()), read_asked(args.work))
+        if why:
+            die(why)
     else:
         song_seconds(args.song, py["msst"])
+        (args.work / ASKED).write_text(json.dumps({"schema": ASKED_SCHEMA, "song_sha256": file_sha(args.song),
+                                                   "part": args.part, "start": args.start}, indent=1) + "\n")
     ans = args.work / "answers.json"
     if ans.exists() and json.loads(ans.read_text())["cls"] != args.cls:
         die(f"{args.work} was answered for another class; use a new --work.")
