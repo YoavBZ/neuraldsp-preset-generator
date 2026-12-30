@@ -143,11 +143,14 @@ and if it was missed, switch it on in the finished preset, not in the template: 
 reading may switch it off again. An audible tremolo in the template costs one
 render outside the budget.
 
-The search still tries the tremolo's switch and knobs, but `paired-v3` no longer scores the
-pulse of the level: on played parts that is mostly the playing. So a real tremolo is held
-only by how well the waveform and the dynamics agree, and a faint one may be missed: say
-so when research names one. A run with a DI that is not a reamp of it (a stem or a mix,
-`unpaired-v3`) keeps the old score, which still compares the playing's pulse.
+The search still tries the tremolo's switch and knobs, and it can switch on a faint one that
+the reamp does not have: look at the tremolo's rows in `search.coverage`, and if it ended on and
+nothing names one, say so. `paired-v3` no longer scores the pulse of the level, which on played
+parts is mostly the playing, so don't count on the search to keep or find a real one either.
+In the test of this version the one target with a tremolo of audible size lost it, and the
+starting preset's own was switched off. If the part has a tremolo, set it by hand afterwards,
+in the finished preset. A run with a DI that is not a reamp of it (a stem or a mix,
+`unpaired-v3`) keeps the old score, which still counts the pulse of the playing.
 
 Use `--renderer synthetic` when the plugin is unavailable. It completes the full
 workflow without the plugin, but its scores describe a Python approximation of
@@ -304,8 +307,12 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   since the final score can't hear them.
 
 A lower score says the search's objective preferred a candidate, not that it is
-closer. Trying every control has not been shown to end closer than the search alone: on
-six known targets, by the score and unheard, ln -0.155 [-0.395, +0.085], and -0.037
+closer. **This version is not shown closer.** On 12 known Morgan X presets it was not shown
+closer or further than 0.7.146, by the score and unheard: mean ln -0.09, 90% [-0.30, +0.13];
+5 closer, 2 level, 5 further. An average cost of up to 0.13, about 14%, is not ruled out. So
+don't call it closer, more accurate or "no worse". In 0.7.146's own read, trying every control
+was not shown to end closer than the search alone either: on six known targets, by the score and
+unheard, ln -0.155 [-0.395, +0.085], and -0.037
 [-0.074, +0.0005] without the largest pair (worked out after the read). It used about
 twice the renders, so more controls and more renders are not told apart. At equal renders there is only the synthetic chain: the
 declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases); a later check on 25
