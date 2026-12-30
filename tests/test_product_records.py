@@ -283,7 +283,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # (2026-12-30; was cb16ce0a...)
     # then by PR-3: a missing song file, or one nothing here can read, is said before the first stage
     # (2026-12-30; was 7f75aa36...)
-    "scripts/model_preset.py": "373ea7488b048237b3a491696380815f6cf79f220e6f7194fff20edb7d76e61f",
+    # then by PR-2: a work folder answers only the song file and the part it was made with (2026-12-30; was
+    # 373ea748...)
+    "scripts/model_preset.py": "3a45f409a0ad2696aa2972eb46f34ed892d175ed5520ba765c72e5346033b725",
 }
 
 

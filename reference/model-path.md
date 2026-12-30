@@ -149,6 +149,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **A stopped run resumes with the same command** (add `--force` if it already wrote `--out`). A finished stage is
      not run again. A stopped search starts its own stage again from the beginning, because its record is written only
      at its end (about 4 minutes). If the search stops, the script still writes the model's preset and names the stop.
+   - **A work folder answers only the song file and the part it was made with.** If the file has changed since, or
+     `--part` is dropped, the script stops and asks for a new `--work`. A folder from before the script kept the file's
+     hash (`WORK_DIR/asked.json`) can't tell that its file has changed.
    - **The delay reader, only when asked for:** add `--delay-reader` to this command. It is the real-song test's third
      arm, a candidate, never a default. Give research's delay mix and feedback as `--delay-mix` and `--delay-feedback`
      (0 to 1, both or neither). Without them it uses 0.30 each, a default the user has yet to confirm. When it hears a

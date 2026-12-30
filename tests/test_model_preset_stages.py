@@ -147,6 +147,54 @@ def window(song):
     return json.loads((song.work / "window.json").read_text())
 
 
+# --- PR-2: a finished folder answers its own song only -------------------------------------------------------------------------
+
+def test_a_changed_song_file_is_not_answered_with_the_old_preset(song):
+    assert song.run("--part", "30", "60")[0] == 0
+    song.calls()
+    assert song.run("--part", "30", "60")[0] == 0 and song.calls() == []            # the same file: nothing runs
+    song.song.write_bytes(b"another song under the same name")
+    code, said = song.run("--part", "30", "60")
+    assert code not in (0, None) and "has changed since" in said and "new --work" in said and song.calls() == []
+
+
+@pytest.mark.parametrize("made,asked", [(["--part", "30", "60"], []), (["--start", "12"], []), ([], ["--part", "30", "60"]),
+                                        (["--part", "30", "60"], ["--part", "30", "61"])])
+@pytest.mark.parametrize("record", [True, False])
+def test_another_part_or_none_is_not_answered_with_the_old_part(song, made, asked, record):
+    """Also in a folder made before the script kept a record: window.json tells its part."""
+    assert song.run(*made)[0] == 0
+    song.calls()
+    if not record:
+        (song.work / "asked.json").unlink()
+    code, said = song.run(*asked)
+    assert code not in (0, None) and "use a new --work" in said and song.calls() == []
+
+
+def test_a_folder_from_before_the_record_keeps_working(song):
+    assert song.run("--part", "30", "60")[0] == 0
+    (song.work / "asked.json").unlink()
+    song.song.write_bytes(b"another export")                                  # no hash to compare with: as before
+    song.calls()
+    assert song.run("--part", "30", "60")[0] == 0 and song.calls() == []
+    assert not (song.work / "asked.json").exists()                            # and none is made up afterwards
+
+
+def test_a_finished_folder_works_without_its_song_file(song):
+    assert song.run("--part", "30", "60")[0] == 0
+    song.song.unlink()
+    assert song.run("--part", "30", "60")[0] == 0
+
+
+def test_a_run_that_stopped_in_the_separation_takes_another_part_or_file(song):
+    song.behave(duration_s=200.0, separate={"code": 1, "err": "no\n"})
+    assert song.run("--part", "30", "60")[0] not in (0, None)
+    song.behave(duration_s=200.0)
+    song.song.write_bytes(b"another export")
+    assert song.run("--part", "70", "90")[0] == 0 and window(song)["part_s"] == [70.0, 90.0]
+    assert song.run("--part", "70", "90")[0] == 0
+
+
 # --- PR-3: a file nothing here can read ------------------------------------------------------------------------------------------
 
 def test_an_unreadable_song_gets_the_conversion_hint(song):
