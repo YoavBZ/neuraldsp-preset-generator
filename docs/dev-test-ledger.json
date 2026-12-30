@@ -37420,7 +37420,7 @@
    "then": "held by the product session, though the check's rule lets it ship; the score's two pulse terms come first (the user's order, 2026-12-29)"
   },
   "review": "plan review 2026-12-29: PASS WITH AMENDMENTS A1 to A12, all accepted. The reviewed, pushed commit of this entry stands in for a declaration pull request, because one pull request was ordered for 0.7.147",
-  "seal_review": "2026-12-30, at d8b8f284: PASS WITH FIXES. The score, the rule and phase 0 are right; read.py needs two repairs before its first render (a stored answer that shares another's audio, and a daemon restart in a match's last renders), so it is not sealed yet",
+  "seal_review": "2026-12-30, at d8b8f284: PASS WITH FIXES. The score, the rule and phase 0 are right; read.py needed two repairs before its first render (a stored answer that shares another's audio, and a daemon restart in a match's last renders). Both were made before phase 1 was sealed, with no change to a rule or a threshold",
   "judge": "J0, analysis/aligned.py, on the riffs line and chords-high, neither heard by a search; it has no pulse terms",
   "draw_sha256": "43f029513805f3e964f1fb999ad4b7868506b7b3ef465d0881c0abc00838055c",
   "versions": {
@@ -37440,17 +37440,46 @@
   },
   "scripts_sha256": {
    "sealed": "phase 0 (MSP-rescore) by the commit that filled in the hashes of phase0.py, test_phase0.py, check.py and test_check.py; phase 1 (MSP-read) by the one that fills in the last two, read.py and test_read.py",
-   "note": "local, not in git; read.py refuses to render if it or check.py is not the one that planned",
+   "note": "local, not in git; read.py does nothing unless it and check.py have the hashes that this entry gives in the commit named with --score",
    "phase0.py": "38d93da4a94e61f105dd2c2760d79e1249f070540d8b32efbfa5ddff362ccdb2",
    "test_phase0.py": "2cc6471cc1bc86a5350d839662eca993f125ee9047f0c09c633705473683b46f",
-   "read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any render of phase 1",
-   "test_read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any render of phase 1",
+   "read.py": "64a3ad4ab901ec3a93295fb3765a509cc1faee5d3dee11518c71cc570145586e",
+   "test_read.py": "04970c63021b5eaae74d87464d043a4b3dbffb09d6095ff3ee01564adc545705",
    "check.py": "18bd695bf832a42f931f2c9c5b499007a350e8229cb52a8126822ac09f67b9e1",
    "test_check.py": "577d4bbc2f1c78aac1ed826f3ea3356eca443f75f992e1fa039b809fa08d6ddd"
   },
   "MSP-rescore": {
    "what": "phase 0: the seven stored runs (the six pairs at 0.7.146, and MFT-read's) scored again with paired-v3. Zero renders",
-   "status": "declared, not run",
+   "status": "run 2026-12-30, recounted",
+   "outcome": {
+    "ran": "2026-12-30, by the sealed phase0.py (seal 49dd0efd), zero renders",
+    "code": null,
+    "says": "not void: phase 1 is asked for, and pr12-1 is matched first",
+    "recount": "2026-12-30, independent, own code: (a), the old score's own choices, (d) for the new score, (f) and (g) match. The plain variant and (e) were not recounted",
+    "a": "4,195 of 4,196 stored trials have a score, and every part and total comes out again",
+    "old_again": "all seven runs: every winner, every answer and all 383 verdicts",
+    "d": {
+     "other_verdict": {
+      "in all": "4 of 383",
+      "kept by the stored run": "3 of 27, all by one half",
+      "refused by the stored run": "1 of 356"
+     },
+     "other_winner_of_7_runs": {
+      "screen": 4,
+      "optimiser": 1,
+      "pass 1": 1,
+      "pass 2": 0,
+      "pass 3": 2,
+      "final": "same in 2, not stored in 5"
+     }
+    },
+    "e": "nothing to compare: at every stage the winner is the same or was never read by the judge",
+    "f": "of 65 pairs of read points 0.05 or more apart, both scores put 63 in the judge's order. It does not show that the new score judges better; the points are ones that the old score's search picked",
+    "g": "in MFT-read's run the new score's winner after pass 3 is a stored trial with a tremolo at a low depth, which the target does not have; its size in dB is not measured. It differs from the old winner in 26 settings, so its better score can't be credited to the tremolo. On pr12-2, sw50r-1 and sw50r-2 no stored winner has one",
+    "plain": "the same winners and verdicts as the new score",
+    "limit": "it can only name trials that the old score's search made. It can't show where a search on the new score would go",
+    "result_sha256": "8d253a72661c5cddbc8062448a9fffa52f6f74ab8335d7ac4a3b7bdce6fb1f66"
+   },
    "gates": "nothing but a failed reproduction: of the stored totals, or of the stored runs' own choices under their own score. That the terms change stored choices was known before",
    "before_the_seal": "only read (a) and the check of the old score's own choices may run; neither works out anything under another score",
    "known_on_2026-12-28": [

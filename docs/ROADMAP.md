@@ -460,8 +460,8 @@ lives in the linked documents. Last updated 2026-12-13.
     - **Open: the reading only knows a sine.** The plugin's own tremolo can be a short deep dip; that is shown on `ac20-1` only. The proper repair is to teach the reading the plugin's shape. It needs its own plan and the user's word.
     - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a tremolo the target has, faint or strong, when the template has another.
   - The score without the playing's pulse (the user's order of 2026-12-29; off the board too, a milestone with no board change). Two terms of the search's score compare the same faulty reading and pull the search toward the
-    playing's pulse. The new profile `paired-v3` leaves them out; the match skill's paired command names it. **Declared, nothing read yet.** Next: the review of the seal, the stored runs scored again (zero renders), then whole matches on 12 pairs
-    against 0.7.146 (at most 13,866 renders). The declared rule says what 0.7.147 ships: step fix and score, the step fix alone, or neither
+    playing's pulse. The new profile `paired-v3` leaves them out; the match skill's paired command names it. The stored runs scored again (2026-12-30, zero renders, recounted): 4 of 383 pass verdicts change, and both scores order
+    the judge's points equally well, so this shows no gain; it can't show where a new search would go. **Next: whole matches on 12 pairs against 0.7.146 (declared and sealed; at most 13,866 renders), `pr12-1` first.** The declared rule says what 0.7.147 ships: step fix and score, the step fix alone, or neither
     ([section 12u](tone-matching-plan.md#12u-the-searchs-score-without-the-playings-pulse)).
     - **Open: a run with a DI that is not a reamp of it (a stem or a mix) still scores the playing's pulse,** and so does a paired run without the skill's `--loss-profile paired-v3` (the command's default is `unpaired-v3`).
       A known fault that a user can reach. No stored run with a known answer exists to read a repair on.
