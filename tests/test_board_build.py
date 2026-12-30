@@ -228,21 +228,24 @@ def test_carrier_checks_pass_a_good_carrier_and_drop_each_failure(monkeypatch):
     np = pytest.importorskip("numpy")
     pytest.importorskip("scipy")
     _identity_measure(monkeypatch)
+
+    def checks(car, gin):                              # the real half's form: LOUDAR's guitar sits on its input's time
+        return BB.carrier_checks(car, gin, placement="envelope")
     g = _guitar(np)
-    car, chk = BB.carrier_checks(g, g)
+    car, chk = checks(g, g)
     assert chk["why"] is None and car is not None and len(car) == B.CARRIER_SAMPLES and chk["placement_ms"] == 0.0
     assert min(chk["activity"].values()) >= B.ACTIVE
     bad = g.copy()
     bad[100] = np.nan
-    c, k = BB.carrier_checks(bad, g)
+    c, k = checks(bad, g)
     assert c is None and k["why"] == "not finite" and k["finite"] is False
-    assert BB.carrier_checks(np.zeros_like(g), g)[1]["why"] == "silent"
-    assert "samples" in BB.carrier_checks(g[:-48], g[:-48])[1]["why"]
+    assert checks(np.zeros_like(g), g)[1]["why"] == "silent"
+    assert "samples" in checks(g[:-48], g[:-48])[1]["why"]
     quiet = g.copy()
     quiet[12000 + 5 * 48000:] = 0.0
-    assert "half B" in BB.carrier_checks(quiet, g)[1]["why"]
+    assert "half B" in checks(quiet, g)[1]["why"]
     late = np.concatenate([np.zeros(480, np.float32), g[:-480]])             # 10 ms late
-    c, k = BB.carrier_checks(late, g)
+    c, k = checks(late, g)
     assert c is None and "placed" in k["why"] and abs(k["placement_ms"] - 10.0) <= 1.0
 
 

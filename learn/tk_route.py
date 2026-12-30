@@ -878,8 +878,10 @@ def trim(rec, given, cls, given_lufs, x32, judge, make, factory, config, log=pri
 # --- one song -----------------------------------------------------------------------------------------------------------------------
 
 def stored_run(tag, data=None):
-    """A released song's stored Morgan run (read only). -> {"files": {name: path}, "cls", "carrier_sha256"}."""
+    """A released song's stored Morgan run (read only). -> {"files": {name: path}, "cls", "carrier_sha256", "placement":
+    the reading its carrier's place was checked with}."""
     from learn import board_dial_run as DR
+    from learn import carrier_placement as CP
 
     sets = {t: s for s, t in DR.released_songs()}
     if tag not in sets:
@@ -888,14 +890,17 @@ def stored_run(tag, data=None):
     missing = sorted(set(COPIED + ("preset.json", "carrier.json")) - set(files))
     if missing:
         raise SystemExit(f"{tag}: the stored run has no {', '.join(missing)}")
-    return {"files": files, "cls": read_json(files["preset.json"])["cls"],
-            "carrier_sha256": read_json(files["carrier.json"])["carrier_sha256"]}
+    cj = read_json(files["carrier.json"])
+    return {"files": files, "cls": read_json(files["preset.json"])["cls"], "carrier_sha256": cj["carrier_sha256"],
+            "placement": CP.reading_of(cj)}
 
 
 def prepare_song(tag, cls, data=None, folder=None):
     """The song's folder (zero renders, resumes): the stored window and rebuilt DI copied in, each equal to the stored
-    one, then `product_rebuild.do_carrier` at LEVELLING[cls]. At the song's stored class the carrier must be the stored
-    run's (`board_dial_run.carrier_check`). -> the folder; a carrier that failed is named in its carrier.json."""
+    one, then `product_rebuild.do_carrier` at LEVELLING[cls], its place read as the stored run read it (the songs sealed
+    before 2026-12-30: the boards' ENVELOPE; a later Morgan run: the product's PHASE). At the song's stored class the
+    carrier must be the stored run's (`board_dial_run.carrier_check`). -> the folder; a carrier that failed is named in
+    its carrier.json."""
     from learn import board_dial_run as DR
     from learn import product_rebuild as PR
 
@@ -910,7 +915,7 @@ def prepare_song(tag, cls, data=None, folder=None):
             tmp.replace(dst)
         if PR.file_sha(src) != PR.file_sha(dst):
             raise SystemExit(f"{dst} is not the stored run's")
-    cj = PR.do_carrier(folder, levelling=T.LEVELLING[cls])
+    cj = PR.do_carrier(folder, levelling=T.LEVELLING[cls], placement=run["placement"])
     if not cj.get("fallback"):
         why = DR.carrier_check(cls, run["cls"], cj["carrier_sha256"], run["carrier_sha256"])["refusal"]
         if why:

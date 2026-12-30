@@ -41,6 +41,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from learn import board_dial as D  # noqa: E402  (stdlib at import)
+from learn import carrier_placement as CP  # noqa: E402  (stdlib at import)
 
 MULTI = "brd-multi"
 READ_J = "brdj-1"
@@ -783,8 +784,10 @@ def random_song(part, s, t, plan, draw, data=None, make=None, lists=None, log=pr
         if not (d / n).exists():
             (d / n).write_bytes((src / n).read_bytes())
     pre = DR.read(d / "preset.json")
-    cj = (carrier or PR.do_carrier)(d, levelling=PR.LEVELLING[pre["cls"]])
-    if cj.get("carrier_sha256") != DR.read(src / "carrier.json").get("carrier_sha256"):
+    dial = DR.read(src / "carrier.json")
+    kw = {"placement": CP.reading_of(dial)} if carrier is None else {}          # held to it, so read as it was read
+    cj = (carrier or PR.do_carrier)(d, levelling=PR.LEVELLING[pre["cls"]], **kw)
+    if cj.get("carrier_sha256") != dial.get("carrier_sha256"):
         raise SystemExit(f"{s}/{t}: the random folder's carrier is not the dial folder's")
     loud = loud or TR.loudness
     dial_level = loud(make, pre["select"], pre["settings"], pre["amp"], pre["cls"])

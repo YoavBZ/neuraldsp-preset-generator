@@ -21,7 +21,9 @@ brdd-1's plan, the fallback rows, the cards that keep their audio, the gate row 
 The fallbacks (review A2) are keyed on brdd-1's `rebuild/carriers.json`, never plan.json's fallback text: four carrier
 placements outside +-2 ms and one non-finite rebuild of a near-silent stem (`FALLBACK_EXPECTED`); each must fall back
 for that reason (the placement equal), from brd-model's start (`start_sha256`), to brd-model's preset (brd-dyn's sealed
-preset for that song). A differing fallback row refuses the search (PCR-differs).
+preset for that song). A differing fallback row refuses the search (PCR-differs). The four placements are the boards'
+reading, `carrier_placement.ENVELOPE`, which `product_parity.song_inputs` asks for by name; the product's own reading
+since 2026-12-30 accepts all four.
 
 The cards (A7) and the gate row (A3) render a preset as brdd-1's clips were rendered (`board.render_preset` through the
 song's true DI, `board.judge_truth`, `board_build.mix_candidate`, levelled), under the plan's render path

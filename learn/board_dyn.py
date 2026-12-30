@@ -41,6 +41,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from learn import board as B  # noqa: E402  (stdlib at import)
+from learn import carrier_placement as CP  # noqa: E402  (stdlib at import)
 
 # --- names, keys, folders ------------------------------------------------------------------------------------------------
 
@@ -1084,14 +1085,14 @@ def level_step(levelling):
     raise SystemExit(f"no levelling {levelling!r}: {sorted(LEVELLINGS)}")
 
 
-def carrier_check(raw, gin, levelling, level=None):
+def carrier_check(raw, gin, levelling, level=None, placement=None):
     """`board_build.carrier_checks` with its levelling step a declared parameter (LEVELLINGS; `level` overrides the
     step, for tests): "rule" equals carrier_checks (tested); every other check unchanged: finite, length, both halves
-    active, placed within 2 ms of the input. Entry-path safe (reads no truth). -> (carrier float32 or None, check)."""
+    active; its place against the input by the reading `placement` names (`carrier_placement`, None: PHASE). Entry-path
+    safe (reads no truth). -> (carrier float32 or None, check)."""
     import numpy as np
 
     from learn import ear_vreal as E
-    from learn import scratch_codec as SC
 
     if levelling not in LEVELLINGS:
         raise SystemExit(f"no levelling {levelling!r}: {sorted(LEVELLINGS)}")
@@ -1107,7 +1108,7 @@ def carrier_check(raw, gin, levelling, level=None):
         rec["activity"] = E.activity(np.asarray(car[LEAD:], np.float64))
         gin = np.asarray(gin, np.float64)
         if len(gin) == len(car):
-            rec["placement_ms"] = float(SC.envelope_lag_ms(gin[LEAD:], np.asarray(car[LEAD:], np.float64)))
+            rec.update(CP.read(gin[LEAD:], car[LEAD:], placement))
     rec["why"] = B.carrier_refusal(rec) if car is not None else ("silent" if rec["finite"] else "not finite")
     return (car if rec["why"] is None else None), rec
 

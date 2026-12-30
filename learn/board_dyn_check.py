@@ -76,6 +76,7 @@ from learn import board_rebuild2_run as P2  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 from learn import board_search as S  # noqa: E402
 from learn import board_search_run as BSR  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 COMPARE_FIELDS = BSR.COMPARE_FIELDS
 FIRST = 2
@@ -185,7 +186,7 @@ class Ctx(BSR.Ctx):
             return self._carrier_checks(x, gin)
         from learn import board_build as BB
 
-        return BB.carrier_checks(x, gin)
+        return BB.carrier_checks(x, gin, placement=CP.ENVELOPE)           # this check's reading, as sealed
 
     def measure(self, x):
         import numpy as np
@@ -631,7 +632,8 @@ def checked_carrier(ctx, raw, gin, levelling):
     context's levelling steps (ctx.measure, ctx.lufs: injectable for tests). -> (carrier or None, check)."""
     if levelling not in D.LEVELLINGS:
         raise SystemExit(f"no levelling {levelling!r}: {sorted(D.LEVELLINGS)}")
-    return D.carrier_check(raw, gin, levelling, level=lambda x: LEVEL_STEPS[levelling](ctx, x))
+    return D.carrier_check(raw, gin, levelling, level=lambda x: LEVEL_STEPS[levelling](ctx, x),
+                           placement=CP.ENVELOPE)                         # as sealed (DYNC, and SFL's rows)
 
 
 def do_cprime_rows(ctx):

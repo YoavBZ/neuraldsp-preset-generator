@@ -655,8 +655,11 @@ def do_model(plan, shard=(0, 1), data=None, log=print, src=None):
 
 
 def song_inputs(plan, t, data=None, carrier_checks=None, src=None):
-    """One song's search inputs (the carrier made first, with the source's levelling, zero renders) as hashes.
-    -> {stem, start, di, carrier}."""
+    """One song's search inputs (the carrier made first, with the source's levelling, zero renders) as hashes. The
+    carrier's place is read as the sealed boards read it (`carrier_placement.ENVELOPE`), not as the product does: the
+    check asks whether the stage reproduces those boards, brdd-1's 4 carrier fallbacks at their sealed placements
+    included. -> {stem, start, di, carrier}."""
+    from learn import carrier_placement as CP
     from learn import product_rebuild as PR
 
     d = work(t, data, src)
@@ -669,7 +672,7 @@ def song_inputs(plan, t, data=None, carrier_checks=None, src=None):
     if rb is not None:
         got["di"] = rb.get("di_sha256")
         if rb.get("di_sha256"):
-            cj = PR.do_carrier(d, carrier_checks=carrier_checks, levelling=_src(src).levelling)
+            cj = PR.do_carrier(d, carrier_checks=carrier_checks, levelling=_src(src).levelling, placement=CP.ENVELOPE)
             got["carrier"] = cj.get("carrier_sha256")
     return got
 
