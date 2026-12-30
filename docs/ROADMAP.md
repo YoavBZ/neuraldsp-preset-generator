@@ -361,15 +361,15 @@ lives in the linked documents. Last updated 2026-12-13.
   the sheets are level-matched. The brd-model fallback is untouched. Since 0.7.140 the same step runs last in
   brd-tame's steps (above), which add the level condition and its fallback.
 - **The rebuilt guitar's place, read by the phase (2026-12-30, the full-flow audit's finding R-1; product 0.7.147,
-  waiting for the user's yes).** The check that the rebuilt guitar sits in time with the separated one refused 7 of 84 built songs, all 7 wrongly, and
+  released 2026-12-30 on the user's yes, #770).** The check that the rebuilt guitar sits in time with the separated one refused 7 of 84 built songs, all 7 wrongly, and
   the product then shipped brd-model's preset without its search. Its 1-ms level curve follows single swings of the wave,
   which drive followed by a low cut shifts. The new reading (`learn/carrier_placement.py`) compares the waves' phase: all 7
   pass, none is lost, and 5 ms shifts, other guitars, noise, the bare stem and the backing are refused. Runs sealed under the
   old reading ask for it by name. The 7 songs searched against brd-model's preset, by the score, unheard: −0.490 [−0.891,
   −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. The tie keeps brd-model's preset: a
   searched preset that can't be matched in loudness was seen on 2 of 39 built songs (1 of the 32 of the trim check, 1 of the 7
-  regained). Both halves, the check and `generate`'s plain words for a fallback, are on one branch (`ml/carrier-placement`),
-  merged only on the user's yes ([board-plan.md](board-plan.md), "The carrier's place, read by the phase").
+  regained). Both halves, the check and `generate`'s plain words for a fallback, went out together
+  ([board-plan.md](board-plan.md), "The carrier's place, read by the phase").
 - **Wrong or stale inputs stop with a reason (product 0.7.149, the full-flow audit's small findings; no board entry and no change
   to a preset of a run that worked).** `generate` stops, where it used to give a preset, on almost no guitar in the 10 s it reads,
   a song file that changed since its work folder was made, a finished song run again without its part or start, and a silent
@@ -385,6 +385,10 @@ lives in the linked documents. Last updated 2026-12-13.
   score, by session, unheard: −0.032 [−0.127, +0.064] without the refused song, +0.007 [−0.103, +0.118] with the settings model's
   preset in its place. A gain above about 12% is ruled out, a smaller one is not. 8,439 renders of 9,000. Not mended: two faults
   of the trim-back in the product, its level repair and its refusal ([board-plan.md](board-plan.md), "brd-clear", "The result").
+- **The trim-back's clean-up no longer changes a control that sounds (2026-12-31, product 0.7.150).** On
+  a rare song, a room mic or pedal that the search had switched on could be written at the starting preset's setting instead of the
+  one that was scored, so the preset did not sound as scored. By replay of stored runs, nothing heard: 7 of 189 stored trims had it
+  (each a room mic 6 dB too loud), none of the 32 board presets, and it no longer happens on any of them.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
