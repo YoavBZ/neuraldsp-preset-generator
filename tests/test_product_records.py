@@ -275,8 +275,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by the cab stereo note (0.7.146; was 3a0f055b...): a line on stderr after the file is written, no byte of it;
     # then by the words for a refused rebuilt guitar (2026-12-30, R-1; was 60f455c5...): the `Route:` line's reason from
     # carrier.json and the Note line for a folder the older check refused, no byte of a preset; then by the same for
-    # route.json's other reasons (2026-12-30; was 4a4d0385...): plain words, and what to do where a user can do something
-    "scripts/model_preset.py": "c42d25cf514f03b81b7d30bfb5ae752780d61c1d7c4cfb024667134de9a72395",
+    # route.json's other reasons (2026-12-30; was 4a4d0385...): plain words, and what to do where a user can do something;
+    # then by the same words in the notes, the `Search:` line and the warnings (2026-12-30; was c42d25cf...): "the model's"
+    "scripts/model_preset.py": "0cdde2200a029af75cbe2e5001b08762721738507c187678a7e3eebd4985068c",
 }
 
 

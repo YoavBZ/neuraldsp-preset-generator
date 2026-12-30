@@ -265,7 +265,7 @@ def test_crunch_runs_the_rebuild_route_with_brd_models_gate(env, monkeypatch, ca
     assert v["parameters/gateActive"] == "true" and v["parameters/gateThreshold"] == "-62.5"   # brd-model's gate
     said = capsys.readouterr().out
     assert said.count("Route:") == 1 and "Route: rebuild and search (crunch)" in said
-    assert "the noise gate is brd-model's" in said
+    assert "the noise gate is the model's" in said
     assert json.loads((work / "run.json").read_text())["gate_from_model"] == list(M.GATE_KEYS)
 
 
@@ -623,6 +623,8 @@ def test_the_steps_named_to_a_user_exist():
     paths = {f["path"] for f in json.loads((REPO_ROOT / "scripts/songfile_manifest.json").read_text())["files"]}
     assert {RB.AVERAGE_PATH, RB.NET_PATH.format(f=2)} <= paths
     assert M.SETUP in M.FILE_FIX and "verify --no-canary" in M.FILE_FIX and "verify [--no-canary]" in S.__doc__
+    skill = (REPO_ROOT / "skills/generate/SKILL.md").read_text()
+    assert "If it names `verify`, run that command" in skill                  # not `status`: it misses a same-size wrong file
 
 
 @pytest.mark.parametrize("code", [*sorted(set(LEARNING_TEXTS) - {"carrier"}), "forced", "version", "delay_reader"])
@@ -642,6 +644,25 @@ def test_a_reason_in_route_json_reads_as_plain_words(env, monkeypatch, capsys, c
     assert all(x in plain for x in ACTS.get(code, ()))
     if code not in ACTS:                                       # nothing the user can do: no advice
         assert not any(x in words for x in ("another part", "new --work", "songfile_setup"))
+
+
+def test_no_printed_line_names_a_board_entry(env, monkeypatch, capsys):
+    """The two old-folder notes, the `Search:` line and the two warnings: "the model's", as in the reasons."""
+    said = {}
+    for name, route, behave in (("old", route_rec(), {}), ("stopped", None, {"search": (1, None)}),
+                                ("no rebuild", None, {"rebuild": (1, None)}), ("other", route_rec(amp="ac20"), {})):
+        (env / name).mkdir()
+        work, song = work_dir(env / name, route=route)
+        patch_stages(monkeypatch, Stages(work, behave))
+        run(work, song, env / f"{name}.xml")
+        got = capsys.readouterr()
+        said[name] = got.out + got.err
+        assert "brd-" not in "\n".join(x for x in said[name].splitlines() if not x.startswith("[")), name   # but the commands
+    assert M.OLD_ROUTE_LEVEL in said["old"] and M.OLD_ROUTE_TAME in said["old"]
+    assert "setting(s) moved from the model's preset; the noise gate is the model's (" in said["old"]
+    assert "the search stage stopped (exit 1); the preset is the model's. Run the same command" in said["stopped"]
+    assert "the rebuild stage stopped (exit 1); the preset is the model's." in said["no rebuild"]
+    assert "the model's preset is clean pr12; the preset is the model's." in said["other"]
 
 
 def test_a_reason_not_known_here_is_shown_as_route_json_has_it(env, capsys):

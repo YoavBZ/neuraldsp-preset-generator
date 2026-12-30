@@ -109,10 +109,10 @@ REBUILD_STAGES = (("rebuild", "torch", "rebuild.json"), ("search", "main", "rout
 REBUILD_THREADS = "2"                          # the rebuild runs on the CPU with 2 threads, as on the board
 ROUTE_SCHEMA = "product-route-1"
 GATE_KEYS = ("parameters/gateActive", "parameters/gateThreshold")   # every noise-gate key of the Morgan pack
-OLD_ROUTE_LEVEL = ("Note: the output gain is brd-model's: this route record predates 0.7.139's output-level step "
+OLD_ROUTE_LEVEL = ("Note: the output gain is the model's: this route record predates 0.7.139's output-level step "
                    "(use a new --work to get it)")
-OLD_ROUTE_TAME = ("Note: not trimmed back: this route record predates 0.7.140's brd-tame steps (use a new --work to get "
-                  "them)")
+OLD_ROUTE_TAME = ("Note: not trimmed back toward the model's preset: this route record predates 0.7.140's trim-back "
+                  "(use a new --work to get it)")
 OLD_PLACEMENT = ("Note: this folder's rebuilt guitar was refused by the older check of its place (use a new --work to try "
                  "the route again)")
 CARRIER_REFUSED = "the rebuilt guitar could not be used: "      # then `carrier_words`, in the `Route:` line
@@ -412,7 +412,7 @@ def run_rebuild_route(args, times: dict) -> tuple:
         code = run_child(cmd, env)
         times[stage] = round(time.time() - t0, 1)
         if code != 0:
-            print(f"warning: the {stage} stage stopped (exit {code}); the preset is brd-model's. Run the same command "
+            print(f"warning: the {stage} stage stopped (exit {code}); the preset is the model's. Run the same command "
                   f"with --force to try the route again.", file=sys.stderr)
             return None, "rebuild_stopped" if stage == "rebuild" else "stopped"
     p = args.work / "route.json"
@@ -465,7 +465,7 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
                     r, why = None, "unread"
         bad = route_refusal(r, pre) if r is not None else None
         if bad:
-            print(f"warning: {args.work / 'route.json'}: {bad}; the preset is brd-model's.", file=sys.stderr)
+            print(f"warning: {args.work / 'route.json'}: {bad}; the preset is the model's.", file=sys.stderr)
             r, why = None, "unread"
         if r is not None:
             out["warning"] = r.get("warning")      # the stage's near-silent stem warning (under -50 dB), or None
@@ -713,9 +713,9 @@ def run(args) -> None:
     print(f"Window: {window['start_s']:.1f} s ({window_how(window)}); separated from {sep}")
     if chosen["route"] == "rebuild":
         moved = sum(result["settings"][k] != chosen["model"]["settings"][k] for k in result["settings"])
-        gate = ("brd-model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else "")
+        gate = ("the model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else "")
                 if GATE_FROM[result["cls"]] == "model" else "the search's own, as heard")
-        print(f"Search: {chosen['renders']} renders; {moved} setting(s) moved from brd-model's preset; the noise gate "
+        print(f"Search: {chosen['renders']} renders; {moved} setting(s) moved from the model's preset; the noise gate "
               f"is {gate}")
     if chosen.get("warning"):
         print(f"Warning: {chosen['warning']}")
