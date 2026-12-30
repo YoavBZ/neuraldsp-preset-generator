@@ -332,7 +332,8 @@ def test_a_delay_file_or_an_unrecorded_version_takes_the_model_route(env, monkey
     patch_stages(monkeypatch, st)
     run(work, song, env / "o.xml")
     assert "rebuild" not in [c[0] for c in st.calls]
-    assert "fallback: version not heard" in capsys.readouterr().out
+    assert "fallback: the rebuild route was tested by ear only with the default --version (stem)" in \
+        capsys.readouterr().out
     work2 = env / "v"
     work2.mkdir()
     for f in ("window.json", "answers.json", "renders.json", "preset.json"):
@@ -453,6 +454,7 @@ def test_a_route_record_made_before_brd_tame_says_it_is_not_trimmed(env, monkeyp
 
 # --- a refused rebuilt guitar: why, in a user's words, and the folder the older check refused ---------------------------
 
+INTERNAL = ("brd-", "carrier", "pinned", "stem's", "not heard", "assets", "_")   # words a user is not shown
 SAMPLES = 492000                                                     # learn/board.CARRIER_SAMPLES (held equal below)
 OLD = {"finite": True, "samples": SAMPLES, "activity": {"A": 1.0, "B": 1.0}, "placement_ms": -4.0}    # no `reading`
 NEW = {**OLD, "placement_ms": 5.25, "reading": "phase", "delay_samples": 200, "peak_height": 20.0}
@@ -461,22 +463,23 @@ CARRIER_RECORDS = {              # name: (carrier.json's check before its `why`,
                    "its audio is broken (some of its samples are not numbers)", False),
     "length": ({**OLD, "samples": 480000, "placement_ms": None}, "it has the wrong length", False),
     "first half": ({**NEW, "activity": {"A": 28 / 45, "B": 1.0}},
-                   "it sounds for too little of the first half of the window (62% of the time, at least 80% is needed)",
-                   False),
+                   "it sounds for too little of the first half of the window (62% of the time, at least 80% is needed)"
+                   + M.ANOTHER_PART, False),
     "second half": ({**NEW, "activity": {"A": 1.0, "B": 35 / 44}},                                      # 79.5%: not "80%"
-                    "it sounds for too little of the second half of the window (79% of the time, at least 80% is needed)",
-                    False),
+                    "it sounds for too little of the second half of the window (79% of the time, at least 80% is needed)"
+                    + M.ANOTHER_PART, False),
     "both halves": ({**OLD, "activity": {"A": 0.5, "B": 0.25}},             # an older record, not refused for its place
                     "it sounds for too little of both halves of the window (50% and 25% of the time, at least 80% is "
-                    "needed)", False),
-    "activity unread": ({**OLD, "activity": None}, "it sounds for too little of both halves of the window", False),
+                    "needed)" + M.ANOTHER_PART, False),
+    "activity unread": ({**OLD, "activity": None}, "it sounds for too little of both halves of the window" + M.ANOTHER_PART,
+                        False),
     "not measured": ({**OLD, "placement_ms": None}, "its place against the separated guitar was not measured", False),
     "no match": ({**NEW, "peak_height": 5.2, "placement_ms": None},
-                 "the rebuilt guitar does not match the separated one at any delay (the best match stands 5.2 times over "
+                 "it does not match the separated one at any delay (the best match stands 5.2 times over "
                  "the rest, a clear one at least 9)", False),
-    "late": (NEW, "the rebuilt guitar sits 5.2 ms too late against the separated one (at most 1 ms)", False),
+    "late": (NEW, "it sits 5.2 ms too late against the separated one (at most 1 ms)", False),
     "early": ({**NEW, "delay_samples": -200},
-              "the rebuilt guitar sits 3.1 ms too early against the separated one (at most 1 ms)", False),
+              "it sits 3.1 ms too early against the separated one (at most 1 ms)", False),
     "older, early": (OLD, "the older check of its place read it 4 ms too early against the separated guitar (at most 2 "
                           "ms)", True),
     "older, late": ({**OLD, "placement_ms": 12.0}, "the older check of its place read it 12 ms too late against the "
@@ -499,7 +502,7 @@ def test_every_refusal_of_the_rebuilt_guitar_reads_as_plain_words(name):
     assert B.CARRIER_SAMPLES == SAMPLES
     why = B.carrier_refusal(rec)
     assert why and M.carrier_words(refused({**rec, "why": why})) == (words, old)
-    assert not any(x in words for x in ("{", "None", "nan", "carrier", "finite", "+-", "active"))
+    assert not any(x in words for x in ("{", "None", "nan", "finite", "+-", "active", "the rebuilt guitar", *INTERNAL))
 
 
 def test_the_two_codes_the_checks_write_themselves_are_put_into_words():
@@ -507,7 +510,7 @@ def test_the_two_codes_the_checks_write_themselves_are_put_into_words():
     from learn import board_build as BB
     from learn import board_dyn as D
 
-    for x, why, words in ((np.zeros(SAMPLES), "silent", "it is silent"),
+    for x, why, words in ((np.zeros(SAMPLES), "silent", "it is silent" + M.ANOTHER_PART),
                           (np.full(SAMPLES, np.nan), "not finite", CARRIER_RECORDS["not finite"][1])):
         for car, rec in (BB.carrier_checks(x, x), D.carrier_check(x, x, "lufs")):
             assert car is None and rec["why"] == why and M.carrier_words(refused(rec)) == (words, False)
@@ -525,7 +528,10 @@ def test_a_reason_not_known_here_passes_as_it_is_and_an_unreadable_old_place_is_
         assert M.carrier_words(refused({"why": f"placed {ms} ms off, outside +-2 ms"})) == \
             ("the older check could not read its place against the separated guitar", True)
     odd = {**OLD, "activity": {"A": float("nan"), "B": 1.0}, "why": "half A under 0.8 active ({'A': nan, 'B': 1.0})"}
-    assert M.carrier_words(refused(odd)) == ("it sounds for too little of the first half of the window", False)
+    assert M.carrier_words(refused(odd)) == \
+        ("it sounds for too little of the first half of the window" + M.ANOTHER_PART, False)
+    for why in ("the rebuilt guitar is out of tune", "the rebuilt guitar's file is gone"):        # not known: as it is
+        assert M.carrier_words(refused({"why": why})) == (why, False)
     assert M.carrier_words(refused({**NEW, "why": "placed oddly"})) == ("placed oddly", False)     # a named reading: not old
 
 
@@ -566,7 +572,7 @@ def test_the_note_needs_the_rebuilt_guitars_own_refusal(env, monkeypatch, capsys
     """An older place refusal in carrier.json says nothing where the route fell back for another reason, or was not
     asked for."""
     cj = refused({**OLD, "why": "placed -4.0 ms off, outside +-2 ms"})
-    for name, reason, extra, words in (("a", "average", [], "the carrier failed its checks"),
+    for name, reason, extra, words in (("a", "average", [], M.FALLBACK_WORDS["average"]),
                                        ("b", "carrier", ["--route", "model"], "asked for with --route model")):
         (env / name).mkdir()
         work, song = carrier_folder(env / name, cj, reason=reason)
@@ -574,6 +580,77 @@ def test_the_note_needs_the_rebuilt_guitars_own_refusal(env, monkeypatch, capsys
                                            *extra]))
         said = capsys.readouterr().out
         assert f"Route: the model (fallback: {words})\n" in said and "older check" not in said
+
+
+# --- route.json's other reasons, in a user's words --------------------------------------------------------------------
+
+# learn/product_rebuild's own texts, as this script's wording was made from them: a reworded or new reason there fails
+# here until the script's words are looked at again.
+LEARNING_TEXTS = {
+    "assets": "the rebuild's assets are missing or not the pinned ones",
+    "rebuild": "the rebuild is not finite or not the stem's length",
+    "average": "the carrier's average guitar is not the pinned one",
+    "carrier": "the carrier failed its checks",
+    "reference": "the stem's search half is blank",
+    "start_forms": "both start forms change what sounds",
+    "start_score": "the start's score is not finite",
+    "start_miss": "the start check missed",
+    "time_effects": "time effects are on in the answer",
+    "tame_replay": "the search's record does not replay for the trim-back",
+    "tame_reference": "the answer did not render back within the start tolerance (twice)",
+    "tame_level": "the trimmed preset cannot reach brd-model's level with the output gain",
+}
+ACTS = {"assets": ("songfile_setup.py", "new --work"), "average": ("songfile_setup.py", "new --work"),
+        "rebuild": ("another part",), "reference": ("another part",),
+        "version": ("new --work without --version",), "delay_reader": ("new --work without --delay-reader",)}
+
+
+def test_every_reason_the_stage_can_write_has_its_words():
+    from learn import product_rebuild as PR
+
+    assert PR.FALLBACKS == LEARNING_TEXTS
+    assert set(M.FALLBACK_WORDS) == set(PR.FALLBACKS) - {"carrier"}             # carrier.json words that one
+    assert set(PR.NOT_ROUTED) - set(M.REASONS) == {"class"}                     # which prints `Route: the model (<class>)`
+    assert not set(M.FALLBACK_WORDS) & set(M.REASONS)
+
+
+def test_the_steps_named_to_a_user_exist():
+    """FILE_FIX's command is setup's own, and it re-hashes the two files those reasons are about."""
+    import songfile_setup as S
+
+    from learn import board_rebuild as RB
+
+    paths = {f["path"] for f in json.loads((REPO_ROOT / "scripts/songfile_manifest.json").read_text())["files"]}
+    assert {RB.AVERAGE_PATH, RB.NET_PATH.format(f=2)} <= paths
+    assert M.SETUP in M.FILE_FIX and "verify --no-canary" in M.FILE_FIX and "verify [--no-canary]" in S.__doc__
+
+
+@pytest.mark.parametrize("code", [*sorted(set(LEARNING_TEXTS) - {"carrier"}), "forced", "version", "delay_reader"])
+def test_a_reason_in_route_json_reads_as_plain_words(env, monkeypatch, capsys, code):
+    """route.json as the stage writes it (`route_doc`), read back by a rerun of the song in its folder."""
+    from learn import product_rebuild as PR
+
+    doc = PR.route_doc("model", "clean", model_pre(), code)
+    work, song = work_dir(env, route=doc)
+    monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "o.xml"), "--write-only"]))
+    words = M.FALLBACK_WORDS.get(code) or M.REASONS[code]
+    said = capsys.readouterr().out
+    assert f"\nRoute: the model (fallback: {words})\n" in said and "Note:" not in said
+    plain = words.replace(M.SETUP, "songfile_setup.py")                         # the command's own path is not wording
+    assert not any(x in plain.replace("songfile_setup.py", "") for x in INTERNAL)
+    assert all(x in plain for x in ACTS.get(code, ()))
+    if code not in ACTS:                                       # nothing the user can do: no advice
+        assert not any(x in words for x in ("another part", "new --work", "songfile_setup"))
+
+
+def test_a_reason_not_known_here_is_shown_as_route_json_has_it(env, capsys):
+    for i, (rec, words) in enumerate(((route_rec("model", reason="novel", fallback="a new cause, in its words"),
+                                       "a new cause, in its words"), (route_rec("model", reason="novel"), "novel"))):
+        (env / str(i)).mkdir()
+        work, song = work_dir(env / str(i), route=rec)
+        M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / f"{i}.xml"), "--write-only"]))
+        assert f"\nRoute: the model (fallback: {words})\n" in capsys.readouterr().out
 
 
 def test_a_work_folder_of_another_class_is_refused(env, monkeypatch):

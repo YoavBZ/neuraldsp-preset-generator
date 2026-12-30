@@ -99,10 +99,11 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      `Route: the model (fallback: the search's record is not readable)`; use a new `--work` to run the route.
    - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)` or
      `(crunch)`, or `Route: the model (fallback: <reason>)` (asked for with `--route model`, the rebuild
-     stage or the search stopped, the rebuilt guitar could not be used and why, the version not heard, and so on).
-     Always tell the user this line. On the 84 built songs the rebuilt guitar can't be used on 3: on 2 it sounds for too
-     little of the window, on 1 there is no rebuild. After the search a fallback is rare: on 2 of 39 built songs
-     checked the searched preset stayed too quiet. Released songs were not counted.
+     stage or the search stopped, the rebuilt guitar could not be used and why, another `--version`, and so on).
+     Always tell the user this line, with what it says to do, if anything. On the 84 built songs the rebuilt guitar
+     can't be used on 3: on 2 it sounds for too little of the window, on 1 there is no rebuild. After the search a
+     fallback is rare: on 2 of 39 built songs checked the searched preset could not be matched in loudness. Released
+     songs were not counted.
    - **An older work folder** keeps the verdict it got. If the older check refused its rebuilt guitar for its place in
      time, the script prints a `Note:` line. That check was wrong on all 7 built songs it refused for that, so offer to
      run the song again in a new `--work`.
@@ -125,10 +126,10 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      way) as long as the match to the song stays within 0.05 by the score. The output gain is then set as above, always
      last, on the trimmed preset. The preset must reach the stock recordings' loudness within 1 dB of the model's own
      shortfall. If it does not, the trim-back gets one more pass that puts back what made it quiet. If it still does
-     not, the preset is the model's: `Route: the model (fallback: the trimmed preset cannot reach brd-model's level
-     with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset: the search's record
-     does not replay, or the answer does not render back the same. On the built songs the trim-back showed no cost by
-     the score (not heard): clean keeps; crunch keeps, narrowly. On crunch the trimmed preset is likely to sound
+     not, the preset is the model's: `Route: the model (fallback: the searched preset could not be matched in loudness
+     to the model's preset with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset:
+     the search's steps could not be retraced, or the searched preset did not score the same when rendered again. On
+     the built songs the trim-back showed no cost by the score (not heard): clean keeps; crunch keeps, narrowly. On crunch the trimmed preset is likely to sound
      different from the untrimmed one on about half the songs (by the score, 7 of 13 built crunch songs moved by more
      than 0.1), and is no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
      prints a `Note:` line saying so. Use a new `--work` to get it.

@@ -119,12 +119,33 @@ CARRIER_REFUSED = "the rebuilt guitar could not be used: "      # then `carrier_
 NO_CARRIER_WHY = "the reason was not recorded"
 REASONS = {                                     # why the preset is brd-model's, in the `Route:` line
     "forced": "asked for with --route model",
-    "version": "version not heard (the rebuild route runs on --version stem only)",
-    "delay_reader": "the delay reader is on (not heard with the rebuild route)",
+    "version": "the rebuild route was tested by ear only with the default --version (stem); to get it, use a new --work "
+               "without --version",
+    "delay_reader": "the rebuild route was not tested by ear with the delay reader; to get it, use a new --work without "
+                    "--delay-reader",
     "rebuild_stopped": "the rebuild stage stopped",
     "stopped": "the search stopped",
     "unread": "the search's record is not readable",
     "not_run": "the search has not run (--write-only)",
+}
+ANOTHER_PART = "; another part of the song may work"
+FILE_FIX = (f" is missing on this Mac or is the wrong version; `{SETUP} verify --no-canary` says which, and once it is "
+            "fixed use a new --work")
+# route.json's own reason codes (`learn/product_rebuild.FALLBACKS`), in a user's words, with what to do where the user
+# can do something. Its `fallback` holds the learning code's text, shown only for a code not listed here. "carrier" is
+# worded from carrier.json (`carrier_words`). A test holds each learning-code text this wording was made from.
+FALLBACK_WORDS = {
+    "assets": "a file the guitar's rebuild needs" + FILE_FIX,
+    "rebuild": "no usable guitar could be rebuilt from this part of the song" + ANOTHER_PART,
+    "average": "a file that sets the rebuilt guitar's tone balance" + FILE_FIX,
+    "reference": "the separated guitar is silent in the first half of the window, where the search listens" + ANOTHER_PART,
+    "start_forms": "the search could not start from the model's preset without changing its sound",
+    "start_score": "the search's starting preset could not be scored against the song",
+    "start_miss": "the search's starting preset did not score the same when it was rendered again (tried twice)",
+    "time_effects": "the searched preset had a delay, reverb, tremolo or doubler on, and this route must leave them off",
+    "tame_replay": "the search's steps could not be retraced to trim its preset back",
+    "tame_reference": "the searched preset did not score the same when it was rendered again (tried twice)",
+    "tame_level": "the searched preset could not be matched in loudness to the model's preset with the output gain",
 }
 
 
@@ -264,9 +285,9 @@ def level_note(level) -> str:
 def route_line(route: str, cls: str, reason=None, text=None, level=None) -> str:
     """(Pure.) The one line that says which route made the preset: `Route: rebuild and search (<class>)` or `Route:
     the model (fallback: <reason>)` (a forced `--route model` reads "asked for with --route model" on both classes);
-    `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the stage's own words for a
-    declared fallback (route.json's `fallback`; a refused rebuilt guitar's from `carrier_words`). `level`: the rebuild
-    route's `output_gain` record (`level_note`)."""
+    `Route: the model (<class>)` only for a class whose table entry is the model. `text`: the words for a fallback
+    route.json declares (`FALLBACK_WORDS`, `carrier_words`, else its own `fallback`). `level`: the rebuild route's
+    `output_gain` record (`level_note`)."""
     if route == "rebuild":
         return f"Route: rebuild and search ({cls})" + level_note(level)
     if reason in (None, "class"):                 # "class": a class whose table entry is the model (none since 0.7.133)
@@ -279,10 +300,11 @@ def carrier_words(cj) -> tuple:
     -> (words, never empty; whether the older check of its place refused it).
 
     `why` is written by `learn/board.carrier_refusal` and the two carrier checks that call it. The reasons of
-    `learn/carrier_placement` are plain words and pass as they are, as does one not known here; the short codes are put
-    into words. The older check of the place wrote "placed N ms off" and no `reading` in its record; the present one
-    always names its reading and never writes "placed". A refusal made before the place is read (not finite, silent)
-    names no reading either, so both signs are needed."""
+    `learn/carrier_placement` are plain words and pass (without a second "the rebuilt guitar", which the line has said);
+    the short codes are put into words; a reason not known here passes as it is. The older check of the place wrote
+    "placed N ms off" and no `reading` in its record; the present one always names its reading and never writes
+    "placed". A refusal made before the place is read (not finite, silent) names no reading either, so both signs are
+    needed."""
     from learn import carrier_placement as CP       # standard library at import
 
     check = cj.get("check") if isinstance(cj, dict) else None
@@ -306,11 +328,12 @@ def carrier_words(cj) -> tuple:
         if all(isinstance(v, (int, float)) and math.isfinite(v) for v in shares):      # rounded down: never "80%" refused
             said = (f" ({' and '.join(f'{math.floor(100 * v + 1e-9)}%' for v in shares)} of the time, at least "
                     f"{100 * float(m[2]):.0f}% is needed)")
-        return f"it sounds for too little of {where} of the window{said}", False
+        return f"it sounds for too little of {where} of the window{said}{ANOTHER_PART}", False
     if re.match(r"\S+ samples, not \d+", why):
         return "it has the wrong length", False
     return {"": NO_CARRIER_WHY, "not finite": "its audio is broken (some of its samples are not numbers)",
-            "silent": "it is silent"}.get(why, why), False
+            "silent": "it is silent" + ANOTHER_PART}.get(
+                why, re.sub(r"^the rebuilt guitar (?=sits |does not match )", "it ", why)), False
 
 
 def read_carrier(work: pathlib.Path):
@@ -449,7 +472,8 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
         if r is None:
             out["reason"] = why
         elif r["route"] == "model":
-            out.update(reason=r.get("reason"), text=r.get("fallback"), renders=int(r.get("renders") or 0))
+            out.update(reason=r.get("reason"), renders=int(r.get("renders") or 0),
+                       text=FALLBACK_WORDS.get(r.get("reason")) or r.get("fallback"))
             if r.get("reason") == "carrier":           # route.json says only that it failed; carrier.json says why
                 why, out["old_placement"] = carrier_words(read_carrier(args.work))
                 out["text"] = CARRIER_REFUSED + why
