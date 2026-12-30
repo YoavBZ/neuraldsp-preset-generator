@@ -96,14 +96,15 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's. A crunch work
      folder from 0.7.132 holds no route record, so 0.7.133 runs the crunch route there. A route record made with the
      other class's levelling is not used: the script warns and writes the model's preset, with the line
-     `Route: the model (fallback: the search's record is not readable)`; use a new `--work` to run the route.
+     `Route: the model (fallback: the search's record is not readable, or is another route's; use a new --work to run
+     the route)`.
    - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)` or
      `(crunch)`, or `Route: the model (fallback: <reason>)` (asked for with `--route model`, the rebuild
      stage or the search stopped, the rebuilt guitar could not be used and why, another `--version`, and so on).
      Always tell the user this line, with what it says to do, if anything. On the 84 built songs the rebuilt guitar
-     can't be used on 3: on 2 it sounds for too little of the window, on 1 there is no rebuild. After the search a
-     fallback is rare: on 2 of 39 built songs checked the searched preset could not be matched in loudness. Released
-     songs were not counted.
+     can't be used on 3: on 2 it sounds for too little of the window, on 1 there is no rebuild. On released songs expect
+     it more often; another part of the song may still work. After the search a fallback is rare: on 2 of 39 built songs
+     checked the searched preset could not be matched in loudness.
    - **An older work folder** keeps the verdict it got. If the older check refused its rebuilt guitar for its place in
      time, the script prints a `Note:` line. That check was wrong on all 7 built songs it refused for that, so offer to
      run the song again in a new `--work`.

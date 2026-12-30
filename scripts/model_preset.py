@@ -125,7 +125,7 @@ REASONS = {                                     # why the preset is brd-model's,
                     "--delay-reader",
     "rebuild_stopped": "the rebuild stage stopped",
     "stopped": "the search stopped",
-    "unread": "the search's record is not readable",
+    "unread": "the search's record is not readable, or is another route's; use a new --work to run the route",
     "not_run": "the search has not run (--write-only)",
 }
 ANOTHER_PART = "; another part of the song may work"
@@ -325,7 +325,7 @@ def carrier_words(cj) -> tuple:
         act = check.get("activity") if isinstance(check.get("activity"), dict) else {}
         shares = [act.get(h) for h in halves]
         said = ""
-        if all(isinstance(v, (int, float)) and math.isfinite(v) for v in shares):      # rounded down: never "80%" refused
+        if all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in shares):           # rounded down: never "80%" refused
             said = (f" ({' and '.join(f'{math.floor(100 * v + 1e-9)}%' for v in shares)} of the time, at least "
                     f"{100 * float(m[2]):.0f}% is needed)")
         return f"it sounds for too little of {where} of the window{said}{ANOTHER_PART}", False
@@ -473,7 +473,7 @@ def choose_preset(args, pre: dict, window: dict, run_route: bool, times: dict) -
             out["reason"] = why
         elif r["route"] == "model":
             out.update(reason=r.get("reason"), renders=int(r.get("renders") or 0),
-                       text=FALLBACK_WORDS.get(r.get("reason")) or r.get("fallback"))
+                       text=FALLBACK_WORDS.get(str(r.get("reason"))) or r.get("fallback"))
             if r.get("reason") == "carrier":           # route.json says only that it failed; carrier.json says why
                 why, out["old_placement"] = carrier_words(read_carrier(args.work))
                 out["text"] = CARRIER_REFUSED + why

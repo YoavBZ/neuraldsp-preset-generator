@@ -277,7 +277,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # carrier.json and the Note line for a folder the older check refused, no byte of a preset; then by the same for
     # route.json's other reasons (2026-12-30; was 4a4d0385...): plain words, and what to do where a user can do something;
     # then by the same words in the notes, the `Search:` line and the warnings (2026-12-30; was c42d25cf...): "the model's"
-    "scripts/model_preset.py": "0cdde2200a029af75cbe2e5001b08762721738507c187678a7e3eebd4985068c",
+    # then by that change's review (2026-12-30; was 0cdde220...): what to do about an unreadable search record, and two
+    # record forms no code writes no longer stop the script
+    "scripts/model_preset.py": "cb16ce0a8dd25aaf51b75c1045daa7dbcde5e26464a68021087d35f7b7505efe",
 }
 
 

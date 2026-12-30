@@ -240,7 +240,8 @@ def test_the_rebuild_runs_on_two_cpu_threads_with_the_data_root(env, monkeypatch
     ({}, "fallback: the search stopped"),                                           # exit 0, no route.json
     ({"search": (0, ("route.json", route_rec("model", reason="carrier", fallback="the carrier failed its checks")))},
      "fallback: the rebuilt guitar could not be used: the reason was not recorded"),     # a declared fallback
-    ({"search": (0, ("route.json", route_rec(amp="ac20")))}, "fallback: the search's record is not readable"),
+    ({"search": (0, ("route.json", route_rec(amp="ac20")))},
+     "fallback: the search's record is not readable, or is another route's; use a new --work to run the route)"),
 ])
 def test_every_stop_gives_brd_models_preset_and_names_the_route(env, monkeypatch, capsys, behave, said):
     work, song = work_dir(env)
@@ -527,9 +528,10 @@ def test_a_reason_not_known_here_passes_as_it_is_and_an_unreadable_old_place_is_
     for ms in ("None", "nan"):
         assert M.carrier_words(refused({"why": f"placed {ms} ms off, outside +-2 ms"})) == \
             ("the older check could not read its place against the separated guitar", True)
-    odd = {**OLD, "activity": {"A": float("nan"), "B": 1.0}, "why": "half A under 0.8 active ({'A': nan, 'B': 1.0})"}
-    assert M.carrier_words(refused(odd)) == \
-        ("it sounds for too little of the first half of the window" + M.ANOTHER_PART, False)
+    for v in (float("nan"), float("inf"), -1, 1.5, 10 ** 400, "x", None):                          # no share of a time: not said
+        odd = {**OLD, "activity": {"A": v, "B": 1.0}, "why": "half A under 0.8 active ({'A': nan, 'B': 1.0})"}
+        assert M.carrier_words(refused(odd)) == \
+            ("it sounds for too little of the first half of the window" + M.ANOTHER_PART, False)
     for why in ("the rebuilt guitar is out of tune", "the rebuilt guitar's file is gone"):        # not known: as it is
         assert M.carrier_words(refused({"why": why})) == (why, False)
     assert M.carrier_words(refused({**NEW, "why": "placed oddly"})) == ("placed oddly", False)     # a named reading: not old
@@ -620,11 +622,19 @@ def test_the_steps_named_to_a_user_exist():
 
     from learn import board_rebuild as RB
 
-    paths = {f["path"] for f in json.loads((REPO_ROOT / "scripts/songfile_manifest.json").read_text())["files"]}
-    assert {RB.AVERAGE_PATH, RB.NET_PATH.format(f=2)} <= paths
+    pins = {f["path"]: f.get("sha256") for f in json.loads(
+        (REPO_ROOT / "scripts/songfile_manifest.json").read_text())["files"]}
+    assert pins[RB.AVERAGE_PATH] == RB.AVERAGE_SHA                # a file `verify` passes is the one the rebuild takes
+    assert pins[RB.NET_PATH.format(f=2)] == RB.pinned_net(2) == RB.NETS[2]
     assert M.SETUP in M.FILE_FIX and "verify --no-canary" in M.FILE_FIX and "verify [--no-canary]" in S.__doc__
     skill = (REPO_ROOT / "skills/generate/SKILL.md").read_text()
+    assert "nothing downloads without the user's yes" in skill
     assert "If it names `verify`, run that command" in skill                  # not `status`: it misses a same-size wrong file
+    assert "on exit 0 run the script again with a new `--work`" in skill      # the same folder would keep its fallback
+    assert ("If a listed file has `another sha256`, don't go to `plan`: `install` never overwrites a file. Say that the user "
+            "has to move that file aside first, and move nothing yourself.") in skill
+    src = (REPO_ROOT / "scripts/songfile_setup.py").read_text()
+    assert ": another sha256 (" in src and "setup never overwrites one" in src                    # setup's own two texts
 
 
 @pytest.mark.parametrize("code", [*sorted(set(LEARNING_TEXTS) - {"carrier"}), "forced", "version", "delay_reader"])
@@ -644,6 +654,14 @@ def test_a_reason_in_route_json_reads_as_plain_words(env, monkeypatch, capsys, c
     assert all(x in plain for x in ACTS.get(code, ()))
     if code not in ACTS:                                       # nothing the user can do: no advice
         assert not any(x in words for x in ("another part", "new --work", "songfile_setup"))
+
+
+@pytest.mark.parametrize("reason", [["carrier"], {"a": 1}, 3, None])
+def test_a_reason_no_code_writes_still_gives_the_models_preset(env, monkeypatch, capsys, reason):
+    work, _ = work_dir(env, route=route_rec("model", reason=reason, fallback="a later version's reason"))
+    M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(env / "o.xml"), "--write-only"]))
+    assert values(env / "o.xml")["pr12Amp/pr12Volume"] == "0.4"
+    assert "Route: the model" in capsys.readouterr().out
 
 
 def test_no_printed_line_names_a_board_entry(env, monkeypatch, capsys):
