@@ -3891,10 +3891,10 @@ half of the window no search saw.
 
 | Outcome (the first that holds) | When | Then |
 |---|---|---|
-| `CLE-fault` | A control failed, an arm is incomplete, or a timing check failed on a song that was not left out | Stop; no numbers are read |
+| `CLE-fault` | A control failed, an input is wrong, a song of R1 or R2 has no complete record, or a timing check failed on a song that was not left out | Stop; no numbers are read |
 | `CLE-end` | R1: on the 12 the interval is above 0 | The test ends. The matched net is not pursued |
 | `CLE-design` | R2: the interval is below 0, and the mean stays below 0 with any one session left out | Two checks, then the training question with its size |
-| `CLE-unknown` | R2: the mean is below 0, anything less than the row above | Not known. Size, interval and the sessions needed are reported; no training is asked for |
+| `CLE-unknown` | R2: the mean is below 0, anything less than the row above; or the two readings after a refused search give different rows | Not known. Size, interval and the sessions needed are reported; no training is asked for |
 | `CLE-no` | R2: the mean is at or above 0 | The matched net is not pursued |
 
 | Flag | When | What it does |
@@ -3904,8 +3904,15 @@ half of the window no search saw.
 | `record-differs` | R3's `TWOG` mean has the other sign than R2's | Blocks it only when R3's interval is wholly above 0 |
 | `remover-open` | Not `CLE-design`, and `ONEG-T` is closer than the record search with its interval below 0 | One more test is asked for, before any tool is built |
 
-A flag whose step did not run prints "not read". A refusal or a fallback in an arm is recorded with its reason and never
-replaced: it makes the arm incomplete. A full cap pauses the run and is reported; it is not a fault.
+A flag whose step did not run prints "not read". A full cap pauses the run and is reported; it is not a fault.
+
+**When the product refuses a search.** On built songs its own route did so for 2 of 39, so the rule is fixed before any score.
+- *In R2* it is no fault. The song is named and counted, and D is read twice: without it, and with what the product would ship in
+  its place, the settings model's preset. That preset's score through the same true guitar, on the same half, is stored for all 15
+  songs. The outcome is the row both readings give, `CLE-unknown` when they differ. A flag that blocks the training question is up
+  when either reading raises it. A refusal that only a wrong input can bring about stays `CLE-fault`.
+- *In R3* a refused search or a fault leaves that arm unread, in a list of its own. R2's outcome stands. While R3's `TWOG` is
+  unread the training question is not asked.
 
 **What it can't settle.**
 - Whether real records behave like these real sessions or like the made songs. Only a page can.
@@ -3913,6 +3920,9 @@ replaced: it makes the arm incomplete. A full cap pauses the run and is reported
 - No single song: each arm is one draw of the search. Every song was read before, so this is a ceiling, not a fresh confirmation.
 - The dry sum leans slightly towards `TWOG`: its target is exactly the guitar the preset is scored through, and it takes one
   levelling step fewer than the product gives a rebuilt guitar. A training target would have to take the same form.
+- The dry sum does not keep the stem's sign on 3 songs and its exact timing on 8 (5 to 37 samples). With a made-up amp that moved
+  R1 by 0.0002 and R2 by about 0.002, so the sums are not rebuilt. If the result lands near a boundary, that is mended first.
+- In R3 the two guitars of `5979ba307dfb` are levelled by different rules: about 0.01 on that arm's mean.
 
 **The proof before the first render** (zero renders, `clear_settle port`): the ranking error computed by this code on the 5 songs
 the full-flow audit read equals the audit's stored table, 40 cells within 1e-15.

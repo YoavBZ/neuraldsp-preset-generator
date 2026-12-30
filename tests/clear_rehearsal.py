@@ -259,6 +259,15 @@ def build(root):
             S.OPPONENT_ROW: {"j0": j, "preset_sha256": doc}, S.UNTRIMMED_ROW: {"j0": j, "preset_sha256": doc}}})
         write(root / f"board-own/rawdi-check/out/jobs/raw-{t}-shipped.json", {"j0": j, "preset_sha256": doc})
         write(root / f"board-own/rawdi-check/out/raw-di/{t}.npy", parts(t)[0])
+    entries, model = root.joinpath(*S.MODEL_ENTRY), {}
+    for t in C.SONGS:                                            # the settings model's preset (the start), scored and kept
+        di, g, lag = parts(t)
+        y = play(di, start_settings())
+        write(entries / "clips" / f"{t}-alone.npy", np.roll(y, lag))
+        model[t] = {"j0_by_half": S.judge(g, y, S.ten(di), lag),
+                    "preset_sha256": PR.preset_sha(B.preset_doc(SELECT, start_settings()))}
+    write(entries / "score.json", {"render_path": "made up", "songs": model})
+    write(entries.with_name("brd-rebuild") / "score.json", {"render_path": "made up", "songs": {}})
     scores = {}
     for where, tag in C.OFF_HOME.values():
         write(root / where / "truth" / tag / "di.npy", notes(seed_of(tag) + 7))

@@ -1,4 +1,4 @@
-"""brd-clear's stop test (plan of 2026-12-30, amendments E1 to E12): the names, songs, caps and file layout shared by
+"""brd-clear's stop test (plan of 2026-12-30, amendments E1 to E15): the names, songs, caps and file layout shared by
 its units, and (below them) the declared reads and outcome table. Pure; the standard library only.
 
 The test asks one question before any net is trained: does the product's own search come closer to the song's guitar when
@@ -18,7 +18,7 @@ import math
 import pathlib
 
 ENTRY = "brd-clear"
-PLAN_DOC = "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E12; docs/board-plan.md, brd-clear)"
+PLAN_DOC = "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)"
 BRANCH = "ml/brd-clear"                              # E2: the guards read the ledger from origin/<BRANCH>
 # E4: the opponent's one name, in the declaration, the reads and every report.
 OPPONENT = "the board's stored product search (searched 2026-12-06, trimmed 2026-12-15)"
@@ -373,10 +373,14 @@ def r3_read(oneg_record=None, oneg_oneg=None, twog_record=None, beside=None):
 
 # --- the outcome (pure; the first row that holds) -----------------------------------------------------------------------
 
+# (E14) The product's own reasons to ship the settings model's preset that the arm's guitar can bring about: no fault of the
+# test. Its other reasons rest on the stored inputs alone (the stem, the start, the assets, the route): a wrong input, a fault.
+REFUSALS = ("carrier", "start_score", "start_miss", "time_effects", "tame_replay", "tame_reference", "tame_level")
+MODEL = "the settings model's preset"
 FAULT, END, DESIGN, UNKNOWN, NO = "CLE-fault", "CLE-end", "CLE-design", "CLE-unknown", "CLE-no"
 OUTCOMES = (
-    {"code": FAULT, "when": ("a control failed, an arm is incomplete (a refusal or a fallback gives no value and is never "
-                             "replaced), or a timing check failed on a song that was not left out"),
+    {"code": FAULT, "when": ("a control failed, an input is wrong, a song of R1 or R2 has no complete record, or a timing check "
+                             "failed on a song that was not left out; a fault in R3 is not one (E13)"),
      "then": "stop; to the coordinator; nothing later runs"},
     {"code": END, "when": ("R1: on the songs with a second guitar the dry sum orders presets decided worse (interval by session "
                            "above 0)"),
@@ -384,11 +388,19 @@ OUTCOMES = (
     {"code": DESIGN, "when": ("R2: the interval by session is below 0, and the mean stays below 0 with any one session "
                               "left out"),
      "then": "worth a design: the two checks (U4, U5), then the training question with its size, unless a flag blocks it"},
-    {"code": UNKNOWN, "when": "R2: the mean of the session means is below 0, anything less than the row above",
+    {"code": UNKNOWN, "when": ("R2: the mean of the session means is below 0, anything less than the row above; or, after a "
+                               "refused search, the two readings by session give different rows (E14)"),
      "then": "not known: size, interval and sessions needed are reported; no training is asked for; section 5 meanwhile"},
     {"code": NO, "when": "R2: the mean of the session means is at or above 0", "then": "the matched net is not pursued; section 5"},
 )
 CODES = tuple(o["code"] for o in OUTCOMES)
+REFUSED_RULE = ("a TWOG search in R2 that the product's own route refuses or falls back on is named and counted, no fault: D is "
+                "read without the song, and again with what the product would ship in its place, the settings model's preset, "
+                "by its stored score through the same true guitar on the same half; the outcome is the row both readings give, "
+                "CLE-unknown when they differ; a flag that blocks the training question is up when either reading raises it "
+                "(E14)")
+RECORD_RULE = ("a fault or a refused search in an arm of R3 goes into R3's own list; that arm is not read and R2's outcome "
+               "stands; while R3's TWOG is unread the training question is not asked (E13)")
 NOT_READ = "not read"
 FLAGS = {
     "hurts": "on the songs with a second guitar the interval by session is above 0: blocks the training question",
@@ -401,14 +413,7 @@ FLAGS = {
 }
 
 
-def outcome(faults, r1=None, r2=None):
-    """The outcome's code, by the first row that holds, or None while R2 is not read. faults: the list of them."""
-    if faults:
-        return FAULT
-    if r1 is not None and r1["worse"]:
-        return END
-    if r2 is None:
-        return None
+def _r2_row(r2):
     if r2["design"]:
         return DESIGN
     m = deciding(r2["all"])["mean"]
@@ -417,17 +422,35 @@ def outcome(faults, r1=None, r2=None):
     return UNKNOWN if m < 0 else NO
 
 
-def flags(code, r2=None, r3=None):
-    """{flag: True, False or "not read"}: a flag whose step did not run is not read."""
+def outcome(faults, r1=None, r2=None, in_place=None):
+    """The outcome's code, by the first row that holds, or None while R2 is not read. faults: the list of them (R1's, the
+    control's and R2's; never R3's, E13). (E14) After a refused search `r2` is the reading without its song and `in_place`
+    the one with the settings model's preset in its place: the row both give, else CLE-unknown."""
+    if faults:
+        return FAULT
+    if r1 is not None and r1["worse"]:
+        return END
+    if r2 is None:
+        return None
+    a = _r2_row(r2)
+    if in_place is None or _r2_row(in_place) == a or a == FAULT:
+        return a
+    return UNKNOWN
+
+
+def flags(code, r2=None, r3=None, in_place=None):
+    """{flag: True, False or "not read"}: a flag whose step did not run, or whose arm of R3 has a fault, is not read. After
+    a refused search a flag on R2 is up when either reading raises it."""
     out = dict.fromkeys(FLAGS, NOT_READ)
     if r2 is None or code in (FAULT, END, None):
         return out
-    out["hurts"] = above(deciding(r2["second"]))
-    loud = deciding(r2["loud"])["mean"]
-    out["rests-on-7"] = bool(code == DESIGN and (loud is None or loud >= 0))
+    reads = [x for x in (r2, in_place) if x is not None]
+    loud = [deciding(x["loud"])["mean"] for x in reads]
+    out["hurts"] = any(above(deciding(x["second"])) for x in reads)
+    out["rests-on-7"] = code == DESIGN and any(m is None or m >= 0 for m in loud)
     tw, on = (r3 or {}).get("twog_record"), (r3 or {}).get("oneg_t_record")
     if tw and deciding(tw)["mean"] is not None:
-        out["record-differs"] = (deciding(tw)["mean"] < 0) != (deciding(r2["all"])["mean"] < 0)
+        out["record-differs"] = any((deciding(tw)["mean"] < 0) != (deciding(x["all"])["mean"] < 0) for x in reads)
     if on and deciding(on)["mean"] is not None:
         out["remover-open"] = code != DESIGN and below(deciding(on))
     return out
@@ -471,6 +494,10 @@ LIMITS = (
     "every song was read before: a ceiling, not a fresh confirmation; one player's sessions hold 6 of the 15",
     ("few sessions: 10 in R2 (7 with a second guitar), 4 in each of R3's arms; four pairs of songs are the same recordings "
      "with the target and the second guitar swapped, so the reads decide by session (E11)"),
+    ("the dry sum does not keep the stem's sign on 3 songs and its exact timing on 8 (5 to 37 samples); with a made-up amp that "
+     "moved R1 by 0.0002 and R2 by about 0.002, so the sums are not rebuilt; if the result lands near a boundary, that is "
+     "mended first (E15)"),
+    ("5979ba307dfb's two guitars in R3 are levelled by different rules: about 0.01 on that arm's mean (E15)"),
     ("the dry sum leans slightly towards TWOG: its target is exactly the guitar the preset is scored through, and it takes "
      "one levelling step fewer than the product gives a rebuilt guitar; a training target would have to take the same form, "
      "and whether the product levels a new net's output again would have to be settled first (E12)"),
@@ -492,8 +519,8 @@ GATE = {
 }
 WIRING = ("the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in "
           "U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading "
-          "exempt, every other check kept; a refusal is recorded with its reason and voids the song's arm, never "
-          "replaced; today's guitar is the stored carrier, by hash")
+          "exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; "
+          "today's guitar is the stored carrier, by hash")
 
 
 def _songs(tags):
@@ -502,7 +529,7 @@ def _songs(tags):
 
 def rank_declaration():
     return {
-        "declared": "2026-12-30, before any render; plan and its amendments E1 to E12", "plan": PLAN_DOC, "entry": ENTRY,
+        "declared": "2026-12-30, before any render; plan and its amendments E1 to E15", "plan": PLAN_DOC, "entry": ENTRY,
         "gate": GATE, "go": ("as the plan records it (E1): R1 to R3 and the dose test; not a training, the remover test or a "
                              "product change"),
         "ledger_read_from": f"origin/{BRANCH}", "opponent": OPPONENT,
@@ -537,7 +564,9 @@ def twog_declaration():
         "declared": "2026-12-30, before any render", "plan": PLAN_DOC, "opponent": OPPONENT, "arm": {
             TWOG: "the product's own search, played through the dry sum of every guitar in the stem; same stem, start, "
                   "seed and trials as the stored search"},
-        "songs": _songs(SONGS), "wiring": WIRING,
+        "songs": _songs(SONGS), "wiring": WIRING, "a_refused_search": REFUSED_RULE,
+        "counted_as_refused": list(REFUSALS), "same_search": ("start, budget, tolerance and step 1's controls equal the stored "
+                                                              "search's; step 2's follow from what step 1 found"),
         "control": {"song": CONTROL_SONG, "why": "the oldest stored search", "tolerance_ln": CONTROL_TOL,
                     "what": ("the stored search repeated from its folder gives its stored search final and its stored trimmed "
                              "final; else CLE-fault, stop, to the coordinator; the opponent is never re-run on its own")},
@@ -577,6 +606,7 @@ def record_declaration():
                  "raw": "the real sessions, through the guitar as recorded",
                  "off home": "the plugin-made songs, through two guitars no search used"},
         "after": "CLE-no in R2: ONEG-T alone; a fault or an end: nothing", "decides": "nothing by itself: read beside R2",
+        "a_fault_or_a_refused_search": RECORD_RULE,
         "renders": {"expected": "about 3,000 (9 searches)", "cap": CAPS[PHASE_RECORD], "cap_all": CAP_ALL,
                     "reserved_a_search": NEED["search"]},
     }

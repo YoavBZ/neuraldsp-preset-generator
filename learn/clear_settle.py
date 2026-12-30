@@ -22,8 +22,9 @@ Everything is written under `<data>/board-clear/` (never under its `inputs/`); e
   step: free disk, the render processes machine-wide, no separation, the licence service's port count (read only). Before
   each song: the disk again, its input files against check.json.
 - **The wiring of the true-guitar arms** (`arm_checks`, the audit's `tdi.py` `checks`): the product's carrier check with
-  the loudness step only and the placement reading exempt, every other check kept. A refusal or a fallback voids the
-  song's arm with its reason; it is never replaced.
+  the loudness step only and the placement reading exempt, every other check kept. A refusal or a fallback is kept with
+  its reason: in R2 the song is read both without it and with the settings model's stored score in its place (E14); in R3
+  its arm is not read, and R2's outcome stands (E13).
 - **R1** (`rank_song`): the start and six drawn presets (`draw`, the audit's) through each guitar, in one renderer a
   song after one warm-up. A preset's number is its J0 against the stem, its truth the J0 of its true-guitar render
   against the true guitar track (the true guitar already moved by its delay, so at lag 0). The start through today's
@@ -59,6 +60,7 @@ from learn import board_clear as C
 SCHEMA = "board-clear-settle-1"
 LEAD = 12000                                         # the 0.25-s lead-in (board_dyn.LEAD; a test holds them equal)
 CODE_DIRS = ("learn", "analysis", "packs", "match", "format", "scripts")
+MODEL_ENTRY = ("board-realamp", "entries", "brd-model")      # the settings model's stored scores and clips (brda-1's)
 BUILT_SET = {"real": "brda-1", "made": "brdd-1"}     # board_tame_built's sets: an R3 song's stored song and truth
 OPPONENT_ROW, UNTRIMMED_ROW = "trim-0.05", "shipped"         # board-tame's rows
 HELD, SEEN = "B", "A"                                # the half no search saw, and the searched one
@@ -721,9 +723,15 @@ class Settle:
                             carrier_checks=arm_checks)
 
     def same_search(self, rec, stored):
-        """What of the arm's search differs from the stored one's start and settings of the search (nothing should)."""
-        keys = ("start_settings", "select", "amp", "budget", "tolerance", "step1_search", "searched_dims", "lag")
-        return [k for k in keys if rec.get(k) != stored.get(k)]
+        """What of the arm's search differs from the stored one's start and settings of the search (nothing should). Step 2's
+        controls follow from step 1's best preset (which cabs are on), so only step 1's are compared."""
+        keys = ("start_settings", "select", "amp", "budget", "tolerance", "step1_search", "lag")
+        out = [k for k in keys if rec.get(k) != stored.get(k)]
+        a, b = rec["step1"]["searched_keys"], stored["step1"]["searched_keys"]
+        n = len(b)
+        if a != b or (rec["fallback"] != "start" and rec["searched_dims"][:n] != stored["searched_dims"][:n]):
+            out.append("step 1's controls")
+        return out
 
     def docs(self, work):
         """The scored presets of a finished search: the trimmed final, the answer as shipped without the trim, and the
@@ -889,7 +897,7 @@ class Settle:
 
     def dry(self):
         """Zero renders: every song's inputs loaded and checked, every arm's guitar through its carrier check, the presets
-        drawn, the stored opponents found. -> the renders each step is expected to make."""
+        drawn, the stored opponents found, the settings model's stored score proved on its clip. -> the renders each step is expected to make."""
         ok, left = self.usable(C.SONGS), []
         for t in C.SONGS:
             if t not in ok:
@@ -899,6 +907,7 @@ class Settle:
             bad = {w: r["why"] for w, r in x["records"].items() if x["carriers"][w] is None}
             ex = [w for w, r in x["records"].items() if r.get("placement_exempt")]
             self.opponent(t)
+            self.model_score(t, prove=True)
             self.log(f"DRY {t}: {len(x['carriers'])} guitars, {len(x['presets'])} presets"
                      + (f"; REFUSED {bad}" if bad else "") + (f"; placement exempt for {', '.join(ex)}" if ex else ""))
         for arm, tags in ((C.ONEG_T, C.RECORD_ONEG_T), (C.TWOG, self.usable(C.RECORD_TWOG, record=True))):
@@ -912,7 +921,8 @@ class Settle:
                 self.log(f"DRY R3 {arm} {t}: " + (f"REFUSED {r['why']}" if car is None else "its guitar passes")
                          + ("; placement exempt" if r["placement_exempt"] else ""))
         n = sum(C.rank_need(t) for t in ok)
-        self.log(f"DRY DONE: {len(ok)} songs, left out {left or 'none'}; expected renders: rank {n}")
+        self.log(f"DRY DONE: {len(ok)} songs, left out {left or 'none'}; the settings model's stored score holds on all of them; "
+                 f"expected renders: rank {n}")
         return {"songs": ok, "left_out": left, "rank_renders": n}
 
     # --- the stored opponents -------------------------------------------------------------------------------------------
@@ -924,6 +934,33 @@ class Settle:
         if not s["control"]["ok"] or raw["preset_sha256"] != s["rows"][OPPONENT_ROW]["preset_sha256"]:
             raise SystemExit(f"{tag}: the stored opponent's scores are not of one preset")
         return {"trim": s["rows"][OPPONENT_ROW]["j0"], "untrimmed": s["rows"][UNTRIMMED_ROW]["j0"], "raw": raw["j0"]}
+
+    def model_score(self, tag, prove=False):
+        """(E14) The stored score of the settings model's preset, what the product ships when it refuses a search: by the
+        opponent's scorer, through the same true guitar. Refused unless it is of the preset in this song's folder and of the
+        opponent's render path. prove: its stored clip must give it again (zero renders)."""
+        import numpy as np
+
+        from learn import board as B
+        from learn import product_rebuild as PR
+
+        root = C.data_root(self.data).joinpath(*MODEL_ENTRY)
+        sc, theirs = read_json(root / "score.json"), read_json(root.with_name("brd-rebuild") / "score.json")
+        r = ((sc or {}).get("songs") or {}).get(tag)
+        if r is None or not all(C.finite((r.get("j0_by_half") or {}).get(h)) for h in (SEEN, HELD)):
+            raise SystemExit(f"{tag}: the settings model's score is not stored on both halves")
+        pre = PR.model_preset(C.folder(tag, self.data))
+        if PR.preset_sha(B.preset_doc(int(pre["select"]), pre["settings"])) != r["preset_sha256"]:
+            raise SystemExit(f"{tag}: the settings model's stored score is of another preset")
+        if sc.get("render_path") != (theirs or {}).get("render_path"):
+            raise SystemExit("the settings model's scores and the opponent's are of two render paths")
+        if prove:
+            di, g, lag = self.parts(tag)
+            y = np.roll(ten_or(np.load(root / "clips" / f"{tag}-alone.npy").astype(np.float64)), -lag)     # kept moved by lag
+            j = judge(g, y, ten(di), lag)
+            if any(abs(math.log(j[h] / r["j0_by_half"][h])) > C.CONTROL_TOL for h in (SEEN, HELD)):
+                raise SystemExit(f"{tag}: the settings model's stored clip does not give its stored score")
+        return r["j0_by_half"]
 
     def record_opponent(self, tag):
         """R3's: the record search's stored scores, and `ONEG`'s where it ran. The untrimmed row is the audit's kept clip
@@ -979,25 +1016,34 @@ class Settle:
         miss = [t for t, r in recs.items() if not (r and r["complete"])]
         if miss:
             raise SystemExit(f"REFUSED: R2 is not complete: {len(miss)} of {len(songs)} songs missing")
-        faults = self.control_faults() + self.input_faults(songs) + self.arm_faults(C.TWOG, recs)
+        refused = {t: r for t, r in recs.items() if r.get("void") and r.get("reason") in C.REFUSALS}
+        done = {t: r for t, r in recs.items() if t not in refused}
+        faults = self.control_faults() + self.input_faults(songs) + self.arm_faults(C.TWOG, done)
         body = {"schema": SCHEMA, "step": "twog", "commit": head, "faults": faults, "opponent": C.OPPONENT,
                 "left_out": [t for t in C.SONGS if t not in songs], "renders": self.book.used(C.PHASE_TWOG),
-                "limits": list(C.LIMITS)}
+                "refused": {t: r["void"] for t, r in refused.items()}, "limits": list(C.LIMITS)}
         if not faults:
             opp = {t: self.opponent(t) for t in songs}
-            j = {t: {k: v["j0"] for k, v in r["rows"].items()} for t, r in recs.items()}
+            j = {t: {k: v["j0"] for k, v in r["rows"].items()} for t, r in done.items()}
 
             def ln(row, other=None, h=HELD):
-                return {t: ratio(j[t][row][h], (opp[t] if other is None else j[t])[other or row][h]) for t in songs}
-            body["r2"] = C.r2_read(ln("trim"), {
+                return {t: ratio(j[t][row][h], (opp[t] if other is None else j[t])[other or row][h]) for t in done}
+            d = ln("trim")
+            body["r2"] = C.r2_read(d, {
                 "the untrimmed finals": ln("untrimmed"), "through the guitar as recorded": ln("raw"),
                 "the searched half": ln("trim", h=SEEN), "the arm's trim against its untrimmed final": ln("trim", "untrimmed"),
                 "the arm's untrimmed final against its trial 100": ln("untrimmed", "cp100"),
                 "the opponent's trim against its untrimmed final": {
                     t: ratio(opp[t]["trim"][HELD], opp[t]["untrimmed"][HELD]) for t in songs}})
-            body["songs"] = {t: {"twog": j[t], "opponent": opp[t]} for t in songs}
-        body["code"] = C.outcome(faults, r1.get("r1"), body.get("r2"))
-        body["flags"] = C.flags(body["code"], body.get("r2"))
+            body["songs"] = {t: {"twog": j.get(t), "opponent": opp[t]} for t in songs}
+            if refused:
+                model = {t: self.model_score(t) for t in refused}
+                body["r2_in_place"] = C.r2_read(d | {t: ratio(m[HELD], opp[t]["trim"][HELD]) for t, m in model.items()})
+                for t, m in model.items():
+                    body["songs"][t]["model"] = m
+        reads = body.get("r2"), body.get("r2_in_place")
+        body["code"] = C.outcome(faults, r1.get("r1"), *reads)
+        body["flags"] = C.flags(body["code"], reads[0], in_place=reads[1])
         return self.show(save(out, body))
 
     def record_jobs(self):
@@ -1026,19 +1072,19 @@ class Settle:
         self.log(f"RECORD DONE {shard[0]}/{shard[1]}: {len(jobs)} searches; {self.book.used(C.PHASE_RECORD)} renders of "
                  f"{C.CAPS[C.PHASE_RECORD]} booked in this phase")
 
-    def record_part(self, faults):
-        """R3's numbers from its complete records. -> (r3 or None, the body's parts)."""
+    def record_part(self):
+        """R3's numbers from its complete records. -> (r3, its own faults by arm, the body's parts); an arm with a fault or a
+        refused search is not read (E13)."""
         jobs = self.record_jobs()
         recs = {(a, t): read_json(self.record_path(a, t)) for a, t in jobs}
         miss = [k for k, r in recs.items() if not (r and r["complete"])]
         if miss:
             raise SystemExit(f"REFUSED: R3 is not complete: {len(miss)} of {len(jobs)} searches missing")
-        for a in (C.ONEG_T, C.TWOG):
-            faults += self.arm_faults(f"R3 {a}", {t: r for (b, t), r in recs.items() if b == a})
-        faults += self.input_faults([t for a, t in jobs if a == C.TWOG], record=True)
-        if faults:
-            return None, {}
-        opp = {t: self.record_opponent(t) for _, t in jobs}
+        faults = {a: self.arm_faults(a, {t: r for (b, t), r in recs.items() if b == a}) for a in (C.ONEG_T, C.TWOG)}
+        faults[C.TWOG] += self.input_faults([t for a, t in jobs if a == C.TWOG], record=True)
+        faults = {a: f for a, f in faults.items() if f}
+        recs = {k: r for k, r in recs.items() if k[0] not in faults}
+        opp = {t: self.record_opponent(t) for t in dict.fromkeys(t for _, t in recs)}
 
         def ln(arm, against, row="trim", h=HELD):
             out = {}
@@ -1061,10 +1107,10 @@ class Settle:
         # These rows exist on part of the songs only: kept, never printed.
         rows = {f"{a} against {o}, {n}": C.by_group(ln(a, o, row)) for a in arms for o in ("record", "oneg")
                 for n, row in (("through the guitar as recorded", "raw"), ("through two guitars no search used", "off home"))}
-        cls = {t: read_json(self.record_path(a, t).with_suffix("") / "preset.json")["cls"] for a, t in jobs}
+        cls = {t: read_json(self.record_path(a, t).with_suffix("") / "preset.json")["cls"] for a, t in recs}
         split = {a: {c: C.interval([v for t, v in ln(a, "record").items() if cls[t] == c]) for c in sorted(set(cls.values()))}
                  for a in arms}
-        return r3, {"diagnostic": {"by_class": split, "rows": rows}, "record_songs": {
+        return r3, faults, {"diagnostic": {"by_class": split, "rows": rows}, "record_songs": {
             f"{a}|{t}": {"rows": {k: v["j0"] for k, v in r["rows"].items()}, "opponents": opp[t]}
             for (a, t), r in recs.items()}}
 
@@ -1075,22 +1121,23 @@ class Settle:
             return self.show(read_json(out))
         _, head = guard(self.state)
         r1, control = self.stage("rank"), read_json(path(self.data, "control.json"))
-        faults, r2, r3, more = list(r1["faults"]), None, None, {}
+        faults, r2, r3, r3_faults, more = list(r1["faults"]), None, None, {}, {}
         if r1["code"] is None and control and not control["ok"]:
             faults += self.control_faults()
         elif r1["code"] is None:
             r2 = self.stage("twog")
             faults += r2["faults"]
             if not faults:
-                r3, more = self.record_part(faults)
-        code = C.outcome(faults, r1.get("r1"), (r2 or {}).get("r2"))
-        fl = C.flags(code, (r2 or {}).get("r2"), r3)
+                r3, r3_faults, more = self.record_part()
+        reads = (r2 or {}).get("r2"), (r2 or {}).get("r2_in_place")
+        code = C.outcome(faults, r1.get("r1"), *reads)
+        fl = C.flags(code, reads[0], r3, in_place=reads[1])
         body = {"schema": SCHEMA, "step": "read", "commit": head, "code": code, "faults": faults, "flags": fl,
                 "left_out": r1["left_out"], "training_question": {
                     "may_be_asked_after_U4_and_U5": not C.training_blocks(code, fl, r3),
                     "blocked_by": C.training_blocks(code, fl, r3)},
-                "opponent": C.OPPONENT, "r1": r1.get("r1"), "r2": (r2 or {}).get("r2"), "r2_code": (r2 or {}).get("code"),
-                "r3": r3, "limits": list(C.LIMITS), "renders": self.book.used(), **more}
+                "opponent": C.OPPONENT, "r1": r1.get("r1"), "r2": reads[0], "r2_in_place": reads[1],
+                "refused": (r2 or {}).get("refused") or {}, "r3": r3, "r3_faults": r3_faults, "limits": list(C.LIMITS), "renders": self.book.used(), **more}
         return self.show(save(out, body))
 
     # --- what is printed (pooled numbers only) --------------------------------------------------------------------------
@@ -1180,8 +1227,14 @@ def report(b):
         s = b["start_control"]
         out.append(f"  control: the start through today's guitar on {s['songs']} songs, worst ln {s['worst_ln']}, "
                    f"{s['bit_exact']} bit for bit")
-    if r2:
-        out += [f"R2, TWOG against {b['opponent']}: {both(r2['all'])}",
+    if b.get("refused"):
+        out += [f"R2: the product refused {len(b['refused'])} search(es); read without the song, then with {C.MODEL} in its "
+                "place (E14)"] + [f"  refused {t}: {why}" for t, why in b["refused"].items()]
+    for r2, how in ((r2, ", without the refused" if b.get("refused") else ""),
+                    (b.get("r2_in_place"), f", {C.MODEL} in place of the refused")):
+        if not r2:
+            continue
+        out += [f"R2, TWOG against {b['opponent']}{how}: {both(r2['all'])}",
                 f"  second-guitar songs: {both(r2['second'])}", f"  a loud second guitar: {both(r2['loud'])}",
                 f"  one session left out: {reach(r2['all']['session_left_out'])}; one band left out: "
                 f"{reach(r2['all']['band_left_out'])}",
@@ -1189,6 +1242,8 @@ def report(b):
                     f"{p['effect']:+.2f} at a spread of {p['sd']}: {p['power']:.2f}" if p["power"] is not None else "not read"
                     for p in r2["power"]) + f"; sessions needed at this mean and spread: {r2['sessions_needed']}"]
         out += [f"  beside, {k}: {say(v)}" for k, v in r2["beside"].items()]
+    for a, why in (b.get("r3_faults") or {}).items():
+        out += [f"R3 FAULT, {a} is not read; R2's outcome stands (E13): {w}" for w in why]
     if r3:
         out += [f"R3, ONEG-T against the record search: {both(r3['oneg_t_record'])}",
                 f"  ONEG-T against ONEG: {both(r3['oneg_t_oneg'])}",
@@ -1197,8 +1252,6 @@ def report(b):
     if b.get("code"):
         row = next(o for o in C.OUTCOMES if o["code"] == b["code"])
         out.append(f"OUTCOME {b['code']}: {row['when']}. Then: {row['then']}")
-        if b["code"] == C.FAULT and b.get("r2_code") not in (None, C.FAULT):
-            out.append(f"  (R2 alone had read {b['r2_code']}; its own read stands beside, it is not the outcome)")
     if b.get("flags"):
         out.append("flags: " + "; ".join(f"{k}: {v if v == C.NOT_READ else 'yes' if v else 'no'}" for k, v in b["flags"].items()))
     if b.get("training_question"):

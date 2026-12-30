@@ -210,6 +210,59 @@ def test_every_outcome_has_a_row_and_a_next_step():
     assert all(o["when"] and o["then"] for o in C.OUTCOMES)
 
 
+# --- E14: a refused search in R2, read twice ----------------------------------------------------------------------------------
+
+def test_the_outcome_is_the_row_both_readings_give():
+    design, unknown, no = r2(spread(ALL, -0.2)), r2(spread(ALL, -0.05, sd=0.5)), r2(spread(ALL, 0.2))
+    for x, code in ((design, C.DESIGN), (unknown, C.UNKNOWN), (no, C.NO)):
+        assert C.outcome([], r1(), x) == C.outcome([], r1(), x, x) == code
+    for a, b in ((design, unknown), (design, no), (no, design), (unknown, no), (no, unknown)):
+        assert C.outcome([], r1(), a, b) == C.UNKNOWN
+    assert C.outcome(["the control"], r1(), design, design) == C.FAULT
+    assert C.outcome([], r1(0.2), design, design) == C.END
+    assert C.outcome([], r1(), r2({}), design) == C.FAULT                 # every search refused: nothing was read
+
+
+def test_one_song_in_place_can_turn_the_row():
+    """Without the refused song it is a design; with a far worse preset in its place it is not known."""
+    vals = spread(ALL, -0.2)
+    gone = "498a84f37e7f"                                                # alone in its session
+    without = r2({t: v for t, v in vals.items() if t != gone})
+    in_place = r2({**vals, gone: 1.5})
+    assert without["design"] and without["sessions"] == 9 and in_place["sessions"] == 10
+    assert C.outcome([], r1(), without) == C.DESIGN and C.outcome([], r1(), without, in_place) == C.UNKNOWN
+
+
+def test_a_blocking_flag_is_up_when_either_reading_raises_it():
+    calm, bad = r2(spread(ALL, -0.2)), r2(spread(C.SECOND_DRY, 0.2) | dict.fromkeys(C.ONE_GUITAR, -9.0))
+    assert C.flags(C.UNKNOWN, calm)["hurts"] is False
+    assert C.flags(C.UNKNOWN, calm, in_place=bad)["hurts"] is C.flags(C.UNKNOWN, bad, in_place=calm)["hurts"] is True
+    quiet = r2(dict.fromkeys(C.LOUD, 0.0) | spread([t for t in ALL if t not in C.LOUD], -0.4))
+    assert C.flags(C.DESIGN, calm, r3(), quiet)["rests-on-7"] is True
+    assert C.flags(C.UNKNOWN, calm, r3(twog=0.1), r2(spread(ALL, 0.1)))["record-differs"] is True
+
+
+def test_the_refusals_are_the_products_own():
+    from learn import product_rebuild as PR
+
+    assert set(C.REFUSALS) < set(PR.FALLBACKS) and set(PR.TAME_FALLBACKS) < set(C.REFUSALS)
+    assert set(PR.FALLBACKS) - set(C.REFUSALS) == {"assets", "rebuild", "average", "reference", "start_forms"}
+    assert not set(PR.NOT_ROUTED) & set(C.REFUSALS)
+
+
+# --- E13: R3 can't void R2 ----------------------------------------------------------------------------------------------------
+
+def test_an_unread_arm_of_r3_blocks_training_and_changes_no_outcome():
+    x = r2(spread(ALL, -0.2))
+    no_twog = C.r3_read(spread(C.RECORD_ONEG_T, -0.1), spread(C.RECORD_ONEG_T, 0.0), {})
+    f = C.flags(C.DESIGN, x, no_twog)
+    assert f["record-differs"] == C.NOT_READ and f["remover-open"] is False
+    assert C.training_blocks(C.DESIGN, f, no_twog) == ["record-differs not read"]
+    no_oneg = C.r3_read({}, {}, spread(C.RECORD_TWOG, -0.1))
+    f = C.flags(C.DESIGN, x, no_oneg)
+    assert f["remover-open"] == C.NOT_READ and C.training_blocks(C.DESIGN, f, no_oneg) == []
+
+
 # --- the flags --------------------------------------------------------------------------------------------------------------
 
 def r3(oneg=-0.1, twog=-0.1, sd=0.02):
@@ -309,6 +362,10 @@ def test_the_declaration_names_what_it_must():
     assert "today's product" not in json.dumps([one, two, three])       # E4: the opponent's own name
     assert any("can't settle" in x for x in two["limits"])              # E10
     assert any("leans slightly towards TWOG" in x for x in two["limits"])     # E12
+    assert any("3 songs and its exact timing on 8" in x for x in two["limits"])               # E15
+    assert any("5979ba307dfb" in x and "0.01" in x for x in two["limits"])
+    assert "outcome stands" in three["a_fault_or_a_refused_search"] and "R3 is not one" in two["outcomes"][0]["when"]   # E13
+    assert "settings model" in two["a_refused_search"] and two["counted_as_refused"] == list(C.REFUSALS)              # E14
     assert "session" in one["deciding"] and "session" in two["deciding"] and "session" in three["interval"]     # E11
     assert all("session" in o["when"] for o in two["outcomes"][1:])
     assert len(one["same_recordings_swapped"]) == 4

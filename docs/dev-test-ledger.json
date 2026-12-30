@@ -36747,8 +36747,8 @@
     "ships": "product 0.7.147, merged only on the user's yes, asked after the 7 songs' searched presets were read against brd-model's by the score"
    },
    "phase_board_clear_rank": {
-    "declared": "2026-12-30, before any render; plan and its amendments E1 to E12",
-    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E12; docs/board-plan.md, brd-clear)",
+    "declared": "2026-12-30, before any render; plan and its amendments E1 to E15",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
     "entry": "brd-clear",
     "gate": {
      "board_entry": "brd-clear: brd-tame's route with a rebuild net that returns every guitar the stem holds; this is the one small stop test before that entry is built, and it can end the route",
@@ -36817,7 +36817,7 @@
      "true": "the true dry guitar",
      "sum": "the dry sum of every guitar in the stem (the true guitar on the one-guitar songs)"
     },
-    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason and voids the song's arm, never replaced; today's guitar is the stored carrier, by hash",
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
     "number": "J0 against the stem on the searched half (A), through each guitar",
     "truth": "J0 of the true-guitar render against the true guitar track on the unseen half (B)",
     "error": "over every pair of the 7 presets, the mean of |the number's log difference less the truth's|; proved first on the audit's 5 stored songs with no render, within 1e-06",
@@ -36865,7 +36865,7 @@
    },
    "phase_board_clear_twog": {
     "declared": "2026-12-30, before any render",
-    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E12; docs/board-plan.md, brd-clear)",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
     "opponent": "the board's stored product search (searched 2026-12-06, trimmed 2026-12-15)",
     "arm": {
      "TWOG": "the product's own search, played through the dry sum of every guitar in the stem; same stem, start, seed and trials as the stored search"
@@ -36887,7 +36887,18 @@
      "8e2aa53f8d9f",
      "f6524a629b7e"
     ],
-    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason and voids the song's arm, never replaced; today's guitar is the stored carrier, by hash",
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
+    "a_refused_search": "a TWOG search in R2 that the product's own route refuses or falls back on is named and counted, no fault: D is read without the song, and again with what the product would ship in its place, the settings model's preset, by its stored score through the same true guitar on the same half; the outcome is the row both readings give, CLE-unknown when they differ; a flag that blocks the training question is up when either reading raises it (E14)",
+    "counted_as_refused": [
+     "carrier",
+     "start_score",
+     "start_miss",
+     "time_effects",
+     "tame_replay",
+     "tame_reference",
+     "tame_level"
+    ],
+    "same_search": "start, budget, tolerance and step 1's controls equal the stored search's; step 2's follow from what step 1 found",
     "control": {
      "song": "14561c71fa72",
      "why": "the oldest stored search",
@@ -36919,7 +36930,7 @@
     "outcomes": [
      {
       "code": "CLE-fault",
-      "when": "a control failed, an arm is incomplete (a refusal or a fallback gives no value and is never replaced), or a timing check failed on a song that was not left out",
+      "when": "a control failed, an input is wrong, a song of R1 or R2 has no complete record, or a timing check failed on a song that was not left out; a fault in R3 is not one (E13)",
       "then": "stop; to the coordinator; nothing later runs"
      },
      {
@@ -36934,7 +36945,7 @@
      },
      {
       "code": "CLE-unknown",
-      "when": "R2: the mean of the session means is below 0, anything less than the row above",
+      "when": "R2: the mean of the session means is below 0, anything less than the row above; or, after a refused search, the two readings by session give different rows (E14)",
       "then": "not known: size, interval and sessions needed are reported; no training is asked for; section 5 meanwhile"
      },
      {
@@ -36973,6 +36984,8 @@
      "its real sessions have no singing, room, doubling or limiter; R3 covers those on 4 to 5 songs, 3 of them also in R2",
      "every song was read before: a ceiling, not a fresh confirmation; one player's sessions hold 6 of the 15",
      "few sessions: 10 in R2 (7 with a second guitar), 4 in each of R3's arms; four pairs of songs are the same recordings with the target and the second guitar swapped, so the reads decide by session (E11)",
+     "the dry sum does not keep the stem's sign on 3 songs and its exact timing on 8 (5 to 37 samples); with a made-up amp that moved R1 by 0.0002 and R2 by about 0.002, so the sums are not rebuilt; if the result lands near a boundary, that is mended first (E15)",
+     "5979ba307dfb's two guitars in R3 are levelled by different rules: about 0.01 on that arm's mean (E15)",
      "the dry sum leans slightly towards TWOG: its target is exactly the guitar the preset is scored through, and it takes one levelling step fewer than the product gives a rebuilt guitar; a training target would have to take the same form, and whether the product levels a new net's output again would have to be settled first (E12)",
      "no single song is read: each arm is one draw of the search",
      "by the score, through true guitars: a named drift signal; the board is reached only by the page brdh-1"
@@ -36987,7 +37000,7 @@
    },
    "phase_board_clear_record": {
     "declared": "2026-12-30, before any render",
-    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E12; docs/board-plan.md, brd-clear)",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
     "songs": {
      "ONEG-T": [
       "0640d7622402",
@@ -37035,7 +37048,7 @@
      "ONEG": "ONEG-T's stem with its own rebuilt guitar"
     },
     "opponents_made": "2026-12-30, by the full-flow audit's product searches on the made songs",
-    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason and voids the song's arm, never replaced; today's guitar is the stored carrier, by hash",
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
     "reads": [
      "ln(ONEG-T / the record search)",
      "ln(ONEG-T / ONEG)",
@@ -37051,6 +37064,7 @@
     },
     "after": "CLE-no in R2: ONEG-T alone; a fault or an end: nothing",
     "decides": "nothing by itself: read beside R2",
+    "a_fault_or_a_refused_search": "a fault or a refused search in an arm of R3 goes into R3's own list; that arm is not read and R2's outcome stands; while R3's TWOG is unread the training question is not asked (E13)",
     "renders": {
      "expected": "about 3,000 (9 searches)",
      "cap": 3100,

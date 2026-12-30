@@ -253,7 +253,7 @@ def test_the_rehearsal_end_to_end(built, root):
     text = "\n".join(said)
     assert not re.search("|".join(C.SONGS + C.RECORD_SONGS), text)                   # no song is named with a number
     assert not re.search(r"\bclass|clean|crunch|diagnostic", text) and "diagnostic" in end
-    assert "OUTCOME" in text and "(E10)" in text and "(E11)" in text and "(E12)" in text
+    assert "OUTCOME" in text and "(E10)" in text and "(E11)" in text and "(E12)" in text and "(E15)" in text
 
 
 def test_the_halves_of_the_ranking_error():
@@ -407,16 +407,129 @@ def test_which_presets_are_scored(built, tmp_path):
         "trim": "0.11", "untrimmed": "0.22", "cp100": "0.44"}
 
 
-def test_a_refused_arm_is_a_fault_with_its_reason(built, root):
+def test_only_step_1s_controls_must_equal_the_stored_searchs(built):
+    """F1: step 2's controls follow from what step 1 found (which cabs are on), so they may differ."""
+    root, _ = built
+    old = S.read_json(C.folder(A, root) / "search.json")
+    same, n = S.Settle(root).same_search, len(old["step1"]["searched_keys"])
+    assert len(old["searched_dims"]) > n and same(json.loads(json.dumps(old)), old) == []
+    rec = json.loads(json.dumps(old))
+    rec["searched_dims"] = rec["searched_dims"][:n] + [{"module": "cabParameters", "key": "made up"}]
+    assert same(rec, old) == []
+    rec["searched_dims"][0]["hi"] = 99.0
+    assert same(rec, old) == ["step 1's controls"]
+    rec = json.loads(json.dumps(old))
+    rec["step1"]["searched_keys"].pop()
+    rec["budget"] = 0
+    assert same(rec, old) == ["budget", "step 1's controls"]
+
+
+def refusing(monkeypatch, tags, reason="tame_level"):
+    """The product refuses the searches of these songs, with its own record of it."""
+    from learn import product_rebuild as PR
+
+    real = S.Settle.product_search
+
+    def search(self, work, make):
+        r = real(self, work, make)
+        if work.name not in tags:
+            return r
+        return PR.route_doc("model", "clean", PR.model_preset(work), reason, extra={"renders": r["renders"]})
+    monkeypatch.setattr(S.Settle, "product_search", search)
+
+
+def test_a_refused_search_is_read_twice_and_is_no_fault(built, root, monkeypatch):
+    _, X = built
+    said = []
+    s = through_r1(X, root)
+    s.control()
+    refusing(monkeypatch, {B_})
+    s.log = said.append
+    s.twog()
+    r = s.twog_read()
+    assert r["faults"] == [] and list(r["refused"]) == [B_] and "level" in r["refused"][B_]
+    assert r["r2"]["songs"] == 2 and r["r2_in_place"]["songs"] == 3
+    j = {t: S.read_json(C.root(root) / "twog" / f"{t}.json")["rows"]["trim"]["j0"]["B"] for t in (A, ONE)}
+    o = {t: S.read_json(root / "board-tame/trim/brda-1" / t / "score.json")["rows"][S.OPPONENT_ROW]["j0"]["B"] for t in C.SONGS}
+    d = {t: math.log(j[t] / o[t]) for t in j}
+    model = S.read_json(root.joinpath(*S.MODEL_ENTRY) / "score.json")["songs"][B_]["j0_by_half"]["B"]
+    assert r["r2"]["all"] == C.one_read(d) and r["r2_in_place"]["all"] == C.one_read(d | {B_: math.log(model / o[B_])})
+    assert r["code"] == C.outcome([], None, r["r2"], r["r2_in_place"]) != C.FAULT
+    text = "\n".join(said)
+    assert "refused 1 search" in text and "without the refused" in text and "in place of the refused" in text
+    assert s.record_jobs()                                               # R3 runs after it
+    s.record()
+    end = s.read()
+    assert end["code"] == r["code"] and list(end["refused"]) == [B_] and end["r2_in_place"] == r["r2_in_place"]
+
+
+def test_a_refusal_for_a_wrong_input_stays_a_fault(built, root, monkeypatch):
+    _, X = built
+    s = through_r1(X, root)
+    s.control()
+    refusing(monkeypatch, {B_}, "average")
+    s.twog()
+    r = s.twog_read()
+    assert r["code"] == C.FAULT and "r2" not in r and r["refused"] == {} and "average" in " ".join(r["faults"])
+    refuses(s.record, match="R3 does not run")
+    assert s.read()["code"] == C.FAULT
+
+
+@pytest.mark.parametrize("spoil,match", [
+    (lambda d: d["songs"].pop(B_), "not stored on both halves"),
+    (lambda d: d["songs"][B_].update(preset_sha256="0"), "another preset"),
+    (lambda d: d.update(render_path="another"), "two render paths")])
+def test_the_settings_models_score_must_be_the_right_one(built, root, spoil, match):
+    _, X = built
+    s = X.settle(root, log=lambda m: None)
+    assert set(s.model_score(B_, prove=True)) == {"A", "B"}
+    change(root.joinpath(*S.MODEL_ENTRY) / "score.json", spoil)
+    refuses(s.model_score, B_, match=match)
+
+
+def test_a_stored_clip_that_gives_another_score_is_refused(built, root):
+    import numpy as np
+
+    _, X = built
+    p = root.joinpath(*S.MODEL_ENTRY) / "clips" / f"{B_}-alone.npy"
+    np.save(p, X.notes(3)[S.LEAD:S.LEAD + C.SAMPLES])
+    refuses(X.settle(root).model_score, B_, True, match="does not give its stored score")
+
+
+def test_a_refused_search_in_r3_leaves_r2s_outcome(built, root, monkeypatch):
+    """E13: R3's TWOG refused: that arm is not read, ONEG-T is, R2 stands and the training question waits."""
+    _, X = built
+    said = []
+    s = through_r1(X, root)
+    s.control()
+    s.twog()
+    r2 = s.twog_read()
+    s.log = said.append
+    s.record()
+    change(s.record_path(C.TWOG, A), lambda d: d.update(void="made up: too quiet", reason="tame_level", rows={}))
+    end = s.read()
+    assert end["code"] == r2["code"] != C.FAULT and end["faults"] == [] and list(end["r3_faults"]) == [C.TWOG]
+    assert end["r3"]["twog_record"] is None and end["r3"]["oneg_t_record"]["by_song"]["n"] == 2
+    assert end["flags"]["record-differs"] == C.NOT_READ and end["flags"]["remover-open"] != C.NOT_READ
+    assert not end["training_question"]["may_be_asked_after_U4_and_U5"]
+    assert not [k for k in end["record_songs"] if k.startswith(C.TWOG + "|")]
+    assert not [k for k in end["r3"]["beside"] if k.startswith("TWOG")]
+    text = "\n".join(said)
+    assert f"R3 FAULT, TWOG is not read; R2's outcome stands (E13): TWOG {A}: made up: too quiet" in text
+
+
+def test_a_fault_in_both_arms_of_r3(built, root):
     _, X = built
     s = through_r1(X, root)
     s.control()
     s.twog()
-    change(C.root(root) / "twog" / f"{B_}.json", lambda d: d.update(void="made up: too quiet"))
-    r = s.twog_read()
-    assert r["code"] == C.FAULT and "r2" not in r and "made up: too quiet" in " ".join(r["faults"])
-    refuses(s.record, match="R3 does not run")
-    assert s.read()["code"] == C.FAULT
+    code = s.twog_read()["code"]
+    s.record()
+    change(s.record_path(C.ONEG_T, MADE), lambda d: d.update(search_differs=["budget"]))
+    change(s.record_path(C.TWOG, ONE), lambda d: d.update(void="made up", rows={}))
+    end = s.read()
+    assert end["code"] == code and set(end["r3_faults"]) == {C.ONEG_T, C.TWOG} and end["record_songs"] == {}
+    assert end["flags"]["record-differs"] == end["flags"]["remover-open"] == C.NOT_READ
 
 
 def test_after_a_no_only_the_perfect_removal_runs(built, root):
