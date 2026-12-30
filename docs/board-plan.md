@@ -3739,6 +3739,12 @@ A match, a song's record of it, or cards of the older form are refused, as are c
 which code wrote them, so nothing else tells two checkouts apart. A song of the match that is interrupted starts over, and its
 record counts both times: the page is 56 renders when none is.
 
+**The page's HTML, 2026-12-30.** `python -m learn.board_tk_html` runs after `cards` and before the page is published. It puts the cards'
+texts into learn/board_tk_page.html and writes `page/index.html` beside `clips/`; with `--more`, `page/index-more.html`. It renders
+nothing, changes nothing else and waits for survey6 like every step of the page. The layout is the earlier pages': a card a song, its
+part of the song, the five clips that loop and switch at the same place, a tie allowed. A card's answers are one document in survey8,
+`di` and `preset_heard_before_pick` included. It was tried in a browser engine with made-up cards and clips only.
+
 Next, as it stood after the seventh amendment: the recipe's seal, A1's recheck, the first song, then the rest.
 
 - **The entries.**
