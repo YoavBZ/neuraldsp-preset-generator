@@ -36818,6 +36818,23 @@
     "renders": 0,
     "heard": false,
     "ships": "product 0.7.147, merged only on the user's yes, asked after the 7 songs' searched presets were read against brd-model's by the score"
+   },
+   "phase_board_read_brdi-1_rules": {
+    "declared": "2026-12-30, an amendment by addition: every sealed body is unchanged; zero renders",
+    "by": "the coordinator's decision, 2026-12-30, before any answer was read",
+    "read": "brdi-1",
+    "neither": "the page's fourth answer, 'Neither is close' (stored 'neither'), states no preference between the two presets: it counts as a tie (0.5), like 'Same', and its card as answered. How many there are is kept and printed beside the read. Any other answer that is neither a letter nor a tie still refuses",
+    "without_seen": "beside, never deciding: the share on the cards whose 'controls seen' box is not ticked. Under 3 such cards there is no interval (score_ear.interval needs 3 clusters): the read says so, and that is no reading",
+    "sheet": "before it looks for the answers' seal, and writing nothing, the read refuses a file that does not hold the songs in one 'answers' object, an answer for a song that has no card, and a file in which no song is answered; a sheet with some songs unanswered keeps the 85% rule and BRDI-void",
+    "unchanged": [
+     "the share rule",
+     "BRDI_TABLE",
+     "MIN_DIFF_CARDS (6)",
+     "the 85% rule (board.min_read)",
+     "the agreement rule"
+    ],
+    "code": "learn/board_dial_page.py",
+    "run_from": "a commit of main that holds this record; not 5a04c55b, which refuses a 'neither' and stops with an error when exactly 2 cards are not ticked"
    }
   }
  ],

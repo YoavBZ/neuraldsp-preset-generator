@@ -2,6 +2,7 @@
 install's and the read's guards, the read's cells; zero renders."""
 
 import ast
+import hashlib
 import json
 import pathlib
 
@@ -66,8 +67,11 @@ def test_pref_of():
     lt = {"A": [D.PRODUCT], "B": [D.DIAL]}
     assert P.pref_of("B", lt, D.DIAL) == 1.0 and P.pref_of("A", lt, D.DIAL) == 0.0
     assert P.pref_of("tie", lt, D.DIAL) == 0.5 and P.pref_of(None, lt, D.DIAL) is None
-    with pytest.raises(SystemExit, match="neither"):
-        P.pref_of("C", lt, D.DIAL)
+    for word in ("C", "a", "Neither", "Neither is close", "none", "0.5"):      # not what the page stores: refused
+        with pytest.raises(SystemExit, match="neither a letter nor a tie"):
+            P.pref_of(word, lt, D.DIAL)
+    for first in (D.DIAL, D.PRODUCT):                                         # "Neither is close" leans to no preset
+        assert P.pref_of("neither", lt, first) == P.pref_of("tie", lt, first) == 0.5
 
 
 def _key(n_cards, n_same=0, first=D.DIAL, second=D.PRODUCT):
@@ -94,6 +98,152 @@ def test_the_brdi_read_codes_the_cell_and_the_agreement_beside():
     assert got["then"] == D.brdi_then(got["code"])
     assert got["controls_seen"] == ["t7"] and got["without_seen"]["cards"] == 7
     assert got["agree"]["cards"] == 8 and got["agree"]["split"] == {"dial": 4, "other": 4}
+
+
+CODES = {"clean": "DKS-level", "crunch": "DKS-level"}
+
+
+def _sheet(n, said, left=None):
+    """Made-up answers: `said` in turn over n cards, all but `left` of them ticked (None: no tick on any)."""
+    return {f"t{i}": {"closer": said[i % len(said)], "controls_seen": left is not None and i >= left} for i in range(n)}
+
+
+def _read(n, said, left=None, same=0):
+    return P.page_read(D.READ, _key(n, same), _sheet(n, said, left), CODES, {f"t{i}": "dial" for i in range(n)})
+
+
+def test_neither_is_close_reads_as_a_tie_and_is_counted():
+    tie, got = _read(11, ("B", "tie", "A", "B")), _read(11, ("B", "neither", "A", "B"))
+    assert got.pop("neither") == 3 and "neither" not in tie                   # its number is kept, and only where there is one
+    assert got == tie and got["share"]["ties"] == 3 and got["prefs"]["t1"] == 0.5
+    ten = _read(11, ("neither",) + ("B",) * 9 + (None,))                      # an answered card: 10 of 11 is enough
+    assert ten["answered"] == 10 and ten["read_ok"] and ten["neither"] == 1
+    assert not _read(11, ("neither",) + ("B",) * 8 + (None, None))["read_ok"]
+    stray = P.page_read(D.READ, _key(6), {**_sheet(6, ("B",)), "s0": {"closer": "neither"}}, CODES)
+    assert "neither" not in stray                                             # a song without a card is not counted
+
+
+@pytest.mark.parametrize("said", [("A",), ("B",), ("tie",), ("neither",), ("B", "neither", "A", "tie", "B"),
+                                  ("neither", None, "B", "B", "B", "B", "tie", "B", "A", "B", "B")])
+def test_every_count_of_cards_and_ticks_reads(said, monkeypatch):
+    from learn import ladder_ear as L, pretrain_set as PS, score_ear as SE
+
+    monkeypatch.setattr(L, "mean_interval", lambda pairs: SE.interval(pairs, PS.t90, boot=20))    # the draws make pct_lo only
+    for n in range(12):
+        for left in (None, *range(n + 1)):
+            for same in {0, 1, 2, 11 - n}:
+                got = _read(n, said, left, same)
+                row, rest = got["without_seen"], [t for t in got["prefs"] if t not in got["controls_seen"]]
+                assert got["code"] in {c["code"] for c in D.BRDI_TABLE} and got["read_ok"] == (got["code"] != "BRDI-void")
+                assert json.loads(json.dumps(P.printed(got, "x"), allow_nan=False))["neither"] == got.get("neither", 0)
+                assert (row is not None) == (got["read_ok"] and bool(got["controls_seen"]) and len(rest) > 1)
+                for r in filter(None, (got["read_ok"] and got["share"], row)):
+                    assert (r["lo90"] is None) == (r["hi90"] is None) == (r["cards"] < 3)
+                    assert r["cards"] >= D.MIN_DIFF_CARDS or r["reading"] == D.NOT_KNOWN
+                assert (P.no_interval(got) is None) == (row is not None and row["cards"] >= 3)
+                assert ("no_interval" in (row or {})) == (row is not None and row["cards"] < 3)
+
+
+def test_the_row_of_the_cards_not_ticked_says_when_it_has_no_interval():
+    two = _read(11, ("B",), 2)
+    why = "not ticked: 2 of 11 cards. Under 3 there is no interval, so this is no reading"
+    assert two["without_seen"]["no_interval"] == why == P.printed(two, "s")["without_seen"]
+    assert two["without_seen"]["lo90"] is two["without_seen"]["hi90"] is None and two["code"] == "BRDI-above"
+    for k in (0, 1):
+        assert _read(11, ("B",), k)["without_seen"] is None and f": {k} of 11" in P.no_interval(_read(11, ("B",), k))
+    assert P.printed(_read(11, ("B",), 3), "s") == {
+        "code": "BRDI-above", "neither": 0, "sha256": "s",
+        "without_seen": {"cards": 3, "share": 1.0, "lo90": 1.0, "hi90": 1.0, "reading": D.NOT_KNOWN}}
+    blank = _read(11, ("B", "B", None) + ("B",) * 8, 3)                       # a card left blank is in neither number
+    assert P.no_interval(blank) == why.replace("of 11", "of 10") and blank["without_seen"]["cards"] == 2
+    assert P.no_interval(_read(11, ("B",))) == "no card is ticked"
+    assert P.no_interval(_read(11, ("B", None), 2)) == "the sheet is not read"
+
+
+def _desk(tmp_path, monkeypatch, capsys):
+    """The real `read` command on a made-up page of 11 cards. -> (run(answers file's content, sealed) -> what it prints,
+    read.json's path, the files there are)."""
+    from learn import product_parity as PP
+
+    def put(p, obj):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj))
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    pp, key, file = P.paths(D.READ, tmp_path), _key(11), tmp_path / "answers.json"
+    put(pp["key"], key)
+    picks = put(M.picks2_path(tmp_path), {"songs": {t: {"pick": "dial"} for t in key["cards"]}})
+
+    def run(doc, sealed=True):
+        sha = put(file, doc)
+        entry = {D.KEY_RELEASED: {"picks2_sha256": picks}, D.KEY_BUILT_OUT: {"codes": CODES},
+                 **({D.KEY_READ: {"sha256": sha}} if sealed else {})}
+        monkeypatch.setattr(PP, "main_entry", lambda: entry)
+        assert P.main(["read", "--read", D.READ, "--answers", str(file), "--data-dir", str(tmp_path)]) is None
+        return json.loads(capsys.readouterr().out)
+
+    return run, pp["read"], lambda: {f for f in tmp_path.rglob("*") if f.is_file() and f != file}
+
+
+def test_the_read_from_made_up_files(tmp_path, capsys, monkeypatch):
+    run, out, _ = _desk(tmp_path, monkeypatch, capsys)
+    said = run({"answers": _sheet(11, ("B", "neither"), 2), "di": {"t0": {"di": "good"}}, "browser_had": {}})     # the Copy form
+    doc = json.loads(out.read_text())
+    assert said["neither"] == doc["neither"] == doc["share"]["ties"] == 5 and said["code"] == doc["code"]
+    assert said["without_seen"] == doc["without_seen"]["no_interval"]
+    assert doc["answers_sha256"] == hashlib.sha256((tmp_path / "answers.json").read_bytes()).hexdigest()
+
+
+FULL = _sheet(11, ("B",))
+NO_ANSWERS = "does not hold the songs in one 'answers'"
+
+
+@pytest.mark.parametrize("sealed", [False, True])                              # the same words with or without the seal
+@pytest.mark.parametrize("doc, why", [
+    (FULL, NO_ANSWERS), ({}, NO_ANSWERS), (None, NO_ANSWERS), ([], NO_ANSWERS), ({"answers": None}, NO_ANSWERS),
+    ({"answers": [FULL]}, NO_ANSWERS), ({"answers": {"answers": FULL}}, NO_ANSWERS),
+    ({"answers": {"answers": FULL, "di": {}}, "di": {}}, NO_ANSWERS),
+    ({"answers": {("t-3" if t == "t3" else t): a for t, a in FULL.items()}}, "not on the page: t-3$"),      # one id misspelt
+    ({"answers": {**FULL, "z": {"closer": "?"}, "x": None}}, "not on the page: x, z$"),
+    ({"answers": {t: {"data": a} for t, a in FULL.items()}}, "no song has a 'closer' .* 0 of 11 songs are answered"),
+    ({"answers": {t: {"closer": None, "note": "x"} for t in FULL}}, "no song has a 'closer'"),
+    ({"answers": {}}, "no song has a 'closer'"),
+    ({"answers": {**FULL, "t3": {"closer": "Neither"}}}, "neither a letter nor a tie"),
+])
+def test_a_file_that_is_no_sheet_of_the_page_is_refused_and_nothing_is_written(doc, why, sealed, tmp_path, capsys, monkeypatch):
+    run, out, files = _desk(tmp_path, monkeypatch, capsys)
+    before = files()
+    with pytest.raises(SystemExit, match=why):
+        run(doc, sealed)
+    assert not out.exists() and files() == before
+
+
+def test_the_missing_seal_says_how_many_songs_are_answered_and_nothing_is_written(tmp_path, capsys, monkeypatch):
+    run, out, files = _desk(tmp_path, monkeypatch, capsys)
+    before = files()
+    every = _sheet(11, ("A", "B", "tie", "neither"))                          # each of the page's four words is an answer
+    for sheet, says in ((every, "11 of 11 songs are answered$"), ({**every, "t0": None}, "10 of 11 songs are answered$"),
+                        ({t: a for t, a in every.items() if t not in ("t1", "t2")},
+                         "9 of 11 songs are answered: too few for a read, so ask for the rest before sealing$")):
+        with pytest.raises(SystemExit, match="seal the answers first. " + says):
+            run({"answers": sheet}, sealed=False)
+        assert not out.exists() and files() == before
+
+
+@pytest.mark.parametrize("answered", [1, 9])
+def test_a_sealed_sheet_with_songs_unanswered_keeps_its_declared_outcome(answered, tmp_path, capsys, monkeypatch):
+    run, out, _ = _desk(tmp_path, monkeypatch, capsys)
+    said = run({"answers": {t: a for t, a in FULL.items() if int(t[1:]) < answered}})
+    assert said["code"] == json.loads(out.read_text())["code"] == "BRDI-void"
+
+
+def test_the_ledger_holds_the_reads_rules_as_the_coordinators():
+    doc = json.loads((REPO / "docs" / "dev-test-ledger.json").read_text())
+    board = next(t for t in doc["tests"] if t.get("test_id") == "board")
+    assert board[P.KEY_READ_RULES] == P.READ_RULES and P.KEY_READ_RULES == "phase_board_read_brdi-1_rules"
+    assert P.READ_RULES["by"] == "the coordinator's decision, 2026-12-30, before any answer was read"
+    keys = list(board)
+    assert D.KEY_READ not in board or keys.index(P.KEY_READ_RULES) < keys.index(D.KEY_READ)
 
 
 def test_the_brdj_read_and_a_thin_page():
@@ -127,9 +277,9 @@ def test_the_install_waits_for_the_seal_and_dks():
 
 
 def test_the_read_waits_for_the_answers_seal():
-    assert "seal the answers first" in P.answers_refusal(D.READ, {}, "a")
-    assert P.answers_refusal(D.READ, {D.KEY_READ: {"sha256": "a"}}, "a") is None
-    assert "not" in P.answers_refusal(M.READ_J, {M.KEY_READ: {"sha256": "b"}}, "a")
+    assert "seal the answers first" in P.answers_refusal(D.READ, {}, "a", 11, 11)
+    assert P.answers_refusal(D.READ, {D.KEY_READ: {"sha256": "a"}}, "a", 11, 11) is None
+    assert "not" in P.answers_refusal(M.READ_J, {M.KEY_READ: {"sha256": "b"}}, "a", 11, 11)
 
 
 def test_the_seal_body_holds_hashes_only():
