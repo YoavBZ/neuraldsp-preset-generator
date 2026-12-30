@@ -17,8 +17,8 @@ The script picks the route by the part's class: the board's current best preset 
     crunch songs (below).
 
 Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
-writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2 to 5) and tell the
-user audio matching did not run. Either way the user gets one preset.
+writing, its message gives the reason: do what it asks once. If that is not possible or does not fix it, answer by
+research (steps 2 to 5) and tell the user why audio matching did not run. Either way the user gets one preset.
 
 ## What it needs
 
@@ -35,8 +35,8 @@ user audio matching did not run. Either way the user gets one preset.
 - The model's data and its environment under `~/ndsp-presets`: on another Apple Silicon Mac, setup puts them there
   ([songfile-setup.md](songfile-setup.md): about 472 MB, only after the user's yes to the list `plan` shows); on the
   machine the model was built on, its own environments (msst-venv, the torch venv and the main `.venv`). Without
-  them the script refuses and names setup, and the research path is the answer. So does research if a model-path stage
-  itself stops and the same command does not fix it: tell the user audio matching did not run.
+  them the script refuses and names setup, and the research path is the answer. It is also the answer when a model-path
+  stage itself stops and what its message asks for does not fix it.
   - Once setup's environment is ready, the script uses it for every stage. Otherwise, from the installed plugin, set
     `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no `.venv`); the other two are found
     under `~/ndsp-presets/tools`.

@@ -349,6 +349,7 @@ def test_a_resumed_run_runs_no_finished_stage(env, monkeypatch, capsys):
     (work / "rebuild.json").write_text("{}")
     (work / "canary.json").write_text(json.dumps(CANARY))
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_stage", lambda *a, **k: pytest.fail("a stage ran"))
     monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
     out = env / "o.xml"
     run(work, song, out)
@@ -369,6 +370,7 @@ def test_a_failed_canary_does_not_stop_the_run(env, monkeypatch, capsys):
 def test_write_only_writes_route_jsons_preset_or_says_the_search_has_not_run(env, monkeypatch, capsys):
     work, song = work_dir(env, route=route_rec())
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_stage", lambda *a, **k: pytest.fail("a stage ran"))
     monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
     out = env / "o.xml"
     M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(out), "--write-only"]))
@@ -390,6 +392,7 @@ def test_the_rebuild_routes_level_is_written_and_said(env, monkeypatch, capsys, 
                     levelling=M.LEVELLING[cls])
     work, song = work_dir(env, cls=cls, route=rec)
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M, "run_stage", lambda *a, **k: pytest.fail("a stage ran"))
     monkeypatch.setattr(M, "run_child", lambda *a, **k: pytest.fail("a stage ran"))
     out = env / "o.xml"
     M.run(M.build_parser().parse_args(["--work", str(work), "--out", str(out), "--write-only"]))

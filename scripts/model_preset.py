@@ -55,11 +55,13 @@ would wait on itself (the parity deadlock of 2026-12-07).
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import math
 import os
 import pathlib
 import re
+import select
 import shlex
 import subprocess
 import sys
@@ -217,6 +219,46 @@ def run_delay(args, py) -> None:
         die("The delay stage failed; fix it and run the same command again to resume.")
 
 
+def last_words(text: str) -> str:
+    """(Pure.) The reason a stopped stage gave: its last line on stderr that is no progress bar, no warning and no
+    indented line of a trace ("RuntimeError: ...", or a stage's own sentence). "" when there is none."""
+    lines = [x.rstrip() for x in re.split(r"[\r\n]+", text)]
+    lines = [x for x in lines if x and not x[0].isspace() and "Warning: " not in x and "%|" not in x]
+    return lines[-1][:400] if lines else ""
+
+
+def run_stage(cmd: list) -> tuple:
+    """One of the model path's stages from the plugin root, its stderr passed on as it comes. -> (exit code, its last
+    words). Read until the stage ends, not until its stderr closes: a render server it started may keep that open."""
+    proc = subprocess.Popen(cmd, cwd=PLUGIN_ROOT, stderr=subprocess.PIPE)
+    fd, utf8, kept = proc.stderr.fileno(), codecs.getincrementaldecoder("utf-8")("replace"), ""
+    try:
+        while True:
+            ended = proc.poll() is not None              # asked before the read: all it wrote is in the pipe by then
+            if select.select([fd], [], [], 0 if ended else 0.2)[0]:
+                got = os.read(fd, 65536)
+                if not got:
+                    break
+                text = utf8.decode(got)
+                sys.stderr.write(text)
+                sys.stderr.flush()
+                kept = (kept + text)[-8000:]
+            elif ended:
+                break
+        return proc.wait(), last_words(kept)
+    except BaseException:                                # as subprocess.run: a stopped script leaves no stage behind
+        proc.kill()
+        raise
+
+
+def stage_failed(stage: str, code: int, said: str) -> str:
+    """(Pure.) What a failed stage's message says: the reason, how to go on, and the way without audio matching."""
+    why = said or (f"signal {-code} stopped it" if code < 0 else f"exit code {code}, and it said nothing")
+    return (f"The {stage} stage failed: {why}\n  No preset was written. If you can fix that, run the same command again: "
+            f"the stages already done are kept. If not, answer by research and tell the user that audio matching did not "
+            f"run.")
+
+
 def run_stages(args) -> dict:
     """The model path's stages, each skipped when its output exists. -> {stage: seconds, or "done before"}."""
     py = interpreters()
@@ -244,8 +286,9 @@ def run_stages(args) -> dict:
         cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args)]
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
-        if subprocess.run(cmd, cwd=PLUGIN_ROOT).returncode != 0:
-            die(f"The {stage} stage failed; fix it and run the same command again to resume.")
+        code, said = run_stage(cmd)
+        if code != 0:
+            die(stage_failed(stage, code, said))
         times[stage] = round(time.time() - t0, 1)
     if args.delay_reader:
         run_delay(args, py)
