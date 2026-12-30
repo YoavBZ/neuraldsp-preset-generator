@@ -51,6 +51,23 @@ READS = {D.READ: {"db": D.PAGE_DB, "first": D.DIAL, "key": D.KEY_RELEASED, "read
                     "read_out": M.KEY_READ_OUT}}
 SCHEMA = {k: f"board-dial-page-{k}-1" for k in ("key", "match", "cards", "read", "beside")}
 TIES = ("tie", "same", "both", "equal")            # a "closer" answer that is a tie (counted half)
+NEITHER = "neither"                                # the page's "Neither is close": a tie too, its number kept (READ_RULES)
+KEY_READ_RULES = D.KEY_READ + "_rules"             # READ_RULES in the ledger, before the answers' seal
+READ_RULES = {
+    "declared": "2026-12-30, an amendment by addition: every sealed body is unchanged; zero renders",
+    "by": "the coordinator's decision, 2026-12-30, before any answer was read",
+    "read": D.READ,
+    "neither": ("the page's fourth answer, 'Neither is close' (stored 'neither'), states no preference between the two "
+                "presets: it counts as a tie (0.5), like 'Same', and its card as answered. How many there are is kept and "
+                "printed beside the read. Any other answer that is neither a letter nor a tie still refuses"),
+    "without_seen": ("beside, never deciding: the share on the cards whose 'controls seen' box is not ticked. Under 3 such "
+                     "cards there is no interval (score_ear.interval needs 3 clusters): the read says so, and that is no "
+                     "reading"),
+    "unchanged": ["the share rule", "BRDI_TABLE", "MIN_DIFF_CARDS (6)", "the 85% rule (board.min_read)", "the agreement rule"],
+    "code": "learn/board_dial_page.py",
+    "run_from": ("a commit of main that holds this record; not 5a04c55b, which refuses a 'neither' and stops with an error "
+                 "when exactly 2 cards are not ticked"),
+}
 DRY_NOTE = "Both letters of every card are dry: no delay, reverb or other time effect on either."
 SEEN_NOTE = ("Please switch letters without opening the EQ and amp pages where you can. Tick 'controls seen' if you "
              "looked at the knobs for this song.")
@@ -158,12 +175,12 @@ def head_diffs(a, b, ships):
 
 
 def pref_of(closer, letters, first):
-    """(Pure.) One card's preference for `first` from its "closer" answer: 1, 0, 0.5 (a tie, or both on one letter), or
-    None (unanswered). An answer that is neither a letter nor a tie refuses."""
+    """(Pure.) One card's preference for `first` from its "closer" answer: 1, 0, 0.5 (a tie, "Neither is close" or both on
+    one letter), or None (unanswered). An answer that is neither a letter nor a tie refuses."""
     if closer is None or closer == "":
         return None
     on = {L for L, g in letters.items() if first in g}
-    if str(closer).strip().lower() in TIES:
+    if closer == NEITHER or str(closer).strip().lower() in TIES:
         return 0.5
     if closer not in letters:
         raise SystemExit(f"an answer {closer!r} is neither a letter nor a tie")
@@ -172,10 +189,24 @@ def pref_of(closer, letters, first):
     return 1.0 if closer in on else 0.0
 
 
+def no_interval(doc):
+    """(Pure.) Why a read's `without_seen` holds no interval, or None when it holds one (READ_RULES)."""
+    row = doc["without_seen"]
+    if row and row["lo90"] is not None:
+        return None
+    if not doc["read_ok"]:
+        return "the sheet is not read"
+    if not doc["controls_seen"]:
+        return "no card is ticked"
+    left = sum(t not in doc["controls_seen"] for t in doc["prefs"])
+    return f"not ticked: {left} of {doc['answered']} cards. Under 3 there is no interval, so this is no reading"
+
+
 def page_read(rid, key, answers, dks_codes=None, picks=None):
     """(Pure apart from the share's interval helpers.) The read's cell from key.json and the answers ({song_id: {"closer",
     ...}}): the cards are the key's differing songs; BRDI (brdi-1, with DKS's codes) or BRDJ (brdj-1); beside, for
-    brdi-1, the pick agreement (AGREE_RULE) from the sealed two-start picks ({tag: "dial" or "model"})."""
+    brdi-1, the pick agreement (AGREE_RULE) from the sealed two-start picks ({tag: "dial" or "model"}). READ_RULES:
+    "neither", only when there is one, is how many of the share's ties were "Neither is close"."""
     from learn import board as B
 
     first = READS[rid]["first"]
@@ -196,6 +227,11 @@ def page_read(rid, key, answers, dks_codes=None, picks=None):
     without_seen = D.brdi_share(rest, 0) if ok and seen and len(rest) > 1 else None
     out = {"read": rid, "cards": n, "answered": answered, "read_ok": ok, "share": share, "prefs": prefs,
            "controls_seen": seen, "without_seen": without_seen}
+    neither = sum((answers.get(t) or {}).get("closer") == NEITHER for t in key["cards"])
+    if neither:
+        out["neither"] = neither
+    if without_seen and no_interval(out):
+        without_seen["no_interval"] = no_interval(out)
     if rid == D.READ:
         out["code"] = D.brdi_code(ok, share["reading"], share["share"], dks_codes or {}, n)
         out["reason"] = D.brdi_reason(out["code"], dks_codes or {})
@@ -205,6 +241,14 @@ def page_read(rid, key, answers, dks_codes=None, picks=None):
     else:
         out["code"] = M.brdj_code(ok, share["reading"], share["share"], n)
     return out
+
+
+def printed(doc, sha):
+    """(Pure.) What `read` prints: the cell, how many answers were "Neither is close", and the row of the cards not
+    ticked or why it has no interval."""
+    row = doc["without_seen"]
+    return {"code": doc["code"], "neither": doc.get("neither", 0), "sha256": sha,
+            "without_seen": no_interval(doc) or {k: row[k] for k in ("cards", "share", "lo90", "hi90", "reading")}}
 
 
 def opponent_of(entry):
@@ -606,7 +650,7 @@ def main(argv=None):
         print(json.dumps(do_install(a.read, a.data_dir), indent=1))
     else:
         doc, sha = do_read(a.read, a.answers, a.data_dir)
-        print(json.dumps({"code": doc["code"], "sha256": sha}))
+        print(json.dumps(printed(doc, sha)))
 
 
 if __name__ == "__main__":
