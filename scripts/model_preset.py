@@ -772,8 +772,35 @@ def installed_path(out: pathlib.Path) -> pathlib.Path:
     return renamed
 
 
+def value_problem(spec, stored: str):
+    """(Pure.) Why the plugin can't hold a stored value, by the pack's kind, members and range, or None. Nothing is
+    changed: a value is right or it is named."""
+    if spec is None:
+        return "not a control of the pack"
+    if spec.kind in ("path", "string"):
+        return None
+    if spec.kind == "switch" and spec.switch_encoding == "text":
+        return None if stored in ("true", "false") else "not true or false"
+    try:
+        v = float(stored)
+    except ValueError:
+        return "not a number"
+    if not math.isfinite(v):
+        return "not a finite number"
+    if spec.kind in ("enum", "switch"):
+        if v != int(v) or (spec.members is not None and str(int(v)) not in spec.members):
+            return "not one of its choices" + (f" ({', '.join(spec.members)})" if spec.members else "")
+        return None
+    lo, hi = (0.0, 1.0) if spec.kind in ("rotation", "fraction") else (spec.min, spec.max)
+    if (lo is not None and v < lo) or (hi is not None and v > hi):
+        return f"outside its range, {lo:g} to {hi:g}{' ' + spec.unit if spec.unit else ''}"
+    return None
+
+
 def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
     """The picked settings (stored values) onto the amp's factory start. -> [(path, before, after)] changed.
+
+    Every value is checked against the pack first (`value_problem`): with one the plugin can't hold, nothing is written.
 
     Written in the start's own layout: on an X-layout start a control X keeps under another key is written
     to that key, and one X has no switch for is checked against it, with a warning when they differ."""
@@ -781,6 +808,11 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
     from packs.loader import load_pack
 
     pack = load_pack("morgan")
+    bad = [f"{path} = {value!r}: {why}" for path, value in sorted(result["settings"].items())
+           if (why := value_problem(pack.parameters.get(path), str(value)))]
+    if bad:
+        die("The run's preset has a value the plugin can't hold, so nothing was written:\n    " + "\n    ".join(bad)
+            + "\n  Run the song again with a new --work; if it comes back, answer by research.")
     template = template or template_for(result["amp"], result["cls"])
     preset = build(parse_file(str(template)))
     amp = preset.by_path.get(("", "selectedAmp"))
