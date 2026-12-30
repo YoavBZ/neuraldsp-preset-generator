@@ -36825,6 +36825,7 @@
     "read": "brdi-1",
     "neither": "the page's fourth answer, 'Neither is close' (stored 'neither'), states no preference between the two presets: it counts as a tie (0.5), like 'Same', and its card as answered. How many there are is kept and printed beside the read. Any other answer that is neither a letter nor a tie still refuses",
     "without_seen": "beside, never deciding: the share on the cards whose 'controls seen' box is not ticked. Under 3 such cards there is no interval (score_ear.interval needs 3 clusters): the read says so, and that is no reading",
+    "sheet": "before it looks for the answers' seal, and writing nothing, the read refuses a file that does not hold the songs in one 'answers' object, an answer for a song that has no card, and a file in which no song is answered; a sheet with some songs unanswered keeps the 85% rule and BRDI-void",
     "unchanged": [
      "the share rule",
      "BRDI_TABLE",

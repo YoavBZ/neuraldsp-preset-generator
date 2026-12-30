@@ -63,6 +63,9 @@ READ_RULES = {
     "without_seen": ("beside, never deciding: the share on the cards whose 'controls seen' box is not ticked. Under 3 such "
                      "cards there is no interval (score_ear.interval needs 3 clusters): the read says so, and that is no "
                      "reading"),
+    "sheet": ("before it looks for the answers' seal, and writing nothing, the read refuses a file that does not hold the "
+              "songs in one 'answers' object, an answer for a song that has no card, and a file in which no song is answered; "
+              "a sheet with some songs unanswered keeps the 85% rule and BRDI-void"),
     "unchanged": ["the share rule", "BRDI_TABLE", "MIN_DIFF_CARDS (6)", "the 85% rule (board.min_read)", "the agreement rule"],
     "code": "learn/board_dial_page.py",
     "run_from": ("a commit of main that holds this record; not 5a04c55b, which refuses a 'neither' and stops with an error "
@@ -277,12 +280,29 @@ def install_refusal(rid, entry, key_sha, match_sha):
     return M.phase8_refusal(entry)
 
 
-def answers_refusal(rid, entry, sha):
-    """(Pure.) The read waits for phase_board_read_<read> to hold the answers' sha256."""
+def sheet_refusal(doc, key):
+    """(Pure.) Why an answers file is not a sheet of this page, or None (READ_RULES: asked before the seal)."""
+    ans = doc.get("answers") if isinstance(doc, dict) else None
+    if not isinstance(ans, dict) or "answers" in ans:
+        return "the answers file does not hold the songs in one 'answers': keep the page's Copy form as it is"
+    stray = sorted(set(ans) - set(key["cards"]))
+    if stray:
+        return f"an answer is for a song that is not on the page: {', '.join(stray)}"
+    if not any((a or {}).get("closer") for a in ans.values()):
+        return f"no song has a 'closer' in the answers file: 0 of {len(key['cards'])} songs are answered, nothing to read"
+    return None
+
+
+def answers_refusal(rid, entry, sha, answered, asked):
+    """(Pure.) The read waits for phase_board_read_<read> to hold the answers' sha256. It says how many songs are answered,
+    so that too few are not sealed."""
+    from learn import board as B
+
     k = READS[rid]["read_key"]
     rec = (entry or {}).get(k)
     if not isinstance(rec, dict) or not rec.get("sha256"):
-        return f"origin/main's ledger has no {k}: seal the answers first"
+        few = "" if answered >= B.min_read(asked) else ": too few for a read, so ask for the rest before sealing"
+        return f"origin/main's ledger has no {k}: seal the answers first. {answered} of {asked} songs are answered{few}"
     return None if rec["sha256"] == sha else f"the answers are not {k}'s"
 
 
@@ -594,12 +614,17 @@ def do_read(rid, answers_path, data=None, entry=None):
     from learn import product_parity as PP
 
     e = PP.main_entry() if entry is None else entry
-    why = answers_refusal(rid, e, file_sha(answers_path))
-    if why:
-        raise SystemExit(why)
+    sha, sheet = file_sha(answers_path), read(answers_path)
     pp = paths(rid, data)
     key = read(pp["key"])
-    ans = (read(answers_path) or {}).get("answers") or {}
+    why = sheet_refusal(sheet, key)
+    if why:
+        raise SystemExit(why)
+    ans, cards = sheet["answers"], key["cards"]
+    prefs = [pref_of((ans.get(t) or {}).get("closer"), key["songs"][t]["letters"], READS[rid]["first"]) for t in cards]
+    why = answers_refusal(rid, e, sha, sum(p is not None for p in prefs), len(cards))
+    if why:
+        raise SystemExit(why)
     codes, picks = None, None
     if rid == D.READ:
         codes = ((e or {}).get(D.KEY_BUILT_OUT) or {}).get("codes")
@@ -610,7 +635,7 @@ def do_read(rid, answers_path, data=None, entry=None):
             raise SystemExit(f"picks2.json is not the one {D.KEY_RELEASED} sealed")
         picks = {t: s["pick"] for t, s in read(M.picks2_path(data))["songs"].items()}
     body = page_read(rid, key, ans, codes, picks)
-    doc = {"schema": SCHEMA["read"], "answers_sha256": file_sha(answers_path), "key_sha256": file_sha(pp["key"]),
+    doc = {"schema": SCHEMA["read"], "answers_sha256": sha, "key_sha256": file_sha(pp["key"]),
            **body, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     return doc, save_once(pp["read"], doc, rid, data)
 

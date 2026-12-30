@@ -154,11 +154,15 @@ def test_the_row_of_the_cards_not_ticked_says_when_it_has_no_interval():
     assert P.printed(_read(11, ("B",), 3), "s") == {
         "code": "BRDI-above", "neither": 0, "sha256": "s",
         "without_seen": {"cards": 3, "share": 1.0, "lo90": 1.0, "hi90": 1.0, "reading": D.NOT_KNOWN}}
+    blank = _read(11, ("B", "B", None) + ("B",) * 8, 3)                       # a card left blank is in neither number
+    assert P.no_interval(blank) == why.replace("of 11", "of 10") and blank["without_seen"]["cards"] == 2
     assert P.no_interval(_read(11, ("B",))) == "no card is ticked"
     assert P.no_interval(_read(11, ("B", None), 2)) == "the sheet is not read"
 
 
-def test_the_read_from_made_up_files(tmp_path, capsys, monkeypatch):
+def _desk(tmp_path, monkeypatch, capsys):
+    """The real `read` command on a made-up page of 11 cards. -> (run(answers file's content, sealed) -> what it prints,
+    read.json's path, the files there are)."""
     from learn import product_parity as PP
 
     def put(p, obj):
@@ -166,16 +170,71 @@ def test_the_read_from_made_up_files(tmp_path, capsys, monkeypatch):
         p.write_text(json.dumps(obj))
         return hashlib.sha256(p.read_bytes()).hexdigest()
 
-    pp, key = P.paths(D.READ, tmp_path), _key(11)
+    pp, key, file = P.paths(D.READ, tmp_path), _key(11), tmp_path / "answers.json"
     put(pp["key"], key)
     picks = put(M.picks2_path(tmp_path), {"songs": {t: {"pick": "dial"} for t in key["cards"]}})
-    sha = put(tmp_path / "answers.json", {"answers": _sheet(11, ("B", "neither"), 2)})
-    entry = {D.KEY_READ: {"sha256": sha}, D.KEY_RELEASED: {"picks2_sha256": picks}, D.KEY_BUILT_OUT: {"codes": CODES}}
-    monkeypatch.setattr(PP, "main_entry", lambda: entry)
-    assert P.main(["read", "--read", D.READ, "--answers", str(tmp_path / "answers.json"), "--data-dir", str(tmp_path)]) is None
-    said, doc = json.loads(capsys.readouterr().out), json.loads(pp["read"].read_text())
+
+    def run(doc, sealed=True):
+        sha = put(file, doc)
+        entry = {D.KEY_RELEASED: {"picks2_sha256": picks}, D.KEY_BUILT_OUT: {"codes": CODES},
+                 **({D.KEY_READ: {"sha256": sha}} if sealed else {})}
+        monkeypatch.setattr(PP, "main_entry", lambda: entry)
+        assert P.main(["read", "--read", D.READ, "--answers", str(file), "--data-dir", str(tmp_path)]) is None
+        return json.loads(capsys.readouterr().out)
+
+    return run, pp["read"], lambda: {f for f in tmp_path.rglob("*") if f.is_file() and f != file}
+
+
+def test_the_read_from_made_up_files(tmp_path, capsys, monkeypatch):
+    run, out, _ = _desk(tmp_path, monkeypatch, capsys)
+    said = run({"answers": _sheet(11, ("B", "neither"), 2), "di": {"t0": {"di": "good"}}, "browser_had": {}})     # the Copy form
+    doc = json.loads(out.read_text())
     assert said["neither"] == doc["neither"] == doc["share"]["ties"] == 5 and said["code"] == doc["code"]
     assert said["without_seen"] == doc["without_seen"]["no_interval"]
+    assert doc["answers_sha256"] == hashlib.sha256((tmp_path / "answers.json").read_bytes()).hexdigest()
+
+
+FULL = _sheet(11, ("B",))
+NO_ANSWERS = "does not hold the songs in one 'answers'"
+
+
+@pytest.mark.parametrize("sealed", [False, True])                              # the same words with or without the seal
+@pytest.mark.parametrize("doc, why", [
+    (FULL, NO_ANSWERS), ({}, NO_ANSWERS), (None, NO_ANSWERS), ([], NO_ANSWERS), ({"answers": None}, NO_ANSWERS),
+    ({"answers": [FULL]}, NO_ANSWERS), ({"answers": {"answers": FULL}}, NO_ANSWERS),
+    ({"answers": {"answers": FULL, "di": {}}, "di": {}}, NO_ANSWERS),
+    ({"answers": {("t-3" if t == "t3" else t): a for t, a in FULL.items()}}, "not on the page: t-3$"),      # one id misspelt
+    ({"answers": {**FULL, "z": {"closer": "?"}, "x": None}}, "not on the page: x, z$"),
+    ({"answers": {t: {"data": a} for t, a in FULL.items()}}, "no song has a 'closer' .* 0 of 11 songs are answered"),
+    ({"answers": {t: {"closer": None, "note": "x"} for t in FULL}}, "no song has a 'closer'"),
+    ({"answers": {}}, "no song has a 'closer'"),
+    ({"answers": {**FULL, "t3": {"closer": "Neither"}}}, "neither a letter nor a tie"),
+])
+def test_a_file_that_is_no_sheet_of_the_page_is_refused_and_nothing_is_written(doc, why, sealed, tmp_path, capsys, monkeypatch):
+    run, out, files = _desk(tmp_path, monkeypatch, capsys)
+    before = files()
+    with pytest.raises(SystemExit, match=why):
+        run(doc, sealed)
+    assert not out.exists() and files() == before
+
+
+def test_the_missing_seal_says_how_many_songs_are_answered_and_nothing_is_written(tmp_path, capsys, monkeypatch):
+    run, out, files = _desk(tmp_path, monkeypatch, capsys)
+    before = files()
+    every = _sheet(11, ("A", "B", "tie", "neither"))                          # each of the page's four words is an answer
+    for sheet, says in ((every, "11 of 11 songs are answered$"), ({**every, "t0": None}, "10 of 11 songs are answered$"),
+                        ({t: a for t, a in every.items() if t not in ("t1", "t2")},
+                         "9 of 11 songs are answered: too few for a read, so ask for the rest before sealing$")):
+        with pytest.raises(SystemExit, match="seal the answers first. " + says):
+            run({"answers": sheet}, sealed=False)
+        assert not out.exists() and files() == before
+
+
+@pytest.mark.parametrize("answered", [1, 9])
+def test_a_sealed_sheet_with_songs_unanswered_keeps_its_declared_outcome(answered, tmp_path, capsys, monkeypatch):
+    run, out, _ = _desk(tmp_path, monkeypatch, capsys)
+    said = run({"answers": {t: a for t, a in FULL.items() if int(t[1:]) < answered}})
+    assert said["code"] == json.loads(out.read_text())["code"] == "BRDI-void"
 
 
 def test_the_ledger_holds_the_reads_rules_as_the_coordinators():
@@ -218,9 +277,9 @@ def test_the_install_waits_for_the_seal_and_dks():
 
 
 def test_the_read_waits_for_the_answers_seal():
-    assert "seal the answers first" in P.answers_refusal(D.READ, {}, "a")
-    assert P.answers_refusal(D.READ, {D.KEY_READ: {"sha256": "a"}}, "a") is None
-    assert "not" in P.answers_refusal(M.READ_J, {M.KEY_READ: {"sha256": "b"}}, "a")
+    assert "seal the answers first" in P.answers_refusal(D.READ, {}, "a", 11, 11)
+    assert P.answers_refusal(D.READ, {D.KEY_READ: {"sha256": "a"}}, "a", 11, 11) is None
+    assert "not" in P.answers_refusal(M.READ_J, {M.KEY_READ: {"sha256": "b"}}, "a", 11, 11)
 
 
 def test_the_seal_body_holds_hashes_only():
