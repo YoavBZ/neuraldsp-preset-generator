@@ -5957,7 +5957,7 @@ The dips in this section are sizes, not exact depths: folding on the cycle blunt
 
 ## 12u. The search's score without the playing's pulse
 
-**Declared 2026-12-29. Nothing of it has been read yet.** Off the board, by the user's order of that day: a match needs a DI. It puts no entry on the board, which is a drift signal and is said so.
+**Declared 2026-12-29. Phase 0 was read on 2026-12-30 (zero renders); phase 1, which decides, is not run yet.** Off the board, by the user's order of that day: a match needs a DI. It puts no entry on the board, which is a drift signal and is said so.
 Everything about closeness here is by the score, unheard. Ledger: `phase_match_false_tremolo`.
 
 **The fault.** The search's score (not the judge) holds two terms that compare one steady rate and its depth, read from each side's envelope. On played guitar that reading mostly names the playing's own pulse
@@ -6000,7 +6000,7 @@ That 0 does not say that the reverb and the delay match: four of the six stored 
 So a strong tremolo is still held, mostly by the dynamics terms, even when its cycle starts at another moment. The late rows are the plugin's own gain curve laid on by arithmetic, not renders. A faint one is not held,
 before or after: 5 Hz at depth 50 costs 0.04 both ways. A false one costs little: an ideal sine on the clean target costs 0.07 to 0.13 at 1 dB, 0.22 to 0.25 at 4 dB, 0.34 to 0.56 at 6 dB. This is one preset at four settings.
 
-### Phase 0: the stored runs scored again (declared, zero renders)
+### Phase 0: the stored runs scored again (read 2026-12-30, zero renders)
 
 It gates nothing but a failed reproduction, of the stored totals or of the stored runs' own choices. **What was already known on 2026-12-28,** before this was planned: without the terms the lowest-scoring trial is the same in 5 of the six pairs' runs and differs in 1; 7 of 344 pass decisions
 change sign on the whole excerpt, none of them a kept change; and in the step fix's run of `pr12-1` another point would have won the refinement. So the terms do change stored choices, and phase 0 can't make the renders unnecessary.
@@ -6017,7 +6017,14 @@ change sign on the whole excerpt, none of them a kept change; and in the step fi
 Reads b and c of the plan (the list of searched knobs, the replayed path) are dropped: phase 1 shows that anyway. **The rule:** if either of the first two fails on any run, `MSP-rescore-void`: stop, nothing is scored anew. Otherwise phase 1 is asked for.
 (d) to (g) describe and gate nothing; if (g) names a pair, the first in the draw's order is matched first in phase 1, else `pr12-1`.
 
-**PHASE 0: NOT RUN YET. ITS READS GO HERE.**
+**The result: not void, so phase 1 is asked for** (2026-12-30; an independent recount matches; it left out read e and the score without the "agree" rule). The stored totals and every choice of the old score come out again in all seven runs.
+
+- **Small on the stored choices of the passes.** 4 of 383 verdicts change: 3 of the 27 kept changes would be refused, all by one half, and 1 of the 356 refused ones kept.
+- **The winner after each stage,** runs of seven where it is another trial: screen 4, optimiser 1, pass 1 1, pass 2 none, pass 3 2. The final one is the same in two runs and not stored in five.
+- **It does not show that the new score judges better.** Of 65 pairs of points 0.05 or more apart, both scores put 63 in the judge's order, and these are points that the old score's search picked. Read e had nothing to compare: where the winners differ, one was never read by the judge.
+- **A tremolo can come back.** In the step fix's run of `pr12-1` the new score prefers, at the third pass, a stored trial with a tremolo at a low depth that the target does not have. How large it is in dB is not measured. That trial differs from the old winner in 26 settings,
+  so its better score can't be credited to the tremolo. By the rule phase 1 therefore starts with `pr12-1`.
+- **The limit.** Only trials that the old score's search made can be named here. It can't show where a new search would go.
 
 ### Phase 1: the rendered comparison (declared)
 

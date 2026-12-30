@@ -727,7 +727,7 @@ are now available through Git history. Commands in their plans describe the orig
   confirmed with corrections)
   (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`). Section 12t (0.7.147) is current: the tremolo is read
   against a render of the same DI (`analysis/tremolo.py`); both parts of its check on the plugin are in it, audited. Section 12u is
-  declared, not read yet: the search's score without the playing's pulse (`paired-v3`, `analysis/loss_profiles-v4.json`), and the rule
+  current, its phase 0 read (2026-12-30) and its deciding phase 1 not run yet: the search's score without the playing's pulse (`paired-v3`, `analysis/loss_profiles-v4.json`), and the rule
   that says what 0.7.147 ships (ledger `phase_match_false_tremolo` for both).
 - [library-arm-analysis-plan.md](library-arm-analysis-plan.md): scored with v3, so
   unconfirmed.
