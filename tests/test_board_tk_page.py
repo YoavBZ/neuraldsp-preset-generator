@@ -598,7 +598,8 @@ def test_every_card_shows_the_part_of_the_song(world):
         start = 18.5 + 30 * i
         assert {k: c["window"][k] for k in ("start_s", "end_s", "file_s")} == {"start_s": start, "end_s": start + 10, "file_s": 435.6}
         clock = [f"{int(t // 60)}:{int(t % 60):02d}.5" for t in (start, start + 10)]
-        assert f"{clock[0]} to {clock[1]} of your song file" in c["window"]["text"] and "7:16 long" in c["window"]["text"]
+        assert c["window"]["text"] == f"Compare the presets at {clock[0]} to {clock[1]} of your song file, which is 7:16 long."
+    assert not re.search(r"made (for|from|of|with)|fitted|based on", json.dumps(doc), re.I)       # true of one letter only: it stays off the page
     assert "Private" not in json.dumps(doc) and "a file" not in json.dumps(doc) and "at the times the card shows" in " ".join(doc["page_notes"])
 
 
@@ -673,6 +674,26 @@ def test_the_page_says_the_same_of_both_letters(world):
     w.fake_match()
     again = P.cards(w.data)
     assert again["cards"] == doc["cards"] and again["page_notes"] == doc["page_notes"]
+
+
+@pytest.mark.parametrize("fault, says", [("schema", "older"), ("gone", "card 3"), ("changed", "card 3"), ("no clips", "card 1"),
+                                         ("key", "another key or match"), ("match", "another key or match")])
+def test_only_these_cards_are_sealed(world, fault, says):
+    """Cards an older checkout made, cards whose clips are not there any more, and cards of another key or match."""
+    w = world()
+    w.key()
+    w.fake_match()
+    doc, path = P.cards(w.data), T.path_of("cards", w.data)
+    clip = P._page(w.data) / "clips" / f"{ORDER[2]}-B.mp4"
+    if fault == "gone":
+        clip.unlink()
+    elif fault == "changed":
+        clip.write_text("another clip")
+    else:
+        path.write_text(json.dumps({**doc, **{"schema": {"schema": "tk-cards-1"}, "key": {"key_sha256": "0"}, "match": {"match_sha256": "0"},
+                                              "no clips": {"cards": [{k: v for k, v in c.items() if k != "clips"} for c in doc["cards"]]}}[fault]}))
+    with pytest.raises(SystemExit, match=says):
+        P.seal_doc(w.data)
 
 
 @pytest.mark.parametrize("letter", "AB")
@@ -813,6 +834,47 @@ def test_the_level_match(world, monkeypatch):
         P.match(w.data, make=make)
 
 
+@pytest.mark.parametrize("gone", ["di", "A", "B"])
+def test_a_song_record_of_an_older_match_is_refused_first(world, monkeypatch, gone):
+    """A song matched before its renders were kept has no clip to give: said before anything renders or is written."""
+    w = world()
+    key = w.key()
+    make, made = level_world(w, monkeypatch)
+    P.match(w.data, make=make, log=w.log)
+    songs = P._page(w.data) / "match-songs"
+    T.path_of("match", w.data).unlink()
+    (songs / f"{key['order'][0]}.json").unlink()                                   # the first song would render: the fault is on the last
+    path = songs / f"{key['order'][-1]}.json"
+    rec = json.loads(path.read_text())
+    (rec if gone == "di" else rec["letters"][gone]).pop("di_sha256" if gone == "di" else "render_sha256")
+    path.write_text(json.dumps(rec))
+    before, n = snap(P._page(w.data)), len(made)
+    with pytest.raises(SystemExit, match="older"):
+        P.match(w.data, make=make, log=w.log)
+    assert snap(P._page(w.data)) == before and len(made) == n
+
+
+def test_an_interrupted_songs_renders_are_all_counted(world, monkeypatch):
+    np = pytest.importorskip("numpy")
+    w = world()
+    key = w.key()
+    make, made = level_world(w, monkeypatch)
+    real, saved = np.save, []
+
+    def stops(path, y, *a, **kw):
+        saved.append(path)
+        if len(saved) == 4:                                                       # the second song's second letter, after all its renders
+            raise RuntimeError("the disk is full")
+        return real(path, y, *a, **kw)
+    monkeypatch.setattr(np, "save", stops)
+    with pytest.raises(RuntimeError):
+        P.match(w.data, make=make, log=w.log)
+    monkeypatch.setattr(np, "save", real)
+    rec = P.match(w.data, make=make, log=w.log)
+    assert rec["renders"] == sum(r.renders for r in made) == 64
+    assert [rec["songs"][t]["renders"] for t in key["order"]] == [8, 16, 8, 8, 8, 8, 8] and any(x.startswith("64 renders") for x in w.lines)
+
+
 @pytest.mark.parametrize("stop", [T.NotReady, T.SilentTrial])
 def test_a_level_match_that_is_not_ready_or_silent_writes_nothing_of_that_song(world, monkeypatch, stop):
     w = world()
@@ -828,7 +890,8 @@ def test_a_level_match_that_is_not_ready_or_silent_writes_nothing_of_that_song(w
     with pytest.raises(stop):
         P.match(w.data, make=lambda: Off(lambda x: 0.0), log=w.log)
     assert not T.path_of("match", w.data).exists() and not list((P._page(w.data) / "match-songs").glob("*"))
-    assert P.match(w.data, make=make, log=w.log)["renders"] == 56
+    silent = P.match(w.data, make=make, log=w.log)["renders"] - 56                 # a silent render was a render; one that never came was none
+    assert silent == {T.NotReady: 0, T.SilentTrial: 1}[stop]
 
 
 @pytest.mark.parametrize("over, plays", [(-12, 0), *((-0.01, x) for x in (0, 0.03, 0.06, 0.09)), (0.02, 0), (4, 0.03), (12, 0)])
@@ -1305,7 +1368,24 @@ def test_the_di_answers_stand_beside_and_move_nothing():
     assert (got["code"], got["state"], got["share"], got["prefs"]) == (plain["code"], plain["state"], plain["share"], plain["prefs"])
     assert got["beside"]["di"] == {"good": 2, "usable": 1, "bad": 2} and plain["beside"]["di"] == {"good": 0, "usable": 0, "bad": 0}
     assert got["beside"]["heard_before_pick"] == 2 and plain["beside"]["heard_before_pick"] == 0
-    assert {**got["beside"], "di": 0, "heard_before_pick": 0} == {**plain["beside"], "di": 0, "heard_before_pick": 0}
+    mine = {"di": 0, "heard_before_pick": 0, "picked_first": 0}
+    assert {**got["beside"], **mine} == {**plain["beside"], **mine}
+
+
+@pytest.mark.parametrize("heard", range(8))
+def test_the_share_without_the_cards_heard_first(heard):
+    """Declared beside the read, by `unticked`'s rule: the cards on which no letter's clip was played before the pick."""
+    key = hand_key(7)
+    L = {t: {e: x for x, e in s["letters"].items()} for t, s in key["songs"].items()}
+    answers = {t: {"closer": L[t][T.NOW if i < heard else T.TAME], "preset_heard_before_pick": i < heard} for i, t in enumerate(key["order"])}
+    got = P.page_read(key, answers)
+    left = got["beside"]["picked_first"]
+    assert T.picked_first({**answers, "t00": {"preset_heard_before_pick": False}}) == [t for i, t in enumerate(key["order"]) if i >= max(heard, 1)]
+    assert got["share"]["cards"] == 7 and got["beside"]["heard_before_pick"] == heard and (left is None) == (heard == 7)
+    if left:
+        want = T.brdtk_share([(t, 1.0) for t in key["order"][heard:]])
+        assert left == want and left["cards"] == 7 - heard and left["share"] == 1.0
+    assert got["code"] == P.page_read(key, {t: {"closer": a["closer"]} for t, a in answers.items()})["code"]
 
 
 @pytest.mark.parametrize("bad", [{"t00": {"closer": "A", "di": "fine"}}, {"t00": {"closer": "C"}}, {"t00": {"closer": "a"}}, {"zz": {"closer": "A"}},

@@ -3692,22 +3692,27 @@ predictions were right.
 **The page shows its window and plays the guitar, 2026-12-30** (`phase_board_tk_page_rules`; zero renders; the full-flow audit's finding
 TK-2). Declared after the page was, and before any letter was drawn, any card made or anything answered. The user's rules of
 2026-12-26, for every such page:
-- **The window.** A card gives the start and end, in the user's own file, of the part its presets were made for, and that file's length.
+- **The window.** A card says at which part of the song to compare the presets: start and end in the user's own file, and that file's
+  length. It is the 10 s brd-tk-tame was fitted on. brd-tk-now's research was given a longer part that contains them (on all 11 songs),
+  and that difference stays off the page.
 - **Five looped clips of that part,** switched at the same place: the record, the separated guitar, the DI (the rebuilt dry guitar), the
   DI through A and through B. The last two are the level match's own final renders, which are now kept, so the clips take no render:
   the page is still 56 for 7 cards, and 32 for the 4 more.
 - **Their loudness.** A and B stay as far apart as the match left them (within 0.5 dB) and get one gain. The guitar, the DI and the mean
   of A and B play at −18 LUFS, the record at the guitar's gain, all five lower together where one would peak over −3 dBFS.
 - **Two more fields of an answer** in survey8: `di` (good, usable or bad, optional) and `preset_heard_before_pick`, which the page saves
-  itself. Both are counted beside the read. The first question alone decides, as before.
+  itself. Beside the read: both counted, and the share without the cards where a letter's clip was played before the pick, by the
+  rule of the ticked boxes. The first question alone decides, as before.
 - **No tone words** to pick from: which one is closer, and a free note.
 - **Blind.** Whatever a card holds for one letter it holds for the other. A clip that is missing, silent, of another length or not the
   match's own stops the page, whichever letter it is. The cards' sealed hash now covers every clip.
 - **The DI on the page is the rebuilt one as it is,** the same for both letters and the one the level match plays. The search heard it
   levelled by the song's class.
 
-The page's steps, `key` to `read`, have to run from a checkout that holds this: an older one would build the page without it, and
-`cards` takes no older match.
+The page's steps, `key` to `read`, have to run from one checkout, and that one holds this: an older one would build the page without it.
+A match, a song's record of it, or cards of the older form are refused, as are cards of another key or match. The records do not say
+which code wrote them, so nothing else tells two checkouts apart. A song of the match that is interrupted starts over, and its
+record counts both times: the page is 56 renders when none is.
 
 Next, as it stood after the seventh amendment: the recipe's seal, A1's recheck, the first song, then the rest.
 

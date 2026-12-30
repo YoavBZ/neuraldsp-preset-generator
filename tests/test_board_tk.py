@@ -2090,7 +2090,9 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     assert rules["declared"].startswith("2026-12-30") and rules["renders"] == 0 and rules["page_renders"] == {"cards": 56, "more": 32}
     assert rules["now"]["rules.page"][:-4] == fifth["now"]["rules.page"] and rules["now"]["rules.beside_read"].startswith(fifth["now"]["rules.beside_read"])
     assert set(fifth["now"]["read.page_answer"]) == set(T.PAGE_ANSWER_V7) and set(rules["now"]["read.page_answer"]) == set(T.PAGE_ANSWER)
-    assert all(any(x in r for r in rules["now"]["rules.page"]) for x in ("part of the song", "five looped clips", "good, usable or bad", "no list of tone words"))
+    assert all(any(x in r for r in rules["now"]["rules.page"]) for x in ("compare the presets", "five looped clips", "good, usable or bad", "no list of tone words"))
+    assert "10 s brd-tk-tame was fitted on" in rules["window"] and "longer part" in rules["window"] and "off the page" in rules["window"]
+    assert not any("made for" in r for r in rules["now"]["rules.page"]) and "the share without them" in rules["now"]["rules.beside_read"]
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(

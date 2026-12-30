@@ -1327,12 +1327,17 @@ BESIDE_READ_V7 = ("beside the read, never deciding: the share without the cards 
                     "brd-tk-now's through the rebuilt signal on both halves, its mean with a 90% interval, 'not readable' "
                     f"inside +-{NOT_READABLE}; it is in-sample, through the rebuilt signal, and no true guitar exists for these songs")
 BESIDE_READ_RULE = BESIDE_READ_V7 + (". Counted over the cards on the page: how many DIs he called good, usable or bad, and on how many cards he played "
-                                     "a letter's clip before his pick")
+                                     "a letter's clip before his pick; and the share without them (`picked_first`), by the same rule")
 
 
 def unticked(answers):
     """(Pure.) BESIDE_READ_RULE: the answered cards with neither box ticked. answers: {tag: PAGE_ANSWER's fields}. -> [tag]"""
     return sorted(t for t, a in answers.items() if a.get("closer") and not (a.get("controls_seen") or a.get("preset_recognised")))
+
+
+def picked_first(answers):
+    """(Pure.) BESIDE_READ_RULE: the answered cards on which no letter's clip was played before the pick. -> [tag]"""
+    return sorted(t for t, a in answers.items() if a.get("closer") and not a.get("preset_heard_before_pick"))
 
 
 def distinct_dry(presets, neutral):
@@ -2132,14 +2137,14 @@ PAGE_RULES_V7 = (                                  # before KEY_PAGE_RULES
     "answers are saved in the page; they are exported and sealed (" + KEY_READ + ") before the read, which runs once",
 )
 PAGE_RULES = PAGE_RULES_V7 + (
-    "each card shows the part of the song its presets were made for: its start and end in the user's own file, and that file's length",
+    "each card says at which part of the song to compare the presets: its start and end in the user's own file, and that file's length",
     "each card plays that part as five looped clips, switched at the same place: the record, the separated guitar, the rebuilt dry guitar (DI), "
     "and the DI through each letter. The last two are the final renders of the level match, so the clips take no render of their own. One "
     "DI and one gain for both letters. The guitar, the DI, and the mean of the two letters play at one level, the record at the guitar's "
     "gain, and all five go down together where one would peak too high. A clip that is missing, silent, of another length or not the "
     "match's own stops the page, whichever letter it is",
     "a card asks whether the DI is good, usable or bad, optional, and the page notes a letter's clip played before the first question was "
-    "answered. Both are counted beside the read and decide nothing",
+    "answered. Both stand beside the read (BESIDE_READ_RULE) and decide nothing",
     "no list of tone words anywhere: a card asks which letter is closer and takes a free note",
 )
 INSTALL_RULE = ("the install waits for " + KEY_RELEASED + " and for SURVEY6_RULE. It writes only into Tone King X's own preset User folder "
@@ -2265,7 +2270,7 @@ SCHEMAS = {
         "key_sha256": "", "answers_sha256": "", "cards": "int", "answered": "int", "share": "brdtk_share's row",
         "state": "brdtk_state's", "code": "the BRDTK cell",
         "beside": "BESIDE_READ_RULE's: {'unticked': brdtk_share's row or None, 'ratings', 'enough', 'ticked': {box: n}, 'di': {answer: n}, "
-                  "'heard_before_pick': n, 'same_as_ties': "
+                  "'heard_before_pick': n, 'picked_first': brdtk_share's row or None, 'same_as_ties': "
                   "brdtk_share's row with the same-sound songs as ties}"}),
 }
 
@@ -3134,14 +3139,18 @@ def amendment(key=KEY_AMEND):
             "declared": ("2026-12-30, after the page was declared and before any part of it was built: no letter was drawn, no card made, nothing "
                          "answered. The user's rules of 2026-12-26, which name this page"),
             "amends": KEY,
-            "reason": ("the user wants to see which part of a song its presets were made for, and to hear the guitar behind them, so that a bad "
+            "reason": ("the user wants to know at which part of a song to compare the presets, and to hear the guitar behind them, so that a bad "
                        "rebuilt guitar is not taken for a bad preset. He wants no lists of tone words. The page as declared had no window and "
                        "no clip (the full-flow audit's finding TK-2, 2026-12-29)"),
+            "window": ("the part shown is the 10 s brd-tk-tame was fitted on (its score starts 1 s in). brd-tk-now's research was given a longer part "
+                       "of the song, which contains those 10 s, on all 11 songs. So a card only says where to compare, and this "
+                       "difference stays off the page"),
             "changed_after_the_data": ("the 11 songs' searches were over and audited. This change was made without opening a score, a preset or a letter, and "
                                        "nobody had listened"),
             "blind": ("whatever a card holds for one letter it holds for the other: the same clips in the same order, one DI, one gain, one length, "
                       "one encoder, names that differ in the letter alone"),
-            "answers": "two more fields in the same db, `di` and `preset_heard_before_pick`; `closer` alone decides, as before",
+            "answers": ("two more fields in the same db, `di` and `preset_heard_before_pick`; `closer` alone decides, as before. The share without "
+                        "the cards where a letter's clip was played before the pick is declared here, beside the read"),
             "stays": ("the songs, their order and the letters' draw; the level match and its renders; the keys and the fields they seal (the cards' "
                       "sha256 now covers every clip); the first question, its table and its power; the install"),
             "note": f"{KEY} and its seven earlier amendments stay as declared",
