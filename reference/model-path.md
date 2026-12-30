@@ -151,7 +151,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      shipped chord riff; 2 renders) and records its sha256 and the plugin version in `WORK_DIR/canary.json`, so a
      change in the renderer can be traced. It runs once per folder: a later rerun in the same folder keeps the first
      record. If it differs from the release's on the same plugin, a `Warning:` line says so: the preset is still made,
-     and the user should know. Installing or checking the setup's files again doesn't change it. `WORK_DIR/run.json` logs the route and each stage's seconds.
+     and the user should know. Installing or checking the setup's files again doesn't change it.
+     `WORK_DIR/run.json` logs the route and each stage's seconds.
    - **A stopped run resumes with the same command** (add `--force` if it already wrote `--out`). A finished stage is
      not run again. A stopped search starts its own stage again from the beginning, because its record is written only
      at its end (about 4 minutes). If the search stops, the script still writes the model's preset and names the stop.
