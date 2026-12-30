@@ -950,7 +950,8 @@ def verify(m, data, canary=True, log=print) -> dict:
             bad.append(f"{m['environment']['path']}: numpy, scipy, torch {got or 'do not import'}, the lock {want}")
     for b in bad:
         log(f"  {b}")
-    rec = {"schema": "songfile-verify-1", "problems": bad, "files_ok": not bad, "canary": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    rec = {"schema": "songfile-verify-1", "problems": bad, "files_ok": not bad, "canary": None,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     if not bad and canary:
         out = setup_dir(data) / "verify-canary.json"
         if out.exists():
