@@ -936,8 +936,9 @@ def test_score_doc_reads_halves_apart_and_wants_every_built_song():
         B.score_doc(e, {t: rec for t in built[1:]}, board)
 
 
+@pytest.mark.parametrize("half", ["A", "B"])
 @pytest.mark.parametrize("bad", [float("inf"), float("nan"), 0.0, None])
-def test_score_doc_refuses_a_score_that_is_not_a_finite_number_above_zero(bad):
+def test_score_doc_refuses_a_score_that_is_not_a_finite_number_above_zero(bad, half):
     """The flow audit's J-4: such a half used to leave the mean without a word (its ln_vs_cen is None)."""
     board = _board()
     e = _entry(board)
@@ -945,8 +946,8 @@ def test_score_doc_refuses_a_score_that_is_not_a_finite_number_above_zero(bad):
     rec = {"j0": {"A": 0.4, "B": 0.5}, "cen_j0": {"A": 0.8, "B": 0.5}, "ln_vs_cen": {"A": -0.69, "B": 0.0},
            "knobs": {}, "preset_sha256": "d" * 64, "levels_lufs": {}}
     recs = {t: rec for t in built}
-    recs[built[3]] = {**rec, "j0": {"A": 0.4, "B": bad}, "ln_vs_cen": {"A": -0.69, "B": None}}
-    with pytest.raises(SystemExit, match=f"{built[3]} half B"):
+    recs[built[3]] = {**rec, "j0": {**rec["j0"], half: bad}, "ln_vs_cen": {**rec["ln_vs_cen"], half: None}}
+    with pytest.raises(SystemExit, match=f"{built[3]} half {half}"):
         B.score_doc(e, recs, board)
 
 

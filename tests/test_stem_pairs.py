@@ -297,6 +297,49 @@ def test_a_silent_band_is_a_problem_in_a_new_bank_and_a_stored_bank_keeps_its_ch
         P.bank_check_of({"bank_check": "loud"})
 
 
+def test_a_new_pool_names_the_new_bank_check(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    from learn import cc_build as CB
+    from learn import full_controls_c3r as R
+    from learn import ladder_ear as LE
+    from learn import pipeline_fix as PF
+
+    (tmp_path / "di-scope").mkdir()
+    (tmp_path / "di-scope" / "verdicts.json").write_text('{"verdicts": {}}')
+    root = tmp_path / "pairs"
+    root.mkdir()
+    (root / "measures.json").write_text("{}")
+    for obj, name, fn in ((B, "inventory", lambda: ([], [], [], {"c3r_sha256": "0" * 64})),
+                          (B, "draw_pool", lambda *a: ([], None, None)), (P, "sealed_lists", lambda: {}),
+                          (P, "draws", lambda data: []), (P, "board_lenders", lambda *a: ([], [])),
+                          (P, "exclusion_sets", lambda *a: {"eligible": set()}), (P, "goat_measures", lambda p: ({}, {})),
+                          (P, "goat_windows", lambda *a: ({g: {} for g in T.GOAT_GROUPS}, {})),
+                          (CB, "_ver", lambda a: None), (CB, "candidates", lambda a: (None,) * 5),
+                          (PF, "out_dir", lambda root=None: tmp_path), (P, "cc_windows", lambda *a: ({}, {})),
+                          (R, "state", lambda: None), (LE, "labels", lambda st: {}), (P, "label_pool", lambda *a: ([], {})),
+                          (CB, "scan_rows_raw", lambda: {}), (P, "k3_bands", lambda data: set()),
+                          (P, "backing_sections", lambda *a: ({}, {})), (P, "window_list", lambda g, smoke: []),
+                          (P, "measure_windows", lambda root, wins: None)):
+        monkeypatch.setattr(obj, name, fn)
+    P.cmd_pool(type("A", (), {"root": str(root), "data": tmp_path, "smoke": True})())
+    doc = json.loads((root / "pool.json").read_text())
+    assert doc["bank_check"] == P.BANK_CHECK == P.BANK_SOUNDING
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_the_bank_step_reads_its_sections_by_its_own_pools_check(tmp_path, monkeypatch, named):
+    np = pytest.importorskip("numpy")
+    (tmp_path / "pool.json").write_text(json.dumps({"bank_check": P.BANK_CHECK} if named else {}))
+    (tmp_path / "plan.json").write_text(json.dumps({"pairs": [{"backing": {"sid": "s0"}}],
+                                                    "sections": {"s0": {"stems": ["01_Kick.wav"]}}}))
+    monkeypatch.setattr(P, "disk_guard", lambda root, stage: None)
+    monkeypatch.setattr(P, "bank_section", lambda sec: (np.zeros((P.N_SEC, 2)), {}))
+    P.cmd_bank(type("A", (), {"root": str(tmp_path)})())
+    row = json.loads((tmp_path / "bank.json").read_text())["rows"]["s0"]
+    v = 0.0 if named else 1.0
+    assert row["activity"] == {"A": v, "B": v} and bool(row["problems"]) == named
+
+
 def test_a_preset_with_a_time_effect_is_refused():
     assert P.render_refusal({"settings": {}}) is None
     found = None
