@@ -447,3 +447,62 @@ def test_no_silent_render_says_nothing(song):
     assert "Warning:" not in said and json.loads((song.work / "run.json").read_text())["silent_renders"] == []
     (song.work / "renders.json").write_text("{}")                               # an odd older record
     assert "Warning:" not in song.run()[1]
+
+
+# --- RO-2: the writer's own check of every value ------------------------------------------------------------------------------------------
+
+def result(**settings):
+    return {**PRESET, "settings": {**SETTINGS, **settings}}
+
+
+BAD = {"over its range": ("pr12EQ/pr12EQBand3", "40"), "under its range": ("parameters/outputGain", "-24.1"),
+       "a rotation over 1": ("pr12Amp/pr12Volume", "1.01"), "not a mic": ("cabParameters/leftMicType", "77"),
+       "half a mic": ("cabParameters/leftMicType", "1.5"), "not a switch": ("pr12EQ/pr12EQActive", "maybe"),
+       "a number for a switch": ("pr12EQ/pr12EQActive", "1"), "nan": ("delay/delayTime", "nan"),
+       "infinite": ("delay/delayTime", "inf"), "empty": ("pr12Amp/pr12Volume", ""), "a word": ("parameters/inputGain", "loud"),
+       "a room mic that is no number": ("cabParameters/leftRoomMicType", "x"), "nothing": ("pr12Amp/pr12Volume", None)}
+
+
+@pytest.mark.parametrize("name", list(BAD))
+def test_a_value_the_plugin_cannot_hold_stops_the_writer(tmp_path, capsys, name):
+    path, value = BAD[name]
+    out = tmp_path / "o.xml"
+    with pytest.raises(SystemExit):
+        M.write_preset(result(**{path: value}), out, None, EXAMPLE)
+    said = capsys.readouterr().err
+    assert path in said and repr(value) in said and "nothing was written" in said and not out.exists()
+
+
+def test_every_wrong_value_is_named_at_once(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        M.write_preset(result(**dict(BAD[n] for n in ("over its range", "not a mic", "not a switch"))), tmp_path / "o.xml",
+                       None, EXAMPLE)
+    said = capsys.readouterr().err
+    assert all(p in said for p in ("pr12EQ/pr12EQBand3", "cabParameters/leftMicType", "pr12EQ/pr12EQActive"))
+
+
+@pytest.mark.parametrize("path,value", [("pr12EQ/pr12EQBand3", "12"), ("pr12EQ/pr12EQBand3", "-12"), ("pr12EQ/pr12EQBand3", "1e-05"),
+                                        ("pr12EQ/pr12EQBand3", "-0"), ("pr12EQ/pr12EQBand3", "0.30000000000000004"),
+                                        ("pr12Amp/pr12Volume", "0"), ("pr12Amp/pr12Volume", "1"),
+                                        ("pr12Amp/pr12Volume", "0.460009"), ("cabParameters/leftMicType", "10"),
+                                        ("cabParameters/leftRoomMicType", "2"), ("cabParameters/leftMicType", "9.0"),
+                                        ("cabParameters/leftChosenIRFilePath", ""), ("delay/delaySync", "0"),
+                                        ("delay/delayTime", 380), ("delay/delayTime", "380.0")])
+def test_a_value_the_plugin_can_hold_is_written_as_it_is(tmp_path, path, value):
+    out = tmp_path / "o.xml"
+    M.write_preset(result(**{path: value}), out, None, EXAMPLE)
+    assert build(parse_file(str(out))).by_path[tuple(path.split("/"))].value == str(value)
+
+
+def test_the_check_takes_every_control_at_its_ends_and_every_shipped_value():
+    from packs.loader import load_pack
+
+    pack = load_pack("morgan")
+    for path, spec in pack.parameters.items():
+        good = {"metered": [spec.min, spec.max], "rotation": [0, 1], "fraction": [0, 1], "switch": ["true", "false"],
+                "enum": list(spec.members or ["0", "1", "2"])}.get(spec.kind, [])
+        assert all(M.value_problem(spec, str(v)) is None for v in good), path
+    for f in sorted((REPO_ROOT / "samples").glob("*.xml")):
+        for (module, key), p in build(parse_file(str(f))).by_path.items():
+            spec = pack.parameters.get(f"{module}/{key}")
+            assert spec is None or M.value_problem(spec, p.value) is None, (f.name, module, key, p.value)
