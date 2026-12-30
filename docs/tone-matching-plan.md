@@ -5952,12 +5952,13 @@ table of section 12s describes 0.7.147, since two of its six pairs now start dif
 
 **The hold.** By the rule of the check the score decides nothing alone, so the goal holds on this pair and the step may ship. The product session held it back all the same: the only whole match there is points the wrong way,
 by more than the roughly 0.1 where the score has followed the ear. On the user's order of 2026-12-29 the score's two pulse terms come first ([section 12u](#12u-the-searchs-score-without-the-playings-pulse)).
+The two together were read against 0.7.146 on 12 pairs on 2026-12-30: level by the score, `pr12-1` at +0.06. The step alone has no other read than this one.
 
 The dips in this section are sizes, not exact depths: folding on the cycle blunts a narrow dip, and the envelope's own smoothing can deepen an abrupt one. They are not compared across rates.
 
 ## 12u. The search's score without the playing's pulse
 
-**Declared 2026-12-29. Phase 0 was read on 2026-12-30 (zero renders); phase 1, which decides, is not run yet.** Off the board, by the user's order of that day: a match needs a DI. It puts no entry on the board, which is a drift signal and is said so.
+**Declared 2026-12-29. Both phases were read on 2026-12-30: phase 1, which decides, is MSP-level, not shown closer or further than 0.7.146.** Off the board, by the user's order of that day: a match needs a DI. It puts no entry on the board, which is a drift signal and is said so.
 Everything about closeness here is by the score, unheard. Ledger: `phase_match_false_tremolo`.
 
 **The fault.** The search's score (not the judge) holds two terms that compare one steady rate and its depth, read from each side's envelope. On played guitar that reading mostly names the playing's own pulse
@@ -6026,7 +6027,7 @@ Reads b and c of the plan (the list of searched knobs, the replayed path) are dr
   so its better score can't be credited to the tremolo. By the rule phase 1 therefore starts with `pr12-1`.
 - **The limit.** Only trials that the old score's search made can be named here. It can't show where a new search would go.
 
-### Phase 1: the rendered comparison (declared)
+### Phase 1: the rendered comparison (declared 2026-12-29, read 2026-12-30)
 
 **What is compared.** 0.7.146 (`10eb508a`, `paired-v2`) against step fix and score together (the code of this seal, `paired-v3`), whole matches as the skill runs them, seed 0, by the judge on two riffs that no search heard. Per pair
 d = ln(J0 of the new / J0 of 0.7.146), below 0 is closer. The step fix alone (`909fb857`) is a third version, used only in phase 1b.
@@ -6071,7 +6072,54 @@ So "level" can hide a real cost, which is why its upper end is said with it.
 **Size.** 18 matches: about 10,900 renders, 13,293 at most by the plan, and a hard total of 13,866 with the 6 above. Phase 1b has 3,900 of its own at most, and is not granted yet by the session that owns the machine's time.
 The user's yes covers one night, the six reserved pairs, and the follow-up only if the rule calls for it.
 
-**PHASE 1: NOT RUN YET. ITS READ GOES HERE.**
+**The result: MSP-level** (2026-12-30; audited the same day, confirmed with corrections). By the rule step fix and score ship together: not shown closer, a tie goes to the newer. The release itself waits for the user's yes.
+
+| Read | Mean ln | Median | 90% interval | Closer / level / further |
+|---|---|---|---|---|
+| All 12 | -0.086 | +0.008 | [-0.304, +0.132] | 5 / 2 / 5 |
+| 10 without the marked | -0.154 | -0.098 | [-0.398, +0.089] | 5 / 2 / 3 |
+| 6 reserved alone | -0.130 | -0.214 | [-0.485, +0.225] | 4 / 0 / 2 |
+
+- On 12 known Morgan X presets the new version was not shown closer or further than 0.7.146 by the score. Unheard.
+- An average cost of up to 0.13 by the score, about 14%, is not ruled out (0.09 without the two pairs that prompted the repair). Single pairs ended up to 0.45 further and 0.88 closer.
+- The row is firm: no single pair left out changes it, and no two together.
+- The test compares both changes together with 0.7.146.
+
+| Pair | d | Same start in both | Target's tremolo | In 0.7.146's answer | In the new answer |
+|---|---|---|---|---|---|
+| ac20-1 (marked) | +0.454 | no | none | 0.24 dB | none |
+| ac20-2 | -0.884 | no | 1.6 to 2.5 dB | 0.94 dB, wrong rate | none |
+| pr12-1 (marked) | +0.059 | no | none | 0.25 dB | 0.29 dB |
+| pr12-2 | +0.016 | yes | none | none | none |
+| sw50r-1 | +0.106 | yes | none | none | none |
+| sw50r-2 | 0 (same answer) | yes | none | none | none |
+| ac20-3 | +0.337 | no | none | 0.30 dB | none |
+| ac20-4 | -0.232 | no | none | none | none |
+| pr12-3 | -0.196 | no | none | none | 0.50 dB |
+| pr12-4 | +0.395 | no | 0.7 to 0.8 dB | none | none |
+| sw50r-3 | -0.340 | yes | none | none | 0.29 dB |
+| sw50r-4 | -0.745 | yes | none | **3.5 dB** | none |
+
+**The tremolos.**
+- No answer of the new version had a tremolo of 1 dB or more that its target lacks. 0.7.146 had one, on `sw50r-4`. **That one was the old search's doing, not the step's:** both versions start from the same settings there, and 0.7.146's search switched it on by itself. So it is no evidence for the step fix.
+- The step no longer took the playing for a tremolo on any of the ten targets without one. In 0.7.146 it did on four, and what was left of it in the final answers was small: the tremolos that prompted the repair move the level by 0.2 to 0.3 dB.
+- The search can still switch on a faint tremolo. It did on `sw50r-3`, where neither the start nor the target has one. 3 of the 12 new answers end with a working tremolo, against 5 of 12.
+- It misses most real tremolos. The declaration counted two targets with one of their own, but by size only `ac20-2`'s is audible; `pr12-4`'s is under 1 dB. So there is one real case, and both versions miss it. The new one also switched the starting preset's own off.
+- N and K are not triggered. K stays on the list: 0.7.146 had no tremolo at the right rate to lose, so its trigger could not show anything.
+
+**What drove the largest pairs.** Each differing pair differs in 33 to 43 working settings, and the two searches part early, so nothing can be put down to one control. The step's own tremolo moves the level by about 0.3 dB, which can't itself explain gaps of 0.3 to 0.9.
+- `ac20-2` (-0.88): the new version turned the pedal section off and took back a strong calculated boost in the two highest EQ bands, far more than the target has; 0.7.146 kept it. This does not show better handling of a tremolo.
+- `sw50r-4` (-0.74), equal starts: the old score took the tremolo in and went on to other microphones and amp settings. The change under test can explain that the paths part, not that the new one is the better.
+- `ac20-1` (+0.45) and `pr12-4` (+0.40): 0.7.146's answer is better by the new score too, so the new search did not find an answer that its own score prefers. That is the search's path, not the score's taste.
+- `ac20-3` (+0.34): the new score prefers its own answer and the judge prefers the old one. Here the new score did mislead, on one pair.
+- The lean of the mean comes from `ac20-2` and `sw50r-4`: without either one it is -0.03 to -0.01.
+
+**What is not known.**
+- What either change does alone. The step alone has one read, `pr12-1` in [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147): +0.41 further, a single run; with the score change the same pair is +0.06. Phase 1b was not run and was not needed.
+- A cost too small for this read. The pairs spread by 0.42, not the 0.3 planned for, so 12 pairs find a true mean difference of about 0.32 four times in five, not 0.22. A true mean cost of +0.10 would still read level about 4 times in 10.
+- Another seed, a quieter guitar, songs, stems, real amps, Tone King X, and how it sounds.
+
+**Renders:** 10,933 of the 13,866, and 8 more for the audit.
 
 **Limits.**
 - One seed a pair, a dry DI, factory presets as targets: not songs, not a real amp, not heard.

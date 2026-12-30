@@ -37593,7 +37593,157 @@
   },
   "MSP-read": {
    "what": "phase 1: step+score against 0.7.146, whole matches with the skill's paired command, seed 0, passes on",
-   "status": "declared, not run",
+   "status": "run 2026-12-30, audited",
+   "outcome": {
+    "code": "MSP-level",
+    "ships_by_the_rule": "step fix and score",
+    "released": "not by this entry: the release waits for the user's own yes",
+    "ran": "2026-12-30, 0.7.146 (10eb508a) against step+score (1dc157b2), by the sealed read.py; all 12 pairs scored",
+    "by": "the score (J0), unheard; known Morgan X factory targets through a dry recording, not songs; not a board read",
+    "all_12": {
+     "pairs": 12,
+     "mean_ln": -0.086,
+     "median_ln": 0.008,
+     "interval_90": [
+      -0.304,
+      0.132
+     ],
+     "closer_level_further": [
+      5,
+      2,
+      5
+     ]
+    },
+    "without_the_marked": {
+     "pairs": 10,
+     "mean_ln": -0.154,
+     "median_ln": -0.098,
+     "interval_90": [
+      -0.398,
+      0.089
+     ],
+     "closer_level_further": [
+      5,
+      2,
+      3
+     ]
+    },
+    "reserved_alone": {
+     "pairs": 6,
+     "mean_ln": -0.13,
+     "median_ln": -0.214,
+     "interval_90": [
+      -0.485,
+      0.225
+     ],
+     "closer_level_further": [
+      4,
+      0,
+      2
+     ]
+    },
+    "pairs": {
+     "ac20-1": 0.454,
+     "ac20-2": -0.884,
+     "pr12-1": 0.059,
+     "pr12-2": 0.016,
+     "sw50r-1": 0.106,
+     "sw50r-2": 0.0,
+     "ac20-3": 0.337,
+     "ac20-4": -0.232,
+     "pr12-3": -0.196,
+     "pr12-4": 0.395,
+     "sw50r-3": -0.34,
+     "sw50r-4": -0.745
+    },
+    "false_tremolos_1_db_or_more": {
+     "0.7.146": [
+      "sw50r-4"
+     ],
+     "step+score": []
+    },
+    "tremolo_in_a_final_answer": {
+     "note": "every one that is on with a depth above 0, whatever its size; dip_db as in false_tremolo. The other answers have none",
+     "0.7.146": {
+      "ac20-1": {
+       "dip_db": 0.24,
+       "target": "none"
+      },
+      "ac20-2": {
+       "dip_db": 0.94,
+       "target": "has one, at another rate"
+      },
+      "pr12-1": {
+       "dip_db": 0.25,
+       "target": "none"
+      },
+      "ac20-3": {
+       "dip_db": 0.3,
+       "target": "none"
+      },
+      "sw50r-4": {
+       "dip_db": 3.49,
+       "target": "none"
+      }
+     },
+     "step+score": {
+      "pr12-1": {
+       "dip_db": 0.29,
+       "target": "none"
+      },
+      "pr12-3": {
+       "dip_db": 0.5,
+       "target": "none"
+      },
+      "sw50r-3": {
+       "dip_db": 0.29,
+       "target": "none"
+      }
+     }
+    },
+    "triggers": {
+     "N": "not triggered",
+     "K": "not triggered: 0.7.146 had no tremolo at the right rate to lose. It stays listed"
+    },
+    "phase_1b": "not run, not needed",
+    "step_alone": "no read of its own but MFT-read's stored one: pr12-1, +0.41 further, a single run; with the score change the same pair is +0.06",
+    "renders": {
+     "used": 10933,
+     "of": 13866,
+     "parts": "identity 6, the 18 matches 10,858, references 6, first check 6, the read 57",
+     "the_audits_own": 8
+    },
+    "audit": {
+     "verdict": "CONFIRMED WITH CORRECTIONS 2026-12-30: every printed figure comes out again; the row is MSP-level and firm (no single pair left out changes it, and no two together)",
+     "corrections": [
+      "The one false tremolo of 1 dB or more, on sw50r-4, was not written by the step: both versions start from the same settings there, and 0.7.146's search switched it on. It is no evidence for the step fix.",
+      "The tremolos that prompted the repair are small: in 0.7.146's final answers on ac20-1, pr12-1 and ac20-3 they move the level by 0.2 to 0.3 dB. 0.7.146's step wrote one on 4 of the 10 targets without one, the new step on none; none of the 4 ended at 1 dB or more.",
+      "pr12-4's target has a tremolo by its settings, but only 0.7 to 0.8 dB. Only ac20-2's target has one of audible size, so the read has one real case, and both versions miss it.",
+      "The new version's search can still switch a tremolo on: it did on sw50r-3 (0.3 dB), where neither the start nor the target has one. 3 of its 12 answers end with a working tremolo, against 5 of 12.",
+      "The read is weaker than planned: the pairs spread by 0.42, not 0.3. It would find a true mean difference of about 0.32 four times in five (planned: 0.22), and a true mean cost of +0.10 would still read level about 4 times in 10."
+     ],
+     "may_be_said": [
+      "On 12 known Morgan X presets the new version was not shown closer or further than 0.7.146 by the score: mean ln -0.09, 90% [-0.30, +0.13]; 5 closer, 2 level, 5 further. Unheard.",
+      "An average cost of up to 0.13 by the score, about 14%, is not ruled out (0.09 without the two pairs that prompted the repair). Single pairs ended up to 0.45 further and 0.88 closer.",
+      "On those 12 pairs no answer of the new version had a tremolo of 1 dB or more that its target lacks. 0.7.146 had one.",
+      "The tremolo step no longer took the playing for a tremolo on any of the ten targets without one. In 0.7.146 it did on four, and what was left of it in the final answers was small.",
+      "It misses most real tremolos. In this test the one target with a tremolo of audible size lost it, and the starting preset's own was switched off. If the part has a tremolo, set it by hand afterwards.",
+      "The search can still switch on a faint tremolo.",
+      "A run with a stem or a full mix plus a DI keeps the old score, which still counts the pulse of the playing.",
+      "The test compares both changes together with 0.7.146."
+     ],
+     "may_not_be_said": [
+      "that match is closer, more accurate, or 'no worse'",
+      "that the score change made it closer, or what it did alone",
+      "that the step fix removed the tremolo on sw50r-4, or that 0.7.146's false tremolos were in general audible",
+      "that the new version can't add a tremolo, or that it keeps or finds real ones",
+      "that two targets had an audible tremolo: one did by size",
+      "that ac20-2 shows better handling of a tremolo",
+      "anything about songs, stems, real amps, Tone King X, or how it sounds"
+     ]
+    },
+    "result_sha256": "a00fcca2cf6579d01a10413d8e4c8cf764e1864635a45d34ba45e67033c80310"
+   },
    "pairs": [
     "ac20-1",
     "ac20-2",
