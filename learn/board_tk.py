@@ -82,6 +82,7 @@ KEY_RECIPE_2 = KEY + "_recipe_2"                   # recipe-2.json's sha256: Ton
 KEY_AMEND_5 = KEY_AMEND + "_5"                     # 2026-12-24: Phase B as the user said yes to it (plan v2)
 KEY_AMEND_6 = KEY_AMEND + "_6"                     # 2026-12-24: a song that is not a check and stops (STOPPED_RULE)
 KEY_AMEND_7 = KEY_AMEND + "_7"                     # 2026-12-24: why X fell silent, the offline server, A1 once more on it
+KEY_PAGE_RULES = KEY + "_page_rules"               # 2026-12-30: the page shows the window and plays the DI (the user's rules of 2026-12-26)
 KEY_RECIPE_3 = KEY + "_recipe_3"                   # recipe-3.json's sha256: the server that says it renders offline
 KEY_RECHECK = KEY + "_a1_recheck"                  # A1 once more, on recipe 3 (`recheck_row`): Phases B and C wait for it
 KEY_PRE = KEY + "_pre"                             # the first song's TKP cell and its `pre` record by hash: it opens the others
@@ -93,7 +94,7 @@ KEY_RELEASED_MORE = KEY_RELEASED + "_more"         # KEY_RELEASED for those 4 ca
 KEY_READ_MORE = KEY_READ + "_more"                 # KEY_READ for the 11 cards together
 KEY_READ_MORE_OUT = KEY_READ_MORE + "_outcome"
 PRE_KEYS = {"first": KEY_PRE, "lead": KEY_PRE_LEAD}    # {a check: its key}
-LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_AMEND_6, KEY_AMEND_7, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
+LATER_KEYS = (KEY_AMEND, KEY_AMEND_2, KEY_AMEND_3, KEY_AMEND_4, KEY_AMEND_5, KEY_AMEND_6, KEY_AMEND_7, KEY_PAGE_RULES, KEY_HOLD_B, KEY_SONG_AGAIN, KEY_RECIPE_2,
               KEY_RECIPE_3, KEY_RECHECK, KEY_READINGS, *PRE_KEYS.values(), *KEY_PRE_FIX.values(), KEY_SONGS, KEY_MORE_GO, KEY_RELEASED_MORE, KEY_READ_MORE,
               KEY_READ_MORE_OUT)    # not in KEYS, which KEY's row holds as sealed
 KEYS = (KEY, KEY_RECIPE, KEY_FIT_DRAW, KEY_CHECK, KEY_NOW, KEY_RELEASED, KEY_READ, KEY_READ_OUT, KEY_FIT)
@@ -1311,17 +1312,22 @@ MORE_RULE = (f"the {MORE_CARDS} more cards: only after the first read is not kno
              f"and db as cards {PAGE_CARDS + 1} to {PAGE_CARDS + MORE_CARDS}. All the cards are then read together by the same rule (9 of 11). Declared "
              "before any card was heard")
 CLOSE_VALUES = {"very": 3, "close": 2, "some": 1, "far": 0}    # ear_vreal.CLOSE_VALUE: the earlier board pages' rating
-PAGE_ANSWER = {                                    # one card's answer in survey8, by its field
+PAGE_ANSWER_V7 = {                                 # one card's answer in survey8, by its field, before KEY_PAGE_RULES
     "closer": "'A', 'B' or 'tie': the only one that decides", "close": "{'A', 'B': 'very', 'close', 'some' or 'far'}, optional",
     "enough": "'yes', 'no' or None: 'Is the closer one close enough to use?', optional",
     "controls_seen": "bool: 'I looked at the knobs for this song'",
     "preset_recognised": "bool: 'I recognised one of the presets'", "note": "text, optional"}
-BESIDE_READ_RULE = ("beside the read, never deciding: the share without the cards where either box is ticked (`unticked`), by the same rule; "
+PAGE_ANSWER = {**PAGE_ANSWER_V7,
+               "di": "'good', 'usable', 'bad' or None: 'Does the DI sound right for this part?', optional; it never decides",
+               "preset_heard_before_pick": "bool, saved by the page itself: a letter's clip was played on the card before `closer` was answered"}
+BESIDE_READ_V7 = ("beside the read, never deciding: the share without the cards where either box is ticked (`unticked`), by the same rule; "
                     "each entry's closeness ratings (very close 3, close 2, somewhat 1, not close 0) and their gap where both "
                     "letters are rated; how often the closer one is close enough to use; the "
                     "songs with the same sound as ties. Over all 11 songs, in the hand-back only: brd-tk-tame's score against "
                     "brd-tk-now's through the rebuilt signal on both halves, its mean with a 90% interval, 'not readable' "
                     f"inside +-{NOT_READABLE}; it is in-sample, through the rebuilt signal, and no true guitar exists for these songs")
+BESIDE_READ_RULE = BESIDE_READ_V7 + (". Counted over the cards on the page: how many DIs he called good, usable or bad, and on how many cards he played "
+                                     "a letter's clip before his pick")
 
 
 def unticked(answers):
@@ -2112,7 +2118,7 @@ NOW_RULES = (
     "the Morgan X User folder is hashed before the first run (SURVEY6_RULE)",
     "the user is told, before he answers the page, that something about it is being held back, and that he gets it if he asks",
 )
-PAGE_RULES = (
+PAGE_RULES_V7 = (                                  # before KEY_PAGE_RULES
     "the regular card layout, one card a song (CARD_RULE), blind letters in a seeded order a song, both letters with the same "
     "research effects, level-matched by the output gain only, within 0.5 dB, a headphones note, db " + PAGE_DB + "; no entry name on "
     "the page, and nothing on it tells that a preset uses a wah (the route records and the hand-back do)",
@@ -2124,6 +2130,17 @@ PAGE_RULES = (
     "each written file is parsed back before install; a letter that does not load voids its card",
     f"under {MIN_CARDS} differing songs no page is built (BRDTK-thin)",
     "answers are saved in the page; they are exported and sealed (" + KEY_READ + ") before the read, which runs once",
+)
+PAGE_RULES = PAGE_RULES_V7 + (
+    "each card shows the part of the song its presets were made for: its start and end in the user's own file, and that file's length",
+    "each card plays that part as five looped clips, switched at the same place: the record, the separated guitar, the rebuilt dry guitar (DI), "
+    "and the DI through each letter. The last two are the final renders of the level match, so the clips take no render of their own. One "
+    "DI and one gain for both letters. The guitar, the DI, and the mean of the two letters play at one level, the record at the guitar's "
+    "gain, and all five go down together where one would peak too high. A clip that is missing, silent, of another length or not the "
+    "match's own stops the page, whichever letter it is",
+    "a card asks whether the DI is good, usable or bad, optional, and the page notes a letter's clip played before the first question was "
+    "answered. Both are counted beside the read and decide nothing",
+    "no list of tone words anywhere: a card asks which letter is closer and takes a free note",
 )
 INSTALL_RULE = ("the install waits for " + KEY_RELEASED + " and for SURVEY6_RULE. It writes only into Tone King X's own preset User folder "
                 "and refuses any other path, a Morgan folder first. Every target name is checked before anything is written: if one "
@@ -2247,7 +2264,8 @@ SCHEMAS = {
     "read": ("tk-read-1", {
         "key_sha256": "", "answers_sha256": "", "cards": "int", "answered": "int", "share": "brdtk_share's row",
         "state": "brdtk_state's", "code": "the BRDTK cell",
-        "beside": "BESIDE_READ_RULE's: {'unticked': brdtk_share's row or None, 'ratings', 'enough', 'ticked': {box: n}, 'same_as_ties': "
+        "beside": "BESIDE_READ_RULE's: {'unticked': brdtk_share's row or None, 'ratings', 'enough', 'ticked': {box: n}, 'di': {answer: n}, "
+                  "'heard_before_pick': n, 'same_as_ties': "
                   "brdtk_share's row with the same-sound songs as ties}"}),
 }
 
@@ -2405,9 +2423,9 @@ SIGNATURES = {
             "(BRDTK-thin refuses there). Refuses by page_refusal",
         "stage_files(data=None, more=False)": "writes each letter's X file under board-tk/page and parses it back. Refuses by page_refusal",
         "match(data=None, make=None, log=print, more=False)": "-> the match record: the output gain each letter plays at, 4 renders a "
-            "letter, within 0.5 dB; board_tk.require_quiet before each song. Refuses by page_refusal",
-        "cards(data=None, more=False)": "-> cards.json, by PAGE_RULES: the texts, the two boxes, the optional ratings and question, no "
-            "entry name. Refuses by page_refusal",
+            "letter, within 0.5 dB; the last one of each letter is kept for its clip; board_tk.require_quiet before each song. Refuses by page_refusal",
+        "cards(data=None, more=False)": "-> the clips and cards.json, by PAGE_RULES, zero renders: the window, the five clips, the texts, the "
+            "two boxes, the optional ratings and questions, no entry name. Refuses by page_refusal",
         "seal_doc(data=None, more=False)": "-> KEY_RELEASED's body (more: KEY_RELEASED_MORE's): hashes and tags only. Refuses by page_refusal",
         "install_refusal(entry, key_sha, match_sha, survey6_done, more=False)":
             "(Pure.) page_refusal, then the released key's hashes, then with more more_refusal's own, or None",
@@ -2758,7 +2776,7 @@ def stub_entry(phase, data=None):
          KEY_AMEND_4: amendment(KEY_AMEND_4), KEY_AMEND_5: amendment(KEY_AMEND_5),
          KEY_AMEND_6: amendment(KEY_AMEND_6), KEY_READINGS: {f: "0" for f in SEAL_FIELDS[KEY_READINGS]},
          KEY_RECIPE: {f: "0" for f in SEAL_FIELDS[KEY_RECIPE]}, KEY_RECIPE_2: {"recipe_sha256": "0"}, KEY_RECIPE_3: {"recipe_sha256": "0"},
-         KEY_AMEND_7: amendment(KEY_AMEND_7), KEY_FIT_DRAW: {"sha256": sha},
+         KEY_AMEND_7: amendment(KEY_AMEND_7), KEY_PAGE_RULES: amendment(KEY_PAGE_RULES), KEY_FIT_DRAW: {"sha256": sha},
          KEY_DIAL_RELEASED: {"songs": {t: {} for t in STUB_TAGS}}}
     if phase in ("B", "C"):
         e.update({KEY_CHECK: {"tkr": "TKR-ok", "tks": "TKS-works", "hold_b": None, "a1_sha256": "0"},
@@ -3082,7 +3100,8 @@ V1 = {KEY_AMEND: TKS_V1, KEY_AMEND_2: HOLD_V1, KEY_AMEND_3: SILENCE_V1, KEY_AMEN
       KEY_AMEND_5: PHASE_B_V1,
       KEY_AMEND_6: {"rules.now": list(NOW_RULES[:-1]), "rules.stopped_song": ABSENT, "schemas.cause": ABSENT},
       KEY_AMEND_7: {"rules.silence": SILENCE_V6, "rules.first_song": FIRST_SONG_V6, "tables.TKP": _ordered(TKP_V6), "phases.B.renders": PHASE_B_V6,
-                    "phases.B.order": B_ORDER_V6, "rules.recheck": ABSENT, "rules.start_again": ABSENT, "rules.record_recipe": ABSENT}}
+                    "phases.B.order": B_ORDER_V6, "rules.recheck": ABSENT, "rules.start_again": ABSENT, "rules.record_recipe": ABSENT},
+      KEY_PAGE_RULES: {"rules.page": list(PAGE_RULES_V7), "read.page_answer": PAGE_ANSWER_V7, "rules.beside_read": BESIDE_READ_V7}}
 # {an amendment's key, in order: {place: its text before that amendment, or ABSENT}}. A place changed twice: `amendment` and `declaration`
 AMENDED = {key: tuple(was) for key, was in V1.items()}    # the places each changes, as paths into the declaration's body
 
@@ -3110,6 +3129,24 @@ def amendment(key=KEY_AMEND):
     for path in AMENDED[key]:
         d, k = _place(declaration(), path)
         now[path] = next((V1[a][path] for a in after if path in V1[a]), d[k])    # a later amendment's place: what this one had put there
+    if key == KEY_PAGE_RULES:
+        return {
+            "declared": ("2026-12-30, after the page was declared and before any part of it was built: no letter was drawn, no card made, nothing "
+                         "answered. The user's rules of 2026-12-26, which name this page"),
+            "amends": KEY,
+            "reason": ("the user wants to see which part of a song its presets were made for, and to hear the guitar behind them, so that a bad "
+                       "rebuilt guitar is not taken for a bad preset. He wants no lists of tone words. The page as declared had no window and "
+                       "no clip (the full-flow audit's finding TK-2, 2026-12-29)"),
+            "changed_after_the_data": ("the 11 songs' searches were over and audited. This change was made without opening a score, a preset or a letter, and "
+                                       "nobody had listened"),
+            "blind": ("whatever a card holds for one letter it holds for the other: the same clips in the same order, one DI, one gain, one length, "
+                      "one encoder, names that differ in the letter alone"),
+            "answers": "two more fields in the same db, `di` and `preset_heard_before_pick`; `closer` alone decides, as before",
+            "stays": ("the songs, their order and the letters' draw; the level match and its renders; the keys and the fields they seal (the cards' "
+                      "sha256 now covers every clip); the first question, its table and its power; the install"),
+            "note": f"{KEY} and its seven earlier amendments stay as declared",
+            "now": now, "renders": 0, "page_renders": {"cards": 2 * PAGE_CARDS * LETTER_RENDERS, "more": 2 * MORE_CARDS * LETTER_RENDERS},
+        }
     if key == KEY_AMEND_7:
         return {
             "declared": ("2026-12-24, after the cause of the silent renders was found and reviewed (cause CONFIRMED WITH CORRECTIONS, prototype PASS "

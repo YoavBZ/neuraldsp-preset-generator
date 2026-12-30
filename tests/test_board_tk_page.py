@@ -19,10 +19,24 @@ TAGS = T.STUB_TAGS
 FIRST = T.check_tags(TAGS)["first"]
 S6 = "6" * 64
 ORDER = T.song_order(TAGS)
+FIVE = ["record", "guitar", "di", "A", "B"]                                          # a card's clips, in order
+REAL_CLIPS = getattr(P, "_song_clips", None)                                         # the page's own; World puts a stand-in there
+TONE = re.compile(r"\b(bright|dark|thin|thick|boomy|fizzy|muddy|harsh|dull|warm|nasal|scooped|honky|brittle|tight|loose|tags?)\b", re.I)
 
 
 def sha(path):
     return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+def made_up_clips(tag, title, folder, row, data):
+    """`P._song_clips` without numpy: five small files. -> (their seconds, the card's clips)."""
+    out = []
+    for c, label in P.CLIPS:
+        path = P._page(data) / "clips" / f"{tag}-{c}.mp4"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{tag} {c}")
+        out.append({"id": c, "label": label, "file": f"clips/{path.name}", "sha256": sha(path)})
+    return 10.0, out
 
 
 def test_the_module_imports_only_the_standard_library_at_module_level():
@@ -55,6 +69,7 @@ class World:
         self.units(songs or {})
         monkeypatch.setattr(T, "board_entry", self.entry)
         monkeypatch.setattr(P, "titles", lambda: {t: (f"Song {t[-2:]}", "the solo" if i % 2 else None) for i, t in enumerate(TAGS)})
+        monkeypatch.setattr(P, "_song_clips", made_up_clips, raising=False)
         root = tmp / "presets"
         monkeypatch.setattr(P, "PRESETS", root)
         self.tk, self.other = root / P.PLUGIN / "User", root / P.MORGAN / "User"
@@ -75,6 +90,12 @@ class World:
             return sha(path)
         R.write_preset, R.read_preset = write_preset, lambda path: json.loads(pathlib.Path(path).read_text())["settings"]
         self.asked = []
+        for i, tag in enumerate(TAGS):                                               # the stored run each song began with
+            (self.data / "stored" / tag).mkdir(parents=True, exist_ok=True)
+            (self.data / "stored" / tag / "window.npz").write_text(f"the audio of {tag}")
+            (self.data / "stored" / tag / "window.json").write_text(json.dumps(
+                {"start_s": 18.5 + 30 * i, "duration_s": 435.6, "song": "/Users/someone/Private Folder/a file.mp3"}))
+        route.stored_run = lambda tag, data=None: {"files": {p.name: p for p in (self.data / "stored" / tag).iterdir()}}
 
         real = route.checked_route
 
@@ -82,8 +103,10 @@ class World:
             self.asked.append(tag)
             log(f"{tag}: a line about one song")
             rec = real(tag, given, cls, data=data, pass2=pass2, log=log, **kw)
+            folder = T.path_of("song_pass2" if pass2 else "song", data, tag=tag)
+            if rec:
+                (folder / "window.npz").write_text(f"the audio of {tag}")
             if rec and rec["halves"]["sha256"] == "0":
-                folder = T.path_of("song_pass2" if pass2 else "song", data, tag=tag)
                 rec["halves"]["sha256"] = sha(folder / "halves.jsonl")
                 (folder / "route.json").write_text(json.dumps(rec))
             return rec
@@ -549,17 +572,146 @@ def test_the_cards(world):
     assert "turn up your monitor or headphones, not the plugin" in notes
     assert "headphones" in notes and "by its name" in notes and "editor closed" in notes and "saved in this page" in notes and P.PLUGIN in notes
     for c in doc["cards"]:
-        closer, close, enough = c["questions"]
+        closer, close, enough, di = c["questions"]
         assert c["presets"] == [f"{c['title']} - {L}" for L in "AB"] and c["files"] == [f"{n}.xml" for n in c["presets"]]
         assert c["db"] == f"survey8/{c['song_id']}" and c["letters"] == ["A", "B"] and "editor closed" in c["note"]
         assert [o["value"] for o in closer["options"]] == ["A", "B", "tie"] and closer["optional"] is False
         assert {o["value"] for o in close["options"]} == set(T.CLOSE_VALUES) and close["optional"] and close["per_letter"]
         assert enough["optional"] and "close enough to use?" in enough["label"]
         assert [b["label"] for b in c["checkboxes"]] == ["I looked at the knobs for this song", "I recognised one of the presets"]
-        assert {q["id"] for q in c["questions"]} | {b["id"] for b in c["checkboxes"]} | {c["text"]["id"]} == set(T.PAGE_ANSWER)
+        assert [(o["value"], o["label"]) for o in di["options"]] == [("good", "Good"), ("usable", "Usable"), ("bad", "Bad")] and di["optional"]
+        saved = [q["id"] for q in c["questions"]] + [b["id"] for b in c["checkboxes"]] + [c["text"]["id"], *c["page_saves"]]
+        assert sorted(saved) == sorted(T.PAGE_ANSWER) and c["page_saves"] == ["preset_heard_before_pick"]      # one answer a card, whole
+    assert len({c["db"] for c in doc["cards"]}) == 7
     said = json.dumps(doc).lower()
     for word in (T.NOW, T.TAME, T.DIAL, "brd-", "stock", "search", "wah", "letters': {", "spread", "gain"):
         assert word not in said
+
+
+def test_every_card_shows_the_part_of_the_song(world):
+    w = world()
+    w.key()
+    w.fake_match()
+    doc = P.cards(w.data)
+    for c in doc["cards"]:
+        i = TAGS.index(c["song_id"])
+        start = 18.5 + 30 * i
+        assert {k: c["window"][k] for k in ("start_s", "end_s", "file_s")} == {"start_s": start, "end_s": start + 10, "file_s": 435.6}
+        clock = [f"{int(t // 60)}:{int(t % 60):02d}.5" for t in (start, start + 10)]
+        assert f"{clock[0]} to {clock[1]} of your song file" in c["window"]["text"] and "7:16 long" in c["window"]["text"]
+    assert "Private" not in json.dumps(doc) and "a file" not in json.dumps(doc) and "at the times the card shows" in " ".join(doc["page_notes"])
+
+
+@pytest.mark.parametrize("seconds, text", [(0, "0:00"), (18.5, "0:18.5"), (59.96, "1:00"), (60, "1:00"), (125.04, "2:05"), (601.7, "10:01.7")])
+def test_a_time_as_the_card_says_it(seconds, text):
+    assert P.clock(seconds) == text
+
+
+@pytest.mark.parametrize("wrong", ["audio", "none", "late", "before"])
+def test_a_window_that_is_not_the_songs_own_makes_no_card(world, wrong):
+    w = world()
+    tag = w.key()["order"][3]
+    w.fake_match()
+    stored = w.data / "stored" / tag
+    if wrong == "audio":                                                             # the run was made again since, on another part
+        (stored / "window.npz").write_text("other audio")
+    elif wrong == "none":
+        (stored / "window.json").unlink()
+    else:
+        (stored / "window.json").write_text(json.dumps({"start_s": 430.0 if wrong == "late" else -1.0, "duration_s": 435.6}))
+    with pytest.raises(SystemExit, match="window"):
+        P.cards(w.data)
+    assert not T.path_of("cards", w.data).exists()
+
+
+def test_every_card_plays_all_five_clips(world):
+    w = world()
+    w.key()
+    w.fake_match()
+    doc = P.cards(w.data)
+    for c in doc["cards"]:
+        assert [x["id"] for x in c["clips"]] == FIVE
+        assert [x["label"] for x in c["clips"]] == ["Record", "Separated guitar", "DI", "DI + preset A", "DI + preset B"]
+        for x in c["clips"]:
+            assert x["file"] == f"clips/{c['song_id']}-{x['id']}.mp4" and x["sha256"] == sha(P._page(w.data) / x["file"])
+        assert "both play through it" in c["clips_note"] and "after your pick" in c["clips_note"]
+    assert len({x["file"] for c in doc["cards"] for x in c["clips"]}) == 35 == len(list((P._page(w.data) / "clips").iterdir()))
+
+
+def test_no_list_of_tone_words_anywhere(world):
+    """The user's rule of 2026-12-26: which is closer, and a free note. Every choice the page offers is one of these."""
+    w = world()
+    w.key()
+    w.fake_match()
+    doc = P.cards(w.data)
+    offered = {"closer": ["A", "B", "tie"], "close": ["very", "close", "some", "far"], "enough": ["yes", "no"], "di": ["good", "usable", "bad"]}
+    for c in doc["cards"]:
+        assert {q["id"]: [o["value"] for o in q["options"]] for q in c["questions"]} == offered and c["text"]["kind"] == "text"
+    assert not TONE.search(json.dumps([doc["page_notes"], [{k: v for k, v in c.items() if k != "title"} for c in doc["cards"]]]))
+
+
+def test_the_page_says_the_same_of_both_letters(world):
+    """Whatever a card holds for A it holds for B, the letter aside; the entries can change places and the cards do not change."""
+    w = world()
+    w.key()
+    w.fake_match()
+    doc = P.cards(w.data)
+    for c in doc["cards"]:
+        a, b = ({k: v for k, v in x.items() if k != "sha256"} for x in c["clips"][3:])
+        assert {k: v.replace("A", "B") if k != "file" else v.replace("-A.", "-B.") for k, v in a.items()} == b
+        assert c["presets"][0][:-1] == c["presets"][1][:-1] and c["files"][0].replace(" - A.", " - B.") == c["files"][1]
+        assert set(c) - {"part"} == set(doc["cards"][0]) - {"part"}
+    key = json.loads(T.path_of("key", w.data).read_text())
+    swapped = {**key, "songs": {t: {**s, "letters": s["letters"] and dict(zip("AB", (s["letters"]["B"], s["letters"]["A"])))}
+                                for t, s in key["songs"].items()}}
+    for folder in ("staged", "final"):
+        for path in (P._page(w.data) / folder).glob("*"):
+            path.unlink()
+    for name in ("key", "match", "cards"):
+        T.path_of(name, w.data).unlink()
+    T.path_of("key", w.data).write_text(json.dumps(swapped))
+    w.fake_match()
+    again = P.cards(w.data)
+    assert again["cards"] == doc["cards"] and again["page_notes"] == doc["page_notes"]
+
+
+@pytest.mark.parametrize("letter", "AB")
+@pytest.mark.parametrize("fault", ["gone", "changed"])
+def test_a_clip_that_is_gone_stops_the_install(world, letter, fault):
+    w = world()
+    w.key()
+    w.sealed()
+    path = P._page(w.data) / "clips" / f"{ORDER[2]}-{letter}.mp4"
+    path.unlink() if fault == "gone" else path.write_text("another clip")
+    with pytest.raises(SystemExit, match="card 3"):
+        P.install(w.data)
+    assert not list(w.tk.glob("Song*"))
+
+
+@pytest.mark.parametrize("left", [["A"], ["B"], ["di"], ["record", "guitar"], FIVE])
+def test_a_card_without_all_its_clips_is_refused(world, left):
+    w = world()
+    w.key()
+    w.fake_match()
+
+    def fewer(tag, *a):
+        seconds, got = made_up_clips(tag, *a)
+        return seconds, [x for x in got if tag != ORDER[1] or x["id"] not in left]
+    w.mp.setattr(P, "_song_clips", fewer)
+    with pytest.raises(SystemExit, match="card 2"):
+        P.cards(w.data)
+    assert not T.path_of("cards", w.data).exists()
+
+
+def test_cards_from_an_older_match_are_refused(world):
+    """The level match before this change kept no render: its record has the older schema, and nothing is made from it."""
+    w = world()
+    w.key()
+    rec = w.fake_match()
+    T.path_of("match", w.data).write_text(json.dumps({**rec, "schema": "tk-match-1"}))
+    for step in (P.cards, P.seal_doc):
+        with pytest.raises(SystemExit, match="older"):
+            step(w.data)
 
 
 @pytest.mark.parametrize("text", ["today's output", "the stock one", "brd-x", "it uses a wah", "made by a search", "the trimmed one"])
@@ -612,8 +764,11 @@ def level_world(w, monkeypatch, broken=False):
 
     monkeypatch.setattr(TP, "t_default", lambda data=None: -20.0)
     monkeypatch.setattr(TP, "lufs_full", lambda y: float(20 * np.log10(np.sqrt(np.mean(np.square(y))))))
-    for tag in TAGS:
+    for i, tag in enumerate(TAGS):
         np.save(T.counted_folder(tag, w.data) / "rebuilt.npy", np.random.default_rng(1).uniform(-0.1, 0.1, 4800))
+        stem, rest = (np.random.default_rng(k + i).uniform(-0.2, 0.2, 4800) for k in (20, 40))
+        np.savez(w.data / "stored" / tag / "window.npz", stem=stem, mix=stem + rest)
+        T.counted_folder(tag, w.data).joinpath("window.npz").write_bytes((w.data / "stored" / tag / "window.npz").read_bytes())
     made = []
 
     def gain(x):
@@ -724,6 +879,156 @@ def test_letters_too_far_apart_make_no_page(world, monkeypatch):
     with pytest.raises(SystemExit, match="more than 0.5 dB"):
         P.match(w.data, make=make, log=w.log)
     assert not T.path_of("match", w.data).exists()
+
+
+# --- the clips ------------------------------------------------------------------------------------------------------------------------------
+
+def test_the_clips_levels():
+    """One figure for A and B, one for the record and the guitar; all five lower together where a clip would peak too high."""
+    lufs = {"record": -12.0, "guitar": -20.0, "di": -30.0, "A": -9.0, "B": -8.6}
+    low = dict.fromkeys(FIVE, -60.0)
+    got = P.clip_gains(lufs, low)
+    assert got == pytest.approx({"record": 2.0, "guitar": 2.0, "di": 12.0, "A": -9.2, "B": -9.2})
+    for c in FIVE:
+        peaky = P.clip_gains(lufs, {**low, c: 1.0})
+        down = {k: got[k] - peaky[k] for k in FIVE}
+        assert max(down.values()) - min(down.values()) < 1e-9 and down[c] == pytest.approx(max(0, 1.0 + got[c] - P.CLIP_PEAK_DBFS))
+    other = {**lufs, "A": lufs["B"], "B": lufs["A"]}                                     # the letters change places: nothing moves
+    assert P.clip_gains(other, low) == got
+
+
+def clip_world(w, monkeypatch):
+    """The page's own clips on made-up audio, the encoder left out. -> (make, made, {clip's file name: what it was given})."""
+    np = pytest.importorskip("numpy")
+    from learn import board_page as BP
+
+    make, made = level_world(w, monkeypatch)
+    given = {}
+
+    def write(y, out, cache):
+        given[out.name] = np.array(y)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, "wb") as f:
+            np.save(f, y)
+        return sha(out)
+    monkeypatch.setattr(BP, "write_mp4", write)
+    monkeypatch.setattr(P, "_song_clips", REAL_CLIPS)
+    return make, made, given
+
+
+def test_the_clips_are_the_level_matchs_own_renders(world, monkeypatch):
+    np = pytest.importorskip("numpy")
+    from learn import board_tame_page as TP
+
+    w = world()
+    key = w.key()
+    make, made, given = clip_world(w, monkeypatch)
+    rec = P.match(w.data, make=make, log=w.log)
+    assert rec["renders"] == 56 == sum(r.renders for r in made)
+    doc = P.cards(w.data)
+    assert sum(r.renders for r in made) == 56 and len(given) == 35                       # the clips take no render
+    assert [c["song_id"] for c in doc["cards"]] == key["order"]
+    for c in doc["cards"]:
+        tag, two = c["song_id"], json.loads(T.path_of("key", w.data).read_text())["songs"][c["song_id"]]["letters"]
+        assert c["window"]["end_s"] - c["window"]["start_s"] == pytest.approx(4800 / 48000)      # the audio's own length
+        y = {x: given[f"{tag}-{x}.mp4"] for x in FIVE}
+        assert len({v.shape for v in y.values()}) == 1 and set(two) == {"A", "B"}
+        di = np.load(T.counted_folder(tag, w.data) / "rebuilt.npy")
+        stored = np.load(T.counted_folder(tag, w.data) / "window.npz")
+        own = {"record": stored["mix"], "guitar": stored["stem"], "di": di,
+               **{L: di * 10 ** (rec["songs"][tag]["letters"][L]["lufs_after"] / 20) / np.sqrt(np.mean(di ** 2)) for L in "AB"}}
+        gain = {x: float(np.dot(y[x], own[x]) / np.dot(own[x], own[x])) for x in FIVE}
+        for x in FIVE:
+            np.testing.assert_allclose(y[x], own[x] * gain[x], atol=1e-6)                  # each its own sound, at one gain
+        assert gain["A"] == pytest.approx(gain["B"], rel=1e-5) and gain["record"] == pytest.approx(gain["guitar"], rel=1e-9)
+        lufs = {x: TP.lufs_full(y[x]) for x in FIVE}
+        assert lufs["guitar"] == pytest.approx(lufs["di"], abs=1e-4) and abs(lufs["A"] - lufs["B"]) <= 0.1001
+        assert (lufs["A"] + lufs["B"]) / 2 == pytest.approx(lufs["di"], abs=1e-3)
+        assert max(P._peak_db(v) for v in y.values()) <= P.CLIP_PEAK_DBFS + 1e-6 and lufs["di"] <= P.CLIP_LUFS + 1e-6
+    said = json.dumps(doc)
+    assert not any(x in said for x in ("lufs", "dbfs", "render"))                          # no figure of a letter on the page
+
+
+@pytest.mark.parametrize("letter", "AB")
+@pytest.mark.parametrize("fault", ["gone", "changed", "di", "silent", "short"])
+def test_a_letter_that_lost_its_render_makes_no_card(world, monkeypatch, letter, fault):
+    np = pytest.importorskip("numpy")
+    w = world()
+    key = w.key()
+    make, _, given = clip_world(w, monkeypatch)
+    P.match(w.data, make=make, log=w.log)
+    tag = key["order"][0]
+    path = P._page(w.data) / "renders" / f"Song {tag[-2:]} - {letter}.npy"
+    was = np.load(path)
+    if fault == "gone":
+        path.unlink()
+    elif fault == "di":
+        np.save(T.counted_folder(tag, w.data) / "rebuilt.npy", was)
+    else:
+        np.save(path, {"changed": -was, "silent": 0 * was, "short": was[:-1]}[fault])
+        if fault != "changed":                                                             # the record agrees, the sound is still not right
+            m = json.loads(T.path_of("match", w.data).read_text())
+            m["songs"][tag]["letters"][letter]["render_sha256"] = sha(path)
+            T.path_of("match", w.data).write_text(json.dumps(m))
+    with pytest.raises(SystemExit):
+        P.cards(w.data)
+    assert not T.path_of("cards", w.data).exists() and not given
+
+
+def test_the_clips_can_be_made_once_more_without_a_render(world, monkeypatch):
+    """The encoder fails on the way: the renders are kept, so the step is only repeated."""
+    pytest.importorskip("numpy")
+    from learn import board_page as BP
+
+    w = world()
+    w.key()
+    make, made, given = clip_world(w, monkeypatch)
+    P.match(w.data, make=make, log=w.log)
+    good = BP.write_mp4
+
+    def stops(y, out, cache):
+        if len(given) == 9:
+            raise RuntimeError("the encoder stopped")
+        return good(y, out, cache)
+    monkeypatch.setattr(BP, "write_mp4", stops)
+    with pytest.raises(RuntimeError):
+        P.cards(w.data)
+    monkeypatch.setattr(BP, "write_mp4", good)
+    n = len(made)
+    assert not T.path_of("cards", w.data).exists() and len(P.cards(w.data)["cards"]) == 7 and len(made) == n
+    before = {p.name: p.read_bytes() for p in (P._page(w.data) / "clips").iterdir()}
+    with pytest.raises(SystemExit, match="once"):
+        P.cards(w.data)
+    assert {p.name: p.read_bytes() for p in (P._page(w.data) / "clips").iterdir()} == before
+
+
+def test_the_real_encoder_treats_both_letters_alike(world, monkeypatch):
+    """macOS's own encoder on made-up audio: every clip decodes to one length, and no file says more than its sound."""
+    import shutil
+    import subprocess
+
+    np, sf = pytest.importorskip("numpy"), pytest.importorskip("soundfile")
+    if shutil.which("afconvert") is None:
+        pytest.skip("macOS's afconvert writes the clips")
+    from learn import board_page as BP
+
+    real = BP.write_mp4
+    w = world()
+    w.key()
+    make, _, _ = clip_world(w, monkeypatch)
+    monkeypatch.setattr(BP, "write_mp4", real)
+    monkeypatch.setattr(P, "MATCH_DB", 1.0)
+    P.match(w.data, make=make, log=w.log)
+    card = P.cards(w.data)["cards"][0]
+    long, folder = {}, P._page(w.data)
+    for x in card["clips"]:
+        subprocess.run(["afconvert", str(folder / x["file"]), str(w.data / "x.wav"), "-f", "WAVE", "-d", "LEF32"], check=True)
+        y, sr = sf.read(w.data / "x.wav")
+        long[x["id"]] = (len(y), sr, y.ndim)
+        assert float(np.max(np.abs(y))) < 1.0
+        raw = (folder / x["file"]).read_bytes()
+        assert not any(word in raw.lower() for word in (b"brd", b"tame", b"song ", b"/users"))
+    assert len(set(long.values())) == 1 and long["A"][2] == 1
 
 
 # --- the install --------------------------------------------------------------------------------------------------------------------------
@@ -992,7 +1297,18 @@ def test_what_stands_beside_the_read():
     assert b["enough"] == {"yes": 1, "no": 1, "yes_when_closer": {T.TAME: 1, T.NOW: 0, "tie": 0}}
 
 
-@pytest.mark.parametrize("bad", [{"t00": {"closer": "C"}}, {"t00": {"closer": "a"}}, {"zz": {"closer": "A"}},
+def test_the_di_answers_stand_beside_and_move_nothing():
+    key = hand_key(7)
+    base = {t: {"closer": "A"} for t in key["order"]}
+    said = {t: {**a, "di": d, "preset_heard_before_pick": d == "bad"} for (t, a), d in zip(base.items(), ("good", "good", "usable", "bad", "bad", None, ""))}
+    plain, got = P.page_read(key, base), P.page_read(key, said)
+    assert (got["code"], got["state"], got["share"], got["prefs"]) == (plain["code"], plain["state"], plain["share"], plain["prefs"])
+    assert got["beside"]["di"] == {"good": 2, "usable": 1, "bad": 2} and plain["beside"]["di"] == {"good": 0, "usable": 0, "bad": 0}
+    assert got["beside"]["heard_before_pick"] == 2 and plain["beside"]["heard_before_pick"] == 0
+    assert {**got["beside"], "di": 0, "heard_before_pick": 0} == {**plain["beside"], "di": 0, "heard_before_pick": 0}
+
+
+@pytest.mark.parametrize("bad", [{"t00": {"closer": "A", "di": "fine"}}, {"t00": {"closer": "C"}}, {"t00": {"closer": "a"}}, {"zz": {"closer": "A"}},
                                  {"t00": {"closer": "A", "enough": "maybe"}}, {"t00": {"closer": "A", "close": {"A": "great"}}}])
 def test_an_answer_the_page_cannot_give_is_refused(bad):
     key = hand_key(7)

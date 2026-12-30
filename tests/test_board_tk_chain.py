@@ -27,13 +27,22 @@ class Chain(TN.World):
         super().__init__(tmp_path, monkeypatch)
         T.path_of("morgan_before", self.data).unlink()                          # the page's own command writes it here
         self.now, self.breaks, self.made = None, {}, []
+        import numpy as np
+
         from learn import board_build as BB
         from learn import board_dial_run as DR
+        from learn import board_page as BP
         from learn import board_tame_page as TP
         from learn import product_parity as PP
         from learn import product_rebuild as PR
 
-        run_song = P._run_song
+        run_song, self.clips = P._run_song, {}
+
+        def clip(y, out, cache):                                                # the encoder left out: what it is given is kept
+            self.clips[out.name] = np.array(y)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(self.clips[out.name].tobytes())
+            return P._sha(out)
 
         def named(tag, *a):
             self.now = tag
@@ -41,7 +50,7 @@ class Chain(TN.World):
         for obj, name, value in (
                 (T, "board_entry", lambda: self.ledger), (P, "PRESETS", self.presets / "Neural DSP"), (P, "_run_song", named),
                 (P, "titles", lambda: {t: (title, None) for title, t in self.titles.items()}),
-                (R, "new_renderer", self.renderer), (PP, "disk_guard", lambda: None), (PP, "machine_check", lambda: None),
+                (R, "new_renderer", self.renderer), (BP, "write_mp4", clip), (PP, "disk_guard", lambda: None), (PP, "machine_check", lambda: None),
                 (TP, "t_default", lambda data=None: -20.0), (DR, "released_songs", lambda: [["released", t] for t in TAGS]),
                 (BB, "carrier_checks", lambda x, gin: (x, {"why": None})), (PR, "lufs_carrier_checks", lambda x, gin: (x, {"why": None})),
                 (PR, "average_refusal", lambda path=None: None), (T, "BUDGETS", {"step1": 25, "rooms": 6, "mics_eq": 10}),
@@ -152,14 +161,19 @@ def test_from_the_folder_hash_to_the_read(chain, capsys):
     c.ledger[T.KEY_BRDI_ANSWERS] = {"sha256": "6" * 64}
     refused(T.KEY_SONGS, c.page, "key")
     c.ledger.update(songs)
-    for step, says in (("key", "7 cards\n"), ("files", "14 files, each parsed back\n"), ("match", "56 renders"), ("cards", "7 cards in cards.json\n")):
-        assert says in out(c.page, step)
+    for step, says in (("key", "7 cards\n"), ("files", "14 files, each parsed back\n"), ("match", "56 renders"),
+                       ("cards", "7 cards in cards.json, 35 clips in clips/, 0 renders\n")):
+        n = sum(r.renders for r in c.made)
+        assert says in out(c.page, step) and sum(r.renders for r in c.made) - n == (56 if step == "match" else 0)
     refused(T.KEY_RELEASED, c.page, "install")
     c.ledger.update(json.loads(out(c.page, "seal")))
     said = out(c.page, "install")
     assert "14 files installed" in said and "unchanged" in said
     key, names = json.loads(T.path_of("key", c.data).read_text()), {t: title for title, t in c.titles.items()}
     assert twice not in key["order"] and len(key["order"]) == 7
+    for card in json.loads(T.path_of("cards", c.data).read_text())["cards"]:    # what the page plays, on the real route's own files
+        assert [x["id"] for x in card["clips"]] == ["record", "guitar", "di", "A", "B"] and "1:01.5 to 1:07 of your song file" in card["window"]["text"]
+        assert len({c.clips[x["file"].split("/")[1]].shape for x in card["clips"]}) == 1 and card["window"]["file_s"] == 200.25
     for t in key["order"]:                                                      # what he loads is the entry's preset, at another output gain
         for letter, e in key["songs"][t]["letters"].items():
             held = R.read_preset(P.PRESETS / P.PLUGIN / "User" / f"{names[t]} - {letter}.xml")
