@@ -3780,8 +3780,8 @@ Next: the recipe's seal, A1's recheck, the first song, then the rest.
 ## The carrier's place, read by the phase (2026-12-30; the full-flow audit's finding R-1)
 
 Which entry: it unblocks **brd-tame**, the product's own route. On a song whose rebuilt guitar the placement check refuses,
-the product ships brd-model's preset and the search never counts. No entry, no page and no read of its own. Everything here
-is without a render; nothing was heard. Ledger `phase_product_carrier_placement`; code `learn/carrier_placement.py`; tests
+the product ships brd-model's preset and the search never counts. No entry, no page and no read of its own. Only the
+price at the end took renders; nothing was heard. Ledger `phase_product_carrier_placement`; code `learn/carrier_placement.py`; tests
 `tests/test_carrier_placement.py`.
 
 **What was wrong.** The check refused 7 of the 84 built songs (5 of 34 crunch, 2 of 50 clean), all 7 wrongly. All 7 are
@@ -3837,3 +3837,7 @@ all 84 carrier.json records are main's.
 **What decides.** The price of the 7 songs' searched presets against brd-model's, by the score, is measured apart from this
 change. Closer or level: the user is asked to ship it. Further away: it stays unmerged. No product version carries it before
 that answer.
+
+**The price** (2026-12-30, by the score, unheard; ln against brd-model's preset, true DI, half B): −0.490 [−0.891, −0.089],
+5 closer, 1 further, 1 tie; only 3 sessions and 2 players. Through the raw guitar −0.328 [−0.750, +0.093], not known. The tie
+is a song whose searched preset is still refused, as too quiet: it keeps brd-model's.

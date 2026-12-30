@@ -365,8 +365,9 @@ lives in the linked documents. Last updated 2026-12-13.
   the product then shipped brd-model's preset without its search. Its 1-ms level curve follows single swings of the wave,
   which drive followed by a low cut shifts. The new reading (`learn/carrier_placement.py`) compares the waves' phase: all 7
   pass, none is lost, and 5 ms shifts, other guitars, noise, the bare stem and the backing are refused. Runs sealed under the
-  old reading ask for it by name. Zero renders, nothing heard. Next: the 7 searched presets against brd-model's by the score;
-  shipping it is the user's call ([board-plan.md](board-plan.md), last section).
+  old reading ask for it by name. The 7 songs searched against brd-model's preset, by the score, unheard: −0.490 [−0.891,
+  −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. Shipping it is the user's call
+  ([board-plan.md](board-plan.md), last section).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
