@@ -88,6 +88,7 @@ ADOPTED = DATA / "learn/trusted-data/pipeline-fix/adopted-model.json"
 # written its ready marker, the install's last step.
 PRODUCT_VENV = TOOLS / "product-venv"
 PRODUCT_READY = PRODUCT_VENV / "songfile-ready.json"
+PRODUCT_LOCK = PLUGIN_ROOT / "scripts" / "songfile-requirements.txt"    # the lock it must be made from
 SETUP = "python3 " + shlex.quote(str(PLUGIN_ROOT / "scripts" / "songfile_setup.py"))   # said where data is missing
 DELAY_DEFAULT_FROM = "the declared default (no song research given)"   # product_path's record of the default
 VERSIONS = ("stem", "stem_C", "stem_L", "stem_R", "stem_S", "xlst_mdxc")   # learn/product_path.VERSIONS
@@ -168,20 +169,30 @@ def main_python() -> pathlib.Path:
 
 
 def product_python():
-    """product-venv's interpreter once setup has marked it ready, else None (a half-made environment is not used)."""
+    """product-venv's interpreter once setup has marked it ready, else None (a half-made environment is not used). One
+    made from another lock than this version's (an older plugin's) is refused: setup brings it up to date."""
     p = PRODUCT_VENV / "bin/python"
-    return p if PRODUCT_READY.exists() and p.exists() else None
+    if not (PRODUCT_READY.exists() and p.exists()):
+        return None
+    try:
+        lock = json.loads(PRODUCT_READY.read_text()).get("lock_sha256")
+    except (OSError, ValueError, AttributeError):
+        lock = None
+    if lock != file_sha(PRODUCT_LOCK):
+        die(f"Audio matching's Python environment ({PRODUCT_VENV}) was made for another version of this plugin. Bring it up "
+            f"to date with `{SETUP} plan` (then install), or answer by research instead.")
+    return p
 
 
 def interpreters() -> dict:
     """{role: interpreter}. NDSP_*_PY first; then product-venv for every role when ready; else 0.7.133's choice."""
-    prod = product_python()
+    roles = (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))
+    prod = None if all(var in os.environ for _, var in roles) else product_python()     # all named: it is not used
     if prod is None:
         return {"msst": pathlib.Path(os.environ.get("NDSP_MSST_PY", TOOLS / "msst-venv/bin/python")),
                 "torch": pathlib.Path(os.environ.get("NDSP_TORCH_PY", TOOLS / "demucs-venv/bin/python")),
                 "main": pathlib.Path(os.environ["NDSP_MAIN_PY"]) if "NDSP_MAIN_PY" in os.environ else main_python()}
-    return {role: pathlib.Path(os.environ[var]) if var in os.environ else prod
-            for role, var in (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))}
+    return {role: pathlib.Path(os.environ[var]) if var in os.environ else prod for role, var in roles}
 
 
 def stage_args(stage: str, args, near=None) -> list:

@@ -40,7 +40,8 @@ download stops (the release is not reachable, a hash is wrong), `install` says w
 place.
 
 The environment is `tools/product-venv` under the data root. Once its marker `songfile-ready.json` is written,
-`model_preset.py` uses it for every stage.
+`model_preset.py` uses it for every stage. The marker holds the lock's sha256: if a plugin update changes the lock,
+`model_preset.py` stops and names setup, and `plan` then `install` bring the environment up to date.
 
 ## Measured on the development Mac
 
