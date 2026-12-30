@@ -281,7 +281,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # record forms no code writes no longer stop the script
     # then by PR-5 of the audit's second list: a failed stage's message gives its reason and the research path
     # (2026-12-30; was cb16ce0a...)
-    "scripts/model_preset.py": "7f75aa36302f4df4966d948413d2fe9c2899209118e0bade866ddceef6f4fa4e",
+    # then by PR-3: a missing song file, or one nothing here can read, is said before the first stage
+    # (2026-12-30; was 7f75aa36...)
+    "scripts/model_preset.py": "373ea7488b048237b3a491696380815f6cf79f220e6f7194fff20edb7d76e61f",
 }
 
 

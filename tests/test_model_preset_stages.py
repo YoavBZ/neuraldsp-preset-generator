@@ -147,6 +147,37 @@ def window(song):
     return json.loads((song.work / "window.json").read_text())
 
 
+# --- PR-3: a file nothing here can read ------------------------------------------------------------------------------------------
+
+def test_an_unreadable_song_gets_the_conversion_hint(song):
+    pytest.importorskip("soundfile")
+    pytest.importorskip("pyloudnorm")
+    pytest.importorskip("scipy")
+    err = "Traceback (most recent call last):\nsoundfile.LibsndfileError: Error opening 'song.m4a': Format not recognised.\n"
+    song.behave(separate={"code": 1, "err": err})                             # as the real stage ends on it
+    song.song = song.root / "song.m4a"
+    song.song.write_bytes(b"\x00\x00\x00\x20ftypM4A " + b"\x00" * 64)
+    code, said = song.run()
+    assert code not in (0, None) and "Traceback" not in said and song.calls() == []
+    assert "afconvert -f WAVE" in said and "song.m4a" in said and "ffmpeg -i" in said
+
+
+def test_a_song_that_is_not_there_is_said(song):
+    song.song = song.root / "gone.wav"
+    code, said = song.run()
+    assert code not in (0, None) and "gone.wav" in said and "does not exist" in said and song.calls() == []
+
+
+def test_a_readable_song_is_measured_and_a_check_that_cannot_run_stops_nothing(tmp_path):
+    pytest.importorskip("soundfile")
+    riff = REPO_ROOT / "samples" / "riffs" / "chords.flac"
+    assert abs(M.song_seconds(riff, sys.executable) - 10.0) < 0.01
+    quiet = tmp_path / "python"
+    quiet.write_text(f"#!{sys.executable}\nraise SystemExit(1)\n")
+    quiet.chmod(0o755)
+    assert M.song_seconds(riff, quiet) is None                                 # the stage then says what is wrong
+
+
 # --- PR-5: why a stage failed, and the way on ----------------------------------------------------------------------------------------
 
 TRACE = ('Traceback (most recent call last):\n  File "x.py", line 3, in f\n    g()\nRuntimeError: the net is gone\n')

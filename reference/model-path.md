@@ -22,7 +22,8 @@ research (steps 2 to 5) and tell the user why audio matching did not run. Either
 
 ## What it needs
 
-- An audio file of the song, and the part's class (clean or crunch), from step 2's research.
+- An audio file of the song (WAV, FLAC, AIFF, Ogg or MP3; for an .m4a or .aac file the script prints the command that
+  converts it), and the part's class (clean or crunch), from step 2's research.
   - The model knows these two classes only.
   - For a heavier part, or when the class is a guess, say so. A wrong class changes both the answer and the amp pick,
     and that is unmeasured.
