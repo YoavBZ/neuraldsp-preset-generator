@@ -369,7 +369,12 @@ lives in the linked documents. Last updated 2026-12-13.
   −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. The tie keeps brd-model's preset: a
   searched preset that can't be matched in loudness was seen on 2 of 39 built songs (1 of the 32 of the trim check, 1 of the 7
   regained). Both halves, the check and `generate`'s plain words for a fallback, are on one branch (`ml/carrier-placement`),
-  merged only on the user's yes ([board-plan.md](board-plan.md), last section).
+  merged only on the user's yes ([board-plan.md](board-plan.md), "The carrier's place, read by the phase").
+- **brd-clear, the stop test (declared 2026-12-30, nothing rendered).** A rebuilt guitar that holds every guitar left in the
+  separated stem, tested at its ceiling before any net is trained: the product's search played through the dry recordings of all
+  the guitars, on 15 real-session songs, then on made songs like records. By the score, by session; the first stop is at 336
+  renders, all of it about 8,700. It makes no preset for the board and can end the route ([board-plan.md](board-plan.md), last
+  section).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

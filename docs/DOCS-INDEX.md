@@ -243,6 +243,11 @@ are now available through Git history. Commands in their plans describe the orig
   the check of where the rebuilt guitar sits refused 7 of 84 built songs wrongly; the new reading takes all 7 and loses none.
   Runs sealed under the old one ask for it by name. Product 0.7.147, on the user's yes.
 
+  **brd-clear, the stop test** (declared 2026-12-30, the last section of the same plan; code `learn/board_clear.py`,
+  `learn/clear_inputs.py`, `learn/clear_settle.py`, tests `tests/test_board_clear.py`, `tests/test_clear_inputs.py`,
+  `tests/test_clear_settle.py`; ledger `phase_board_clear_rank`, `_twog`, `_record`): does the product's search come closer when
+  it plays through every guitar the stem holds? By the score, by session; it makes no preset for the board. Not run yet.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan
   part given an audio file of the song: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),

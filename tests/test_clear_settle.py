@@ -4,6 +4,7 @@ renderer, a cheap score; no plugin; with CLEAR_REAL_SCORE=1 the real score and t
 importorskip."""
 
 import json
+import math
 import os
 import pathlib
 import re
@@ -216,6 +217,20 @@ def test_the_rehearsal_end_to_end(built, root):
         rec = S.read_json(C.root(root) / "twog" / f"{t}.json")
         assert set(rec["rows"]) == {"trim", "untrimmed", "cp100", "raw"} and rec["search_differs"] == []
 
+        # its guitar is the dry sum, its stem and start the stored search's, its carrier the one R1 ranked with
+        ranked = S.read_json(C.root(root) / "rank" / f"{t}.json")
+        stored = S.read_json(C.folder(t, root) / "rebuild.json")
+        assert rec["inputs"]["guitar_file_sha256"] == S.file_sha(C.sum_path(t, root))
+        assert rec["inputs"]["stem_sha256"] == stored["stem_sha256"] == ranked["stem_sha256"]
+        assert rec["inputs"]["carrier_sha256"] == ranked["carriers"].get("sum", ranked["carriers"]["true"])
+        assert rec["inputs"]["window_sha256"] == rec["inputs"]["folder_window_sha256"]
+        work = C.root(root) / "twog" / t
+        assert S.read_json(work / "preset.json") == S.read_json(C.folder(t, root) / "preset.json")
+    # the deciding number is the trimmed finals' on the unseen half, by session
+    j = {t: S.read_json(C.root(root) / "twog" / f"{t}.json")["rows"]["trim"]["j0"]["B"] for t in C.SONGS}
+    o = {t: S.read_json(root / "board-tame/trim/brda-1" / t / "score.json")["rows"][S.OPPONENT_ROW]["j0"]["B"] for t in C.SONGS}
+    assert r2["r2"]["all"] == C.one_read({t: math.log(j[t] / o[t]) for t in C.SONGS})
+
     refuses(s.read, match="not complete")
     s.record((0, 2))
     s.record((1, 2))
@@ -225,6 +240,11 @@ def test_the_rehearsal_end_to_end(built, root):
     assert C.NOT_READ not in end["flags"].values()
     rows = S.read_json(C.root(root) / "record" / C.ONEG_T / f"{MADE}.json")["rows"]
     assert set(rows) == {"trim", "untrimmed", "cp100", *C.OFF_HOME}
+    for arm, tags, which in ((C.ONEG_T, C.RECORD_ONEG_T, C.true_path), (C.TWOG, C.RECORD_TWOG, C.sum_path)):
+        for t in tags:
+            got = S.read_json(C.root(root) / "record" / arm / f"{t}.json")["inputs"]
+            assert got["guitar_file_sha256"] == S.file_sha(which(t, root, True))
+            assert got["window_sha256"] == S.file_sha(C.record_folder(arm, t, root) / "window.npz")
     assert end["renders"] == s.book.used() <= C.CAP_ALL
     assert tree(C.inputs_dir(root)) == before
 
@@ -234,6 +254,21 @@ def test_the_rehearsal_end_to_end(built, root):
     assert not re.search("|".join(C.SONGS + C.RECORD_SONGS), text)                   # no song is named with a number
     assert not re.search(r"\bclass|clean|crunch|diagnostic", text) and "diagnostic" in end
     assert "OUTCOME" in text and "(E10)" in text and "(E11)" in text and "(E12)" in text
+
+
+def test_the_halves_of_the_ranking_error():
+    """The number is read on the searched half, the truth on the unseen one; a silent preset is left out for all."""
+    two = C.SECOND_DRY[0]
+    rows = [{"preset": p, "guitar": g, "sounds": not (p == "h6" and g == "sum"),
+             "stem": {"A": 2.0 ** i, "B": 1.0}, **({"truth": {"A": 1.0, "B": 2.0 ** i}} if g == "true" else {})}
+            for i, p in enumerate(C.PRESETS) for g in C.GUITARS]
+    got = S.Settle("/nowhere").rank_errors({"tag": two, "rows": rows})
+    assert all(got[g]["A"]["err"] == pytest.approx(0) and got[g]["B"]["err"] > 0.5 for g in C.GUITARS)
+    assert {got[g]["A"]["presets"] for g in C.GUITARS} == {6}
+    one = [x for x in rows if x["guitar"] != "sum"]
+    assert S.Settle("/nowhere").rank_errors({"tag": C.ONE_GUITAR[0], "rows": one})["sum"]["A"]["presets"] == 7
+    with pytest.raises(SystemExit, match="no renders through the dry sum"):
+        S.Settle("/nowhere").rank_errors({"tag": two, "rows": one})
 
 
 def test_r1_can_end_it(built, root):

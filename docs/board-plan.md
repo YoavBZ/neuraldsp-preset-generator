@@ -3847,3 +3847,72 @@ So a searched preset that can't be matched in loudness was seen on 2 of the 39 b
 **The release** (product 0.7.147): both halves, this check and `generate`'s plain words for a refused rebuilt guitar and every
 other fallback, are on one branch (`ml/carrier-placement`). Each was reviewed on its own. It waits for the user's yes and is
 not merged before it.
+
+## brd-clear: a rebuilt guitar that holds every guitar of the stem, the stop test (declared 2026-12-30)
+
+Code: `learn/board_clear.py` (songs, reads, outcomes, the declaration), `learn/clear_inputs.py` (the inputs) and
+`learn/clear_settle.py` (the runs). Ledger `board`: `phase_board_clear_rank` (R1), `_twog` (R2), `_record` (R3), each equal to
+`board_clear.declaration`. Written before any render or score of it. All on the branch `ml/brd-clear`; one PR at the end, with
+the result.
+
+**The gate.**
+1. *Board entry:* `brd-clear`, brd-tame's route with a rebuild net that returns every guitar the stem holds. This is the one small
+   stop test before that entry is built. It makes no preset for the board and can end the route.
+2. *Product change:* if it leads to a net, the rebuilt guitar changes, so every searched preset moves. If not, nothing.
+3. *Cheapest:* stored real sessions; no made songs, no separation, no training. First stop at 336 renders at most, about 8,700 in
+   all, cap 9,000.
+4. *Next:* every result has a row below. A no closes the route, and the next entry is picked elsewhere.
+5. *End to end:* not yet. It reads by the score, with true guitars: a named drift signal. The board is reached later, by the page
+   `brdh-1`.
+
+**The idea.** The search is fed two things made from one separated stem: the target, and the guitar rebuilt from it. When a second
+guitar is left in the stem, both hold it. On made songs a true guitar alone against such a stem was worse than today's
+(+0.265 [+0.102, +0.428]). So the two inputs should hold the same guitars, and the ceiling of that is the arm `TWOG`: the
+product's own search played through the dry recordings of every guitar in the stem.
+
+**How often it matters** (counted on 103 multitrack songs, recorded here since that audio is no longer on disk). The share of
+10-second windows that hold another guitar is 0.570 by song: 0.084 in parts that offer a guitar-alone window elsewhere, 0.486 in
+parts that offer none. By band: 0.651, 0.106, 0.545. With 10% tolerance the first is 0.567. On the 36 songs with known levels
+(recording levels, against the target): any other guitar 0.683; −12 dB or louder 0.676; −9 dB 0.658; −5 dB 0.597; −3 dB 0.524;
+0 dB 0.394.
+
+**The steps.**
+
+| Step | What runs | Renders | Its stop |
+|---|---|---|---|
+| R1 | 7 presets no search chose, on 15 real-session songs (12 with a second guitar that has its own dry recording, 3 with one guitar), through today's rebuilt guitar, the true guitar and the dry sum. The number is how wrongly each guitar orders the presets | 309, cap 336 | On the 12 the dry sum is decided worse than today's guitar |
+| R2 | One stored search repeated as the control, then `TWOG` on the 15 against the board's stored product search (searched 2026-12-06, trimmed 2026-12-15) | about 5,200, cap 5,500 | The mean at or above 0: R3 runs `ONEG-T` only |
+| R3 | Made songs like records: `ONEG-T` (the second guitar removed perfectly, the true guitar) on 5, `TWOG` on 4, against their stored product search | about 3,000, cap 3,100 | None; read beside R2 |
+
+**What decides.** The 90% t interval over **session means**, and their mean: 10 sessions in R2, 7 of them with a second guitar,
+4 in each arm of R3. Four pairs of songs are the same recordings with the target and the second guitar swapped, so songs are not
+independent. By song is printed beside and never decides. The finals are the trimmed ones, scored through the true guitar on the
+half of the window no search saw.
+
+| Outcome (the first that holds) | When | Then |
+|---|---|---|
+| `CLE-fault` | A control failed, an arm is incomplete, or a timing check failed on a song that was not left out | Stop; no numbers are read |
+| `CLE-end` | R1: on the 12 the interval is above 0 | The test ends. The matched net is not pursued |
+| `CLE-design` | R2: the interval is below 0, and the mean stays below 0 with any one session left out | Two checks, then the training question with its size |
+| `CLE-unknown` | R2: the mean is below 0, anything less than the row above | Not known. Size, interval and the sessions needed are reported; no training is asked for |
+| `CLE-no` | R2: the mean is at or above 0 | The matched net is not pursued |
+
+| Flag | When | What it does |
+|---|---|---|
+| `hurts` | On the 12 the interval is above 0 | Blocks the training question |
+| `rests-on-7` | `CLE-design`, and the mean on the 8 songs with a loud second guitar is at or above 0 | Blocks the training question |
+| `record-differs` | R3's `TWOG` mean has the other sign than R2's | Blocks it only when R3's interval is wholly above 0 |
+| `remover-open` | Not `CLE-design`, and `ONEG-T` is closer than the record search with its interval below 0 | One more test is asked for, before any tool is built |
+
+A flag whose step did not run prints "not read". A refusal or a fallback in an arm is recorded with its reason and never
+replaced: it makes the arm incomplete. A full cap pauses the run and is reported; it is not a fault.
+
+**What it can't settle.**
+- Whether real records behave like these real sessions or like the made songs. Only a page can.
+- Small effects: at 10 sessions an effect of −0.20 is found with power 0.75 when session means spread by 0.25, and 0.47 at 0.37.
+- No single song: each arm is one draw of the search. Every song was read before, so this is a ceiling, not a fresh confirmation.
+- The dry sum leans slightly towards `TWOG`: its target is exactly the guitar the preset is scored through, and it takes one
+  levelling step fewer than the product gives a rebuilt guitar. A training target would have to take the same form.
+
+**The proof before the first render** (zero renders, `clear_settle port`): the ranking error computed by this code on the 5 songs
+the full-flow audit read equals the audit's stored table, 40 cells within 1e-15.
