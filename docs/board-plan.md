@@ -610,7 +610,8 @@ exactly backing plus guitar. The recipe, `loudar-moises` or `loudar-xlance`, is 
 the real row is also read by recipe. **No carrier check stops the night** (amendment 7): a carrier that is not finite,
 not the right length, not active at 0.8 on both halves or placed more than 2 ms off drops that candidate, reported
 with its numbers; a song with no passing candidate is left off the scope page and reported. Only a code error stops a
-run.
+run. (Note 2026-12-30: this check keeps its reading, `carrier_placement.ENVELOPE`: LOUDAR's guitar sits on its input's own
+time. New runs with the rebuild net read by the phase; see "The carrier's place, read by the phase" at the end.)
 
 **The stated confounds, printed with every real-song read:** the carrier is not the player's DI (by the score it
 searched 0.19 worse than the true DI); the backing keeps whatever guitar the separator missed; the Song keeps the
@@ -1915,7 +1916,8 @@ score").
 - `search` (the main venv): the carrier first (zero renders), then the search.
   - The carrier: `silence_plus` on the DI and the stem, then `board_build.carrier_checks`. That step applies the
     average-guitar balance re-EQ (bins clipped to ±15 dB) and −22.9 LUFS, then the activity and placement checks.
-    The average it reads is checked against `AVERAGE_SHA` first.
+    The average it reads is checked against `AVERAGE_SHA` first. (Note 2026-12-30: the placement check now reads the
+    phase on both classes; see "The carrier's place, read by the phase" at the end.)
   - The search: `board_rebuild_run.start_reference` (its body is line for line brda-1's page copy) and
     `board_search_run.stage` (budget 200, then 16 rooms and 48 mics and EQ; lag 0; `START_TOL`; half A). A technical
     start miss is rerun once.
@@ -2189,7 +2191,9 @@ adapter):
 - **The fallbacks (A2)** are keyed on brdd-1's carriers.json, never the plan's fallback text: four carriers placed
   outside ±2 ms (−3, −4, +12, +3 ms) and one near-silent stem with no rebuild. Each must fall back for its sealed
   reason at its sealed placement, from brd-model's sealed start, to brd-model's preset. A differing row refuses the
-  search (PCR-differs).
+  search (PCR-differs). (Note 2026-12-30: all four were right guitars, read wrongly. This check asks for the boards'
+  reading by name, so they still fall back here; the product's own reading accepts them. See "The carrier's place, read
+  by the phase" at the end.)
 - **The table** is the clean `PCR_TABLE`'s codes under the crunch keys, with the crunch rows added: a fallback row not
   as sealed is PCR-differs, and a gate row that stopped stops the read. PCR-differs comes first: any differing deciding
   input or fallback row reads PCR-differs, even with no finals and no gate row (the search never starts on a differing
@@ -3797,3 +3801,74 @@ Next, as it stood after the seventh amendment: the recipe's seal, A1's recheck, 
   `_outcome`, `phase_board_tk_fit`. The user's answers are recorded as `_tks_go`, `_b_go` and `_c_go`.
 - **Drift named:** true-DI rows (A2's two fits and Phase C); fits whose only consumer may be parked; a third hearing of the
   same 11 songs; groundwork that changes no board row until Phase B.
+
+## The carrier's place, read by the phase (2026-12-30; the full-flow audit's finding R-1)
+
+Which entry: it unblocks **brd-tame**, the product's own route. On a song whose rebuilt guitar the placement check refuses,
+the product ships brd-model's preset and the search never counts. No entry, no page and no read of its own. Only the
+price at the end took renders; nothing was heard. Ledger `phase_product_carrier_placement`; code `learn/carrier_placement.py`; tests
+`tests/test_carrier_placement.py`.
+
+**What was wrong.** The check refused 7 of the 84 built songs (5 of 34 crunch, 2 of 50 clean), all 7 wrongly. All 7 are
+among the 59 made with the product's own net (fold 2). By three estimators that share no code with the check, their
+rebuilt guitars sit within 7 samples (0.15 ms) of the true ones; the check read −4 to +12 ms.
+
+**The cause.** `scratch_codec.envelope_lag_ms` compares level curves of 1 ms. That is too fast to be a level curve: it
+follows the single swings of the wave. Drive alone does not mislead it (0 of 65 songs), nor does an amp's colour (0); drive
+followed by a low cut does (18), because the filter changes which swing is the loud one. The best match then sits a swing or
+more away. Slower curves are no cure: 20-ms windows refuse 24 of 64 rebuilt guitars. The slip was seen on 2026-11-23
+([scratch-search-plan.md](scratch-search-plan.md), "the 1-ms envelope slips a cycle") and the check made report-only there.
+
+**The new reading**, `carrier_placement.PHASE`: the delay at the peak of the two waves' phase-only cross-correlation, 80 to
+2,000 Hz. The one place that holds it, its floor and its limit is that module.
+- **Where the carrier should sit:** 52 samples ahead of the stem (`direc_check.LAG`): the plugin's latency, which the net was
+  trained to take out.
+- **The floor is 9:** the peak's height over the curve's rms. Right guitars read 16.8 to 25.0 on 83 built songs, other
+  guitars 6.1 at most (7,485 pairs). Chosen on one half of the players, sessions or recordings it comes out at 9.2 to 10.9
+  and reads the other half without an error. 12 would refuse twice as many right guitars as 9 on 565 other stems with a room
+  mic, an effect or a wide preset (84 against 42).
+- **The limit is 48 samples (1 ms) each way.** Right guitars sit −22 to +2 from the lead. It has to stay under the lead
+  itself: the stem not rebuilt and the backing both match clearly at lag 0, 52 samples off, and 96 would let them in.
+- **Refused in tests on made-up guitars:** 5 ms late and early, one bar off, another song's guitar, noise, the bare stem, the
+  backing, a drift. On main 6 of 8 right guitars behind drive and a low cut were refused, and noise, the bare stem and the
+  backing were accepted.
+- **What it can't see:** missing notes (the activity check refuses those, unchanged) and a stretch of 0.1% or less.
+
+**What the check writes.** carrier.json names the reading and keeps the raw delay and the peak's height (`reading`,
+`delay_samples`, `peak_height`). A refusal says what was found: no clear match at any delay, or how many ms late or early.
+
+**Which run uses which.**
+- **New runs and the product:** PHASE, the default of `board_build.carrier_checks`, `board_dyn.carrier_check` and
+  `product_rebuild.do_carrier`.
+- **Every run sealed under the old reading** asks for it by name (`placement=carrier_placement.ENVELOPE`), so its songs
+  replay as sealed: brdr-1 to brdr-4, the card check, brdt-1, brda-1, DYNC and brdd-1, brd-one's checks and both parity checks
+  (brdd-1's four placement fallbacks included). A page adapter says so in its own `PLACEMENT`; a new one that extends a sealed
+  adapter does not take it along.
+- **Runs held to a stored carrier** (brd-dial, brd-multi, the Tone King route) read as that stored run was read: a
+  carrier.json that names no reading was read by the old one. The sealed records keep their old words.
+- **brd-fx's frozen files are not edited.** Their own pin refuses to run on this product code.
+- **LOUDAR's carriers** (the board's real half) keep the old reading: they sit on their input's own time.
+
+**Before and after**, the product's own function on the 84 built songs' stored stems and rebuilt guitars, zero renders:
+
+| | Accepted | Refused for their place | Refused by the activity check | No rebuild |
+|---|---|---|---|---|
+| Before | 74 | 7 | 2 | 1 |
+| After | 81 | 0 | 2 | 1 |
+
+Exactly the 7 change and none is lost. The other 74 carriers are the same files, and with the old reading asked for by name
+all 84 carrier.json records are main's.
+
+**What decides.** The price of the 7 songs' searched presets against brd-model's, by the score, is measured apart from this
+change. Closer or level: the user is asked to ship it. Further away: it stays unmerged. No product version carries it before
+that answer.
+
+**The price** (2026-12-30, by the score, unheard; ln against brd-model's preset, true DI, half B): −0.490 [−0.891, −0.089],
+5 closer, 1 further, 1 tie; only 3 sessions and 2 players. Through the raw guitar −0.328 [−0.750, +0.093], not known. The tie
+is a song whose searched preset is still refused, as too quiet: it keeps brd-model's.
+So a searched preset that can't be matched in loudness was seen on 2 of the 39 built songs searched
+(`reference/model-path.md` quotes it): 1 of the 32 trim-check songs (`tame_level`, above) and this one of the 7 regained.
+
+**The release** (product 0.7.147): both halves, this check and `generate`'s plain words for a refused rebuilt guitar and every
+other fallback, are on one branch (`ml/carrier-placement`). Each was reviewed on its own. It waits for the user's yes and is
+not merged before it.

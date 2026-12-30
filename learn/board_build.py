@@ -62,6 +62,7 @@ import sys
 import time
 
 from learn import board as BD
+from learn import carrier_placement as CP
 
 REAL_JSON = "real.json"                # board/real.json: the real songs' records (the page side writes it)
 REAL_PENDING_NOTE = ("day one seals the self-built songs only; the real songs stay in real.json, outside the "
@@ -527,16 +528,16 @@ def disk_guard():
         raise SystemExit(f"DISK GUARD: free disk below {BD.DISK_GUARD_GB:.0f} GB")
 
 
-def carrier_checks(loudar, guitar_in):
+def carrier_checks(loudar, guitar_in, placement=None):
     """The carrier from LOUDAR's output (numpy): levelled as every DI is (`song_bank.measure`) and checked
     (`board.CARRIER_RULE`): finite, CARRIER_SAMPLES samples, both halves of the 10 s after the lead-in active at
-    `board.ACTIVE` or more (`ear_vreal.activity`), placed within PLACEMENT_MS of its input (`scratch_codec.envelope_lag_ms`,
-    the carrier's 10 s against the separated guitar's: scratch_loudar's placement measure). -> (carrier float32 or None,
-    the check record with `why`: `board.carrier_refusal`)."""
+    `board.ACTIVE` or more (`ear_vreal.activity`), and its place against its input, the carrier's 10 s against the
+    separated guitar's, by the reading `placement` names (`carrier_placement`, None: PHASE; a run sealed under the
+    boards' earlier reading passes ENVELOPE). -> (carrier float32 or None, the check record with `why`:
+    `board.carrier_refusal`)."""
     import numpy as np
 
     from learn import ear_vreal as E
-    from learn import scratch_codec as SC
     from learn import song_bank as SB
 
     raw = np.asarray(loudar, np.float64)
@@ -550,7 +551,7 @@ def carrier_checks(loudar, guitar_in):
         rec["activity"] = E.activity(np.asarray(car[lead:], np.float64))
         gin = np.asarray(guitar_in, np.float64)
         if len(gin) == len(car):
-            rec["placement_ms"] = float(SC.envelope_lag_ms(gin[lead:], np.asarray(car[lead:], np.float64)))
+            rec.update(CP.read(gin[lead:], car[lead:], placement))
     rec["why"] = BD.carrier_refusal(rec) if car is not None else ("silent" if rec["finite"] else "not finite")
     return (car if rec["why"] is None else None), rec
 
@@ -582,7 +583,8 @@ def stage_one(root, t, c, recipe):
     if BD.file_sha(d / "loudar.npy") != lrec.get("output_sha256") or lrec.get("input_sha256") != src["files"]["guitar_in"]:
         raise SystemExit(f"{d}: loudar.npy or its input is not the one loudar.json names")
     gin = np.load(d / "guitar_in.npy")
-    car, chk = carrier_checks(np.load(d / "loudar.npy"), gin)
+    # The real half's sealed reading. LOUDAR's guitar also sits on its input's own time, without the lead PHASE expects.
+    car, chk = carrier_checks(np.load(d / "loudar.npy"), gin, placement=CP.ENVELOPE)
     files = dict(src["files"], loudar=lrec["output_sha256"])
     if car is not None:
         p = d / BD.SONG_FILES["carrier"]

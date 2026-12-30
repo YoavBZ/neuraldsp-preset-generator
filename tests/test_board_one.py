@@ -366,7 +366,7 @@ def test_the_chain_equals_the_products_search_on_its_fallbacks(mode, cls, tmp_pa
     from tests.test_product_rebuild import _carrier_ok, _dir, _run, _Stubs
 
     _Stubs(monkeypatch, forms=(mode != "start_forms"), start_value=(_m.inf if mode == "start_score" else 0.5))
-    bad = (lambda x, g: (None, {"why": "half B under 0.8 active"}))
+    bad = (lambda x, g, **_: (None, {"why": "half B under 0.8 active"}))
     carrier = bad if mode == "carrier" else _carrier_ok
     monkeypatch.setattr(PR, "lufs_carrier_checks", carrier)
     rule = carrier if cls == "clean" else None
@@ -387,11 +387,11 @@ def test_the_chain_levels_a_clean_song_by_the_lufs_step(tmp_path, monkeypatch):
     _Stubs(monkeypatch)
     seen = []
 
-    def lufs(x, g):
+    def lufs(x, g, **_):
         seen.append(len(x))
         return _carrier_ok(x, g)
 
-    def rule(x, g):
+    def rule(x, g, **_):
         raise AssertionError("brd-one used the clean carrier rule")
     monkeypatch.setattr(PR, "lufs_carrier_checks", lufs)
     monkeypatch.setattr(BB, "carrier_checks", rule)
@@ -409,12 +409,35 @@ def test_a_failed_lufs_carrier_gives_brd_models_preset_with_its_reason(tmp_path,
     from tests.test_product_rebuild import MODEL_SETTINGS, _dir, _Stubs
 
     _Stubs(monkeypatch)
-    monkeypatch.setattr(PR, "lufs_carrier_checks", lambda x, g: (None, {"why": "half B under 0.8 active"}))
+    monkeypatch.setattr(PR, "lufs_carrier_checks", lambda x, g, **_: (None, {"why": "half B under 0.8 active"}))
     d = _dir(tmp_path, cls="clean")
     PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 2.0)
     r = _chain(d, tmp_path, "lufs", None)
     assert r["route"] == "model" and r["reason"] == "carrier" and r["settings"] == MODEL_SETTINGS
     assert r["levelling"] == "lufs" and r["entry"] == "brd-model"
+
+
+@pytest.mark.parametrize("levelling", ["rule", "lufs"])
+@pytest.mark.parametrize("kw,want", [({"placement": "envelope"}, "envelope"), ({}, None)])
+def test_the_chain_hands_its_reading_of_the_place_to_the_carrier(kw, want, levelling, tmp_path, monkeypatch):
+    """A run sealed under the boards' earlier reading (`board_one_check`) names it to `chain`; None is the product's own
+    (`carrier_placement`)."""
+    np = pytest.importorskip("numpy")
+    from learn import product_rebuild as PR
+    from tests.test_product_rebuild import _dir, _Stubs
+
+    _Stubs(monkeypatch)
+    real, got = PR.do_carrier, []
+
+    def do_carrier(d, carrier_checks=None, average_path=None, levelling="rule", placement=None):
+        got.append((levelling, placement))
+        return real(d, carrier_checks=lambda x, g: (None, {"why": "stub"}), average_path=average_path,
+                    levelling=levelling, placement=placement)
+    monkeypatch.setattr(PR, "do_carrier", do_carrier)
+    d = _dir(tmp_path, cls="clean")
+    PR.do_rebuild(d, recipe=lambda f, s: np.asarray(s, np.float64) * 2.0)
+    assert _chain(d, tmp_path, levelling, None, **kw)["reason"] == "carrier"
+    assert got == [(levelling, want)]
 
 
 def test_the_search_is_one_seam(tmp_path, monkeypatch):

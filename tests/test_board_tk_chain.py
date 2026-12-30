@@ -52,7 +52,7 @@ class Chain(TN.World):
                 (P, "titles", lambda: {t: (title, None) for title, t in self.titles.items()}),
                 (R, "new_renderer", self.renderer), (BP, "write_mp4", clip), (PP, "disk_guard", lambda: None), (PP, "machine_check", lambda: None),
                 (TP, "t_default", lambda data=None: -20.0), (DR, "released_songs", lambda: [["released", t] for t in TAGS]),
-                (BB, "carrier_checks", lambda x, gin: (x, {"why": None})), (PR, "lufs_carrier_checks", lambda x, gin: (x, {"why": None})),
+                (BB, "carrier_checks", lambda x, gin, **_: (x, {"why": None})), (PR, "lufs_carrier_checks", lambda x, gin, **_: (x, {"why": None})),
                 (PR, "average_refusal", lambda path=None: None), (T, "BUDGETS", {"step1": 25, "rooms": 6, "mics_eq": 10}),
                 (TK, "half_judge", TR.level_halves),
                 (T, "search_config", lambda data=None, entry=None: TR.CONFIG)):

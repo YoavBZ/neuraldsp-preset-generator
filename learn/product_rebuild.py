@@ -14,11 +14,15 @@ The chain (the plan's table, review amendment A4):
   and the stem, then the carrier check with its levelling by class (`LEVELLING`, names of `board_dyn.LEVELLINGS`;
   crunch-route plan, 2026-12-07, ledger `phase_product_crunch_route`):
   - clean, "rule": `board_build.carrier_checks`, whose `song_bank.measure` applies the average-guitar balance re-EQ
-    (bins clipped to +-15 dB) and -22.9 LUFS, then the activity and placement checks. `song_bank.measure` reads the
+    (bins clipped to +-15 dB) and -22.9 LUFS, then the activity check and the place. `song_bank.measure` reads the
     average through `confirm_run.AVERAGE`; its sha256 is checked against `AVERAGE_SHA` first. As shipped in 0.7.132.
   - crunch, "lufs": brd-dyn's carrier, `board_dyn.carrier_check(..., "lufs")` (brdd-1's `PageDyn.carrier_checks`): the
     LUFS step only, no re-EQ, so no average is read and none is pinned here (the rebuild's own pin stays); every other
     check unchanged. A folder whose carrier.json holds another levelling is refused (a missing one reads "rule").
+  - both: the DI's place in time against the stem is read by `carrier_placement`'s PHASE (since the flow audit of
+    2026-12-30; before, the boards' ENVELOPE, which refused right carriers). carrier.json's `check` names the reading
+    and holds the raw delay, the peak's height and, on a refusal, what was found. A replay of a run sealed under the
+    boards' reading passes `placement=carrier_placement.ENVELOPE` and gets the sealed carrier.json.
 - **search** (DIR/search.json, DIR/route.json): `board_search_run.stage` with brda-1's arguments: the J0 judge on the
   carrier against the stem blanked outside half A (`board_ceil.blank_truth`), lag 0, `scratch_search.START_TOL`,
   budget=`scratch_search.BUDGET` (step 1, 200), step 2's rooms (16) and mics and EQ (48) by their defaults; no `space`,
@@ -368,11 +372,12 @@ def levelling_refusal(cj, levelling):
     return None
 
 
-def lufs_carrier_checks(x, gin):
-    """brd-dyn's carrier check (brdd-1's `PageDyn.carrier_checks`): `board_dyn.carrier_check(x, gin, "lufs")`."""
+def lufs_carrier_checks(x, gin, placement=None):
+    """brd-dyn's carrier check (brdd-1's `PageDyn.carrier_checks` with ENVELOPE): `board_dyn.carrier_check(x, gin,
+    "lufs")`."""
     from learn import board_dyn as D
 
-    return D.carrier_check(x, gin, "lufs")
+    return D.carrier_check(x, gin, "lufs", placement=placement)
 
 
 def near_silent_warning(stem_rms_db, floor=None):
@@ -386,14 +391,17 @@ def near_silent_warning(stem_rms_db, floor=None):
     return None
 
 
-def do_carrier(d, carrier_checks=None, average_path=None, levelling="rule"):
+def do_carrier(d, carrier_checks=None, average_path=None, levelling="rule", placement=None):
     """DIR/carrier.npy and DIR/carrier.json, once (zero renders): `silence_plus` on the DI and the stem, then the carrier
     check of `levelling` (`LEVELLING`): "rule" `board_build.carrier_checks` after the average's pin (A4), "lufs"
-    `board_dyn.carrier_check(..., "lufs")` with no average read. An existing carrier.json of another levelling is
-    refused. -> carrier.json's body (`fallback` a reason code or None)."""
+    `board_dyn.carrier_check(..., "lufs")` with no average read. `placement`: the reading of the DI's place
+    (`carrier_placement`, None: PHASE; ENVELOPE only to replay a run sealed under it). An existing carrier.json of
+    another levelling is refused; one of another reading stands. -> carrier.json's body (`fallback` a reason code or
+    None)."""
     import numpy as np
 
     from learn import board_rebuild_run as R
+    from learn import carrier_placement as CP
     from learn import scratch_search as SS
 
     if levelling not in ("rule", "lufs"):
@@ -421,15 +429,16 @@ def do_carrier(d, carrier_checks=None, average_path=None, levelling="rule"):
     stem = stem_of(d)
     if SS.npy_sha(stem) != rb["stem_sha256"]:
         raise SystemExit("the window's stem is not the one rebuilt")
-    if carrier_checks is None:
-        if levelling == "lufs":
-            carrier_checks = lufs_carrier_checks
-        else:
-            from learn import board_build as BB
+    di, gin = R.silence_plus(np.load(_p(d, "rebuilt"))), R.silence_plus(stem)
+    if carrier_checks is not None:
+        car, chk = carrier_checks(di, gin)
+    elif levelling == "lufs":
+        car, chk = lufs_carrier_checks(di, gin, placement=placement)
+    else:
+        from learn import board_build as BB
 
-            carrier_checks = BB.carrier_checks
-    car, chk = carrier_checks(R.silence_plus(np.load(_p(d, "rebuilt"))), R.silence_plus(stem))
-    check = {k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")}
+        car, chk = BB.carrier_checks(di, gin, placement=placement)
+    check = {**{k: chk.get(k) for k in ("why", "finite", "samples", "activity", "placement_ms")}, **CP.fields(chk)}
     if car is None:
         return _save_once(out, {**base, "fallback": "carrier", "check": check, "carrier_sha256": None})
     car = np.asarray(car, np.float32)

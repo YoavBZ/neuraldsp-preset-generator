@@ -26,6 +26,7 @@ servers). Writes go under <data>/board-dial/run/ only, each record once; the sto
 control folder (`run/control/...`), each with the stored window, its preset.json, the stored rebuilt DI and rebuild.json,
 then the product's carrier (`product_rebuild.do_carrier`, levelled by the preset's class). With the class used equal to
 the stored run's, the carrier must be the stored run's bit-exact, else a coded stop (a class clash is counted beside).
+So its place is read as the stored run read it (`carrier_placement.reading_of`; the built sets: ENVELOPE).
 
 **control**: CONTROL_RULE_RUN (the stored search record copied in, zero search renders; brd-tame's steps; the output
 byte-equal to the sealed brd-tame preset). Every dial step after it refuses unless control.json passed.
@@ -53,6 +54,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from learn import board_dial as D  # noqa: E402  (stdlib at import)
+from learn import carrier_placement as CP  # noqa: E402  (stdlib at import)
 
 SCHEMA = {k: f"board-dial-run-{k}-1" for k in ("plan", "prepare", "control", "score", "records", "read",
                                                "released", "count", "stop", "preset")}
@@ -502,7 +504,9 @@ def make_folder(kind, s, t, plan, data=None, carrier=None):
     else:
         copy_once(files["rebuild.json"], d / "rebuild.json", sp["files"]["rebuild.json"], data)
     cls = read(d / "preset.json")["cls"]
-    cj = (carrier or PR.do_carrier)(d, levelling=PR.LEVELLING[cls])
+    stored = read(files["carrier.json"]) if "carrier.json" in files else None
+    kw = {"placement": CP.reading_of(stored)} if carrier is None else {}
+    cj = (carrier or PR.do_carrier)(d, levelling=PR.LEVELLING[cls], **kw)
     chk = carrier_check(cls, sp["stored_cls"], cj.get("carrier_sha256"), sp["stored_carrier_sha256"])
     return {"carrier_sha256": cj.get("carrier_sha256"), "fallback": cj.get("fallback"), "cls": cls, "check": chk}
 

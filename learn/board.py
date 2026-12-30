@@ -1567,7 +1567,9 @@ CARRIER_RULE = {
 
 def carrier_refusal(rec):
     """(Pure.) Why a stored carrier fails its checks, or None. rec: {"finite": bool, "samples": int, "activity":
-    {"A", "B"}, "placement_ms": float}. A failure drops the candidate (amendment 7); it never stops the night."""
+    {"A", "B"}, "placement_ms": float}, and `carrier_placement.FIELDS` where that module's own reading made it (it then
+    says what its place is refused for; PLACEMENT_MS is the sealed records'). A failure drops the candidate (amendment
+    7); it never stops the night."""
     r = rec or {}
     if r.get("finite") is not True:
         return "not finite"
@@ -1577,7 +1579,13 @@ def carrier_refusal(rec):
     low = [h for h in ("A", "B") if not (isinstance(act.get(h), (int, float)) and act[h] >= ACTIVE)]
     if low:
         return f"half {', '.join(low)} under {ACTIVE} active ({act})"
+    from learn import carrier_placement as CP
+
+    if r.get("reading"):
+        return CP.refusal(r)
     p = r.get("placement_ms")
+    if p is None:
+        return CP.NOT_MEASURED
     if not (isinstance(p, (int, float)) and math.isfinite(p) and abs(p) <= PLACEMENT_MS):
         return f"placed {p} ms off, outside +-{PLACEMENT_MS:g} ms"
     return None

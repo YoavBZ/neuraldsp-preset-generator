@@ -53,6 +53,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from learn import board_one as O  # noqa: E402  (stdlib at import)
+from learn import carrier_placement as CP  # noqa: E402  (stdlib at import)
 
 SCHEMA = {k: f"board-one-check-{k}-1" for k in ("plan", "renders", "pick", "rebuild", "score", "records", "stop",
                                                  "outcome", "preset")}
@@ -350,7 +351,8 @@ def rule_repro(di, stem, want_sha):
     from learn import board_rebuild_run as R
     from learn import scratch_search as SS
 
-    car, _ = D.carrier_check(R.silence_plus(np.asarray(di)), R.silence_plus(np.asarray(stem, np.float64)), "rule")
+    car, _ = D.carrier_check(R.silence_plus(np.asarray(di)), R.silence_plus(np.asarray(stem, np.float64)), "rule",
+                             placement=CP.ENVELOPE)
     got = None if car is None else SS.npy_sha(np.asarray(car, np.float32))
     return got == want_sha, got
 
@@ -797,13 +799,14 @@ def _bare(doc):
 
 def ocl_song(t, plan, data=None, make=None, lists=None, log=print, search=None, chain=None, score_parts=None):
     """One brda-1 song: the folder, brd-one's chain with the LUFS step (the product's search unless `search` is given:
-    the seam), then the score. -> renders."""
+    the seam; the carrier's place by the reading this check was sealed under), then the score. -> renders."""
     from learn import board_tame_run as TR
 
     d = ocl_prepare(t, plan, data)
     mk = make or TR.path_gate(plan)
     had = (d / "route.json").exists()
-    route = (chain or O.chain)(d, "lufs", make=mk, lists=lists, log=log, search=search or O.product_search)
+    route = (chain or O.chain)(d, "lufs", make=mk, lists=lists, log=log, search=search or O.product_search,
+                               placement=CP.ENVELOPE)
     renders = 0 if had else int(route.get("renders") or 0) + int(((route.get("tame") or {}).get("renders")) or 0)
     log(f"CHAIN {t}: {route['route']}{' (' + str(route.get('reason')) + ')' if route.get('reason') else ''}; "
         f"{renders} renders")

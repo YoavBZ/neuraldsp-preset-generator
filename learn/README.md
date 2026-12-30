@@ -13,7 +13,7 @@ summary is `docs/ROADMAP.md`, and the current measure is the board (`docs/board-
 
 | Area | Modules | Notes |
 |---|---|---|
-| The product's song-file route | `product_path.py` (separation, the settings model, its render and pick), `product_rebuild.py` (clean and crunch: X-LANCE stem → rebuilt DI → aligned J0 search), `product_records.py`, `product_stock.py`, `product_trace.py`, `product_bundle.py` | Run by `scripts/model_preset.py`; parity checks in `product_parity*.py` |
+| The product's song-file route | `product_path.py` (separation, the settings model, its render and pick), `product_rebuild.py` (clean and crunch: X-LANCE stem → rebuilt DI → aligned J0 search), `carrier_placement.py` (whether the rebuilt DI sits in time with the stem), `product_records.py`, `product_stock.py`, `product_trace.py`, `product_bundle.py` | Run by `scripts/model_preset.py`; parity checks in `product_parity*.py` |
 | Rendering | `morgan_edition.py` (Morgan Amps Suite X, edits in X's layout), `knob_ceiling.py` (`Renderer`), `cc_build.new_renderer`, `au_render_server_bounded.swift` | X only since 2026-12-05; see `docs/measuring-against-the-plugin.md` |
 | The board | `board.py` and `board_*.py` | Entries, pages, reads and seals; ledger `docs/dev-test-ledger.json` |
 | Parked | `board_delay*.py`, `echo_asym.py`, `board_ampfit*.py` | Kept with their reopening conditions in the ROADMAP; the delay stop guards 28 unread songs |

@@ -281,7 +281,8 @@ def _ocl_plan(tmp_path, shift=0.0):
 
 
 def _fake_chain(route="rebuild", reason=None, bass="0.6"):
-    def chain(d, levelling, make=None, lists=None, log=print, search=None):
+    def chain(d, levelling, make=None, lists=None, log=print, search=None, placement=None):
+        assert placement == "envelope"                                               # this check's reading, as sealed
         from learn import product_rebuild as PR
 
         assert levelling == "lufs" and search is O.product_search
@@ -416,7 +417,7 @@ def test_the_rule_reproduction_on_arrays():
     rng = np.random.default_rng(3)
     stem = 0.1 * rng.standard_normal(480000)
     di = 0.5 * stem + 0.01 * rng.standard_normal(480000)                            # placed on the stem
-    car, chk = D.carrier_check(R.silence_plus(di), R.silence_plus(stem), "rule")
+    car, chk = D.carrier_check(R.silence_plus(di), R.silence_plus(stem), "rule", placement="envelope")
     assert car is not None, chk
     sha = SS.npy_sha(np.asarray(car, np.float32))
     assert C.rule_repro(di, stem, sha) == (True, sha)

@@ -96,12 +96,18 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      `--version stem` (the one heard) and without the delay reader; otherwise the preset is the model's. A crunch work
      folder from 0.7.132 holds no route record, so 0.7.133 runs the crunch route there. A route record made with the
      other class's levelling is not used: the script warns and writes the model's preset, with the line
-     `Route: the model (fallback: the search's record is not readable)`; use a new `--work` to run the route.
+     `Route: the model (fallback: the search's record is not readable, or is another route's; use a new --work to run
+     the route)`.
    - **The printed `Route:` line** says which route made the preset: `Route: rebuild and search (clean)` or
      `(crunch)`, or `Route: the model (fallback: <reason>)` (asked for with `--route model`, the rebuild
-     stage or the search stopped, the carrier failed its checks, the version not heard, and so on). Always tell the
-     user this line. On built crunch songs 5 of 18 fell back to the model's preset (28%), and 7 of the 13 that passed
-     sat at the carrier's placement limit, so expect at least as many fallbacks on real songs.
+     stage or the search stopped, the rebuilt guitar could not be used and why, another `--version`, and so on).
+     Always tell the user this line, with what it says to do, if anything. On the 84 built songs the rebuilt guitar
+     can't be used on 3: on 2 it sounds for too little of the window, on 1 there is no rebuild. On released songs expect
+     it more often; another part of the song may still work. After the search a fallback is rare: on 2 of 39 built songs
+     checked the searched preset could not be matched in loudness.
+   - **An older work folder** keeps the verdict it got. If the older check refused its rebuilt guitar for its place in
+     time, the script prints a `Note:` line. That check was wrong on all 7 built songs it refused for that, so offer to
+     run the song again in a new `--work`.
    - **The output gain on the rebuild route** (since 0.7.139; since 0.7.140 the last of the trim-back's steps, below)
      is set the same way as the model's preset: so the preset plays at the factory start's loudness on the class's
      two stock guitar recordings (4 renders, on the trimmed preset). Only the output gain changes. The plugin's ±24 dB
@@ -121,10 +127,10 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      way) as long as the match to the song stays within 0.05 by the score. The output gain is then set as above, always
      last, on the trimmed preset. The preset must reach the stock recordings' loudness within 1 dB of the model's own
      shortfall. If it does not, the trim-back gets one more pass that puts back what made it quiet. If it still does
-     not, the preset is the model's: `Route: the model (fallback: the trimmed preset cannot reach brd-model's level
-     with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset: the search's record
-     does not replay, or the answer does not render back the same. On the built songs the trim-back showed no cost by
-     the score (not heard): clean keeps; crunch keeps, narrowly. On crunch the trimmed preset is likely to sound
+     not, the preset is the model's: `Route: the model (fallback: the searched preset could not be matched in loudness
+     to the model's preset with the output gain)`. The trim-back has two more fallbacks, both giving the model's preset:
+     the search's steps could not be retraced, or the searched preset did not score the same when rendered again. On
+     the built songs the trim-back showed no cost by the score (not heard): clean keeps; crunch keeps, narrowly. On crunch the trimmed preset is likely to sound
      different from the untrimmed one on about half the songs (by the score, 7 of 13 built crunch songs moved by more
      than 0.1), and is no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
      prints a `Note:` line saying so. Use a new `--work` to get it.
@@ -182,7 +188,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
   switch the compressor on, and some move the input 8 dB or more.
 - **The crunch route (brd-dyn), by ear, narrowly.** On the 13 built crunch songs where its route ran, one listener heard
   it closer to the song than the model's preset on 8, level on 3, and the model's on 2: share 0.73 [0.54, 0.92] at 90%
-  (brdd-1, audited). 5 of 18 songs fell back to the model's preset; counted as ties, 0.67 [0.53, 0.81]. The score
+  (brdd-1, audited). 5 of 18 songs fell back to the model's preset (4 by the older check of the rebuilt guitar's place,
+  since corrected; their searched presets are unheard); counted as ties, 0.67 [0.53, 0.81]. The score
   agreed (ln −0.179 [−0.308, −0.050]). Not shown beyond that page: by backing session (not known), on fresh DI files
   (4 / 1 / 2, not known), outside the DI files that chose the loudness-only step (not known); 11 of the 13 are one
   player's DIs, over 3 sessions. These are built songs, not released mixes, and the window, class, effects, level
@@ -190,7 +197,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
 - **The product reproduces it, by the score.** On those 13 songs the product's own run gave presets equal by the
   score to the heard ones (PCR-within, audited: mean ln J0 +0.001 [−0.007, +0.010], the largest one song 0.054): 5 of
   13 exact, 10 of 13 the same sound by the null rule (not heard; one by a 0.4 dB margin), and 3 different presets equal
-  by the score that nobody has heard. Its 5 fallback songs fell back as on the board, to the model's settings exactly.
+  by the score that nobody has heard. With the older check of the rebuilt guitar's place its 5 fallback
+  songs fell back as on the board, to the model's settings exactly; 4 of them now reach the search.
   A renderer difference as small as 1e-8 moves the search's draw, so on another Mac expect the same method, equal by
   the score, not the heard presets.
 - **The crunch presets are extreme:** an EQ band at its limit on 10 of 13, the compressor on in 11, the input moved 8

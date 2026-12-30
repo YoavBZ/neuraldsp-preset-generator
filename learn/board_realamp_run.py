@@ -38,6 +38,7 @@ import time
 from learn import board as B
 from learn import board_realamp as RA
 from learn import board_rebuild as RB
+from learn import carrier_placement as CP
 
 REPO = B.REPO
 ROOT_DIR = "board-realamp"
@@ -630,6 +631,7 @@ class RealampPage:
     KEY_READ, KEY_READ_OUT = RA.KEY_READ, RA.KEY_READ_OUT
     SCHEMAS, STOP_REASONS = SCHEMAS_C2, RA.STOP_REASONS
     screen_root, work_root = staticmethod(root), staticmethod(work_root)
+    PLACEMENT = CP.ENVELOPE                        # as sealed (`board_rebuild2_run.placement_of`)
 
     def stop_record(self, reason, numbers, step):
         return {"schema": SCHEMAS_C2["stop"], "code": RA.STOP_CODE, "reason": reason, "numbers": numbers,

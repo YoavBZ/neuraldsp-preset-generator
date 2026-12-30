@@ -868,7 +868,7 @@ def songs(monkeypatch, tmp_path, stock):
     from learn import board_dial_run as DR
     from learn import product_rebuild as PR
 
-    def checks(x, gin):
+    def checks(x, gin, **_):
         return x, {"why": None}
     monkeypatch.setattr(BB, "carrier_checks", checks)
     monkeypatch.setattr(PR, "lufs_carrier_checks", checks)
@@ -980,7 +980,7 @@ def test_a_carrier_that_failed(songs, monkeypatch, named, code):
         p = T.data_root(songs.data) / "auditions" / "product-2026-12-08" / SONG / "rebuild.json"
         p.write_text(json.dumps({**json.loads(p.read_text()), "fallback": named}))
     elif named == "carrier":
-        monkeypatch.setattr(BB, "carrier_checks", lambda x, gin: (None, {"why": "made up"}))
+        monkeypatch.setattr(BB, "carrier_checks", lambda x, gin, **_: (None, {"why": "made up"}))
     else:
         monkeypatch.setattr(PR, "average_refusal", lambda path=None: "another average")
     assert no_route(songs, T.stub_settings(**WET), code, cls="clean")["renders"] == 0

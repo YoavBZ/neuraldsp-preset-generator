@@ -234,7 +234,7 @@ def test_the_levelling_is_the_pages_one_change(monkeypatch):
     ctx = P2.Ctx(data="/made/up", guard=False, pg=M.PAGE)
     car2, _ = ctx.carrier_checks(x, x)
     assert np.array_equal(car, car2)                                       # the shared steps' context uses the page's
-    monkeypatch.setattr(BB, "carrier_checks", lambda a, b: ("board", None))
+    monkeypatch.setattr(BB, "carrier_checks", lambda a, b, placement: ("board", None))
     assert P2.Ctx(data="/made/up", guard=False).carrier_checks(x, x) == ("board", None)   # earlier pages: unchanged
     stub = P2.Ctx(data="/made/up", guard=False, pg=M.PAGE, carrier_checks=lambda a, b: ("stub", None))
     assert stub.carrier_checks(x, x) == ("stub", None)                     # an injected check first (the tests)

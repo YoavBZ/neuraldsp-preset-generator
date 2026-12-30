@@ -42,6 +42,7 @@ from learn import board_rebuild3_run as P3  # noqa: E402
 from learn import board_rebuild4 as R4  # noqa: E402
 from learn import board_rebuild4_run as P4  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 save_once, read_json = R.save_once, R.read_json
 CANDIDATES = (B.NOW, B.MODEL, B.REBUILD, B.REBUILD2, B.SPLIT, D.DYN)   # the product candidates the board names
@@ -359,6 +360,7 @@ class PageDyn(P4.Page4):
     SCHEMAS, SPARES, HOLD_RULE = PD.SCHEMAS, 0, PD.HOLD_RULE
     ENTRY, PAIR, RECIPE, ENTRY_FIELD = PD.ENTRY, PD.PAIR, PD.RECIPE, "dyn"
     LEVELLING = PD.LEVELLING
+    PLACEMENT = CP.ENVELOPE                    # as sealed (`board_rebuild2_run.placement_of`)
     NO_REBUILD_FALLBACK = True                 # phase_board_dyn_page_preview_amend: a near-silent stem's rebuild
     ABOUT_REBUILD = ("brd-dyn: brd-rebuild's search (C2's staging, the J0 judge on half A, lag 0, 200 / 16 / 48) through "
                      "a dry guitar rebuilt from the song's own X-LANCE stem by October C′ (brd-rebuild's fold rules), "
@@ -380,7 +382,7 @@ class PageDyn(P4.Page4):
 
     def carrier_checks(self, x, gin):
         """The one declared change to brd-rebuild's run: the carrier's levelling (board_dyn.carrier_check)."""
-        return D.carrier_check(x, gin, self.LEVELLING)
+        return D.carrier_check(x, gin, self.LEVELLING, placement=P2.placement_of(self))
 
     def pooled_cards(self, ctx):
         return []

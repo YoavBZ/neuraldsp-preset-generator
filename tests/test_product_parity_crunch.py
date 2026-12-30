@@ -581,8 +581,10 @@ def test_the_plan_from_brdd1s_records_under_refused_git(monkeypatch):
 
 
 def test_the_products_lufs_carrier_is_brdd1s_on_its_stored_files():
-    """The product's crunch carrier check (`lufs_carrier_checks` on `silence_plus` of the DI and the stem) reproduces
-    brdd-1's carriers.json on every song: the carrier's sha256, the check's reason and the placement (zero renders)."""
+    """The product's crunch carrier check (`lufs_carrier_checks` on `silence_plus` of the DI and the stem) with brdd-1's
+    reading of the place reproduces its carriers.json on every song: the carrier's sha256, the check's reason and the
+    placement (zero renders). With the product's own reading the four songs brdd-1 refused for their place pass, and
+    every other carrier is the same one."""
     np = pytest.importorskip("numpy")
     pytest.importorskip("pyloudnorm")
     from learn import board_dyn_page as PD
@@ -600,8 +602,12 @@ def test_the_products_lufs_carrier_is_brdd1s_on_its_stored_files():
             continue
         di = np.load(P2.di_path(t, None, PC._DynWork))
         stem = np.asarray(np.load(P2.window_path(t, PD.root(None)))["stem"], np.float64)
-        car, chk = PR.lufs_carrier_checks(R.silence_plus(di), R.silence_plus(stem))
+        x, gin = R.silence_plus(di), R.silence_plus(stem)
+        car, chk = PR.lufs_carrier_checks(x, gin, placement="envelope")
         assert (None if car is None else SS.npy_sha(car)) == row["carrier_sha256"], t
         assert chk.get("why") == row["check"]["why"] and chk.get("placement_ms") == row["check"]["placement_ms"], t
+        own, _ = PR.lufs_carrier_checks(x, gin)
+        assert own is not None and (car is None or np.array_equal(own, car)), t
+        assert (car is None) == (PC.FALLBACK_EXPECTED.get(t, ("",))[0] == "carrier"), t
         n += 1
     assert n == len(PC.ORDER) - 1

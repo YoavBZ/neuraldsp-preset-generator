@@ -37,6 +37,7 @@ from learn import board_rebuild2_run as P2  # noqa: E402
 from learn import board_rebuild3 as R3  # noqa: E402
 from learn import board_rebuild_run as R  # noqa: E402
 from learn import board_search as S  # noqa: E402
+from learn import carrier_placement as CP  # noqa: E402
 
 save_once, read_json = R.save_once, R.read_json
 
@@ -484,6 +485,7 @@ class Page3(P2.Page2):
     KEY_MODELS, KEY_PREVIEW = R3.KEY3_MODELS, R3.KEY3_PREVIEW
     SCHEMAS, SPARES, HOLD_RULE, STOP_REASONS = R3.SCHEMAS3, 0, R3.HOLD_RULE3, R3.STOP_REASONS3
     BALANCE_LETTERS, SESSION_GROUPS, FLAGGED_OUT = True, True, True
+    PLACEMENT = CP.ENVELOPE                        # as sealed (`board_rebuild2_run.placement_of`)
     ABOUT_REBUILD = R.ABOUT + "; page 3 (brdr-3): fresh clean songs, under their own root"
     ABOUT_MODEL = ("brd-model on page 3's fresh clean songs: the product's model path at 0.7.130 (product_path answers, "
                    "render, pick), sealed in models.json (phase_board_rebuild_page3_models)")
