@@ -159,8 +159,11 @@ string section is the string section.
 ## Confidence is not a number to average
 
 Every optional field carries its own confidence, and a missing measurement is not
-zero. `delay_ms` at confidence 0.18 beside "no delay repeat was detected above
-the noise" is **not** weak evidence of a 97 ms delay; it is no evidence of any
-delay. Read the caveats as part of the measurement, not as a footer.
+zero. `delay_ms` at confidence 0.18 beside "no delay repeat stood out" is **not**
+weak evidence of a 97 ms delay; it is no evidence of any delay. Nor is it evidence
+of none: the reading can miss faint and short echoes, so don't tell the user that the
+part has no delay. A pulse on the `pulse` line is no evidence either way: a dry
+guitar's playing pulses too. Take both effects from the research. Read the caveats
+as part of the measurement, not as a footer.
 
 See also [preset-spec.md](preset-spec.md) for writing the values this produces.

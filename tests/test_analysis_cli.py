@@ -95,6 +95,47 @@ def test_fingerprint_text_distinguishes_weak_and_missing_rt60(capsys):
     assert "rt60        — s  not measured" in out
 
 
+@pytest.mark.parametrize("riff", ["chords-mid", "chords-high", "line-mid"])
+def test_fingerprint_text_does_not_call_a_dry_guitars_pulse_a_tremolo(riff):
+    """PR-7: these riffs are dry guitars. Two of them read as a clean sine, so no caveat was printed either."""
+    out = run(FINGERPRINT, ROOT / "samples" / "riffs" / f"{riff}.flac", "--text").stdout
+    line = next(x for x in out.splitlines() if x.startswith("  tremolo"))
+    assert "Hz" in line and "not proof of a tremolo" in line and "playing" in line
+
+
+def test_fingerprint_text_says_what_the_delay_reading_misses():
+    out = run(FINGERPRINT, ROOT / "samples" / "riffs" / "chords.flac", "--text").stdout
+    line = next(x for x in out.splitlines() if x.startswith("  delay"))
+    assert "none stood out" in line and "— ms" not in line
+    note = next(x for x in out.splitlines() if x.startswith("  - no delay"))
+    assert "does not mean there is none" in note and "faint" in note and "150 ms" in note
+    assert "was detected" not in out
+
+
+def test_the_delay_caveat_the_text_mode_rewords_is_the_one_the_analysis_writes():
+    from analysis import io
+    from analysis.fingerprint import fingerprint
+    from scripts.fingerprint import CAVEAT_WORDS
+
+    fp = fingerprint(io.from_samples(fx.plucks(seconds=10.0), fx.SAMPLE_RATE))
+    fp.time_fx.update(delay_ms=None, delay_confidence=0.0)
+    assert set(CAVEAT_WORDS) <= set(fp.caveats())
+
+
+def test_fingerprint_text_still_gives_a_measured_delay_and_a_steady_level(capsys):
+    from analysis import io
+    from analysis.fingerprint import fingerprint
+    from scripts.fingerprint import print_text
+
+    fp = fingerprint(io.from_samples(fx.plucks(seconds=10.0), fx.SAMPLE_RATE))
+    fp.time_fx.update(delay_ms=420.0, delay_confidence=0.6, delay_feedback_est=0.3, delay_note_division=None)
+    fp.modulation.update(am_rate_hz=None, am_depth=0.01, am_confidence=0.0)
+    print_text(fp)
+    out = capsys.readouterr().out
+    assert "  delay       420.0 ms  confidence 0.60" in out and "no delay" not in out
+    assert "  pulse       no steady pulse in the level" in out
+
+
 def test_fingerprint_writes_a_file(dark, tmp_path):
     out = tmp_path / "fp.json"
     run(FINGERPRINT, dark, "--out", out)

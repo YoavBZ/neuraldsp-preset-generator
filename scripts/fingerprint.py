@@ -29,6 +29,15 @@ from _cli import (add_excerpt_start_arg, die, guarded, nonnegative_float,
                   reject_excerpt_start_without_window, resolved_excerpt)
 
 
+# `Fingerprint.caveats()`' own words -> what the text mode says instead: the reading's limits
+# (`analysis/features._detect_delay`) belong beside a "no", or it reads as a fact about the song.
+CAVEAT_WORDS = {
+    "no delay repeat was detected above the noise":
+        "no delay repeat stood out, which does not mean there is none: this reading can miss faint "
+        "echoes, echoes under about 150 ms and ones that hardly fade. Go by the research",
+}
+
+
 def _format(value, digits: int = 2) -> str:
     if value is None:
         return "—"
@@ -77,11 +86,14 @@ def print_text(fp) -> None:
 
     print("\ntime and modulation")
     time_fx = fp.time_fx
-    delay = _format(time_fx.get("delay_ms"), 1)
+    delay = time_fx.get("delay_ms")
     division = time_fx.get("delay_note_division")
-    print(f"  delay       {delay} ms"
-          + (f" ({division} at {_format(time_fx.get('bpm_est'), 0)} BPM)" if division else "")
-          + f"  confidence {_format(time_fx.get('delay_confidence'))}")
+    if delay is None:
+        print("  delay       none stood out (see the caveat)")
+    else:
+        print(f"  delay       {_format(delay, 1)} ms"
+              + (f" ({division} at {_format(time_fx.get('bpm_est'), 0)} BPM)" if division else "")
+              + f"  confidence {_format(time_fx.get('delay_confidence'))}")
     print(f"  feedback    {_format(time_fx.get('delay_feedback_est'))}")
     rt60 = time_fx.get("rt60_s")
     rt60_score = float(time_fx.get("rt60_confidence") or 0.0)
@@ -96,8 +108,10 @@ def print_text(fp) -> None:
         rt60_evidence = f"slope agreement {rt60_score:.2f}"
     print(f"  rt60        {_format(rt60)} s  {rt60_evidence}")
     # On a played part this follows the playing more than any effect.
-    print(f"  pulse       {_format(fp.modulation.get('am_rate_hz'), 1)} Hz, "
-          f"depth {_format(fp.modulation.get('am_depth'))}  "
+    pulse, depth = fp.modulation.get("am_rate_hz"), fp.modulation.get("am_depth")
+    print("  pulse       not measured (the clip is too short or silent)" if pulse is None and depth is None else
+          "  pulse       no steady pulse in the level" if pulse is None else
+          f"  pulse       {_format(pulse, 1)} Hz, depth {_format(depth)}  "
           "(the level's own rise and fall, often just the playing; not a tremolo reading)")
 
     print("\nharmonic")
@@ -114,7 +128,7 @@ def print_text(fp) -> None:
     if caveats:
         print("\ncaveats")
         for note in caveats:
-            print(f"  - {note}")
+            print(f"  - {CAVEAT_WORDS.get(note, note)}")
 
 
 def main() -> None:
