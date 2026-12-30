@@ -401,6 +401,52 @@ def test_a_kept_render_is_stored_as_hashed_and_its_mix_rebuilds(tmp_path, master
     assert not (pth["renders"] / "e2.npy").exists() and (pth["mix"] / "e2.flac").exists()
 
 
+@pytest.mark.parametrize("named", [True, False])
+def test_the_bank_stops_on_a_silent_section_when_the_draw_names_the_new_check(tmp_path, monkeypatch, named):
+    """The flow audit's D2: the row's problems were written and nothing read them. A stored draw names no check."""
+    np = pytest.importorskip("numpy")
+    from learn import stem_pairs as SP
+
+    draw = {"sections": {"s0": {"stems": ["01_Kick.wav"]}}, **({"bank_check": SP.BANK_CHECK} if named else {})}
+    pth = {k: tmp_path / k for k in ("bank", "rows")} | {"stop": tmp_path / "STOPPED.json"}
+    pth["bank"].mkdir()
+    monkeypatch.setattr(DF, "examples_of", lambda part, data, smoke: (draw, [{"backing": {"sid": "s0"}}]))
+    monkeypatch.setattr(DF, "fan_paths", lambda part, data, smoke: pth)
+    monkeypatch.setattr(DF, "disk_guard", lambda: None)
+    monkeypatch.setattr(SP, "bank_section", lambda sec: (np.zeros((SP.N_SEC, 2)), {}))
+    a = type("A", (), {"part": "made-up", "data_dir": tmp_path, "smoke": False})()
+    if named:
+        with pytest.raises(SystemExit):
+            DF.cmd_bank(a)
+        assert "s0" in json.loads(pth["stop"].read_text())["reason"]
+    else:
+        DF.cmd_bank(a)
+        assert not pth["stop"].exists()
+    row = DF.rows_by_id(pth["rows"], "bank")["s0"]
+    assert (row["activity"], bool(row["problems"])) == (({"A": 0.0, "B": 0.0}, True) if named else
+                                                        ({"A": 1.0, "B": 1.0}, False))
+
+
+def test_a_new_draw_names_the_new_bank_check(tmp_path, monkeypatch):
+    from learn import board_delay_twins as TW
+    from learn import board_fx as BF
+    from learn import stem_pairs as SP
+
+    cp = tmp_path / "census.json"
+    cp.write_text("{}")
+    for obj, name, fn in ((DF, "guard_amend", lambda data: ({}, {"labels": []})), (DF, "batch_guard", lambda p, d: None),
+                          (DF, "bank_files", lambda data: ({"backings": {}, "windows": []}, None, None, None)),
+                          (DF, "draw_context", lambda *a: {}), (BF, "load_factory", dict),
+                          (TW, "held_out_files", lambda data: []), (SP, "section_list", lambda b: {}),
+                          (DF, "centre_labels", lambda pool, lb: []), (DF, "used_windows", lambda *a, **k: {}),
+                          (DF, "draw_doc", lambda *a, **k: {"examples": [], "counts": {}}),
+                          (DF, "draw_problems", lambda *a: []), (DF, "census_path", lambda data: cp)):
+        monkeypatch.setattr(obj, name, fn)
+    DF.cmd_draw(type("A", (), {"part": "pilot", "data_dir": tmp_path})())
+    doc = json.loads((DF.part_root("pilot", tmp_path) / "draw.json").read_text())
+    assert doc["bank_check"] == SP.BANK_CHECK == SP.BANK_SOUNDING
+
+
 def test_encode_named_masks_what_does_not_sound():
     from learn import full_space as F
 

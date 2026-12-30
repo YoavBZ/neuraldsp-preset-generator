@@ -126,6 +126,22 @@ def test_the_staging_copy_returns_run_parts_record(monkeypatch):
     assert set(b["checkpoints"]) == {"50", "100"}                            # the 50- and 100-evaluation incumbents
 
 
+def test_step_1_hands_on_its_best_trial_not_its_last(monkeypatch):
+    """The flow audit's SR-5: the copy equals run_part whatever trial both take, so the pick needs its own check."""
+    from learn import scratch_search as SS
+
+    evals = [{"value": v, "peak_dbfs": -10.0} for v in (0.9, 0.6, 0.4, 0.7)]
+    assert SS.step1_choice(evals)[1] == 2
+    assert SS.step1_choice([{**e, "peak_dbfs": -80.0} if i == 2 else e for i, e in enumerate(evals)])[1] == 1    # too quiet
+    for rec in _both(monkeypatch, silent_final=True):                        # the final refused: step 1's pick is the answer
+        s1 = rec["step1"]
+        curve = s1["curve"]
+        assert s1["best_index"] == curve.index(min(curve)) < len(curve) - 1 and s1["best_value"] == min(curve)
+        assert rec["fallback"] == "step1"
+        x = {tuple(k.split("/", 1)): v for k, v in rec["answer"]["settings"].items()}
+        assert 1.0 + _Stub().level(x) == pytest.approx(min(curve), abs=1e-9)       # and it sounds as that trial did
+
+
 def test_the_staging_copy_matches_run_part_on_a_step2_miss(monkeypatch):
     a, b = _both(monkeypatch, miss_from=2)
     assert a["step2"]["start_kind"] == "refused" and set(a["step2"]["first_start_miss"]) == {"canonical",

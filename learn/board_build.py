@@ -274,6 +274,24 @@ def ladder_refusal(build, lend, pans, mastered, mid, vocals):
     return None
 
 
+def settle(guitar, target_lufs, rule):
+    """The guitar a card's own gain (`pipeline_fix.dfix_level`) then reads. BD.CARD_ONCE: as it is. BD.CARD_AGAIN: at
+    its level already, so that the card's reading is taken at the level it plays at; refused if it still sits more than
+    0.5 LU off (`ladder_ear.LEVEL_TOL_LU`), the levels as they are. -> (guitar, gain dB)."""
+    from learn import ladder_ear as LE
+    from learn import pipeline_fix as P
+    from learn import song_aug as SA
+
+    if BD.card_level_of({"card_level": rule}) == BD.CARD_ONCE:
+        return guitar, 0.0
+    y, first = P.dfix_level(guitar, target_lufs, SA.lufs)
+    y, second = P.dfix_level(y, target_lufs, SA.lufs)
+    got = SA.lufs(y)
+    if abs(got - target_lufs) > LE.LEVEL_TOL_LU:
+        raise SystemExit(f"the guitar sits {got - target_lufs:+.1f} LU off its level after two readings: stop")
+    return y, first + second
+
+
 def mix_candidate(guitar, place, backing):
     """A candidate guitar in the song from the stored parts. -> (mono mid of the mastered mix, the guitar levelled)."""
     import numpy as np

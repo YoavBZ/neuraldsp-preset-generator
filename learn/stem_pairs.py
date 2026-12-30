@@ -515,7 +515,7 @@ def cmd_pool(args):
     wins = window_list(groups, smoke=args.smoke)
     measure_windows(root, wins)                                 # the level screen at the pool step
     wins, level_dropped = level_drops(wins, rows_of(root, "windows"))
-    doc = {"schema": T.SCHEMAS["pool"], "seed": T.PAIR_SEED, "smoke": args.smoke,
+    doc = {"schema": T.SCHEMAS["pool"], "seed": T.PAIR_SEED, "smoke": args.smoke, "bank_check": BANK_CHECK,
            "counts": {"windows": {g: sum(w["group"] == g for w in wins) for g in T.GOAT_GROUPS},
                       "windows_uncapped": {g: sum(len(r["starts"]) for r in groups[g].values()) for g in groups},
                       "dis": {g: len(groups[g]) for g in groups}, "labels": len(labs),
@@ -794,14 +794,38 @@ def level_drops(wins, rows):
     return kept, dropped
 
 
-def bank_activity(arr):
-    """A backing section's half activity on its mid, exactly as `bank` checks it (`ear_vreal.activity`)."""
+# How a backing section's activity is read (the flow audit's D2). BANK_ACTIVITY, `ear_vreal.activity` alone, counts the
+# frames within 25 dB of the crop's own loudest one, so digital silence reads as all active. BANK_SOUNDING reads a crop
+# whose loudest frame is under BANK_FLOOR_DB as not active at all (the stored sections: silence, or -26 dBFS and over).
+# A new pool.json or draw.json names its check; one that names none was made under BANK_ACTIVITY and keeps it.
+BANK_ACTIVITY, BANK_SOUNDING = "activity", "sounding"
+BANK_CHECK = BANK_SOUNDING
+BANK_FLOOR_DB = -70.0
+
+
+def bank_check_of(doc):
+    """(Pure.) The bank check a pool.json or draw.json names."""
+    v = doc.get("bank_check", BANK_ACTIVITY)
+    if v not in (BANK_ACTIVITY, BANK_SOUNDING):
+        raise SystemExit(f"{v!r} is not a bank check")
+    return v
+
+
+def bank_activity(arr, check=BANK_CHECK):
+    """A backing section's half activity on its mid, exactly as `bank` checks it (`ear_vreal.activity`, by `check`)."""
     import numpy as np
 
     from learn import ear_vreal as E
 
     a = np.asarray(arr, np.float64)
-    return E.activity((a[:, 0] + a[:, 1]) / 2)
+    mid = (a[:, 0] + a[:, 1]) / 2
+    act = E.activity(mid)
+    if check == BANK_SOUNDING:
+        fr = int(0.1 * SR)                                                  # `activity`'s frames
+        rms = [float(np.sqrt(np.mean(mid[i:i + fr] ** 2))) for i in range(0, len(mid) - fr, fr)]
+        if max(rms) < 10 ** (BANK_FLOOR_DB / 20):
+            return {h: 0.0 for h in act}
+    return act
 
 
 def bank_problems(arr, stems, act):
@@ -845,7 +869,7 @@ def cmd_bank(args):
     root = pathlib.Path(args.root)
     refuse_if_stopped(root)
     pth = paths(root)
-    plan = load(pth["plan"])
+    plan, check = load(pth["plan"]), bank_check_of(load(pth["pool"]))
     used = sorted({p["backing"]["sid"] for p in plan["pairs"]})
     done = rows_of(root, "bank")
     for sid in used:
@@ -854,7 +878,7 @@ def cmd_bank(args):
         disk_guard(root, "bank")
         sec = plan["sections"][sid]
         arr, pans = bank_section(sec)
-        act = bank_activity(arr)
+        act = bank_activity(arr, check)
         save_array(pth["bank"] / f"{sid}.npy", arr.astype(np.float32))
         append_row(root, "bank", {"id": sid, "activity": act, "pans": pans,
                                   "sha256": B.file_sha(pth["bank"] / f"{sid}.npy"),

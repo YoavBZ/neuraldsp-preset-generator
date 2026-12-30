@@ -1725,7 +1725,9 @@ def card_song(name, t, doc, root_dir, make, judge=None):
     j0 = (judge or judge_amp)(parts["amp"], y, parts["di"], place["lag"])
     est, est_err = lag_estimate(parts["amp"], y, place["lag"])
     g = shift(y, place["lag"], n)
-    mix, gtr = BB.mix_candidate(g, place, parts["backing"])
+    rule = B.stored_card_level(name, root_dir)
+    held, _ = BB.settle(g, place["target_lufs"], rule)
+    mix, gtr = BB.mix_candidate(held, place, parts["backing"])
     lufs, bad = B.level_check(parts["ref"], mix)
     if bad:
         raise SystemExit(f"{name} {t}: after levelling {bad} sit more than 0.5 LU off the Song ({lufs}): stop")
@@ -1739,7 +1741,7 @@ def card_song(name, t, doc, root_dir, make, judge=None):
     rec = {"schema": SCHEMAS_C2["clip"], "entry": name, "tag": t, "kind": "realamp",
            "preset_sha256": hashlib.sha256(B.preset_bytes(doc)).hexdigest(), "render_sha256": AM.audio_sha(y),
            "preroll_s": pre, "time_effects": B.time_effects_on(doc["settings"]), "j0": j0, "lag": place["lag"],
-           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs, "renders": 2, "lag_estimate": est,
+           "levels_lufs": lufs, "alone_levels_lufs": alone_lufs, "card_level": rule, "renders": 2, "lag_estimate": est,
            "lag_estimate_error": est_err, "lag_flagged": est is None or abs(est - int(place["lag"])) > RA.LAG_FLAG,
            "render_path": make.path(), "clip_sha256": B.file_sha(cp), "alone_sha256": B.file_sha(ap),
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -1775,10 +1777,11 @@ def do_render(ctx, shard=(0, 1), make=None):
 
 def score_body(entry, recs):
     """(Pure.) An entry's score.json over its real-amp cards: per song J0 against the amp track on half B (held) and
-    both halves, by the score, beside only; one render path or refuse."""
+    both halves, by the score, beside only; one render path and every score a number, or refuse."""
     miss = [t for t in entry["presets"] if t not in recs]
     if miss:
         raise SystemExit(f"{entry['name']}: {len(miss)} songs not rendered ({miss[:3]})")
+    B.require_scores(entry["name"], {t: recs[t] for t in entry["presets"]})
     paths = sorted({B.render_path_of(r) for r in recs.values()} | {B.render_path_of(entry)})
     if len(paths) > 1:
         raise SystemExit(f"{entry['name']}: its records and entry.json sit on more than one render path ({paths})")

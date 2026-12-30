@@ -36675,6 +36675,37 @@
     "same_config": true,
     "a1_sha256": "a5b8d16aef4b4e7cfd436cd31bd948966b4f9ce5510602e5c06bb2f1479cdb12"
    },
+   "phase_flow_audit_fixes": {
+    "date": "2026-12-30",
+    "source": "the full-flow audit's findings J-4, J-5, D2, C-1, RO-1, RO-5, model-8 and SR-5",
+    "what": "small code faults; no board entry, no preset the product ships today changes",
+    "fixed": {
+     "J-4": "a score file refuses a J0 that is not a finite number above 0 (board.require_scores)",
+     "J-5": "a new entry names card_level again: its cards read the guitar's level a second time at the level it plays at, and stop when it stays over 0.5 LU off. An entry that names none was made with one reading and keeps it",
+     "D2": "a new pool or draw names bank_check sounding: a backing whose loudest 100-ms frame is under -70 dB is not active, and brd-dial's bank stops on a section with a problem. A stored one names none and keeps its check",
+     "C-1": "sep_s0.load_track's text says what it returns: the file's own channels and their count",
+     "RO-1": "no input gain is read from exact silence (direct_existing.inference_gain_db), so a silent stock render stops the product's model route"
+    },
+    "tests_only": {
+     "RO-5": "the isolate check, the 52-sample latency, the loudness of a stereo render",
+     "model-8": "a switch is on over 0.5",
+     "SR-5": "the search's step 1 hands on its best trial"
+    },
+    "left_out": {
+     "RO-1": "the guard in audibility_measure.fresh_render itself: the file is in brd-fx's freeze",
+     "model-9": "the stale amp text in the adopted model's record: the file is sealed by its sha256",
+     "D2": "the mix's own ratio guard, and a redraw of the 116 pilot rows and 133 pairs with a silent band"
+    },
+    "stored_results": {
+     "scores_replayed": 466,
+     "max_abs_ln": 8.6e-08,
+     "card_clips_equal_to_mains": 233,
+     "score_files_equal_to_mains": 14,
+     "bank_rows_equal_to_the_stored": 195
+    },
+    "planted_faults_caught": "18 of 18",
+    "renders": 0
+   },
    "phase_board_tk_pre": {
     "tkp": "TKP-ok",
     "sha256": "9270e1dd628756035d803c3ca15d0e7ef44249ef663a16872bb8171f50b83ba1"

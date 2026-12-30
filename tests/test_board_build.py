@@ -137,6 +137,49 @@ def test_the_stored_parts_replay_lender_mix_sha256_for_sha256():
     assert np.array_equal(mid, (m["L"] + m["R"]) / 2) and np.array_equal(g2, gtr)
 
 
+def _nearly_silent(np, n, seed=1, quiet_db=8.0):
+    """A nearly silent guitar in two loudness steps: the quieter half reads under the meter's -70 LUFS gate, so a first
+    reading leaves it out and comes out too high (the flow audit's J-5)."""
+    from learn import song_aug as SA
+
+    y = np.random.default_rng(seed).standard_normal(n) * 0.1
+    y[n // 2:] *= 10 ** (-quiet_db / 20)
+    return y * 10 ** ((-67.0 - SA.lufs(y)) / 20)
+
+
+def test_a_nearly_silent_guitar_reaches_its_level_when_the_card_measures_it_again():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn import song_aug as SA
+
+    _, _, place, backing = _lender_like()
+    y = _nearly_silent(np, place["n"])
+    _, old = BB.mix_candidate(y, place, backing)
+    assert SA.lufs(old) < place["target_lufs"] - 1.0                                # one gain: over 1 dB too quiet
+    same, g0 = BB.settle(y, place["target_lufs"], B.CARD_ONCE)
+    assert same is y and g0 == 0.0                                                   # a sealed page's clip: untouched
+    held, g1 = BB.settle(y, place["target_lufs"], B.CARD_AGAIN)
+    _, new = BB.mix_candidate(held, place, backing)
+    assert abs(SA.lufs(new) - place["target_lufs"]) < 0.01
+    assert np.allclose(held, y * 10 ** (g1 / 20), rtol=1e-9, atol=0)                 # one gain in all, no other change
+    with pytest.raises(SystemExit, match="silent"):
+        BB.settle(np.zeros(place["n"]), place["target_lufs"], B.CARD_AGAIN)
+    with pytest.raises(SystemExit, match="card level"):
+        BB.settle(y, place["target_lufs"], "twice")
+
+
+def test_settle_refuses_a_guitar_that_stays_off_its_level(monkeypatch):
+    """`level_check` levels both clips before it compares them, so it can't see this: the levels as they are."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn import pipeline_fix as P
+
+    monkeypatch.setattr(P, "dfix_level", lambda y, target, lufs: (y, 0.0))
+    y = np.random.default_rng(2).standard_normal(96000) * 0.1
+    with pytest.raises(SystemExit, match="off its level"):
+        BB.settle(y, -40.0, B.CARD_AGAIN)
+
+
 PLACE_MIX_SHA = "cddcdce150189b603c4e5204c05df4bfbbae91796240fbce14156f392607e4ab"   # its source at origin/board 8c6a374f
 
 

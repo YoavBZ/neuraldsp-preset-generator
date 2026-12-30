@@ -75,6 +75,26 @@ def test_check_recipe_reads_the_editions_own_recipe_and_the_ledger(monkeypatch, 
         DS.check_recipe(_RR("x", "1.0.0"))
 
 
+def test_a_renderer_that_does_not_isolate_its_renders_is_refused(monkeypatch, tmp_path):
+    """The flow audit's RO-5: nothing noticed when this check was taken out."""
+    pytest.importorskip("numpy")
+    from learn import confirm_run as CR
+    from learn import pretrain_set as PS
+
+    avg = tmp_path / "avg.npy"
+    avg.write_bytes(b"avg")
+    monkeypatch.setattr(PS, "OUT", tmp_path)
+    monkeypatch.setattr(CR, "AVERAGE", avg)
+    (tmp_path / "recipe.json").write_text(json.dumps({"plugin_version": "1.1.1",
+                                                      "average_sha256": PS.file_sha256(avg)}))
+    rr = _RR("original", "1.1.1")
+    DS.check_recipe(rr)
+    for v in (False, None):
+        rr.r.isolate = v
+        with pytest.raises(SystemExit, match="not isolating"):
+            DS.check_recipe(rr)
+
+
 def test_the_checkouts_ledger_seals_the_x_recipe():
     e = DS.board_ledger_entry()
     assert e is not None and len(e[DS.RECIPE_X_PHASE]["recipe_sha256"]) == 64

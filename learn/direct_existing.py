@@ -177,10 +177,16 @@ def features(mix, stem, half, gain_db):
 
 
 def inference_gain_db(mix, target):
-    """The one gain that brings the 10-s crop's mix to the training median."""
+    """The one gain that brings the 10-s crop's mix to the training median. Exact silence stops: the meter reads it as
+    -70 LUFS, and a silent stock render would move an output gain by many dB (`product_path.cmd_render`)."""
+    import numpy as np
+
     from learn import song_aug as SA
 
-    return target - SA.lufs(mono(mix))
+    x = mono(mix)
+    if not np.any(x):
+        raise SystemExit("a silent input (every sample is zero): no gain can be read from it; render or separate again")
+    return target - SA.lufs(x)
 
 
 # --- stage F's inputs --------------------------------------------------------------------------------

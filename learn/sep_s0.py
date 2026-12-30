@@ -161,7 +161,8 @@ def pick_items(its, n=N_ITEMS, seed=SEED):
 
 
 def load_track(path, start_s, sr):
-    """A session track's 10-s section as [n, 2] (a mono file twice), at sr."""
+    """A session track's 10-s section at sr, in the file's own channels. -> (samples [n, channels], channel count): a
+    mono file is [n, 1], so take its one column before mixing it with an [n] signal ([n, 1] + [n] is [n, n])."""
     import numpy as np
     import soundfile as sf
     from scipy.signal import resample_poly

@@ -280,6 +280,23 @@ def test_p2_window_and_bank_checks():
     assert "section s1" in P.p2_problems(plan, {"w1": {"problems": []}}, {"s1": {"problems": ["x"]}})[0]
 
 
+def test_a_silent_band_is_a_problem_in_a_new_bank_and_a_stored_bank_keeps_its_check():
+    """The flow audit's D2: activity is relative to the crop's own loudest frame, so digital silence read as all active."""
+    np = pytest.importorskip("numpy")
+    silent = np.zeros((P.N_SEC, 2))
+    band = 0.05 * np.random.default_rng(3).standard_normal((P.N_SEC, 2))
+    old = P.bank_check_of({"windows": []})                                   # a stored pool or draw names no check
+    assert old == P.BANK_ACTIVITY and P.bank_check_of({"bank_check": P.BANK_CHECK}) == P.BANK_SOUNDING
+    assert P.bank_activity(silent, old) == {"A": 1.0, "B": 1.0}              # as the stored rows say
+    assert P.bank_activity(silent) == {"A": 0.0, "B": 0.0}
+    assert "active" in P.bank_problems(silent, ["01_Kick.wav"], P.bank_activity(silent))[0]
+    for quiet in (1.0, 10 ** (-40 / 20)):                                    # a quiet band that sounds stays in
+        assert P.bank_activity(band * quiet) == P.bank_activity(band * quiet, old) == {"A": 1.0, "B": 1.0}
+    assert P.bank_activity(band * 10 ** (-60 / 20)) == {"A": 0.0, "B": 0.0}     # its loudest frame under the floor
+    with pytest.raises(SystemExit, match="bank check"):
+        P.bank_check_of({"bank_check": "loud"})
+
+
 def test_a_preset_with_a_time_effect_is_refused():
     assert P.render_refusal({"settings": {}}) is None
     found = None
@@ -582,14 +599,14 @@ def test_the_pools_backing_screen_reads_the_banks_own_panned_mix(monkeypatch):
         arr = np.zeros((P.N_SEC, 2))
         if sec["start_s"] == 0.0:                        # active on both halves
             arr[:] = 0.1
-        else:                                            # half A silent in the mix the bank builds
+        elif sec["start_s"] == 10.0:                     # half A silent in the mix the bank builds; at 20 s all of it
             arr[P.N_SEC // 2:] = 0.1
         return arr, {}
 
     monkeypatch.setattr(P, "bank_section", fake_bank)
 
     class Info:
-        duration = 25.0
+        duration = 35.0
 
     monkeypatch.setattr(sf_mod, "info", lambda path: Info())
     from learn import cc_pool as CP
@@ -598,7 +615,7 @@ def test_the_pools_backing_screen_reads_the_banks_own_panned_mix(monkeypatch):
     scan = {str(CP.REFS / CP.RELEASED[key][3]): {"stems": {"01_Kick.wav": {"pass": True, "class": "drums"}}}}
     out, _ = P.backing_sections("one", None, scan, re.compile("click"), set())
     sk = P.session_key(CP.RELEASED[key][0], key)
-    assert out[sk]["sections"] == [0.0] and [c["start_s"] for c in calls[:2]] == [0.0, 10.0]
+    assert out[sk]["sections"] == [0.0] and [c["start_s"] for c in calls[:3]] == [0.0, 10.0, 20.0]
     assert calls[0]["sid"] == P.h12(f"{sk}@0.0")        # the same section id the plan and the bank use
 
 
