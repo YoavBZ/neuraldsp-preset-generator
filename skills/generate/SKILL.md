@@ -89,7 +89,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.py" REFERENCE.wav \
 Always pass `--regime`: the default, `probe`, skips the check that the window holds a
 guitar.
 
-Any common audio file works — mp3 included, no conversion step needed.
+WAV, FLAC, AIFF, Ogg and MP3 work as they are; an .m4a or .aac file has to be converted first, and the scripts print the command.
 
 **Check the window before you use the numbers.** `--excerpt` ranks windows by broadband
 activity, so on a dense master it ranks nothing and measures the middle of the file, which

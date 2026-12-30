@@ -219,6 +219,42 @@ def run_delay(args, py) -> None:
         die("The delay stage failed; fix it and run the same command again to resume.")
 
 
+# Run by the separate stage's own interpreter (this one may have no audio library): the song's length, or why nothing here
+# can read it, in analysis/io.py's words (it names the converter).
+SONG_CHECK = """
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import soundfile as sf
+try:
+    seconds = sf.info(sys.argv[1]).duration
+    sf.read(sys.argv[1], frames=1)
+except sf.LibsndfileError:
+    from analysis.io import load
+    try:
+        seconds = load(sys.argv[1]).duration_s
+    except ValueError as e:
+        print(json.dumps({"refused": str(e)}))
+        sys.exit(0)
+print(json.dumps({"duration_s": seconds}))
+"""
+
+
+def song_seconds(song, py):
+    """The song file's length in seconds, asked before the first stage; a file that is missing or that nothing here can
+    read stops with what to do about it. None when the check itself can't run: the stage then says what is wrong."""
+    if not pathlib.Path(song).exists():
+        die(f"The song file does not exist: {song}")
+    done = subprocess.run([str(py), "-c", SONG_CHECK, str(song), str(PLUGIN_ROOT)], cwd=PLUGIN_ROOT, capture_output=True,
+                          text=True)
+    try:
+        got = json.loads(done.stdout.splitlines()[-1])
+    except (IndexError, ValueError):
+        return None
+    if got.get("refused"):
+        die(f"{got['refused']}\n  Then run the same command with the converted file.")
+    return got.get("duration_s")
+
+
 def last_words(text: str) -> str:
     """(Pure.) The reason a stopped stage gave: its last line on stderr that is no progress bar, no warning and no
     indented line of a trace ("RuntimeError: ...", or a stage's own sentence). "" when there is none."""
@@ -276,6 +312,8 @@ def run_stages(args) -> dict:
                 w.get("version", "stem") != args.version):
             die(f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
                 f"{w.get('part_s')}, version {w.get('version', 'stem')}); use a new --work.")
+    else:
+        song_seconds(args.song, py["msst"])
     ans = args.work / "answers.json"
     if ans.exists() and json.loads(ans.read_text())["cls"] != args.cls:
         die(f"{args.work} was answered for another class; use a new --work.")
@@ -668,7 +706,8 @@ def delay_line(d: dict) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--song", help="the audio file of the song (any format the separator reads)")
+    ap.add_argument("--song", help="the audio file of the song: WAV, FLAC, AIFF, Ogg or MP3 (.m4a and .aac must be "
+                                   "converted first; the script says how)")
     ap.add_argument("--cls", choices=("clean", "crunch"), help="the part's class, from the song research")
     ap.add_argument("--part", type=float, nargs=2, metavar=("START", "END"), default=None,
                     help="the part's span in seconds (named by the user, or from research); the most typical steady "
