@@ -147,6 +147,100 @@ def window(song):
     return json.loads((song.work / "window.json").read_text())
 
 
+# --- PR-4: a part or a file whose every 10-s window is near the track's ends ------------------------------------------------
+
+NEAR = {"an intro of 10 s": (200.0, ["--part", "0", "10"], 0.0), "an intro of 11.9 s": (200.0, ["--part", "0", "11.9"], 1.9),
+        "the last 11 s": (200.0, ["--part", "189", "200"], 189.0), "a part past the end": (200.0, ["--part", "189", "230"], 189.0),
+        "a file of 12 s": (12.0, [], 1.0), "a file of 10 s": (10.0, [], 0.0)}
+
+
+@pytest.mark.parametrize("name", list(NEAR))
+def test_a_part_or_file_near_the_tracks_ends_is_read_and_said(song, name):
+    dur, extra, start = NEAR[name]
+    song.behave(duration_s=dur)
+    code, said = song.run(*extra)
+    assert code == 0 and song.out.exists(), said
+    assert window(song)["start_s"] == start
+    line = next(x for x in said.splitlines() if x.startswith("Window:"))
+    assert f"Window: {start:.1f} s" in line and "within 2 s of the track's start or end" in line and "farthest" in line
+    assert "steady" not in line
+    assert ("over the whole song" in line) if not extra else (f"in the part {float(extra[1]):.1f}-" in line)
+    song.calls()
+    code, said = song.run(*extra)                                         # the same command resumes: nothing runs again
+    assert code == 0 and song.calls() == [] and line in said
+
+
+@pytest.mark.parametrize("dur,extra,said", [(200.0, ["--part", "0", "9.9"], "at least 10 s"),
+                                            (200.0, ["--part", "193", "230"], "holds 7.0 s of this 200.0-s file"),
+                                            (200.0, ["--part", "230", "260"], "holds 0.0 s of this 200.0-s file"),
+                                            (8.0, [], "is 8.0 s long")])
+def test_under_ten_seconds_is_a_clear_stop(song, dur, extra, said):
+    song.behave(duration_s=dur)
+    code, got = song.run(*extra)
+    assert code not in (0, None) and said in got and ("10-s window" in got or "the window the model reads" in got)
+    assert ("--start" in got) == bool(extra) and "Traceback" not in got and song.calls() == [] and not song.out.exists()
+
+
+def test_a_ten_second_part_is_read_whatever_its_decimals(song):
+    """100.1 - 90.1 is a hair under 10 for the computer, and 12.04 - 10 a hair under 2.04, so the picker found no window
+    in some parts of exactly 10 s. Away from the track's ends nothing is said about them."""
+    code, said = song.run("--part", "90.1", "100.1")
+    assert code == 0 and window(song)["start_s"] == 90.1, said
+    for f in song.work.glob("*"):
+        f.unlink()
+    code, said = song.run("--part", "2.04", "12.04")
+    line = next(x for x in said.splitlines() if x.startswith("Window:"))
+    assert code == 0 and window(song)["start_s"] == 2.04 and "the only 10-s window in the part 2.0-12.0 s" in line
+
+
+def test_a_near_window_where_the_guitar_does_not_hold_steady_says_so(song):
+    song.behave(duration_s=200.0, separate={"steady": False})
+    assert "does not hold steady" in song.run("--part", "0", "11")[1]
+
+
+@pytest.mark.parametrize("asked", [[], ["--part", "0", "11"], ["--part", "30", "60"], ["--start", "2"]])
+def test_a_folder_of_a_window_near_the_ends_answers_its_own_part_only(song, asked):
+    assert song.run("--part", "0", "10")[0] == 0
+    song.calls()
+    code, said = song.run(*asked)
+    assert code not in (0, None) and "use a new --work" in said and song.calls() == []
+
+
+def test_every_other_part_reaches_the_stage_as_it_was_named():
+    """The learning session's condition: no other window for a song that works today. Where the picker has a window clear
+    of the ends the script adds nothing to the stage's command; it names one only where the picker has none."""
+    from learn import product_path as PP
+
+    n = near = 0
+    for dur in (10.0, 11.9, 12.0, 13.9, 14.0, 14.1, 20.0, 61.37, 200.0, 243.012):
+        ends = [x * 0.7 for x in range(int(dur / 0.7) + 4)]
+        for part in [None] + [[a, b] for a in ends for b in ends if b - a >= 10]:
+            got = M.near_window(part, dur)
+            if PP.candidate_starts(part or [0.0, dur], dur):
+                assert got is None, (dur, part)
+                n += 1
+            else:
+                lo, hi = (max(0.0, part[0]), min(dur, part[1])) if part else (0.0, dur)
+                assert (got is None) == (hi - lo < 10 - 1e-6), (dur, part, got)
+                if got is not None:
+                    assert lo - 1e-3 <= got and got + 10 <= hi + 1e-6
+                near += 1
+    assert n > 1000 and near > 100
+
+
+def test_a_named_part_or_moment_goes_to_the_stage_unchanged(song):
+    for extra in (["--part", "30", "60", "--part-from", "the user"], ["--start", "0"], []):
+        for f in song.work.glob("*"):
+            f.unlink()
+        code, _ = song.run(*extra)
+        (stage, sent), *rest = song.calls()
+        assert code == 0 and stage == "separate" and stages(rest) == ["answers", "render", "pick", "canary"]
+        want = [str(song.song.resolve()), "--out", str(song.work.resolve())]
+        want += ["--start", "0.0"] if extra == ["--start", "0"] else \
+            ["--part", "30.0", "60.0", "--part-from", "the user"] if extra else []
+        assert sent == want
+
+
 # --- PR-2: a finished folder answers its own song only -------------------------------------------------------------------------
 
 def test_a_changed_song_file_is_not_answered_with_the_old_preset(song):
