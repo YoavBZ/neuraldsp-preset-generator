@@ -279,7 +279,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by the same words in the notes, the `Search:` line and the warnings (2026-12-30; was c42d25cf...): "the model's"
     # then by that change's review (2026-12-30; was 0cdde220...): what to do about an unreadable search record, and two
     # record forms no code writes no longer stop the script
-    "scripts/model_preset.py": "cb16ce0a8dd25aaf51b75c1045daa7dbcde5e26464a68021087d35f7b7505efe",
+    # then by PR-5 of the audit's second list: a failed stage's message gives its reason and the research path
+    # (2026-12-30; was cb16ce0a...)
+    "scripts/model_preset.py": "7f75aa36302f4df4966d948413d2fe9c2899209118e0bade866ddceef6f4fa4e",
 }
 
 

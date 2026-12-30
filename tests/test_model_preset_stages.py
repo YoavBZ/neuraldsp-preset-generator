@@ -1,0 +1,182 @@
+"""From the song file to the preset's file in `scripts/model_preset.py` (the full-flow audit's second list, 2026-12-30):
+which window is asked for, what stops a run before a preset is made and what the user is told, a finished folder used
+for another song, and what the writer accepts.
+
+The stages run as real child processes of a stand-in interpreter: a script that writes what each stage writes and fails
+as a real one does. No numpy but where a test says so; nothing renders and nothing is separated."""
+
+from __future__ import annotations
+
+import ast
+import json
+import math
+import os
+import pathlib
+import re
+import struct
+import sys
+import zipfile
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import model_preset as M  # noqa: E402
+from format.parser import parse_file  # noqa: E402
+from format.structured import build  # noqa: E402
+
+EXAMPLE = REPO_ROOT / "samples" / "Example_Clean_PR12.xml"
+SETTINGS = {"parameters/outputGain": "7.3", "parameters/gateActive": "true", "pr12Amp/pr12Volume": "0.4"}
+PRESET = {"amp": "pr12", "cls": "clean", "select": 1, "settings": SETTINGS,
+          "distances": {"pr12": 0.1, "sw50r": 0.2, "ac20": 0.3},
+          "output_gain": {"from": 5.0, "to": 7.3, "wanted": 2.3, "shortfall": 0.0}}
+LUFS = {"pr12": [-14.0, -15.0], "sw50r": [-13.0, -16.0], "ac20": [-12.0, -14.0]}
+CANARY = {"render_sha256": "c" * 64, "plugin": "X", "plugin_version": "1.0.0", "same_as_release": True}
+
+STAND_IN = '''#!{python}
+"""A stage's stand-in: {{stage: {{"code", "err", "lufs", "level_db", "canary"}}}} in behave.json beside this file."""
+import json, os, pathlib, struct, sys, zipfile
+here = pathlib.Path(__file__).parent
+do = json.loads((here / "behave.json").read_text())
+a = sys.argv[1:]
+if a[0] == "-c":                                             # the script's own look at the song file
+    if "duration_s" in do:
+        print(json.dumps({{"duration_s": do["duration_s"]}}))
+        sys.exit(0)
+    os.execv({python!r}, [{python!r}, *a])
+stage = "canary" if a[0].endswith("route_canary.py") else a[2]
+with open(here / "calls.jsonl", "a") as f:
+    f.write(json.dumps([stage, a[3:]]) + "\\n")
+me = do.get(stage, {{}})
+if me.get("err"):
+    sys.stderr.write(me["err"])
+if me.get("code"):
+    sys.exit(me["code"])
+sys.path.insert(0, {repo!r})
+
+
+def npy(level_db):
+    x = struct.pack("<f", 10 ** (level_db / 20) if level_db is not None else 0.0) * 480000
+    head = "{{'descr': '<f4', 'fortran_order': False, 'shape': (480000,), }}"
+    head += " " * (-(len(head) + 11) % 64) + "\\n"
+    return b"\\x93NUMPY\\x01\\x00" + struct.pack("<H", len(head)) + head.encode() + x
+
+
+if stage == "separate":
+    import argparse
+    from learn import product_path as PP                     # the real stage's own choice of windows
+    p = argparse.ArgumentParser()
+    p.add_argument("song"); p.add_argument("--out"); p.add_argument("--start", type=float)
+    p.add_argument("--part", type=float, nargs=2); p.add_argument("--part-from"); p.add_argument("--version", default="stem")
+    b = p.parse_args(a[3:])
+    dur = do["duration_s"]
+    w = {{"song": b.song, "duration_s": dur, "version": b.version}}
+    if b.start is not None:
+        w.update(start_s=b.start, chosen_by="given")
+    else:
+        span = b.part or [0.0, dur]
+        starts = PP.candidate_starts(span, dur)
+        if not starts:
+            raise SystemExit(f"the part {{tuple(span)}} holds no 10-s window clear of the track's ends")
+        w.update(start_s=starts[0], part_s=list(span), part_from=b.part_from if b.part else "the whole song (no part named)",
+                 chosen_by="selector: the medoid tone of the windows " + me.get("how", "steady and present"))
+    w["window"] = {{"steady": me.get("steady", True)}}
+    out = pathlib.Path(b.out)
+    with zipfile.ZipFile(out / "window.npz", "w") as z:
+        z.writestr("mix.npy", npy(-14.0)); z.writestr("stem.npy", npy(me.get("level_db", -18.0)))
+    (out / "window.json").write_text(json.dumps(w))
+elif stage == "canary":
+    pathlib.Path(a[a.index("--out") + 1]).write_text(json.dumps(do.get("canary", {canary!r})))
+else:
+    d = pathlib.Path(a[3])
+    name, body = {{"answers": ("answers.json", {{"cls": "clean"}}), "render": ("renders.json", {{"lufs": do.get("lufs", {lufs!r})}}),
+                  "pick": ("preset.json", {preset!r})}}[stage]
+    (d / name).write_text(json.dumps(body))
+'''
+
+
+class Song:
+    """A song file, a work folder and the command, on the stand-in stages."""
+
+    def __init__(self, root, monkeypatch, capsys):
+        self.root, self.capsys = root, capsys
+        self.song, self.work, self.out = root / "song.wav", root / "w", root / "o.xml"
+        self.song.write_bytes(b"a song")
+        self.py = root / "stand-in" / "python"
+        self.py.parent.mkdir()
+        self.py.write_text(STAND_IN.format(python=sys.executable, repo=str(REPO_ROOT), canary=CANARY, lufs=LUFS, preset=PRESET))
+        self.py.chmod(0o755)
+        self.behave(duration_s=200.0)
+        monkeypatch.setattr(M, "ADOPTED", EXAMPLE)
+        monkeypatch.setattr(M, "template_for", lambda amp, cls: EXAMPLE)
+        monkeypatch.setattr(M, "interpreters", lambda: {r: self.py for r in ("msst", "torch", "main")})
+
+    def behave(self, **do):
+        (self.py.parent / "behave.json").write_text(json.dumps(do))
+
+    def calls(self):
+        """The stages run since the last look: [(stage, its arguments)]."""
+        p = self.py.parent / "calls.jsonl"
+        got = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+        p.unlink(missing_ok=True)
+        return got
+
+    def run(self, *extra, route="model"):
+        """The command. -> (exit code, what it printed on both streams)."""
+        code = 0
+        try:
+            M.run(M.build_parser().parse_args(["--song", str(self.song), "--cls", "clean", "--work", str(self.work), "--out",
+                                               str(self.out), "--force", "--route", route, *extra]))
+        except SystemExit as e:
+            code = e.code
+        got = self.capsys.readouterr()
+        return code, got.out + got.err
+
+
+@pytest.fixture
+def song(tmp_path, monkeypatch, capfd):
+    return Song(tmp_path, monkeypatch, capfd)                  # capfd: the children's own output too
+
+
+def stages(calls):
+    return [c[0] for c in calls]
+
+
+def window(song):
+    return json.loads((song.work / "window.json").read_text())
+
+
+# --- PR-5: why a stage failed, and the way on ----------------------------------------------------------------------------------------
+
+TRACE = ('Traceback (most recent call last):\n  File "x.py", line 3, in f\n    g()\nRuntimeError: the net is gone\n')
+
+
+@pytest.mark.parametrize("stage", ["separate", "answers", "render", "pick"])
+@pytest.mark.parametrize("err,why", [
+    ("50%|#####\r100%|##########\nthe model's training inputs are not here\n", "the model's training inputs are not here"),
+    (TRACE + "/x/resource_tracker.py:400: UserWarning: leaked semaphores\n  warnings.warn(\n", "RuntimeError: the net is gone"),
+    ("", "exit code 3, and it said nothing")])
+def test_a_failed_stage_gives_its_reason_and_the_research_path(song, stage, err, why):
+    song.behave(duration_s=200.0, **{stage: {"code": 3, "err": err}})
+    code, said = song.run()
+    assert code not in (0, None) and not song.out.exists()
+    assert err.splitlines()[-1] in said if err else True                       # what the stage prints still shows
+    tail = said[said.rindex("error: "):]
+    assert f"The {stage} stage failed: {why}" in tail and "answer by research" in tail and "same command" in tail
+    assert stages(song.calls())[-1] == stage
+
+
+def test_a_stages_own_child_that_lives_on_does_not_hold_the_run(tmp_path, capfd):
+    """A render server that outlives its stage keeps the stage's stderr open: the run goes on when the stage ends."""
+    import signal
+    import time
+
+    p = tmp_path / "stage.py"
+    p.write_text("import subprocess, sys\nq = subprocess.Popen(['/bin/sleep', '30'])\nprint(q.pid, file=sys.stderr)\n"
+                 "sys.stderr.write('the last words\\n')\nsys.exit(4)\n")
+    t0 = time.monotonic()
+    code, said = M.run_stage([sys.executable, str(p)])
+    took = time.monotonic() - t0
+    os.kill(int(capfd.readouterr().err.split()[0]), signal.SIGTERM)
+    assert (code, said) == (4, "the last words") and took < 20
