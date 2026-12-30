@@ -766,7 +766,7 @@ def _run_arm(arm: str, renderer, target, probe_di, space, seed, budget, profile,
     measure what each stage adds.
 
     The render counts are not comparable by design, and the table says so: this
-    helper returns zero for `recipe`, one for inversion's delta, and the search
+    helper returns zero for `recipe`, one or two for inversion's delta, and the search
     budget for `full`; `compare_baselines` then adds the final render that scores
     each answer. The question is what the extra renders buy, so every cost has to
     travel with the answer.
@@ -803,7 +803,11 @@ def _run_arm(arm: str, renderer, target, probe_di, space, seed, budget, profile,
 
 def _invert_from(renderer, target, probe_di, space, seed, profile, invert, search,
                  pack_id: str, amp: Optional[str], reference_audio=None):
-    """The seed with everything calculable calculated, and the one render it cost."""
+    """The seed with everything calculable calculated, and the renders it cost: one, and
+    another where the seed's own tremolo is audible.
+
+    `reference_audio` is the target's own render, whatever the profile weights: the
+    tremolo is read from it, and without it is left as the seed has it."""
     from analysis import io
     from analysis.fingerprint import fingerprint
 
@@ -814,13 +818,19 @@ def _invert_from(renderer, target, probe_di, space, seed, profile, invert, searc
         )
     evaluator = search.Evaluator(renderer, target, probe_di, space, profile=profile,
                                  recipe=seed, reference_audio=reference_audio)
-    rendered = renderer.render(probe_di, evaluator._settings(seed))
+    settings = evaluator._settings(seed)
+    rendered = renderer.render(probe_di, settings)
     printed = fingerprint(io.from_samples(rendered.audio,
                                           rendered.metadata.sample_rate),
                           regime="probe", excerpt_s=None)
+    shared_di = None if reference_audio is None else invert.SharedDI(
+        target=reference_audio, render=rendered.audio, di=probe_di,
+        sample_rate=rendered.metadata.sample_rate, settings=settings)
     calculated = invert.invert(target, printed, amp=amp, pack_id=pack_id,
-                               renderer=renderer, current_settings=seed)
-    return invert.apply_to(seed, calculated.as_settings(), space), 1
+                               renderer=renderer, current_settings=seed,
+                               shared_di=shared_di)
+    spent = 1 + invert.extra_renders(calculated)
+    return invert.apply_to(seed, calculated.as_settings(), space), spent
 
 
 # --- fixed-topology targets -------------------------------------------------

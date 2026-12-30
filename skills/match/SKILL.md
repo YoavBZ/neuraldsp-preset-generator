@@ -30,7 +30,8 @@ live amp or channel, `tone_knowledge`, and `learned_notes` paths.
 Choose the most conservative true reference regime:
 
 - `paired_di` (confidence 1.0): the reference is a reamp of the exact
-  `--probe-di` performance. Use `paired-v2` only here.
+  `--probe-di` performance. Use `--loss-profile paired-v3` here, and only here; the
+  command's own default is `unpaired-v3`. `paired-v2` stays for reproducing earlier runs.
 - `isolated_stem` (0.85): an original multitrack guitar stem.
 - `separated_stem` (0.55): guitar extracted from a mix by source separation.
 - `mix` (0.35): a finished mix containing other instruments and mastering.
@@ -79,7 +80,8 @@ measurement are the guitar rather than the rhythm section.
 Report the regime, confidence, duration, channel count, level, spectral tilt and
 roll-off, dynamics, delay measurements, the RT60 estimate (not a reverb
 measurement on played material — say so), harmonic confidence, and every
-caveat. The harmonic figures (odd/even, HNR, fizz) are measured on one steady
+caveat. The `pulse` line is the level's own rise and fall, often just the playing:
+don't report it as a tremolo. The harmonic figures (odd/even, HNR, fizz) are measured on one steady
 note, and between two performances they did no better than chance at
 picking the setting; the default `unpaired-v3` profile does not score them, so do not read
 distortion character from them. A missing measurement is not zero.
@@ -127,6 +129,28 @@ it: it read ordinary playing as a tremolo on about half the development amp trac
 (audit D-M7). If research says the part has a tremolo, switch `tremolo/tremoloActive` on
 in the template yourself and set its rate and depth by research; the match then tries
 them from there.
+
+For a reamp of the same DI (`paired_di`) the inversion compares it with the template's own
+render, and sets a tremolo only if the reamp has a steady rise and fall that the render
+lacks. Most real ones are missed, which is a loss: moderate ones (under about 6 dB), one that
+goes round once to the beat (at a slow beat, or on a line of single notes at any beat), and a
+deep one that chops the sound in short dips instead of a smooth wave. Never take "left" as
+proof that there is none, and expect to switch one on yourself. Now and then slow or very even
+playing can still be taken for a faint tremolo: say so if research names none. It also
+switches the template's tremolo off when the reamp does not show it, even if the reamp has
+another one of its own, faint or strong. If research or the user says the part has a tremolo, read what the run says about it,
+and if it was missed, switch it on in the finished preset, not in the template: there the same
+reading may switch it off again. An audible tremolo in the template costs one
+render outside the budget.
+
+The search still tries the tremolo's switch and knobs, and it can switch on a faint one that
+the reamp does not have: look at the tremolo's rows in `search.coverage`, and if it ended on and
+nothing names one, say so. `paired-v3` no longer scores the pulse of the level, which on played
+parts is mostly the playing, so don't count on the search to keep or find a real one either.
+In the test of this version the one target with a tremolo of audible size lost it, and the
+starting preset's own was switched off. If the part has a tremolo, set it by hand afterwards,
+in the finished preset. A run with a DI that is not a reamp of it (a stem or a mix,
+`unpaired-v3`) keeps the old score, which still counts the pulse of the playing.
 
 Use `--renderer synthetic` when the plugin is unavailable. It completes the full
 workflow without the plugin, but its scores describe a Python approximation of
@@ -203,6 +227,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/match_preset.py" \
   --shortlist 3 --out-dir RUN_DIR
 ```
 
+For a reamp of the same DI, use `--reference-mode paired_di --loss-profile paired-v3`
+instead, with `--paired-provenance` when there is a sidecar.
+
 **What it tries.** First the search over the controls that move the score most. Then,
 from the best settings found, each on its own:
 
@@ -262,7 +289,9 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   were calculated, which were searched and which the sensitivity screen froze;
 - every shortlisted score, worst ±6 dB score, named objective vector, and
   plain-language differences between candidates. These scores are the search's own
-  objective (`unpaired-v3`, or `paired-v2` on a paired run). The judge replaced the
+  objective (`unpaired-v3`, or `paired-v3` on a paired run). Under
+  `paired-v3`, when no echo was read in the reference, an ambience of 0 means that none
+  was read on either side, not that the reverb and delay match. The judge replaced the
   v3 objective as the measure of closeness
   ([measuring-closeness.md](../../docs/measuring-closeness.md)), and no search's own
   objective is evidence of closeness: report them as what the search optimised. Quote
@@ -278,8 +307,12 @@ give the user `RUN_DIR/report.html` for the full plots. Surface all of the follo
   since the final score can't hear them.
 
 A lower score says the search's objective preferred a candidate, not that it is
-closer. Trying every control has not been shown to end closer than the search alone: on
-six known targets, by the score and unheard, ln -0.155 [-0.395, +0.085], and -0.037
+closer. **This version is not shown closer.** On 12 known Morgan X presets it was not shown
+closer or further than 0.7.146, by the score and unheard: mean ln -0.09, 90% [-0.30, +0.13];
+5 closer, 2 level, 5 further. An average cost of up to 0.13, about 14%, is not ruled out. So
+don't call it closer, more accurate or "no worse". In 0.7.146's own read, trying every control
+was not shown to end closer than the search alone either: on six known targets, by the score and
+unheard, ln -0.155 [-0.395, +0.085], and -0.037
 [-0.074, +0.0005] without the largest pair (worked out after the read). It used about
 twice the renders, so more controls and more renders are not told apart. At equal renders there is only the synthetic chain: the
 declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases); a later check on 25

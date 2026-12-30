@@ -55,6 +55,17 @@ def test_fingerprint_text_mode_is_readable(dark):
     assert "0.000000–4.000000 s of 4.000000 s" in out
 
 
+def test_fingerprint_text_does_not_call_the_levels_pulse_a_tremolo(capsys):
+    from analysis.fingerprint import Fingerprint
+    from scripts.fingerprint import print_text
+
+    print_text(Fingerprint(modulation={"am_rate_hz": 4.0, "am_depth": 0.3, "am_confidence": 1.0}))
+    out = capsys.readouterr().out
+    line = next(line for line in out.splitlines() if "4.0 Hz" in line)
+    assert line.split()[0] == "pulse" and "0.30" in line and "not a tremolo reading" in line
+    assert "\n  tremolo" not in out
+
+
 def test_fingerprint_text_does_not_call_dry_note_decay_reverb(tmp_path):
     dry = fx.write_wav(
         tmp_path / "dry-plucks.wav",

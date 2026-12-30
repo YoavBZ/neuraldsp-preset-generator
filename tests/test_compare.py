@@ -338,6 +338,11 @@ def test_later_profiles_leave_the_frozen_file_alone(tmp_path, monkeypatch):
         "5ba11bffadc2cb1210e3d515949c67f21be0cd4e92287253690730ab3dcfd183")
     frozen = json.loads(C.PROFILE_PATH.read_text(encoding="utf-8"))
     assert "unpaired-v2" not in frozen and "paired-v2" not in frozen
+    # The later files are not edited either: the numbers made with them still stand.
+    for later, digest in zip(C.PROFILE_PATHS[1:], (
+            "701eebd8ebd0d317b1876dc7c66d5d9187f7627bc49967666c84af468343a9e8",
+            "abb5b11fc4cfb321274d4e5c859229a649527f9ffe5247259abd595f2614fa95")):
+        assert hashlib.sha256(later.read_bytes()).hexdigest() == digest, later.name
     assert {"unpaired-v2", "paired-v2"} <= set(list_profiles())
 
     clash = tmp_path / "clash.json"
@@ -352,6 +357,7 @@ def test_a_missing_reamp_suggests_the_current_unpaired_profile():
 
     assert unpaired_counterpart("paired-v1") == "unpaired-v1"
     assert unpaired_counterpart("paired-v2") == "unpaired-v3"
+    assert unpaired_counterpart("paired-v3") == "unpaired-v3"
     assert unpaired_counterpart("something-else") == "unpaired-v3"
 
 
@@ -383,3 +389,166 @@ def test_every_profile_file_ships_with_the_package():
     line = re.search(r'^analysis = \[(.*)\]$', section, re.MULTILINE).group(1)
     shipped = set(re.findall(r'"([^"]+)"', line))
     assert {path.name for path in C.PROFILE_PATHS} <= shipped
+
+
+# --- paired-v3, and what must not move ----------------------------------------
+
+OLD_PROFILES = ("unpaired-v1", "unpaired-v2", "unpaired-v3", "paired-v1", "paired-v2")
+PULSES = ("am_depth", "am_rate")
+
+
+def _side(second=False, echo=False, readings=False, confidence=0.6):
+    """A fingerprint built by hand, one of two that differ in every dimension.
+    `readings` adds the pulse and the reverb time; `echo` a delay."""
+    n = float(second)
+    time_fx = {"delay_ms": 300.0 + 10 * n, "delay_confidence": 0.5 if echo else 0.05,
+               "delay_feedback_est": 0.3 + 0.1 * n}
+    modulation = {"am_rate_hz": None, "am_depth": None, "am_confidence": 0.0}
+    if readings:
+        time_fx.update(rt60_s=0.8 + n, rt60_confidence=0.6)
+        modulation = {"am_rate_hz": 3.0 + 4 * n, "am_depth": 0.2 + 0.1 * n,
+                      "am_confidence": min(1.0, confidence + 0.2 * n)}
+    return Fingerprint(
+        source={"channels": 2, "regime": "probe", "lufs_i": -23.0 + n},
+        spectrum={"band_centres_hz": [125.0, 500.0, 2000.0],
+                  "band_db": [-4.0, 0.0, -2.0 + 3 * n], "tilt_db_per_decade": -6.0 + n,
+                  "centroid_hz": {"p50": 1500.0 + 200 * n},
+                  "rolloff85_hz": {"p50": 3000.0 + 500 * n}},
+        dynamics={"crest_db": 12.0 - n, "attack_ms": 10.0 + 5 * n, "decay_db_per_s": 6.0 + n,
+                  "lra_lu": 4.0 + n, "rms_percentiles_db": {"p10": -40.0, "p90": -20.0 + n}},
+        harmonic={"confidence": 0.8, "hnr_db": 20.0 - 4 * n, "odd_even_ratio": 1.0 + 0.2 * n,
+                  "hf_residual_index": 0.1},
+        time_fx=time_fx, modulation=modulation,
+        spatial={"width": 0.3 + 0.1 * n, "correlation": 0.8},
+        cepstral={"mfcc_mean": [-200.0, 50.0, 10.0 + 4 * n]},
+    )
+
+
+ECHOES = {"none": (False, False), "target": (True, False),
+          "candidate": (False, True), "both": (True, True)}
+
+
+def _compared(profile, echo, readings, **sides):
+    target, candidate = ECHOES[echo]
+    return compare(_side(echo=target, readings=readings, **sides),
+                   _side(second=True, echo=candidate, readings=readings, **sides),
+                   profile=profile, residual_db=-11.0, prior_deviation=0.4)
+
+
+# What `compare` and `scalar` gave for these pairs on 10eb508a (0.7.146), before the
+# `no_echo_agrees` key existed: copied from a run of that commit, not from this code.
+# The totals: without and with the readings.
+WAS = {
+    "unpaired": {
+        "others": {"timbre": 0.3942809041582064, "dynamics": 0.26666666666666666,
+                   "level": 0.3333333333333333, "harmonic": 0.26666666666666666,
+                   "spatial": 0.3333333333333335, "residual": 1.0,
+                   "prior_deviation": 0.4, "complexity": None},
+        "both": {"delay_time": 0.25, "delay_feedback": 0.5000000000000001},
+        "pulse": {"am_depth": 0.4000000000000002, "am_rate": 3.0}, "rt60": 2.5},
+    "paired": {
+        "others": {"timbre": 0.5747546895706428, "dynamics": 0.4166666666666667,
+                   "level": 0.5, "harmonic": 0.39999999999999997,
+                   "spatial": 0.5000000000000001, "residual": 1.0,
+                   "prior_deviation": 0.4, "complexity": None},
+        "both": {"delay_time": 0.5, "delay_feedback": 0.8333333333333336},
+        "pulse": {"am_depth": 0.6000000000000001, "am_rate": 6.0}, "rt60": 4.0},
+}
+WAS_TOTAL = {
+    "unpaired-v1": {"none": (0.3409916974600898, 0.6312907991041214),
+                    "one": (0.45867175148507383, 0.5881360371993595),
+                    "both": (0.34706460862793087, 0.5176003229136452)},
+    "unpaired-v2": {"none": (0.3409916974600898, 0.5836717514850739),
+                    "one": (0.45867175148507383, 0.5420050848184071),
+                    "both": (0.34706460862793087, 0.4653681800565023)},
+    "unpaired-v3": {"none": (0.3566390723639683, 0.6365059322881417),
+                    "one": (0.4906725989548083, 0.5878948211770306),
+                    "both": (0.3604642656214749, 0.49848509895480825)},
+    "paired-v1": {"none": (0.5922165909521894, 1.072398916238907),
+                  "one": (0.6587934740620359, 0.968997555694689),
+                  "both": (0.604371705354553, 0.8851880318851654)},
+    "paired-v2": {"none": (0.5922165909521894, 1.034303678143669),
+                  "one": (0.6587934740620359, 0.9091336101164578),
+                  "both": (0.604371705354553, 0.8193376917491108)},
+}
+
+
+@pytest.mark.parametrize("readings", (False, True))
+@pytest.mark.parametrize("echo", ECHOES)
+@pytest.mark.parametrize("profile", OLD_PROFILES)
+def test_the_earlier_profiles_give_the_numbers_they_gave(profile, echo, readings):
+    was = WAS[profile.split("-")[0]]
+    ambience = {"none": {}, "both": was["both"]}.get(echo, {"delay_present": 1.0})
+    if readings:
+        ambience = {**ambience, **was["pulse"]}
+        if profile.endswith("-v1"):
+            ambience["rt60"] = was["rt60"]
+
+    found = _compared(profile, echo, readings)
+    assert found.detail["ambience"] == pytest.approx(ambience, abs=1e-12)
+    assert (found["ambience"] is None) == (not ambience), "no echo and no reading: unmeasured"
+    others = {k: v for k, v in found.values.items() if k != "ambience"}
+    assert others.pop("complexity") is None
+    assert others == pytest.approx(
+        {k: v for k, v in was["others"].items() if k != "complexity"}, abs=1e-12)
+    total = WAS_TOTAL[profile].get(echo) or WAS_TOTAL[profile]["one"]
+    assert scalar(found) == pytest.approx(total[readings], abs=1e-12)
+
+
+def test_paired_v3_is_paired_v2_without_the_two_pulse_scales():
+    v2, v3 = load_profile("paired-v2"), load_profile("paired-v3")
+    assert v3["weights"] == v2["weights"]
+    assert v3["scales"] == {k: v for k, v in v2["scales"].items()
+                            if k not in ("am_rate_hz", "am_depth")}
+    assert set(v3) - set(v2) == {"no_echo_agrees"} and v3["no_echo_agrees"] is True
+    assert not any("no_echo_agrees" in load_profile(name) for name in OLD_PROFILES)
+
+
+@pytest.mark.parametrize("confidence", (0.0, 0.1, 0.6, 1.0))
+@pytest.mark.parametrize("echo", ECHOES)
+def test_paired_v3_never_scores_the_pulse(echo, confidence):
+    found = _compared("paired-v3", echo, True, confidence=confidence)
+    assert not set(found.detail["ambience"]) & set(PULSES)
+    if confidence:
+        assert set(_compared("paired-v2", echo, True, confidence=confidence)
+                   .detail["ambience"]) >= set(PULSES)
+    # And the pulse moves nothing else: the same number with it and without it.
+    assert scalar(found) == scalar(_compared("paired-v3", echo, False))
+
+
+def test_under_paired_v3_no_echo_on_either_side_is_agreement():
+    for readings in (False, True):
+        none = _compared("paired-v3", "none", readings)
+        assert none["ambience"] == 0.0
+        assert none.detail["ambience"] == {"delay_present": 0.0}
+        for one in ("target", "candidate"):
+            found = _compared("paired-v3", one, readings)
+            assert found["ambience"] == 1.0
+            assert found.detail["ambience"] == {"delay_present": 1.0}
+        both = _compared("paired-v3", "both", readings).detail["ambience"]
+        assert both == _compared("paired-v2", "both", False).detail["ambience"]
+        assert set(both) == {"delay_time", "delay_feedback"}
+
+
+def test_with_no_echo_paired_v3_is_paired_v2_with_its_pulse_terms_at_zero():
+    """No weight and no scale moves: only the pulse part leaves the total."""
+    v2, v3 = (_compared(profile, "none", True) for profile in ("paired-v2", "paired-v3"))
+    assert set(v2.detail["ambience"]) == set(PULSES) and v2["ambience"] > 0
+    without = Objectives(values={**v2.values, "ambience": 0.0}, profile="paired-v2")
+    assert scalar(v3) == scalar(without)
+    assert {k: v for k, v in v3.values.items() if k != "ambience"} == {
+        k: v for k, v in v2.values.items() if k != "ambience"}
+
+
+def test_under_paired_v3_an_echo_the_target_lacks_always_costs():
+    """What the key is for. Unmeasured without an echo and 1 with one, ambience would
+    lower any total above 1 for a false echo; `far` is such a total."""
+    def far(echo):
+        found = _compared("paired-v3", echo, False)
+        found.values["timbre"] = 5.0
+        return found
+
+    none, false_echo = far("none"), far("candidate")
+    assert scalar(false_echo) > scalar(none) > 1.0
+    dropped = Objectives(values={**none.values, "ambience": None}, profile="paired-v3")
+    assert scalar(false_echo) < scalar(dropped)

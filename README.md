@@ -469,9 +469,26 @@ measured, and says of every control it did not try why not. With a DI, a small
 `--budget` is refused with the number needed; `--passes off` gives the old search, at 300
 renders. It takes about 6 to 9 minutes with a 4 s DI, against 3 to 4 for the old search.
 
-It is not shown to end closer in general. On six Morgan X test presets, by our own score and
-with nobody listening, none ended further from the target, and most of the average gain came
-from one of them ([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).
+When the recording is a reamp of that very DI, the calculation before the search is meant to set a
+tremolo only if the recording has one that your starting preset's own sound lacks (0.7.148). Before,
+it often took the rhythm of the playing for a tremolo; now that is rare. The search can still switch
+on a faint one. The price: it misses most real tremolos, even some very strong ones, so expect to
+switch one on yourself. And if your starting preset has a tremolo, it is switched off when the
+recording does not show it, even if the recording has another one of its own. If you know the part
+has one, look at the finished preset, and switch it on there if it is missing. For any other
+recording the tremolo is left as the starting preset has it.
+
+For such a reamp, add `--reference-mode paired_di --loss-profile paired-v3`, as the match skill
+does. The search's score then no longer compares the pulse of the level, which on played parts is
+mostly the playing (0.7.148). A real tremolo can still get lost in the search. A stem or a mix with
+a DI keeps the old score, which still counts the pulse of the playing.
+
+None of this is shown to end closer. On 12 known Morgan X presets, by our own score and with nobody
+listening, this version was not shown closer or further than 0.7.146: some presets ended closer, as
+many further, and a cost on average is not ruled out
+([the read](docs/tone-matching-plan.md#12u-the-searchs-score-without-the-playings-pulse)). Nor was
+0.7.146, the first to try every control, shown closer than the search before it
+([its read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).
 
 Without a DI it refuses and says to keep the template: on 43 recordings per amp,
 no search or calculation without a DI was shown to end closer to the recording

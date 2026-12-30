@@ -148,7 +148,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "the template's amp/channel selector)")
     ap.add_argument("--loss-profile", default="unpaired-v3",
                     help="how the objective dimensions are weighted "
-                         "(unpaired-v3, paired-v2; unpaired-v2, which also "
+                         "(unpaired-v3; paired-v3 for a reamp of the same "
+                         "DI; paired-v2, which also compares the level's pulse, "
+                         "mostly the playing's own; unpaired-v2, which also "
                          "compares a harmonic character that follows the passage "
                          "more than the amp, and the -v1 profiles, which also "
                          "compare an RT60 that does not measure reverb on played "
@@ -518,14 +520,15 @@ def main() -> None:
 
     dropped: list = []
     inversion_detail = None
+    tremolo_renders = 0
     if args.no_invert:
         caveats.append("--no-invert was given, so nothing was calculated and the "
                        "search started from the template alone")
         calculated = None
         inverted_values = None
     else:
-        printed = _render_fingerprint(renderer, probe_di,
-                                      evaluator._settings(seed), extra)
+        settings = evaluator._settings(seed)
+        printed, rendered = _render_and_measure(renderer, probe_di, settings, extra)
         amp = (signal_path_arg or space.amp_prefix(seed)
                or invert.selected_signal_path(args.pack, seed))
         if amp is None:
@@ -547,7 +550,11 @@ def main() -> None:
                 "  Pass --amp with one of the pack's signal paths, or use a "
                 "template whose selector is mapped by the pack.")
         calculated = invert.invert(target, printed, amp=amp, pack_id=args.pack,
-                                   renderer=renderer, current_settings=seed)
+                                   renderer=renderer, current_settings=seed,
+                                   shared_di=_shared_di(reference, target, rendered,
+                                                        probe_di, settings))
+        tremolo_renders = invert.extra_renders(calculated)
+        extra.extend([1] * tremolo_renders)
         inversion_detail = dict(calculated.detail)
         seed = invert.apply_to(seed, calculated.as_settings(), space)
         inverted_values = dict(seed)
@@ -737,6 +744,7 @@ def main() -> None:
     outside_sources = {
         "template": evaluator.renders,
         "inversion_probe": 0 if args.no_invert else 1,
+        "template_without_tremolo": tremolo_renders,
         "report_candidates": len(result.shortlist),
         "guitar_check": 0 if guitar_check is None else guitar_check["renders"],
     }
@@ -797,6 +805,8 @@ def main() -> None:
     outside_sources = "the template, "
     if not args.no_invert:
         outside_sources += "the inversion's probe and "
+    if tremolo_renders:
+        outside_sources += "the template with its tremolo off and "
     outside_sources += "one per shortlisted candidate for the report"
     if guitar_check is not None:
         outside_sources += (f", and {guitar_check['renders']} for the guitar check "
@@ -1522,7 +1532,12 @@ def _template_amp(template: pathlib.Path):
 
 
 def _render_fingerprint(renderer, di, settings, counter=None):
-    """Render and measure, counting the render if the caller tracks render counts.
+    """What `settings` measure as, through `di`."""
+    return _render_and_measure(renderer, di, settings, counter)[0]
+
+
+def _render_and_measure(renderer, di, settings, counter=None):
+    """(fingerprint, render), counting the render if the caller tracks render counts.
 
     These renders sit outside the search's budget and outside its accounting: the
     template's own render, the optional inversion probe, and one per shortlisted candidate
@@ -1537,7 +1552,21 @@ def _render_fingerprint(renderer, di, settings, counter=None):
     if counter is not None:
         counter.append(1)
     return fingerprint(io.from_samples(rendered.audio, rendered.metadata.sample_rate),
-                       regime="probe", excerpt_s=None)
+                       regime="probe", excerpt_s=None), rendered
+
+
+def _shared_di(reference, target, rendered, di, settings):
+    """The three recordings the tremolo is read from, at the render's rate, with the
+    excerpt the reference was measured on so that all three are cut to it."""
+    from analysis import io
+    from match.invert import SharedDI
+
+    rate = rendered.metadata.sample_rate
+    return SharedDI(
+        target=io.resample(reference.samples, reference.sample_rate, rate),
+        render=rendered.audio, di=di, sample_rate=rate, settings=settings,
+        start_s=target.source.get("excerpt_start_s"),
+        end_s=target.source.get("excerpt_end_s"))
 
 
 def _budget_lines(need, given: Optional[int]) -> List[str]:

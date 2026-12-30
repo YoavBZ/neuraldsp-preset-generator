@@ -170,6 +170,8 @@ def test_a_match_produces_a_spec_a_preset_and_a_report(audio, tmp_path):
     assert len(trims) == 2
     assert all("values_before" not in record for record in trims)
     assert summary["inversion"]["detail"]["signal_path"] == "sw50r"
+    assert summary["inversion"]["detail"]["tremolo"]["answer"] == "left"
+    assert "the tremolo is left as the template has it" in done.stdout
     assert not any(change["path"] == "/selectedAmp"
                    for change in summary["inversion"]["changes"]), (
         "explicit --amp must select SW50R before the inversion probe is rendered"
@@ -184,6 +186,7 @@ def test_a_match_produces_a_spec_a_preset_and_a_report(audio, tmp_path):
     assert command["outside_budget_by_source"] == {
         "template": 1,
         "inversion_probe": 1,
+        "template_without_tremolo": 0,      # the template's is off: nothing to hear without
         "report_candidates": 2,
         "guitar_check": 0,          # a DI was given, so no guitar check ran
     }
@@ -1659,7 +1662,7 @@ def _paired(audio):
     return ("--template", TEMPLATE, "--reference", audio / "paired-ref.wav",
             "--reference-mode", "paired_di", "--probe-di", audio / "probe.wav",
             "--paired-provenance", audio / "paired-ref.wav.paired.json", "--amp", "sw50r",
-            "--loss-profile", "paired-v2")
+            "--loss-profile", "paired-v3")
 
 
 class _Unsteady:
@@ -1711,6 +1714,40 @@ def test_a_match_with_a_di_tries_every_live_control_and_accounts_for_it(tried):
     calculated = {path for path, row in search["coverage"].items() if row.get("calculated")}
     assert calculated == {change["path"].lstrip("/")
                           for change in summary["inversion"]["changes"]}
+
+
+def test_a_paired_match_scores_every_render_without_the_playings_pulse(tried):
+    """The profile the skill's paired command names, from the start to the answers. These
+    renders do have a pulse, which `paired-v2` would have scored."""
+    from analysis.compare import compare
+    from analysis.fingerprint import Fingerprint
+    from match.store import open_store
+
+    out, _, summary = tried
+    assert summary["loss_profile"] == "paired-v3"
+    target = Fingerprint.from_dict(summary["reference"]["fingerprint"])
+    pulses, halves, scored = 0, 0, {}
+    with open_store(out) as store:
+        assert [run.loss_profile for run in store.runs()] == ["paired-v3"]
+        for trial in store.trials(summary["run_id"]):
+            if not trial.objectives:
+                continue
+            printed = dict(trial.fingerprint)
+            passages = printed.pop("halves", None) or {}
+            heard = Fingerprint.from_dict(printed)
+            assert trial.objectives["ambience"] == compare(target, heard, "paired-v3")["ambience"]
+            pulses += "am_rate" in compare(target, heard, "paired-v2").detail["ambience"]
+            for name in ("whole", "a", "b"):
+                terms = (passages.get(name) or {}).get("ambience", {})
+                assert not set(terms) & {"am_depth", "am_rate"}
+                halves += bool(terms)
+            scored[trial.trial_id] = trial.objectives
+    assert pulses and halves, "nothing here would have caught the old terms"
+    # The template itself is scored before the run is stored, by the same profile.
+    assert summary["starting_point"]["objectives"]["ambience"] == 0.0
+    for answer in summary["shortlist"]:
+        assert answer["objectives"] == scored[answer["trial_id"]]
+    assert "no echo was read on either side" in (out / "report.html").read_text()
 
 
 def test_the_budget_is_printed_with_its_parts_its_range_and_its_time(tried):
@@ -1867,7 +1904,7 @@ def test_the_halves_are_the_references_own_only_where_it_is_the_same_playing(
     weights. Another recording has no half that matches a half of this DI."""
     paired = [part for part in _paired(audio)
               if part not in ("--template", TEMPLATE, "--amp", "sw50r")]
-    for profile in ("paired-v2", "unpaired-v3"):
+    for profile in ("paired-v3", "paired-v2", "unpaired-v3"):
         seen = _asked_of_the_search(monkeypatch, tmp_path, *paired[:-1], profile)
         assert seen["half_targets"] is None and seen["reference_audio"] is not None
     seen = _asked_of_the_search(monkeypatch, tmp_path, "--reference", audio / "ref.wav",
@@ -1889,3 +1926,105 @@ def test_a_later_run_without_the_passes_leaves_no_stage_files(tmp_path):
     assert (tmp_path / "stage-1.json").exists()
     _write_stage_specs(tmp_path, [], built, "x")
     assert [path.name for path in tmp_path.iterdir()] == [kept.name]
+
+
+@pytest.fixture(scope="module")
+def pulsing(tmp_path_factory):
+    """A riff, two reamps of it with a drive pedal on, one with a strong tremolo, and two
+    templates: with a strong tremolo of its own, and without."""
+    from analysis import refchain
+    from tests import fixtures_audio as fx
+    from tests import fixtures_tremolo as ft
+
+    folder = tmp_path_factory.mktemp("pulsing")
+    plain = ft.mono(refchain.render(ft.riff(), ft.DRIVEN))
+    for name, audio in (("di", ft.riff()), ("plain", plain),
+                        ("tremolo", ft.with_tremolo(plain, 5.0, 6.0))):
+        fx.write_wav(str(folder / f"{name}.wav"), audio)
+    for name, on in (("on", True), ("off", False)):
+        (folder / f"{name}.json").write_text(json.dumps({"name": name, "parameters": [
+            {"module": "tremolo", "key": key, "value": value} for key, value in (
+                ("tremoloActive", on), ("tremoloRate", 5.0), ("tremoloDepth", 40.0))]}))
+        done = run("apply_spec.py", "--template", TEMPLATE, "--spec", folder / f"{name}.json",
+                   "--out", folder / f"{name}.xml")
+        assert done.returncode == 0, done.stdout + done.stderr
+    return folder
+
+
+@pytest.mark.parametrize("template, reference, answer, more", [
+    ("off", "plain", "left", 0), ("on", "plain", "off", 1),
+    ("off", "tremolo", "on", 0), ("on", "tremolo", "on", 1)])
+def test_a_match_reads_the_tremolo_against_its_own_render(pulsing, tmp_path, template,
+                                                          reference, answer, more):
+    """Each answer through the whole command, with every render it made counted."""
+    from tests import fixtures_tremolo as ft
+
+    out, renderer = tmp_path / "run", ft.TremoloRenderer()
+    printed, code, err = _match(
+        "--template", pulsing / f"{template}.xml", "--reference", pulsing / f"{reference}.wav",
+        "--reference-mode", "paired_di", "--probe-di", pulsing / "di.wav", "--amp", "sw50r",
+        "--passes", "off", "--budget", "60", "--shortlist", "1", "--out-dir", out,
+        renderer=renderer)
+    assert code is None, printed + err
+    summary = json.loads((out / "summary.json").read_text())
+    settings = summary["search"]["starting_settings"]
+    # "left" is the template's own, which is off in that case.
+    assert settings["tremolo/tremoloActive"] is (answer == "on")
+    if answer == "on":
+        assert settings["tremolo/tremoloRate"] == pytest.approx(5.0, abs=0.125)
+    said = summary["inversion"]["detail"]["tremolo"]
+    assert said["answer"] == answer, said
+    # Not quite 0: the two settings' filters delay the riff by different fractions.
+    assert said["alignment"]["trusted"] is True and abs(said["alignment"]["offset_ms"]) < 1
+
+    command = summary["command_accounting"]
+    assert command["outside_budget_by_source"]["template_without_tremolo"] == more
+    assert command["outside_budget_renders"] == sum(command["outside_budget_by_source"].values())
+    assert command["total_renders"] == len(renderer.asked)
+    assert ("the template with its tremolo off" in printed) is bool(more)
+    if more:
+        # The most a match makes outside its budget, with its usual three report candidates.
+        from research.benchmark_all_controls import OUTSIDE_BOUND
+
+        made = command["outside_budget_by_source"]
+        assert command["outside_budget_renders"] - made["report_candidates"] + 3 == OUTSIDE_BOUND
+
+
+def test_an_excerpt_of_a_reamp_is_read_on_that_excerpt(pulsing, tmp_path):
+    """The reference is measured on a window; the render and the DI are whole. All three
+    are cut to the window, at its start and at its end, before the tremolo is read."""
+    from tests import fixtures_tremolo as ft
+
+    out = tmp_path / "run"
+    printed, code, err = _match(
+        "--template", pulsing / "off.xml", "--reference", pulsing / "tremolo.wav",
+        "--reference-mode", "paired_di", "--probe-di", pulsing / "di.wav", "--amp", "sw50r",
+        "--excerpt", "2", "--excerpt-start", "1", "--passes", "off", "--budget", "60",
+        "--shortlist", "1", "--out-dir", out, renderer=ft.TremoloRenderer())
+    assert code is None, printed + err
+    said = json.loads((out / "summary.json").read_text())["inversion"]["detail"]["tremolo"]
+    assert abs(said["alignment"]["offset_ms"]) < 1
+    assert 150 < sum(said["target"]["compared_frames"]) <= 200, "2 s of moments of 10 ms"
+    assert said["target"]["rate_hz"] == pytest.approx(5.0, abs=0.125)
+
+
+def test_the_tremolo_is_read_at_the_rate_of_a_renderer_that_is_not_at_48_khz():
+    """A recording is at 48 kHz once it is loaded. Laid sample by sample beside a render at
+    44.1 kHz, it would drift from it by 0.35 s in 4."""
+    from types import SimpleNamespace
+
+    from analysis import io, refchain, tremolo
+    from scripts import match_preset
+    from tests import fixtures_tremolo as ft
+
+    di = ft.riff()
+    recorded = ft.with_tremolo(refchain.render(di, ft.DRIVEN), 5.0, 6.0)
+    rendered = SimpleNamespace(metadata=SimpleNamespace(sample_rate=44100),
+                               audio=io.resample(ft.mono(refchain.render(di, None)), ft.SR, 44100))
+    shared = match_preset._shared_di(io.from_samples(recorded, ft.SR), SimpleNamespace(source={}),
+                                     rendered, io.resample(di, ft.SR, 44100), {})
+    target, (render, played), alignment = tremolo.line_up(
+        shared.target, (shared.render, shared.di), shared.sample_rate)
+    assert alignment.trustworthy and abs(alignment.offset_ms) < 1
+    got = tremolo.read(target, render, played, shared.sample_rate, (0.15, 15.0))
+    assert got.found and got.rate_hz == pytest.approx(5.0, abs=0.125)

@@ -555,6 +555,42 @@ def test_paired_benchmark_threads_each_targets_waveform_to_every_arm(space, seed
     assert all(item.objective is not None for item in result.outcomes)
 
 
+def test_the_inversion_hears_the_targets_own_render_whatever_the_profile(
+        space, seed, monkeypatch):
+    """An unpaired profile scores no waveform, but the tremolo is read from one. Without
+    it the step would quietly never read a tremolo in a benchmark."""
+    from analysis import io, refchain
+    from analysis.fingerprint import fingerprint
+    from match import invert, search
+    from tests import fixtures_tremolo as ft
+
+    # The seed's tremolo is on, strong, and not in the target.
+    start = {**seed, ("tremolo", "tremoloActive"): True, ("tremolo", "tremoloRate"): 5.0,
+             ("tremolo", "tremoloDepth"): 40.0}
+    di, renderer = ft.riff(), ft.TremoloRenderer()
+    audio = refchain.render(di, ft.DRIVEN)
+    target = fingerprint(io.from_samples(audio, ft.SR), regime="probe", excerpt_s=None)
+    common = (renderer, target, di, space, start, "unpaired-v3", invert, search, "morgan", AMP)
+    found, spent = B._invert_from(*common, reference_audio=audio)
+    assert found[("tremolo", "tremoloActive")] is False
+    assert spent == len(renderer.asked) == 2, "the seed, and the seed without its tremolo"
+    left, spent = B._invert_from(*common)
+    assert left[("tremolo", "tremoloActive")] is True and spent == 1
+
+    # And the benchmark hands it over by itself.
+    seen, real = [], invert.invert
+
+    def spy(*args, **named):
+        seen.append(named.get("shared_di"))
+        return real(*args, **named)
+
+    monkeypatch.setattr(invert, "invert", spy)
+    B.compare_baselines(SyntheticRenderer(), space, di[:ft.SR], seed, targets=1, budget=30,
+                        profile="unpaired-v3", arms=("inversion",), amp=AMP,
+                        rng=np.random.default_rng(4))
+    assert len(seen) == 1 and seen[0] is not None and len(seen[0].target) == ft.SR
+
+
 def test_an_unknown_amp_is_refused_before_the_first_target(space, seed):
     """`space.build` accepts any prefix and simply finds nothing, so `--amp nope` used
     to fail inside every arm once per target, with the cause visible only in --json."""

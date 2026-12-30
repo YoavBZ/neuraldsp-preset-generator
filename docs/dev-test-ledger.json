@@ -37454,5 +37454,429 @@
    "false_delays": "none kept, but only one real trial: of the two targets without a delay, it was tried and refused in one; in the other no echo time was found, so it was tried in name only. One case says little: on the synthetic chain the delay step kept a false one in 15 of 72, further by the judge in 12 of the 15. Of the 4 targets with a delay, one answer has it on, at another time and feedback than the target's. In another the passes kept it and the re-rank chose a candidate without it",
    "results_sha256": "68f6565ab6651273588b55e7652acdc5dcc33334ace7bd5aaee345cc976dfe16"
   }
+ },
+ "phase_match_false_tremolo": {
+  "what": "match on a reamp of its own DI: the tremolo step's fix (0.7.147, step), its check on the plugin, and the repair of the search's score that follows from it (paired-v3, step+score) against 0.7.146. Off the board, on the user's orders of 2026-12-28 and 2026-12-29: known target presets, by the score (J0, analysis/aligned.py), unheard, not songs",
+  "gate": "board entry: none, and no entry unblocked; named to the user as a drift signal. Product: what 0.7.147 ships. End to end: whole matches against a known target, not a board read",
+  "written": "docs/tone-matching-plan.md, sections 12t (the step and its check) and 12u (the score, both phases)",
+  "codes": [
+   "MFT-step",
+   "MFT-read",
+   "MSP-rescore",
+   "MSP-read"
+  ],
+  "MFT-step": {
+   "what": "part 1 of the plugin check: the calculated step as match calls it on the six stored pairs, and on ac20-1's target with the plugin's own tremolo switched on in four ways",
+   "status": "run 2026-12-28 at 580c9aaf, 11 renders of a cap of 11; audited 2026-12-28/29",
+   "audit": "NOT CONFIRMED as 'go on'. The rows, the render count and 'no false tremolo' are confirmed. By the plan's meaning (amendment A5) the outcome is 'stop and ask': three tremolos that swing about 18 to 31 dB from trough to peak were missed, and the check measured them as 5 dB",
+   "outcome_as_coded": "go on",
+   "outcome_by_the_plan": "stop and ask",
+   "why_they_differ": "the check measured the size of the best-fitting sine where the plan means trough to peak. The plugin's gain at depth 100 on ac20-1 is a short dip, not a sine. Corrected in the check's script on 2026-12-29; the stored outcome is not rewritten, and the version that ran is kept",
+   "result": {
+    "false_tremolos": "0 on the five targets without one; 0.7.146's rule would have set a tremolo on 5 of the ten cases: 2 false, 3 at a wrong rate, none right",
+    "real_ones": "0 of 5 found: ac20-2's own, and the four laid on ac20-1",
+    "in_all": "4 of 27 different targets with the plugin's own tremolo were found at least once, and the three strongest missed",
+    "not_a_rule": "it is the shape that decides: neither 'strong ones are found' nor 'only faint ones are missed' holds"
+   },
+   "decided_after": "to ship the step with its 'on' answer kept: a technical call of the product session, not the user's",
+   "check_sha256": "691093b6ea0a4912a6c8051d1e9a29f1b6c8345c9b0041ceec557f5a8d85c2b9"
+  },
+  "MFT-read": {
+   "what": "part 2 of the plugin check: one whole match of pr12-1 with the step's fix, read by the judge on two riffs the search did not hear",
+   "status": "run 2026-12-29 at 580c9aaf, 620 renders of a cap of 738; audited 2026-12-29",
+   "started_on": "a wrong 'go on': part 1 should have said 'stop and ask', and part 2 had already started when the audit found it. Its question does not depend on that finding",
+   "audit": "PASS on the declared question, with corrections. The goal holds on this pair: the answer has no tremolo, and none came back on the way. Closeness is not cleared",
+   "ln_step_over_0.7.146": 0.407,
+   "by_riff": {
+    "line": 0.327,
+    "chords-high": 0.486
+   },
+   "may_be_said": [
+    "On pr12-1 the match now ends without a tremolo; 0.7.146 ended with one.",
+    "The search tried tremolo depths and kept none, on this pair.",
+    "On that pair the new answer is further from the target by the score (ln +0.41, two riffs, one run, unheard). Why is not settled."
+   ],
+   "may_not_be_said": [
+    "that match gets closer, or no worse, with this step",
+    "that the search can't bring a tremolo back",
+    "that the worse score is chance, or that it is the price of the fix",
+    "that the table of phase_match_all_controls describes 0.7.147"
+   ],
+   "then": "held by the product session, though the check's rule lets it ship; the score's two pulse terms come first (the user's order, 2026-12-29)"
+  },
+  "review": "plan review 2026-12-29: PASS WITH AMENDMENTS A1 to A12, all accepted. The reviewed, pushed commit of this entry stands in for a declaration pull request, because one pull request was ordered for 0.7.147",
+  "seal_review": "2026-12-30, at d8b8f284: PASS WITH FIXES. The score, the rule and phase 0 are right; read.py needed two repairs before its first render (a stored answer that shares another's audio, and a daemon restart in a match's last renders). Both were made before phase 1 was sealed, with no change to a rule or a threshold",
+  "judge": "J0, analysis/aligned.py, on the riffs line and chords-high, neither heard by a search; it has no pulse terms",
+  "draw_sha256": "43f029513805f3e964f1fb999ad4b7868506b7b3ef465d0881c0abc00838055c",
+  "versions": {
+   "0.7.146": {
+    "commit": "10eb508a",
+    "profile": "paired-v2"
+   },
+   "step": {
+    "commit": "909fb857",
+    "profile": "paired-v2"
+   },
+   "step+score": {
+    "commit": "the commit that seals this entry with its final hashes, named to read.py with --score",
+    "profile": "paired-v3",
+    "code": "match, scripts, analysis, packs and format as at 93e08c71; the commits after it change docs only"
+   }
+  },
+  "scripts_sha256": {
+   "sealed": "phase 0 (MSP-rescore) by the commit that filled in the hashes of phase0.py, test_phase0.py, check.py and test_check.py; phase 1 (MSP-read) by the one that fills in the last two, read.py and test_read.py",
+   "note": "local, not in git; read.py does nothing unless it and check.py have the hashes that this entry gives in the commit named with --score",
+   "phase0.py": "38d93da4a94e61f105dd2c2760d79e1249f070540d8b32efbfa5ddff362ccdb2",
+   "test_phase0.py": "2cc6471cc1bc86a5350d839662eca993f125ee9047f0c09c633705473683b46f",
+   "read.py": "64a3ad4ab901ec3a93295fb3765a509cc1faee5d3dee11518c71cc570145586e",
+   "test_read.py": "04970c63021b5eaae74d87464d043a4b3dbffb09d6095ff3ee01564adc545705",
+   "check.py": "18bd695bf832a42f931f2c9c5b499007a350e8229cb52a8126822ac09f67b9e1",
+   "test_check.py": "577d4bbc2f1c78aac1ed826f3ea3356eca443f75f992e1fa039b809fa08d6ddd"
+  },
+  "MSP-rescore": {
+   "what": "phase 0: the seven stored runs (the six pairs at 0.7.146, and MFT-read's) scored again with paired-v3. Zero renders",
+   "status": "run 2026-12-30, recounted",
+   "outcome": {
+    "ran": "2026-12-30, by the sealed phase0.py (seal 49dd0efd), zero renders",
+    "code": null,
+    "says": "not void: phase 1 is asked for, and pr12-1 is matched first",
+    "recount": "2026-12-30, independent, own code: (a), the old score's own choices, (d) for the new score, (f) and (g) match. The plain variant and (e) were not recounted",
+    "a": "4,195 of 4,196 stored trials have a score, and every part and total comes out again",
+    "old_again": "all seven runs: every winner, every answer and all 383 verdicts",
+    "d": {
+     "other_verdict": {
+      "in all": "4 of 383",
+      "kept by the stored run": "3 of 27, all by one half",
+      "refused by the stored run": "1 of 356"
+     },
+     "other_winner_of_7_runs": {
+      "screen": 4,
+      "optimiser": 1,
+      "pass 1": 1,
+      "pass 2": 0,
+      "pass 3": 2,
+      "final": "same in 2, not stored in 5"
+     }
+    },
+    "e": "nothing to compare: at every stage the winner is the same or was never read by the judge",
+    "f": "of 65 pairs of read points 0.05 or more apart, both scores put 63 in the judge's order. It does not show that the new score judges better; the points are ones that the old score's search picked",
+    "g": "in MFT-read's run the new score's winner after pass 3 is a stored trial with a tremolo at a low depth, which the target does not have; its size in dB is not measured. It differs from the old winner in 26 settings, so its better score can't be credited to the tremolo. On pr12-2, sw50r-1 and sw50r-2 no stored winner has one",
+    "plain": "the same winners and verdicts as the new score",
+    "limit": "it can only name trials that the old score's search made. It can't show where a search on the new score would go",
+    "result_sha256": "8d253a72661c5cddbc8062448a9fffa52f6f74ab8335d7ac4a3b7bdce6fb1f66"
+   },
+   "gates": "nothing but a failed reproduction: of the stored totals, or of the stored runs' own choices under their own score. That the terms change stored choices was known before",
+   "before_the_seal": "only read (a) and the check of the old score's own choices may run; neither works out anything under another score",
+   "known_on_2026-12-28": [
+    "the lowest-scoring trial is the same without the terms in 5 of the six pairs' runs, and another one in 1",
+    "7 of 344 pass decisions change sign on the whole excerpt, none of them a kept change",
+    "in MFT-read's run another point would have won the refinement"
+   ],
+   "scores": {
+    "old": "the run's own profile, paired-v2",
+    "new": "paired-v3, the one that counts",
+    "plain": "paired-v3 without its rule that an echo on neither side is agreement; shown beside it"
+   },
+   "reads": {
+    "a": "every stored part and total comes out again from the stored fingerprints, to 1e-9",
+    "old_again": "under the run's own profile the script finds the stored run's winner after the optimiser and each pass, its answer, and its verdict on every decision with the same change on the whole and on each half",
+    "d": "the winner after the screen, the optimiser, each of the three passes and in the end, chosen as match chooses it (trials at input offset 0; the last change the halves rule keeps; the final one by the product's own shortlist, trim and re-rank, or 'not stored'); and every pass decision judged again on the whole and on both halves",
+    "e": "where the old and the new winner were both read by the judge: ln(J0 new / J0 old); otherwise 'not stored'",
+    "f": "of the pairs of read points 0.05 or more apart in ln J0, how many each score puts in the judge's order",
+    "g": "on the four runs whose target and start have no tremolo (pr12-1 on the step fix, pr12-2, sw50r-1, sw50r-2): has a winner one, and does the score rise or fall with it"
+   },
+   "dropped": "reads b (the searched list) and c (the replayed path): phase 1 shows where a search departs",
+   "rule": {
+    "(a) fails on any run, or old_again does": "MSP-rescore-void: stop, nothing is scored anew",
+    "otherwise": "no code: phase 1 is asked for. (d) to (g) describe and gate nothing; the first pair (g) names, in the draw's order, is matched first in phase 1, else pr12-1"
+   }
+  },
+  "MSP-read": {
+   "what": "phase 1: step+score against 0.7.146, whole matches with the skill's paired command, seed 0, passes on",
+   "status": "run 2026-12-30, audited",
+   "outcome": {
+    "code": "MSP-level",
+    "ships_by_the_rule": "step fix and score",
+    "released": "not by this entry: the release waits for the user's own yes",
+    "ran": "2026-12-30, 0.7.146 (10eb508a) against step+score (1dc157b2), by the sealed read.py; all 12 pairs scored",
+    "by": "the score (J0), unheard; known Morgan X factory targets through a dry recording, not songs; not a board read",
+    "all_12": {
+     "pairs": 12,
+     "mean_ln": -0.086,
+     "median_ln": 0.008,
+     "interval_90": [
+      -0.304,
+      0.132
+     ],
+     "closer_level_further": [
+      5,
+      2,
+      5
+     ]
+    },
+    "without_the_marked": {
+     "pairs": 10,
+     "mean_ln": -0.154,
+     "median_ln": -0.098,
+     "interval_90": [
+      -0.398,
+      0.089
+     ],
+     "closer_level_further": [
+      5,
+      2,
+      3
+     ]
+    },
+    "reserved_alone": {
+     "pairs": 6,
+     "mean_ln": -0.13,
+     "median_ln": -0.214,
+     "interval_90": [
+      -0.485,
+      0.225
+     ],
+     "closer_level_further": [
+      4,
+      0,
+      2
+     ]
+    },
+    "pairs": {
+     "ac20-1": 0.454,
+     "ac20-2": -0.884,
+     "pr12-1": 0.059,
+     "pr12-2": 0.016,
+     "sw50r-1": 0.106,
+     "sw50r-2": 0.0,
+     "ac20-3": 0.337,
+     "ac20-4": -0.232,
+     "pr12-3": -0.196,
+     "pr12-4": 0.395,
+     "sw50r-3": -0.34,
+     "sw50r-4": -0.745
+    },
+    "false_tremolos_1_db_or_more": {
+     "0.7.146": [
+      "sw50r-4"
+     ],
+     "step+score": []
+    },
+    "tremolo_in_a_final_answer": {
+     "note": "every one that is on with a depth above 0, whatever its size; dip_db as in false_tremolo. The other answers have none",
+     "0.7.146": {
+      "ac20-1": {
+       "dip_db": 0.24,
+       "target": "none"
+      },
+      "ac20-2": {
+       "dip_db": 0.94,
+       "target": "has one, at another rate"
+      },
+      "pr12-1": {
+       "dip_db": 0.25,
+       "target": "none"
+      },
+      "ac20-3": {
+       "dip_db": 0.3,
+       "target": "none"
+      },
+      "sw50r-4": {
+       "dip_db": 3.49,
+       "target": "none"
+      }
+     },
+     "step+score": {
+      "pr12-1": {
+       "dip_db": 0.29,
+       "target": "none"
+      },
+      "pr12-3": {
+       "dip_db": 0.5,
+       "target": "none"
+      },
+      "sw50r-3": {
+       "dip_db": 0.29,
+       "target": "none"
+      }
+     }
+    },
+    "triggers": {
+     "N": "not triggered",
+     "K": "not triggered: 0.7.146 had no tremolo at the right rate to lose. It stays listed"
+    },
+    "phase_1b": "not run, not needed",
+    "step_alone": "no read of its own but MFT-read's stored one: pr12-1, +0.41 further, a single run; with the score change the same pair is +0.06",
+    "renders": {
+     "used": 10933,
+     "of": 13866,
+     "parts": "identity 6, the 18 matches 10,858, references 6, first check 6, the read 57",
+     "the_audits_own": 8
+    },
+    "audit": {
+     "verdict": "CONFIRMED WITH CORRECTIONS 2026-12-30: every printed figure comes out again; the row is MSP-level and firm (no single pair left out changes it, and no two together)",
+     "corrections": [
+      "The one false tremolo of 1 dB or more, on sw50r-4, was not written by the step: both versions start from the same settings there, and 0.7.146's search switched it on. It is no evidence for the step fix.",
+      "The tremolos that prompted the repair are small: in 0.7.146's final answers on ac20-1, pr12-1 and ac20-3 they move the level by 0.2 to 0.3 dB. 0.7.146's step wrote one on 4 of the 10 targets without one, the new step on none; none of the 4 ended at 1 dB or more.",
+      "pr12-4's target has a tremolo by its settings, but only 0.7 to 0.8 dB. Only ac20-2's target has one of audible size, so the read has one real case, and both versions miss it.",
+      "The new version's search can still switch a tremolo on: it did on sw50r-3 (0.3 dB), where neither the start nor the target has one. 3 of its 12 answers end with a working tremolo, against 5 of 12.",
+      "The read is weaker than planned: the pairs spread by 0.42, not 0.3. It would find a true mean difference of about 0.32 four times in five (planned: 0.22), and a true mean cost of +0.10 would still read level about 4 times in 10."
+     ],
+     "may_be_said": [
+      "On 12 known Morgan X presets the new version was not shown closer or further than 0.7.146 by the score: mean ln -0.09, 90% [-0.30, +0.13]; 5 closer, 2 level, 5 further. Unheard.",
+      "An average cost of up to 0.13 by the score, about 14%, is not ruled out (0.09 without the two pairs that prompted the repair). Single pairs ended up to 0.45 further and 0.88 closer.",
+      "On those 12 pairs no answer of the new version had a tremolo of 1 dB or more that its target lacks. 0.7.146 had one.",
+      "The tremolo step no longer took the playing for a tremolo on any of the ten targets without one. In 0.7.146 it did on four, and what was left of it in the final answers was small.",
+      "It misses most real tremolos. In this test the one target with a tremolo of audible size lost it, and the starting preset's own was switched off. If the part has a tremolo, set it by hand afterwards.",
+      "The search can still switch on a faint tremolo.",
+      "A run with a stem or a full mix plus a DI keeps the old score, which still counts the pulse of the playing.",
+      "The test compares both changes together with 0.7.146."
+     ],
+     "may_not_be_said": [
+      "that match is closer, more accurate, or 'no worse'",
+      "that the score change made it closer, or what it did alone",
+      "that the step fix removed the tremolo on sw50r-4, or that 0.7.146's false tremolos were in general audible",
+      "that the new version can't add a tremolo, or that it keeps or finds real ones",
+      "that two targets had an audible tremolo: one did by size",
+      "that ac20-2 shows better handling of a tremolo",
+      "anything about songs, stems, real amps, Tone King X, or how it sounds"
+     ]
+    },
+    "result_sha256": "a00fcca2cf6579d01a10413d8e4c8cf764e1864635a45d34ba45e67033c80310"
+   },
+   "pairs": [
+    "ac20-1",
+    "ac20-2",
+    "pr12-1",
+    "pr12-2",
+    "sw50r-1",
+    "sw50r-2",
+    "ac20-3",
+    "ac20-4",
+    "pr12-3",
+    "pr12-4",
+    "sw50r-3",
+    "sw50r-4"
+   ],
+   "marked": {
+    "pairs": [
+     "ac20-1",
+     "pr12-1"
+    ],
+    "why": "they prompted the repair, so every interval is also read without them"
+   },
+   "reserved": {
+    "pairs": [
+     "ac20-3",
+     "ac20-4",
+     "pr12-3",
+     "pr12-4",
+     "sw50r-3",
+     "sw50r-4"
+    ],
+    "yes": "the user's own yes, 2026-12-29",
+    "given_to": "one night, the six reserved pairs, and the follow-up only if the rule calls for it",
+    "not_all_new": "no such pair was rendered or read before, but two of their presets were used in the renderer check of 2026-12-26 (pr12-4's target was rendered there, pr12-3's target is on its repeat list), and ac20-3's target is the preset generate starts from on the AC20"
+   },
+   "targets_with_a_tremolo": [
+    "ac20-2",
+    "pr12-4"
+   ],
+   "score": "per pair d = ln(J0 step+score / J0 0.7.146), the mean of the two riffs; below 0 is closer; 90% t interval over pairs. Counts: closer at -0.05 or lower, further at +0.05 or higher, else level",
+   "reported": "over all 12, without the marked pairs, and over the six reserved pairs alone",
+   "stored_answers": "0.7.146's answers of the six stored pairs are used again only if the stored code is 0.7.146's in five folders, every input has its recorded hash, and each answer rendered once more gives the stored sound (6 renders); otherwise stop and ask",
+   "false_tremolo": "audible by the pack's gates and 1 dB or more by dip_at, the higher of the two riffs, on a target without an audible tremolo. dip_at is the trough-to-peak size of the gain against the same answer with it off, folded on the cycle at the set rate: a size, not an exact depth, never compared across rates",
+   "rule_order": "the first row that holds is the reading. I12: the 90% interval over all 12; I10: over the ten without the marked pairs",
+   "rule": [
+    {
+     "row": 1,
+     "if": "any pair is unscored",
+     "code": "MSP-unscored",
+     "ships": "no decision: stop and ask"
+    },
+    {
+     "row": 2,
+     "if": "step+score has more answers with a false tremolo than 0.7.146",
+     "code": "MSP-tremolo-back",
+     "ships": "not step fix and score together; phase 1b runs, and its rule says whether the step fix ships alone. N is the next task"
+    },
+    {
+     "row": 3,
+     "if": "I12, or I10, is wholly above 0 and not wholly inside +-0.05",
+     "code": "MSP-further",
+     "ships": "not step fix and score together; phase 1b runs, and its rule says whether the step fix ships alone"
+    },
+    {
+     "row": 4,
+     "if": "I12 and I10 are both wholly below 0, and I12 is not wholly inside +-0.05",
+     "code": "MSP-closer",
+     "ships": "step fix and score. 'ends closer by the score' only if the mean over 12 is -0.10 or lower; else 'closer by the score, by less than the ear has been shown to follow'"
+    },
+    {
+     "row": 5,
+     "if": "the mean over the 12, or over the ten, is +0.10 or more",
+     "code": "MSP-leans-further",
+     "ships": "nothing on its own. The user's call: ship; one listening page of at most six pairs 0.10 or more apart (recommended); or six more pairs"
+    },
+    {
+     "row": 6,
+     "if": "everything else",
+     "code": "MSP-level",
+     "ships": "step fix and score: not shown closer, a tie goes to the newer. Said with it: 'a cost of up to X by the score is not ruled out (Y without the pairs that prompted the repair)', X the upper end of I12, Y that of I10 or 0 if it is below 0; if I12 is wholly below 0, there is no cost to name, and I10 is given instead: 'without the pairs that prompted the repair the 90% interval is ...'. And 'not readable by the score' if I12 is inside +-0.05"
+    }
+   ],
+   "beside_the_rule": {
+    "one false tremolo that 0.7.146 has not": "if step+score has no more of them than 0.7.146, but one on a pair where 0.7.146 has none, it may still ship by the rows; the pair is named to the user, and N is the next task",
+    "start_preset": "for each false tremolo it is said whether the start preset had one already",
+    "K": "the next task if on a target with a tremolo 0.7.146 ends with it at the right rate (within 0.4 Hz or 15%, the larger) and step+score does not. A wrong rate there is reported and decides nothing",
+    "after_the_first_match": "if its answer has a false tremolo: stop and ask before the rest",
+    "one_pair": "a pair further by 0.10 or more is named, with what moved, and decides nothing alone"
+   },
+   "next_tasks": {
+    "N": "a candidate in which the new reading finds a tremolo the target lacks pays one unit",
+    "K": "a tremolo term only where the new reading finds one in the target"
+   },
+   "phase_1b": {
+    "runs": "only on MSP-further or MSP-tremolo-back",
+    "what": "step against 0.7.146, matched only on the pairs whose calculated start the step fix changes; a pair with equal starts counts as exactly 0. pr12-1's stored run (MFT-read) stands in for its match if its code differs from step in words only",
+    "rule": {
+     "any pair unscored": "no decision: stop and ask",
+     "the 90% interval over the 12 is not wholly above 0, and their mean is under +0.10": "the step fix ships alone, and the score goes back to the ROADMAP with this evidence",
+     "otherwise": "neither ships: 0.7.146 stays, and the user is told"
+    },
+    "beside": "the mean over the changed pairs: with many zeros the interval says little"
+   },
+   "may_be_claimed": "the read compares both changes together with 0.7.146; no text says that the score change made it closer",
+   "lines": "0 and the interval are the read itself; J0 is a coin flip against the ear under 0.05 and follows it from about 0.1; 1 dB is the plugin check's line (A5)",
+   "what_12_pairs_show": {
+    "note": "worked out in the plan review, spread 0.3 between pairs; one search can move a pair by 0.3 to 0.4 by itself",
+    "true_mean_0": {
+     "level": 0.79,
+     "further": 0.07,
+     "user": 0.11
+    },
+    "true_mean_+0.10": {
+     "level": 0.43,
+     "further": 0.33,
+     "user": 0.24
+    },
+    "true_mean_+0.20": {
+     "level": 0.1,
+     "further": 0.73,
+     "user": 0.18
+    }
+   },
+   "renders": {
+    "matches": 18,
+    "expected": 10903,
+    "most_by_the_plan": 13293,
+    "hard_total": 13866,
+    "note": "the identity's 6 and the reading are in all three. Counted before each is made, silence checks too, and refused at the hard total",
+    "phase_1b_most": 3900,
+    "phase_1b_granted": "not yet, by the session that owns the machine's time"
+   },
+   "before_the_pull_request": "the head's match, scripts, analysis, packs and format equal the tested step+score, else stop and ask"
+  },
+  "released_as": "declared as 0.7.147, released as 0.7.148: another release, generate's placement check, took 0.7.147 first. Every 0.7.147 in this entry means this release; its match, analysis, packs and format code is the tested step+score, unchanged"
  }
 }
