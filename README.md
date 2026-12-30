@@ -482,9 +482,11 @@ does. The search's score then no longer compares the pulse of the level, which o
 mostly the playing (0.7.147). So only the waveform and the dynamics hold a real tremolo in place
 during the search, and a faint one may be missed. A stem or a mix with a DI keeps the old score.
 
-It is not shown to end closer in general. On six Morgan X test presets, by our own score and
-with nobody listening, none ended further from the target, and most of the average gain came
-from one of them ([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)).
+It is not shown to end closer in general. The version before this one, 0.7.146, was compared on
+six Morgan X test presets, by our own score and with nobody listening: none ended further from the
+target, and most of the average gain came from one of them
+([the read](docs/tone-matching-plan.md#12s-every-live-control-tried-07146)). This version's own
+comparison isn't in yet.
 
 Without a DI it refuses and says to keep the template: on 43 recordings per amp,
 no search or calculation without a DI was shown to end closer to the recording

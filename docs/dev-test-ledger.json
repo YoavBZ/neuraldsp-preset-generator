@@ -37505,6 +37505,7 @@
    "then": "held by the product session, though the check's rule lets it ship; the score's two pulse terms come first (the user's order, 2026-12-29)"
   },
   "review": "plan review 2026-12-29: PASS WITH AMENDMENTS A1 to A12, all accepted. The reviewed, pushed commit of this entry stands in for a declaration pull request, because one pull request was ordered for 0.7.147",
+  "seal_review": "2026-12-30, at d8b8f284: PASS WITH FIXES. The score, the rule and phase 0 are right; read.py needs two repairs before its first render (a stored answer that shares another's audio, and a daemon restart in a match's last renders), so it is not sealed yet",
   "judge": "J0, analysis/aligned.py, on the riffs line and chords-high, neither heard by a search; it has no pulse terms",
   "draw_sha256": "43f029513805f3e964f1fb999ad4b7868506b7b3ef465d0881c0abc00838055c",
   "versions": {
@@ -37523,13 +37524,14 @@
    }
   },
   "scripts_sha256": {
+   "sealed": "phase 0 (MSP-rescore) by the commit that filled in the hashes of phase0.py, test_phase0.py, check.py and test_check.py; phase 1 (MSP-read) by the one that fills in the last two, read.py and test_read.py",
    "note": "local, not in git; read.py refuses to render if it or check.py is not the one that planned",
-   "phase0.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render",
-   "test_phase0.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render",
-   "read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render",
-   "test_read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render",
-   "check.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render",
-   "test_check.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any stored trial is scored again and before any render"
+   "phase0.py": "38d93da4a94e61f105dd2c2760d79e1249f070540d8b32efbfa5ddff362ccdb2",
+   "test_phase0.py": "2cc6471cc1bc86a5350d839662eca993f125ee9047f0c09c633705473683b46f",
+   "read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any render of phase 1",
+   "test_read.py": "PLACEHOLDER, NOT SEALED YET: the final sha256 goes here before any render of phase 1",
+   "check.py": "18bd695bf832a42f931f2c9c5b499007a350e8229cb52a8126822ac09f67b9e1",
+   "test_check.py": "577d4bbc2f1c78aac1ed826f3ea3356eca443f75f992e1fa039b809fa08d6ddd"
   },
   "MSP-rescore": {
    "what": "phase 0: the seven stored runs (the six pairs at 0.7.146, and MFT-read's) scored again with paired-v3. Zero renders",
