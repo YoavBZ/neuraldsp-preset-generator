@@ -470,7 +470,7 @@ measured, and says of every control it did not try why not. With a DI, a small
 renders. It takes about 6 to 9 minutes with a 4 s DI, against 3 to 4 for the old search.
 
 When the recording is a reamp of that very DI, the calculation before the search is meant to set a
-tremolo only if the recording has one that your starting preset's own sound lacks (0.7.147). Before,
+tremolo only if the recording has one that your starting preset's own sound lacks (0.7.148). Before,
 it often took the rhythm of the playing for a tremolo; now that is rare. The search can still switch
 on a faint one. The price: it misses most real tremolos, even some very strong ones, so expect to
 switch one on yourself. And if your starting preset has a tremolo, it is switched off when the
@@ -480,7 +480,7 @@ recording the tremolo is left as the starting preset has it.
 
 For such a reamp, add `--reference-mode paired_di --loss-profile paired-v3`, as the match skill
 does. The search's score then no longer compares the pulse of the level, which on played parts is
-mostly the playing (0.7.147). A real tremolo can still get lost in the search. A stem or a mix with
+mostly the playing (0.7.148). A real tremolo can still get lost in the search. A stem or a mix with
 a DI keeps the old score, which still counts the pulse of the playing.
 
 None of this is shown to end closer. On 12 known Morgan X presets, by our own score and with nobody

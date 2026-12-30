@@ -3398,7 +3398,7 @@ settings rendered at different points in one benchmark target's run came out
 3.7 dB quieter in one case and 6 dB louder in another. It surfaced as a search
 that appeared to make its own seed worse.
 
-*(This rule was replaced in 0.7.147: [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147).)*
+*(This rule was replaced in 0.7.148: [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07148).)*
 `tremolo_settings` now takes the render of the current settings through the
 same DI. When the target was rendered from that DI too — the `probe` and
 `paired_di` regimes — and the render already carries a modulation at the
@@ -5734,14 +5734,14 @@ recording: not songs, not a board read.
   those were further by the judge. Of the four targets with a delay, one answer has it on, at
   another time and feedback than the target's.
 - **Open, not a blocker:** the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
-- **Changed in 0.7.147:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs. It reads the tremolo another
-  way now ([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)); its check on the plugin is written up there.
+- **Changed in 0.7.148:** the calculated step switched on a tremolo the target lacks in 2 of 6 pairs. It reads the tremolo another
+  way now ([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07148)); its check on the plugin is written up there.
 
 **Not covered.** Two changes tried together; what sits behind two switches that are both
 off; what `mono` cannot hear (pan, stereo, ping-pong, delay and doubler width), which the
 score cannot judge and the report marks.
 
-## 12t. The tremolo is read against a render of the same DI (0.7.147)
+## 12t. The tremolo is read against a render of the same DI (0.7.148)
 
 In the read of section 12s `match` left a tremolo on two of the six answers whose targets have none (`ac20-1`, `pr12-1`). Off
 the board, like 12s: a match needs a DI. The counts below use no new plugin render: they read the stored ones, and the
@@ -5948,7 +5948,7 @@ pays for it with more than a third of its score. **Search luck:** on the synthet
 so the old lead is likely not its tremolo. The new preset still shows a lit tremolo pedal, without a pulse: the search used the pedal's level as a boost.
 
 What may not be said: that `match` gets closer, or no worse, with this step; that the search can't bring a tremolo back (this is one pair); that the worse score is chance, or that it is the price of the fix; that the
-table of section 12s describes 0.7.147, since two of its six pairs now start differently.
+table of section 12s describes 0.7.148, since two of its six pairs now start differently.
 
 **The hold.** By the rule of the check the score decides nothing alone, so the goal holds on this pair and the step may ship. The product session held it back all the same: the only whole match there is points the wrong way,
 by more than the roughly 0.1 where the score has followed the ear. On the user's order of 2026-12-29 the score's two pulse terms come first ([section 12u](#12u-the-searchs-score-without-the-playings-pulse)).
@@ -5962,7 +5962,7 @@ The dips in this section are sizes, not exact depths: folding on the cycle blunt
 Everything about closeness here is by the score, unheard. Ledger: `phase_match_false_tremolo`.
 
 **The fault.** The search's score (not the judge) holds two terms that compare one steady rate and its depth, read from each side's envelope. On played guitar that reading mostly names the playing's own pulse
-([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147)). So the search is pulled toward settings whose playing happens to be read at the target's rate. In the seven stored
+([section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07148)). So the search is pulled toward settings whose playing happens to be read at the target's rate. In the seven stored
 paired runs (4,195 scored trials) the two terms are all that the ambience part holds in 4,190, and ambience is 0.8 of the 4.9 in the score's weights. They are large: in the step fix's run of `pr12-1` they are
 0.68 of the median trial's 1.53.
 
@@ -6115,7 +6115,7 @@ The user's yes covers one night, the six reserved pairs, and the follow-up only 
 - The lean of the mean comes from `ac20-2` and `sw50r-4`: without either one it is -0.03 to -0.01.
 
 **What is not known.**
-- What either change does alone. The step alone has one read, `pr12-1` in [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147): +0.41 further, a single run; with the score change the same pair is +0.06. Phase 1b was not run and was not needed.
+- What either change does alone. The step alone has one read, `pr12-1` in [section 12t](#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07148): +0.41 further, a single run; with the score change the same pair is +0.06. Phase 1b was not run and was not needed.
 - A cost too small for this read. The pairs spread by 0.42, not the 0.3 planned for, so 12 pairs find a true mean difference of about 0.32 four times in five, not 0.22. A true mean cost of +0.10 would still read level about 4 times in 10.
 - Another seed, a quieter guitar, songs, stems, real amps, Tone King X, and how it sounds.
 

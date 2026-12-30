@@ -725,10 +725,10 @@ are now available through Git history. Commands in their plans describe the orig
   with the superseded objectives. Section 12s (0.7.146) is current: `match` tries every live
   control; its read is MXC-ships by the declared rule, not shown closer (audited 2026-12-28,
   confirmed with corrections)
-  (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`). Section 12t (0.7.147) is current: the tremolo is read
+  (`research/benchmark_all_controls.py`, ledger `phase_match_all_controls`). Section 12t (0.7.148) is current: the tremolo is read
   against a render of the same DI (`analysis/tremolo.py`); both parts of its check on the plugin are in it, audited. Section 12u is
   current: the search's score without the playing's pulse (`paired-v3`, `analysis/loss_profiles-v4.json`), and the rule
-  that says what 0.7.147 ships (ledger `phase_match_false_tremolo` for both). Read and audited 2026-12-30: MSP-level, not shown closer
+  that says what 0.7.148 ships (ledger `phase_match_false_tremolo` for both). Read and audited 2026-12-30: MSP-level, not shown closer
   or further than 0.7.146; the release waits for the user's yes.
 - [library-arm-analysis-plan.md](library-arm-analysis-plan.md): scored with v3, so
   unconfirmed.

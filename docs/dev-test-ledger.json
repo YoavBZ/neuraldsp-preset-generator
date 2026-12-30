@@ -37876,6 +37876,7 @@
     "phase_1b_granted": "not yet, by the session that owns the machine's time"
    },
    "before_the_pull_request": "the head's match, scripts, analysis, packs and format equal the tested step+score, else stop and ask"
-  }
+  },
+  "released_as": "declared as 0.7.147, released as 0.7.148: another release, generate's placement check, took 0.7.147 first. Every 0.7.147 in this entry means this release; its match, analysis, packs and format code is the tested step+score, unchanged"
  }
 }

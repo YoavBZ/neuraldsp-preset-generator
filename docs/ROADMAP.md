@@ -455,7 +455,7 @@ lives in the linked documents. Last updated 2026-12-13.
     cases gave -0.137 [-0.253, -0.021]. A match takes about 4 minutes longer (6 to 9 against 3 to 4, 4 s DI). Next: the pull request
     ([section 12s](tone-matching-plan.md#12s-every-live-control-tried-07146); ledger `phase_match_all_controls`).
     - Open, not a blocker: the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
-  - The false tremolo (0.7.147, the user's order of 2026-12-28; off the board, like the line above). The calculated step had
+  - The false tremolo (0.7.148, the user's order of 2026-12-28; off the board, like the line above). The calculated step had
     switched on a tremolo the target lacks in 2 of the 6 pairs. It took the rhythm of the playing for one; it now compares the
     target with a render of the same DI. On stored plugin renders it writes a false one in 0 of 732 cases, 121 before. On the code
     review's new real playing it wrote 64 in 35,262 (8,189 before); the cause was found (tone, not loudness) and fixed, and the same cases now give 0. On 74
@@ -465,7 +465,7 @@ lives in the linked documents. Last updated 2026-12-13.
     Of the plugin's own it found 4 in 27 targets. The check on the plugin, part 1 (11 renders, audited): no false one on five targets; by the plan's rule the missed deep ones meant "stop and ask", and the
     product session then decided to ship the step with its "on" answer kept (its technical call). Part 2, one whole match of `pr12-1` (620 renders, audited): it ends without a tremolo, and
     further from the target by the score than 0.7.146's answer (ln +0.41, one run, unheard; why is not settled). So the step was held for the line below
-    ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07147); ledger `phase_match_false_tremolo`).
+    ([section 12t](tone-matching-plan.md#12t-the-tremolo-is-read-against-a-render-of-the-same-di-07148); ledger `phase_match_false_tremolo`).
     - Open: a tremolo that pulses once to the beat is often missed on a slow beat (0.75 s or more), and can be on a line of single notes at any beat.
     - **Open: the reading only knows a sine.** The plugin's own tremolo can be a short deep dip; that is shown on `ac20-1` only. The proper repair is to teach the reading the plugin's shape. It needs its own plan and the user's word.
     - Known limits: two faint false ones on made-up playing in the synthetic chain (fast even sixteenths; two notes in turn), and "off" can take away a tremolo the target has, faint or strong, when the template has another.
