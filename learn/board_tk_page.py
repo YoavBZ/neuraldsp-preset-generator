@@ -8,8 +8,9 @@
     # from here on only after survey6's answers are sealed; each step takes --more for the 4 more cards
     $MAIN -m learn.board_tk_page key                      # zero renders: who plays which letter; after phase_board_tk_songs
     $MAIN -m learn.board_tk_page files                    # zero renders: the letters' X files
-    $MAIN -u -m learn.board_tk_page match                 # 4 renders a letter
-    $MAIN -m learn.board_tk_page cards                    # zero renders: cards.json, what the page is built from
+    $MAIN -u -m learn.board_tk_page match                 # 4 renders a letter, the last of them kept for the clips; an interrupted
+                                                          # song starts over, and its record counts both times
+    $MAIN -m learn.board_tk_page cards                    # zero renders: the clips and cards.json, what the page is built from
     $MAIN -m learn.board_tk_page seal                     # zero renders: phase_board_tk_released's body
     $MAIN -m learn.board_tk_page install                  # after that key is on main
     $MAIN -m learn.board_tk_page read --answers FILE      # after phase_board_read_brdtk-1 holds the file's sha256
@@ -24,9 +25,18 @@ these commands.
 **What is printed** is totals and the ledger bodies, and the tag of a song that stopped. What tk_route says about a song goes to
 logs/songs/<tag>.log; per-song values stay in the records, all outside git.
 
-**The page.** cards.json holds every text of the page in the earlier pages' layout; the page itself is published from it. Answers
-come back as {"answers": {tag: T.PAGE_ANSWER's fields}}. Nothing on a card, in a file's name or in the file tells which entry
-it is, but the knobs do: so the editor stays closed until the card is answered.
+**The page.** cards.json holds every text of the page in the earlier pages' layout; the page itself is published from it and from
+page/clips/. Answers come back as {"answers": {tag: T.PAGE_ANSWER's fields}}. Nothing on a card, in a file's name or in the file
+tells which entry it is, but the knobs do: so the editor stays closed until the card is answered.
+
+**The window and the clips** (T.KEY_PAGE_RULES, the user's rules of 2026-12-26). A card says at which part of the song to compare its
+presets, in the times of the user's own file, and plays that part five times: the record, the separated guitar, the DI, the DI
+through A and through B. The last two are the renders the level match ends with, so they cost none; A and B get one gain. A card
+with a clip that is missing, silent or not the match's own stops the page.
+
+**One checkout for the whole page.** `key` to `read` run from a checkout that holds T.KEY_PAGE_RULES. A match, a song's record of it or
+cards of the older form are refused, and so are cards of another key or match. The records do not say which code wrote them, so
+two checkouts that write the same form are not told apart.
 
 **The install** writes new files into Tone King X's User folder and nothing else, anywhere: `target_refusal` for every name, then
 each file created exclusively. Nothing there is ever replaced, moved or deleted, not even after an install that stopped.
@@ -57,19 +67,26 @@ from learn import board_tk as T  # noqa: E402  (stdlib at import)
 PRESETS = pathlib.Path("/Library/Audio/Presets/Neural DSP")
 PLUGIN, MORGAN = "Tone King Imperial MKII X", "Morgan Amps Suite X"
 ROUTE, FAULT = T.RUN_FILES["route"], T.RUN_FILES["fault"]
-MATCH_SCHEMA, CARDS_SCHEMA, BESIDE_SCHEMA, INSTALL_SCHEMA = (f"tk-{k}-1" for k in ("match", "cards", "score-beside", "install"))
+BESIDE_SCHEMA, INSTALL_SCHEMA = (f"tk-{k}-1" for k in ("score-beside", "install"))
+MATCH_SCHEMA, CARDS_SCHEMA = (f"tk-{k}-2" for k in ("match", "cards"))    # 2: the finals are kept, and the cards hold clips and a window
 MATCH_DB = 0.5                                     # PAGE_RULES
 PEAK_DBFS = -1.0                                   # the higher peak of a card's two finals, at most: a louder card plays lower, both letters
 NULL_FLOOR_DB = -300.0                             # two renders that agree to the bit (JSON holds no -inf)
+CLIPS = (("record", "Record"), ("guitar", "Separated guitar"), ("di", "DI"), ("A", "DI + preset A"), ("B", "DI + preset B"))
+CLIP_LUFS = -18.0                                  # the guitar, the DI, and A and B together: the earlier page's clips
+CLIP_PEAK_DBFS = -3.0                              # a clip's peak before AAC, at most: the encoder adds up to 1.5 dB on made-up driven sounds
+SILENT_LUFS = -69.0                                # song_aug.lufs says -70 for silence
 
 HEADPHONES = "Please listen on headphones."
 PAGE_NOTES = (
     HEADPHONES,
     f"The presets are in {PLUGIN}, not in Morgan. Load each one by its name, and keep the plugin's editor closed until you have "
     "answered the card.",
-    "Play the song, at the part the card names if it names one, then play that yourself through A and through B, as often as you like.",
+    "Play the song at the times the card shows, then play that part yourself through A and through B, as often as you like.",
     "If it is too quiet, turn up your monitor or headphones, not the plugin: the two presets are set to the same level.",
     "Only the first question is needed. A tie is a good answer when neither is closer.",
+    "Each card also plays that part of the song as five looped clips: the record, the separated guitar, the DI, and the DI through each "
+    "preset. They are there so you can hear whether the DI is sound.",
     "If a preset does not load, leave that card unanswered and say so in its note.",
     "Your answers are saved in this page as you go.",
 )
@@ -78,6 +95,12 @@ LOAD_NOTE = "Load by name, with the editor closed: {}."
 CLOSER = ("Which one is closer to the song?", (("A", "A"), ("B", "B"), ("tie", "Tie")))
 CLOSE = ("How close is each one? (optional)", (("very", "Very close"), ("close", "Close"), ("some", "Somewhat"), ("far", "Not close")))
 ENOUGH = ("Is the closer one close enough to use? (optional)", (("yes", "Yes"), ("no", "No")))
+WINDOW_NOTE = "Compare the presets at {} to {} of your song file, which is {} long."
+OLDER = "is an older one's, which kept no render and has no clips: this page's steps run from one checkout"
+CLIPS_NOTE = ("The same part each time, looped: switch whenever you like. The DI is the dry guitar rebuilt from the separated guitar, and "
+              "A and B both play through it. The clips are best played after your pick: if you play A or B here before it, the page notes it.")
+DI_SOUND = ("Does the DI sound right for this part? (optional)", (("good", "Good"), ("usable", "Usable"), ("bad", "Bad")))
+PAGE_SAVES = ("preset_heard_before_pick",)         # what the page saves by itself: no question
 BOXES = (("controls_seen", "I looked at the knobs for this song"), ("preset_recognised", "I recognised one of the presets"))
 HINTS = re.compile(r"brd-|\b(tame|dial|search\w*|research\w*|stock|factory|today\w*|trim\w*|fall\w*back|generat\w*|wah|entry|opponent)\b", re.I)
 
@@ -504,10 +527,37 @@ def _peak_db(y):
     return 20 * math.log10(max(float(np.max(np.abs(y))), 1e-12))
 
 
+def _counted(make, path):
+    """`make`, with a line in `path` for every render the plugin finishes, a silent one too: what a song took before it was interrupted is
+    still known when it starts over."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def add():
+        with path.open("a") as f:
+            f.write("1\n")
+
+    class Counted:
+        def __init__(self, r):
+            self._r = r
+
+        def __getattr__(self, name):
+            return getattr(self._r, name)
+
+        def render(self, di32, select, x):
+            try:
+                y = self._r.render(di32, select, x)
+            except T.Silent:
+                add()
+                raise
+            add()
+            return y
+    return lambda: Counted(make())
+
+
 def _match_song(title, two, x32, make, t_default, data):
     """One card's level match, 4 renders a letter: each fresh as it is, the output gain that brings it to the common level, each fresh
     again from its final file. Where the higher peak of the two would pass PEAK_DBFS there, both letters go to the level at which it
-    does not. -> the song's row."""
+    does not. That last render is kept below page/renders/: it is the letter's clip (`_song_clips`). -> the song's row."""
     import numpy as np
 
     from learn import audibility_measure as AM
@@ -533,18 +583,21 @@ def _match_song(title, two, x32, make, t_default, data):
         path = page / "final" / f"{preset_name(title, L)}.xml"
         sha = _put({**s, T.OUTPUT: f"{gain:.1f}"}, path, preset_name(title, L))
         y = play(path)
+        kept = page / "renders" / f"{preset_name(title, L)}.npy"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        np.save(kept, y.astype(np.float32))
         rows[L] = {"gain_before": was[L], "gain_after": gain, "lufs_before": TP.lufs_full(raw[L]), "lufs_after": TP.lufs_full(y),
                    "null_db": max(TP.null_db(y, raw[L], gain - was[L]), NULL_FLOOR_DB), "file_sha256": sha,
-                   "peak_after_dbfs": _peak_db(y)}
+                   "peak_after_dbfs": _peak_db(y), "render_sha256": _sha(kept)}
     after = [r["lufs_after"] for r in rows.values()]
     return {"target_lufs": target, "why": why, "lowered": lowered, "letters": rows,
-            "spread_db": max(after) - min(after), "renders": T.LETTER_RENDERS * len(rows)}
+            "spread_db": max(after) - min(after)}
 
 
 def match(data=None, make=None, log=print, more=False):
     """The match record, once: the output gain each letter plays at. The level is the earlier released page's (its Model median), or the
-    loudest both letters of the card reach with no peak over PEAK_DBFS. Resumes by the song; the output gain is all that differs from
-    the staged file."""
+    loudest both letters of the card reach with no peak over PEAK_DBFS. Resumes by the song, from this form's records alone; the output
+    gain is all that differs from the staged file."""
     T.require_page(data)
     import numpy as np
 
@@ -555,15 +608,22 @@ def match(data=None, make=None, log=print, more=False):
     out = _file("match", data, more)
     _stop(f"{out.name} is written once" if out.exists() else None)
     songs, key_sha, folders = _letters_of(data, more, entry)
-    mk, level, rows = T.silence_stops(tk_render.new_renderer if make is None else make, lambda line: None), TP.t_default(data), {}
+    paths = {tag: _page(data) / "match-songs" / f"{tag}.json" for tag, _, _ in songs}
+    held = [json.loads(p.read_text()) for p in paths.values() if p.exists()]
+    _stop(f"a song's record of the match {OLDER}" if any(
+        not r.get("di_sha256") or any(not v.get("render_sha256") for v in r["letters"].values()) for r in held) else None)
+    level, rows = TP.t_default(data), {}
     for i, (tag, title, two) in enumerate(songs, 1):
-        path = _page(data) / "match-songs" / f"{tag}.json"
+        path, count = paths[tag], _page(data) / "match-renders" / f"{tag}.txt"
         if not path.exists():
             _ready(data, make)
             for L, s in two.items():
                 _put(s, _page(data) / "staged" / f"{preset_name(title, L)}.xml", preset_name(title, L))
-            x32 = np.load(folders[tag] / "rebuilt.npy").astype(np.float32)
-            _write_once(path, {"key_sha256": key_sha, **_match_song(title, two, x32, mk, level, data)})
+            di = folders[tag] / "rebuilt.npy"
+            x32 = np.load(di).astype(np.float32)
+            mk = T.silence_stops(_counted(tk_render.new_renderer if make is None else make, count), lambda line: None)
+            row = _match_song(title, two, x32, mk, level, data)
+            _write_once(path, {"key_sha256": key_sha, "di_sha256": _sha(di), **row, "renders": len(count.read_text().split())})
         rows[tag] = json.loads(path.read_text())
         if rows[tag]["key_sha256"] != key_sha:
             raise SystemExit(f"{path.name} was made from another key")
@@ -581,6 +641,82 @@ def match(data=None, make=None, log=print, more=False):
     return rec
 
 
+# --- the clips and the window ---------------------------------------------------------------------------------------------------------------
+
+def clip_gains(lufs, peaks):
+    """(Pure.) {clip: dB} for one card's CLIPS. A and B get one figure, from the mean of the two, so their levels stay as the match left
+    them; the record gets the guitar's, so the guitar is as loud in both. All five go down together where a clip would peak over
+    CLIP_PEAK_DBFS."""
+    pair, guitar = CLIP_LUFS - (lufs["A"] + lufs["B"]) / 2, CLIP_LUFS - lufs["guitar"]
+    out = {"record": guitar, "guitar": guitar, "di": CLIP_LUFS - lufs["di"], "A": pair, "B": pair}
+    down = min(0.0, CLIP_PEAK_DBFS - max(peaks[c] + g for c, g in out.items()))
+    return {c: g + down for c, g in out.items()}
+
+
+def _song_clips(tag, title, folder, row, data):
+    """One card's five clips in page/clips/, zero renders: the stored window's record and guitar, the DI both letters were matched on, and
+    the match's own last render of each letter. row: the song's in the match record. -> (their length in seconds, [{'id', 'label', 'file',
+    'sha256'}])."""
+    import numpy as np
+
+    from learn import board_page as BP
+    from learn import board_tame_page as TP
+
+    page = _page(data)
+    paths = {"di": folder / "rebuilt.npy", **{L: page / "renders" / f"{preset_name(title, L)}.npy" for L in "AB"}}
+    want = {"di": row["di_sha256"], **{L: row["letters"][L]["render_sha256"] for L in "AB"}}
+    if any(not p.exists() or _sha(p) != want[c] for c, p in paths.items()):
+        raise SystemExit("a DI or a render of the level match is missing or changed: no cards")
+    with np.load(folder / "window.npz") as stored:
+        y = {"record": stored["mix"], "guitar": stored["stem"]}
+    y = {c: np.asarray(v, np.float64) for c, v in {**y, **{c: np.load(p) for c, p in paths.items()}}.items()}
+    if len({v.shape for v in y.values()}) != 1 or y["di"].ndim != 1:
+        raise SystemExit("a card's five clips do not have one length: no cards")
+    lufs = {c: TP.lufs_full(v) if np.any(v) else -math.inf for c, v in y.items()}
+    if not all(v > SILENT_LUFS for v in lufs.values()):
+        raise SystemExit("a clip is silent: no cards")
+    gain, out = clip_gains(lufs, {c: _peak_db(v) for c, v in y.items()}), []
+    for c, label in CLIPS:
+        path = page / "clips" / f"{tag}-{c}.mp4"
+        sha = BP.write_mp4(y[c] * 10 ** (gain[c] / 20), path, page / "aac-cache")
+        out.append({"id": c, "label": label, "file": f"clips/{path.name}", "sha256": sha})
+    return len(y["di"]) / BP.SR, out
+
+
+def clock(seconds):
+    """(Pure.) 78.5 -> '1:18.5'; a whole second has no tenth."""
+    tenths = round(seconds * 10)
+    whole, tenth = divmod(tenths, 10)
+    return f"{whole // 60}:{whole % 60:02d}" + (f".{tenth}" if tenth else "")
+
+
+def window_of(tag, folder, seconds, data=None):
+    """The part of the song the card is about, in the user's own file: where the stored run cut the audio the song's folder holds, that
+    long. -> {'start_s', 'end_s', 'file_s', 'text'}. The file's name and place go nowhere."""
+    from learn import tk_route
+
+    files = tk_route.stored_run(tag, data)["files"]
+    if "window.json" not in files or _sha(files["window.npz"]) != _sha(folder / "window.npz"):
+        raise SystemExit("a song's window is not known: its stored run has no window.json, or another window's audio")
+    w = json.loads(pathlib.Path(files["window.json"]).read_text())
+    start, whole = float(w["start_s"]), float(w["duration_s"])
+    end = start + seconds
+    if not 0 <= start < end <= whole + 0.05:
+        raise SystemExit("a song's window is not inside its file")
+    return {"start_s": start, "end_s": end, "file_s": whole, "text": WINDOW_NOTE.format(clock(start), clock(end), clock(round(whole)))}
+
+
+def clips_refusal(cards_, page):
+    """Why a page may not be made of these cards, or None: each plays every one of CLIPS, in that order, and each file is the one the card
+    names. A clip that only one letter has would tell the two apart."""
+    for c in cards_:
+        ids = [x["id"] for x in c.get("clips") or ()]
+        gone = [x["file"] for x in c.get("clips") or () if not (page / x["file"]).exists() or _sha(page / x["file"]) != x["sha256"]]
+        if ids != [i for i, _ in CLIPS] or gone:
+            return f"card {c['card']} does not play its five clips as they were made: no page"
+    return None
+
+
 # --- the cards ----------------------------------------------------------------------------------------------------------------------------
 
 def _choice(name, asked, optional=False):
@@ -588,12 +724,14 @@ def _choice(name, asked, optional=False):
     return {"id": name, "label": label, "options": [{"value": v, "label": t} for v, t in options], "optional": optional}
 
 
-def card_of(number, tag, title, part):
-    """(Pure.) One song's card: PAGE_ANSWER's fields in the earlier pages' layout."""
+def card_of(number, tag, title, part, window, clips):
+    """(Pure.) One song's card: PAGE_ANSWER's fields in the earlier pages' layout. window: `window_of`'s; clips: `_song_clips`'."""
     names = [preset_name(title, L) for L in "AB"]
     return {"card": number, "song_id": tag, "title": title, **({"part": part} if part else {}), "letters": ["A", "B"], "presets": names,
             "files": [f"{n}.xml" for n in names], "db": f"{T.PAGE_DB}/{tag}", "note": LOAD_NOTE.format(" and ".join(names)), "monitor": LEVEL_NOTE,
-            "questions": [_choice("closer", CLOSER), {**_choice("close", CLOSE, True), "per_letter": True}, _choice("enough", ENOUGH, True)],
+            "window": window, "clips": clips, "clips_note": CLIPS_NOTE, "page_saves": list(PAGE_SAVES),
+            "questions": [_choice("closer", CLOSER), {**_choice("close", CLOSE, True), "per_letter": True}, _choice("enough", ENOUGH, True),
+                          _choice("di", DI_SOUND, True)],
             "checkboxes": [{"id": i, "label": t, "kind": "checkbox"} for i, t in BOXES],
             "text": {"id": "note", "label": "A note (optional)", "kind": "text"}}
 
@@ -619,24 +757,39 @@ def _matched(data, more):
     """(key, its sha256, match, its sha256), the match made from this key."""
     key, key_sha = _load(_file("key", data, more), "`key`")
     m, match_sha = _load(_file("match", data, more), "`match`")
+    _stop(f"the match {OLDER}" if m.get("schema") != MATCH_SCHEMA else None)
     _stop("the match was made from another key" if m["key_sha256"] != key_sha or list(m["songs"]) != key["order"] else None)
     return key, key_sha, m, match_sha
 
 
 def cards(data=None, more=False):
-    """cards.json, once: one card a song, in the key's order; what the page is published from."""
+    """The clips and cards.json, once: one card a song, in the key's order; what the page is published from. Zero renders. A step that
+    stopped on the way is only repeated."""
     T.require_page(data)
-    _open(data, more)
-    key, key_sha, _, match_sha = _matched(data, more)
-    names = titles()
-    doc = {"schema": CARDS_SCHEMA, "read": T.READ, "db": T.PAGE_DB, "page_notes": list(PAGE_NOTES),
-           "cards": [card_of(i, t, *names[t]) for i, t in enumerate(key["order"], key["first_card"])],
+    out = _file("cards", data, more)
+    _stop(f"{out.name} is written once" if out.exists() else None)
+    key, key_sha, m, match_sha = _matched(data, more)
+    folders, names, made = _letters_of(data, more, _open(data, more))[2], titles(), []
+    for number, tag in enumerate(key["order"], key["first_card"]):
+        seconds, clips = _song_clips(tag, names[tag][0], folders[tag], m["songs"][tag], data)
+        made.append(card_of(number, tag, *names[tag], window_of(tag, folders[tag], seconds, data), clips))
+    doc = {"schema": CARDS_SCHEMA, "read": T.READ, "db": T.PAGE_DB, "page_notes": list(PAGE_NOTES), "cards": made,
            "key_sha256": key_sha, "match_sha256": match_sha, "time": _now()}
+    _stop(clips_refusal(made, _page(data)))
     _stop(f"a text on the page could tell the letters apart: {hints(doc)}" if hints(doc) else None)
-    return _write_once(_file("cards", data, more), doc)
+    return _write_once(out, doc)
 
 
 # --- the seal and the install ---------------------------------------------------------------------------------------------------------------
+
+def _carded(data, more, key_sha, match_sha):
+    """cards.json's sha256, the cards being this form's, made from this key and match, with every clip there as it was made."""
+    doc, sha = _load(_file("cards", data, more), "`cards`")
+    _stop(f"cards.json {OLDER}" if doc.get("schema") != CARDS_SCHEMA else None)
+    _stop("cards.json was made from another key or match" if (doc["key_sha256"], doc["match_sha256"]) != (key_sha, match_sha) else None)
+    _stop(clips_refusal(doc["cards"], _page(data)))
+    return sha
+
 
 def seal_doc(data=None, more=False):
     """phase_board_tk_released's body: hashes, and the songs' tags in card order. Each letter's installed file by hash, never which
@@ -645,7 +798,7 @@ def seal_doc(data=None, more=False):
     _open(data, more)
     key, key_sha, m, match_sha = _matched(data, more)
     return {T.KEY_RELEASED_MORE if more else T.KEY_RELEASED: {
-        "read": T.READ, "key_sha256": key_sha, "match_sha256": match_sha, "cards_sha256": _load(_file("cards", data, more), "`cards`")[1],
+        "read": T.READ, "key_sha256": key_sha, "match_sha256": match_sha, "cards_sha256": _carded(data, more, key_sha, match_sha),
         "songs": {t: {L: r["file_sha256"] for L, r in m["songs"][t]["letters"].items()} for t in key["order"]}, "cards": key["cards"]}}
 
 
@@ -696,7 +849,7 @@ def install(data=None, user_dir=None, more=False):
     entry = _open(data, more)
     key, key_sha, m, match_sha = _matched(data, more)
     _stop(install_refusal(entry, key_sha, match_sha, T.survey6_done(data, entry), more))
-    if entry[T.KEY_RELEASED_MORE if more else T.KEY_RELEASED].get("cards_sha256") != _load(_file("cards", data, more), "`cards`")[1]:
+    if entry[T.KEY_RELEASED_MORE if more else T.KEY_RELEASED].get("cards_sha256") != _carded(data, more, key_sha, match_sha):
         raise SystemExit("cards.json is not the sealed one")
     out = _page(data) / ("install-more.json" if more else "install.json")
     _stop(f"{out.name} is written once" if out.exists() else None)
@@ -771,6 +924,14 @@ def _enough(order, songs, answers, prefs):
             "yes_when_closer": {e: sum(v == "yes" and prefs.get(t) == p for t, v in said.items()) for e, p in by.items()}}
 
 
+def _di_said(order, answers):
+    """(Pure.) What he said of the DIs, counted over the cards: it stands beside the read and decides nothing."""
+    said = [answers.get(t, {}).get("di") or None for t in order]
+    if set(said) - {v for v, _ in DI_SOUND[1]} - {None}:
+        raise SystemExit("an answer about a DI is not one of the page's")
+    return {v: said.count(v) for v, _ in DI_SOUND[1]}
+
+
 def page_read(key, answers):
     """(Pure but for the interval.) The BRDTK cell from `closer` alone, and what stands beside it. key: the key record, its `order` the
     cards read (with the more cards, all of them); answers: {tag: PAGE_ANSWER's fields}."""
@@ -787,12 +948,14 @@ def page_read(key, answers):
     same = sum(s["letters"] is None for s in songs.values())
     share = T.brdtk_share(sorted(prefs.items()), same)
     state = T.brdtk_state(len(order), len(prefs), share)
-    clean = [t for t in T.unticked(answers) if t in prefs]
+    clean, first = ([t for t in some(answers) if t in prefs] for some in (T.unticked, T.picked_first))
     return {**out, "share": share, "state": state, "code": T.code_of(state, T.BRDTK_TABLE), "prefs": prefs, "beside": {
         "unticked": T.brdtk_share([(t, prefs[t]) for t in clean]) if clean else None,
         "same_as_ties": {"same_sound_songs": same, "songs": len(prefs) + same, **share["all_songs"]},
         "ratings": _ratings(order, songs, answers), "enough": _enough(order, songs, answers, prefs),
-        "ticked": {b: sum(bool(answers.get(t, {}).get(b)) for t in order) for b, _ in BOXES}}}
+        "ticked": {b: sum(bool(answers.get(t, {}).get(b)) for t in order) for b, _ in BOXES}, "di": _di_said(order, answers),
+        "heard_before_pick": sum(bool(answers.get(t, {}).get(PAGE_SAVES[0])) for t in order),
+        "picked_first": T.brdtk_share([(t, prefs[t]) for t in first]) if first else None}}
 
 
 def answers_refusal(entry, sha, answered, asked, more=False):
@@ -881,7 +1044,8 @@ def main(argv=None):
     elif a.cmd == "match":
         match(a.data_dir, log=log, more=a.more)
     elif a.cmd == "cards":
-        log(f"{len(cards(a.data_dir, a.more)['cards'])} cards in {_file('cards', a.data_dir, a.more).name}")
+        n = len(cards(a.data_dir, a.more)["cards"])
+        log(f"{n} cards in {_file('cards', a.data_dir, a.more).name}, {n * len(CLIPS)} clips in clips/, 0 renders")
     elif a.cmd == "seal":
         log(json.dumps(seal_doc(a.data_dir, a.more), indent=1))
     elif a.cmd == "install":

@@ -36590,6 +36590,48 @@
      "phase_b": 3863
     }
    },
+   "phase_board_tk_page_rules": {
+    "declared": "2026-12-30, after the page was declared and before any part of it was built: no letter was drawn, no card made, nothing answered. The user's rules of 2026-12-26, which name this page",
+    "amends": "phase_board_tk",
+    "reason": "the user wants to know at which part of a song to compare the presets, and to hear the guitar behind them, so that a bad rebuilt guitar is not taken for a bad preset. He wants no lists of tone words. The page as declared had no window and no clip (the full-flow audit's finding TK-2, 2026-12-29)",
+    "window": "the part shown is the 10 s brd-tk-tame was fitted on (its score starts 1 s in). brd-tk-now's research was given a longer part of the song, which contains those 10 s, on all 11 songs. So a card only says where to compare, and this difference stays off the page",
+    "changed_after_the_data": "the 11 songs' searches were over and audited. This change was made without opening a score, a preset or a letter, and nobody had listened",
+    "blind": "whatever a card holds for one letter it holds for the other: the same clips in the same order, one DI, one gain, one length, one encoder, names that differ in the letter alone",
+    "answers": "two more fields in the same db, `di` and `preset_heard_before_pick`; `closer` alone decides, as before. The share without the cards where a letter's clip was played before the pick is declared here, beside the read",
+    "stays": "the songs, their order and the letters' draw; the level match and its renders; the keys and the fields they seal (the cards' sha256 now covers every clip); the first question, its table and its power; the install",
+    "note": "phase_board_tk and its seven earlier amendments stay as declared",
+    "now": {
+     "rules.page": [
+      "the regular card layout, one card a song (CARD_RULE), blind letters in a seeded order a song, both letters with the same research effects, level-matched by the output gain only, within 0.5 dB, a headphones note, db survey8; no entry name on the page, and nothing on it tells that a preset uses a wah (the route records and the hand-back do)",
+      "the page asks him to load each preset by its name and to keep the plugin's editor closed until he has answered the card",
+      "a card asks which letter is closer to the song, a tie allowed. That alone decides. Two boxes: 'I looked at the knobs for this song' and 'I recognised one of the presets'. Optional: how close each letter is (very close, close, somewhat, not close: the earlier board pages' rating) and 'Is the closer one close enough to use?'. A note",
+      "before the sitting the user is told what 7 cards can show (POWER, ties included)",
+      "each written file is parsed back before install; a letter that does not load voids its card",
+      "under 6 differing songs no page is built (BRDTK-thin)",
+      "answers are saved in the page; they are exported and sealed (phase_board_read_brdtk-1) before the read, which runs once",
+      "each card says at which part of the song to compare the presets: its start and end in the user's own file, and that file's length",
+      "each card plays that part as five looped clips, switched at the same place: the record, the separated guitar, the rebuilt dry guitar (DI), and the DI through each letter. The last two are the final renders of the level match, so the clips take no render of their own. One DI and one gain for both letters. The guitar, the DI, and the mean of the two letters play at one level, the record at the guitar's gain, and all five go down together where one would peak too high. A clip that is missing, silent, of another length or not the match's own stops the page, whichever letter it is",
+      "a card asks whether the DI is good, usable or bad, optional, and the page notes a letter's clip played before the first question was answered. Both stand beside the read (BESIDE_READ_RULE) and decide nothing",
+      "no list of tone words anywhere: a card asks which letter is closer and takes a free note"
+     ],
+     "read.page_answer": {
+      "closer": "'A', 'B' or 'tie': the only one that decides",
+      "close": "{'A', 'B': 'very', 'close', 'some' or 'far'}, optional",
+      "enough": "'yes', 'no' or None: 'Is the closer one close enough to use?', optional",
+      "controls_seen": "bool: 'I looked at the knobs for this song'",
+      "preset_recognised": "bool: 'I recognised one of the presets'",
+      "note": "text, optional",
+      "di": "'good', 'usable', 'bad' or None: 'Does the DI sound right for this part?', optional; it never decides",
+      "preset_heard_before_pick": "bool, saved by the page itself: a letter's clip was played on the card before `closer` was answered"
+     },
+     "rules.beside_read": "beside the read, never deciding: the share without the cards where either box is ticked (`unticked`), by the same rule; each entry's closeness ratings (very close 3, close 2, somewhat 1, not close 0) and their gap where both letters are rated; how often the closer one is close enough to use; the songs with the same sound as ties. Over all 11 songs, in the hand-back only: brd-tk-tame's score against brd-tk-now's through the rebuilt signal on both halves, its mean with a 90% interval, 'not readable' inside +-0.05; it is in-sample, through the rebuilt signal, and no true guitar exists for these songs. Counted over the cards on the page: how many DIs he called good, usable or bad, and on how many cards he played a letter's clip before his pick; and the share without them (`picked_first`), by the same rule"
+    },
+    "renders": 0,
+    "page_renders": {
+     "cards": 56,
+     "more": 32
+    }
+   },
    "phase_board_tk_recipe": {
     "recipe_sha256": "27985d162491aa12f7fee8c82b0a889b17b0bade6b5b140caad4da473377d77d",
     "factory_sha256": "9f3c09b03924affb6f49dccaa036f28d8db689e8249dbb6028946cd63171eac4"

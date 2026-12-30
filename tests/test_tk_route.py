@@ -844,7 +844,8 @@ def stored_song(data, tag, cls="crunch", carrier=True, blank=False, n=N_STEM):
     d.mkdir(parents=True)
     di = guitar(len(tag), n / 48000).astype(np.float32)
     stem = np.zeros(n, np.float32) if blank else coloured(di, 0.3).astype(np.float32)
-    np.savez(d / "window.npz", stem=stem)
+    np.savez(d / "window.npz", stem=stem, mix=stem + 0.1 * guitar(7, n / 48000).astype(np.float32)[:n])
+    (d / "window.json").write_text(json.dumps({"start_s": 61.5, "duration_s": 200.25, "song": "a made-up file"}))
     np.save(d / "rebuilt.npy", di.astype(np.float64))
     (d / "rebuild.json").write_text(json.dumps({"fallback": None, "stem_sha256": SS.npy_sha(np.asarray(stem, np.float64)),
                                                 "di_sha256": PR.file_sha(d / "rebuilt.npy")}))

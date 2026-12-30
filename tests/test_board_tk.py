@@ -1134,7 +1134,8 @@ def test_the_boxes_leave_the_beside_share_only():
     a = {"a": {"closer": "A"}, "b": {"closer": "B", "controls_seen": True}, "c": {"closer": "tie", "preset_recognised": True},
          "d": {"closer": None}, "e": {"closer": "tie", "controls_seen": False}}
     assert T.unticked(a) == ["a", "e"]
-    assert set(T.PAGE_ANSWER) == {"closer", "close", "enough", "controls_seen", "preset_recognised", "note"}
+    assert set(T.PAGE_ANSWER_V7) == {"closer", "close", "enough", "controls_seen", "preset_recognised", "note"}
+    assert set(T.PAGE_ANSWER) - set(T.PAGE_ANSWER_V7) == {"di", "preset_heard_before_pick"} and "never decides" in T.PAGE_ANSWER["di"]
 
 
 def test_the_rating_is_the_earlier_pages():
@@ -1285,7 +1286,7 @@ def test_the_song_runs_once_more_only_after_a_recorded_fix_and_a2s_own_steps():
 def test_phase_b_waits_for_the_users_yes_and_phase_c_for_brdi_1_and_the_user(c_fixed):
     e = {T.KEY: T.declaration(v1=True), T.KEY_AMEND: T.amendment(), T.KEY_AMEND_2: T.amendment(T.KEY_AMEND_2),
          T.KEY_AMEND_3: T.amendment(T.KEY_AMEND_3), T.KEY_AMEND_4: T.amendment(T.KEY_AMEND_4), T.KEY_AMEND_5: T.amendment(T.KEY_AMEND_5),
-         T.KEY_AMEND_6: T.amendment(T.KEY_AMEND_6), T.KEY_AMEND_7: T.amendment(T.KEY_AMEND_7)}
+         T.KEY_AMEND_6: T.amendment(T.KEY_AMEND_6), T.KEY_AMEND_7: T.amendment(T.KEY_AMEND_7), T.KEY_PAGE_RULES: T.amendment(T.KEY_PAGE_RULES)}
     assert "does not hold this" in T.phase_refusal("C0", {}) and "does not hold this" in T.phase_refusal(
         "C0", {**e, T.KEY: {**e[T.KEY], "renders": 1}})
     assert T.phase_refusal("C0", e) is None and T.KEY_RECIPE in T.phase_refusal("A1", e)
@@ -2042,7 +2043,7 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
                                   "first_song", "cards", "more", "install", "survey6", "beside_read", "CH_stock_row"))},
               T.KEY_AMEND_6: {"rules.now", "rules.stopped_song", "schemas.cause"},
               T.KEY_AMEND_7: {"rules.silence", "rules.first_song", "rules.recheck", "rules.start_again", "rules.record_recipe", "tables.TKP", "phases.B.renders",
-                              "phases.B.order"}}
+                              "phases.B.order"}, T.KEY_PAGE_RULES: {"rules.page", "rules.beside_read", "read.page_answer"}}
     assert {k: set(v) for k, v in T.AMENDED.items()} == places
     assert list(T.AMENDED) == list(places)                                       # in order: rules.now and rules.silence are changed twice
     for key, paths in places.items():
@@ -2085,6 +2086,13 @@ def test_the_amendments_change_only_their_places_and_leave_the_sealed_row():
     for i, when in enumerate(("stored", "new")):
         d = [math.log(scores[u, "final", "held"][i] / scores[u, "start", "held"][i]) for u in ("clean unit", "crunch unit")]
         assert round(sum(d) / 2, 4) == seventh["a2"]["mean_d"][when]
+    rules = T.amendment(T.KEY_PAGE_RULES)
+    assert rules["declared"].startswith("2026-12-30") and rules["renders"] == 0 and rules["page_renders"] == {"cards": 56, "more": 32}
+    assert rules["now"]["rules.page"][:-4] == fifth["now"]["rules.page"] and rules["now"]["rules.beside_read"].startswith(fifth["now"]["rules.beside_read"])
+    assert set(fifth["now"]["read.page_answer"]) == set(T.PAGE_ANSWER_V7) and set(rules["now"]["read.page_answer"]) == set(T.PAGE_ANSWER)
+    assert all(any(x in r for r in rules["now"]["rules.page"]) for x in ("compare the presets", "five looped clips", "good, usable or bad", "no list of tone words"))
+    assert "10 s brd-tk-tame was fitted on" in rules["window"] and "longer part" in rules["window"] and "off the page" in rules["window"]
+    assert not any("made for" in r for r in rules["now"]["rules.page"]) and "the share without them" in rules["now"]["rules.beside_read"]
     second = T.amendment(T.KEY_AMEND_2)
     assert second["fields"] == {k: list(T.SEAL_FIELDS[k]) for k in (T.KEY_CHECK, T.KEY_HOLD_B, T.KEY_SONG_AGAIN)}
     assert "--song-again" in second["now"]["rules.attempts"] and all(
@@ -2115,7 +2123,7 @@ def test_the_ledger_holds_the_declaration():
     board = next(t for t in doc["tests"] if t.get("test_id") == "board")
     assert board[T.KEY] == T.declaration(v1=True) and {k: board[k] for k in T.AMENDED} == {k: T.amendment(k) for k in T.AMENDED}
     at = list(board).index(T.KEY)
-    assert list(board)[at + 1:at + 8] == list(T.AMENDED) and len(T.AMENDED) == 7
+    assert list(board)[at + 1:at + 9] == list(T.AMENDED) and len(T.AMENDED) == 8
     assert {k for k in board if k.startswith(T.KEY)} <= set(T.LATER_KEYS) | set(T.KEYS) | set(T.USER_KEYS)
 
 
