@@ -294,7 +294,8 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # (2026-12-30; was ec4775c9...)
     # then by RO-3: an environment made from another lock is refused, and setup named (2026-12-30; was
     # 6bb65eb8...)
-    "scripts/model_preset.py": "b81b8835ff50ed0368544fdb1c0a196da0f1acdd9241c0e79b8e2d9d544aa5ad",
+    # then by RO-4: a drifted canary is a warning in the summary (2026-12-30; was b81b8835...)
+    "scripts/model_preset.py": "7780070d82faed48964d24420b2abe174896a4051c5c79b5826b255ec3587edc",
 }
 
 

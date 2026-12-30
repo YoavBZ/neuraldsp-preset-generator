@@ -750,6 +750,11 @@ def plugin_version() -> str:
         return "unknown"
 
 
+DRIFTED = ("the plugin renders differently on this Mac than when audio matching was released (the canary above). The preset "
+           "is made the same way, but how close it comes to a song was tested on the release's sound. The files this Mac "
+           "has are not the cause: installing them again changes nothing")
+
+
 def canary_line(c) -> str:
     if not c or c.get("error"):
         return f"Canary: not rendered ({(c or {}).get('error', 'none')})"
@@ -1026,6 +1031,8 @@ def run(args) -> None:
         print(delay_line(delay))
     if canary is not None:
         print(canary_line(canary))
+        if canary.get("same_as_release") is False:
+            print(f"Warning: {DRIFTED}.")
     if times:
         print("Stages: " + ", ".join(f"{k} {v if isinstance(v, str) else f'{v:.0f} s'}" for k, v in times.items()))
     print(f"{len(changes)} value(s) changed against {template_for(result['amp'], result['cls']).name}")
