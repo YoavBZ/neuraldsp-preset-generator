@@ -1037,6 +1037,17 @@ def test_a_drifted_canary_is_not_verified_and_sends_nobody_back_to_the_files(b, 
     assert said["right"][0] == 0 and "Verified." in said["right"][1]
 
 
+def test_verify_never_says_the_files_are_right_when_one_is_not(b, mac, monkeypatch, capsys):
+    """An agent told so would go on with a wrong net."""
+    b.install()
+    (b.data / "learn/net.pt").write_bytes(b"changed")
+    monkeypatch.setattr(S, "load_manifest", lambda p=None: b.m)
+    code, out = S.main(["--data-dir", str(b.data), "verify", "--no-canary"]), capsys.readouterr().out
+    rec = json.loads((S.setup_dir(b.data) / "verify.json").read_text())
+    assert code == 1 and rec["files_ok"] is False and "learn/net.pt: another sha256" in out
+    assert f"Not verified: {len(rec['problems'])} problem(s)." in out and "files are" not in out
+
+
 def test_verify_rehashes_checks_versions_and_reads_the_canary(b, mac, monkeypatch):
     b.install()
     pins = dict(numpy="2.5.1", scipy="1.18.0", torch="2.14.0")

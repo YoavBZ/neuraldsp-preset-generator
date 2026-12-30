@@ -56,14 +56,12 @@ from __future__ import annotations
 
 import argparse
 import array
-import codecs
 import hashlib
 import json
 import math
 import os
 import pathlib
 import re
-import select
 import shlex
 import subprocess
 import sys
@@ -97,7 +95,7 @@ VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L":
                  "xlst_mdxc": "the stereo pair, then its centre kept (MDX23C)"}
 ASKED = "asked.json"                          # in WORK_DIR: the song file's sha256 and the part or start asked for
 ASKED_SCHEMA = "product-asked-1"
-SAME_S = 1e-6                                 # two times this close are the same (100.1 - 90.1 is a hair under 10)
+SAME_S = 1e-6                                 # two times this close are the same (16.4 - 6.4 is a hair under 10)
 STAGES = (("separate", "msst", "window.json"), ("answers", "torch", "answers.json"),
           ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
 
@@ -283,8 +281,7 @@ def near_window(part, seconds: float):
     lo, hi = part_held(part, seconds)
     if PP.candidate_starts(part or (0.0, seconds), seconds) or hi - lo < PP.WINDOW_S - SAME_S:
         return None
-    at = min(max((seconds - PP.WINDOW_S) / 2, lo), hi - PP.WINDOW_S)
-    return round(at, 3) if round(at, 3) + PP.WINDOW_S <= hi else math.floor(at * 1000) / 1000
+    return round(min(max((seconds - PP.WINDOW_S) / 2, lo), hi - PP.WINDOW_S), 3)
 
 
 def part_held(part, seconds: float) -> tuple:
@@ -294,17 +291,22 @@ def part_held(part, seconds: float) -> tuple:
 
 
 def part_refusal(part, seconds: float, name: str):
-    """(Pure.) Why no 10-s window can be read (the song, or the part's place in it, is shorter), or None."""
+    """(Pure.) Why no 10-s window can be read, or None: the file is shorter, or its end cuts the part. Never sent to
+    `--start`: past the file's last 10 s the stage fills the window up with silence."""
     from learn import product_path as PP
 
     lo, hi = part_held(part, seconds)
     if hi - lo >= PP.WINDOW_S - SAME_S:
         return None
-    held = math.floor(max(0.0, hi - lo) * 10) / 10
-    if part is None:
-        return f"{name} is {held:.1f} s long, and the model reads a 10-s window: use a longer recording of the song."
-    return (f"The part {part[0]:.1f}-{part[1]:.1f} s holds {held:.1f} s of this {seconds:.1f}-s file, and the model reads a "
-            f"10-s window: name a longer part, or pass --start with the second the section begins at.")
+    down = lambda s: f"{math.floor((s + SAME_S) * 10) / 10:.1f}"     # noqa: E731  (rounded up, 9.96 would read as 10.0)
+    if seconds < PP.WINDOW_S - SAME_S:
+        return (f"{name} is {down(seconds)} s long, and the model reads a 10-s window: use a longer recording of the "
+                f"song.")
+    named = f"The part {part[0]:.1f}-{part[1]:.1f} s"
+    if hi <= lo:
+        return f"{named} lies outside this {seconds:.1f}-s file: check its time."
+    return (f"{named} holds {down(hi - lo)} s of this {seconds:.1f}-s file, and the model reads a 10-s window: name a "
+            f"part inside the file (its last 10 s start at {down(seconds - PP.WINDOW_S)} s).")
 
 
 # The separated guitar's level (rms, dBFS) under which there is almost no guitar: the line of the product's own warning
@@ -327,9 +329,19 @@ def stem_level_db(work: pathlib.Path):
         return None
 
 
+def weak_guitar(w: dict):
+    """(Pure.) Whether the separated guitar sits more than 12 dB under the mix in the window (the picker's own bound,
+    `learn/product_path.PRESENT_DB`), or None where window.json doesn't hold it."""
+    from learn import product_path as PP
+
+    db = (w.get("window") or {}).get("exposure_db")
+    return None if db is None else not db >= -PP.PRESENT_DB
+
+
 def no_guitar(work: pathlib.Path):
     """Why the separated window can't make a preset (almost no guitar in it), or None. Read from the stem alone, after
-    the separation and before the model's answer, which would raise near silence to the level of a guitar."""
+    the separation and before the model's answer, which would raise near silence to the level of a guitar. The mix only
+    chooses the words: a guitar at its usual place under the mix means that the file itself is almost silent there."""
     db = stem_level_db(work)
     if db is None or not db < NO_GUITAR_DB:
         return None
@@ -338,9 +350,13 @@ def no_guitar(work: pathlib.Path):
     where = "" if start is not None else \
         f", the window read in {f'the part {part[0]:.1f}-{part[1]:.1f} s' if part else 'the whole song'}"
     level = f"{db:.0f} dBFS" if db > -120 else "silent"
-    return (f"The separator found almost no guitar at {w['start_s']:.1f}-{w['start_s'] + 10:.1f} s{where} (the separated "
-            f"guitar: {level}; under {NO_GUITAR_DB:.0f} dBFS counts as none).\n  No preset was made. Name a part where the "
-            f"guitar plays clearly, with --part and a new --work.")
+    if weak_guitar(w) is False:
+        what, then = "The song file is almost silent", "Name a louder part with --part, or raise the file's level, and"
+    else:
+        what = "The separator found almost no guitar"
+        then = "Name a part where the guitar plays clearly with --part, and"
+    return (f"{what} at {w['start_s']:.1f}-{w['start_s'] + 10:.1f} s{where} (the separated guitar: {level}; under "
+            f"{NO_GUITAR_DB:.0f} dBFS counts as none).\n  No preset was made. {then} use a new --work.")
 
 
 SILENT_LUFS = -70.0       # the loudness a silent or failed render reads (`learn/product_rebuild.SILENT_LUFS`, held equal)
@@ -356,51 +372,20 @@ def silent_renders(work: pathlib.Path) -> list:
     return sorted(a for a, vs in lufs.items() if not all(heard(v) for v in vs))
 
 
-def silent_warning(silent: list, picked: str) -> str:
-    """(Pure.) What a silent stock render means for this preset."""
+def silent_warning(silent: list, gain_from) -> str:
+    """(Pure.) What a silent stock render means for this preset. `gain_from`: the amp whose stock renders set the output
+    gain that ships, or None where the search route measured it again (a silent render there stops that step)."""
     return (f"the test render of {', '.join(silent)} was silent, so the amp was picked without a true reading of it"
-            + ("; the output gain was set from it too, so it can be far off" if picked in silent else "")
+            + ("; the output gain was set from it too, so it can be far off" if gain_from in silent else "")
             + ". Run the song again with a new --work.")
 
 
-def last_words(text: str) -> str:
-    """(Pure.) The reason a stopped stage gave: its last line on stderr that is no progress bar, no warning and no
-    indented line of a trace ("RuntimeError: ...", or a stage's own sentence). "" when there is none."""
-    lines = [x.rstrip() for x in re.split(r"[\r\n]+", text)]
-    lines = [x for x in lines if x and not x[0].isspace() and "Warning: " not in x and "%|" not in x]
-    return lines[-1][:400] if lines else ""
-
-
-def run_stage(cmd: list) -> tuple:
-    """One of the model path's stages from the plugin root, its stderr passed on as it comes. -> (exit code, its last
-    words). Read until the stage ends, not until its stderr closes: a render server it started may keep that open."""
-    proc = subprocess.Popen(cmd, cwd=PLUGIN_ROOT, stderr=subprocess.PIPE)
-    fd, utf8, kept = proc.stderr.fileno(), codecs.getincrementaldecoder("utf-8")("replace"), ""
-    try:
-        while True:
-            ended = proc.poll() is not None              # asked before the read: all it wrote is in the pipe by then
-            if select.select([fd], [], [], 0 if ended else 0.2)[0]:
-                got = os.read(fd, 65536)
-                if not got:
-                    break
-                text = utf8.decode(got)
-                sys.stderr.write(text)
-                sys.stderr.flush()
-                kept = (kept + text)[-8000:]
-            elif ended:
-                break
-        return proc.wait(), last_words(kept)
-    except BaseException:                                # as subprocess.run: a stopped script leaves no stage behind
-        proc.kill()
-        raise
-
-
-def stage_failed(stage: str, code: int, said: str) -> str:
-    """(Pure.) What a failed stage's message says: the reason, how to go on, and the way without audio matching."""
-    why = said or (f"signal {-code} stopped it" if code < 0 else f"exit code {code}, and it said nothing")
-    return (f"The {stage} stage failed: {why}\n  No preset was written. If you can fix that, run the same command again: "
-            f"the stages already done are kept. If not, answer by research and tell the user that audio matching did not "
-            f"run.")
+def stage_failed(stage: str, code: int) -> str:
+    """(Pure.) What a failed stage's message adds to the error the stage itself printed: how to go on, and the way
+    without audio matching."""
+    return (f"The {stage} stage failed (exit code {code}); its own error is just above.\n  No preset was written. If you "
+            f"can fix that, run the same command again: the stages already done are kept. If not, answer by research and "
+            f"tell the user that audio matching did not run.")
 
 
 def file_sha(p) -> str:
@@ -487,9 +472,9 @@ def run_stages(args) -> dict:
         cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args, near)]
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
-        code, said = run_stage(cmd)
+        code = subprocess.run(cmd, cwd=PLUGIN_ROOT).returncode
         if code != 0:
-            die(stage_failed(stage, code, said))
+            die(stage_failed(stage, code))
         times[stage] = round(time.time() - t0, 1)
     if args.delay_reader:
         run_delay(args, py)
@@ -791,6 +776,9 @@ def installed_path(out: pathlib.Path) -> pathlib.Path:
 def value_problem(spec, stored: str):
     """(Pure.) Why the plugin can't hold a stored value, by the pack's kind, members and range, or None. Nothing is
     changed: a value is right or it is named."""
+    # What it can't check, because the pack doesn't say what they may hold: the two room mics
+    # (cabParameters/leftRoomMicType and rightRoomMicType: any whole number passes), and the IR paths and text fields
+    # (cabParameters/leftChosenIRFilePath and rightChosenIRFilePath, /name, /version: anything passes).
     if spec is None:
         return "not a control of the pack"
     if spec.kind in ("path", "string"):
@@ -894,11 +882,13 @@ def window_how(w: dict, asked=None) -> str:
         part = asked.get("part")
         where = f"in the part {part[0]:.1f}-{part[1]:.1f} s from {asked.get('part_from')}" if part else \
             "over the whole song (no part named)"
-        unsteady = "; the guitar does not hold steady in it" if (w.get("window") or {}).get("steady") is False else ""
+        care = "; the guitar does not hold steady in it" if (w.get("window") or {}).get("steady") is False else ""
+        if weak_guitar(w):
+            care += "; the guitar sits more than 12 dB under the mix, so there may be little guitar in it"
         if PP.EDGE_S <= w["start_s"] <= w["duration_s"] - PP.EDGE_S - PP.WINDOW_S:
-            return f"the only 10-s window {where}{unsteady}"
+            return f"the only 10-s window {where}{care}"
         return (f"the window farthest from the track's ends {where}, where every 10-s window comes within {PP.EDGE_S:g} s "
-                f"of the track's start or end, so check it for a fade or an ending{unsteady}")
+                f"of the track's start or end, so check it for a fade or an ending{care}")
     if w.get("chosen_by") == "given":
         return "given"
     how = str(w.get("chosen_by", ""))
@@ -962,7 +952,7 @@ def run(args) -> None:
         die("Pass --part or --start, not both.")
     if args.part is not None and args.part[1] - args.part[0] < 10 - SAME_S:
         die("--part must span at least 10 s, the window the model reads; for a shorter section pass --start with the "
-            "second it begins at.")
+            "second it begins at, at least 10 s before the file's end.")
     if (args.delay_mix is None) != (args.delay_feedback is None):
         die("Pass --delay-mix and --delay-feedback together (the song research's pair), or neither for the default.")
     if args.delay_mix is not None and not args.delay_reader:
@@ -1018,7 +1008,7 @@ def run(args) -> None:
         print(f"Warning: {chosen['warning']}")
     silent = silent_renders(args.work)
     if silent:
-        print(f"Warning: {silent_warning(silent, result['amp'])}")
+        print(f"Warning: {silent_warning(silent, result['amp'] if chosen.get('level') is None else None)}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
     if chosen["route"] == "rebuild" and chosen.get("level") is None:

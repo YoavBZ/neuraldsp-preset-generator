@@ -99,8 +99,8 @@ def test_fingerprint_text_distinguishes_weak_and_missing_rt60(capsys):
 def test_fingerprint_text_does_not_call_a_dry_guitars_pulse_a_tremolo(riff):
     """PR-7: these riffs are dry guitars. Two of them read as a clean sine, so no caveat was printed either."""
     out = run(FINGERPRINT, ROOT / "samples" / "riffs" / f"{riff}.flac", "--text").stdout
-    line = next(x for x in out.splitlines() if x.startswith("  tremolo"))
-    assert "Hz" in line and "not proof of a tremolo" in line and "playing" in line
+    line = next(x for x in out.splitlines() if x.startswith("  pulse"))
+    assert "Hz" in line and "not a tremolo reading" in line and "playing" in line
 
 
 def test_fingerprint_text_says_what_the_delay_reading_misses():
@@ -134,6 +134,16 @@ def test_fingerprint_text_still_gives_a_measured_delay_and_a_steady_level(capsys
     out = capsys.readouterr().out
     assert "  delay       420.0 ms  confidence 0.60" in out and "no delay" not in out
     assert "  pulse       no steady pulse in the level" in out
+
+
+def test_fingerprint_text_does_not_call_an_unmeasured_pulse_none(tmp_path):
+    """Under a second no modulation is read: that is not "no steady pulse"."""
+    short = fx.write_wav(tmp_path / "short.wav", fx.plucks(seconds=0.9))
+    line = next(x for x in run(FINGERPRINT, short, "--text").stdout.splitlines() if x.startswith("  pulse"))
+    assert "not measured" in line and "no steady pulse" not in line
+    steady = fx.write_wav(tmp_path / "steady.wav", fx.noise(seconds=6.0))
+    line = next(x for x in run(FINGERPRINT, steady, "--text").stdout.splitlines() if x.startswith("  pulse"))
+    assert "no steady pulse in the level" in line
 
 
 def test_fingerprint_writes_a_file(dark, tmp_path):

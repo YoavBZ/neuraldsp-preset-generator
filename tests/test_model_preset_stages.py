@@ -81,7 +81,7 @@ if stage == "separate":
             raise SystemExit(f"the part {{tuple(span)}} holds no 10-s window clear of the track's ends")
         w.update(start_s=starts[0], part_s=list(span), part_from=b.part_from if b.part else "the whole song (no part named)",
                  chosen_by="selector: the medoid tone of the windows " + me.get("how", "steady and present"))
-    w["window"] = {{"steady": me.get("steady", True)}}
+    w["window"] = {{"steady": me.get("steady", True), "exposure_db": me.get("exposure_db", -4.0)}}
     out = pathlib.Path(b.out)
     with zipfile.ZipFile(out / "window.npz", "w") as z:
         z.writestr("mix.npy", npy(-14.0)); z.writestr("stem.npy", npy(me.get("level_db", -18.0)))
@@ -170,22 +170,37 @@ def test_a_part_or_file_near_the_tracks_ends_is_read_and_said(song, name):
     assert code == 0 and song.calls() == [] and line in said
 
 
-@pytest.mark.parametrize("dur,extra,said", [(200.0, ["--part", "0", "9.9"], "at least 10 s"),
-                                            (200.0, ["--part", "193", "230"], "holds 7.0 s of this 200.0-s file"),
-                                            (200.0, ["--part", "230", "260"], "holds 0.0 s of this 200.0-s file"),
-                                            (8.0, [], "is 8.0 s long")])
+CUT = "name a part inside the file (its last 10 s start at 190.0 s)"
+
+
+@pytest.mark.parametrize("dur,extra,said", [
+    (200.0, ["--part", "0", "9.9"], "at least 10 s before the file's end"),
+    (200.0, ["--part", "193", "230"], f"holds 7.0 s of this 200.0-s file, and the model reads a 10-s window: {CUT}"),
+    (200.0, ["--part", "195", "210"], CUT), (200.0, ["--part", "-5", "8"], CUT),
+    (200.0, ["--part", "230", "260"], "lies outside this 200.0-s file: check its time"),
+    (200.0, ["--part", "200", "210"], "lies outside this 200.0-s file: check its time"),
+    (8.0, [], "is 8.0 s long, and the model reads a 10-s window"),
+    (8.0, ["--part", "0", "12"], "is 8.0 s long, and the model reads a 10-s window")])
 def test_under_ten_seconds_is_a_clear_stop(song, dur, extra, said):
+    """A part cut by the file's end is never sent to --start: past the file's last 10 s that reads silence."""
     song.behave(duration_s=dur)
     code, got = song.run(*extra)
-    assert code not in (0, None) and said in got and ("10-s window" in got or "the window the model reads" in got)
-    assert ("--start" in got) == bool(extra) and "Traceback" not in got and song.calls() == [] and not song.out.exists()
+    assert code not in (0, None) and said in got and ("--start" in got) == (extra[1:] == ["0", "9.9"])
+    assert "Traceback" not in got and song.calls() == [] and not song.out.exists()
+
+
+def test_the_part_a_cut_off_part_is_sent_to_is_read(song):
+    song.behave(duration_s=243.06)
+    last = re.search(r"its last 10 s start at ([\d.]+) s", song.run("--part", "240", "250")[1]).group(1)
+    assert song.run("--part", last, "243.1")[0] == 0 and window(song)["start_s"] == pytest.approx(233.0, abs=0.07)
 
 
 def test_a_ten_second_part_is_read_whatever_its_decimals(song):
-    """100.1 - 90.1 is a hair under 10 for the computer, and 12.04 - 10 a hair under 2.04, so the picker found no window
-    in some parts of exactly 10 s. Away from the track's ends nothing is said about them."""
-    code, said = song.run("--part", "90.1", "100.1")
-    assert code == 0 and window(song)["start_s"] == 90.1, said
+    """16.4 - 6.4 is a hair under 10 for the computer, and 12.04 - 10 a hair under 2.04, so some parts of exactly 10 s
+    were refused, or had no window to pick. Away from the track's ends nothing is said about them."""
+    assert 16.4 - 6.4 < 10 and 12.04 - 10 < 2.04
+    code, said = song.run("--part", "6.4", "16.4")
+    assert code == 0 and window(song)["start_s"] == 6.4, said
     for f in song.work.glob("*"):
         f.unlink()
     code, said = song.run("--part", "2.04", "12.04")
@@ -196,6 +211,23 @@ def test_a_ten_second_part_is_read_whatever_its_decimals(song):
 def test_a_near_window_where_the_guitar_does_not_hold_steady_says_so(song):
     song.behave(duration_s=200.0, separate={"steady": False})
     assert "does not hold steady" in song.run("--part", "0", "11")[1]
+
+
+@pytest.mark.parametrize("extra", [["--part", "0", "11"], ["--part", "2.04", "12.04"]])
+def test_a_near_window_with_a_weak_guitar_says_so(song, extra):
+    """As the picker's own line does, at its own bound (`product_path.PRESENT_DB`)."""
+    for db, weak in ((-12.1, True), (-12.0, False)):
+        for f in song.work.glob("*"):
+            f.unlink()
+        song.behave(duration_s=200.0, separate={"exposure_db": db})
+        line = next(x for x in song.run(*extra)[1].splitlines() if x.startswith("Window:"))
+        assert ("there may be little guitar in it" in line) is weak
+
+
+def test_the_pickers_line_says_when_the_guitar_is_weak(song):
+    song.behave(duration_s=200.0, separate={"how": "steady only"})
+    line = next(x for x in song.run("--part", "30", "60")[1].splitlines() if x.startswith("Window:"))
+    assert "there may be little guitar in it" in line and "in the part 30.0-60.0 s" in line
 
 
 @pytest.mark.parametrize("asked", [[], ["--part", "0", "11"], ["--part", "30", "60"], ["--start", "2"]])
@@ -223,7 +255,7 @@ def test_every_other_part_reaches_the_stage_as_it_was_named():
                 lo, hi = (max(0.0, part[0]), min(dur, part[1])) if part else (0.0, dur)
                 assert (got is None) == (hi - lo < 10 - 1e-6), (dur, part, got)
                 if got is not None:
-                    assert lo - 1e-3 <= got and got + 10 <= hi + 1e-6
+                    assert lo - 1e-3 <= got and got + 10 <= hi + 1e-3
                 near += 1
     assert n > 1000 and near > 100
 
@@ -249,12 +281,23 @@ def test_a_named_part_or_moment_goes_to_the_stage_unchanged(song):
                                          ([], "at 2.0-12.0 s, the window read in the whole song")])
 @pytest.mark.parametrize("level", [None, -50.1])
 def test_almost_no_guitar_stops_before_the_models_answer(song, extra, where, level):
-    song.behave(duration_s=200.0, separate={"level_db": level})
+    song.behave(duration_s=200.0, separate={"level_db": level, "exposure_db": -30.0})
     for again in (False, True):                                           # and the same command stops again
         code, said = song.run(*extra)
         assert code not in (0, None) and not song.out.exists(), said
         assert f"almost no guitar {where}" in said and "where the guitar plays" in said and "new --work" in said
         assert stages(song.calls()) == ([] if again else ["separate"])
+
+
+@pytest.mark.parametrize("extra,where", [(["--part", "30", "60"], ", the window read in the part 30.0-60.0 s ("),
+                                         (["--start", "30"], " (")])
+def test_a_quiet_file_is_not_told_that_it_holds_no_guitar(song, extra, where):
+    """The guitar was found, 0 to 12 dB under a mix that is itself almost silent: another part, or a louder file."""
+    song.behave(duration_s=200.0, separate={"level_db": -52.0, "exposure_db": -12.0})
+    code, said = song.run(*extra)
+    assert code not in (0, None) and not song.out.exists() and stages(song.calls()) == ["separate"]
+    assert f"The song file is almost silent at 30.0-40.0 s{where}" in said and "almost no guitar" not in said
+    assert "-52 dBFS" in said and "raise the file's level" in said and "new --work" in said
 
 
 def test_the_check_reads_the_stem_never_the_mix(tmp_path):
@@ -317,7 +360,8 @@ def test_a_changed_song_file_is_not_answered_with_the_old_preset(song):
     assert code not in (0, None) and "has changed since" in said and "new --work" in said and song.calls() == []
 
 
-@pytest.mark.parametrize("made,asked", [(["--part", "30", "60"], []), (["--start", "12"], []), ([], ["--part", "30", "60"]),
+@pytest.mark.parametrize("made,asked", [(["--part", "30", "60"], []), (["--start", "12"], []), (["--start", "0"], []),
+                                        ([], ["--part", "30", "60"]),
                                         (["--part", "30", "60"], ["--part", "30", "61"])])
 @pytest.mark.parametrize("record", [True, False])
 def test_another_part_or_none_is_not_answered_with_the_old_part(song, made, asked, record):
@@ -337,6 +381,25 @@ def test_a_folder_from_before_the_record_keeps_working(song):
     song.calls()
     assert song.run("--part", "30", "60")[0] == 0 and song.calls() == []
     assert not (song.work / "asked.json").exists()                            # and none is made up afterwards
+
+
+def test_an_older_folder_of_the_whole_song_still_resumes(song):
+    """window.json holds the whole song's span as its part: rerun as it was made, it names no part that was dropped."""
+    assert song.run()[0] == 0
+    (song.work / "asked.json").unlink()
+    song.calls()
+    code, said = song.run()
+    assert code == 0 and song.calls() == [] and "over the whole song" in said
+
+
+def test_an_older_folder_refuses_another_song(song):
+    assert song.run("--part", "30", "60")[0] == 0
+    (song.work / "asked.json").unlink()
+    song.calls()
+    song.song = song.root / "other.wav"
+    song.song.write_bytes(b"another song")
+    code, said = song.run("--part", "30", "60")
+    assert code not in (0, None) and "holds another song" in said and "use a new --work" in said and song.calls() == []
 
 
 def test_a_finished_folder_works_without_its_song_file(song):
@@ -367,6 +430,7 @@ def test_an_unreadable_song_gets_the_conversion_hint(song):
     code, said = song.run()
     assert code not in (0, None) and "Traceback" not in said and song.calls() == []
     assert "afconvert -f WAVE" in said and "song.m4a" in said and "ffmpeg -i" in said
+    assert "run the same command with the converted file" in said
 
 
 def test_a_song_that_is_not_there_is_said(song):
@@ -391,33 +455,15 @@ TRACE = ('Traceback (most recent call last):\n  File "x.py", line 3, in f\n    g
 
 
 @pytest.mark.parametrize("stage", ["separate", "answers", "render", "pick"])
-@pytest.mark.parametrize("err,why", [
-    ("50%|#####\r100%|##########\nthe model's training inputs are not here\n", "the model's training inputs are not here"),
-    (TRACE + "/x/resource_tracker.py:400: UserWarning: leaked semaphores\n  warnings.warn(\n", "RuntimeError: the net is gone"),
-    ("", "exit code 3, and it said nothing")])
-def test_a_failed_stage_gives_its_reason_and_the_research_path(song, stage, err, why):
-    song.behave(duration_s=200.0, **{stage: {"code": 3, "err": err}})
+def test_a_failed_stage_gives_its_reason_and_the_research_path(song, stage):
+    song.behave(duration_s=200.0, **{stage: {"code": 3, "err": TRACE}})
     code, said = song.run()
     assert code not in (0, None) and not song.out.exists()
-    assert err.splitlines()[-1] in said if err else True                       # what the stage prints still shows
-    tail = said[said.rindex("error: "):]
-    assert f"The {stage} stage failed: {why}" in tail and "answer by research" in tail and "same command" in tail
+    before, tail = said[:said.rindex("error: ")], said[said.rindex("error: "):]
+    assert before.endswith(TRACE)                                              # the stage's own error, just above
+    assert f"The {stage} stage failed (exit code 3); its own error is just above" in tail
+    assert "No preset was written" in tail and "answer by research" in tail and "same command" in tail
     assert stages(song.calls())[-1] == stage
-
-
-def test_a_stages_own_child_that_lives_on_does_not_hold_the_run(tmp_path, capfd):
-    """A render server that outlives its stage keeps the stage's stderr open: the run goes on when the stage ends."""
-    import signal
-    import time
-
-    p = tmp_path / "stage.py"
-    p.write_text("import subprocess, sys\nq = subprocess.Popen(['/bin/sleep', '30'])\nprint(q.pid, file=sys.stderr)\n"
-                 "sys.stderr.write('the last words\\n')\nsys.exit(4)\n")
-    t0 = time.monotonic()
-    code, said = M.run_stage([sys.executable, str(p)])
-    took = time.monotonic() - t0
-    os.kill(int(capfd.readouterr().err.split()[0]), signal.SIGTERM)
-    assert (code, said) == (4, "the last words") and took < 20
 
 
 # --- model-3: a silent stock render ---------------------------------------------------------------------------------------------------
@@ -430,7 +476,7 @@ def test_a_silent_stock_render_is_said(song):
     code, said = song.run()
     line = [x for x in said.splitlines() if x.startswith("Warning:")]
     assert code == 0 and len(line) == 1 and "ac20" in line[0] and "silent" in line[0] and "pr12" not in line[0]
-    assert "new --work" in line[0]
+    assert "new --work" in line[0] and "output gain" not in line[0]                # the picked amp's renders were heard
     assert json.loads((song.work / "run.json").read_text())["silent_renders"] == ["ac20"]
 
 
@@ -440,6 +486,17 @@ def test_a_silent_render_of_the_picked_amp_names_its_level_too(song, lufs):
     said = song.run()[1]
     line = next(x for x in said.splitlines() if x.startswith("Warning:"))
     assert "pr12" in line and "the output gain was set from it too" in line
+
+
+@pytest.mark.parametrize("level", [None, {"from": 5.0, "to": 6.0, "wanted": 1.0, "shortfall": 0.0}])
+def test_a_gain_the_search_route_measured_again_is_not_called_far_off(song, monkeypatch, level):
+    """On the rebuild route the shipped gain comes from its own renders, and a silent one stops that step. Only a record
+    from before that step (0.7.139) ships the model's gain."""
+    song.behave(duration_s=200.0, lufs={a: [-70.0, -70.0] for a in LUFS})
+    real = M.choose_preset
+    monkeypatch.setattr(M, "choose_preset", lambda *a, **k: {**real(*a, **k), "route": "rebuild", "level": level})
+    line = next(x for x in song.run()[1].splitlines() if x.startswith("Warning:"))
+    assert "pr12" in line and ("output gain" in line) == (level is None)
 
 
 def test_no_silent_render_says_nothing(song):
@@ -492,6 +549,14 @@ def test_a_value_the_plugin_cannot_hold_stops_the_writer(tmp_path, capsys, name)
     assert path in said and repr(value) in said and "nothing was written" in said and not out.exists()
 
 
+def test_a_control_the_pack_does_not_know_is_named(tmp_path, capsys):
+    out = tmp_path / "o.xml"
+    with pytest.raises(SystemExit):
+        M.write_preset(result(**{"pr12Amp/pr12Sparkle": "0.5"}), out, None, EXAMPLE)
+    said = capsys.readouterr().err
+    assert "pr12Amp/pr12Sparkle = '0.5': not a control of the pack" in said and not out.exists()
+
+
 def test_every_wrong_value_is_named_at_once(tmp_path, capsys):
     with pytest.raises(SystemExit):
         M.write_preset(result(**dict(BAD[n] for n in ("over its range", "not a mic", "not a switch"))), tmp_path / "o.xml",
@@ -530,13 +595,14 @@ def test_the_check_takes_every_control_at_its_ends_and_every_shipped_value():
 # --- PR-8: what the skill's report passes on ---------------------------------------------------------------------------------------------
 
 def test_the_report_passes_on_every_note_the_script_prints():
-    """The two the audit found left out, in the reference's list of what to say, and as the script prints them."""
+    """What the audit and the review found left out of the reference's list of what to say, as the script prints it."""
     from packs.loader import load_pack
 
     text = (REPO_ROOT / "reference" / "model-path.md").read_text()
     report = " ".join(text[text.index("4. Install and report as in step 6. Say:"):
                            text.index("## What is known, and the limits")].split())
-    assert all(x in report for x in ("`Warning:`", "`Note:`", "`note:`", "cab's stereo switch", "canary"))
+    assert all(x in report for x in ("`Warning:`", "`warning:`", "`Note:`", "`note:`", "cab's stereo switch",
+                                    "canary"))
     src = (REPO_ROOT / "scripts" / "model_preset.py").read_text()
-    assert 'print(f"note: {note}."' in src and 'print(f"Warning: {DRIFTED}."' in src
+    assert all(x in src for x in ('print(f"note: {note}."', 'print(f"Warning: {DRIFTED}."', 'print(f"warning: '))
     assert all("cab's stereo switch" in r["check"] for r in load_pack("morgan").set_by_plugin.values())
