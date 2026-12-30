@@ -418,3 +418,32 @@ def test_a_stages_own_child_that_lives_on_does_not_hold_the_run(tmp_path, capfd)
     took = time.monotonic() - t0
     os.kill(int(capfd.readouterr().err.split()[0]), signal.SIGTERM)
     assert (code, said) == (4, "the last words") and took < 20
+
+
+# --- model-3: a silent stock render ---------------------------------------------------------------------------------------------------
+
+def test_a_silent_stock_render_is_said(song):
+    from learn import product_rebuild as PR
+
+    assert M.SILENT_LUFS == PR.SILENT_LUFS
+    song.behave(duration_s=200.0, lufs={**LUFS, "ac20": [-70.0, -14.0]})
+    code, said = song.run()
+    line = [x for x in said.splitlines() if x.startswith("Warning:")]
+    assert code == 0 and len(line) == 1 and "ac20" in line[0] and "silent" in line[0] and "pr12" not in line[0]
+    assert "new --work" in line[0]
+    assert json.loads((song.work / "run.json").read_text())["silent_renders"] == ["ac20"]
+
+
+@pytest.mark.parametrize("lufs", [{a: [-70.0, -70.0] for a in LUFS}, {**LUFS, "pr12": [-14.0, float("nan")]}])
+def test_a_silent_render_of_the_picked_amp_names_its_level_too(song, lufs):
+    song.behave(duration_s=200.0, lufs=lufs)
+    said = song.run()[1]
+    line = next(x for x in said.splitlines() if x.startswith("Warning:"))
+    assert "pr12" in line and "the output gain was set from it too" in line
+
+
+def test_no_silent_render_says_nothing(song):
+    said = song.run()[1]
+    assert "Warning:" not in said and json.loads((song.work / "run.json").read_text())["silent_renders"] == []
+    (song.work / "renders.json").write_text("{}")                               # an odd older record
+    assert "Warning:" not in song.run()[1]

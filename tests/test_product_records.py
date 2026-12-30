@@ -289,7 +289,8 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # (2026-12-30; was 3a45f409...)
     # then by PR-1 and model-2: a window with almost no guitar in it stops before the model's answer
     # (2026-12-30; was adbb1726...)
-    "scripts/model_preset.py": "982857d8fe01f54826c302958031eeec9ebaefc60bdc9aede4c70dd853899fb7",
+    # then by model-3: a silent stock render is said (2026-12-30; was 982857d8...)
+    "scripts/model_preset.py": "ec4775c9ff95138c16e21aaae17ed178af5d23000edb42f3ed4e03cc0cf8fa8e",
 }
 
 
