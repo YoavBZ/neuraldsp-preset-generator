@@ -820,7 +820,7 @@ def test_a_ready_product_venv_serves_every_role_and_the_variables_still_override
     py = t / "product-venv" / "bin" / "python"
     py.parent.mkdir(parents=True)
     py.write_text("")
-    (t / "product-venv" / "songfile-ready.json").write_text("{}")
+    (t / "product-venv" / "songfile-ready.json").write_text(json.dumps({"lock_sha256": M.file_sha(M.PRODUCT_LOCK)}))
     assert M.interpreters() == {"msst": py, "torch": py, "main": py} and calls == []   # no repository .venv needed
     monkeypatch.setenv("NDSP_TORCH_PY", "/set/torch")
     assert M.interpreters() == {"msst": py, "torch": pathlib.Path("/set/torch"), "main": py}
@@ -829,12 +829,35 @@ def test_a_ready_product_venv_serves_every_role_and_the_variables_still_override
     assert M.interpreters() == {r: pathlib.Path(f"/set/{v}") for r, v in zip(("msst", "torch", "main"), VARS)}
 
 
+@pytest.mark.parametrize("marker", ['{"lock_sha256": "%s"}' % ("0" * 64), "{}", "[]", "not json", ""])
+def test_an_environment_made_from_another_lock_is_refused_and_names_setup(tools, monkeypatch, capsys, marker):
+    """RO-3: after an update that changes the lock the stages would run in the old environment. A marker with no lock (no
+    release has written one) reads as another lock, as `songfile_setup.env_problem` reads it."""
+    import songfile_setup as S
+
+    t, calls = tools
+    py = t / "product-venv" / "bin" / "python"
+    py.parent.mkdir(parents=True)
+    py.write_text("")
+    py.chmod(0o755)
+    (t / "product-venv" / "songfile-ready.json").write_text(marker)
+    assert "made from another lock" in S.env_problem(S.load_manifest(), t.parent)      # `status` then sends the user to `plan`
+    with pytest.raises(SystemExit):
+        M.interpreters()
+    said = capsys.readouterr().err
+    assert M.SETUP in said and "answer by research" in said and "verify" not in said and calls == []
+    for v in VARS:
+        monkeypatch.setenv(v, f"/set/{v}")
+    assert M.interpreters() == {r: pathlib.Path(f"/set/{v}") for r, v in zip(("msst", "torch", "main"), VARS)}   # not used
+
+
 def test_the_ready_marker_is_the_one_setup_writes():
     import songfile_setup as S
 
     m = S.load_manifest()
     assert M.PRODUCT_VENV == M.DATA / m["environment"]["path"]
     assert M.PRODUCT_READY == M.PRODUCT_VENV / m["environment"]["ready"]
+    assert M.PRODUCT_LOCK == S.lock_path(m) and M.file_sha(M.PRODUCT_LOCK) == S.file_sha(S.lock_path(m))
     assert M.DATA == S.DATA
 
 

@@ -292,7 +292,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by model-3: a silent stock render is said (2026-12-30; was 982857d8...)
     # then by RO-2: the writer checks every value against the pack, and stops on one the plugin can't hold
     # (2026-12-30; was ec4775c9...)
-    "scripts/model_preset.py": "6bb65eb8222b5a3d2dade501ad8c1fae630de7de4c13416f1e547f25ece9f247",
+    # then by RO-3: an environment made from another lock is refused, and setup named (2026-12-30; was
+    # 6bb65eb8...)
+    "scripts/model_preset.py": "b81b8835ff50ed0368544fdb1c0a196da0f1acdd9241c0e79b8e2d9d544aa5ad",
 }
 
 
