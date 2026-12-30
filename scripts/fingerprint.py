@@ -108,9 +108,10 @@ def print_text(fp) -> None:
         rt60_evidence = f"slope agreement {rt60_score:.2f}"
     print(f"  rt60        {_format(rt60)} s  {rt60_evidence}")
     # A dry guitar's playing reads as a pulse too, a clean sine included, so no reading here names a tremolo.
-    pulse = fp.modulation.get("am_rate_hz")
-    print("  tremolo     no steady pulse in the level" if pulse is None else
-          f"  tremolo     the level pulses at {_format(pulse, 1)} Hz, depth {_format(fp.modulation.get('am_depth'))}: "
+    pulse, depth = fp.modulation.get("am_rate_hz"), fp.modulation.get("am_depth")
+    print("  tremolo     not measured (the clip is too short or silent)" if pulse is None and depth is None else
+          "  tremolo     no steady pulse in the level" if pulse is None else
+          f"  tremolo     the level pulses at {_format(pulse, 1)} Hz, depth {_format(depth)}: "
           "the playing does that too, so it is not proof of a tremolo")
 
     print("\nharmonic")

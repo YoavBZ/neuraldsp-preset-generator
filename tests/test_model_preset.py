@@ -261,7 +261,7 @@ def test_an_older_folder_resumes_with_the_default_version(tmp_path, monkeypatch,
     for f, body in (("answers.json", {"cls": "clean"}), ("renders.json", {}), ("preset.json", {})):
         (work / f).write_text(json.dumps(body))
     monkeypatch.setattr(M, "interpreters", lambda: {"msst": EXAMPLE, "torch": EXAMPLE, "main": EXAMPLE})
-    monkeypatch.setattr(M, "run_stage", lambda *a, **k: pytest.fail("a stage ran"))
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: pytest.fail("a stage ran"))
     parse = M.build_parser().parse_args
     a = parse(["--song", str(song), "--cls", "clean", "--work", str(work), "--out", "o.xml", "--start", "40"])
     a.work, a.song = work, song

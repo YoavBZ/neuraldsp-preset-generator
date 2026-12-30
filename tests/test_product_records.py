@@ -295,7 +295,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by RO-3: an environment made from another lock is refused, and setup named (2026-12-30; was
     # 6bb65eb8...)
     # then by RO-4: a drifted canary is a warning in the summary (2026-12-30; was b81b8835...)
-    "scripts/model_preset.py": "7780070d82faed48964d24420b2abe174896a4051c5c79b5826b255ec3587edc",
+    # then by the review's fixes: words that send nobody to silence, a quiet file called quiet, and the stages
+    # run as before PR-5 (2026-12-30; was 7780070d...)
+    "scripts/model_preset.py": "16398fbcf2ab0d854020be89d03094926e570278dc956a3adc395afd64d81b5a",
 }
 
 

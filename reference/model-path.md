@@ -17,7 +17,7 @@ The script picks the route by the part's class: the board's current best preset 
     crunch songs (below).
 
 Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
-writing, its message gives the reason: do what it asks once. If that is not possible or does not fix it, answer by
+writing, its last lines give the reason: do what they ask once. If that is not possible or does not fix it, answer by
 research (steps 2 to 5) and tell the user why audio matching did not run. Either way the user gets one preset.
 
 ## What it needs
@@ -138,7 +138,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      prints a `Note:` line saying so. Use a new `--work` to get it.
    - **Almost no guitar in the window** (the separated guitar under −50 dBFS): the script stops before it makes a
      preset, whether the window came from `--part`, `--start` or the whole song. Ask the user for a part where the
-     guitar plays clearly and run it in a new `--work`; with none, answer by research. A folder made before this check
+     guitar plays clearly and run it in a new `--work`; with none, answer by research. If the message says that the song
+     file is almost silent there, ask for a louder part or a louder copy of the song. A folder made before this check
      (2026-12-30) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
    - **A silent test render** drops its amp from the pick. The script then prints a `Warning:` line with the amp's name:
      run the song again in a new `--work`, and tell the user if it stays.
@@ -159,6 +160,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **A work folder answers only the song file and the part it was made with.** If the file has changed since, or
      `--part` is dropped, the script stops and asks for a new `--work`. A folder from before the script kept the file's
      hash (`WORK_DIR/asked.json`) can't tell that its file has changed.
+     `--write-only` doesn't check whether the song or the part changed: it writes what the folder holds.
    - **The delay reader, only when asked for:** add `--delay-reader` to this command. It is the real-song test's third
      arm, a candidate, never a default. Give research's delay mix and feedback as `--delay-mix` and `--delay-feedback`
      (0 to 1, both or neither). Without them it uses 0.30 each, a default the user has yet to confirm. When it hears a
@@ -178,8 +180,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - the amp it picked, and the window it read with how it was chosen and the version separated (the script's window
      line, fallback included);
    - the output change;
-   - every `Warning:`, `Note:` and `note:` line the script printed, in plain words. Two are easy to miss: the cab's
-     stereo switch to check after loading the preset, and a canary that differs from the release's;
+   - every `Warning:`, `warning:`, `Note:` and `note:` line the script printed, in plain words. Two are easy to miss:
+     the cab's stereo switch to check after loading the preset, and a canary that differs from the release's;
    - with the delay reader, its line: on or off, the time, and where the mix and feedback came from;
    - the limits below.
 

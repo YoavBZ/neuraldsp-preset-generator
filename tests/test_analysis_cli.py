@@ -125,6 +125,16 @@ def test_fingerprint_text_still_gives_a_measured_delay_and_a_steady_level(capsys
     assert "  tremolo     no steady pulse in the level" in out
 
 
+def test_fingerprint_text_does_not_call_an_unmeasured_pulse_none(tmp_path):
+    """Under a second no modulation is read: that is not "no steady pulse"."""
+    short = fx.write_wav(tmp_path / "short.wav", fx.plucks(seconds=0.9))
+    line = next(x for x in run(FINGERPRINT, short, "--text").stdout.splitlines() if x.startswith("  tremolo"))
+    assert "not measured" in line and "no steady pulse" not in line
+    steady = fx.write_wav(tmp_path / "steady.wav", fx.noise(seconds=6.0))
+    line = next(x for x in run(FINGERPRINT, steady, "--text").stdout.splitlines() if x.startswith("  tremolo"))
+    assert "no steady pulse in the level" in line
+
+
 def test_fingerprint_writes_a_file(dark, tmp_path):
     out = tmp_path / "fp.json"
     run(FINGERPRINT, dark, "--out", out)
