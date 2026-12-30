@@ -870,6 +870,9 @@ def trim(rec, given, cls, given_lufs, x32, judge, make, factory, config, log=pri
             "level": own, "level_ok": ok, "level_extra": level["extra"]})
         if ok:
             log(f"{rec['part']}: {len(tb['steps'])} step(s) back of {len(tb['moved'])} moved; {renders} renders")
+            if body["passes"][-1]["final_fresh"]["over_eps"] and body["kept"] == "trim":        # reported, never a stop
+                log(f"{rec['part']}: the trimmed preset scores {lf:.3f} worse than the search's answer; the trim-back "
+                    f"allows {T.TRIM_EPS}")
             return done(result, lufs=lufs)
         level = {**level, "extra": level["extra"] + extra}
     return done(fallback="tame_level")

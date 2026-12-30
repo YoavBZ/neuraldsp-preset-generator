@@ -475,17 +475,23 @@ def trim_back(shipped, start, specs, path_vals, evaluate, eps, bound, level=None
 
 
 def tidy_inert(result, start, specs, canon):
-    """(Pure apart from `canon`.) Every searched key whose canonical value equals the start's but whose stored value
-    differs takes the start's stored value (an off pedal's knobs, an off room's level: they cannot sound), so the
-    preset reads as the start wherever it sounds the same. The product's own keys are left. -> (settings, [names])."""
+    """(Pure apart from `canon`.) Every searched key that cannot sound in the result (an off pedal's knobs, an off room's
+    level) takes the start's stored value, so the preset reads as the start wherever it sounds the same. Two tests: the
+    key's canonical value equals the start's, and the result's whole canonical form stays as it is with the start's value
+    in. The first alone is not enough: a silent key's canonical value is one that a sounding key can hold too (an off
+    room reads -6, and a room can play at -6), so equal values can mean that the key is silent in the start only. The
+    evaluator keeps its scores by the canonical form, so the settings returned are the ones that were scored. One key at
+    a time, on the result so far. The product's own keys are left. -> (settings, [names])."""
     a, b = canon(result), canon(start)
     out, changed = dict(result), []
     for name, s in specs_by_name(specs).items():
         if product_fixed(name) or name not in start:
             continue
         if same_value(s, a.get(name), b.get(name)) and not same_value(s, result.get(name), start.get(name)):
-            out[name] = start[name]
-            changed.append(name)
+            back = {**out, name: start[name]}
+            if canon(back) == a:                                       # a: canon(out) too, at every step
+                out = back
+                changed.append(name)
     return out, sorted(changed)
 
 
