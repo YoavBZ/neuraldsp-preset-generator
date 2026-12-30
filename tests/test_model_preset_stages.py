@@ -449,6 +449,25 @@ def test_no_silent_render_says_nothing(song):
     assert "Warning:" not in song.run()[1]
 
 
+# --- RO-4: a drifted canary ------------------------------------------------------------------------------------------------------------
+
+def test_a_drifted_canary_is_a_warning_in_the_summary(song):
+    song.behave(duration_s=200.0, canary={**CANARY, "same_as_release": False})
+    code, said = song.run()
+    lines = said.splitlines()
+    warned = [i for i, x in enumerate(lines) if x.startswith("Warning:")]
+    assert code == 0 and song.out.exists() and len(warned) == 1
+    line = lines[warned[0]]
+    assert "renders differently" in line and "songfile_setup" not in line and "verify" not in line
+    assert warned[0] > next(i for i, x in enumerate(lines) if x.startswith("Route:"))
+
+
+@pytest.mark.parametrize("same", [True, None])
+def test_a_canary_with_nothing_against_it_warns_of_nothing(song, same):
+    song.behave(duration_s=200.0, canary={**CANARY, "same_as_release": same})
+    assert "Warning:" not in song.run()[1]
+
+
 # --- RO-2: the writer's own check of every value ------------------------------------------------------------------------------------------
 
 def result(**settings):

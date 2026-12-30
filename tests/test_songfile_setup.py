@@ -1004,11 +1004,37 @@ def test_python_candidates_look_where_python_is_installed(tmp_path, monkeypatch)
 
 @pytest.mark.parametrize("same,ok,said", [(True, True, "the same as at release"),
                                           (None, True, "equal by the score, not bit-identical (not drift)"),
-                                          (False, True, "drifted")])
+                                          (False, False, "The installed files are right")])
 def test_the_canary_reading(same, ok, said):
     got = S.canary_reading({"render_sha256": "c" * 64, "same_as_release": same})
     assert got[0] is ok and said in got[1]
     assert S.canary_reading({"error": "exit 1"})[0] is False
+
+
+def test_a_drifted_canary_is_not_verified_and_sends_nobody_back_to_the_files(b, mac, monkeypatch, capsys):
+    """RO-4: `verify` said ok on a renderer that is not the release's. Its words must not send an agent round the file
+    check or the install again: neither can change how the plugin renders."""
+    b.install()
+    pins = dict(numpy="2.5.1", scipy="1.18.0", torch="2.14.0")
+    (b.root / "lock.txt").write_text("".join(f"{n}=={v} \\\n    --hash=sha256:{'a' * 64}\n" for n, v in pins.items()))
+    S.ready_path(b.m, b.data).write_text(json.dumps({"lock_sha256": S.file_sha(S.lock_path(b.m))}))
+    monkeypatch.setattr(S, "run_text", lambda cmd, timeout=20: "2.5.1 1.18.0 2.14.0")
+    monkeypatch.setattr(S, "load_manifest", lambda p=None: b.m)
+    said = {}
+    for name, body in (("drifted", {"render_sha256": "c" * 64, "same_as_release": False}),
+                       ("right", {"render_sha256": "c" * 64, "same_as_release": True})):
+        def run(cmd, cwd=None, **kw):
+            pathlib.Path(cmd[-1]).write_text(json.dumps(body))
+            return subprocess.CompletedProcess(cmd, 0)
+        monkeypatch.setattr(S.subprocess, "run", run)
+        said[name] = S.main(["--data-dir", str(b.data), "verify"]), capsys.readouterr().out
+        rec = json.loads((S.setup_dir(b.data) / "verify.json").read_text())
+        assert rec["ok"] is (name == "right") and rec["files_ok"] is True
+    code, out = said["drifted"]
+    assert code == 1 and "The files are verified; the canary is not." in out and "Not verified" not in out
+    assert "renders differently" in out and "audio matching still runs" in out
+    assert not any(x in out for x in ("install again", "run install", "`verify`", "`plan`"))
+    assert said["right"][0] == 0 and "Verified." in said["right"][1]
 
 
 def test_verify_rehashes_checks_versions_and_reads_the_canary(b, mac, monkeypatch):

@@ -88,7 +88,9 @@ render:
   be the same.
 - **No release pin for this renderer:** the method is the same, and the presets are equal by the score, not
   byte for byte. A renderer difference as small as 1e-8 moves the search's draw. This is not drift.
-- **Different on the same renderer:** the renderer drifted, and `verify` says so.
+- **Different on the same renderer:** the renderer drifted. `verify` says so and exits 1, though the files are right:
+  installing or checking them again changes nothing. Audio matching still runs and repeats the warning in its summary.
+  The way a preset is made stays the same, but its closeness was tested on the release's sound.
 
 ## Licences
 
