@@ -17,26 +17,27 @@ The script picks the route by the part's class: the board's current best preset 
     crunch songs (below).
 
 Any stop of the rebuild route gives the trained model's preset, and the script says why. If the script stops before
-writing (a model-path stage fails and the same command does not fix it), answer by research (steps 2 to 5) and tell the
-user audio matching did not run. Either way the user gets one preset.
+writing, its last lines give the reason: do what they ask once. If that is not possible or does not fix it, answer by
+research (steps 2 to 5) and tell the user why audio matching did not run. Either way the user gets one preset.
 
 ## What it needs
 
-- An audio file of the song, and the part's class (clean or crunch), from step 2's research.
+- An audio file of the song (WAV, FLAC, AIFF, Ogg or MP3; for an .m4a or .aac file the script prints the command that
+  converts it), and the part's class (clean or crunch), from step 2's research.
   - The model knows these two classes only.
   - For a heavier part, or when the class is a guess, say so. A wrong class changes both the answer and the amp pick,
     and that is unmeasured.
 - **The part's span** in the song's audio file, start and end in seconds, at least 10 s long (more gives the script windows to
-  compare; a shorter section the user names is fine at 10 s or more): the section the user names,
-  else the song's main guitar part from step 2's research (its time from synced lyrics, timestamped tabs or the
-  song's structure, kept a second or two inside the section's edges).
+  compare; a shorter section the user names is fine at 10 s or more, also at the song's very start or end): the
+  section the user names, else the song's main guitar part from step 2's research (its time from synced lyrics,
+  timestamped tabs or the song's structure, kept a second or two inside the section's edges).
 - **Morgan only (Morgan Amps Suite X), not Tone King.** It writes onto X's own factory starts, in X's layout, and
   renders on X.
 - The model's data and its environment under `~/ndsp-presets`: on another Apple Silicon Mac, setup puts them there
   ([songfile-setup.md](songfile-setup.md): about 472 MB, only after the user's yes to the list `plan` shows); on the
   machine the model was built on, its own environments (msst-venv, the torch venv and the main `.venv`). Without
-  them the script refuses and names setup, and the research path is the answer. So does research if a model-path stage
-  itself stops and the same command does not fix it: tell the user audio matching did not run.
+  them the script refuses and names setup, and the research path is the answer. It is also the answer when a model-path
+  stage itself stops and what its message asks for does not fix it.
   - Once setup's environment is ready, the script uses it for every stage. Otherwise, from the installed plugin, set
     `NDSP_MAIN_PY` to the repository's `.venv/bin/python` (an installed copy has no `.venv`); the other two are found
     under `~/ndsp-presets/tools`.
@@ -62,10 +63,11 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **Always pass the part with `--part`.** `--part-from` says who named it: `"the user"` or `"research"`. The model
      reads one 10-s window. The script takes the most typical one inside the part (1-s steps, clear of the track's first
      and last 2 s), among the windows where the guitar holds steady throughout and sits within 12 dB of the mix. If
-     none qualifies it falls back to the steady ones, then to all, and says so. Without `--part` it searches the whole
-     song, which may land on a part the user didn't mean. `--start` forces a window with no checks; use it only when
-     the user names an exact moment, or a section shorter than 10 s (start it there). Say which window was read and
-     how it was chosen.
+     none qualifies it falls back to the steady ones, then to all, and says so. If the part or the file is so short that
+     every window comes within those 2 s, it reads the one farthest from the track's ends and says so: tell the user
+     that a fade or an ending there can color the preset. Without `--part` it searches the whole song, which may land on
+     a part the user didn't mean. `--start` forces a window without choosing; use it only when the user names an exact
+     moment, or a section shorter than 10 s (start it there). Say which window was read and how it was chosen.
    - **Which signal is separated** (`--version`): both channels by default. Only the separator reads the version; the
      model's mix, also its gain reference, stays the full mix of both channels. Use the default unless the user picked
      a version by ear. The score below comes from built stereo test mixes with a known guitar (200 from 7 bands, 71
@@ -134,8 +136,16 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      different from the untrimmed one on about half the songs (by the score, 7 of 13 built crunch songs moved by more
      than 0.1), and is no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
      prints a `Note:` line saying so. Use a new `--work` to get it.
-   - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
-     model's preset was read from an almost empty stem too. Tell the user and suggest another part.
+   - **Almost no guitar in the window** (the separated guitar under −50 dBFS): the script stops before it makes a
+     preset, whether the window came from `--part`, `--start` or the whole song. Ask the user for a part where the
+     guitar plays clearly and run it in a new `--work`; with none, answer by research. If the message says that the song
+     file is almost silent there, ask for a louder part or a louder copy of the song. A folder made before this check
+     (0.7.149) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
+   - **A silent test render.** Exact silence stops the run at the render stage, with no preset written. Run the same
+     command again once: it redoes only the renders and what follows them. If it stops again, answer by research and
+     tell the user why. An almost silent render, or a silent one in a folder made before this stop (0.7.149), still
+     gives a preset, with a `Warning:` line that names the amp: run the song again in a new `--work`, and tell the user
+     if the warning stays.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
      never acted on the 10-s window it was heard on, and a live guitar has rests. On crunch the model's gate is closer
      or equal by the score on the 3 built crunch songs where the gate acts, and makes no difference on the other 10
@@ -144,10 +154,16 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **The canary.** Each work folder first renders one fixed canary (the shipped example preset, dry, through the
      shipped chord riff; 2 renders) and records its sha256 and the plugin version in `WORK_DIR/canary.json`, so a
      change in the renderer can be traced. It runs once per folder: a later rerun in the same folder keeps the first
-     record. `WORK_DIR/run.json` logs the route and each stage's seconds.
+     record. If it differs from the release's on the same plugin, a `Warning:` line says so: the preset is still made,
+     and the user should know. Installing or checking the setup's files again doesn't change it.
+     `WORK_DIR/run.json` logs the route and each stage's seconds.
    - **A stopped run resumes with the same command** (add `--force` if it already wrote `--out`). A finished stage is
      not run again. A stopped search starts its own stage again from the beginning, because its record is written only
      at its end (about 4 minutes). If the search stops, the script still writes the model's preset and names the stop.
+   - **A work folder answers only the song file and the part it was made with.** If the file has changed since, or
+     `--part` is dropped, the script stops and asks for a new `--work`. A folder from before the script kept the file's
+     hash (`WORK_DIR/asked.json`, 0.7.149) can't tell that its file has changed.
+     `--write-only` doesn't check whether the song or the part changed: it writes what the folder holds.
    - **The delay reader, only when asked for:** add `--delay-reader` to this command. It is the real-song test's third
      arm, a candidate, never a default. Give research's delay mix and feedback as `--delay-mix` and `--delay-feedback`
      (0 to 1, both or neither). Without them it uses 0.30 each, a default the user has yet to confirm. When it hears a
@@ -167,6 +183,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - the amp it picked, and the window it read with how it was chosen and the version separated (the script's window
      line, fallback included);
    - the output change;
+   - every `Warning:`, `warning:`, `Note:` and `note:` line the script printed, in plain words. Two are easy to miss:
+     the cab's stereo switch to check after loading the preset, and a canary that differs from the release's;
    - with the delay reader, its line: on or off, the time, and where the mix and feedback came from;
    - the limits below.
 

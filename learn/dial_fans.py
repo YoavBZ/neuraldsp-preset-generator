@@ -877,6 +877,7 @@ def cmd_draw(a):
                                   "stems": pool["backings"][g][s["session"]]["stems"]}
                        for g, ss in secs.items() for s in ss
                        if any(e["backing"]["sid"] == s["sid"] for e in doc["examples"])}
+    doc["bank_check"] = SP.BANK_CHECK
     doc["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     probs = draw_problems(doc, cen, pool["windows"])
     if probs:
@@ -890,7 +891,8 @@ def cmd_draw(a):
 # --- the backing sections (CPU) -----------------------------------------------------------------------------------------------------
 
 def cmd_bank(a):
-    """Each used backing section as stem_pairs.bank_section builds it -> bank/<sid>.npy and its row (resumable)."""
+    """Each used backing section as stem_pairs.bank_section builds it -> bank/<sid>.npy and its row (resumable). A
+    section with a problem stops the part when its draw names a check; a stored draw names none and only records it."""
     import numpy as np
 
     from learn import board as B
@@ -899,6 +901,7 @@ def cmd_bank(a):
     draw, ex = examples_of(a.part, a.data_dir, a.smoke)
     pth = fan_paths(a.part, a.data_dir, a.smoke)
     refuse_if_stopped(pth)
+    check = SP.bank_check_of(draw)
     done = rows_by_id(pth["rows"], "bank")
     for sid in sorted({e["backing"]["sid"] for e in ex}):
         if sid in done:
@@ -906,11 +909,14 @@ def cmd_bank(a):
         disk_guard()
         sec = draw["sections"][sid]
         arr, pans = SP.bank_section(sec)
-        act = SP.bank_activity(arr)
+        act = SP.bank_activity(arr, check)
+        probs = SP.bank_problems(arr, sec["stems"], act)
         SP.save_array(pth["bank"] / f"{sid}.npy", arr.astype(np.float32))
         append_fan_row(pth["rows"] / "bank.jsonl", {"id": sid, "activity": act, "pans": pans,
                                                      "sha256": B.file_sha(pth["bank"] / f"{sid}.npy"),
-                                                     "problems": SP.bank_problems(arr, sec["stems"], act)})
+                                                     "problems": probs})
+        if probs and "bank_check" in draw:
+            stop_fans(pth, "bank", f"section {sid}: {'; '.join(probs)}", act)
     print(f"BANK {a.part}{' smoke' if a.smoke else ''} DONE", flush=True)
 
 

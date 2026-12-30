@@ -29,6 +29,24 @@ def test_backing_pan_centres_the_rhythm_section():
     assert abs(S.backing_pan("20_Keys.wav", rng)) <= 0.5
 
 
+def test_load_track_gives_the_files_own_channels_and_their_count(tmp_path):
+    """The flow audit's C-1: the text promised [n, 2]; a script that believed it broadcast [n, 1] against [n]."""
+    np = pytest.importorskip("numpy")
+    sf = pytest.importorskip("soundfile")
+    pytest.importorskip("scipy")
+    from learn import pretrain_set as PS
+
+    n = int(PS.SEC_S * PS.SR)
+    x = 0.1 * np.random.default_rng(0).standard_normal((n + 4800, 2))
+    sf.write(str(tmp_path / "mono.wav"), x[:, 0], PS.SR, subtype="DOUBLE")
+    sf.write(str(tmp_path / "stereo.wav"), x, PS.SR, subtype="DOUBLE")
+    a, ch = S.load_track(tmp_path / "mono.wav", 0.1, PS.SR)
+    assert a.shape == (n, 1) and ch == 1 and np.array_equal(a[:, 0], x[4800:, 0])
+    b, ch = S.load_track(tmp_path / "stereo.wav", 0.1, PS.SR)
+    assert b.shape == (n, 2) and ch == 2 and np.array_equal(b, x[4800:])
+    assert "[n, channels]" in S.load_track.__doc__
+
+
 def test_metrics():
     np = pytest.importorskip("numpy")
     rng = np.random.default_rng(0)

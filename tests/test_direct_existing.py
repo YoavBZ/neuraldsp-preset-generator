@@ -142,3 +142,25 @@ def test_f_inputs_reads_the_default_separators_crop(monkeypatch, tmp_path):
         with pytest.raises(FileNotFoundError):
             DE.f_inputs("s", sep)
     assert asked == ["mega53", "htdemucs"]
+
+
+def _lufs(y):
+    from learn import song_aug as SA
+
+    return SA.lufs(y)
+
+
+def test_no_gain_is_read_from_silence():
+    """The flow audit's RO-1: the meter gives silence -70 LUFS, which reads as a guitar to lift by 50 dB."""
+    x = 0.1 * np.random.default_rng(0).standard_normal(480_000)
+    g = DE.inference_gain_db(x, -20.0)
+    assert DE.inference_gain_db(np.stack([x, x], 1), -20.0) == pytest.approx(g, abs=1e-9)          # read on the mono fold
+    for quiet in (np.zeros(480_000), np.zeros((480_000, 2))):
+        with pytest.raises(SystemExit, match="silent"):
+            DE.inference_gain_db(quiet, -20.0)
+    for db in (-60, -120):                                      # quiet sound is not silence: it gets its gain
+        y = x * 10 ** (db / 20) / np.max(np.abs(x))
+        assert DE.inference_gain_db(y, -20.0) == pytest.approx(-20.0 - _lufs(y), abs=1e-9)
+    one = np.zeros(480_000)
+    one[7] = 1e-9
+    assert DE.inference_gain_db(one, -20.0) == 50.0                            # one sample that is not zero

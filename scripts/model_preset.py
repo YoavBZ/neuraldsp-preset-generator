@@ -55,6 +55,8 @@ would wait on itself (the parity deadlock of 2026-12-07).
 from __future__ import annotations
 
 import argparse
+import array
+import hashlib
 import json
 import math
 import os
@@ -64,6 +66,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zipfile
 
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
@@ -83,12 +86,16 @@ ADOPTED = DATA / "learn/trusted-data/pipeline-fix/adopted-model.json"
 # written its ready marker, the install's last step.
 PRODUCT_VENV = TOOLS / "product-venv"
 PRODUCT_READY = PRODUCT_VENV / "songfile-ready.json"
+PRODUCT_LOCK = PLUGIN_ROOT / "scripts" / "songfile-requirements.txt"    # the lock it must be made from
 SETUP = "python3 " + shlex.quote(str(PLUGIN_ROOT / "scripts" / "songfile_setup.py"))   # said where data is missing
 DELAY_DEFAULT_FROM = "the declared default (no song research given)"   # product_path's record of the default
 VERSIONS = ("stem", "stem_C", "stem_L", "stem_R", "stem_S", "xlst_mdxc")   # learn/product_path.VERSIONS
 VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L": "the left channel",
                  "stem_R": "the right channel", "stem_S": "the side (L-R)",
                  "xlst_mdxc": "the stereo pair, then its centre kept (MDX23C)"}
+ASKED = "asked.json"                          # in WORK_DIR: the song file's sha256 and the part or start asked for
+ASKED_SCHEMA = "product-asked-1"
+SAME_S = 1e-6                                 # two times this close are the same (16.4 - 6.4 is a hair under 10)
 STAGES = (("separate", "msst", "window.json"), ("answers", "torch", "answers.json"),
           ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
 
@@ -160,28 +167,39 @@ def main_python() -> pathlib.Path:
 
 
 def product_python():
-    """product-venv's interpreter once setup has marked it ready, else None (a half-made environment is not used)."""
+    """product-venv's interpreter once setup has marked it ready, else None (a half-made environment is not used). One
+    made from another lock than this version's (an older plugin's) is refused: setup brings it up to date."""
     p = PRODUCT_VENV / "bin/python"
-    return p if PRODUCT_READY.exists() and p.exists() else None
+    if not (PRODUCT_READY.exists() and p.exists()):
+        return None
+    try:
+        lock = json.loads(PRODUCT_READY.read_text()).get("lock_sha256")
+    except (OSError, ValueError, AttributeError):
+        lock = None
+    if lock != file_sha(PRODUCT_LOCK):
+        die(f"Audio matching's Python environment ({PRODUCT_VENV}) was made for another version of this plugin. Bring it up "
+            f"to date with `{SETUP} plan` (then install), or answer by research instead.")
+    return p
 
 
 def interpreters() -> dict:
     """{role: interpreter}. NDSP_*_PY first; then product-venv for every role when ready; else 0.7.133's choice."""
-    prod = product_python()
+    roles = (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))
+    prod = None if all(var in os.environ for _, var in roles) else product_python()     # all named: it is not used
     if prod is None:
         return {"msst": pathlib.Path(os.environ.get("NDSP_MSST_PY", TOOLS / "msst-venv/bin/python")),
                 "torch": pathlib.Path(os.environ.get("NDSP_TORCH_PY", TOOLS / "demucs-venv/bin/python")),
                 "main": pathlib.Path(os.environ["NDSP_MAIN_PY"]) if "NDSP_MAIN_PY" in os.environ else main_python()}
-    return {role: pathlib.Path(os.environ[var]) if var in os.environ else prod
-            for role, var in (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))}
+    return {role: pathlib.Path(os.environ[var]) if var in os.environ else prod for role, var in roles}
 
 
-def stage_args(stage: str, args) -> list:
-    """The stages run from the plugin root, so `run` resolves --song and --work first."""
+def stage_args(stage: str, args, near=None) -> list:
+    """The stages run from the plugin root, so `run` resolves --song and --work first. `near`: `near_window`'s start."""
     if stage == "separate":
         out = [str(args.song), "--out", str(args.work)] + (["--version", args.version] if args.version != "stem" else [])
-        if args.start is not None:
-            return out + ["--start", str(args.start)]
+        start = args.start if args.start is not None else near
+        if start is not None:
+            return out + ["--start", str(start)]
         if args.part is not None:
             return out + ["--part", str(args.part[0]), str(args.part[1]), "--part-from", args.part_from]
         return out
@@ -217,6 +235,208 @@ def run_delay(args, py) -> None:
         die("The delay stage failed; fix it and run the same command again to resume.")
 
 
+# Run by the separate stage's own interpreter (this one may have no audio library): the song's length, or why nothing here
+# can read it, in analysis/io.py's words (it names the converter).
+SONG_CHECK = """
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import soundfile as sf
+try:
+    seconds = sf.info(sys.argv[1]).duration
+    sf.read(sys.argv[1], frames=1)
+except sf.LibsndfileError:
+    from analysis.io import load
+    try:
+        seconds = load(sys.argv[1]).duration_s
+    except ValueError as e:
+        print(json.dumps({"refused": str(e)}))
+        sys.exit(0)
+print(json.dumps({"duration_s": seconds}))
+"""
+
+
+def song_seconds(song, py):
+    """The song file's length in seconds, asked before the first stage; a file that is missing or that nothing here can
+    read stops with what to do about it. None when the check itself can't run: the stage then says what is wrong."""
+    if not pathlib.Path(song).exists():
+        die(f"The song file does not exist: {song}")
+    done = subprocess.run([str(py), "-c", SONG_CHECK, str(song), str(PLUGIN_ROOT)], cwd=PLUGIN_ROOT, capture_output=True,
+                          text=True)
+    try:
+        got = json.loads(done.stdout.splitlines()[-1])
+    except (IndexError, ValueError):
+        return None
+    if got.get("refused"):
+        die(f"{got['refused']}\n  Then run the same command with the converted file.")
+    return got.get("duration_s")
+
+
+def near_window(part, seconds: float):
+    """(Pure.) The window to name with `--start` where the separate stage's own choice has none: it takes only windows
+    2 s clear of the track's ends (`learn/product_path.candidate_starts`). -> the start of the one inside the part
+    farthest from both ends; None where the stage has a window to choose (it chooses, as ever) or the part holds under
+    10 s."""
+    from learn import product_path as PP                  # standard library at import
+
+    lo, hi = part_held(part, seconds)
+    if PP.candidate_starts(part or (0.0, seconds), seconds) or hi - lo < PP.WINDOW_S - SAME_S:
+        return None
+    return round(min(max((seconds - PP.WINDOW_S) / 2, lo), hi - PP.WINDOW_S), 3)
+
+
+def part_held(part, seconds: float) -> tuple:
+    """(Pure.) What of the part lies inside the song: (start, end) in seconds."""
+    lo, hi = part or (0.0, seconds)
+    return max(0.0, float(lo)), min(float(seconds), float(hi))
+
+
+def part_refusal(part, seconds: float, name: str):
+    """(Pure.) Why no 10-s window can be read, or None: the file is shorter, or its end cuts the part. Never sent to
+    `--start`: past the file's last 10 s the stage fills the window up with silence."""
+    from learn import product_path as PP
+
+    lo, hi = part_held(part, seconds)
+    if hi - lo >= PP.WINDOW_S - SAME_S:
+        return None
+    down = lambda s: f"{math.floor((s + SAME_S) * 10) / 10:.1f}"     # noqa: E731  (rounded up, 9.96 would read as 10.0)
+    if seconds < PP.WINDOW_S - SAME_S:
+        return (f"{name} is {down(seconds)} s long, and the model reads a 10-s window: use a longer recording of the "
+                f"song.")
+    named = f"The part {part[0]:.1f}-{part[1]:.1f} s"
+    if hi <= lo:
+        return f"{named} lies outside this {seconds:.1f}-s file: check its time."
+    return (f"{named} holds {down(hi - lo)} s of this {seconds:.1f}-s file, and the model reads a 10-s window: name a "
+            f"part inside the file (its last 10 s start at {down(seconds - PP.WINDOW_S)} s).")
+
+
+# The separated guitar's level (rms, dBFS) under which there is almost no guitar: the line of the product's own warning
+# (`learn/product_rebuild.near_silent_warning`, `learn/board_rebuild2.NO_REBUILD_STEM_DB`; a test holds them equal).
+NO_GUITAR_DB = -50.0
+
+
+def stem_level_db(work: pathlib.Path):
+    """The separated window's level (`product_rebuild.stem_rms_db`'s measure) from window.npz, by the standard library:
+    this interpreter may have no numpy. None when the file can't be read so; the next stage then says what is wrong."""
+    try:
+        with zipfile.ZipFile(work / "window.npz") as z:
+            b = z.read("stem.npy")
+        head = 10 + int.from_bytes(b[8:10], "little")
+        if b[:8] != b"\x93NUMPY\x01\x00" or b"'<f4'" not in b[10:head]:
+            return None
+        x = array.array("f", b[head:])
+        return 20 * math.log10(math.sqrt(sum(v * v for v in x) / len(x)) + 1e-12)
+    except (OSError, KeyError, ValueError, ZeroDivisionError, zipfile.BadZipFile):
+        return None
+
+
+def weak_guitar(w: dict):
+    """(Pure.) Whether the separated guitar sits more than 12 dB under the mix in the window (the picker's own bound,
+    `learn/product_path.PRESENT_DB`), or None where window.json doesn't hold it."""
+    from learn import product_path as PP
+
+    db = (w.get("window") or {}).get("exposure_db")
+    return None if db is None else not db >= -PP.PRESENT_DB
+
+
+def no_guitar(work: pathlib.Path):
+    """Why the separated window can't make a preset (almost no guitar in it), or None. Read from the stem alone, after
+    the separation and before the model's answer, which would raise near silence to the level of a guitar. The mix only
+    chooses the words: a guitar at its usual place under the mix means that the file itself is almost silent there."""
+    db = stem_level_db(work)
+    if db is None or not db < NO_GUITAR_DB:
+        return None
+    w = json.loads((work / "window.json").read_text())
+    part, start = asked_part(w, read_asked(work))
+    where = "" if start is not None else \
+        f", the window read in {f'the part {part[0]:.1f}-{part[1]:.1f} s' if part else 'the whole song'}"
+    level = f"{db:.0f} dBFS" if db > -120 else "silent"
+    if weak_guitar(w) is False:
+        what, then = "The song file is almost silent", "Name a louder part with --part, or raise the file's level, and"
+    else:
+        what = "The separator found almost no guitar"
+        then = "Name a part where the guitar plays clearly with --part, and"
+    return (f"{what} at {w['start_s']:.1f}-{w['start_s'] + 10:.1f} s{where} (the separated guitar: {level}; under "
+            f"{NO_GUITAR_DB:.0f} dBFS counts as none).\n  No preset was made. {then} use a new --work.")
+
+
+SILENT_LUFS = -70.0       # the loudness a silent or failed render reads (`learn/product_rebuild.SILENT_LUFS`, held equal)
+
+
+def silent_renders(work: pathlib.Path) -> list:
+    """The amps of which a stock render was silent (renders.json's `lufs`): the pick then had no true reading of them."""
+    try:
+        lufs = json.loads((work / "renders.json").read_text()).get("lufs") or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    heard = lambda v: isinstance(v, (int, float)) and math.isfinite(v) and v > SILENT_LUFS       # noqa: E731
+    return sorted(a for a, vs in lufs.items() if not all(heard(v) for v in vs))
+
+
+def silent_warning(silent: list, gain_from) -> str:
+    """(Pure.) What a silent stock render means for this preset. `gain_from`: the amp whose stock renders set the output
+    gain that ships, or None where the search route measured it again (a silent render there stops that step)."""
+    return (f"the test render of {', '.join(silent)} was silent or almost silent, so the amp was picked without a true "
+            f"reading of it"
+            + ("; the output gain was set from it too, so it can be far off" if gain_from in silent else "")
+            + ". Run the song again with a new --work.")
+
+
+def stage_failed(stage: str, code: int) -> str:
+    """(Pure.) What a failed stage's message adds to the error the stage itself printed: how to go on, and the way
+    without audio matching."""
+    return (f"The {stage} stage failed (exit code {code}); its own error is just above.\n  No preset was written. Fix it "
+            f"if you can, then run the same command again once: the stages already done are kept. If it fails again, answer "
+            f"by research and tell the user why audio matching did not run.")
+
+
+def file_sha(p) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def read_asked(work: pathlib.Path):
+    """The work folder's asked.json, or None: a folder made before the script kept one (2026-12-30)."""
+    try:
+        got = json.loads((work / ASKED).read_text())
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) and got.get("schema") == ASKED_SCHEMA else None
+
+
+def asked_part(window: dict, asked) -> tuple:
+    """(Pure.) What a work folder's window was asked for with. -> (its part or None, its start or None); both None: the
+    whole song. From asked.json, else from window.json."""
+    if asked:
+        return asked.get("part"), asked.get("start")
+    if window.get("chosen_by") == "given":
+        return None, float(window["start_s"])
+    if window.get("part_s") and not str(window.get("part_from", "")).startswith("the whole song"):
+        return [float(x) for x in window["part_s"]], None
+    return None, None
+
+
+def folder_refusal(args, w: dict, asked):
+    """Why a work folder with a window can't answer this command, or None: another song, window, part or version; a song
+    file that changed since (where asked.json holds its hash); or the part or start the folder was made with dropped."""
+    part, start = asked_part(w, asked)
+    if pathlib.Path(w["song"]) != args.song or (
+            args.start is not None and abs(float(w["start_s"]) - args.start) > SAME_S) or (
+            args.part is not None and [float(x) for x in args.part] not in (part, w.get("part_s"))) or (
+            w.get("version", "stem") != args.version):
+        return (f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
+                f"{part}, version {w.get('version', 'stem')}); use a new --work.")
+    if args.part is None and args.start is None and (part or start is not None):
+        made = f"--part {part[0]:g} {part[1]:g}" if part else f"--start {start:g}"
+        return f"{args.work} was made with {made}. Pass that again, or use a new --work to search the whole song."
+    if asked and args.song.exists() and file_sha(args.song) != asked.get("song_sha256"):
+        return (f"{args.song} has changed since {args.work} was made from it: use a new --work to make a preset from the "
+                f"file as it is now.")
+    return None
+
+
 def run_stages(args) -> dict:
     """The model path's stages, each skipped when its output exists. -> {stage: seconds, or "done before"}."""
     py = interpreters()
@@ -225,15 +445,21 @@ def run_stages(args) -> dict:
         if not p.exists():
             die(f"The {name} interpreter is missing: {p}\n  On a Mac without this repository's environments, set it up "
                 f"with `{SETUP} plan` (then install).")
-    done = args.work / "window.json"
-    if done.exists():                     # a resumed run must be the same song and window
-        w = json.loads(done.read_text())
-        if pathlib.Path(w["song"]) != args.song or (
-                args.start is not None and abs(float(w["start_s"]) - args.start) > 1e-6) or (
-                args.part is not None and [float(x) for x in w.get("part_s") or []] != [float(x) for x in args.part]) or (
-                w.get("version", "stem") != args.version):
-            die(f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
-                f"{w.get('part_s')}, version {w.get('version', 'stem')}); use a new --work.")
+    done, near = args.work / "window.json", None
+    if done.exists():                     # a resumed run must be the same song, file and window
+        why = folder_refusal(args, json.loads(done.read_text()), read_asked(args.work))
+        if why:
+            die(why)
+    else:
+        seconds = song_seconds(args.song, py["msst"])
+        if seconds is not None and args.start is None:
+            why = part_refusal(args.part, seconds, args.song.name)
+            if why:
+                die(why)
+            near = near_window(args.part, seconds)
+        (args.work / ASKED).write_text(json.dumps({
+            "schema": ASKED_SCHEMA, "song_sha256": file_sha(args.song), "part": args.part, "start": args.start,
+            "part_from": args.part_from if args.part else None, "near_start": near}, indent=1) + "\n")
     ans = args.work / "answers.json"
     if ans.exists() and json.loads(ans.read_text())["cls"] != args.cls:
         die(f"{args.work} was answered for another class; use a new --work.")
@@ -241,11 +467,15 @@ def run_stages(args) -> dict:
         if (args.work / marker).exists():
             times[stage] = "done before"
             continue
-        cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args)]
+        why = no_guitar(args.work) if stage == "answers" else None
+        if why:
+            die(why)
+        cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args, near)]
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
-        if subprocess.run(cmd, cwd=PLUGIN_ROOT).returncode != 0:
-            die(f"The {stage} stage failed; fix it and run the same command again to resume.")
+        code = subprocess.run(cmd, cwd=PLUGIN_ROOT).returncode
+        if code != 0:
+            die(stage_failed(stage, code))
         times[stage] = round(time.time() - t0, 1)
     if args.delay_reader:
         run_delay(args, py)
@@ -492,7 +722,8 @@ def write_run_log(args, chosen: dict, times: dict, canary) -> None:
     """WORK_DIR/run.json: this run's route, its stage seconds and the canary (overwritten each run)."""
     doc = {"schema": "product-run-1", "plugin": plugin_version(), "route": chosen["route"],
            "reason": chosen["reason"], "line": chosen["line"], "renders_search": chosen["renders"],
-           "gate_from_model": chosen["gate_changed"], "warning": chosen.get("warning"), "stages_s": times,
+           "gate_from_model": chosen["gate_changed"], "warning": chosen.get("warning"),
+           "silent_renders": silent_renders(args.work), "stages_s": times,
            "canary": canary,
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     (args.work / "run.json").write_text(json.dumps(doc, indent=1) + "\n")
@@ -503,6 +734,11 @@ def plugin_version() -> str:
         return json.loads((PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
         return "unknown"
+
+
+DRIFTED = ("the plugin renders differently on this Mac than when audio matching was released (the canary above). The preset "
+           "is made the same way, but how close it comes to a song was tested on the release's sound. The files this Mac "
+           "has are not the cause: installing them again changes nothing")
 
 
 def canary_line(c) -> str:
@@ -538,8 +774,38 @@ def installed_path(out: pathlib.Path) -> pathlib.Path:
     return renamed
 
 
+def value_problem(spec, stored: str):
+    """(Pure.) Why the plugin can't hold a stored value, by the pack's kind, members and range, or None. Nothing is
+    changed: a value is right or it is named."""
+    # What it can't check, because the pack doesn't say what they may hold: the two room mics
+    # (cabParameters/leftRoomMicType and rightRoomMicType: any whole number passes), and the IR paths and text fields
+    # (cabParameters/leftChosenIRFilePath and rightChosenIRFilePath, /name, /version: anything passes).
+    if spec is None:
+        return "not a control of the pack"
+    if spec.kind in ("path", "string"):
+        return None
+    if spec.kind == "switch" and spec.switch_encoding == "text":
+        return None if stored in ("true", "false") else "not true or false"
+    try:
+        v = float(stored)
+    except ValueError:
+        return "not a number"
+    if not math.isfinite(v):
+        return "not a finite number"
+    if spec.kind in ("enum", "switch"):
+        if v != int(v) or (spec.members is not None and str(int(v)) not in spec.members):
+            return "not one of its choices" + (f" ({', '.join(spec.members)})" if spec.members else "")
+        return None
+    lo, hi = (0.0, 1.0) if spec.kind in ("rotation", "fraction") else (spec.min, spec.max)
+    if (lo is not None and v < lo) or (hi is not None and v > hi):
+        return f"outside its range, {lo:g} to {hi:g}{' ' + spec.unit if spec.unit else ''}"
+    return None
+
+
 def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
     """The picked settings (stored values) onto the amp's factory start. -> [(path, before, after)] changed.
+
+    Every value is checked against the pack first (`value_problem`): with one the plugin can't hold, nothing is written.
 
     Written in the start's own layout: on an X-layout start a control X keeps under another key is written
     to that key, and one X has no switch for is checked against it, with a warning when they differ."""
@@ -547,6 +813,11 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
     from packs.loader import load_pack
 
     pack = load_pack("morgan")
+    bad = [f"{path} = {value!r}: {why}" for path, value in sorted(result["settings"].items())
+           if (why := value_problem(pack.parameters.get(path), str(value)))]
+    if bad:
+        die("The run's preset has a value the plugin can't hold, so nothing was written:\n    " + "\n    ".join(bad)
+            + "\n  Run the song again with a new --work; if it comes back, answer by research.")
     template = template or template_for(result["amp"], result["cls"])
     preset = build(parse_file(str(template)))
     amp = preset.by_path.get(("", "selectedAmp"))
@@ -597,13 +868,28 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
 
 SELECTOR_LEVELS = {          # learn/product_path.select_window's fallbacks, as its `chosen_by` names them
     "steady and present": "where the guitar holds steady and sits within 12 dB of the mix",
-    "steady only": "where the guitar holds steady (none had it within 12 dB of the mix)",
+    "steady only": ("where the guitar holds steady (none had it within 12 dB of the mix, so there may be little guitar "
+                    "in it)"),
     "none steady": "of all windows: none held the guitar steady, so read it with care",
 }
 
 
-def window_how(w: dict) -> str:
-    """How the window was chosen, with the selector's fallback level when it used one."""
+def window_how(w: dict, asked=None) -> str:
+    """How the window was chosen, with the selector's fallback level when it used one. `asked`: the folder's asked.json,
+    which tells a window the script named near the track's ends (`near_window`)."""
+    if asked and asked.get("near_start") is not None:
+        from learn import product_path as PP
+
+        part = asked.get("part")
+        where = f"in the part {part[0]:.1f}-{part[1]:.1f} s from {asked.get('part_from')}" if part else \
+            "over the whole song (no part named)"
+        care = "; the guitar does not hold steady in it" if (w.get("window") or {}).get("steady") is False else ""
+        if weak_guitar(w):
+            care += "; the guitar sits more than 12 dB under the mix, so there may be little guitar in it"
+        if PP.EDGE_S <= w["start_s"] <= w["duration_s"] - PP.EDGE_S - PP.WINDOW_S:
+            return f"the only 10-s window {where}{care}"
+        return (f"the window farthest from the track's ends {where}, where every 10-s window comes within {PP.EDGE_S:g} s "
+                f"of the track's start or end, so check it for a fade or an ending{care}")
     if w.get("chosen_by") == "given":
         return "given"
     how = str(w.get("chosen_by", ""))
@@ -625,7 +911,8 @@ def delay_line(d: dict) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--song", help="the audio file of the song (any format the separator reads)")
+    ap.add_argument("--song", help="the audio file of the song: WAV, FLAC, AIFF, Ogg or MP3 (.m4a and .aac must be "
+                                   "converted first; the script says how)")
     ap.add_argument("--cls", choices=("clean", "crunch"), help="the part's class, from the song research")
     ap.add_argument("--part", type=float, nargs=2, metavar=("START", "END"), default=None,
                     help="the part's span in seconds (named by the user, or from research); the most typical steady "
@@ -664,8 +951,9 @@ def run(args) -> None:
         die(f"--out already exists: {out}\n  Pass --force to overwrite it, or choose a different path.")
     if args.part is not None and args.start is not None:
         die("Pass --part or --start, not both.")
-    if args.part is not None and args.part[1] - args.part[0] < 10:
-        die("--part must span at least 10 s, the window the model reads.")
+    if args.part is not None and args.part[1] - args.part[0] < 10 - SAME_S:
+        die("--part must span at least 10 s, the window the model reads; for a shorter section pass --start with the "
+            "second it begins at, at least 10 s before the file's end.")
     if (args.delay_mix is None) != (args.delay_feedback is None):
         die("Pass --delay-mix and --delay-feedback together (the song research's pair), or neither for the default.")
     if args.delay_mix is not None and not args.delay_reader:
@@ -710,7 +998,7 @@ def run(args) -> None:
     print(f"Amp: {result['amp']} ({result['cls']}); distances "
           + ", ".join(f"{a} {d:.4f}" for a, d in sorted(result["distances"].items(), key=lambda kv: kv[1])))
     sep = VERSION_NAMES[window["version"]] if window.get("version") in VERSION_NAMES else "a version not recorded"
-    print(f"Window: {window['start_s']:.1f} s ({window_how(window)}); separated from {sep}")
+    print(f"Window: {window['start_s']:.1f} s ({window_how(window, read_asked(args.work))}); separated from {sep}")
     if chosen["route"] == "rebuild":
         moved = sum(result["settings"][k] != chosen["model"]["settings"][k] for k in result["settings"])
         gate = ("the model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else "")
@@ -719,6 +1007,9 @@ def run(args) -> None:
               f"is {gate}")
     if chosen.get("warning"):
         print(f"Warning: {chosen['warning']}")
+    silent = silent_renders(args.work)
+    if silent:
+        print(f"Warning: {silent_warning(silent, result['amp'] if chosen.get('level') is None else None)}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
     if chosen["route"] == "rebuild" and chosen.get("level") is None:
@@ -731,6 +1022,8 @@ def run(args) -> None:
         print(delay_line(delay))
     if canary is not None:
         print(canary_line(canary))
+        if canary.get("same_as_release") is False:
+            print(f"Warning: {DRIFTED}.")
     if times:
         print("Stages: " + ", ".join(f"{k} {v if isinstance(v, str) else f'{v:.0f} s'}" for k, v in times.items()))
     print(f"{len(changes)} value(s) changed against {template_for(result['amp'], result['cls']).name}")

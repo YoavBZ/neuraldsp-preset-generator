@@ -279,7 +279,27 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by the same words in the notes, the `Search:` line and the warnings (2026-12-30; was c42d25cf...): "the model's"
     # then by that change's review (2026-12-30; was 0cdde220...): what to do about an unreadable search record, and two
     # record forms no code writes no longer stop the script
-    "scripts/model_preset.py": "cb16ce0a8dd25aaf51b75c1045daa7dbcde5e26464a68021087d35f7b7505efe",
+    # then by PR-5 of the audit's second list: a failed stage's message gives its reason and the research path
+    # (2026-12-30; was cb16ce0a...)
+    # then by PR-3: a missing song file, or one nothing here can read, is said before the first stage
+    # (2026-12-30; was 7f75aa36...)
+    # then by PR-2: a work folder answers only the song file and the part it was made with (2026-12-30; was
+    # 373ea748...)
+    # then by PR-4: a part or file whose every window is near the track's ends gets the one farthest from them
+    # (2026-12-30; was 3a45f409...)
+    # then by PR-1 and model-2: a window with almost no guitar in it stops before the model's answer
+    # (2026-12-30; was adbb1726...)
+    # then by model-3: a silent stock render is said (2026-12-30; was 982857d8...)
+    # then by RO-2: the writer checks every value against the pack, and stops on one the plugin can't hold
+    # (2026-12-30; was ec4775c9...)
+    # then by RO-3: an environment made from another lock is refused, and setup named (2026-12-30; was
+    # 6bb65eb8...)
+    # then by RO-4: a drifted canary is a warning in the summary (2026-12-30; was b81b8835...)
+    # then by the review's fixes: words that send nobody to silence, a quiet file called quiet, and the stages
+    # run as before PR-5 (2026-12-30; was 7780070d...)
+    # then by a failed stage asks for one rerun, and a silent render's warning covers an almost silent one
+    # (2026-12-30; was 16398fbc...)
+    "scripts/model_preset.py": "bcceedefa46032979c4ea854b2456ff6c0b65fd1e70b3b0d8ff8f3b169e79391",
 }
 
 

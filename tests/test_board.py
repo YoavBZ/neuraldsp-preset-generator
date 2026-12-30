@@ -845,6 +845,60 @@ def test_a_real_song_renders_through_its_carrier_into_its_backing(tmp_path, monk
     assert np.allclose(mix - gtr, np.load(d / "backing.npy"), atol=1e-6)               # added to the stored backing
 
 
+def _entry_file(name, root, **kw):
+    p = B.entry_json(name, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"name": name, **kw}))
+
+
+def test_a_new_entrys_cards_measure_a_nearly_silent_guitar_again_and_a_sealed_ones_do_not(tmp_path, monkeypatch):
+    """The flow audit's J-5: new entries name the rule "again"; an entry that names none was made with one reading."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyloudnorm")
+    from learn import board_build as BB
+    from learn import song_aug as SA
+
+    t, _ = _real_card(tmp_path)
+    quiet = np.random.default_rng(1).standard_normal(480000) * 0.1
+    quiet[240000:] *= 10 ** (-8 / 20)
+    quiet *= 10 ** ((-67.0 - SA.lufs(quiet)) / 20)
+    monkeypatch.setattr(B, "render_preset", lambda di32, doc: (quiet, 0.0))
+
+    # a real song's card
+    _entry_file("brd-sealed", tmp_path)
+    _entry_file("brd-new", tmp_path, card_level=B.CARD_AGAIN)
+    old, new = (B.render_real_song(n, t, _doc(), tmp_path) for n in ("brd-sealed", "brd-new"))
+    got = {n: SA.lufs(np.load(B.clip_paths(n, t, tmp_path)[1]).astype(np.float64)) for n in ("brd-sealed", "brd-new")}
+    assert old["card_level"] == B.CARD_ONCE and new["card_level"] == B.CARD_AGAIN
+    assert got["brd-sealed"] < old["guitar_lufs"] - 1.0 and abs(got["brd-new"] - new["guitar_lufs"]) < 0.01
+    assert new["gain_db"] > old["gain_db"] + 1.0
+
+    # a built song's card: the render reaches mix_candidate as it is, or already at its level
+    n = 480000
+    parts = {"di": quiet, "truth": quiet, "ref": quiet, "backing": quiet, "truth_preset": {},
+             "place": {"mode": "m", "target_lufs": -23.0}}
+    seen = []
+    monkeypatch.setattr(B, "song_parts", lambda t, root=None: parts)
+    monkeypatch.setattr(B, "truth_control", lambda t, p, root=None: {"passed": True, "cen": {"A": 1.0, "B": 1.0}})
+    monkeypatch.setattr(B, "judge_truth", lambda truth, y, di: {"A": 0.4, "B": 0.3})
+    monkeypatch.setattr(B, "level_check", lambda ref, x: ({}, []))
+    monkeypatch.setattr(B, "knob_record", lambda doc, truth: {})
+    monkeypatch.setattr(BB, "mix_candidate", lambda y, place, backing: seen.append(y) or (np.zeros(n), np.zeros(n)))
+    recs = [B.render_song(name, "made-up", _doc(), tmp_path) for name in ("brd-sealed", "brd-new", "brd-no-entry-file")]
+    assert [r["card_level"] for r in recs] == [B.CARD_ONCE, B.CARD_AGAIN, B.CARD_ONCE]
+    assert seen[0] is quiet and seen[2] is quiet and abs(SA.lufs(seen[1]) + 23.0) < 0.01
+
+
+def test_an_entry_names_its_card_level_and_one_with_none_is_a_sealed_one():
+    board = _board()
+    e = B.entry_doc(B.NOW, "made up", "a" * 40, "2026-12-30", "all", True, None, _entry(board)["presets"])
+    assert e["card_level"] == B.CARD_AGAIN and B.entry_refusal(e, board) is None
+    assert B.card_level_of(e) == B.CARD_AGAIN and B.card_level_of(_entry(board)) == B.CARD_ONCE
+    assert "card level" in B.entry_refusal({**e, "card_level": "twice"}, board)
+    with pytest.raises(SystemExit, match="card level"):
+        B.card_level_of({"card_level": "twice"})
+
+
 def test_a_real_card_with_a_changed_file_or_a_failing_carrier_is_refused(tmp_path):
     np = pytest.importorskip("numpy")
     t, d = _real_card(tmp_path)
@@ -880,6 +934,21 @@ def test_score_doc_reads_halves_apart_and_wants_every_built_song():
     assert one["j0"] == 0.5 and one["j0_by_half"] == {"A": 0.4, "B": 0.5}     # board_page.j0_of's layout
     with pytest.raises(SystemExit, match="not rendered"):
         B.score_doc(e, {t: rec for t in built[1:]}, board)
+
+
+@pytest.mark.parametrize("half", ["A", "B"])
+@pytest.mark.parametrize("bad", [float("inf"), float("nan"), 0.0, None])
+def test_score_doc_refuses_a_score_that_is_not_a_finite_number_above_zero(bad, half):
+    """The flow audit's J-4: such a half used to leave the mean without a word (its ln_vs_cen is None)."""
+    board = _board()
+    e = _entry(board)
+    built = [t for t in B.live_tags(board) if B.song_of(board, t)["kind"] == "built"]
+    rec = {"j0": {"A": 0.4, "B": 0.5}, "cen_j0": {"A": 0.8, "B": 0.5}, "ln_vs_cen": {"A": -0.69, "B": 0.0},
+           "knobs": {}, "preset_sha256": "d" * 64, "levels_lufs": {}}
+    recs = {t: rec for t in built}
+    recs[built[3]] = {**rec, "j0": {**rec["j0"], half: bad}, "ln_vs_cen": {**rec["ln_vs_cen"], half: None}}
+    with pytest.raises(SystemExit, match=f"{built[3]} half {half}"):
+        B.score_doc(e, recs, board)
 
 
 def test_the_board_table_has_the_north_stars_columns_and_moves_the_best_only_on_heard_above():

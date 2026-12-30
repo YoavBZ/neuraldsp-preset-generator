@@ -141,6 +141,10 @@ def test_the_score_refuses_a_second_render_path():
         R.score_body(e, {"a": {**rec, "render_path": "x"}})
     with pytest.raises(SystemExit, match="not rendered"):
         R.score_body(e, {})
+    for bad in (float("inf"), float("nan"), None):                              # the flow audit's J-4
+        for half in ("A", "B"):
+            with pytest.raises(SystemExit, match=f"a half {half}"):
+                R.score_body(e, {"a": {**rec, "j0": {**rec["j0"], half: bad}}})
     assert R.render_path_now() == B.render_path_id(B.RENDER_PATH) or R.render_path_now() in ("x", "original")
 
     class X:
@@ -363,6 +367,28 @@ def test_the_card_sits_at_the_measured_lag_on_a_stub_renderer(tmp_path, monkeypa
     ref = np.load(B.song_dir(t, rroot) / B.SONG_FILES["ref"])
     np.testing.assert_allclose(np.load(cp)[inner], ref[inner], rtol=0, atol=1e-3 * np.max(np.abs(ref)))
     assert json.loads(rp.read_text())["j0"] == {"A": 0.1, "B": 0.2}
+
+    # the flow audit's J-5: an entry that names the rule "again" measures a nearly silent card a second time
+    from learn import song_aug as SA
+
+    n = len(amp)
+    quiet = rng.standard_normal(n + 12000) * 0.1
+    quiet[12000 + n // 2:] *= 10 ** (-8 / 20)
+    quiet *= 10 ** ((-67.0 - SA.lufs(quiet[12000:])) / 20)
+
+    class Quiet(_Plug):
+        def render(self, di, sel, x):
+            return quiet
+    want = SA.lufs(amp.astype(np.float64))
+    off = {}
+    for name, field in (("brd-made-up-sealed", {}), ("brd-made-up-new", {"card_level": B.CARD_AGAIN})):
+        p = B.entry_json(name, rroot)
+        p.parent.mkdir(parents=True)
+        p.write_text(json.dumps({"name": name, **field}))
+        rec = R.card_song(name, t, doc, rroot, R.PathGate(lambda: Quiet(np, "x"), "x"), judge=judge)
+        assert rec["card_level"] == field.get("card_level", B.CARD_ONCE)
+        off[name] = SA.lufs(np.load(B.clip_paths(name, t, rroot)[1]).astype(np.float64)) - want
+    assert off["brd-made-up-sealed"] < -1.0 and abs(off["brd-made-up-new"]) < 0.01
 
 
 class _Plug:

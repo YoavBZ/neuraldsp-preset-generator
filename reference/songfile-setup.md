@@ -40,7 +40,8 @@ download stops (the release is not reachable, a hash is wrong), `install` says w
 place.
 
 The environment is `tools/product-venv` under the data root. Once its marker `songfile-ready.json` is written,
-`model_preset.py` uses it for every stage.
+`model_preset.py` uses it for every stage. The marker holds the lock's sha256: if a plugin update changes the lock,
+`model_preset.py` stops and names setup, and `plan` then `install` bring the environment up to date.
 
 ## Measured on the development Mac
 
@@ -87,7 +88,9 @@ render:
   be the same.
 - **No release pin for this renderer:** the method is the same, and the presets are equal by the score, not
   byte for byte. A renderer difference as small as 1e-8 moves the search's draw. This is not drift.
-- **Different on the same renderer:** the renderer drifted, and `verify` says so.
+- **Different on the same renderer:** the renderer drifted. `verify` says so and exits 1, though the files are right:
+  installing or checking them again changes nothing. Audio matching still runs and repeats the warning in its summary.
+  The way a preset is made stays the same, but its closeness was tested on the release's sound.
 
 ## Licences
 

@@ -23,7 +23,8 @@ step is put in place.
 `verify` re-hashes everything installed, checks the environment's versions, then renders the fixed canary
 (`scripts/route_canary.py`, 2 renders): "the same as at release" means this Mac's renderer is bit-identical to the
 release's; with no release pin for this renderer the method is the same and presets are equal by the score, not
-bit-identical (not drift).
+bit-identical (not drift). A different render on the release's own renderer is drift: `verify` exits 1 and says that the
+files are right.
 
 `status` exits 0 when this Mac is supported and set up, 2 when supported and not set up, 1 when not supported (the
 reasons say why: Apple Silicon and macOS 14 or later, Morgan Amps Suite X at the sealed version, the Xcode Command Line
@@ -914,7 +915,10 @@ def canary_reading(c) -> tuple:
     if s is None:
         return True, ("no release pin for this renderer: the method is the same; presets are equal by the score, not "
                       "bit-identical (not drift)")
-    return True, "the canary differs from the release's on the same renderer: the renderer drifted"
+    return False, ("the plugin renders differently on this Mac than when audio matching was released (the canary differs "
+                   "from the release's on the same renderer). The installed files are right, and checking or installing "
+                   "them once more changes nothing: audio matching still runs, but its presets were tested on the "
+                   "release's sound. Tell the user")
 
 
 def verify(m, data, canary=True, log=print) -> dict:
@@ -946,7 +950,8 @@ def verify(m, data, canary=True, log=print) -> dict:
             bad.append(f"{m['environment']['path']}: numpy, scipy, torch {got or 'do not import'}, the lock {want}")
     for b in bad:
         log(f"  {b}")
-    rec = {"schema": "songfile-verify-1", "problems": bad, "canary": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    rec = {"schema": "songfile-verify-1", "problems": bad, "files_ok": not bad, "canary": None,
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     if not bad and canary:
         out = setup_dir(data) / "verify-canary.json"
         if out.exists():
@@ -1046,7 +1051,8 @@ def main(argv=None) -> int:
             return 0
         if a.cmd == "verify":
             rec = verify(m, data, canary=not a.no_canary)
-            print("Verified." if rec["ok"] else f"Not verified: {len(rec['problems'])} problem(s).")
+            print("Verified." if rec["ok"] else "The files are verified; the canary is not." if rec["files_ok"] else
+                  f"Not verified: {len(rec['problems'])} problem(s).")
             return 0 if rec["ok"] else 1
     except SetupError as e:
         print(f"songfile_setup: {e}", file=sys.stderr)

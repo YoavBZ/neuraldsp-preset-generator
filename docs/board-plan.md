@@ -3587,6 +3587,25 @@ and carrier and keeps the best by its own score.
 - **Renders, expected, not limits:** about 33 for the two-start pick, 9.3k for the random starts on the 32 built songs,
   about 130 for their re-scores, 3.2k for the released random starts if earned.
 
+## Small faults from the full-flow audit (2026-12-30, `phase_flow_audit_fixes`; zero renders)
+
+No board entry and no change to a preset. New runs take the new rule by name; a stored record that names none keeps its old one.
+
+- **Scores (J-4):** a score file refuses a J0 that is not a finite number above 0, instead of leaving the song out of the mean.
+- **Card level (J-5):** the loudness meter leaves out what is under -70 LUFS, so one gain left a nearly silent render too quiet on
+  its card. A new entry.json says `"card_level": "again"`: the level is read a second time at the level the card plays at, and a
+  guitar still more than 0.5 LU off stops. A clip's record names its reading (none: one, as in brd-fx's frozen page code).
+- **Silent band (D2):** a new pool.json or draw.json says `"bank_check": "sounding"`: a backing whose loudest 100 ms is under -70 dB
+  is not active, and brd-dial's bank step now stops on a bad section. A new draw from the stored pool can still pick its 3 silent
+  sections, and then stops there: build the pool again first.
+- **Silent stock render (RO-1):** the model route stops when a render is exact silence. The guard sits where the gain is read
+  (`direct_existing.inference_gain_db`), because `audibility_measure.fresh_render` is in brd-fx's freeze.
+- **Text (C-1)** of `sep_s0.load_track`, and **tests only** for the isolate check, the 52-sample latency and the stereo loudness
+  (RO-5), the switches' 0.5 (model-8), and the best trial of the search's first step (SR-5).
+
+Against main on every stored input: 233 card clips, 14 score files and 195 bank rows are the same, and the 466 stored scores
+come back within 9e-8.
+
 ## Tone King X groundwork (T11, declared 2026-12-19)
 
 `board_tk.declaration()`, ledger `phase_board_tk`; code `learn/board_tk.py` (unit U0: the control table, the outcome
