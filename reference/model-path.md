@@ -141,8 +141,11 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      guitar plays clearly and run it in a new `--work`; with none, answer by research. If the message says that the song
      file is almost silent there, ask for a louder part or a louder copy of the song. A folder made before this check
      (2026-12-30) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
-   - **A silent test render** drops its amp from the pick. The script then prints a `Warning:` line with the amp's name:
-     run the song again in a new `--work`, and tell the user if it stays.
+   - **A silent test render.** Exact silence stops the run at the render stage, with no preset written. Run the same
+     command again once: it redoes only the renders and what follows them. If it stops again, answer by research and
+     tell the user why. An almost silent render, or a silent one in a folder made before this stop (2026-12-30), still
+     gives a preset, with a `Warning:` line that names the amp: run the song again in a new `--work`, and tell the user
+     if the warning stays.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
      never acted on the 10-s window it was heard on, and a live guitar has rests. On crunch the model's gate is closer
      or equal by the score on the 3 built crunch songs where the gate acts, and makes no difference on the other 10

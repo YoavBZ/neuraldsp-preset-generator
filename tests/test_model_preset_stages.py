@@ -462,8 +462,13 @@ def test_a_failed_stage_gives_its_reason_and_the_research_path(song, stage):
     before, tail = said[:said.rindex("error: ")], said[said.rindex("error: "):]
     assert before.endswith(TRACE)                                              # the stage's own error, just above
     assert f"The {stage} stage failed (exit code 3); its own error is just above" in tail
-    assert "No preset was written" in tail and "answer by research" in tail and "same command" in tail
+    assert "No preset was written" in tail and "run the same command again once" in tail
+    assert "If it fails again, answer by research" in " ".join(tail.split())
     assert stages(song.calls())[-1] == stage
+    song.behave(duration_s=200.0)                                              # the rerun it asks for keeps what is done
+    code, _ = song.run()
+    assert code == 0 and stages(song.calls()) == ["separate", "answers", "render", "pick", "canary"][
+        ["separate", "answers", "render", "pick"].index(stage):]
 
 
 # --- model-3: a silent stock render ---------------------------------------------------------------------------------------------------

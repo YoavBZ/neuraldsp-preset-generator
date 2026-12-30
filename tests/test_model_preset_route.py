@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -842,7 +843,8 @@ def test_an_environment_made_from_another_lock_is_refused_and_names_setup(tools,
     with pytest.raises(SystemExit):
         M.interpreters()
     said = capsys.readouterr().err
-    assert M.SETUP in said and "answer by research" in said and "verify" not in said and calls == []
+    assert re.findall(re.escape(M.SETUP) + r" (\S+?)`", said) == ["plan"]     # setup's own argument: the path may hold any word
+    assert "answer by research" in said and calls == []
     for v in VARS:
         monkeypatch.setenv(v, f"/set/{v}")
     assert M.interpreters() == {r: pathlib.Path(f"/set/{v}") for r, v in zip(("msst", "torch", "main"), VARS)}   # not used
