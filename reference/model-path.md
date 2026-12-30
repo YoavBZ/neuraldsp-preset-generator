@@ -177,6 +177,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - the amp it picked, and the window it read with how it was chosen and the version separated (the script's window
      line, fallback included);
    - the output change;
+   - every `Warning:`, `Note:` and `note:` line the script printed, in plain words. Two are easy to miss: the cab's
+     stereo switch to check after loading the preset, and a canary that differs from the release's;
    - with the delay reader, its line: on or off, the time, and where the mix and feedback came from;
    - the limits below.
 

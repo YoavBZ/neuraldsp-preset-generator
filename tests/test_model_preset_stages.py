@@ -525,3 +525,18 @@ def test_the_check_takes_every_control_at_its_ends_and_every_shipped_value():
         for (module, key), p in build(parse_file(str(f))).by_path.items():
             spec = pack.parameters.get(f"{module}/{key}")
             assert spec is None or M.value_problem(spec, p.value) is None, (f.name, module, key, p.value)
+
+
+# --- PR-8: what the skill's report passes on ---------------------------------------------------------------------------------------------
+
+def test_the_report_passes_on_every_note_the_script_prints():
+    """The two the audit found left out, in the reference's list of what to say, and as the script prints them."""
+    from packs.loader import load_pack
+
+    text = (REPO_ROOT / "reference" / "model-path.md").read_text()
+    report = " ".join(text[text.index("4. Install and report as in step 6. Say:"):
+                           text.index("## What is known, and the limits")].split())
+    assert all(x in report for x in ("`Warning:`", "`Note:`", "`note:`", "cab's stereo switch", "canary"))
+    src = (REPO_ROOT / "scripts" / "model_preset.py").read_text()
+    assert 'print(f"note: {note}."' in src and 'print(f"Warning: {DRIFTED}."' in src
+    assert all("cab's stereo switch" in r["check"] for r in load_pack("morgan").set_by_plugin.values())
