@@ -285,7 +285,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # (2026-12-30; was 7f75aa36...)
     # then by PR-2: a work folder answers only the song file and the part it was made with (2026-12-30; was
     # 373ea748...)
-    "scripts/model_preset.py": "3a45f409a0ad2696aa2972eb46f34ed892d175ed5520ba765c72e5346033b725",
+    # then by PR-4: a part or file whose every window is near the track's ends gets the one farthest from them
+    # (2026-12-30; was 3a45f409...)
+    "scripts/model_preset.py": "adbb17263192dc9aef02ba80318c20862da1742c352a75acefea99228d932fe5",
 }
 
 

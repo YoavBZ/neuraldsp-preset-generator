@@ -28,9 +28,9 @@ research (steps 2 to 5) and tell the user why audio matching did not run. Either
   - For a heavier part, or when the class is a guess, say so. A wrong class changes both the answer and the amp pick,
     and that is unmeasured.
 - **The part's span** in the song's audio file, start and end in seconds, at least 10 s long (more gives the script windows to
-  compare; a shorter section the user names is fine at 10 s or more): the section the user names,
-  else the song's main guitar part from step 2's research (its time from synced lyrics, timestamped tabs or the
-  song's structure, kept a second or two inside the section's edges).
+  compare; a shorter section the user names is fine at 10 s or more, also at the song's very start or end): the
+  section the user names, else the song's main guitar part from step 2's research (its time from synced lyrics,
+  timestamped tabs or the song's structure, kept a second or two inside the section's edges).
 - **Morgan only (Morgan Amps Suite X), not Tone King.** It writes onto X's own factory starts, in X's layout, and
   renders on X.
 - The model's data and its environment under `~/ndsp-presets`: on another Apple Silicon Mac, setup puts them there
@@ -63,10 +63,11 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
    - **Always pass the part with `--part`.** `--part-from` says who named it: `"the user"` or `"research"`. The model
      reads one 10-s window. The script takes the most typical one inside the part (1-s steps, clear of the track's first
      and last 2 s), among the windows where the guitar holds steady throughout and sits within 12 dB of the mix. If
-     none qualifies it falls back to the steady ones, then to all, and says so. Without `--part` it searches the whole
-     song, which may land on a part the user didn't mean. `--start` forces a window with no checks; use it only when
-     the user names an exact moment, or a section shorter than 10 s (start it there). Say which window was read and
-     how it was chosen.
+     none qualifies it falls back to the steady ones, then to all, and says so. If the part or the file is so short that
+     every window comes within those 2 s, it reads the one farthest from the track's ends and says so: tell the user
+     that a fade or an ending there can color the preset. Without `--part` it searches the whole song, which may land on
+     a part the user didn't mean. `--start` forces a window without choosing; use it only when the user names an exact
+     moment, or a section shorter than 10 s (start it there). Say which window was read and how it was chosen.
    - **Which signal is separated** (`--version`): both channels by default. Only the separator reads the version; the
      model's mix, also its gain reference, stays the full mix of both channels. Use the default unless the user picked
      a version by ear. The score below comes from built stereo test mixes with a known guitar (200 from 7 bands, 71

@@ -94,6 +94,7 @@ VERSION_NAMES = {"stem": "both channels", "stem_C": "the centre only", "stem_L":
                  "xlst_mdxc": "the stereo pair, then its centre kept (MDX23C)"}
 ASKED = "asked.json"                          # in WORK_DIR: the song file's sha256 and the part or start asked for
 ASKED_SCHEMA = "product-asked-1"
+SAME_S = 1e-6                                 # two times this close are the same (100.1 - 90.1 is a hair under 10)
 STAGES = (("separate", "msst", "window.json"), ("answers", "torch", "answers.json"),
           ("render", "main", "renders.json"), ("pick", "torch", "preset.json"))
 
@@ -181,12 +182,13 @@ def interpreters() -> dict:
             for role, var in (("msst", "NDSP_MSST_PY"), ("torch", "NDSP_TORCH_PY"), ("main", "NDSP_MAIN_PY"))}
 
 
-def stage_args(stage: str, args) -> list:
-    """The stages run from the plugin root, so `run` resolves --song and --work first."""
+def stage_args(stage: str, args, near=None) -> list:
+    """The stages run from the plugin root, so `run` resolves --song and --work first. `near`: `near_window`'s start."""
     if stage == "separate":
         out = [str(args.song), "--out", str(args.work)] + (["--version", args.version] if args.version != "stem" else [])
-        if args.start is not None:
-            return out + ["--start", str(args.start)]
+        start = args.start if args.start is not None else near
+        if start is not None:
+            return out + ["--start", str(start)]
         if args.part is not None:
             return out + ["--part", str(args.part[0]), str(args.part[1]), "--part-from", args.part_from]
         return out
@@ -256,6 +258,39 @@ def song_seconds(song, py):
     if got.get("refused"):
         die(f"{got['refused']}\n  Then run the same command with the converted file.")
     return got.get("duration_s")
+
+
+def near_window(part, seconds: float):
+    """(Pure.) The window to name with `--start` where the separate stage's own choice has none: it takes only windows 2 s
+    clear of the track's ends (`learn/product_path.candidate_starts`). -> the start of the one inside the part farthest
+    from both ends; None where the stage has a window to choose (it chooses, as ever) or the part holds under 10 s."""
+    from learn import product_path as PP                  # standard library at import
+
+    lo, hi = part_held(part, seconds)
+    if PP.candidate_starts(part or (0.0, seconds), seconds) or hi - lo < PP.WINDOW_S - SAME_S:
+        return None
+    at = min(max((seconds - PP.WINDOW_S) / 2, lo), hi - PP.WINDOW_S)
+    return round(at, 3) if round(at, 3) + PP.WINDOW_S <= hi else math.floor(at * 1000) / 1000
+
+
+def part_held(part, seconds: float) -> tuple:
+    """(Pure.) What of the part lies inside the song: (start, end) in seconds."""
+    lo, hi = part or (0.0, seconds)
+    return max(0.0, float(lo)), min(float(seconds), float(hi))
+
+
+def part_refusal(part, seconds: float, name: str):
+    """(Pure.) Why no 10-s window can be read (the song, or the part's place in it, is shorter), or None."""
+    from learn import product_path as PP
+
+    lo, hi = part_held(part, seconds)
+    if hi - lo >= PP.WINDOW_S - SAME_S:
+        return None
+    held = math.floor(max(0.0, hi - lo) * 10) / 10
+    if part is None:
+        return f"{name} is {held:.1f} s long, and the model reads a 10-s window: use a longer recording of the song."
+    return (f"The part {part[0]:.1f}-{part[1]:.1f} s holds {held:.1f} s of this {seconds:.1f}-s file, and the model reads a "
+            f"10-s window: name a longer part, or pass --start with the second the section begins at.")
 
 
 def last_words(text: str) -> str:
@@ -332,7 +367,7 @@ def folder_refusal(args, w: dict, asked):
     file that changed since (where asked.json holds its hash); or the part or start the folder was made with dropped."""
     part, start = asked_part(w, asked)
     if pathlib.Path(w["song"]) != args.song or (
-            args.start is not None and abs(float(w["start_s"]) - args.start) > 1e-6) or (
+            args.start is not None and abs(float(w["start_s"]) - args.start) > SAME_S) or (
             args.part is not None and [float(x) for x in args.part] not in (part, w.get("part_s"))) or (
             w.get("version", "stem") != args.version):
         return (f"{args.work} holds another song, window, part or version ({w['song']} at {w['start_s']} s, part "
@@ -354,15 +389,21 @@ def run_stages(args) -> dict:
         if not p.exists():
             die(f"The {name} interpreter is missing: {p}\n  On a Mac without this repository's environments, set it up "
                 f"with `{SETUP} plan` (then install).")
-    done = args.work / "window.json"
+    done, near = args.work / "window.json", None
     if done.exists():                     # a resumed run must be the same song, file and window
         why = folder_refusal(args, json.loads(done.read_text()), read_asked(args.work))
         if why:
             die(why)
     else:
-        song_seconds(args.song, py["msst"])
-        (args.work / ASKED).write_text(json.dumps({"schema": ASKED_SCHEMA, "song_sha256": file_sha(args.song),
-                                                   "part": args.part, "start": args.start}, indent=1) + "\n")
+        seconds = song_seconds(args.song, py["msst"])
+        if seconds is not None and args.start is None:
+            why = part_refusal(args.part, seconds, args.song.name)
+            if why:
+                die(why)
+            near = near_window(args.part, seconds)
+        (args.work / ASKED).write_text(json.dumps({
+            "schema": ASKED_SCHEMA, "song_sha256": file_sha(args.song), "part": args.part, "start": args.start,
+            "part_from": args.part_from if args.part else None, "near_start": near}, indent=1) + "\n")
     ans = args.work / "answers.json"
     if ans.exists() and json.loads(ans.read_text())["cls"] != args.cls:
         die(f"{args.work} was answered for another class; use a new --work.")
@@ -370,7 +411,7 @@ def run_stages(args) -> dict:
         if (args.work / marker).exists():
             times[stage] = "done before"
             continue
-        cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args)]
+        cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args, near)]
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
         code, said = run_stage(cmd)
@@ -732,8 +773,20 @@ SELECTOR_LEVELS = {          # learn/product_path.select_window's fallbacks, as 
 }
 
 
-def window_how(w: dict) -> str:
-    """How the window was chosen, with the selector's fallback level when it used one."""
+def window_how(w: dict, asked=None) -> str:
+    """How the window was chosen, with the selector's fallback level when it used one. `asked`: the folder's asked.json,
+    which tells a window the script named near the track's ends (`near_window`)."""
+    if asked and asked.get("near_start") is not None:
+        from learn import product_path as PP
+
+        part = asked.get("part")
+        where = f"in the part {part[0]:.1f}-{part[1]:.1f} s from {asked.get('part_from')}" if part else \
+            "over the whole song (no part named)"
+        unsteady = "; the guitar does not hold steady in it" if (w.get("window") or {}).get("steady") is False else ""
+        if PP.EDGE_S <= w["start_s"] <= w["duration_s"] - PP.EDGE_S - PP.WINDOW_S:
+            return f"the only 10-s window {where}{unsteady}"
+        return (f"the window farthest from the track's ends {where}, where every 10-s window comes within {PP.EDGE_S:g} s "
+                f"of the track's start or end, so check it for a fade or an ending{unsteady}")
     if w.get("chosen_by") == "given":
         return "given"
     how = str(w.get("chosen_by", ""))
@@ -795,8 +848,9 @@ def run(args) -> None:
         die(f"--out already exists: {out}\n  Pass --force to overwrite it, or choose a different path.")
     if args.part is not None and args.start is not None:
         die("Pass --part or --start, not both.")
-    if args.part is not None and args.part[1] - args.part[0] < 10:
-        die("--part must span at least 10 s, the window the model reads.")
+    if args.part is not None and args.part[1] - args.part[0] < 10 - SAME_S:
+        die("--part must span at least 10 s, the window the model reads; for a shorter section pass --start with the "
+            "second it begins at.")
     if (args.delay_mix is None) != (args.delay_feedback is None):
         die("Pass --delay-mix and --delay-feedback together (the song research's pair), or neither for the default.")
     if args.delay_mix is not None and not args.delay_reader:
@@ -841,7 +895,7 @@ def run(args) -> None:
     print(f"Amp: {result['amp']} ({result['cls']}); distances "
           + ", ".join(f"{a} {d:.4f}" for a, d in sorted(result["distances"].items(), key=lambda kv: kv[1])))
     sep = VERSION_NAMES[window["version"]] if window.get("version") in VERSION_NAMES else "a version not recorded"
-    print(f"Window: {window['start_s']:.1f} s ({window_how(window)}); separated from {sep}")
+    print(f"Window: {window['start_s']:.1f} s ({window_how(window, read_asked(args.work))}); separated from {sep}")
     if chosen["route"] == "rebuild":
         moved = sum(result["settings"][k] != chosen["model"]["settings"][k] for k in result["settings"])
         gate = ("the model's" + (f" ({', '.join(chosen['gate_changed'])} reset)" if chosen["gate_changed"] else "")
