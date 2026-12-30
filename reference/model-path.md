@@ -140,6 +140,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      preset, whether the window came from `--part`, `--start` or the whole song. Ask the user for a part where the
      guitar plays clearly and run it in a new `--work`; with none, answer by research. A folder made before this check
      (2026-12-30) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
+   - **A silent test render** drops its amp from the pick. The script then prints a `Warning:` line with the amp's name:
+     run the song again in a new `--work`, and tell the user if it stays.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
      never acted on the 10-s window it was heard on, and a live guitar has rests. On crunch the model's gate is closer
      or equal by the score on the 3 built crunch songs where the gate acts, and makes no difference on the other 10

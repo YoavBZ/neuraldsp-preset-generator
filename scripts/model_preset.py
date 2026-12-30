@@ -332,6 +332,26 @@ def no_guitar(work: pathlib.Path):
             f"guitar plays clearly, with --part and a new --work.")
 
 
+SILENT_LUFS = -70.0       # the loudness a silent or failed render reads (`learn/product_rebuild.SILENT_LUFS`, held equal)
+
+
+def silent_renders(work: pathlib.Path) -> list:
+    """The amps of which a stock render was silent (renders.json's `lufs`): the pick then had no true reading of them."""
+    try:
+        lufs = json.loads((work / "renders.json").read_text()).get("lufs") or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    heard = lambda v: isinstance(v, (int, float)) and math.isfinite(v) and v > SILENT_LUFS       # noqa: E731
+    return sorted(a for a, vs in lufs.items() if not all(heard(v) for v in vs))
+
+
+def silent_warning(silent: list, picked: str) -> str:
+    """(Pure.) What a silent stock render means for this preset."""
+    return (f"the test render of {', '.join(silent)} was silent, so the amp was picked without a true reading of it"
+            + ("; the output gain was set from it too, so it can be far off" if picked in silent else "")
+            + ". Run the song again with a new --work.")
+
+
 def last_words(text: str) -> str:
     """(Pure.) The reason a stopped stage gave: its last line on stderr that is no progress bar, no warning and no
     indented line of a trace ("RuntimeError: ...", or a stage's own sentence). "" when there is none."""
@@ -705,7 +725,8 @@ def write_run_log(args, chosen: dict, times: dict, canary) -> None:
     """WORK_DIR/run.json: this run's route, its stage seconds and the canary (overwritten each run)."""
     doc = {"schema": "product-run-1", "plugin": plugin_version(), "route": chosen["route"],
            "reason": chosen["reason"], "line": chosen["line"], "renders_search": chosen["renders"],
-           "gate_from_model": chosen["gate_changed"], "warning": chosen.get("warning"), "stages_s": times,
+           "gate_from_model": chosen["gate_changed"], "warning": chosen.get("warning"),
+           "silent_renders": silent_renders(args.work), "stages_s": times,
            "canary": canary,
            "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     (args.work / "run.json").write_text(json.dumps(doc, indent=1) + "\n")
@@ -947,6 +968,9 @@ def run(args) -> None:
               f"is {gate}")
     if chosen.get("warning"):
         print(f"Warning: {chosen['warning']}")
+    silent = silent_renders(args.work)
+    if silent:
+        print(f"Warning: {silent_warning(silent, result['amp'])}")
     print(f"Output gain: {g['from']:+.1f} -> {g['to']:+.1f} dB" + (f" (clamped, {g['shortfall']:+.1f} dB short)"
                                                                    if g["shortfall"] else ""))
     if chosen["route"] == "rebuild" and chosen.get("level") is None:
