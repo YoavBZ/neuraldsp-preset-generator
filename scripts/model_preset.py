@@ -55,6 +55,7 @@ would wait on itself (the parity deadlock of 2026-12-07).
 from __future__ import annotations
 
 import argparse
+import array
 import codecs
 import hashlib
 import json
@@ -67,6 +68,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zipfile
 
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
@@ -261,9 +263,10 @@ def song_seconds(song, py):
 
 
 def near_window(part, seconds: float):
-    """(Pure.) The window to name with `--start` where the separate stage's own choice has none: it takes only windows 2 s
-    clear of the track's ends (`learn/product_path.candidate_starts`). -> the start of the one inside the part farthest
-    from both ends; None where the stage has a window to choose (it chooses, as ever) or the part holds under 10 s."""
+    """(Pure.) The window to name with `--start` where the separate stage's own choice has none: it takes only windows
+    2 s clear of the track's ends (`learn/product_path.candidate_starts`). -> the start of the one inside the part
+    farthest from both ends; None where the stage has a window to choose (it chooses, as ever) or the part holds under
+    10 s."""
     from learn import product_path as PP                  # standard library at import
 
     lo, hi = part_held(part, seconds)
@@ -291,6 +294,42 @@ def part_refusal(part, seconds: float, name: str):
         return f"{name} is {held:.1f} s long, and the model reads a 10-s window: use a longer recording of the song."
     return (f"The part {part[0]:.1f}-{part[1]:.1f} s holds {held:.1f} s of this {seconds:.1f}-s file, and the model reads a "
             f"10-s window: name a longer part, or pass --start with the second the section begins at.")
+
+
+# The separated guitar's level (rms, dBFS) under which there is almost no guitar: the line of the product's own warning
+# (`learn/product_rebuild.near_silent_warning`, `learn/board_rebuild2.NO_REBUILD_STEM_DB`; a test holds them equal).
+NO_GUITAR_DB = -50.0
+
+
+def stem_level_db(work: pathlib.Path):
+    """The separated window's level (`product_rebuild.stem_rms_db`'s measure) from window.npz, by the standard library:
+    this interpreter may have no numpy. None when the file can't be read so; the next stage then says what is wrong."""
+    try:
+        with zipfile.ZipFile(work / "window.npz") as z:
+            b = z.read("stem.npy")
+        head = 10 + int.from_bytes(b[8:10], "little")
+        if b[:8] != b"\x93NUMPY\x01\x00" or b"'<f4'" not in b[10:head]:
+            return None
+        x = array.array("f", b[head:])
+        return 20 * math.log10(math.sqrt(sum(v * v for v in x) / len(x)) + 1e-12)
+    except (OSError, KeyError, ValueError, ZeroDivisionError, zipfile.BadZipFile):
+        return None
+
+
+def no_guitar(work: pathlib.Path):
+    """Why the separated window can't make a preset (almost no guitar in it), or None. Read from the stem alone, after
+    the separation and before the model's answer, which would raise near silence to the level of a guitar."""
+    db = stem_level_db(work)
+    if db is None or not db < NO_GUITAR_DB:
+        return None
+    w = json.loads((work / "window.json").read_text())
+    part, start = asked_part(w, read_asked(work))
+    where = "" if start is not None else \
+        f", the window read in {f'the part {part[0]:.1f}-{part[1]:.1f} s' if part else 'the whole song'}"
+    level = f"{db:.0f} dBFS" if db > -120 else "silent"
+    return (f"The separator found almost no guitar at {w['start_s']:.1f}-{w['start_s'] + 10:.1f} s{where} (the separated "
+            f"guitar: {level}; under {NO_GUITAR_DB:.0f} dBFS counts as none).\n  No preset was made. Name a part where the "
+            f"guitar plays clearly, with --part and a new --work.")
 
 
 def last_words(text: str) -> str:
@@ -411,6 +450,9 @@ def run_stages(args) -> dict:
         if (args.work / marker).exists():
             times[stage] = "done before"
             continue
+        why = no_guitar(args.work) if stage == "answers" else None
+        if why:
+            die(why)
         cmd = [str(py[env]), "-m", "learn.product_path", stage, *stage_args(stage, args, near)]
         print(f"[{stage}] {' '.join(cmd)}", flush=True)
         t0 = time.time()
@@ -768,7 +810,8 @@ def write_preset(result: dict, out: pathlib.Path, name, template=None) -> list:
 
 SELECTOR_LEVELS = {          # learn/product_path.select_window's fallbacks, as its `chosen_by` names them
     "steady and present": "where the guitar holds steady and sits within 12 dB of the mix",
-    "steady only": "where the guitar holds steady (none had it within 12 dB of the mix)",
+    "steady only": ("where the guitar holds steady (none had it within 12 dB of the mix, so there may be little guitar "
+                    "in it)"),
     "none steady": "of all windows: none held the guitar steady, so read it with care",
 }
 

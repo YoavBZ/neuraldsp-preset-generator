@@ -287,7 +287,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # 373ea748...)
     # then by PR-4: a part or file whose every window is near the track's ends gets the one farthest from them
     # (2026-12-30; was 3a45f409...)
-    "scripts/model_preset.py": "adbb17263192dc9aef02ba80318c20862da1742c352a75acefea99228d932fe5",
+    # then by PR-1 and model-2: a window with almost no guitar in it stops before the model's answer
+    # (2026-12-30; was adbb1726...)
+    "scripts/model_preset.py": "982857d8fe01f54826c302958031eeec9ebaefc60bdc9aede4c70dd853899fb7",
 }
 
 

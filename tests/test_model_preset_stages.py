@@ -241,6 +241,71 @@ def test_a_named_part_or_moment_goes_to_the_stage_unchanged(song):
         assert sent == want
 
 
+# --- PR-1, model-2: almost no guitar in the separated window ------------------------------------------------------------------
+
+@pytest.mark.parametrize("extra,where", [(["--part", "30", "60"], "at 30.0-40.0 s, the window read in the part 30.0-60.0 s"),
+                                         (["--start", "12"], "at 12.0-22.0 s ("),
+                                         (["--part", "0", "10"], "at 0.0-10.0 s, the window read in the part 0.0-10.0 s"),
+                                         ([], "at 2.0-12.0 s, the window read in the whole song")])
+@pytest.mark.parametrize("level", [None, -50.1])
+def test_almost_no_guitar_stops_before_the_models_answer(song, extra, where, level):
+    song.behave(duration_s=200.0, separate={"level_db": level})
+    for again in (False, True):                                           # and the same command stops again
+        code, said = song.run(*extra)
+        assert code not in (0, None) and not song.out.exists(), said
+        assert f"almost no guitar {where}" in said and "where the guitar plays" in said and "new --work" in said
+        assert stages(song.calls()) == ([] if again else ["separate"])
+
+
+def test_the_check_reads_the_stem_never_the_mix(tmp_path):
+    """The learning session's condition. The same stem under a loud and a silent mix reads the same."""
+    np = pytest.importorskip("numpy")
+    stem, got = (np.ones(480000) * 0.001).astype(np.float32), []
+    for mix in (0.0, 0.5):
+        np.savez(tmp_path / "window.npz", mix=stem * 0 + np.float32(mix), stem=stem, sep_mix=stem * 0 + np.float32(mix))
+        (tmp_path / "window.json").write_text(json.dumps({"start_s": 12.0, "chosen_by": "given",
+                                                          "lufs": {"mix": -14.0 * mix, "stem": 0.0}}))
+        got.append((round(M.stem_level_db(tmp_path), 6), M.no_guitar(tmp_path)))
+    assert got[0] == got[1] and got[0][0] == -60.0 and "almost no guitar" in got[0][1]
+
+
+def test_a_quiet_guitar_over_the_floor_is_read(song):
+    song.behave(duration_s=200.0, separate={"level_db": -49.9})
+    assert song.run("--start", "12")[0] == 0
+
+
+def test_a_folder_answered_before_the_check_keeps_its_preset(song):
+    """An older run's finished folder: its preset exists, with the stage's own warning; it is not judged again."""
+    song.behave(duration_s=200.0, separate={"level_db": -76.0})
+    assert song.run("--start", "12")[0] not in (0, None)
+    (song.work / "answers.json").write_text(json.dumps({"cls": "clean"}))        # as the older script went on
+    code, said = song.run("--start", "12")
+    assert code == 0 and stages(song.calls()) == ["separate", "render", "pick", "canary"], said
+
+
+def test_the_floor_is_the_products_own_line_and_its_own_measure(tmp_path):
+    """No new number: under it `product_rebuild.near_silent_warning` already says that the separator found almost no
+    guitar. The stem's level is read without numpy, and is the warning's own to a hundredth of a dB."""
+    from learn import board_rebuild2 as R2
+
+    assert M.NO_GUITAR_DB == R2.NO_REBUILD_STEM_DB == -50.0
+    np = pytest.importorskip("numpy")
+    from learn import board_rebuild2_run as P2
+
+    rng = np.random.default_rng(0)
+    for k in (0.3, 0.003, 0.0):
+        x = (rng.standard_normal(480000) * k).astype(np.float32)
+        np.savez(tmp_path / "window.npz", mix=x * 0 + 1, stem=x, sep_mix=x * 0 + 1)
+        assert abs(M.stem_level_db(tmp_path) - P2.stem_rms_db(x)) < 0.01
+
+
+@pytest.mark.parametrize("body", [None, b"", b"not a zip"])
+def test_a_window_that_cannot_be_read_is_left_to_the_stage(tmp_path, body):
+    if body is not None:
+        (tmp_path / "window.npz").write_bytes(body)
+    assert M.stem_level_db(tmp_path) is None
+
+
 # --- PR-2: a finished folder answers its own song only -------------------------------------------------------------------------
 
 def test_a_changed_song_file_is_not_answered_with_the_old_preset(song):

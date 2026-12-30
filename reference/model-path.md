@@ -136,8 +136,10 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/model_preset.py" --song SONG.mp3 --cls cle
      different from the untrimmed one on about half the songs (by the score, 7 of 13 built crunch songs moved by more
      than 0.1), and is no worse on average by the score. A route record made before 0.7.140 holds no trim-back: the script
      prints a `Note:` line saying so. Use a new `--work` to get it.
-   - **A `Warning:` line** appears when the separator found almost no guitar in the window (stem under −50 dB): the
-     model's preset was read from an almost empty stem too. Tell the user and suggest another part.
+   - **Almost no guitar in the window** (the separated guitar under −50 dBFS): the script stops before it makes a
+     preset, whether the window came from `--part`, `--start` or the whole song. Ask the user for a part where the
+     guitar plays clearly and run it in a new `--work`; with none, answer by research. A folder made before this check
+     (2026-12-30) keeps its preset, with a `Warning:` line: that preset was read from an almost empty stem.
    - **The noise gate** on the rebuild route (`GATE_FROM`) is the model's on both classes. On clean the search's gate
      never acted on the 10-s window it was heard on, and a live guitar has rests. On crunch the model's gate is closer
      or equal by the score on the 3 built crunch songs where the gate acts, and makes no difference on the other 10
