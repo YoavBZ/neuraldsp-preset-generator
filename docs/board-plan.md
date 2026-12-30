@@ -3841,5 +3841,9 @@ that answer.
 **The price** (2026-12-30, by the score, unheard; ln against brd-model's preset, true DI, half B): −0.490 [−0.891, −0.089],
 5 closer, 1 further, 1 tie; only 3 sessions and 2 players. Through the raw guitar −0.328 [−0.750, +0.093], not known. The tie
 is a song whose searched preset is still refused, as too quiet: it keeps brd-model's.
-So the search's preset is refused as too quiet on 2 of the 39 built songs searched (`reference/model-path.md` quotes it): 1 of
-the 32 trim-check songs (`tame_level`, above) and this one of the 7.
+So a searched preset that can't be matched in loudness was seen on 2 of the 39 built songs searched
+(`reference/model-path.md` quotes it): 1 of the 32 trim-check songs (`tame_level`, above) and this one of the 7 regained.
+
+**The release** (product 0.7.147): both halves, this check and `generate`'s plain words for a refused rebuilt guitar and every
+other fallback, are on one branch (`ml/carrier-placement`). Each was reviewed on its own. It waits for the user's yes and is
+not merged before it.

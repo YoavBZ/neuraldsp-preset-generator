@@ -241,7 +241,7 @@ are now available through Git history. Commands in their plans describe the orig
   **The carrier's place, read by the phase** (2026-12-30, the full-flow audit's finding R-1, its own section of the same
   plan; code `learn/carrier_placement.py`, tests `tests/test_carrier_placement.py`; ledger `phase_product_carrier_placement`):
   the check of where the rebuilt guitar sits refused 7 of 84 built songs wrongly; the new reading takes all 7 and loses none.
-  Runs sealed under the old one ask for it by name. Zero renders; not in a product version yet.
+  Runs sealed under the old one ask for it by name. Product 0.7.147, on the user's yes.
 
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan

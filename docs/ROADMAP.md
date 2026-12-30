@@ -360,14 +360,16 @@ lives in the linked documents. Last updated 2026-12-13.
   route.json. No tone repair and no fallback (those stay in brd-tame). No board read changes: cards are levelled and
   the sheets are level-matched. The brd-model fallback is untouched. Since 0.7.140 the same step runs last in
   brd-tame's steps (above), which add the level condition and its fallback.
-- **The rebuilt guitar's place, read by the phase (2026-12-30, the full-flow audit's finding R-1; not in a product version
-  yet).** The check that the rebuilt guitar sits in time with the separated one refused 7 of 84 built songs, all 7 wrongly, and
+- **The rebuilt guitar's place, read by the phase (2026-12-30, the full-flow audit's finding R-1; product 0.7.147,
+  waiting for the user's yes).** The check that the rebuilt guitar sits in time with the separated one refused 7 of 84 built songs, all 7 wrongly, and
   the product then shipped brd-model's preset without its search. Its 1-ms level curve follows single swings of the wave,
   which drive followed by a low cut shifts. The new reading (`learn/carrier_placement.py`) compares the waves' phase: all 7
   pass, none is lost, and 5 ms shifts, other guitars, noise, the bare stem and the backing are refused. Runs sealed under the
   old reading ask for it by name. The 7 songs searched against brd-model's preset, by the score, unheard: −0.490 [−0.891,
-  −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. Shipping it is the user's call
-  ([board-plan.md](board-plan.md), last section).
+  −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. The tie keeps brd-model's preset: a
+  searched preset that can't be matched in loudness was seen on 2 of 39 built songs (1 of the 32 of the trim check, 1 of the 7
+  regained). Both halves, the check and `generate`'s plain words for a fallback, are on one branch (`ml/carrier-placement`),
+  merged only on the user's yes ([board-plan.md](board-plan.md), last section).
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is
