@@ -401,8 +401,13 @@ def test_a_kept_render_is_stored_as_hashed_and_its_mix_rebuilds(tmp_path, master
     assert not (pth["renders"] / "e2.npy").exists() and (pth["mix"] / "e2.flac").exists()
 
 
-@pytest.mark.parametrize("named", [True, False])
-def test_the_bank_stops_on_a_silent_section_when_the_draw_names_the_new_check(tmp_path, monkeypatch, named):
+@pytest.mark.parametrize("named, silent, act, problem", [
+    (True, "all", {"A": 0.0, "B": 0.0}, True),
+    (False, "all", {"A": 1.0, "B": 1.0}, False),
+    (True, "half A", {"A": 0.0, "B": 1.0}, True),
+    (False, "half A", {"A": 0.0, "B": 1.0}, True)])               # a stored draw's problem is recorded, never a stop
+def test_the_bank_stops_on_a_problem_only_when_the_draw_names_its_check(tmp_path, monkeypatch, named, silent, act,
+                                                                        problem):
     """The flow audit's D2: the row's problems were written and nothing read them. A stored draw names no check."""
     np = pytest.importorskip("numpy")
     from learn import stem_pairs as SP
@@ -413,7 +418,10 @@ def test_the_bank_stops_on_a_silent_section_when_the_draw_names_the_new_check(tm
     monkeypatch.setattr(DF, "examples_of", lambda part, data, smoke: (draw, [{"backing": {"sid": "s0"}}]))
     monkeypatch.setattr(DF, "fan_paths", lambda part, data, smoke: pth)
     monkeypatch.setattr(DF, "disk_guard", lambda: None)
-    monkeypatch.setattr(SP, "bank_section", lambda sec: (np.zeros((SP.N_SEC, 2)), {}))
+    arr = np.zeros((SP.N_SEC, 2))
+    if silent == "half A":
+        arr[int(5.5 * SP.SR):] = 0.1
+    monkeypatch.setattr(SP, "bank_section", lambda sec: (arr, {}))
     a = type("A", (), {"part": "made-up", "data_dir": tmp_path, "smoke": False})()
     if named:
         with pytest.raises(SystemExit):
@@ -423,8 +431,7 @@ def test_the_bank_stops_on_a_silent_section_when_the_draw_names_the_new_check(tm
         DF.cmd_bank(a)
         assert not pth["stop"].exists()
     row = DF.rows_by_id(pth["rows"], "bank")["s0"]
-    assert (row["activity"], bool(row["problems"])) == (({"A": 0.0, "B": 0.0}, True) if named else
-                                                        ({"A": 1.0, "B": 1.0}, False))
+    assert (row["activity"], bool(row["problems"])) == (act, problem)
 
 
 def test_a_new_draw_names_the_new_bank_check(tmp_path, monkeypatch):

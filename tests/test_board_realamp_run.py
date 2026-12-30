@@ -142,8 +142,9 @@ def test_the_score_refuses_a_second_render_path():
     with pytest.raises(SystemExit, match="not rendered"):
         R.score_body(e, {})
     for bad in (float("inf"), float("nan"), None):                              # the flow audit's J-4
-        with pytest.raises(SystemExit, match="a half B"):
-            R.score_body(e, {"a": {**rec, "j0": {"A": 0.5, "B": bad}}})
+        for half in ("A", "B"):
+            with pytest.raises(SystemExit, match=f"a half {half}"):
+                R.score_body(e, {"a": {**rec, "j0": {**rec["j0"], half: bad}}})
     assert R.render_path_now() == B.render_path_id(B.RENDER_PATH) or R.render_path_now() in ("x", "original")
 
     class X:
