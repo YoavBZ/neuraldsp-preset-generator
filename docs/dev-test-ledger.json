@@ -37071,6 +37071,43 @@
      "cap_all": 9000,
      "reserved_a_search": 360
     }
+   },
+   "phase_board_clear_outcome": {
+    "status": "read once on 2026-12-30, by the score; sealed before its audit; no number is quoted here until it is audited",
+    "code": "CLE-unknown",
+    "flags": {
+     "hurts": false,
+     "rests-on-7": false,
+     "record-differs": true,
+     "remover-open": false
+    },
+    "training_question": {
+     "may_be_asked_after_U4_and_U5": false,
+     "blocked_by": [
+      "CLE-unknown"
+     ]
+    },
+    "refused_in_r2": {
+     "f6524a629b7e": "the trimmed preset cannot reach brd-model's level with the output gain"
+    },
+    "r3_faults": {},
+    "left_out": [],
+    "commit": "e217c248016c1f79fb67189932eccf2531ae5146",
+    "renders": {
+     "rank": 309,
+     "control_and_twog": 5160,
+     "record": 2970,
+     "all": 8439,
+     "cap": 9000
+    },
+    "sha256": {
+     "port.json": "e798e2daf112bbfb57058cddd29b8fe9250be60803b8ecbbc484d3ec6c6af42f",
+     "rank/read.json": "735f98132e6caa0651dbdda62c9f8b7f0d1f6b1eb8b02d926ddf46849637ebb6",
+     "control.json": "c824ea10133ab4c4db826012b6e24b6c332b469bcc3ecfb7d93da23ee5cc153a",
+     "twog/read.json": "0681a18fb74077748256686a835e5c5e09cd49ba3d0824a7c7af007e2b878d8d",
+     "read.json": "0c81c258678125bfc2e2d231ac2ee57997a30d8e9fb37d6d6b1a8ac6df06d8f5",
+     "seal.json": "36b81ee8a3e489c45c211ac85b7be993ed69f71eab8447695e590e911f60b1eb"
+    }
    }
   }
  ],
