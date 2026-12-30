@@ -200,7 +200,7 @@ def make_folder(d, tag, second_level, template=None):
         stem = np.roll(play(di + second_level * second(tag), true_settings()), lag)
     np.savez(d / "window.npz", stem=stem)
     write(d / "window.json", {"version": "stem"})
-    cls = "clean" if tag in C.SONGS else "crunch"
+    cls = sorted(PR.LEVELLING)[seed_of(tag) % 2]                # made up, like the song
     write(d / "preset.json", {"cls": cls, "amp": AMP, "select": SELECT, "settings": start_settings()})
     rebuilt = poor(stem, seed_of(tag))
     np.save(d / "rebuilt.npy", rebuilt)
