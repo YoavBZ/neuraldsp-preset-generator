@@ -297,7 +297,9 @@ UNCHANGED = {   # at origin/main 6e0b3265 (the any-Mac U1 brief: byte-unchanged)
     # then by RO-4: a drifted canary is a warning in the summary (2026-12-30; was b81b8835...)
     # then by the review's fixes: words that send nobody to silence, a quiet file called quiet, and the stages
     # run as before PR-5 (2026-12-30; was 7780070d...)
-    "scripts/model_preset.py": "16398fbcf2ab0d854020be89d03094926e570278dc956a3adc395afd64d81b5a",
+    # then by a failed stage asks for one rerun, and a silent render's warning covers an almost silent one
+    # (2026-12-30; was 16398fbc...)
+    "scripts/model_preset.py": "bcceedefa46032979c4ea854b2456ff6c0b65fd1e70b3b0d8ff8f3b169e79391",
 }
 
 

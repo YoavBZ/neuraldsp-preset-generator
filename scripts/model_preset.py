@@ -375,7 +375,8 @@ def silent_renders(work: pathlib.Path) -> list:
 def silent_warning(silent: list, gain_from) -> str:
     """(Pure.) What a silent stock render means for this preset. `gain_from`: the amp whose stock renders set the output
     gain that ships, or None where the search route measured it again (a silent render there stops that step)."""
-    return (f"the test render of {', '.join(silent)} was silent, so the amp was picked without a true reading of it"
+    return (f"the test render of {', '.join(silent)} was silent or almost silent, so the amp was picked without a true "
+            f"reading of it"
             + ("; the output gain was set from it too, so it can be far off" if gain_from in silent else "")
             + ". Run the song again with a new --work.")
 
@@ -383,9 +384,9 @@ def silent_warning(silent: list, gain_from) -> str:
 def stage_failed(stage: str, code: int) -> str:
     """(Pure.) What a failed stage's message adds to the error the stage itself printed: how to go on, and the way
     without audio matching."""
-    return (f"The {stage} stage failed (exit code {code}); its own error is just above.\n  No preset was written. If you "
-            f"can fix that, run the same command again: the stages already done are kept. If not, answer by research and "
-            f"tell the user that audio matching did not run.")
+    return (f"The {stage} stage failed (exit code {code}); its own error is just above.\n  No preset was written. Fix it "
+            f"if you can, then run the same command again once: the stages already done are kept. If it fails again, answer "
+            f"by research and tell the user why audio matching did not run.")
 
 
 def file_sha(p) -> str:
