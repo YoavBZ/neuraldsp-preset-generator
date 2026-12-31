@@ -6072,7 +6072,7 @@ So "level" can hide a real cost, which is why its upper end is said with it.
 **Size.** 18 matches: about 10,900 renders, 13,293 at most by the plan, and a hard total of 13,866 with the 6 above. Phase 1b has 3,900 of its own at most, and is not granted yet by the session that owns the machine's time.
 The user's yes covers one night, the six reserved pairs, and the follow-up only if the rule calls for it.
 
-**The result: MSP-level** (2026-12-30; audited the same day, confirmed with corrections). By the rule step fix and score ship together: not shown closer, a tie goes to the newer. The release itself waits for the user's yes.
+**The result: MSP-level** (2026-12-30; audited the same day, confirmed with corrections). By the rule step fix and score ship together: not shown closer, a tie goes to the newer. Released 2026-12-30 on the user's yes (0.7.148, #772).
 
 | Read | Mean ln | Median | 90% interval | Closer / level / further |
 |---|---|---|---|---|

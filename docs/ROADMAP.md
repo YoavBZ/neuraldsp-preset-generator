@@ -386,9 +386,10 @@ lives in the linked documents. Last updated 2026-12-13.
   preset in its place. A gain above about 12% is ruled out, a smaller one is not. 8,439 renders of 9,000. Not mended: two faults
   of the trim-back in the product, its level repair and its refusal ([board-plan.md](board-plan.md), "brd-clear", "The result").
 - **The trim-back's clean-up no longer changes a control that sounds (2026-12-31, product 0.7.150).** On
-  a rare song, a room mic or pedal that the search had switched on could be written at the starting preset's setting instead of the
+  a rare song, a room mic that the search had switched on could be written at the starting preset's setting instead of the
   one that was scored, so the preset did not sound as scored. By replay of stored runs, nothing heard: 7 of 189 stored trims had it
-  (each a room mic 6 dB too loud), none of the 32 board presets, and it no longer happens on any of them.
+  (each a room mic 6 dB too loud), all in test runs with the song's true guitar or one corrected with it; it was not seen in a run
+  with the product's own rebuilt guitar, nor in the 32 board presets. It no longer happens on any of them.
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

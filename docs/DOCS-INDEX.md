@@ -739,7 +739,7 @@ are now available through Git history. Commands in their plans describe the orig
   against a render of the same DI (`analysis/tremolo.py`); both parts of its check on the plugin are in it, audited. Section 12u is
   current: the search's score without the playing's pulse (`paired-v3`, `analysis/loss_profiles-v4.json`), and the rule
   that says what 0.7.148 ships (ledger `phase_match_false_tremolo` for both). Read and audited 2026-12-30: MSP-level, not shown closer
-  or further than 0.7.146; the release waits for the user's yes.
+  or further than 0.7.146; released 2026-12-30 (0.7.148, #772).
 - [library-arm-analysis-plan.md](library-arm-analysis-plan.md): scored with v3, so
   unconfirmed.
 - [ground-truth-audit-2026-10-03.md](ground-truth-audit-2026-10-03.md): the audit of
