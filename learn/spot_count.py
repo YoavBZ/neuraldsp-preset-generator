@@ -606,7 +606,9 @@ def guards():
 
     if shutil.disk_usage(DATA).free < 16e9:
         raise SystemExit("DISK GUARD: under 16 GB free")
-    if subprocess.run(["pgrep", "-f", "au_render_server"], capture_output=True).stdout.strip():
+    # by the programs' own names: `pgrep -f` also finds a command that only mentions the server (a watcher's grep did)
+    names = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True).stdout.splitlines()
+    if any("render_server" in n.rsplit("/", 1)[-1] for n in names):
         raise SystemExit("something renders: separations wait")
 
 
