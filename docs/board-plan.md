@@ -3891,8 +3891,7 @@ So a searched preset that can't be matched in loudness was seen on 2 of the 39 b
 (`reference/model-path.md` quotes it): 1 of the 32 trim-check songs (`tame_level`, above) and this one of the 7 regained.
 
 **The release** (product 0.7.147): both halves, this check and `generate`'s plain words for a refused rebuilt guitar and every
-other fallback, are on one branch (`ml/carrier-placement`). Each was reviewed on its own. It waits for the user's yes and is
-not merged before it.
+other fallback, went out together. Each was reviewed on its own. Released 2026-12-30 on the user's yes (#770).
 
 ## brd-clear: a rebuilt guitar that holds every guitar of the stem, the stop test (declared 2026-12-30)
 

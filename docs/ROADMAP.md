@@ -471,7 +471,7 @@ lives in the linked documents. Last updated 2026-12-13.
     (worked out after the read); closer 5, tie 1, further 0; two of the five are under 0.02, too small for the score to tell.
     It spent about twice the renders, so more controls and more renders are not told apart; at equal renders, on the
     synthetic chain only, the declared comparison is undecided (+0.020 [-0.15, +0.19], 11 cases) and a later check on 25 other
-    cases gave -0.137 [-0.253, -0.021]. A match takes about 4 minutes longer (6 to 9 against 3 to 4, 4 s DI). Next: the pull request
+    cases gave -0.137 [-0.253, -0.021]. A match takes about 4 minutes longer (6 to 9 against 3 to 4, 4 s DI). Released 2026-12-28 (#769)
     ([section 12s](tone-matching-plan.md#12s-every-live-control-tried-07146); ledger `phase_match_all_controls`).
     - Open, not a blocker: the passes can keep a cab pan for the search's stereo term, while the judge can't check it.
   - The false tremolo (0.7.148, the user's order of 2026-12-28; off the board, like the line above). The calculated step had
@@ -491,7 +491,7 @@ lives in the linked documents. Last updated 2026-12-13.
   - The score without the playing's pulse (the user's order of 2026-12-29; off the board too, a milestone with no board change). Two terms of the search's score compare the same faulty reading and pull the search toward the
     playing's pulse. The new profile `paired-v3` leaves them out; the match skill's paired command names it. The stored runs scored again (zero renders, recounted) could not say which score is
     better. **Read on whole matches, 2026-12-30: MSP-level** (audited, confirmed with corrections; 10,933 renders; by the score, unheard, known Morgan X presets, not songs). Step fix and score together are not shown closer or
-    further than 0.7.146: mean ln -0.09, 90% [-0.30, +0.13]; 5 closer, 2 level, 5 further. An average cost of up to 0.13 is not ruled out. By the declared rule both ship. **Next: the user's yes or no to the release; on a no the branch stays unmerged**
+    further than 0.7.146: mean ln -0.09, 90% [-0.30, +0.13]; 5 closer, 2 level, 5 further. An average cost of up to 0.13 is not ruled out. By the declared rule both ship: released 2026-12-30 (0.7.148, #772)
     ([section 12u](tone-matching-plan.md#12u-the-searchs-score-without-the-playings-pulse)).
     - **Open: a run with a DI that is not a reamp of it (a stem or a mix) still scores the playing's pulse,** and so does a paired run without the skill's `--loss-profile paired-v3` (the command's default is `unpaired-v3`).
       A known fault that a user can reach. No stored run with a known answer exists to read a repair on.
