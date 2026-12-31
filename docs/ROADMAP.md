@@ -369,7 +369,7 @@ lives in the linked documents. Last updated 2026-12-13.
   −0.089], 5 closer, 1 further, 1 tie, from 3 sessions; through the raw guitar not known. The tie keeps brd-model's preset: a
   searched preset that can't be matched in loudness was seen on 2 of 39 built songs (1 of the 32 of the trim check, 1 of the 7
   regained). Both halves, the check and `generate`'s plain words for a fallback, are on one branch (`ml/carrier-placement`),
-  merged only on the user's yes ([board-plan.md](board-plan.md), last section).
+  merged only on the user's yes ([board-plan.md](board-plan.md), "The carrier's place, read by the phase").
 - **Wrong or stale inputs stop with a reason (product 0.7.149, the full-flow audit's small findings; no board entry and no change
   to a preset of a run that worked).** `generate` stops, where it used to give a preset, on almost no guitar in the 10 s it reads,
   a song file that changed since its work folder was made, a finished song run again without its part or start, and a silent
@@ -377,6 +377,14 @@ lives in the linked documents. Last updated 2026-12-13.
   A part at the very start or end of a file now works. In `learn/`: score files refuse a score that is not a number above 0, new
   cards read the guitar's level a second time at the level they play at, and new training banks refuse a silent backing
   ([board-plan.md](board-plan.md#small-faults-from-the-full-flow-audit-2026-12-30-phase_flow_audit_fixes-zero-renders)).
+- **brd-clear, the stop test (2026-12-30, audited: confirmed with corrections): not known (`CLE-unknown`). The board does not
+  change.** The question: would a rebuilt guitar that holds every guitar left in the separated stem bring the search closer? It was
+  tested at its ceiling, before any net is trained, with the true recordings of all the guitars. The audit's answer: "Not known:
+  letting the search play through every real guitar in the song came out about 3% closer on 14 songs, anywhere from 12% closer to
+  7% further, and level once the one song the product refused is counted, so there is no case for training that net now." By the
+  score, by session, unheard: −0.032 [−0.127, +0.064] without the refused song, +0.007 [−0.103, +0.118] with the settings model's
+  preset in its place. A gain above about 12% is ruled out, a smaller one is not. 8,439 renders of 9,000. Not mended: two faults
+  of the trim-back in the product, its level repair and its refusal ([board-plan.md](board-plan.md), "brd-clear", "The result").
 - Everything below is the record of how the work stood before the board.
 
 ## Where the product is

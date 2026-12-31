@@ -36835,6 +36835,452 @@
     ],
     "code": "learn/board_dial_page.py",
     "run_from": "a commit of main that holds this record; not 5a04c55b, which refuses a 'neither' and stops with an error when exactly 2 cards are not ticked"
+   },
+   "phase_board_clear_rank": {
+    "declared": "2026-12-30, before any render; plan and its amendments E1 to E15",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
+    "entry": "brd-clear",
+    "gate": {
+     "board_entry": "brd-clear: brd-tame's route with a rebuild net that returns every guitar the stem holds; this is the one small stop test before that entry is built, and it can end the route",
+     "product_change": "if it leads to a net, the rebuilt guitar changes, so every searched preset moves; if not, nothing",
+     "cheapest": "stored real sessions; no made songs, no separation, no training; the first stop at 336 renders at most, about 8,700 in all, cap 9,000",
+     "next": "every result has a row (OUTCOMES, FLAGS); a no closes the route and the decision agent picks the next entry",
+     "end_to_end": "not yet: by the score with true guitars; the board is reached later, by the page brdh-1"
+    },
+    "go": "as the plan records it (E1): R1 to R3 and the dose test; not a training, the remover test or a product change",
+    "ledger_read_from": "origin/ml/brd-clear",
+    "opponent": "the board's stored product search (searched 2026-12-06, trimmed 2026-12-15)",
+    "songs": {
+     "second_guitar_with_its_own_dry_recording": [
+      "14561c71fa72",
+      "27af973299e3",
+      "2c38c7058032",
+      "40b507b96621",
+      "535de94945fc",
+      "537d2c324fa2",
+      "635f78ef5f20",
+      "8da9edcc41ca",
+      "8f5ffd4d41b5",
+      "930e10fee400",
+      "abc49f27f30c",
+      "eacf361c0d63"
+     ],
+     "one_guitar": [
+      "498a84f37e7f",
+      "8e2aa53f8d9f",
+      "f6524a629b7e"
+     ],
+     "left_out_a_dry_recording_missing": [
+      "95311fb9adb6",
+      "be845a7cf64b",
+      "de6d05f8ffd8",
+      "ef92319b966b"
+     ],
+     "sessions": 10,
+     "bands": 6
+    },
+    "timing": "U1: a second guitar's delay read on each half; accepted within 48 samples; a song that fails is left out and said, never replaced",
+    "presets": {
+     "names": [
+      "start",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6"
+     ],
+     "draw": {
+      "seed": "numpy default_rng([int(tag[:8], 16), k]), k = 1..6",
+      "move_chance": 0.5,
+      "sd_of_range": 0.33,
+      "even_k": "half that",
+      "flip_chance": 0.2,
+      "gate": "untouched",
+      "cabs": "one stays on",
+      "controls": "the stored search's own searched controls",
+      "from": "the audit's held-out preset draw (verify-wk4b-render.py), around the stored start"
+     }
+    },
+    "guitars": {
+     "today": "the stored rebuilt guitar the stored search used",
+     "true": "the true dry guitar",
+     "sum": "the dry sum of every guitar in the stem (the true guitar on the one-guitar songs)"
+    },
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
+    "number": "J0 against the stem on the searched half (A), through each guitar",
+    "truth": "J0 of the true-guitar render against the true guitar track on the unseen half (B)",
+    "error": "over every pair of the 7 presets, the mean of |the number's log difference less the truth's|; proved first on the audit's 5 stored songs with no render, within 1e-06",
+    "deciding": "error(dry sum) - error(today's guitar) over the songs with a second guitar, 90% t over the means of their 7 sessions (E11)",
+    "stop": "interval by session above 0: CLE-end; anything else: R2 runs, and R1 never decides for the design",
+    "beside": "the same by song (never deciding), by band, over all songs, and for the true guitar",
+    "same_recordings_swapped": [
+     {
+      "songs": [
+       "2c38c7058032",
+       "930e10fee400"
+      ],
+      "seconds_shared": 10.0
+     },
+     {
+      "songs": [
+       "abc49f27f30c",
+       "eacf361c0d63"
+      ],
+      "seconds_shared": 10.0
+     },
+     {
+      "songs": [
+       "14561c71fa72",
+       "27af973299e3"
+      ],
+      "seconds_shared": 7.75
+     },
+     {
+      "songs": [
+       "40b507b96621",
+       "8f5ffd4d41b5"
+      ],
+      "seconds_shared": 5.75
+     }
+    ],
+    "control": "the start preset through today's guitar gives each stored start value within 0.001 in ln on every song, else CLE-fault",
+    "renders": {
+     "expected": 309,
+     "warm_ups": "one a song, in the song's one renderer (15)",
+     "cap": 336,
+     "cap_all": 9000
+    },
+    "kept": "scores and render hashes, no clips"
+   },
+   "phase_board_clear_twog": {
+    "declared": "2026-12-30, before any render",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
+    "opponent": "the board's stored product search (searched 2026-12-06, trimmed 2026-12-15)",
+    "arm": {
+     "TWOG": "the product's own search, played through the dry sum of every guitar in the stem; same stem, start, seed and trials as the stored search"
+    },
+    "songs": [
+     "14561c71fa72",
+     "27af973299e3",
+     "2c38c7058032",
+     "40b507b96621",
+     "535de94945fc",
+     "537d2c324fa2",
+     "635f78ef5f20",
+     "8da9edcc41ca",
+     "8f5ffd4d41b5",
+     "930e10fee400",
+     "abc49f27f30c",
+     "eacf361c0d63",
+     "498a84f37e7f",
+     "8e2aa53f8d9f",
+     "f6524a629b7e"
+    ],
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
+    "a_refused_search": "a TWOG search in R2 that the product's own route refuses or falls back on is named and counted, no fault: D is read without the song, and again with what the product would ship in its place, the settings model's preset, by its stored score through the same true guitar on the same half; the outcome is the row both readings give, CLE-unknown when they differ; a flag that blocks the training question is up when either reading raises it (E14)",
+    "counted_as_refused": [
+     "carrier",
+     "start_score",
+     "start_miss",
+     "time_effects",
+     "tame_replay",
+     "tame_reference",
+     "tame_level"
+    ],
+    "same_search": "start, budget, tolerance and step 1's controls equal the stored search's; step 2's follow from what step 1 found",
+    "control": {
+     "song": "14561c71fa72",
+     "why": "the oldest stored search",
+     "tolerance_ln": 0.001,
+     "what": "the stored search repeated from its folder gives its stored search final and its stored trimmed final; else CLE-fault, stop, to the coordinator; the opponent is never re-run on its own"
+    },
+    "deciding": "D = ln(TWOG / the opponent), the trimmed finals, true guitar, the half no search saw (B); the 90% t interval over the means of the 10 sessions, and their mean (E11)",
+    "rows": {
+     "trim": "the trimmed final (deciding)",
+     "untrimmed": "the search's answer as shipped, without the trim",
+     "cp100": "the best preset within the first 100 trials",
+     "raw": "the trimmed final through the guitar as recorded"
+    },
+    "beside": {
+     "the songs with a second guitar": 12,
+     "the songs with a loud one": [
+      "14561c71fa72",
+      "27af973299e3",
+      "2c38c7058032",
+      "40b507b96621",
+      "535de94945fc",
+      "635f78ef5f20",
+      "8f5ffd4d41b5",
+      "930e10fee400"
+     ],
+     "loud": "over -5 dB in the stem, a line drawn after looking: never the outcome",
+     "also": "by song (never deciding), by band, each band left out in turn, half A"
+    },
+    "outcomes": [
+     {
+      "code": "CLE-fault",
+      "when": "a control failed, an input is wrong, a song of R1 or R2 has no complete record, or a timing check failed on a song that was not left out; a fault in R3 is not one (E13)",
+      "then": "stop; to the coordinator; nothing later runs"
+     },
+     {
+      "code": "CLE-end",
+      "when": "R1: on the songs with a second guitar the dry sum orders presets decided worse (interval by session above 0)",
+      "then": "the test ends here; the matched net is not pursued; plan section 5"
+     },
+     {
+      "code": "CLE-design",
+      "when": "R2: the interval by session is below 0, and the mean stays below 0 with any one session left out",
+      "then": "worth a design: the two checks (U4, U5), then the training question with its size, unless a flag blocks it"
+     },
+     {
+      "code": "CLE-unknown",
+      "when": "R2: the mean of the session means is below 0, anything less than the row above; or, after a refused search, the two readings by session give different rows (E14)",
+      "then": "not known: size, interval and sessions needed are reported; no training is asked for; section 5 meanwhile"
+     },
+     {
+      "code": "CLE-no",
+      "when": "R2: the mean of the session means is at or above 0",
+      "then": "the matched net is not pursued; section 5"
+     }
+    ],
+    "flags": {
+     "hurts": "on the songs with a second guitar the interval by session is above 0: blocks the training question",
+     "rests-on-7": "CLE-design, and the mean of the session means on the 8 songs with a loud second guitar is at or above 0: blocks the training question",
+     "record-differs": "by session, R3's TWOG mean lies on the other side of 0 than R2's: said beside; blocks the training question only when R3's interval is wholly above 0",
+     "remover-open": "not CLE-design, and ONEG-T is closer than the record search with its interval by session below 0: one more test is asked for, a perfect removal on real songs"
+    },
+    "order": "the first outcome that holds; every flag printed with it; a flag whose step did not run prints 'not read'",
+    "cap_refusal": "pauses and reports; it is not CLE-fault",
+    "power": {
+     "at": [
+      [
+       -0.2,
+       0.25
+      ],
+      [
+       -0.2,
+       0.37
+      ]
+     ],
+     "printed": "at the number of sessions read",
+     "at_10_sessions": [
+      0.75,
+      0.47
+     ]
+    },
+    "limits": [
+     "it can't settle whether real records behave like these real sessions or like the made songs: only a page can (E10)",
+     "its real sessions have no singing, room, doubling or limiter; R3 covers those on 4 to 5 songs, 3 of them also in R2",
+     "every song was read before: a ceiling, not a fresh confirmation; one player's sessions hold 6 of the 15",
+     "few sessions: 10 in R2 (7 with a second guitar), 4 in each of R3's arms; four pairs of songs are the same recordings with the target and the second guitar swapped, so the reads decide by session (E11)",
+     "the dry sum does not keep the stem's sign on 3 songs and its exact timing on 8 (5 to 37 samples); with a made-up amp that moved R1 by 0.0002 and R2 by about 0.002, so the sums are not rebuilt; if the result lands near a boundary, that is mended first (E15)",
+     "5979ba307dfb's two guitars in R3 are levelled by different rules: about 0.01 on that arm's mean (E15)",
+     "the dry sum leans slightly towards TWOG: its target is exactly the guitar the preset is scored through, and it takes one levelling step fewer than the product gives a rebuilt guitar; a training target would have to take the same form, and whether the product levels a new net's output again would have to be settled first (E12)",
+     "no single song is read: each arm is one draw of the search",
+     "by the score, through true guitars: a named drift signal; the board is reached only by the page brdh-1"
+    ],
+    "renders": {
+     "expected": "about 5,200 (16 searches, 8 scoring renders a song)",
+     "cap": 5500,
+     "cap_all": 9000,
+     "reserved_a_search": 360
+    },
+    "chains": 2
+   },
+   "phase_board_clear_record": {
+    "declared": "2026-12-30, before any render",
+    "plan": "handover 2026-12-30/plans/next-entry-plan.md (amendments E1 to E15; docs/board-plan.md, brd-clear)",
+    "songs": {
+     "ONEG-T": [
+      "0640d7622402",
+      "32b99a60685e",
+      "5979ba307dfb",
+      "210bf663dd50",
+      "8e2aa53f8d9f"
+     ],
+     "TWOG": [
+      "8e2aa53f8d9f",
+      "5979ba307dfb",
+      "14561c71fa72",
+      "535de94945fc"
+     ]
+    },
+    "arms": {
+     "ONEG-T": "the second guitar removed perfectly from the song before separation, played through the true guitar",
+     "TWOG": "the record song as it is, played through the dry sum of its guitars"
+    },
+    "stems": {
+     "ONEG-T": {
+      "0640d7622402": "ALL-G",
+      "32b99a60685e": "ALL-G",
+      "5979ba307dfb": "ALL-G",
+      "210bf663dd50": "ALL-G",
+      "8e2aa53f8d9f": "ALL-G"
+     },
+     "TWOG": {
+      "8e2aa53f8d9f": "ALL",
+      "5979ba307dfb": "ALL",
+      "14561c71fa72": "ALL-G",
+      "535de94945fc": "ALL-G"
+     }
+    },
+    "opponent": {
+     "the record search": {
+      "0640d7622402": "ALL",
+      "32b99a60685e": "ALL",
+      "5979ba307dfb": "ALL",
+      "210bf663dd50": "ALL",
+      "8e2aa53f8d9f": "ALL",
+      "14561c71fa72": "ALL-G",
+      "535de94945fc": "ALL-G"
+     },
+     "ONEG": "ONEG-T's stem with its own rebuilt guitar"
+    },
+    "opponents_made": "2026-12-30, by the full-flow audit's product searches on the made songs",
+    "wiring": "the true guitar and the dry sum as the audit's TDI test wired the true guitar: moved by their own delay (done in U1's files), the 0.25 s lead-in, then the carrier check with the loudness step only and the placement reading exempt, every other check kept; a refusal is recorded with its reason, never replaced by another guitar; today's guitar is the stored carrier, by hash",
+    "reads": [
+     "ln(ONEG-T / the record search)",
+     "ln(ONEG-T / ONEG)",
+     "ln(TWOG / the record search)"
+    ],
+    "interval": "90% t over the session means, 4 sessions an arm (E11); by song beside",
+    "rows": {
+     "trim": "the trimmed final (read)",
+     "untrimmed": "without the trim",
+     "cp100": "at trial 100",
+     "raw": "the real sessions, through the guitar as recorded",
+     "off home": "the plugin-made songs, through two guitars no search used"
+    },
+    "after": "CLE-no in R2: ONEG-T alone; a fault or an end: nothing",
+    "decides": "nothing by itself: read beside R2",
+    "a_fault_or_a_refused_search": "a fault or a refused search in an arm of R3 goes into R3's own list; that arm is not read and R2's outcome stands; while R3's TWOG is unread the training question is not asked (E13)",
+    "renders": {
+     "expected": "about 3,000 (9 searches)",
+     "cap": 3100,
+     "cap_all": 9000,
+     "reserved_a_search": 360
+    }
+   },
+   "phase_board_clear_outcome": {
+    "status": "read once on 2026-12-30, by the score; sealed before its audit; no number is quoted here until it is audited",
+    "code": "CLE-unknown",
+    "flags": {
+     "hurts": false,
+     "rests-on-7": false,
+     "record-differs": true,
+     "remover-open": false
+    },
+    "training_question": {
+     "may_be_asked_after_U4_and_U5": false,
+     "blocked_by": [
+      "CLE-unknown"
+     ]
+    },
+    "refused_in_r2": {
+     "f6524a629b7e": "the trimmed preset cannot reach brd-model's level with the output gain"
+    },
+    "r3_faults": {},
+    "left_out": [],
+    "commit": "e217c248016c1f79fb67189932eccf2531ae5146",
+    "renders": {
+     "rank": 309,
+     "control_and_twog": 5160,
+     "record": 2970,
+     "all": 8439,
+     "cap": 9000
+    },
+    "sha256": {
+     "port.json": "e798e2daf112bbfb57058cddd29b8fe9250be60803b8ecbbc484d3ec6c6af42f",
+     "rank/read.json": "735f98132e6caa0651dbdda62c9f8b7f0d1f6b1eb8b02d926ddf46849637ebb6",
+     "control.json": "c824ea10133ab4c4db826012b6e24b6c332b469bcc3ecfb7d93da23ee5cc153a",
+     "twog/read.json": "0681a18fb74077748256686a835e5c5e09cd49ba3d0824a7c7af007e2b878d8d",
+     "read.json": "0c81c258678125bfc2e2d231ac2ee57997a30d8e9fb37d6d6b1a8ac6df06d8f5",
+     "seal.json": "36b81ee8a3e489c45c211ac85b7be993ed69f71eab8447695e590e911f60b1eb"
+    }
+   },
+   "phase_board_clear_outcome_audited": {
+    "audits": "phase_board_clear_outcome",
+    "audit": "CONFIRMED WITH CORRECTIONS (2026-12-30, brd-clear-audit.md): the outcome code recomputed from the stored clips is CLE-unknown; the corrections change the wording and the rows beside, not the outcome; the sealed files and the declared phases stay as they are",
+    "audit_sha256": "658fdfd23ac26ad0cc86c2d0a86ec1348b4c01d5666870288e7e8db333e4dfce",
+    "code": "CLE-unknown",
+    "sentence": "Not known: letting the search play through every real guitar in the song came out about 3% closer on 14 songs, anywhere from 12% closer to 7% further, and level once the one song the product refused is counted, so there is no case for training that net now.",
+    "unit": "by the score, unheard: ln of J0, half B, through the true guitar, below 0 = closer; 90% t interval over session means",
+    "r1_sum_less_today_second_guitar": {
+     "songs": 12,
+     "sessions": 7,
+     "mean": -0.021,
+     "ci90": [
+      -0.039,
+      -0.004
+     ],
+     "sessions_closer": 6
+    },
+    "r2_refused_song_left_out": {
+     "songs": 14,
+     "sessions": 9,
+     "mean": -0.032,
+     "ci90": [
+      -0.127,
+      0.064
+     ],
+     "sessions_closer": 5
+    },
+    "r2_settings_model_in_its_place": {
+     "songs": 15,
+     "sessions": 10,
+     "mean": 0.007,
+     "ci90": [
+      -0.103,
+      0.118
+     ],
+     "sessions_closer": 5
+    },
+    "r2_second_guitar": {
+     "songs": 12,
+     "sessions": 7,
+     "mean": -0.07,
+     "ci90": [
+      -0.182,
+      0.042
+     ],
+     "sessions_closer": 5
+    },
+    "r3_oneg_t_against_the_record_search": {
+     "songs": 5,
+     "sessions": 4,
+     "mean": -0.178,
+     "ci90": [
+      -0.409,
+      0.053
+     ],
+     "sessions_closer": 3
+    },
+    "r3_twog_against_the_record_search": {
+     "songs": 4,
+     "sessions": 4,
+     "mean": -0.023,
+     "ci90": [
+      -0.171,
+      0.125
+     ],
+     "sessions_closer": 2
+    },
+    "ruled_out_one_sided_95": "a pooled gain above about 12% (first reading), 10% (second); on the songs with a second guitar only above about 17%",
+    "corrections": {
+     "1": "record-differs is up in the sealed outcome and is not a finding: by the first reading the signs agree (-0.032, -0.023), only the second (+0.007) raises it, and it blocks only when R3's interval is wholly above 0, which it is not. No real disagreement is shown",
+     "2": "the trim-back's cost is one song, not a property of the new arm: +0.070 [-0.049, +0.189] for the arm on 14 songs, +0.020 [-0.019, +0.059] for the opponent on 15; without one song, which has one guitar, +0.007 [-0.016, +0.029] and +0.006 [-0.028, +0.041]; paired on the same 14 +0.058 [-0.036, +0.152], without that song +0.011 [-0.028, +0.049]",
+     "3": "R3's opponent pays for its trim too, not printed by the read: +0.086 [-0.031, +0.203] on ONEG-T's songs, +0.111 [+0.031, +0.190] on TWOG's, against +0.082 and +0.090 for the new arms",
+     "4": "the observed spread of the session means is 0.154 (second reading 0.191), not the 0.25 and 0.37 assumed: power 0.55 for -0.10, 0.85 for -0.15, 0.97 for -0.20 (second 0.45, 0.74, 0.92); 80% at about -0.14 (-0.165)",
+     "5": "R1's read does not say which presets it dropped, 3 of 105; the dropping was declared and the numbers stand"
+    },
+    "not_mended": "the dry sums' sign and timing: mended sums moved the first reading by about +0.0002 in the auditor's own test (post hoc, real-amp captures, not the plugin), about 150 times too small to change the row",
+    "may_not_be_claimed": "that the design fails or is level; that it helps songs with a second guitar; that the trim hurts the new arm; that records differ from built songs; anything about one song, about released records, or about how it sounds",
+    "product_faults_found_not_mended": {
+     "learn/board_tame.py:442-453": "the trim-back's level repair has no loss limit; about 0.05 on R2's trimmed mean",
+     "learn/board_tame_run.py:336-343": "a hard 1 dB limit, then a full fallback; the 0.039 between R2's two readings"
+    },
+    "next": "no training is asked for and the board does not change; the test is not extended without a new entry behind it"
    }
   }
  ],

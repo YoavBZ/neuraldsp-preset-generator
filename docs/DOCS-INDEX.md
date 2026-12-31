@@ -247,6 +247,12 @@ are now available through Git history. Commands in their plans describe the orig
   the song-file route's checks (`scripts/model_preset.py`, tests `tests/test_model_preset_stages.py` and
   `tests/test_silent_stock_render.py`): wrong or stale inputs stop with a reason. Product 0.7.149.
 
+  **brd-clear, the stop test** (declared, run and audited 2026-12-30, its own section of the same plan; code `learn/board_clear.py`,
+  `learn/clear_inputs.py`, `learn/clear_settle.py`, tests `tests/test_board_clear.py`, `tests/test_clear_inputs.py`,
+  `tests/test_clear_settle.py`; ledger `phase_board_clear_rank`, `_twog`, `_record`, `_outcome`, `_outcome_audited`): does the
+  product's search come closer when it plays through every guitar the stem holds? Not known, by the score, by session
+  (`CLE-unknown`). It makes no preset for the board, and no training is asked for.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan
   part given an audio file of the song: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),
