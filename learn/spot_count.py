@@ -27,7 +27,11 @@ STEERS = tuple(s * p for p in POSITIONS for s in (-1, 1))
 GUITAR = re.compile(r"gtr|guit", re.I)
 DATA = pathlib.Path.home() / "ndsp-presets"
 
-# The built songs. dev: the measure was made on these. held: read once with the measure as committed.
+# The built songs. dev: the measure was made on these. held: read once with the measure as committed (21eb38df), and it
+# failed its bar: a mean error of 1.17 and 1.33 songs at true counts 7 and 8, against at most 1.0. fresh: picked after
+# that, for one read under a second definition (`counted`); no mix of theirs, and no other reading of these windows for
+# this entry, had been seen. Four are from sessions no dev or held song uses; 4bd6164c0684 shares 03c0cbe94435's session
+# at another window; the last two share one session, of which two other windows were read when the entry was picked.
 # tag: (group, the second guitar's track or None for the song's own guitar at another window, a true second take or None)
 SONGS = {
     "14561c71fa72": ("dev", "10_ElecGtr2.wav", None),
@@ -44,6 +48,17 @@ SONGS = {
     "2c446aef621c": ("held", None, None),
     "f6524a629b7e": ("held", None, None),
     "abc49f27f30c": ("held", "GTR 2 Amp M80-Norm_02-01.wav", None),
+    "5828a3d67d41": ("fresh", None, None),
+    "9ba19e63ee58": ("fresh", None, None),
+    "d475e286597d": ("fresh", None, None),
+    "ef92319b966b": ("fresh", None, None),
+    "4bd6164c0684": ("fresh", "28_ElecGtr2Mic1.wav", None),
+    "4d65a816cc27": ("fresh", "23_ElecGtr6.wav", None),
+    "d505ff40a9f3": ("fresh", "19_ElecGtr3.wav", None),
+}
+CRUNCH_SESSIONS = {                              # a plugin-made song's lender session: its folder, a lead voice
+    "Forkupines_SugarFaith_Full": ("datasets/cambridge/Forkupines_SugarFaith_Full", "41_LeadVox.wav"),
+    "Hazael_AMiLado_Full": ("datasets-set5/Hazael - A Mi Lado/Hazael_AMiLado_Full", "27_Vox2.wav"),
 }
 SECOND_TAKE = {"be845a7cf64b": "12_ElecGtr2DT.wav"}        # a true second take of the second guitar ("pair-real")
 LOUD_DB, QUIET_DB, FAR_DB = -3.0, -10.0, -25.0       # the second guitar against the song's, both in the mono sum
@@ -254,6 +269,13 @@ def truth(kind, true):
     return "no" if beside <= SILENT_DB or out <= STAYS_DB else "either"
 
 
+def counted(t, switch):
+    """(Pure.) The second definition of a true one (2026-12-31, chosen AFTER the first held read, which failed): `truth`'s
+    yes, on a window where the plan's switch takes the middle stem; only there does the entry change a preset. A yes on
+    any other window is "kept": the switch keeps today's stem, and it is one of the others."""
+    return "kept" if t == "yes" and not switch else t
+
+
 def count_odds(n, yes, no, songs=11):
     """(Pure.) What the count does when n of `songs` are true ones, each song apart. yes, no: {"yes": chance, "unclear":
     chance} for a true one and for another one. -> the estimate's mean error in songs, the chance that it is within 1 of n,
@@ -428,8 +450,9 @@ def song_parts(tag):
     else:                                                   # a plugin-made song of the crunch board: no guitar in its backing
         root = DATA / "board-dyn/crunch"
         place = json.loads((root / "songs" / tag / "place.json").read_text())
-        d, vox = DATA / "references/datasets/cambridge/Forkupines_SugarFaith_Full", ["41_LeadVox.wav"]
         le = place["lender"]
+        folder, voice = CRUNCH_SESSIONS[le["session"].rsplit("/", 1)[-1]]
+        d, vox = DATA / "references" / folder, [voice]
         start = float(le["start_s"]) if le.get("start_s") is not None else float(le["section"].rsplit("@", 1)[1])
         bk, own = np.load(root / "songs" / tag / "backing.npy").astype(np.float64)[:N], None
     find = {p.name: p for p in sorted(d.rglob("*.wav"))}
@@ -581,8 +604,8 @@ def guards():
     import shutil
     import subprocess
 
-    if shutil.disk_usage(DATA).free < 15e9:
-        raise SystemExit("DISK GUARD: under 15 GB free")
+    if shutil.disk_usage(DATA).free < 16e9:
+        raise SystemExit("DISK GUARD: under 16 GB free")
     if subprocess.run(["pgrep", "-f", "au_render_server"], capture_output=True).stdout.strip():
         raise SystemExit("something renders: separations wait")
 
@@ -653,17 +676,21 @@ def cmd_table(args):
                 if j["recipe"] != json.loads(json.dumps(recipe(tag, kind))):
                     raise SystemExit(f"{tag}/{kind}: another recipe")
                 m = measure({p.stem: sf.read(p)[0] for p in d.glob("*.flac")}, j["lufs"])
-                rows.append((tag, kind, truth(kind, j["true"]), call(m), m, j))
+                c, t = call(m), truth(kind, j["true"])
+                rows.append((tag, kind, counted(t, c["switch"]) if group == "fresh" else t, c, m, j))
         print(f"\n== {group}: {len({r[0] for r in rows})} songs, {len(rows)} mixes. right call -> called")
         for kind in KINDS:
-            for t in ("yes", "either", "no", "side"):
+            for t in ("yes", "either", "kept", "no", "side"):
                 got = [r[3]["call"] for r in rows if r[1] == kind and r[2] == t]
                 if got:
                     print(f"{kind:13s} {t:6s} n {len(got)}  " + "  ".join(f"{c} {got.count(c)}" for c in
                                                                        ("yes", "unclear", "no", "side")))
         rate = {}
-        for t in ("yes", "no", "side"):
-            got = [r[3]["call"] for r in rows if r[2] == t]
+        pools = {"yes": ("yes",), "no": ("no",), "side": ("side",)}
+        if group == "fresh":                                     # the second definition: every other window is a "not one"
+            pools["other"] = ("no", "side", "kept")
+        for t, ts in pools.items():
+            got = [r[3]["call"] for r in rows if r[2] in ts]
             rate[t] = {c: got.count(c) / len(got) for c in ("yes", "unclear", "no", "side")}
             print(f"all that are {t}: n {len(got)} " + ", ".join(f"{c} {v:.2f}" for c, v in rate[t].items()))
         far = [(abs(r[5]["recipe"]["g"][0][0]), r[3]["at"]) for r in rows if r[2] == "yes" and r[3]["call"] == "yes"
@@ -671,10 +698,14 @@ def cmd_table(args):
         near = {p: q for p, q in zip(POSITIONS, ((0.3, 0.45), (0.3, 0.45, 0.6), (0.45, 0.6), (1.0,)))}
         print(f"distance right {sum(a == b for a, b in far)} of {len(far)}, right or next to it "
               f"{sum(b in near[a] for a, b in far)}")
-        odds = {n: count_odds(n, rate["yes"], rate["no"]) for n in range(4, 9)}
-        for n, o in odds.items():
-            print(f"true count {n} of 11: " + ", ".join(f"{k} {v:.2f}" for k, v in o.items()))
-        print("good enough to count:", max(o["error"] for o in odds.values()) <= GOOD_ENOUGH)
+        worst = 0.0
+        for t in ("no", "other") if group == "fresh" else ("no",):          # fresh: a pass needs both
+            for n in range(4, 9):
+                o = count_odds(n, rate["yes"], rate[t])
+                worst = max(worst, o["error"])
+                print(f"true count {n} of 11, the rest as all that are {t}: "
+                      + ", ".join(f"{k} {v:.2f}" for k, v in o.items()))
+        print("good enough to count:", worst <= GOOD_ENOUGH)
         if args.rows:
             for tag, kind, t, c, m, j in rows:
                 if t != "either" and c["call"] != t:

@@ -11,7 +11,7 @@ from learn import spot_count as C  # noqa: E402
 
 def test_at_least_eight_songs_and_a_held_out_half():
     groups = [v[0] for v in C.SONGS.values()]
-    assert len(groups) >= 8 and groups.count("dev") >= 7 and groups.count("held") >= 7
+    assert len(groups) >= 8 and [groups.count(k) for k in ("dev", "held", "fresh")] == [7, 7, 7]
 
 
 def test_every_distance_is_met_loud_and_quiet_on_both_sides():
@@ -67,6 +67,16 @@ def test_the_truth_of_a_built_mix_is_what_its_stems_hold():
     assert C.truth("loud-a", {"today": level(-20, -23), "middle": level(-20, -24)}) == "no"            # it stays
     assert C.truth("far-under", {"today": level(-20, -45), "middle": level(-20, -80)}) == "no"         # too faint
     assert C.truth("quiet-a", {"today": level(-20, -33), "middle": level(-20, -80)}) == "either"
+
+
+def test_the_second_definition_needs_the_switch():
+    assert C.counted("yes", True) == "yes" and C.counted("yes", False) == "kept"
+    assert all(C.counted(t, s) == t for t in ("no", "side", "either") for s in (True, False))
+
+
+def test_the_fresh_songs_leave_the_earlier_recipes_alone():
+    assert C.recipe("abc49f27f30c", "loud-a")["g"] == [(-0.45, C.LOUD_DB)]
+    assert [t for t in C.SONGS if C.SONGS[t][0] == "fresh"] == list(C.SONGS)[-7:]
 
 
 def test_the_reading_and_its_odds():
