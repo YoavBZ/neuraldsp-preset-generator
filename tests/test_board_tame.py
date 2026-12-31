@@ -182,6 +182,93 @@ def test_tidy_inert_takes_the_starts_value_where_the_canonical_forms_agree():
     assert out == {"pr12EQ/pr12EQBand3": "3", "pr12Amp/pr12Volume": "0.2"} and ch == ["pr12Amp/pr12Volume"]
 
 
+def _switch(module, key):
+    return {"module": module, "key": key, "kind": "switch", "lo": 0.0, "hi": 1.0, "values": ["false", "true"]}
+
+
+def _knob(module, key, lo=0.0, hi=1.0):
+    return {"module": module, "key": key, "kind": "cont", "lo": lo, "hi": hi, "values": []}
+
+
+CAB, COMP = "cabParameters/", "compressor/compressor"
+SILENT_SPECS = [_switch("cabParameters", "rightCabActive"),
+                *(_switch("cabParameters", f"{s}RoomActive") for s in ("left", "right")),
+                *(_knob("cabParameters", f"{s}RoomMicLevel", -40.0, 6.0) for s in ("left", "right")),
+                SW, *(_knob("compressor", f"compressor{k}") for k in ("Compression", "Level", "Mix")), BAND]
+# made up: both cabs on; both rooms off, stored at 0; the compressor off, its knobs stored away from their neutral values
+SILENT = {CAB + "sectionActive": "true", CAB + "leftCabActive": "true", CAB + "rightCabActive": "true",
+          CAB + "leftRoomActive": "false", CAB + "rightRoomActive": "false", CAB + "leftRoomMicLevel": "0",
+          CAB + "rightRoomMicLevel": "0", COMP + "Active": "false", COMP + "Compression": "0.9", COMP + "Level": "0.8",
+          COMP + "Mix": "1", COMP + "Release": "false", "pr12EQ/pr12EQBand3": "0"}
+LEFT_ON = {CAB + "leftRoomActive": "true", CAB + "leftRoomMicLevel": "-6"}      # -6 is also an off room's canonical level
+RIGHT_ON = {CAB + "rightRoomActive": "true", CAB + "rightRoomMicLevel": "-6"}
+COMP_ON = {COMP + "Active": "true", COMP + "Compression": "0.4", COMP + "Level": "0.5", COMP + "Mix": "0.5"}
+RIGHT_CAB_OFF = {CAB + "rightCabActive": "false", CAB + "rightRoomActive": "true"}      # a room stored on behind a cab that is off
+
+
+def _real_canon():
+    from learn import board_tame_run as TR
+
+    return TR.canon_of("pr12")
+
+
+@pytest.mark.parametrize("start,answer", [
+    ({}, LEFT_ON), ({}, {**LEFT_ON, **RIGHT_ON}), ({}, COMP_ON),
+    (RIGHT_CAB_OFF, {CAB + "rightCabActive": "true", CAB + "rightRoomActive": "false"}),
+], ids=["a room on at -6", "both rooms on at -6", "a pedal on at its neutral knobs", "the start's cab off, its room stored on"])
+def test_tidy_inert_leaves_a_control_that_sounds_at_its_silent_value(start, answer):
+    """Its canonical value equals the start's only because it cannot sound THERE: the start's stored value would be heard."""
+    canon, start = _real_canon(), {**SILENT, **start}
+    scored = {**start, **answer}
+    out, ch = T.tidy_inert(scored, start, SILENT_SPECS, canon)
+    assert canon(out) == canon(scored) and out == scored and ch == []
+
+
+@pytest.mark.parametrize("start,answer,back", [
+    ({}, {**LEFT_ON, CAB + "rightRoomMicLevel": "-6"}, [CAB + "rightRoomMicLevel"]),             # one room sounds, one is off
+    ({}, {COMP + "Level": "0.5", COMP + "Mix": "0.5"}, [COMP + "Level", COMP + "Mix"]),           # the pedal stays off
+    (RIGHT_CAB_OFF, {CAB + "rightRoomActive": "false", CAB + "rightRoomMicLevel": "-6"},         # the cab stays off
+     [CAB + "rightRoomActive", CAB + "rightRoomMicLevel"]),
+    ({COMP + "Active": "true"}, {**COMP_ON, COMP + "Active": "false"}, []),                       # its knobs sound in the start: left
+])
+def test_tidy_inert_still_gives_back_what_is_silent_in_the_answer(start, answer, back):
+    canon, start = _real_canon(), {**SILENT, **start}
+    scored = {**start, **answer}
+    out, ch = T.tidy_inert(scored, start, SILENT_SPECS, canon)
+    assert ch == back and out == {**scored, **{k: start[k] for k in back}} and canon(out) == canon(scored)
+
+
+def test_tidy_inert_does_not_depend_on_the_order_of_the_controls():
+    import random
+
+    canon, start = _real_canon(), {**SILENT, **RIGHT_CAB_OFF}
+    scored = {**start, **LEFT_ON, CAB + "rightRoomActive": "false", CAB + "rightRoomMicLevel": "-6",
+              COMP + "Compression": "0.4", "pr12EQ/pr12EQBand3": "3"}
+    back = [CAB + "rightRoomActive", CAB + "rightRoomMicLevel", COMP + "Compression"]
+    for seed in range(60):
+        specs = list(SILENT_SPECS)
+        random.Random(seed).shuffle(specs)
+        out, ch = T.tidy_inert(scored, start, specs, canon)
+        assert ch == back and out == {**scored, **{k: start[k] for k in back}} and canon(out) == canon(scored)
+
+
+def test_tidy_inert_reads_the_whole_canonical_form_one_control_at_a_time():
+    """Made up (no control of either plugin does this), so that the rule rests on no plugin's gates."""
+    a, b, c = "m/a", "m/b", "m/c"
+
+    def frees(s):                                # a never shows in the form itself, but c sounds only while a is on
+        return {**s, a: "false", c: s[c] if s[a] == "true" else "0.5"}
+    scored = {a: "false", c: "0.9"}
+    assert T.tidy_inert(scored, {a: "true", c: "0.5"}, [_switch("m", "a")], frees) == (scored, [])
+
+    def together(s):                             # a and b are each silent while the other is off
+        return s if (s[a], s[b], s[c]) == ("true", "true", "0") else {**s, a: "false", b: "false"}
+    pair, scored = [_switch("m", "a"), _switch("m", "b")], {a: "false", b: "false", c: "0"}
+    for specs in (pair, pair[::-1]):
+        out, ch = T.tidy_inert(scored, {a: "true", b: "true", c: "1"}, specs, together)
+        assert len(ch) == 1 and together(out) == together(scored)
+
+
 # --- the lock (B4) and the replay, on a stub renderer -------------------------------------------------------------------------------
 
 class _Stub:

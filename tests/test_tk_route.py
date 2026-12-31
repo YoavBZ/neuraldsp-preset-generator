@@ -744,6 +744,48 @@ def test_a_silent_control_reads_as_the_starts_after_the_trim(monkeypatch, tmp_pa
     assert out["settings"][knob] == start[knob] and out["record"]["passes"][0]["tidied"] == [knob]
 
 
+def test_a_control_switched_on_at_its_silent_value_keeps_it():
+    """A room and a pedal the answer plays at the values they read as when off: the start's stored ones would be heard."""
+    from learn import board_tame as BT
+
+    def canon(s):
+        return T.canon(s, neutral)
+    neutral, specs = FACTORY["neutral"], [{"module": k.rsplit("/", 1)[0], "key": k.rsplit("/", 1)[1], "kind": T.SPEC[k][0],
+                                           "lo": T.SPEC[k][1], "hi": T.SPEC[k][2]} for k in T.SEARCHED]
+    (on, level), (pedal, knob, other) = T.ROOMS["left"], T.DRIVES[5:8]
+    start = T.stub_settings(**{level: "0", T.ROOMS["right"][1]: "0", knob: "0.9"})
+    scored = {**start, on: "true", level: neutral[level], pedal: "true", knob: neutral[knob]}
+    assert neutral[level] != "0" and neutral[knob] != "0.9"
+    assert BT.tidy_inert(scored, start, specs, canon) == (scored, [])
+    silent = {**scored, on: "false", pedal: "false"}
+    assert BT.tidy_inert(silent, start, specs, canon) == (start, sorted([level, knob]))
+
+
+@pytest.mark.parametrize("worse,usable", [(0.0, True), (0.1, True), (0.1, False)])
+def test_a_trimmed_preset_over_the_allowance_is_said_and_still_written(monkeypatch, tmp_path, stock, worse, usable):
+    """One plain line, never a stop; none when the trimmed preset is unusable, since the search's answer is written then."""
+    from learn import board_tame as BT
+    from learn import scratch_search as SS
+
+    given, lines, real = T.stub_settings(), [], BT.trim_back
+    rec, got, _, make = searched(monkeypatch, tmp_path, faint, given)
+    x32 = noise()
+
+    def optimist(*a, **kw):
+        tb = real(*a, **kw)
+        if not usable:
+            monkeypatch.setattr(SS, "usable", lambda *a: "made up")              # from the fresh final on
+        return {**tb, "v_ref": tb["v_ref"] * math.exp(-worse)}
+    monkeypatch.setattr(BT, "trim_back", optimist)
+    out = TK.trim(rec, given, "clean", TK.stock_lufs(make, given, "clean"), x32, by_level(x32, 0.8), make, FACTORY, CONFIG,
+                  log=lines.append)
+    final, kept = out["record"]["passes"][-1]["final_fresh"], out["record"]["kept"]
+    assert out["fallback"] is None and final["over_eps"] is (worse > 0) and kept == ("trim" if usable else "search_answer")
+    assert not usable or out["settings"] == got["settings"]
+    assert lines[1:] == [f"{rec['part']}: the trimmed preset scores {final['loss']:.3f} worse than the search's answer; the "
+                         f"trim-back allows {T.TRIM_EPS}"] * (worse > 0 and usable)
+
+
 def volume_only(floor_db):
     """The level is the volume's alone, down to floor_db at 0."""
     return lambda x: db(floor_db * (1 - unit_of(x, VOLUME)) + float(x[tuple(T.OUTPUT.rsplit("/", 1))]))
