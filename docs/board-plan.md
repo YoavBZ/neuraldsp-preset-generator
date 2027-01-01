@@ -3745,6 +3745,11 @@ nothing, changes nothing else and waits for survey6 like every step of the page.
 part of the song, the five clips that loop and switch at the same place, a tie allowed. A card's answers are one document in survey8,
 `di` and `preset_heard_before_pick` included. It was tried in a browser engine with made-up cards and clips only.
 
+**How it saves, 2027-01-01.** A review found that the page could lose an answer: it wrote a whole card from one early read, kept one time
+a card, and waited without a limit for a save. Now each answer has its own time (`savedAt` has the answers' shape), every save reads the
+store first and the later of two answers counts, no save waits for another, and a store that does not answer for 10 seconds is tried
+again. The step prints `put_online`, the page and its 35 clips by name, because the key is in the same folder; only those go online.
+
 Next, as it stood after the seventh amendment: the recipe's seal, A1's recheck, the first song, then the rest.
 
 - **The entries.**

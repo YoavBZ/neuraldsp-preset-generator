@@ -51,6 +51,8 @@ def test_the_page_holds_every_text_of_the_cards_and_no_hash(world):
     html = (P._page(w.data) / "index.html").read_text()
     assert {str(p) for p in P._page(w.data).rglob("*")} - before == {str(P._page(w.data) / "index.html")}
     page = embedded(html)
+    assert got["put_online"] == ["index.html", *(x["file"] for c in doc["cards"] for x in c["clips"])] and len(set(got["put_online"])) == 36
+    assert all((P._page(w.data) / f).is_file() for f in got["put_online"]) and not any(n in html for n in H.PRIVATE)
     assert got["cards"] == 7 and got["clips"] == 35 and page["db"] == T.PAGE_DB == "survey8" and page["notes"] == doc["page_notes"]
     assert len(page["cards"]) == len(doc["cards"]) == 7
     for c, was in zip(page["cards"], doc["cards"]):
@@ -103,6 +105,30 @@ def test_a_page_that_may_not_be_is_refused(world, fault, says):
     assert not (P._page(w.data) / "index.html").exists()
 
 
+@pytest.mark.parametrize("name", ["key.json", "beside.json", "match.json", "cards.json", "key-more.json", "match-more.json", "cards-more.json"])
+def test_a_file_that_must_stay_here_is_never_named_online(world, name):
+    assert name in H.PRIVATE and "named online" in H.online_refusal("a page", ["index.html", name])
+    assert "named online" in H.online_refusal(f"see {name}", ["index.html"])
+    w = world()
+    doc = made(w)
+    clip = doc["cards"][0]["clips"][0]
+    (P._page(w.data) / name).exists() or (P._page(w.data) / name).write_text("made up")
+    clip.update(file=name, sha256=P._sha(P._page(w.data) / name))
+    w.mp.setattr(P, "clips_refusal", lambda cards, page: None)                   # the clips' own check aside: this one stands alone
+    P._file("cards", w.data, False).write_text(json.dumps(doc))
+    with pytest.raises(SystemExit, match="named online"):
+        H.build(w.data)
+    assert not (P._page(w.data) / "index.html").exists()
+
+
+@pytest.mark.parametrize("files, says", [
+    (["index.html", "clips/a-A.mp4", "index-more.html"], None), (["index.html", "staged/a.xml"], "not a file of the page"),
+    (["index.html", "clips/../a.mp4"], "not a file"), (["index.html", "/clips/a.mp4"], "not a file"), (["index.html", "clips/a.mp4", "clips/a.mp4"], "twice")])
+def test_only_the_page_and_its_clips_may_go_online(files, says):
+    got = H.online_refusal("a page", files)
+    assert got is None if says is None else says in got
+
+
 def test_a_page_is_never_put_over_another(world):
     w = world()
     made(w)
@@ -133,6 +159,7 @@ def test_the_more_cards_have_their_own_page(world):
     w.mp.setattr(P, "_open", lambda data, more: w.entry())
     got = H.build(w.data, more=True)
     html = (P._page(w.data) / "index-more.html").read_text()
+    assert got["put_online"][0] == "index-more.html" and len(got["put_online"]) == 21
     assert got["cards"] == 4 and [c["card"] for c in embedded(html)["cards"]] == [8, 9, 10, 11] and not (P._page(w.data) / "index.html").exists()
 
 
@@ -170,18 +197,126 @@ def test_only_a_preset_heard_before_the_pick_is_noted(js, want):
     assert node(js)["preset_heard_before_pick"] is want
 
 
-@pytest.mark.parametrize("mine, kept, want", [
-    (None, {"closer": "A", "savedAt": 5}, {"closer": "A", "savedAt": 5}),
-    ({"closer": "B", "savedAt": 9}, None, {"closer": "B", "savedAt": 9}),
-    ({"closer": "B", "savedAt": 9}, {"closer": "A", "di": "bad", "savedAt": 5}, {"closer": "B", "di": "bad", "savedAt": 9}),       # the later one, field by field
-    ({"closer": "B", "savedAt": 3}, {"closer": "A", "savedAt": 5}, {"closer": "A", "savedAt": 5}),                                   # an old browser's copy loses
-    ({"closer": None, "savedAt": 9}, {"closer": "A", "savedAt": 5}, {"closer": None, "savedAt": 9}),                                 # taken back since
-    # a clip played before the stored answers had come: the pick was already there
-    ({"preset_heard_before_pick": True, "savedAt": 9}, {"closer": "A", "preset_heard_before_pick": False, "savedAt": 5},
-     {"closer": "A", "preset_heard_before_pick": False, "savedAt": 9}),
-    ({"preset_heard_before_pick": True, "savedAt": 9}, {"di": "good", "savedAt": 5}, {"preset_heard_before_pick": True, "di": "good", "savedAt": 9})])
-def test_two_copies_of_a_cards_answers(mine, kept, want):
-    assert node(f"return merge({json.dumps(mine) if mine else 'undefined'},{json.dumps(kept) if kept else 'undefined'})") == want
+def copy_of(**fields):
+    """A card's document from field=(answer, time); close_A is the rating of A."""
+    out = {"savedAt": {}}
+    for k, (v, t) in fields.items():
+        for d, x in ((out, v), (out["savedAt"], t)):
+            if k[:6] == "close_":
+                d.setdefault("close", {})[k[6:]] = x
+            else:
+                d[k] = x
+    return out
+
+
+heard_ = lambda v, t: {HEARD: (v, t)}  # noqa: E731
+HEARD = P.PAGE_SAVES[0]
+
+
+@pytest.mark.parametrize("mine, kept, known, want", [
+    (None, copy_of(closer=("A", 5)), {}, copy_of(closer=("A", 5))),
+    (copy_of(closer=("B", 9)), None, {}, copy_of(closer=("B", 9))),
+    (copy_of(closer=("B", 9)), copy_of(closer=("A", 5), di=("bad", 12)), {}, copy_of(closer=("B", 9), di=("bad", 12))),                   # the later answer, not the later card
+    (copy_of(closer=("A", 1), note=("new", 9)), copy_of(closer=("B", 5)), {}, copy_of(closer=("B", 5), note=("new", 9))),                # fault 2: an old pick here
+    (copy_of(close_A=("very", 9)), copy_of(close_A=("far", 5), close_B=("some", 6)), {}, copy_of(close_A=("very", 9), close_B=("some", 6))),
+    (copy_of(closer=("B", 5)), copy_of(closer=("A", 5)), {}, copy_of(closer=("A", 5))),                                                   # no telling: what is stored
+    (copy_of(closer=(None, 9)), copy_of(closer=("A", 5)), {"closer": 5}, copy_of(closer=(None, 9))),                                      # taken back
+    (copy_of(closer=(None, 9)), copy_of(closer=("A", 5)), {}, copy_of(closer=("A", 5))),                                                  # a tap undone before the store came
+    (copy_of(closer=(None, 9)), copy_of(closer=("A", 7)), {"closer": 5}, copy_of(closer=("A", 7))),                                       # one that this browser never saw
+    (copy_of(closer=(None, 9)), None, {}, {"savedAt": {}}),
+    (copy_of(**heard_(True, 9)), copy_of(closer=("A", 5), **heard_(False, 5)), {}, copy_of(closer=("A", 5), **heard_(False, 5))),         # the pick was already there
+    (copy_of(**heard_(True, 9)), copy_of(closer=("A", 5)), {}, copy_of(closer=("A", 5), **heard_(False, 5))),
+    (copy_of(**heard_(True, 3)), copy_of(closer=("A", 5), **heard_(False, 5)), {}, copy_of(closer=("A", 5), **heard_(True, 6))),          # heard here first
+    (copy_of(closer=("B", 5), **heard_(False, 5)), copy_of(**heard_(True, 3)), {}, copy_of(closer=("B", 5), **heard_(True, 3))),          # heard there first
+    (copy_of(**heard_(True, 9)), copy_of(closer=(None, 7), **heard_(False, 5)), {}, copy_of(closer=(None, 7), **heard_(True, 9))),        # that pick was taken back
+    (copy_of(**heard_(True, 9)), copy_of(di=("good", 5)), {}, copy_of(di=("good", 5), **heard_(True, 9)))])
+def test_two_copies_of_a_cards_answers(mine, kept, known, want):
+    a, b = (json.dumps(x) if x else "undefined" for x in (mine, kept))
+    assert node(f"const m=merge({a},{b},{json.dumps(known)});return merge(m,m)") == want                              # the same again changes nothing
+
+
+def test_one_time_for_a_card_counts_for_each_of_its_answers():
+    assert node('return merge({closer:"A",savedAt:1},{closer:"B",di:"bad",savedAt:5},{})') == copy_of(closer=("B", 5), di=("bad", 5))
+    assert node('return merge({closer:"A",di:"good"},{closer:"B",savedAt:5},{})') == copy_of(closer=("B", 5), di=("good", 0))
+
+
+def test_only_what_changed_gets_a_new_time_and_a_later_one():
+    was = copy_of(closer=("A", 5), note=("x", 50))
+    js = f"const d={json.dumps(was)};"
+    assert node(js + 'return stamp(d,put(d,"note","y"),9)') == copy_of(closer=("A", 5), note=("y", 51))                # later than what it replaces, by any clock
+    assert node(js + 'return stamp(d,tap(d,"close","very","A"),9)') == copy_of(closer=("A", 5), note=("x", 50), close_A=("very", 9))
+    assert node(js + 'return stamp(d,put(d,"note","x"),9)===d&&stamp(d,d,9)===d') is True
+
+
+# --- the page's whole script, in node: a made-up document, browser copy and answers store; its clock runs 20 times as fast -----------------
+
+WORLD = """
+const SPEED=20,sleep=ms=>new Promise(r=>setTimeout(r,ms/SPEED)),copy=x=>JSON.parse(JSON.stringify(x)),PAGE=@@PAGE@@;
+const disk={},db={},m={failGet:0,failSet:0,hangSet:0},local={getItem:k=>k in disk?disk[k]:null,setItem:(k,v)=>{disk[k]=String(v)}};
+const api={doc:p=>({set:async v=>{const x=copy(v);await sleep(20);if(m.hangSet>0){m.hangSet--;return new Promise(()=>{})}if(m.failSet>0){m.failSet--;throw new Error("set")}db[p]=x}}),
+ collection:k=>({get:async()=>{await sleep(20);if(m.failGet>0){m.failGet--;throw new Error("get")}return {docs:Object.keys(db).map(p=>({id:p.split("/")[1],exists:true,data:()=>copy(db[p])}))}}})};
+const TIMED=/savedAt:whole/.test(SCRIPT),other=(i,v,t=Date.now())=>{const p="survey8/"+PAGE.cards[i].id,w=db[p]||{};
+ db[p]={...w,...v,savedAt:TIMED?{...w.savedAt,...Object.fromEntries(Object.keys(v).map(k=>[k,t]))}:t}};
+const doc=i=>{const d=db["survey8/"+PAGE.cards[i].id];if(!d)return null;const {savedAt,...a}=d;return a};
+function load(wait=30){const on={},els={},el=()=>({style:{},dataset:{},addEventListener(){},querySelectorAll:()=>[]});
+ const document={getElementById:k=>els[k]=els[k]||el(),querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(k,f)=>{(on[k]=on[k]||[]).push(f)}};
+ const window={claude:{use:async()=>{await sleep(wait);return api}},addEventListener(){}};
+ new Function("document","window","localStorage","setTimeout",SCRIPT)(document,window,local,(f,ms)=>setTimeout(f,ms/SPEED));
+ const card=i=>({dataset:{doc:PAGE.cards[i].id}}),fire=(k,target)=>on[k].forEach(f=>f({target}));
+ return {line:()=>els.status.textContent,warned:()=>els.warn.hidden===false,
+  tap:(i,k,v,l)=>{const b={dataset:{v},parentElement:{dataset:{k,l}}};b.closest=q=>q===".seg button"?b:q==="[data-doc]"?card(i):null;fire("click",b)},
+  write:(i,value)=>fire("input",{tagName:"TEXTAREA",value,dataset:{k:"note"},closest:()=>card(i)})}}
+"""
+
+
+def whole_page(steps, template=None):
+    """`steps` beside the page's whole script, as it stands in the template. -> what they return."""
+    if not NODE:
+        pytest.skip("no node")
+    page = {"db": T.PAGE_DB, "notes": [], "cards": [{**P.card_of(i + 1, f"madeup{i}", f"Song {i}", None, {"text": ""}, []), "id": f"madeup{i}"} for i in range(7)]}
+    script = (template or TEMPLATE).split("<script>", 1)[1].split("</script>")[0]
+    js = f"const SCRIPT={json.dumps(script.replace(H.PLACE, json.dumps(page)))};" + WORLD.replace("@@PAGE@@", json.dumps(page))
+    js += "(async()=>{" + steps + "})().then(x=>{console.log(JSON.stringify(x));process.exit(0)},e=>{console.error(e);process.exit(1)})"
+    r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout)
+
+
+PICK = {HEARD: False}
+
+
+def test_an_answer_here_keeps_another_browsers_pick():                            # fault 1
+    got = whole_page('const p=load();await sleep(400);other(3,{closer:"B",note:"from the phone",preset_heard_before_pick:false});p.tap(3,"di","good");'
+                     'await sleep(1500);return [doc(3),p.line()]')
+    assert got == [{"closer": "B", "note": "from the phone", "di": "good", **PICK}, "Saved"]
+
+
+def test_an_old_copy_here_does_not_beat_a_later_pick():                           # fault 2
+    got = whole_page('disk.survey8=JSON.stringify({madeup3:{closer:"A",preset_heard_before_pick:false,savedAt:1000}});other(3,{closer:"B",preset_heard_before_pick:false});'
+                     'const p=load(1500);await sleep(200);p.write(3,"early");await sleep(3000);return [doc(3),p.line()]')
+    assert got == [{"closer": "B", "note": "early", **PICK}, "Saved"]
+
+
+def test_a_save_without_an_answer_holds_nothing_up():                             # fault 3
+    got = whole_page('m.hangSet=1;const p=load();await sleep(400);p.tap(3,"closer","A");await sleep(1500);p.tap(4,"closer","B");p.tap(5,"closer","tie");await sleep(1500);'
+                     'const soon=[doc(4),doc(5)];await sleep(13000);return [soon,doc(3),p.line(),p.warned()]')
+    assert got == [[{"closer": "B", **PICK}, {"closer": "tie", **PICK}], {"closer": "A", **PICK}, "Saved", False]
+
+
+def test_a_store_that_never_answers_is_said():
+    assert whole_page('m.hangSet=99;const p=load();await sleep(400);p.tap(3,"closer","A");await sleep(1500);const a=p.line();await sleep(10500);return [a,p.line(),p.warned()]') == [
+        "Saving…", "Not saved yet: kept in this browser", True]
+
+
+def test_a_first_read_that_fails_is_tried_again_without_a_reload():
+    got = whole_page('m.failGet=1;other(0,{closer:"B"});const p=load();await sleep(500);const a=[p.line(),p.warned()];p.tap(3,"closer","A");await sleep(4000);return [a,doc(3),doc(0),p.line(),p.warned()]')
+    assert got == [["Not saved yet: kept in this browser", True], {"closer": "A", **PICK}, {"closer": "B"}, "Saved", False]
+
+
+def test_saved_is_said_only_when_the_store_has_it():
+    got = whole_page('m.failGet=1;m.failSet=2;const p=load(600);let early=0;await sleep(50);p.tap(3,"closer","A");'
+                     'for(let i=0;i<3000&&p.line()!=="Saved";i++){await sleep(20);if(/^Saved/.test(p.line())&&!doc(3))early++}return [early,p.line(),doc(3)]')
+    assert got == [0, "Saved", {"closer": "A", **PICK}]
 
 
 def test_what_the_page_saves_is_what_the_read_takes(world):
@@ -192,7 +327,7 @@ def test_what_the_page_saves_is_what_the_read_takes(world):
     js = f"const st={{}},ids={json.dumps(tags)};" + """
     ids.forEach((t,i)=>{let d={};if(i<2)d=heard(d,"A");d=heard(d,"di");
       d=tap(d,"closer",i<5?"A":"tie");d=tap(d,"close","very","A");d=tap(d,"close","some","B");d=tap(d,"enough",i%2?"yes":"no");d=tap(d,"di",["good","usable","bad"][i%3]);
-      if(i===6)d=put(d,"controls_seen",true);d=put(d,"note","a note");st[t]={...d,savedAt:1};});
+      if(i===6)d=put(d,"controls_seen",true);d=put(d,"note","a note");st[t]=merge(stamp({},d,1),undefined,{});});
     return exported(st)"""
     doc = node(js)
     assert set(doc) == {"answers"} and all(set(a) <= set(T.PAGE_ANSWER) for a in doc["answers"].values())
