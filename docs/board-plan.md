@@ -3544,6 +3544,19 @@ are unchanged; this record adds to them, and every step it changes refuses unles
 - **Named next** (S6): the effect heads need their own plan (net or loss), since 'effects must be learned' still
   stands. The drive stage stays the open drive bet.
 
+### brdi-1's result (2027-01-01, audited; ledger `phase_board_read_brdi-1_outcome`)
+
+**Not known by ear; BRDI-lean-keep.** brd-dial was heard closer on 5 of the user's 11 released songs and the product on 6, with
+no ties and no "Neither is close": share 0.455 [0.169, 0.740] at 90%.
+
+- **What it can't say.** Heard above needed 9 of 11, so a true share of 0.7 had a 0.31 chance to show. It is not "level".
+- **The code turns on one card.** One more pick for brd-dial, or one tie, reads BRDI-level-switch. Keeping or switching is the
+  user's call; until then the product stays as it is.
+- **What can't be done.** The cell's next step takes the blamed head groups off the ship list, but no answer points at a control.
+- **Beside it.** The rebuilt guitar was rated on 8 songs and was bad on all 8, and the listener heard other guitars left in the
+  separation. Both presets of a card came from those same inputs, so this favours neither.
+- **Drift, named.** These are the same 11 songs as brdu-1's, and the board did not change.
+
 ## brd-multi: the product's search from several starts (declared 2026-12-17)
 
 `board_multi.declaration()`, ledger `phase_board_multi`; code `learn/board_multi.py`. The user's choice of 2026-12-17.

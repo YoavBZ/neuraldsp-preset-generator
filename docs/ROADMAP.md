@@ -327,6 +327,11 @@ lives in the linked documents. Last updated 2026-12-13.
     `learn/board_dial_page.py`. Next: the freeze (about 260 render calls), its seal with brd-multi's draw, DKS (about
     9.6k renders), then the released runs and brdi-1. Named next beyond it: a separate plan for the effect heads' net
     or loss.
+  - **brdi-1 read BRDI-lean-keep (2027-01-01, audited; ledger `phase_board_read_brdi-1_outcome`): not known by ear.** On the
+    11 released songs brd-dial was heard closer on 5 and the product on 6, share 0.455 [0.169, 0.740] at 90%. One card the
+    other way would have read as a switch. The product stays as it is; keeping or switching is the user's call. The
+    listener rated the rebuilt guitar bad on 8 of 8 songs and heard other guitars left in the separation, which both
+    entries share: the next Morgan entry works on that.
 - **brd-multi, declared 2026-12-17** ([plan section](board-plan.md#brd-multi-the-products-search-from-several-starts-declared-2026-12-17);
   ledger `phase_board_multi`; code `learn/board_multi.py`). The product's search from three starts (the dial preset,
   brd-model's preset, one seeded random start), the best kept by the product's own score, with the dial preset kept
@@ -349,8 +354,10 @@ lives in the linked documents. Last updated 2026-12-13.
   form, brd-tk-now's runner, and the songs' runner with the page. brd-tk-now's 11 presets are sealed
   (`phase_board_tk_now`, unheard). The cause of the silent renders is found: the server never told the plugin that it renders offline.
   The seventh amendment (`phase_board_tk_amend_7`) replaces the server and corrects the third. Next: the new recipe's seal, A1 once
-  more on it (139 renders), the first song, then the rest. The deciding read is brdtk-1, by ear, after survey6. The fits on
-  real recordings are held until brdi-1 is read and the user decides.
+  more on it (139 renders), the first song, then the rest. The deciding read is brdtk-1, by ear, after survey6. All 11
+  songs are searched (`phase_board_tk_songs`), survey6 is answered, and brdtk-1's 7 cards are made and sealed
+  (`phase_board_tk_released`, 56 renders); the install and the sitting are next. The fits on real recordings wait for the
+  user's decision.
 - **The rebuild route's output level (product 0.7.139; the brd-tame review's B1, the user's decision 2026-12-13).**
   The search never moves the output gain, so the rebuild route's presets kept brd-model's and played 4.7–45.6 dB
   quieter than brd-model's on the 5 released songs. The route now sets it by the adopted F84 rule brd-model already

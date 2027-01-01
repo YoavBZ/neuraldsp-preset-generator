@@ -37301,6 +37301,73 @@
      "on 2026-12-18 the user had not yet been told that a preset loaded straight after one with the doubler on can lose its cab stereo"
     ],
     "run_from": "a commit of main that holds phase_board_read_brdi-1_rules"
+   },
+   "phase_board_read_brdi-1_outcome": {
+    "code": "BRDI-lean-keep",
+    "read_sha256": "0d5b264b6977a69d99686542be1938b93ca1440123c9c3ec527577ca18dbc3d0",
+    "audit_sha256": "be5e5225271df32918d4c22ba2eda5cbba8cfc8d103b12262de2dae9ea5dffd1",
+    "sealed": "2027-01-01, after the independent audit (CONFIRMED WITH CORRECTIONS); read.json untouched; no number changes",
+    "all": {
+     "cards": 11,
+     "above": 5,
+     "ties": 0,
+     "below": 6,
+     "neither": 0,
+     "share": 0.4545,
+     "lo90": 0.1692,
+     "hi90": 0.7399
+    },
+    "answers_sha256": "6a71c64342b75d8711cc9a928d6d2dfa945e2e08c10c8e2aa7c91c6af731c7b8",
+    "key_sha256": "3427119cbcacf46d0cc0a83a08b0a2f68a0e560a8ea939d5cf9e12269a541477",
+    "corrections": {
+     "1": "the claim: not known by ear against the product on these 11 released songs; never level, no difference or lost. Heard above needed 9 of 11: a chance of 0.31 at a true share of 0.7, 0.62 at 0.8",
+     "2": "the code turns on one card: one brd-tame pick the other way, or one tie, reads BRDI-level-switch; so does leaving out any one of the six",
+     "3": "read.json's `agree` block is not a result by the score: not readable, and not quoted (the audit says why)",
+     "4": "the cell's next step (the blamed head groups leave the ship list) can't be done: no answer points at a control",
+     "5": "the switch cell's text is out of date: the delay stage and the research effects would stay (the user, 2026-12-17)",
+     "6": "the split by the second-guitar tag was never made for these songs: not available",
+     "7": "when answered: 2 answers stand from 2026-12-18; a third was first given then and saved again on 2027-01-01, and whether its pick changed is not recorded. The cab-stereo caveat can touch one standing answer"
+    },
+    "di_answers": "beside, never deciding: the rebuilt guitar was rated on 8 songs, bad on all 8; the listener also heard other guitars left in the separation. Both presets of a card came from the same separation and the same rebuilt guitar",
+    "drift": "the same 11 songs heard a second time; no board change",
+    "product": "unchanged. Keep or switch is the user's call (2026-12-18: after the results)"
+   },
+   "phase_board_tk_released": {
+    "read": "brdtk-1",
+    "key_sha256": "e7e732f7c8222c61e3486f1326d4ab1a195428979acd3bc6cdc96e1219c28e06",
+    "match_sha256": "6a593926df567acb58c31a86863ac600e37f9c1a3d7e5777553a260c8fcea305",
+    "cards_sha256": "413a7cd5ef4184ef9f61e83baddb5479676d4b6a484d3673ebed8b87edb1a889",
+    "songs": {
+     "164f3095d02f": {
+      "A": "4fc1de98dd8b7c4d877694b576ad4f228c49cba8c98ebe19ba76063488139893",
+      "B": "d64d77859468f53ae574d32323ac6dd9e940f58b8f54305bf8e903c3a37cebf5"
+     },
+     "cfc165f7b89d": {
+      "A": "51b8803066acf366cd785198f2fb85e4827cee6c9daf01d4576c624057a9d014",
+      "B": "b54101e28333433829932aa408cc3f3ed721a80b2a03555c781a9e8355584d34"
+     },
+     "cd46415907dd": {
+      "A": "9f580a4308a91a3919f347c5054bbfae8d2e0da1f5211cd0b11537b49d133687",
+      "B": "d471c943e23558a824d8417f30726f7c6c07a329cbe8dde64f1c062e71aca821"
+     },
+     "2f61d289fe40": {
+      "A": "95a4e8ee4d731bdd85ed6b0668440562e8a4eff5e098c6997e7d7425d57f8105",
+      "B": "6e73255a83de54a55ebca204430c82997fef318ad62eee11e6bd655fa707e087"
+     },
+     "9ffda3cedbd3": {
+      "A": "c40c3cc7a969bedeee20e50dc10ad34069b7f876ec8985c00eae756f73060d30",
+      "B": "1cbd02152a0bac504bc39e42f8b3d01ecc758574ae33a3c1222db63aedffa210"
+     },
+     "0aa35f8558e8": {
+      "A": "6e4d9cac71f7fae52760155dd74dd6b701cb10ab5e304c1bf68142a6a31c29b2",
+      "B": "382e8fe06a384be0d5e3e86525b0c8196dd2311442eaba2bd1e4d6c285d8e738"
+     },
+     "259c124f27b8": {
+      "A": "1de12c48467d5c17773b6c9dcc70dc4540cece3517cfab1457acbacea4ba6b01",
+      "B": "280f872bb95a384cb3bf9f09ceaade217a6a7a0addb58f49d66a2c0790c7fc4b"
+     }
+    },
+    "cards": 7
    }
   }
  ],
