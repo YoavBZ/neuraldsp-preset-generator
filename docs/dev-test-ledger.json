@@ -37368,6 +37368,110 @@
      }
     },
     "cards": 7
+   },
+   "phase_board_lone_hear": {
+    "declared": "2027-01-01, before any separation of it; zero renders",
+    "plan": "docs/board-plan.md, brd-lone",
+    "entry": "brd-lone",
+    "read": "brdlo-0",
+    "gate": {
+     "board_entry": "brd-lone: today's product search with one change at the front, a target and a rebuilt dry guitar that hold only the song's own guitar. This page makes no preset; it unblocks the entry or ends it",
+     "product_change": "where the chain takes something out, the search gets another target and another dry guitar, so the preset changes",
+     "cheapest": "6 songs, 16 separations, at most 6 rebuilds; no renders, no download, no training",
+     "next": "one cell for every result (cells)",
+     "end_to_end": "not yet: the deciding read is the later page brdlo-1, presets by ear against the record. This page is a diagnostic stop and never a result for the entry"
+    },
+    "songs": [
+     "Hotel California",
+     "Still Got the Blues",
+     "How Long",
+     "Back In Black",
+     "Long Road Out of Eden",
+     "Wonderful Tonight"
+    ],
+    "chain": {
+     "step_1": "the middle of the stereo picture, by what leaves = LUFS(today's stem) - LUFS(the middle stem)",
+     "edge_low_db": 0.7,
+     "edge_high_db": 3.0,
+     "branches": "under the low edge: today's stem; from it to under the high edge: the middle stem; from the high edge: today's stem",
+     "step_2": "step 1's stem x |E| / (|E| + |A|), with E and A the electric and the acoustic guitar Mega-53 finds in the window's mono mix; where both are silent nothing is taken out",
+     "mask_least_db": 0.7,
+     "kept": "step 1 kept today's stem and the mask takes out less than mask_least_db: no clip, and the song counts as not better",
+     "edges_from": "the low edge is the largest level the middle stem took from a dry one-guitar mix on 27 stored built mixes (0.68 dB); nothing is tuned here, and no separation is run again for another value"
+    },
+    "clips": {
+     "named": [
+      "the record",
+      "today's separated guitar"
+     ],
+     "hidden": [
+      "chain",
+      "mid",
+      "side-l",
+      "side-r",
+      "repeat",
+      "moises"
+     ],
+     "mid": "where it differs from the chain's result; the two side stems instead where 3 dB or more leaves with it",
+     "moises": "beside, on the 3 songs the user has a file for; a development aid that no entry ever sees",
+     "dry": "today's rebuilt dry guitar and the chain's, in a hidden order; today's twice where the chain kept today's",
+     "level": "every clip of a card at the LUFS of today's stem; a card with a clip that would peak over -3 dBFS plays lower as a whole"
+    },
+    "seed": 20270101,
+    "db": "lone0",
+    "asked": {
+     "each hidden clip": [
+      "Which should the preset copy?",
+      [
+       "This one",
+       "Today's",
+       "No difference"
+      ]
+     ],
+     "tick": "The song's guitar is thinner, duller or missing",
+     "dry guitars": [
+      "Cleaner",
+      "Same",
+      "Worse"
+     ]
+    },
+    "counting": {
+     "preferred": "'this one', no tick",
+     "wrong or damaged": "the tick is set, whatever was chosen",
+     "not better": "'today's' or 'no difference' without the tick, or the chain kept today's stem"
+    },
+    "cells": [
+     {
+      "code": "LON-fault",
+      "when": "a card, a clip or an answer is missing",
+      "then": "nothing is read; it is mended first"
+     },
+     {
+      "code": "LON-loose",
+      "when": "the hidden repeat of today's is called 'this one' on 2 or more songs",
+      "then": "the answers are too loose to use: no go and no stop is read from them; back to the user before anything else"
+     },
+     {
+      "code": "LON-go",
+      "when": "the chain is preferred on 3 or more of the 6 songs, and wrong or damaged on at most 1",
+      "then": "the songs and the frozen chain, then the ask for the searches"
+     },
+     {
+      "code": "LON-tool-missing",
+      "when": "not LON-go, and Moises is called 'this one' on 2 or 3 of its 3 songs",
+      "then": "the target matters and our tool is missing: the user chooses between two lead / rhythm models to fetch and hear, and a plan for a trained separator"
+     },
+     {
+      "code": "LON-stop",
+      "when": "not LON-go, and Moises is called 'this one' on 0 or 1 of its 3 songs",
+      "then": "cleaning the target ends; the better rebuilt dry guitar is next"
+     }
+    ],
+    "cells_rule": "the first that applies",
+    "beside": "the clips other than the chain's, the ticks on Moises' and the dry guitars' answers decide nothing. On a song with two electric guitars where Moises is chosen and the chain is not preferred, the lead / rhythm models are asked for",
+    "tone_check": "the mask on two one-guitar windows, by octave; 3 dB or more in an octave from 320 Hz up is reported to the coordinator and stops nothing",
+    "separations": 16,
+    "shown": "only after the Tone King page brdtk-1 is answered"
    }
   }
  ],

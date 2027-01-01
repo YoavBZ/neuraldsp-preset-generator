@@ -3556,6 +3556,7 @@ no ties and no "Neither is close": share 0.455 [0.169, 0.740] at 90%.
 - **Beside it.** The rebuilt guitar was rated on 8 songs and was bad on all 8, and the listener heard other guitars left in the
   separation. Both presets of a card came from those same inputs, so this favours neither.
 - **Drift, named.** These are the same 11 songs as brdu-1's, and the board did not change.
+- **The user's call (2027-01-01).** The user keeps today's product; `brd-dial` is not shipped.
 
 ## brd-multi: the product's search from several starts (declared 2026-12-17)
 
@@ -4063,3 +4064,48 @@ about 150 times too small to change the row.
 
 **What it leaves open** (no choice is made here). A net that returns every guitar is less promising. Removing the second guitar from
 the stem is still open, weakly supported: 4 sessions, undecided. This test is not extended without a new entry behind it.
+
+## brd-lone: a target that holds only the song's own guitar, the first listening page (declared 2027-01-01)
+
+Code: `learn/lone_hear.py`; ledger `board` `phase_board_lone_hear`, equal to `lone_hear.declaration`. Written and pushed before the
+first separation. Zero renders, no download, no training.
+
+**The gate.**
+1. *Board entry:* `brd-lone`, today's product search with one change at the front. The separated guitar is cleaned by one fixed chain so
+   that it holds only the song's own guitar, and the dry guitar is rebuilt from that. This page makes no preset; it unblocks the entry
+   or ends it.
+2. *Product change:* where the chain takes something out, the search gets another target and another dry guitar, so the preset changes.
+3. *Cheapest:* one page of 6 songs, 16 separations, at most 6 rebuilds.
+4. *Next:* one cell for every result, below.
+5. *End to end:* not yet. The deciding read is the later page `brdlo-1`, presets by ear against the record, with brd-tame as the opponent
+   (the user keeps today's product). Drift, named: this page plays separated guitars, which is one part of the route. It is a stop
+   before spending and never a result for the entry.
+
+**The chain**, the same on every song, its numbers fixed before anything ran:
+1. *The middle of the stereo picture.* What leaves is the loudness of today's stem less that of the middle stem. Under 0.7 dB, today's
+   stem stays. From 0.7 to under 3 dB, the middle stem is taken. From 3 dB, today's stem stays, since the song's own guitar may sit at the
+   side. The 0.7 is the largest level the middle stem took from a dry one-guitar mix, on 27 stored built mixes.
+2. *The acoustic mask.* Mega-53 finds an electric and an acoustic guitar in the mix. Step 1's stem is multiplied by E / (E + A); Mega-53's own
+   audio is never used. When step 1 kept today's stem and the mask takes out less than 0.7 dB, the chain kept today's.
+
+**The page `brdlo-0`.** Hotel California, Still Got the Blues, How Long, Back In Black, Long Road Out of Eden and Wonderful Tonight, 10
+seconds each, the windows of the stored product runs. Each card plays the record and today's separated guitar by name. Under hidden letters
+it plays the chain's result, the middle stem (or the two sides), a hidden repeat of today's, and on 3 songs the user's Moises file (a
+development aid that no entry sees). Each letter asks "Which should the preset copy? This one / today's / no difference", with one
+tick: "the song's guitar is thinner, duller or missing". Last come today's rebuilt dry guitar and the chain's, in a hidden order: cleaner /
+same / worse. It is shown only after the Tone King page is answered.
+
+**How a song counts**, for the chain's clip alone: *preferred* is "this one" without the tick; *wrong or damaged* is the tick, whatever was
+chosen; *not better* is the rest, and a song where the chain kept today's.
+
+| Cell (the first that applies) | When | Then |
+|---|---|---|
+| `LON-fault` | A card, a clip or an answer is missing | Nothing is read; it is mended first |
+| `LON-loose` | The hidden repeat of today's is called "this one" on 2 or more songs | No go and no stop; back to the user |
+| `LON-go` | The chain is preferred on 3 or more of the 6, and wrong or damaged on at most 1 | The songs and the frozen chain, then the ask for the searches |
+| `LON-tool-missing` | Not that, and Moises is "this one" on 2 or 3 of its 3 songs | The target matters and our tool is missing: the user chooses between two lead / rhythm models and a plan for a trained separator |
+| `LON-stop` | Not that, and Moises is "this one" on 0 or 1 of its 3 songs | Cleaning the target ends; the better rebuilt dry guitar is next |
+
+**What it can't tell.** The chain can't tell a stereo room from a second guitar. Where the song's own guitar sits at the side and another in the
+middle, it keeps the wrong one whenever less than 3 dB leaves. The mask may dull the guitar: a check on two one-guitar windows, by octave, is
+reported beside the page and stops nothing.

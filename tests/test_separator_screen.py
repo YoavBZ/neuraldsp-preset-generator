@@ -276,3 +276,31 @@ def test_render_counter_stops_at_its_cap(tmp_path, monkeypatch):
     assert SS.renders_on_disk() == 128
     assert SS.cap_ok(128, 12) and SS.cap_ok(158, 12) and not SS.cap_ok(159, 12)
     assert math.isclose(SS.CAP, 170)
+
+
+def test_msst_gives_one_stem_by_default_and_both_when_asked(monkeypatch):
+    """The electric stem is the same whether or not the acoustic one is kept beside it."""
+    import sys
+    import types
+
+    def demix(config, model, mix, device, kind, pbar):
+        return {k: np.stack([mix[0], mix[1]]) * (i + 1) for i, k in enumerate(config)}
+
+    monkeypatch.setitem(sys.modules, "utils", types.ModuleType("utils"))
+    monkeypatch.setitem(sys.modules, "utils.model_utils", types.SimpleNamespace(demix=demix))
+    monkeypatch.setattr(SS, "swap_used_mb", lambda: 0.0)
+
+    def made(**kw):
+        s = SS.MsstSeparator.__new__(SS.MsstSeparator)
+        s.config, s.model, s.device, s.swap0 = (SS.STEM, *kw.get("stems", ())[1:]), None, None, 0.0
+        s.stems = kw.get("stems", (SS.STEM,))
+        return s
+
+    x = np.sin(np.arange(4800) / 20)
+    one, both = made()(x), made(stems=(SS.STEM, "acoustic-guitar")).stems_of(x)
+    assert isinstance(one, np.ndarray) and len(one) == len(x) and one.dtype == np.float32
+    assert set(both) == {SS.STEM, "acoustic-guitar"} and np.array_equal(both[SS.STEM], one)
+    assert np.array_equal(made(stems=(SS.STEM, "acoustic-guitar"))(x), one)
+    import inspect
+
+    assert inspect.signature(SS.MsstSeparator.__init__).parameters["stems"].default == (SS.STEM,)

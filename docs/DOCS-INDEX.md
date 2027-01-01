@@ -253,6 +253,10 @@ are now available through Git history. Commands in their plans describe the orig
   product's search come closer when it plays through every guitar the stem holds? Not known, by the score, by session
   (`CLE-unknown`). It makes no preset for the board, and no training is asked for.
 
+  **brd-lone, its first listening page** (declared 2027-01-01, its own section of the same plan; code `learn/lone_hear.py`, tests
+  `tests/test_lone_hear.py`; ledger `phase_board_lone_hear`): can one fixed chain clean the other guitars out of the separated guitar? 6 songs
+  by ear, zero renders; five cells decide what comes next. It makes no preset for the board.
+
 **The plugin itself**
 - [model-path.md](../reference/model-path.md): `generate`'s audio matching, the default for a clean or crunch Morgan
   part given an audio file of the song: both take the rebuild route (clean brd-rebuild, crunch brd-dyn with loudness-only levelling),

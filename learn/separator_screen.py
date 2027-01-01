@@ -343,9 +343,9 @@ def lzma_stub():
 lzma_stub()                                 # before anything imports librosa or joblib
 
 class MsstSeparator:
-    """Mega-53's electric-guitar head on the CPU (the msst-venv)."""
+    """Mega-53's electric-guitar head on the CPU (the msst-venv). stems: the heads kept, for `stems_of`; a call gives STEM's alone."""
 
-    def __init__(self, prune=True, root=None):
+    def __init__(self, prune=True, root=None, stems=(STEM,)):
         import torch
         import yaml
 
@@ -367,23 +367,26 @@ class MsstSeparator:
         self.model.load_state_dict(state)
         self.pruned = prune
         if prune:
-            prune_heads(self.model, self.config, [STEM])
+            prune_heads(self.model, self.config, list(stems))
         self.model = self.model.eval().to("cpu")
         self.device = torch.device("cpu")
-        self.swap0 = swap_used_mb()
+        self.swap0, self.stems = swap_used_mb(), tuple(stems)
 
     def __call__(self, x):
         """The electric-guitar stem of mono 48-kHz `x`, at 48 kHz, the same length."""
+        return self.stems_of(x, (STEM,))[STEM]
+
+    def stems_of(self, x, stems=None):
+        """{stem: samples} of mono 48-kHz `x`, at 48 kHz, the same length, from one pass. stems: all that were kept, unless given."""
         import numpy as np
         from utils.model_utils import demix
 
         y = to44(np.asarray(x, np.float64)).astype(np.float32)
         out = demix(self.config, self.model, np.stack([y, y]), self.device, "bs_roformer", pbar=False)
-        stem = out[STEM].mean(0)
         s = swap_used_mb()
         if self.swap0 is not None and s is not None and s - self.swap0 > SWAP_GROWTH_MB:
             raise SystemExit(f"swap grew by {s - self.swap0:.0f} MB: stopping Mega-53")
-        return to48(stem, len(x))
+        return {k: to48(out[k].mean(0), len(x)) for k in (self.stems if stems is None else stems)}
 
     def info(self):
         import torch

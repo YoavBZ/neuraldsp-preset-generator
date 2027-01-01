@@ -329,9 +329,13 @@ lives in the linked documents. Last updated 2026-12-13.
     or loss.
   - **brdi-1 read BRDI-lean-keep (2027-01-01, audited; ledger `phase_board_read_brdi-1_outcome`): not known by ear.** On the
     11 released songs brd-dial was heard closer on 5 and the product on 6, share 0.455 [0.169, 0.740] at 90%. One card the
-    other way would have read as a switch. The product stays as it is; keeping or switching is the user's call. The
+    other way would have read as a switch. The user keeps today's product (2027-01-01); brd-dial is not shipped. The
     listener rated the rebuilt guitar bad on 8 of 8 songs and heard other guitars left in the separation, which both
     entries share: the next Morgan entry works on that.
+- **brd-lone, its first page declared 2027-01-01** ([plan section](board-plan.md#brd-lone-a-target-that-holds-only-the-songs-own-guitar-the-first-listening-page-declared-2027-01-01);
+  ledger `phase_board_lone_hear`; code `learn/lone_hear.py`). Today's search, fed a separated guitar that one fixed chain cleans of
+  the other guitars, and a dry guitar rebuilt from it. First a listening page of 6 songs (brdlo-0: 16 separations, zero renders), shown
+  after the Tone King page is answered; it makes no preset, and it unblocks the entry or ends it.
 - **brd-multi, declared 2026-12-17** ([plan section](board-plan.md#brd-multi-the-products-search-from-several-starts-declared-2026-12-17);
   ledger `phase_board_multi`; code `learn/board_multi.py`). The product's search from three starts (the dial preset,
   brd-model's preset, one seeded random start), the best kept by the product's own score, with the dial preset kept
