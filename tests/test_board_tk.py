@@ -2157,7 +2157,10 @@ def test_the_users_yes_and_its_limits_are_sealed(tmp_path):
     assert (check["tkr"], check["tks"], check["hold_b"]) == ("TKR-ok", "TKS-works", None)
     assert check["a1_sha256"] == board[T.KEY_READINGS]["a1_sha256"]
     whole = {T.KEY_RECIPE_3: {"recipe_sha256": "0"}, T.KEY_RECHECK: {"tkr": "TKR-ok", "same_config": True, "a1_sha256": "0"}, **board}
-    assert T.phase_refusal("B", whole) is None and "brdi-1" in T.phase_refusal("C", whole)
+    assert T.phase_refusal("B", whole) is None
+    unread = {k: v for k, v in whole.items() if k != T.KEY_BRDI_OUT}
+    assert "brdi-1" in T.phase_refusal("C", unread)                              # held while brdi-1 is unread, and
+    assert T.KEY_C_GO in T.phase_refusal("C", {**unread, T.KEY_BRDI_OUT: {"code": "BRDI-lean-keep"}})   # after it, with no yes
     if T.KEY_NOW not in board:                                                   # brd-tk-now is sealed before any search on a song
         with pytest.raises(SystemExit, match="now_entry"):
             T.require_song(T.a2_song(T.released_tags(board)), None, tmp_path, whole)

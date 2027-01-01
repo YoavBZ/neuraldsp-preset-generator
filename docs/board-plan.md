@@ -3544,6 +3544,19 @@ are unchanged; this record adds to them, and every step it changes refuses unles
 - **Named next** (S6): the effect heads need their own plan (net or loss), since 'effects must be learned' still
   stands. The drive stage stays the open drive bet.
 
+### brdi-1's result (2027-01-01, audited; ledger `phase_board_read_brdi-1_outcome`)
+
+**Not known by ear; BRDI-lean-keep.** brd-dial was heard closer on 5 of the user's 11 released songs and the product on 6, with
+no ties and no "Neither is close": share 0.455 [0.169, 0.740] at 90%.
+
+- **What it can't say.** Heard above needed 9 of 11, so a true share of 0.7 had a 0.31 chance to show. It is not "level".
+- **The code turns on one card.** One more pick for brd-dial, or one tie, reads BRDI-level-switch. Keeping or switching is the
+  user's call; until then the product stays as it is.
+- **What can't be done.** The cell's next step takes the blamed head groups off the ship list, but no answer points at a control.
+- **Beside it.** The rebuilt guitar was rated on 8 songs and was bad on all 8, and the listener heard other guitars left in the
+  separation. Both presets of a card came from those same inputs, so this favours neither.
+- **Drift, named.** These are the same 11 songs as brdu-1's, and the board did not change.
+
 ## brd-multi: the product's search from several starts (declared 2026-12-17)
 
 `board_multi.declaration()`, ledger `phase_board_multi`; code `learn/board_multi.py`. The user's choice of 2026-12-17.
@@ -3738,6 +3751,17 @@ The page's steps, `key` to `read`, have to run from one checkout, and that one h
 A match, a song's record of it, or cards of the older form are refused, as are cards of another key or match. The records do not say
 which code wrote them, so nothing else tells two checkouts apart. A song of the match that is interrupted starts over, and its
 record counts both times: the page is 56 renders when none is.
+
+**The page's HTML, 2026-12-30.** `python -m learn.board_tk_html` runs after `cards` and before the page is published. It puts the cards'
+texts into learn/board_tk_page.html and writes `page/index.html` beside `clips/`; with `--more`, `page/index-more.html`. It renders
+nothing, changes nothing else and waits for survey6 like every step of the page. The layout is the earlier pages': a card a song, its
+part of the song, the five clips that loop and switch at the same place, a tie allowed. A card's answers are one document in survey8,
+`di` and `preset_heard_before_pick` included. It was tried in a browser engine with made-up cards and clips only.
+
+**How it saves, 2027-01-01.** A review found that the page could lose an answer: it wrote a whole card from one early read, kept one time
+a card, and waited without a limit for a save. Now each answer has its own time (`savedAt` has the answers' shape), every save reads the
+store first and the later of two answers counts, a read from the browser's cache is no read, no save waits for another, and a store that does not answer for 10 seconds is tried
+again. The step prints `put_online`, the page and its 35 clips by name, because the key is in the same folder; only those go online.
 
 Next, as it stood after the seventh amendment: the recipe's seal, A1's recheck, the first song, then the rest.
 

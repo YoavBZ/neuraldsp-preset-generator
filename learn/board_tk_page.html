@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tone King A/B survey</title>
+<meta name="claude:search" content="A short card per song for comparing two guitar amp presets after playing them in the plugin: which is closer to the song. Each card says where in the song to compare them and plays that part. Answers save as you go.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* The earlier pages' sheet: one column, one strip per song, a sticky progress line. learn/board_tk_html.py puts the cards in. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--zone:light-dark(#f4f4f4,#181818);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(4vw,16px) 80px}
+header{border-top:8px solid var(--red);padding:28px 0 12px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.lead{color:var(--mute);max-width:70ch;margin:0;padding-inline-start:20px}.lead li{margin:3px 0}
+.bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px}
+.meter{flex:1 1 160px;height:6px;background:var(--zone);border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--red);width:0}
+#status{color:var(--mute)}
+section.card{border-top:3px solid var(--ink);margin-top:36px;padding-top:14px}
+.head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+h2{font-stretch:112%;font-weight:700;font-size:24px;line-height:1.15;margin:0}h2 span{font-weight:400;font-size:16px;color:var(--mute)}
+.small{font-size:13px;color:var(--mute)}
+.when{font-size:17px;font-weight:600;margin:6px 0;font-variant-numeric:tabular-nums}
+.files{font-size:14px;color:var(--mute);margin:0 0 14px}
+.q{margin:18px 0 6px;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,textarea:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.row b{flex:none;width:20px}
+.box{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}.box input{flex:none;width:20px;height:20px;margin:0}
+textarea{width:100%;font:inherit;font-size:16px;min-height:84px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--zone);color:var(--ink)}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 8px}
+.warn{background:var(--zone);border-left:4px solid var(--red);padding:10px 14px;margin-top:16px}
+.copy{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.src{margin-top:18px;border:1px solid var(--line);border-radius:6px;padding:0 14px}
+.src summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;list-style:none}.src summary::-webkit-details-marker{display:none}
+.src summary::before{content:"+";width:20px;color:var(--red);font-weight:700}.src[open] summary::before{content:"\2212"}
+.src .q{margin-top:14px}.src .seg{margin-bottom:14px}
+.clips{display:flex;flex-wrap:wrap;gap:6px}.clip{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--red);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
+.clip[aria-pressed=true]{background:var(--red);color:#fff}
+.pos{height:4px;background:var(--zone);border-radius:2px;margin:12px 0 0;overflow:hidden}.pos i{display:block;height:100%;width:0;background:var(--red)}
+</style></head><body>
+<div class="wrap">
+<header><h1>Which preset is closer?</h1><ul class="lead" id="notes"></ul></header>
+<div class="bar"><div class="meter"><i id="m"></i></div><span id="prog"></span><span id="status" role="status">Connecting…</span></div>
+<div class="warn" id="warn" hidden>The page cannot save your answers right now. Keep it open: it tries again by itself. If this stays, use “Copy answers” at the bottom and paste them to Claude.</div>
+<main id="cards"></main>
+<p style="margin-top:28px"><button type="button" class="copy" id="copy">Copy answers</button> <span class="small" id="copied" role="status"></span></p>
+<textarea id="out" readonly hidden aria-label="Your answers"></textarea>
+</div>
+<script>
+{
+const PAGE=@@PAGE@@;
+// --- the rules (no document here: the tests run this part alone)
+const HEARD="preset_heard_before_pick";
+const put=(doc,k,v)=>{const d={...doc,[k]:v};if(k==="closer"&&v&&d[HEARD]===undefined)d[HEARD]=false;return d};
+const tap=(doc,k,v,letter)=>{const was=(doc||{})[k];
+ return letter?put(doc,k,{...was,[letter]:(was||{})[letter]===v?null:v}):put(doc,k,was===v?null:v)};
+const heard=(doc,clip)=>(clip==="A"||clip==="B")&&!(doc&&(doc.closer||doc[HEARD]))?{...doc,[HEARD]:true}:doc;
+// A card's document is its answers and `savedAt`, which has the same shape with a time in each answer's place. Inside the rules it is flat: "close.A".
+const EMPTY=v=>v==null||v===""||v===false;
+const flat=d=>{const o={};for(const k in d||{})if(k!=="savedAt"){const v=d[k];if(v&&typeof v==="object")for(const l in v)o[k+"."+l]=v[l];else o[k]=v}return o};
+const whole=f=>{const o={};for(const p in f){const [k,l]=p.split(".");if(l)(o[k]=o[k]||{})[l]=f[p];else o[k]=f[p]}return o};
+const times=d=>{const s=(d||{}).savedAt,o=flat(d);for(const p in o)o[p]=+(s&&typeof s==="object"?flat(s)[p]:s)||0;return o}; // one number counts for every answer
+const plain=d=>{const f=flat(d),t=times(d);return JSON.stringify(Object.keys(f).sort().map(k=>[k,f[k],t[k]]))};
+const later=(a,b)=>{const o={...a};for(const k in b)o[k]=Math.max(b[k],k in o?o[k]:0);return o};
+// only the answers that changed get a new time, later than the one they replace
+function stamp(was,d,at){const a=flat(was),b=flat(d),t=times(was);let n=0;
+ for(const k in b)if(a[k]!==b[k]){t[k]=Math.max(at,(t[k]||0)+1);n++}
+ return n?{...whole(b),savedAt:whole(t)}:was}
+// Two copies of a card, answer by answer: the later one counts. known: the times this browser has read from the store or sent to it; without it both copies are
+// this browser's. Nothing (an answer taken back) counts only over an answer this browser knew: undoing one's own tap never takes back another browser's answer.
+// "Heard before the pick", set by two browsers that did not know of each other: what happened first counts, so a clip played after a stored pick is no note.
+function merge(mine,kept,known){
+ const a=flat(mine),b=flat(kept),ta=times(mine),tb=times(kept),v={},t={};
+ if(known&&HEARD in a&&b.closer&&!(HEARD in b)){b[HEARD]=false;tb[HEARD]=tb.closer}
+ for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+  const at=ta[k],bt=tb[k],knew=!known?Infinity:k in known?known[k]:-1,none=k!==HEARD&&EMPTY(a[k]);let win=at>bt,time=at;
+  if(!(k in b)){if(none&&knew<0)continue;win=true}
+  else if(!(k in a)||(none&&bt>knew))win=false;
+  else if(k===HEARD&&a[k]!==b[k]&&at>knew&&bt>knew){const [yes,no,pick]=a[k]?[at,bt,b.closer]:[bt,at,a.closer];win=(yes<no||!pick)===!!a[k];time=Math.max(at,bt+1)}
+  v[k]=win?a[k]:b[k];t[k]=win?time:bt}
+ return {...whole(v),savedAt:whole(t)}}
+const exported=all=>({answers:Object.fromEntries(Object.entries(all).map(([id,d])=>{const {savedAt,...a}=d;return [id,a]}))});
+// --- the page
+const $=id=>document.getElementById(id),BY=Object.fromEntries(PAGE.cards.map(c=>[c.id,c]));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const st={};
+const seg=(q,letter)=>`<div class="seg" role="group" aria-label="${esc(q.label)}${letter?" "+letter:""}" data-k="${q.id}"${letter?` data-l="${letter}"`:""}>${q.options.map(o=>`<button type="button" data-v="${esc(o.value)}" aria-pressed="false">${esc(o.label)}</button>`).join("")}</div>`;
+const ask=(c,q)=>`<div class="q">${esc(q.label)}</div>`+(q.per_letter?c.letters.map(l=>`<div class="row"><b>${l}</b>${seg(q,l)}</div>`).join(""):seg(q));
+$("notes").innerHTML=PAGE.notes.map(n=>`<li>${esc(n)}</li>`).join("");
+$("cards").innerHTML=PAGE.cards.map(c=>`<section class="card" data-doc="${c.id}">
+ <div class="head"><h2>${esc(c.title)}${c.part?` <span>${esc(c.part)}</span>`:""}</h2><span class="small">Card ${c.card}</span></div>
+ <p class="when">${esc(c.window)}</p><p class="files">${esc(c.note)} ${esc(c.monitor)}</p>
+ ${c.questions.filter(q=>q.id!=="di").map(q=>ask(c,q)).join("")}
+ <div style="margin-top:14px">${c.checkboxes.map(b=>`<label class="box"><input type="checkbox" data-k="${b.id}"> ${esc(b.label)}</label>`).join("")}</div>
+ <label class="q" style="display:block" for="t-${c.id}">${esc(c.text.label)}</label><textarea id="t-${c.id}" data-k="${c.text.id}"></textarea>
+ <details class="src"><summary>Hear this part of the song</summary>
+ <p class="hint">${esc(c.clips_note)}</p>
+ <div class="clips">${c.clips.map(x=>`<button type="button" class="clip" data-c="${x.id}" aria-pressed="false">${esc(x.label)}</button>`).join("")}</div>
+ <div class="pos"><i></i></div><p class="hint msg" role="status"></p>
+ ${c.questions.filter(q=>q.id==="di").map(q=>ask(c,q)).join("")}
+ </details></section>`).join("");
+const cardOf=id=>document.querySelector(`[data-doc="${id}"]`);
+function paint(id){const el=cardOf(id),d=st[id]||{};if(!el)return;
+ el.querySelectorAll(".seg").forEach(g=>{const v=g.dataset.l?(d[g.dataset.k]||{})[g.dataset.l]:d[g.dataset.k];g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(v===b.dataset.v)))});
+ el.querySelectorAll("input").forEach(b=>{b.checked=!!d[b.dataset.k]});
+ el.querySelectorAll("textarea").forEach(t=>{const v=d[t.dataset.k]||"";if(t.value!==v)t.value=v})}
+function progress(){const n=PAGE.cards.filter(c=>(st[c.id]||{}).closer).length,all=PAGE.cards.length;
+ $("m").style.width=n/all*100+"%";$("prog").textContent=`${n} of ${all} songs`}
+// Saving. Each answer has its own time, so copies can be put together in any order and any number of times. Every save reads the store first, puts that together
+// with what is here, and sends only the cards that differ. No save waits for another one. A store that gives no answer for 10 s counts as failed and is tried again.
+const WAITS=[2000,5000,15000,60000],LIMIT=10000,KNOWN=PAGE.db+"-known",known={},there={};
+let db=null,opening=null,timer=0,due=0,read=false,asked=false,warned=false,tries=0,checked=false,kept=true;
+const say=t=>{$("status").textContent=t},warn=on=>{warned=on;$("warn").hidden=!on};
+const NOT=()=>kept?"Not saved yet: kept in this browser":"Not saved yet: keep this page open";
+const unsaved=()=>PAGE.cards.map(c=>c.id).filter(id=>plain(st[id])!==(there[id]||"[]"));
+const soon=ms=>{const at=Date.now()+ms;if(timer&&due<=at)return;clearTimeout(timer);due=at;timer=setTimeout(sync,ms)};
+// this browser's copy, which another tab may have changed since
+const stored=k=>{try{return Object.entries(JSON.parse(localStorage.getItem(k)||"{}")||{})}catch(e){return []}};
+function pull(){stored(PAGE.db).forEach(([id,d])=>{st[id]=merge(st[id],d)});stored(KNOWN).forEach(([id,t])=>{known[id]=later(known[id],t)})}
+function push(){try{localStorage.setItem(PAGE.db,JSON.stringify(st));localStorage.setItem(KNOWN,JSON.stringify(known));kept=true}catch(e){kept=false}}
+function change(id,d){const now=stamp(st[id],d,Date.now());if(now===st[id])return;st[id]=now;pull();push();asked=true;checked=false;tries=0;say(warned?NOT():"Saving…");paint(id);progress();soon(700)}
+const within=p=>new Promise((yes,no)=>{let late=false;const t=setTimeout(()=>{late=true;no(new Error("no answer"))},LIMIT);
+ Promise.resolve(p).then(x=>{clearTimeout(t);if(late)soon(0);else yes(x)},e=>{clearTimeout(t);no(e)})}); // an answer that comes too late may have changed the store: look again
+function connect(){if(!opening){opening=(async()=>window.claude&&window.claude.use("db"))();opening.then(x=>{if(!x)opening=null},()=>{opening=null})}return opening}
+// a read from the browser's own cache may be empty or old: it is no read of the store
+const cached=x=>[x,...x.docs].some(y=>y.fromCache||(y.metadata||{}).fromCache);
+async function send(id){const d=st[id];known[id]=later(known[id],times(d));push();await within(db.doc(BY[id].db).set(JSON.parse(JSON.stringify(d))));there[id]=plain(d)}
+async function sync(){clearTimeout(timer);timer=0;let bad=false,sent=[];
+ try{db=db||await within(connect());if(!db)throw new Error("no store");
+  const has={},got=await within(db.collection(PAGE.db).get());if(cached(got))throw new Error("not from the store");
+  got.docs.forEach(d=>{if(d.exists)has[d.id]=d.data()});
+  read=true;pull();PAGE.cards.forEach(c=>{there[c.id]=plain(has[c.id])});
+  new Set([...Object.keys(st),...Object.keys(has)]).forEach(id=>{st[id]=merge(st[id],has[id],known[id]||{});known[id]=later(known[id],times(has[id]))});
+  push();all();sent=unsaved();if(sent.length){asked=true;say(warned?NOT():"Saving…")}
+  bad=(await Promise.allSettled(sent.map(send))).some(r=>r.status==="rejected")}
+ catch(e){bad=true}
+ if(read&&!unsaved().length){warn(false);say(asked?"Saved":"Connected: answers save as you go");
+  if(!bad)tries=0;else if(tries<3)soon(WAITS[tries++]); // all is saved, but this look at the store failed
+  if(sent.length&&!checked){checked=true;soon(3000)}} // another browser may have saved the same card in the same moment: look once more
+ else if(bad){say(NOT());warn(true);soon(WAITS[Math.min(tries++,WAITS.length-1)])}
+ else soon(700)}
+const wake=()=>{tries=0;checked=false;sync()};
+document.addEventListener("visibilitychange",wake);window.addEventListener("online",wake);
+document.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(!b)return;const g=b.parentElement,id=b.closest("[data-doc]").dataset.doc;change(id,tap(st[id],g.dataset.k,b.dataset.v,g.dataset.l))});
+document.addEventListener("change",e=>{const t=e.target;if(t.type!=="checkbox")return;const id=t.closest("[data-doc]").dataset.doc;change(id,put(st[id],t.dataset.k,t.checked))});
+document.addEventListener("input",e=>{const t=e.target;if(t.tagName!=="TEXTAREA"||!t.dataset.k)return;const id=t.closest("[data-doc]").dataset.doc;change(id,put(st[id],t.dataset.k,t.value))});
+$("copy").addEventListener("click",async()=>{const text=JSON.stringify(exported(st),null,1);
+ try{await navigator.clipboard.writeText(text);$("copied").textContent="Copied"}
+ catch(e){$("out").hidden=false;$("out").value=text;$("out").select();$("copied").textContent="Select the text below and copy it"}});
+// the clips of a card run together from one start, and one is heard: a switch stays at the same place
+let ac=null,now=null,raf=0,want=0;const bufs={};
+function clipPaint(){document.querySelectorAll(".clip").forEach(b=>b.setAttribute("aria-pressed",String(!!now&&b.closest("[data-doc]").dataset.doc===now.id&&b.dataset.c===now.c)))}
+function clipStop(){want++;if(!now)return;now.nodes.forEach(n=>{try{n.stop()}catch(e){}});now=null;cancelAnimationFrame(raf);document.querySelectorAll(".pos i").forEach(i=>{i.style.width="0"});clipPaint()}
+function tick(){if(!now)return;now.bar.style.width=Math.max(0,(ac.currentTime-now.t0)%now.len/now.len*100)+"%";raf=requestAnimationFrame(tick)}
+async function sound(x,len){const r=await fetch(x.file);if(!r.ok)throw new Error(r.status);const b=await ac.decodeAudioData(await r.arrayBuffer()),n=Math.round(.02*b.sampleRate),L=Math.min(b.length,Math.round(len*b.sampleRate));
+ for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<n;i++){d[i]*=i/n;d[L-1-i]*=i/n}}return b}
+const load=c=>bufs[c.id]||(bufs[c.id]=Promise.all(c.clips.map(x=>sound(x,c.seconds))).catch(e=>{delete bufs[c.id];throw e}));
+async function clipPlay(b){const el=b.closest("[data-doc]"),c=BY[el.dataset.doc],id=c.id,clip=b.dataset.c,msg=el.querySelector(".msg");
+ if(ac)ac.resume(); // a browser may have paused it while the plugin was in front
+ if(now&&now.id===id){if(now.c===clip){clipStop();return}
+  now.gains.forEach((g,i)=>g.gain.setTargetAtTime(c.clips[i].id===clip?1:0,ac.currentTime,.008));now.c=clip;clipPaint();change(id,heard(st[id],clip));return}
+ clipStop();const turn=want;document.querySelectorAll(".msg").forEach(m=>{m.textContent=""});msg.textContent="Loading…";
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const all=await load(c);if(turn!==want)return;msg.textContent="";
+  const len=Math.min(c.seconds,...all.map(x=>x.duration)),t0=ac.currentTime+.05,nodes=[],gains=[];
+  all.forEach((x,i)=>{const n=ac.createBufferSource(),g=ac.createGain();n.buffer=x;n.loop=true;n.loopStart=0;n.loopEnd=len;g.gain.value=c.clips[i].id===clip?1:0;n.connect(g).connect(ac.destination);n.start(t0);nodes.push(n);gains.push(g)});
+  now={id,c:clip,nodes,gains,t0,len,bar:el.querySelector(".pos i")};clipPaint();tick();change(id,heard(st[id],clip))}
+ catch(e){if(turn===want)msg.textContent="The clips could not be loaded. Reload the page and try again."}}
+document.addEventListener("click",e=>{const b=e.target.closest(".clip");if(b)clipPlay(b)});
+// the answers: this browser's first, then the page's own
+const all=()=>{PAGE.cards.forEach(c=>paint(c.id));progress()};pull();all();sync();
+}
+</script>
+</body></html>
