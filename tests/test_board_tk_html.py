@@ -252,9 +252,9 @@ def test_only_what_changed_gets_a_new_time_and_a_later_one():
 
 WORLD = """
 const SPEED=20,sleep=ms=>new Promise(r=>setTimeout(r,ms/SPEED)),copy=x=>JSON.parse(JSON.stringify(x)),PAGE=@@PAGE@@;
-const disk={},db={},m={failGet:0,failSet:0,hangSet:0},local={getItem:k=>k in disk?disk[k]:null,setItem:(k,v)=>{disk[k]=String(v)}};
+const disk={},db={},m={failGet:0,failSet:0,hangSet:0,cached:0},local={getItem:k=>k in disk?disk[k]:null,setItem:(k,v)=>{disk[k]=String(v)}};
 const api={doc:p=>({set:async v=>{const x=copy(v);await sleep(20);if(m.hangSet>0){m.hangSet--;return new Promise(()=>{})}if(m.failSet>0){m.failSet--;throw new Error("set")}db[p]=x}}),
- collection:k=>({get:async()=>{await sleep(20);if(m.failGet>0){m.failGet--;throw new Error("get")}return {docs:Object.keys(db).map(p=>({id:p.split("/")[1],exists:true,data:()=>copy(db[p])}))}}})};
+ collection:k=>({get:async()=>{await sleep(20);if(m.failGet>0){m.failGet--;throw new Error("get")}if(m.cached>0){m.cached--;return {metadata:{fromCache:true},docs:[]}}return {docs:Object.keys(db).map(p=>({id:p.split("/")[1],exists:true,data:()=>copy(db[p])}))}}})};
 const TIMED=/savedAt:whole/.test(SCRIPT),other=(i,v,t=Date.now())=>{const p="survey8/"+PAGE.cards[i].id,w=db[p]||{};
  db[p]={...w,...v,savedAt:TIMED?{...w.savedAt,...Object.fromEntries(Object.keys(v).map(k=>[k,t]))}:t}};
 const doc=i=>{const d=db["survey8/"+PAGE.cards[i].id];if(!d)return null;const {savedAt,...a}=d;return a};
@@ -311,6 +311,19 @@ def test_a_store_that_never_answers_is_said():
 def test_a_first_read_that_fails_is_tried_again_without_a_reload():
     got = whole_page('m.failGet=1;other(0,{closer:"B"});const p=load();await sleep(500);const a=[p.line(),p.warned()];p.tap(3,"closer","A");await sleep(4000);return [a,doc(3),doc(0),p.line(),p.warned()]')
     assert got == [["Not saved yet: kept in this browser", True], {"closer": "A", **PICK}, {"closer": "B"}, "Saved", False]
+
+
+def test_a_read_from_the_browsers_cache_is_no_read_of_the_store():
+    """Such a read may be empty: a save made on it wiped another browser's pick."""
+    got = whole_page('const p=load();await sleep(400);other(3,{closer:"B",preset_heard_before_pick:false});m.cached=1;p.tap(3,"di","good");await sleep(1500);'
+                     'const a=[doc(3),p.line(),p.warned()];await sleep(3000);return [a,doc(3),p.line(),p.warned()]')
+    assert got == [[{"closer": "B", **PICK}, "Not saved yet: kept in this browser", True], {"closer": "B", "di": "good", **PICK}, "Saved", False]
+
+
+def test_a_store_read_only_from_the_cache_is_said():
+    got = whole_page('m.cached=1e9;const p=load();await sleep(400);p.tap(3,"closer","A");await sleep(20000);'
+                     'return [doc(3),p.line(),p.warned(),JSON.parse(disk.survey8).madeup3.closer]')
+    assert got == [None, "Not saved yet: kept in this browser", True, "A"]
 
 
 def test_saved_is_said_only_when_the_store_has_it():

@@ -125,16 +125,20 @@ function change(id,d){const now=stamp(st[id],d,Date.now());if(now===st[id])retur
 const within=p=>new Promise((yes,no)=>{let late=false;const t=setTimeout(()=>{late=true;no(new Error("no answer"))},LIMIT);
  Promise.resolve(p).then(x=>{clearTimeout(t);if(late)soon(0);else yes(x)},e=>{clearTimeout(t);no(e)})}); // an answer that comes too late may have changed the store: look again
 function connect(){if(!opening){opening=(async()=>window.claude&&window.claude.use("db"))();opening.then(x=>{if(!x)opening=null},()=>{opening=null})}return opening}
+// a read from the browser's own cache may be empty or old: it is no read of the store
+const cached=x=>[x,...x.docs].some(y=>y.fromCache||(y.metadata||{}).fromCache);
 async function send(id){const d=st[id];known[id]=later(known[id],times(d));push();await within(db.doc(BY[id].db).set(JSON.parse(JSON.stringify(d))));there[id]=plain(d)}
 async function sync(){clearTimeout(timer);timer=0;let bad=false,sent=[];
  try{db=db||await within(connect());if(!db)throw new Error("no store");
-  const has={};(await within(db.collection(PAGE.db).get())).docs.forEach(d=>{if(d.exists)has[d.id]=d.data()});
+  const has={},got=await within(db.collection(PAGE.db).get());if(cached(got))throw new Error("not from the store");
+  got.docs.forEach(d=>{if(d.exists)has[d.id]=d.data()});
   read=true;pull();PAGE.cards.forEach(c=>{there[c.id]=plain(has[c.id])});
   new Set([...Object.keys(st),...Object.keys(has)]).forEach(id=>{st[id]=merge(st[id],has[id],known[id]||{});known[id]=later(known[id],times(has[id]))});
   push();all();sent=unsaved();if(sent.length){asked=true;say(warned?NOT():"Saving…")}
   bad=(await Promise.allSettled(sent.map(send))).some(r=>r.status==="rejected")}
  catch(e){bad=true}
- if(read&&!unsaved().length){tries=0;warn(false);say(asked?"Saved":"Connected: answers save as you go");
+ if(read&&!unsaved().length){warn(false);say(asked?"Saved":"Connected: answers save as you go");
+  if(!bad)tries=0;else if(tries<3)soon(WAITS[tries++]); // all is saved, but this look at the store failed
   if(sent.length&&!checked){checked=true;soon(3000)}} // another browser may have saved the same card in the same moment: look once more
  else if(bad){say(NOT());warn(true);soon(WAITS[Math.min(tries++,WAITS.length-1)])}
  else soon(700)}
