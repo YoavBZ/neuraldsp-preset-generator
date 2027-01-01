@@ -37281,6 +37281,26 @@
      "learn/board_tame_run.py:336-343": "a hard 1 dB limit, then a full fallback; the 0.039 between R2's two readings"
     },
     "next": "no training is asked for and the board does not change; the test is not extended without a new entry behind it"
+   },
+   "phase_board_read_brdi-1": {
+    "sha256": "6a71c64342b75d8711cc9a928d6d2dfa945e2e08c10c8e2aa7c91c6af731c7b8",
+    "sealed": "2027-01-01, the answers' sha256, before the read; zero renders",
+    "read": "brdi-1",
+    "page_db": "survey6",
+    "answered": 11,
+    "cards": 11,
+    "stores": {
+     "survey6": "a33afd8135018a7f4c5a20c8f268606ee4f91cbdb647e6de25c4106929eccb85",
+     "survey6di": "4fc8028ba1696cb5df31e92c8a3b606f8fec67a4a18e471adc8189046d3d906f"
+    },
+    "made": "the page's two stores, exported after the user said the sitting was done, put into the page's Copy form ({answers, di}, without the save times). The page's own copy was not handed over, so whether a browser held an older, differing copy was not seen. The store counts in any case: the page showed the user each stored answer on the day",
+    "when_answered": "2 songs on 2026-12-18 and not changed since; 1 answered then and saved again on 2027-01-01; 8 on 2027-01-01",
+    "before_the_seal": "`read` at 1b71545d refused this file only for the missing seal, and said 11 of 11 songs are answered",
+    "caveats": [
+     "the page changed after the first 3 answers (2026-12-26: the time window, the guitar clips; the tag question removed)",
+     "on 2026-12-18 the user had not yet been told that a preset loaded straight after one with the doubler on can lose its cab stereo"
+    ],
+    "run_from": "a commit of main that holds phase_board_read_brdi-1_rules"
    }
   }
  ],
